@@ -417,7 +417,7 @@ export function ChapterReader(props: {
             <ul className="mt-2 grid gap-1 sm:grid-cols-2" data-testid="study-actions">
               {PASSAGE_ACTIONS.map((a) => (
                 <li key={a.id}>
-                  <Link href={askHref({ passage: ref, category: a.category, depth: a.depth, action: a.id })} className="flex min-h-11 items-center rounded-lg border border-border px-3 text-sm hover:border-gold-muted" onClick={() => setStudyOpen(false)}>
+                  <Link href={askHref({ passage: ref, depth: a.depth, action: a.id })} className="flex min-h-11 items-center rounded-lg border border-border px-3 text-sm hover:border-gold-muted" onClick={() => setStudyOpen(false)}>
                     {a.label}
                   </Link>
                 </li>

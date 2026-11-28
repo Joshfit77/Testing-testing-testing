@@ -149,7 +149,7 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
               </ul>
             </details>
           )}
-          <Link href={askHref({ category: "languages", depth: "deep", passage: reference, q: `What do the key original-language words in ${reference} mean in context?` })} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
+          <Link href={askHref({ depth: "deep", passage: reference, q: `What do the key original-language words in ${reference} mean in context?` })} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
             <MessageSquareText className="size-4" aria-hidden /> Ask Biblical AI about these words
           </Link>
           <p className="text-xs text-muted-foreground">{originalLanguageMeta().attribution} Glosses are word-for-word aids; read the verse in its context.</p>

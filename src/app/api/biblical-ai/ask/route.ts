@@ -14,7 +14,8 @@ const MAX_BODY_BYTES = 16_000;
 const bodySchema = z.object({
   question: z.string().min(1).max(MAX_QUESTION + 200),
   depth: z.enum(["quick", "standard", "deep"]),
-  category: z.enum(["scripture", "doctrine", "apologetics", "languages", "history", "personal"]),
+  // Optional hint only: the server works out the knowledge areas from the question itself.
+  category: z.enum(["scripture", "doctrine", "apologetics", "languages", "history", "personal"]).nullish(),
   requestId: z.string().uuid(),
   conversationId: z.string().uuid().nullish(),
   passage: z.string().max(60).nullish(),

@@ -54,14 +54,15 @@ Both are rebuilt reproducibly by `scripts/build-original-languages.mjs` and `scr
    - flag on; AI configured; not demo mode;
    - AI kill switch and the member's AI data-sharing consent;
    - the plan allows the depth;
-   - a valid question, study area and passage.
+   - a valid question and passage. No study area is needed; one given as a hint is checked.
 3. **Idempotency.** A `requestId` already answered returns the saved answer; nothing is asked or counted again.
    The database enforces uniqueness per member.
-4. **Retrieval** (`retrieveScripture`), capped per depth:
+4. **Routing and retrieval.** `routeQuestion` finds the knowledge areas; `retrieveScripture` is capped per depth:
    - passages the question names, or the passage being studied;
    - verses matching its distinctive words;
    - top cross references;
-   - for deep and language questions, the original-language words of the key verses with their lexicon entries;
+   - for deep studies and any language question, the original-language words of the key verses with their lexicon
+     entries;
    - approved knowledge documents (licensed teaching and history), of which there are none until a source is
      approved.
 5. **Provider call.** A forced tool call, `submit_study`, with structured fields: answer, Scripture, context,
@@ -111,28 +112,42 @@ died stops counting after 10 minutes.
 
 ## Screens
 
+Biblical AI is **one conversational assistant** (founder direction, 2026-11-28). Members never choose a category: each
+question is routed on the server (`routeQuestion` in `src/lib/biblical-ai/routing.ts`, deterministic, no AI call) to
+every knowledge area it touches. Several areas are combined in one answer. The six areas (Scripture, Gospel and
+doctrine, apologetics and evangelism, original languages, history and archaeology, personal study) remain as
+internal routing and guidance only. A language question gets Hebrew, Aramaic or Greek words, Strong's numbers,
+morphology and lexicon entries at any depth.
+
 - **Faith:** a black-and-gold Biblical AI card with "Ask a Biblical Question" and "Continue previous study". The
   existing "Ask" shortcut points to Biblical AI while it is on.
-- **`/faith/biblical-ai`:**
-  - title and subtitle;
-  - six study areas, folded: Study Scripture, Gospel and Doctrine, Apologetics and Evangelism, Original Languages,
-    History and Archaeology, Personal Study;
-  - consent, limits, recent studies (rename and delete), saved studies, new personalized study.
-- **`/faith/biblical-ai/ask`:** the conversation.
-  - Depth: Quick, Standard, or Deep (Pro).
-  - Status while working, Cancel, and Try again with the same request id.
-  - Answers fold by section. Scripture comes from the BSB, and every reference opens the reader.
-  - Copy, Save, Bookmark, Share and Report.
+- **`/faith/biblical-ai`: the chat.**
+  - **Toolbar:** New conversation; History (a panel: open, rename, delete, delete all; Free lists 10, Pro 200);
+    Saved studies.
+  - **Empty chat:** a short welcome and optional suggested questions. A suggestion fills the box; nothing is sent
+    until Ask.
+  - **Depth:** Quick, Standard, or Deep (Pro).
+  - **While answering:** status, Cancel, and Try again with the same request id.
+  - **Answers:** fold by section. Scripture comes from the BSB, and every reference opens the reader.
+  - **Answer actions:** Copy, Save, Bookmark, Share and Report.
+  - **Personalized studies from the conversation:** a message such as "Create a 30-day study on prayer"
+    (`parseStudyRequest`) opens a card in the chat instead of being sent as a question. The member checks the topic
+    and length (7, 14, 30, 60 or 90 days), then creates it: Pro only, with one request id per card. Free members are
+    shown that it is part of Pro and can ask it as a question instead.
+  - `?c=` opens a conversation; `?q=`, `?passage=`, `?action=`, `?depth=` and `?share=journal:<id>` prepare one.
+    The former `/faith/biblical-ai/ask` redirects here, so old links keep working.
 - **`/faith/biblical-ai/saved`** and **`/saved/[id]`:** saved answers with private notes (never sent to the AI).
-- **`/faith/biblical-ai/studies/new`** and **`/studies/[id]`:** personalized studies with day-by-day progress.
+- **`/faith/biblical-ai/studies/[id]`:** a personalized study with day-by-day progress. `/studies/new` remains for
+  links.
 - **`/faith/bible/words/[book]/[chapter]/[verse]`:** every original word of a verse.
-  - Hebrew and Aramaic are right to left with `lang`.
+  - Hebrew and Aramaic are right to left, with `lang` set per word.
   - Transliteration, gloss, Strong's number, parsing, lexicon entry, other occurrences, disputed-text notes and
     edition variants.
   - No AI is involved.
-- **Reader:** select verses, then Study, which offers eight passage actions and the original words.
-- **`/admin/biblical-ai`:** aggregates only, sources with audited status changes, and inaccuracy reports that
-  members chose to send.
+- **Reader:** select verses, then Study, which offers eight passage actions and the original words. Each opens the
+  chat with the question ready.
+- **`/admin/biblical-ai`:** aggregates only, sources (including the teachers, internal only) with audited status
+  changes, and inaccuracy reports that members chose to send.
 
 ## Security and privacy
 
@@ -174,13 +189,20 @@ top of the migration. Nothing else depends on it, and the existing Bible helper 
 - `tests/unit/biblical-ai-data.test.ts`: the data layers, retrieval, links and study plans.
 - `tests/unit/biblical-ai-eval-set.test.ts`: the 320-question evaluation set (including "One voice": no teacher
   lists, personas or endorsement) and retrieval measured on it.
+- `tests/unit/biblical-ai-routing.test.ts`: automatic routing (multiple areas, defaults, language retrieval without a
+  category, every evaluation question routed) and study requests recognised in conversation.
 - `tests/unit/biblical-ai-teachers-internal.test.ts`: the teacher list is server-only, no other source file names a
   teacher, and no browser code imports it.
-- `tests/integration/biblical-ai.test.ts` (26): the server path against the real database with a stand-in for the
+- `tests/integration/biblical-ai.test.ts` (27): the server path against the real database with a stand-in for the
   AI API. It covers cancelling, time-outs, the same request sent twice at once, cut-off answers, a refused or worse
   second attempt, the fallback not counting, crisis guidance, stale reservations and plan idempotency. It also checks
   that approved teacher material informs an answer without the teacher being named, and that members can't read the
   source inventory.
-- `e2e/biblical-ai.spec.ts`: the browser flow against the production build.
+- `e2e/biblical-ai.spec.ts`: the browser flow against the production build. It covers:
+  - one chat with no categories, and suggested questions;
+  - asking, saving and reporting;
+  - the reader peek and the way back;
+  - a study request on Free (offered as Pro) and on Pro (created from the chat);
+  - the old Ask link redirect, history (rename and delete) and word study.
 - The existing deletion-closure, isolation, function-surface, retention, env and safe-transition guards cover the
   new tables and code.

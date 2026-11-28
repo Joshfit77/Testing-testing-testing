@@ -7,7 +7,7 @@ import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { STUDY_DURATIONS } from "@/lib/biblical-ai/config";
 import { getUserPlan, requireAdmin, requireUser } from "@/server/auth";
 import { logError, logInfo } from "@/server/log";
-import { biblicalAiFlagOn, generateStudyPlan, type PlanResult } from "@/server/services/biblical-ai";
+import { biblicalAiFlagOn, biblicalAiLimits, generateStudyPlan, type PlanResult } from "@/server/services/biblical-ai";
 
 /*
  * Biblical AI actions. Every one checks the signed-in member on the server and touches only that member's rows
@@ -217,4 +217,24 @@ export async function markReportReviewedAction(formData: FormData): Promise<void
   if (!reportId.success) return;
   await getServiceSupabase().from("biblical_ai_feedback").update({ status: "reviewed" }).eq("id", reportId.data);
   revalidatePath("/admin/biblical-ai");
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  passage: string | null;
+  updatedAt: string;
+}
+
+/** The member's conversations for the chat's history panel (their own rows only, under RLS; as many as the plan lists). */
+export async function listConversationsAction(): Promise<{ ok: true; conversations: ConversationSummary[] } | { ok: false; error: string }> {
+  const m = await member();
+  if (!m) return { ok: false, error: "Biblical AI isn't available." };
+  const supabase = await getServerSupabase();
+  const { data, error } = await supabase.from("biblical_ai_conversations").select("id, title, passage, updated_at").eq("user_id", m.userId).order("updated_at", { ascending: false }).limit(biblicalAiLimits(await getUserPlan(m.userId)).historyListed);
+  if (error) {
+    logError("biblical_ai.list", error);
+    return { ok: false, error: "Couldn't load your conversations. Please try again." };
+  }
+  return { ok: true, conversations: (data ?? []).map((c) => ({ id: c.id as string, title: c.title as string, passage: (c.passage as string | null) ?? null, updatedAt: c.updated_at as string })) };
 }

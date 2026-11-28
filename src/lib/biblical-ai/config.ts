@@ -191,3 +191,17 @@ export const EVIDENCE_LABEL: Record<EvidenceKind, string> = {
   disputed: "Disputed among scholars",
   tradition: "Christian tradition",
 };
+
+/**
+ * Optional suggested questions on the empty chat, one from each knowledge area (the assistant routes every question
+ * itself; these are only starting points). A suggestion fills the box; nothing is sent until the member presses Ask.
+ */
+export const SUGGESTED_QUESTIONS: string[] = [
+  "What is the Gospel, according to 1 Corinthians 15:1–4?",
+  "Walk me through Philippians 2:5–11 verse by verse.",
+  "What is the historical evidence for the resurrection of Jesus?",
+  "What does the Greek word behind \"love\" in John 3:16 mean?",
+  "What do we know about the Dead Sea Scrolls and the book of Isaiah?",
+  "How can I grow in prayer when I feel distant from God?",
+  "Create a 14-day Bible study on prayer.",
+];

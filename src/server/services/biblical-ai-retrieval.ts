@@ -37,7 +37,12 @@ function firstVerses(ref: ScriptureRef, n: number): { bookId: string; chapter: n
 }
 
 /** Retrieval without knowledge documents (those need the database; see biblical-ai.ts). Pure over the app's data. */
-export function retrieveScripture(question: string, opts: { depth: Depth; category: CategoryId; passage?: string | null }): Omit<Retrieved, "documents"> {
+/**
+ * `areas` are the knowledge areas the question touches (routeQuestion): Scripture and cross references are always
+ * retrieved; a language question adds the original-language words at any depth, with more verses.
+ */
+export function retrieveScripture(question: string, opts: { depth: Depth; areas: CategoryId[]; passage?: string | null }): Omit<Retrieved, "documents"> {
+  const languages = opts.areas.includes("languages");
   const lim = RETRIEVAL_LIMITS[opts.depth];
   const passages: PromptPassage[] = [];
   const seen = new Set<string>();
@@ -97,11 +102,11 @@ export function retrieveScripture(question: string, opts: { depth: Depth; catego
 
   // Original-language words of the key verses (deep studies and language questions).
   const words: PromptWord[] = [];
-  const wantWords = lim.wordVerses > 0 && (opts.depth === "deep" || opts.category === "languages");
+  const wantWords = lim.wordVerses > 0 && (opts.depth === "deep" || languages);
   if (wantWords) {
     const targets = focus.length ? focus : passages.slice(0, 1).map((p) => parseReference(p.reference)).filter((r): r is ScriptureRef => Boolean(r));
     for (const ref of targets) {
-      for (const v of firstVerses(ref, opts.category === "languages" ? lim.wordVerses + 2 : lim.wordVerses)) {
+      for (const v of firstVerses(ref, languages ? lim.wordVerses + 2 : lim.wordVerses)) {
         const ov = originalVerse(v.bookId, v.chapter, v.verse);
         if (!ov) continue;
         const reference = formatReference({ bookId: v.bookId, chapter: v.chapter, verseStart: v.verse });

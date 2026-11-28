@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, RotateCcw, Send, Square, X } from "lucide-react";
+import { BookMarked, History, Loader2, Plus, RotateCcw, Send, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { AnswerView, type ShownPassage } from "@/components/biblical-ai/answer-view";
-import { DEPTHS, MAX_QUESTION, type CategoryId, type Depth } from "@/lib/biblical-ai/config";
+import { CreatedStudyCard, StudyRequestCard, type CreatedStudy } from "@/components/biblical-ai/study-request-card";
+import { HistoryPanel } from "@/components/biblical-ai/history-panel";
+import { DEPTHS, MAX_QUESTION, type Depth, type StudyDuration } from "@/lib/biblical-ai/config";
+import { CHAT_PATH } from "@/lib/biblical-ai/links";
+import { parseStudyRequest } from "@/lib/biblical-ai/routing";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +24,8 @@ export interface ChatMessage {
   passages?: ShownPassage[];
   /** A saved copy of this answer exists. */
   saved?: boolean;
+  /** A personalized study created from this conversation (shown here; the study itself is in Saved studies). */
+  study?: CreatedStudy;
 }
 
 const STATUS_TEXT: Record<string, string> = {
@@ -33,20 +40,26 @@ type Pending = { question: string; requestId: string; status: string };
 type Failed = { question: string; requestId: string; error: string; retryable: boolean };
 
 /**
- * One Biblical AI conversation. A question is sent once per request id: Retry re-sends the same id, so a question
- * that was in fact answered is returned from the server instead of being asked (and counted) twice. Cancel stops the
- * request; nothing is counted.
+ * The one Biblical AI conversation screen. There is no category to choose: the server routes every question to the
+ * knowledge areas it touches. A question is sent once per request id: Retry re-sends the same id, so a question that
+ * was in fact answered is returned from the server instead of being asked (and counted) twice. A message asking for a
+ * personalized study ("Create a 30-day study on prayer") opens a confirmation card in the conversation instead of
+ * being sent as a question.
  */
 export function BiblicalAiChat(props: {
   conversationId: string | null;
   initialMessages: ChatMessage[];
-  category: CategoryId;
   depth: Depth;
   allowedDepths: Depth[];
   initialQuestion?: string;
   passage?: string | null;
   shared?: { label: string; text: string } | null;
   remainingToday: number;
+  /** Personalized studies are included in the member's plan (Pro). */
+  canPlan: boolean;
+  /** Optional starting questions for an empty conversation. */
+  suggestions: string[];
+  freePlan: boolean;
 }) {
   const router = useRouter();
   const [conversationId, setConversationId] = useState(props.conversationId);
@@ -57,6 +70,9 @@ export function BiblicalAiChat(props: {
   const [pending, setPending] = useState<Pending | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
   const [left, setLeft] = useState(props.remainingToday);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  /** A study request waiting for the member's confirmation (topic and length can be changed first). */
+  const [studyOffer, setStudyOffer] = useState<{ id: string; message: string; days: StudyDuration | null; topic: string } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement | null>(null);
   const input = useRef<HTMLTextAreaElement | null>(null);
@@ -67,7 +83,7 @@ export function BiblicalAiChat(props: {
   const cancelled = useRef<{ question: string; requestId: string } | null>(null);
   /** Why the request was stopped: the member's Cancel, or the screen's own timer. */
   const stopReason = useRef<"cancel" | "timeout" | null>(null);
-  const back = conversationId ? `/faith/biblical-ai/ask?c=${conversationId}` : "/faith/biblical-ai";
+  const back = conversationId ? `${CHAT_PATH}?c=${conversationId}` : CHAT_PATH;
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -91,7 +107,7 @@ export function BiblicalAiChat(props: {
       const res = await fetch("/api/biblical-ai/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
-        body: JSON.stringify({ question: q, depth, category: props.category, requestId, conversationId, passage: props.passage ?? null, memberShared: shared?.text ?? null }),
+        body: JSON.stringify({ question: q, depth, requestId, conversationId, passage: props.passage ?? null, memberShared: shared?.text ?? null }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -141,7 +157,7 @@ export function BiblicalAiChat(props: {
             requestAnimationFrame(() => lastAnswer.current?.focus());
             if (!conversationId) {
               setConversationId(r.conversationId);
-              window.history.replaceState(null, "", `/faith/biblical-ai/ask?c=${r.conversationId}`);
+              window.history.replaceState(null, "", `${CHAT_PATH}?c=${r.conversationId}`);
             }
           } else {
             finished = true;
@@ -175,6 +191,13 @@ export function BiblicalAiChat(props: {
     const q = question.trim();
     if (q.length < 3 || pending) return;
     setQuestion("");
+    // "Create a 14-day study on prayer": offered as a personalized study (confirmed first), not sent as a question.
+    const study = parseStudyRequest(q);
+    if (study) {
+      setStudyOffer({ id: crypto.randomUUID(), message: q, days: study.days, topic: study.topic });
+      setAnnounce("A personalized study is ready to create. Check the topic and length.");
+      return;
+    }
     // Sending a cancelled question again unchanged reuses its id: if the server had already saved it, that answer
     // comes back instead of a second, counted one.
     const reuse = cancelled.current?.question === q ? cancelled.current.requestId : null;
@@ -182,20 +205,70 @@ export function BiblicalAiChat(props: {
     void send(q, reuse ?? crypto.randomUUID());
   }
 
-  /** A fresh study on this screen (the page itself isn't reloaded, so its state is reset here). */
-  function newStudy() {
+  /** A fresh conversation on this screen (the page itself isn't reloaded, so its state is reset here). */
+  function newConversation() {
     abort.current?.abort();
     setMessages([]);
     setConversationId(null);
     setFailed(null);
+    setStudyOffer(null);
     setQuestion("");
     cancelled.current = null;
-    window.history.replaceState(null, "", "/faith/biblical-ai/ask");
+    // Also refresh what the page rendered for the previous conversation (its title, a passage or shared journal entry
+    // it was opened with), so nothing from it is attached to the new one.
+    router.replace(CHAT_PATH, { scroll: false });
+    setAnnounce("New conversation.");
     requestAnimationFrame(() => input.current?.focus());
   }
 
+  const empty = messages.length === 0 && !pending && !studyOffer;
+
   return (
     <div className="space-y-4">
+      <nav aria-label="Biblical AI" className="flex flex-wrap gap-2" data-testid="biblical-ai-toolbar">
+        <Button type="button" size="sm" variant="secondary" onClick={newConversation} data-testid="biblical-ai-new">
+          <Plus aria-hidden /> New conversation
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setHistoryOpen(true)} aria-haspopup="dialog" data-testid="biblical-ai-history">
+          <History aria-hidden /> History
+        </Button>
+        <Link href="/faith/biblical-ai/saved" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
+          <BookMarked className="size-4" aria-hidden /> Saved studies
+        </Link>
+      </nav>
+      <HistoryPanel open={historyOpen} onOpenChange={setHistoryOpen} currentId={conversationId} />
+
+      {empty && (
+        <section aria-labelledby="biblical-ai-welcome" className="space-y-3 rounded-2xl border border-gold-muted/60 bg-[radial-gradient(120%_120%_at_100%_0%,rgba(212,175,55,0.14),transparent_60%)] bg-card p-4" data-testid="biblical-ai-welcome">
+          <h2 id="biblical-ai-welcome" className="font-semibold">
+            Ask anything about the Bible
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Scripture, the Gospel and doctrine, defending the faith, Hebrew, Aramaic and Greek, history and archaeology, or your own walk with Christ. Every answer is checked against the Berean Standard Bible.
+            {props.canPlan ? " Ask for a personalized study, too: “Create a 30-day study on prayer.”" : ""}
+          </p>
+          {props.suggestions.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Suggested questions" data-testid="biblical-ai-suggestions">
+              {props.suggestions
+                .filter((s) => props.canPlan || !parseStudyRequest(s))
+                .map((s) => (
+                  <li key={s}>
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-full border border-border bg-background/40 px-3 py-1.5 text-left text-sm hover:border-gold-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"
+                      onClick={() => {
+                        setQuestion(s);
+                        requestAnimationFrame(() => input.current?.focus());
+                      }}
+                    >
+                      {s}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      )}
       {messages.length > 0 && (
         <ol className="space-y-4 [overflow-wrap:anywhere]" aria-label="Conversation">
           {messages.map((m, i) => (
@@ -206,7 +279,9 @@ export function BiblicalAiChat(props: {
               className={m.role === "user" ? "ml-8 rounded-2xl bg-gold/10 p-3" : "rounded-2xl border border-border bg-card p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"}
             >
               <p className="mb-1 text-xs font-semibold text-muted-foreground">{m.role === "user" ? "You" : "Narrow Gate Biblical AI"}</p>
-              {m.role === "assistant" && m.answer ? (
+              {m.role === "assistant" && m.study ? (
+                <CreatedStudyCard study={m.study} />
+              ) : m.role === "assistant" && m.answer ? (
                 <AnswerView answer={m.answer} passages={m.passages ?? []} back={back} messageId={m.id} question={messages[i - 1]?.content} saved={m.saved} />
               ) : (
                 <p className="whitespace-pre-wrap text-body">{m.content}</p>
@@ -238,6 +313,35 @@ export function BiblicalAiChat(props: {
               <Square aria-hidden /> Cancel
             </Button>
           </div>
+        </div>
+      )}
+
+      {studyOffer && (
+        <div className="space-y-2">
+          <p className="ml-8 rounded-2xl bg-gold/10 p-3 text-body">{studyOffer.message}</p>
+          <StudyRequestCard
+            key={studyOffer.id}
+            message={studyOffer.message}
+            initialDays={studyOffer.days}
+            initialTopic={studyOffer.topic}
+            passage={props.passage ?? null}
+            canPlan={props.canPlan}
+            onCreated={(study) => {
+              setMessages((m) => [...m, { id: `${study.id}-q`, role: "user", content: studyOffer.message }, { id: `study-${study.id}`, role: "assistant", content: study.title, study }]);
+              setStudyOffer(null);
+              setAnnounce("Your study is ready.");
+            }}
+            onAskInstead={() => {
+              const q = studyOffer.message;
+              setStudyOffer(null);
+              void send(q, crypto.randomUUID());
+            }}
+            onDismiss={() => {
+              setQuestion(studyOffer.message);
+              setStudyOffer(null);
+              requestAnimationFrame(() => input.current?.focus());
+            }}
+          />
         </div>
       )}
 
@@ -295,7 +399,7 @@ export function BiblicalAiChat(props: {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={MAX_QUESTION}
-          placeholder={props.passage ? `Ask about ${props.passage}…` : "Ask a biblical question, e.g. What does Romans 8:28 mean?"}
+          placeholder={props.passage ? `Ask about ${props.passage}…` : "Ask anything about the Bible…"}
           className="min-h-24"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
@@ -321,7 +425,7 @@ export function BiblicalAiChat(props: {
             ) : (
               <>
                 No questions left today; they come back over the next 24 hours.{" "}
-                {!props.allowedDepths.includes("deep") && (
+                {props.freePlan && (
                   <a href="/profile/billing" className="font-semibold text-gold-highlight underline-offset-4 hover:underline">
                     Pro All Access
                   </a>
@@ -331,12 +435,7 @@ export function BiblicalAiChat(props: {
             )}
           </span>
           <div className="flex gap-2">
-            {messages.length > 0 && (
-              <Button type="button" variant="ghost" size="sm" onClick={newStudy}>
-                <Plus aria-hidden /> New study
-              </Button>
-            )}
-            <Button type="submit" size="sm" disabled={Boolean(pending) || question.trim().length < 3 || left === 0}>
+            <Button type="submit" size="sm" disabled={Boolean(pending) || Boolean(studyOffer) || question.trim().length < 3 || (left === 0 && !parseStudyRequest(question))}>
               <Send aria-hidden /> Ask
             </Button>
           </div>

@@ -113,7 +113,7 @@ export default async function JournalEntryPage({ params, searchParams }: { param
             <section className="rounded-2xl border border-gold-muted/60 bg-card p-4" aria-labelledby="biblical-ai-share-title">
               <h2 id="biblical-ai-share-title" className="font-semibold">Find Scripture for this entry</h2>
               <p className="mt-1 text-sm text-muted-foreground">Opens Biblical AI with this entry attached. You see it before anything is sent, can remove it, and nothing leaves the app until you choose Ask.</p>
-              <Link href={askHref({ category: "personal", share: `journal:${e.id}`, q: e.kind !== "reflection" ? "Which passages of Scripture speak to this prayer, and how can I pray them?" : "What does Scripture say that can help me with what I wrote?" })} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10" data-testid="journal-biblical-ai">
+              <Link href={askHref({ share: `journal:${e.id}`, q: e.kind !== "reflection" ? "Which passages of Scripture speak to this prayer, and how can I pray them?" : "What does Scripture say that can help me with what I wrote?" })} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10" data-testid="journal-biblical-ai">
                 Ask Biblical AI
               </Link>
             </section>

@@ -27,6 +27,7 @@ import { isFlagOn } from "@/server/flags";
 import { logError, logInfo } from "@/server/log";
 import { AiError, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
+import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 
 /*
@@ -276,7 +277,8 @@ export interface AskInput {
   plan: Plan;
   question: string;
   depth: Depth;
-  category: CategoryId;
+  /** Optional hint (a suggested question or a link); the areas are worked out from the question itself. */
+  category?: CategoryId | null;
   requestId: string;
   conversationId?: string | null;
   /** The passage being studied (from the reader), as a reference. */
@@ -290,7 +292,7 @@ export interface AskInput {
 export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   const question = input.question.trim().slice(0, MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
-  if (!categoryById(input.category)) return { ok: false, code: "invalid", error: "Choose a study area." };
+  if (input.category && !categoryById(input.category)) return { ok: false, code: "invalid", error: "That isn't a study area." };
   const passageRef = input.passage ? parseReference(input.passage) : null;
   if (input.passage && (!passageRef || !passageText(passageRef))) return { ok: false, code: "invalid", error: "That passage isn't in the Bible." };
   const pre = await preflight(input.userId, input.plan, input.depth);
@@ -313,15 +315,17 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   // index, so a second request with the same id (a double tap, a retry while the first is still running) can't ask
   // and pay a second time. It is removed again if the question fails.
   const passageFocus = passageRef ? formatReference(passageRef) : null;
-  const claim = await claimRequest(input, question, passageFocus);
+  // The knowledge areas come from the question itself (often several, combined in one answer); never a menu choice.
+  const route = routeQuestion(question, { passage: passageFocus, hint: input.category ?? null });
+  const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
   input.onStatus?.("retrieving");
-  const scripture = retrieveScripture(question, { depth: input.depth, category: input.category, passage: passageFocus });
+  const scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus });
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
   const userMessage = buildUserMessage({
     question,
     depth: input.depth,
-    category: input.category,
+    areas: route.areas,
     passages: scripture.passages,
     crossReferences: scripture.crossReferences,
     words: scripture.words,
@@ -453,7 +457,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         .eq("id", usageId);
       if (error) logError("biblical_ai.usage", error);
     }
-    logInfo("biblical_ai.answered", { depth: input.depth, category: input.category, ms: Date.now() - started, validationFailures, limitations: answer.limitations.length });
+    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, limitations: answer.limitations.length });
     return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
   } catch (err) {
     await releaseClaim(input.userId, claim);
@@ -520,8 +524,8 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   const { data: existing } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
   if (existing) return { ok: true, studyId: existing.id as string, study: (existing.content as { plan: StudyPlan }).plan, replayed: true };
 
-  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", category: "personal", passage: input.passage ?? null });
-  const userMessage = `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", category: "personal", passages: scripture.passages, crossReferences: scripture.crossReferences, words: [], documents: [] })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
+  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null });
+  const userMessage = `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: scripture.passages, crossReferences: scripture.crossReferences, words: [], documents: [] })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
   const started = Date.now();
   let usageId: number | null = null;
   let modelUsed = "";

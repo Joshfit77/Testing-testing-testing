@@ -9,27 +9,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { confirmDialog } from "@/components/ui/confirm";
-import { categoryById, type CategoryId } from "@/lib/biblical-ai/config";
-import { askHref } from "@/lib/biblical-ai/links";
+import { askHref, CHAT_PATH } from "@/lib/biblical-ai/links";
 import { deleteAllConversationsAction, deleteConversationAction, renameConversationAction } from "@/server/actions/biblical-ai";
 
 export interface ConversationRow {
   id: string;
   title: string;
-  category: CategoryId;
   passage: string | null;
   updatedAt: string;
 }
 
 /** The member's Biblical AI conversations: open, rename, delete one, or delete all. */
-export function ConversationList({ conversations }: { conversations: ConversationRow[] }) {
+export function ConversationList({ conversations, currentId = null, onOpen }: { conversations: ConversationRow[]; currentId?: string | null; onOpen?: () => void }) {
   const router = useRouter();
   const [rows, setRows] = useState(conversations);
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [pending, start] = useSafeTransition();
 
-  if (!rows.length) return <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">Your studies will appear here.</p>;
+  if (!rows.length) return <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">Your conversations will appear here.</p>;
 
   return (
     <div className="space-y-2">
@@ -62,11 +60,12 @@ export function ConversationList({ conversations }: { conversations: Conversatio
               </form>
             ) : (
               <>
-                <Link href={askHref({ conversation: c.id })} className="min-w-0 flex-1 py-1">
+                <Link href={askHref({ conversation: c.id })} onClick={onOpen} aria-current={c.id === currentId ? "page" : undefined} className="min-h-11 min-w-0 flex-1 py-1">
                   <span className="block truncate font-semibold">{c.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {categoryById(c.category)?.title}
-                    {c.passage ? ` · ${c.passage}` : ""} · {new Date(c.updatedAt).toLocaleDateString()}
+                    {c.passage ? `${c.passage} · ` : ""}
+                    {new Date(c.updatedAt).toLocaleDateString()}
+                    {c.id === currentId ? " · Open now" : ""}
                   </span>
                 </Link>
                 <Button
@@ -93,6 +92,11 @@ export function ConversationList({ conversations }: { conversations: Conversatio
                       const r = await deleteConversationAction(c.id);
                       if (!r.ok) return toast.error(r.error);
                       setRows((all) => all.filter((x) => x.id !== c.id));
+                      // Deleting the conversation on screen starts a new one.
+                      if (c.id === currentId) {
+                        onOpen?.();
+                        window.location.assign(CHAT_PATH);
+                      }
                     });
                   }}
                 >
@@ -114,7 +118,8 @@ export function ConversationList({ conversations }: { conversations: Conversatio
             const r = await deleteAllConversationsAction();
             if (!r.ok) return toast.error(r.error);
             setRows([]);
-            router.refresh();
+            if (currentId) window.location.assign(CHAT_PATH);
+            else router.refresh();
           });
         }}
       >

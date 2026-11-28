@@ -8,7 +8,7 @@
 import { bookById } from "@/lib/bible/books";
 import { findReferences } from "@/lib/bible/ai";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
-import type { CategoryId, Depth } from "./config";
+import type { Depth } from "./config";
 
 /** A Biblical AI path to come back to, or null. Only /faith/biblical-ai paths, no scheme, host or protocol-relative. */
 export function safeBack(back: string | null | undefined): string | null {
@@ -37,17 +37,19 @@ export function referenceHref(reference: string, back?: string | null): string |
   return ref ? readerHref(ref, back) : null;
 }
 
-export function askHref(opts: { category?: CategoryId; q?: string; passage?: string; depth?: Depth; conversation?: string; share?: string; action?: string }): string {
+/** The Biblical AI chat (one conversation screen; the knowledge areas are worked out from each question). */
+export const CHAT_PATH = "/faith/biblical-ai";
+
+export function askHref(opts: { q?: string; passage?: string; depth?: Depth; conversation?: string; share?: string; action?: string }): string {
   const q = new URLSearchParams();
   if (opts.conversation) q.set("c", opts.conversation);
-  if (opts.category) q.set("category", opts.category);
   if (opts.depth) q.set("depth", opts.depth);
   if (opts.passage) q.set("passage", opts.passage);
   if (opts.q) q.set("q", opts.q.slice(0, 600));
   if (opts.share) q.set("share", opts.share);
   if (opts.action) q.set("action", opts.action);
   const s = q.toString();
-  return `/faith/biblical-ai/ask${s ? `?${s}` : ""}`;
+  return `${CHAT_PATH}${s ? `?${s}` : ""}`;
 }
 
 export type Segment = { text: string } | { text: string; href: string; reference: string };

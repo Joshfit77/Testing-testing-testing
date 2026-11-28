@@ -128,6 +128,22 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(Number(event!.cost_micros)).toBeGreaterThan(0);
   });
 
+  it("one assistant: a question without any category is routed to every area it touches and answered", async () => {
+    await setFlag(true);
+    const before = requests.length;
+    const r = await ask(pro, "pro", { category: undefined, question: "What does the Greek word for love in John 3:16 mean, and how was it understood in the first century?" });
+    expect(r).toMatchObject({ ok: true });
+    if (!r.ok) return;
+    const sent = JSON.stringify(requests[before]!.messages.at(-1)!.content);
+    // Original-language words were retrieved at standard depth because the question is about Greek, and the
+    // guidance combines the areas in one answer.
+    expect(sent).toMatch(/G0025/);
+    expect(sent).toMatch(/combine them naturally in one answer/);
+    expect(sent).toMatch(/history and archaeology/);
+    const { data: convo } = await svc.from("biblical_ai_conversations").select("category").eq("id", r.conversationId).single();
+    expect(convo!.category).toBe("languages");
+  });
+
   it("a retried request id returns the saved answer: nothing is asked or counted twice", async () => {
     await setFlag(true);
     const requestId = crypto.randomUUID();

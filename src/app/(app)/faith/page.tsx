@@ -147,18 +147,14 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href="/faith/biblical-ai/ask" className="inline-flex h-11 items-center rounded-full bg-gold-gradient px-4 text-sm font-semibold text-black hover:brightness-110">
+            <Link href="/faith/biblical-ai" className="inline-flex h-11 items-center rounded-full bg-gold-gradient px-4 text-sm font-semibold text-black hover:brightness-110">
               Ask a Biblical Question
             </Link>
             {lastStudy ? (
-              <Link href={`/faith/biblical-ai/ask?c=${lastStudy}`} className="inline-flex h-11 items-center rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
+              <Link href={`/faith/biblical-ai?c=${lastStudy}`} className="inline-flex h-11 items-center rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
                 Continue previous study
               </Link>
-            ) : (
-              <Link href="/faith/biblical-ai" className="inline-flex h-11 items-center rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
-                Explore study areas
-              </Link>
-            )}
+            ) : null}
           </div>
         </section>
       )}

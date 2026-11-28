@@ -13,6 +13,7 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { ANSWER_TOOL, rawAnswerSchema, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
+import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { formatReference, parseReference } from "@/lib/bible/reference";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
@@ -54,8 +55,9 @@ async function main() {
   const set = EVAL_QUESTIONS.filter((q) => !topic || q.topic === topic).slice(0, limit);
   const rows: Row[] = [];
   for (const q of set) {
-    const r = retrieveScripture(q.question, { depth: q.depth, category: q.category });
-    const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage({ question: q.question, depth: q.depth, category: q.category, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [] }) }];
+    const areas = routeQuestion(q.question).areas;
+    const r = retrieveScripture(q.question, { depth: q.depth, areas });
+    const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage({ question: q.question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [] }) }];
     let first: string[] = [];
     let final: ReturnType<typeof validateAnswer> | null = null;
     let cost = 0;

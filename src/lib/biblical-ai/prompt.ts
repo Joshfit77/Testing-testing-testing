@@ -43,6 +43,13 @@ export const DEPTH_GUIDANCE: Record<Depth, string> = {
   deep: "Depth: deep study. A thorough answer (about 300–600 words), supporting passages, literary and historical context, original-language notes on the key words provided, cross-references, labelled historical evidence where relevant, application, three to five reflection questions and further study.",
 };
 
+/** Guidance for every area the question touches, as one instruction (the member never picks an area). */
+function areaGuidance(areas: CategoryId[]): string {
+  const lines = [...new Set(areas)].map((a) => CATEGORY_GUIDANCE[a]);
+  if (lines.length <= 1) return lines[0] ?? CATEGORY_GUIDANCE.scripture;
+  return `This question touches several areas; combine them naturally in one answer:\n${lines.map((l) => `- ${l}`).join("\n")}`;
+}
+
 const CATEGORY_GUIDANCE: Record<CategoryId, string> = {
   scripture: "Focus: understanding Scripture in its context.",
   doctrine: "Focus: the Gospel and biblical doctrine; show the texts each point rests on.",
@@ -82,7 +89,8 @@ function data(text: string): string {
 export function buildUserMessage(input: {
   question: string;
   depth: Depth;
-  category: CategoryId;
+  /** The knowledge areas the question touches (routeQuestion), combined into one answer. */
+  areas: CategoryId[];
   passages: PromptPassage[];
   crossReferences: PromptPassage[];
   words: PromptWord[];
@@ -101,7 +109,7 @@ export function buildUserMessage(input: {
     block("knowledge", input.documents.map((d) => `[${d.id}] (by ${data(d.author)}) ${data(d.title)}: ${data(d.body)}`).join("\n\n")),
     input.memberShared ? block("member_shared", data(input.memberShared)) : "",
     DEPTH_GUIDANCE[input.depth],
-    CATEGORY_GUIDANCE[input.category],
+    areaGuidance(input.areas),
     input.passageFocus ? `The member is studying ${input.passageFocus}.` : "",
     `<question>\n${data(input.question)}\n</question>`,
   ]

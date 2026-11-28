@@ -28,6 +28,7 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 | G-13 | Theological review of the live answers by a qualified reviewer | **Not done: owner** | Review the eval output against each question's `expect` and `avoid` notes; fix the prompt and retest until the agreed pass rate |
 | G-14 | Teacher material licensing | **Blocked: licensing** | All 11 teachers are `pending_review` with no content loaded. Biblical AI works on Scripture and the original-language data alone. Approval needs a founder (`FOUNDER_USER_IDS`) and, where the licence requires it, the credit text |
 | G-19 | Teachers internal only: one assistant, no profiles, directory, menus or modes | **Passed** | Teacher list server-only; guard test; the instructions don't name teachers; the checks remove unrequested names; members can't read the inventory (integration test); no teacher names in the browser bundle (checked after build) |
+| G-20 | One conversational assistant: no categories to choose; automatic routing across every knowledge area; history, saved studies, suggestions, depth and studies in the chat | **Passed** | Routing unit tests; integration test (question without a category routed to languages and history); browser test of the whole chat flow |
 | G-15 | Privacy policy and Terms mention Biblical AI | **Not done: owner** | Questions sent to the AI provider, optional journal sharing, inaccuracy reports, retention (D-11, D-12) |
 | G-16 | Physical device testing (iPhone, Android) | **Not done: owner** | Not tested on a physical device. The web build and the Capacitor checks run in CI only |
 | G-17 | Production database migration | **Not done: owner** | Additive migration `20261128000100_biblical_ai.sql`; apply, then `npm run db:verify`. Rollback SQL is in its header |
@@ -103,15 +104,14 @@ finding was either fixed with a regression test or is listed here as accepted.
 |---|---|
 | Typecheck (`tsc --noEmit`) | Passed |
 | Lint (`eslint .`) | Passed |
-| Unit (all) | 307 files: 5,049 passed, 1 skipped (pre-existing) |
-| Integration (all, local Supabase) | 103 files: 704 passed, 1 skipped (pre-existing) |
+| Unit (all) | 308 files: 5,057 passed, 1 skipped (pre-existing) |
+| Integration (all, local Supabase) | 103 files: 705 passed, 1 skipped (pre-existing) |
 | Production build | Passed. No teacher name appears anywhere in the browser bundle (`.next/static`) |
-| Browser, mocked AI (all) | 168 passed, 101 skipped (the same skips as the baseline), 1 failed: see below |
+| Browser, mocked AI (all) | 169 passed, 101 skipped (the same skips as the baseline), none failed |
 
-The one browser failure was `e2e/fast-logging.spec.ts` "skip exercise from the card…". It timed out after 90 s
-waiting for the Complete-set button during the full run. It covers workout logging, which this branch doesn't change.
-It passed in the two earlier full runs on this branch, and 3 of 3 times when rerun alone. It is recorded as an
-intermittent failure under load, not fixed or weakened; CI runs it again.
+`e2e/fast-logging.spec.ts` ("skip exercise from the card…") timed out once in an earlier full run on this branch. It
+covers workout logging, which this branch doesn't change. It passed 3 of 3 times alone and passed in this full run. It
+is noted as intermittent under load; the test was not changed.
 
 The suites run against a local Supabase and a local stand-in for the AI API. No paid AI call was made.
 

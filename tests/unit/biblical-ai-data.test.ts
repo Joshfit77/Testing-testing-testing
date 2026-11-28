@@ -129,7 +129,7 @@ describe("cross references", () => {
 
 describe("retrieval", () => {
   it("retrieves a named passage, its cross references and, for deep studies, its original words", () => {
-    const r = retrieveScripture("What does John 3:16 mean?", { depth: "deep", category: "scripture" });
+    const r = retrieveScripture("What does John 3:16 mean?", { depth: "deep", areas: ["scripture"] });
     expect(r.passages[0]).toMatchObject({ reference: "John 3:16" });
     expect(r.passages[0]!.text).toBe(passageText({ bookId: "JHN", chapter: 3, verseStart: 16 }));
     expect(r.crossReferences.length).toBeGreaterThan(0);
@@ -138,7 +138,7 @@ describe("retrieval", () => {
   });
 
   it("quick answers stay small and add no original-language words; topic questions find verses by their words", () => {
-    const q = retrieveScripture("What does the Bible say about forgiveness?", { depth: "quick", category: "doctrine" });
+    const q = retrieveScripture("What does the Bible say about forgiveness?", { depth: "quick", areas: ["doctrine"] });
     expect(q.words).toEqual([]);
     expect(q.crossReferences).toEqual([]);
     expect(q.passages.length).toBeGreaterThan(0);
@@ -147,11 +147,11 @@ describe("retrieval", () => {
   });
 
   it("never exceeds the verse budget, and invented references retrieve nothing", () => {
-    const big = retrieveScripture("Explain Psalm 119 and Genesis 1–3 and Isaiah 40–55", { depth: "deep", category: "scripture" });
+    const big = retrieveScripture("Explain Psalm 119 and Genesis 1–3 and Isaiah 40–55", { depth: "deep", areas: ["scripture"] });
     const verses = [...big.passages, ...big.crossReferences].reduce((n, p) => n + p.text.split(/(?<=[.!?”])\s+/).length, 0);
     expect(verses).toBeGreaterThan(0);
     expect(big.passages.length).toBeLessThan(40);
-    expect(retrieveScripture("What does Hezekiah 3:5 say?", { depth: "quick", category: "scripture" }).passages.some((p) => /Hezekiah/.test(p.reference))).toBe(false);
+    expect(retrieveScripture("What does Hezekiah 3:5 say?", { depth: "quick", areas: ["scripture"] }).passages.some((p) => /Hezekiah/.test(p.reference))).toBe(false);
   });
 });
 
@@ -166,7 +166,9 @@ describe("links", () => {
   it("every real reference in prose becomes a link; others stay text", () => {
     const segs = linkReferences("Read Romans 8:28 and Hezekiah 3:5.", (r) => r === "Romans 8:28");
     expect(segs).toEqual([{ text: "Read " }, { text: "Romans 8:28", href: "/faith/bible/romans/8?v=28&from=ai#v28", reference: "Romans 8:28" }, { text: " and Hezekiah 3:5." }]);
-    expect(askHref({ category: "languages", q: "x", passage: "John 1:1" })).toBe("/faith/biblical-ai/ask?category=languages&passage=John+1%3A1&q=x");
+    // One chat: links open it with a question or passage ready, never a category.
+    expect(askHref({ q: "x", passage: "John 1:1" })).toBe("/faith/biblical-ai?passage=John+1%3A1&q=x");
+    expect(askHref({ conversation: "abc" })).toBe("/faith/biblical-ai?c=abc");
   });
 });
 

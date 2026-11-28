@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { parseReference } from "@/lib/bible/reference";
 import { getPassage } from "@/server/bible/text";
+import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 import { EVAL_QUESTIONS } from "../biblical-ai-eval/questions";
 
@@ -43,7 +44,8 @@ describe("Biblical AI evaluation set", () => {
       const inQuestion = q.refs.filter((ref) => q.question.includes(ref.split(":")[0]!) && /\d/.test(ref));
       if (!inQuestion.length) continue;
       named++;
-      const got = retrieveScripture(q.question, { depth: q.depth, category: q.category });
+      // Routed exactly as in production: the areas come from the question, never from a menu.
+      const got = retrieveScripture(q.question, { depth: q.depth, areas: routeQuestion(q.question).areas });
       if (!got.passages.length) misses.push(q.id);
     }
     expect(named).toBeGreaterThan(20);

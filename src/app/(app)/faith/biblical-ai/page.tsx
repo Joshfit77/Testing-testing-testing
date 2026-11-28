@@ -1,60 +1,122 @@
 import Link from "next/link";
-import { BookMarked, BookOpen, Cross, GraduationCap, History, Info, Landmark, Languages, MessageSquareText, Plus, Shield, Sparkles, UserRound } from "lucide-react";
+import { notFound } from "next/navigation";
+import { BookOpen, Info } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
 import { AiConsentCard } from "@/components/coach/ai-consent-card";
-import { ConversationList } from "@/components/biblical-ai/conversation-list";
-import { BIBLICAL_AI_DISCLAIMER, BIBLICAL_AI_NAME, BIBLICAL_AI_SUBTITLE, BIBLICAL_AI_TAGLINE, CATEGORIES, type CategoryId } from "@/lib/biblical-ai/config";
-import { askHref } from "@/lib/biblical-ai/links";
+import { BiblicalAiChat, type ChatMessage } from "@/components/biblical-ai/biblical-ai-chat";
+import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { BIBLICAL_AI_DISCLAIMER, BIBLICAL_AI_NAME, BIBLICAL_AI_SUBTITLE, PASSAGE_ACTIONS, SUGGESTED_QUESTIONS, type Depth } from "@/lib/biblical-ai/config";
+import { formatReference, parseReference } from "@/lib/bible/reference";
+import { readerHref } from "@/lib/biblical-ai/links";
+import { journalSharingAllowed } from "@/lib/domain/journal";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { getProfile } from "@/server/auth";
+import { passageText } from "@/server/bible/text";
 import { loadBiblicalAiAccess } from "@/server/biblical-ai-access";
+import { citedPassage } from "@/server/services/biblical-ai";
 
 export const metadata = { title: "Narrow Gate Biblical AI" };
 
-const ICONS: Record<CategoryId, typeof BookOpen> = { scripture: BookOpen, doctrine: Cross, apologetics: Shield, languages: Languages, history: Landmark, personal: UserRound };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The Biblical AI dashboard: six study areas (folded), the member's recent studies, saved studies and limits. */
-export default async function BiblicalAiPage() {
+type Search = { c?: string; q?: string; passage?: string; depth?: string; action?: string; share?: string };
+
+/**
+ * Narrow Gate Biblical AI: one conversational assistant. There are no categories to choose: each question is routed
+ * on the server to every knowledge area it touches (Scripture, doctrine, apologetics, Hebrew, Aramaic and Greek,
+ * history and archaeology, personal study). The page opens a new conversation (optionally on a passage from the
+ * reader, a starting question, or a journal entry the member chose to share) or an existing one (?c=…), which only
+ * its owner can open. History, saved studies and personalized studies are reached from the chat itself.
+ */
+export default async function BiblicalAiPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const sp = await searchParams;
   const access = await loadBiblicalAiAccess();
   const supabase = await getServerSupabase();
-  const { data: convos } = await supabase
-    .from("biblical_ai_conversations")
-    .select("id, title, category, passage, updated_at")
-    .eq("user_id", access.user.id)
-    .order("updated_at", { ascending: false })
-    .limit(Math.min(access.limits.historyListed, 20));
+
+  let conversation: { id: string; title: string; passage: string | null } | null = null;
+  let messages: ChatMessage[] = [];
+  if (sp.c) {
+    if (!uuid.test(sp.c)) notFound();
+    // RLS: only the member's own conversation is readable.
+    const { data } = await supabase.from("biblical_ai_conversations").select("id, title, passage").eq("id", sp.c).maybeSingle();
+    if (!data) notFound();
+    conversation = { id: data.id as string, title: data.title as string, passage: (data.passage as string | null) ?? null };
+    const { data: rows } = await supabase.from("biblical_ai_messages").select("id, role, content, answer").eq("conversation_id", sp.c).order("created_at").limit(60);
+    const ids = (rows ?? []).filter((r) => r.role === "assistant").map((r) => r.id as string);
+    const { data: savedRows } = ids.length ? await supabase.from("biblical_ai_saved_studies").select("message_id").in("message_id", ids) : { data: [] };
+    const savedIds = new Set((savedRows ?? []).map((s) => s.message_id as string));
+    messages = (rows ?? []).map((r) => {
+      const answer = (r.answer as ValidatedAnswer | null) ?? null;
+      return {
+        id: r.id as string,
+        role: r.role as "user" | "assistant",
+        content: r.content as string,
+        answer,
+        saved: savedIds.has(r.id as string),
+        passages: answer ? answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is NonNullable<typeof p> => Boolean(p)) : [],
+      };
+    });
+  }
+
+  const passageRef = sp.passage ? parseReference(sp.passage) : null;
+  const passage = conversation?.passage ?? (passageRef && passageText(passageRef) ? formatReference(passageRef) : null);
+  const action = PASSAGE_ACTIONS.find((a) => a.id === sp.action);
+  const initialQuestion = (action && passage ? action.prompt.replace("{ref}", passage) : sp.q)?.slice(0, 600);
+  const depth = (action?.depth ?? (["quick", "standard", "deep"].includes(sp.depth ?? "") ? sp.depth : "standard")) as Depth;
+
+  // A journal entry the member chose to share ("share=journal:<id>"): read through RLS, shown before anything is
+  // sent, and only with the separate journal permission (the same one the AI Coach needs).
+  let shared: { label: string; text: string } | null = null;
+  let journalBlocked = false;
+  const journalId = sp.share?.startsWith("journal:") ? sp.share.slice(8) : null;
+  if (journalId && uuid.test(journalId)) {
+    if (!journalSharingAllowed(await getProfile(access.user.id))) journalBlocked = true;
+    else {
+      const { data: entry } = await supabase.from("faith_journal_entries").select("title, body, entry_date").eq("id", journalId).maybeSingle();
+      if (entry) shared = { label: (entry.title as string | null) || `Journal entry, ${entry.entry_date as string}`, text: String(entry.body).slice(0, 2000) };
+    }
+  }
+
+  const passageHref = passageRef ? readerHref(passageRef, null) : null;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-2xl space-y-3">
       <BackLink href="/faith">Faith</BackLink>
-      <header className="relative overflow-hidden rounded-2xl border border-gold-muted bg-[radial-gradient(120%_120%_at_100%_0%,rgba(212,175,55,0.18),transparent_60%)] bg-card p-5" data-testid="biblical-ai-header">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-          <Sparkles className="size-3.5" aria-hidden /> Faith
-        </p>
-        <h1 className="mt-1 font-display text-[1.75rem] font-bold leading-tight">{BIBLICAL_AI_NAME}</h1>
-        <p className="font-serif text-lg italic text-champagne">{BIBLICAL_AI_SUBTITLE}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{BIBLICAL_AI_TAGLINE}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/faith/biblical-ai/ask" className="inline-flex h-11 items-center gap-2 rounded-full bg-gold-gradient px-5 text-sm font-semibold text-black shadow-bronze hover:brightness-110" data-testid="biblical-ai-ask-cta">
-            <MessageSquareText className="size-4" aria-hidden /> Ask a Biblical Question
-          </Link>
-          {convos?.[0] && (
-            <Link href={askHref({ conversation: convos[0].id as string })} className="inline-flex h-11 items-center gap-2 rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
-              <History className="size-4" aria-hidden /> Continue previous study
-            </Link>
-          )}
-        </div>
+      <header data-testid="biblical-ai-header">
+        <h1 className="font-display text-2xl font-bold leading-tight">{BIBLICAL_AI_NAME}</h1>
+        <p className="font-serif text-base italic text-champagne">{BIBLICAL_AI_SUBTITLE}</p>
+        {conversation && <p className="mt-1 truncate text-sm font-semibold text-gold-highlight" data-testid="biblical-ai-conversation-title">{conversation.title}</p>}
+        {passage && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Studying{" "}
+            {passageHref ? (
+              <Link href={passageHref} className="inline-flex min-h-11 items-center gap-1 font-semibold text-gold-highlight hover:underline">
+                <BookOpen className="size-3.5" aria-hidden /> {passage}
+              </Link>
+            ) : (
+              passage
+            )}
+          </p>
+        )}
       </header>
 
-      <p className="flex items-start gap-2 rounded-xl border border-border bg-elevated/50 p-3 text-sm text-muted-foreground">
-        <Info className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
-        <span>
-          {BIBLICAL_AI_DISCLAIMER} Your questions are sent to our AI provider to be answered; your prayer journal and notes are never sent unless you choose to share a specific entry.
-        </span>
-      </p>
+      {journalBlocked && (
+        <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="biblical-ai-journal-consent">
+          Your journal entry wasn&apos;t attached. Sharing journal entries with AI is off; turn on &ldquo;Share prayer journal entries with the AI Coach&rdquo; in{" "}
+          <Link href="/profile" className="font-semibold text-gold-highlight underline">
+            Profile
+          </Link>{" "}
+          first. You can still ask without it.
+        </p>
+      )}
 
       {!access.canAsk ? (
         <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="biblical-ai-unavailable">
-          Biblical AI is temporarily unavailable. The Bible, word studies and your saved studies are still here.
+          Biblical AI is temporarily unavailable. The Bible, word studies and your{" "}
+          <Link href="/faith/biblical-ai/saved" className="font-semibold text-gold-highlight underline">
+            saved studies
+          </Link>{" "}
+          are still here.
         </p>
       ) : !access.consented ? (
         <div className="space-y-3" data-testid="biblical-ai-consent">
@@ -64,67 +126,28 @@ export default async function BiblicalAiPage() {
           <AiConsentCard />
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground" data-testid="biblical-ai-limits">
-          {access.remainingToday} question{access.remainingToday === 1 ? "" : "s"} left today
-          {access.limits.tier === "free" ? " on the Free plan. Deep studies, original-language analysis and personalized studies are included with Pro All Access." : "."}
-        </p>
+        <BiblicalAiChat
+          key={conversation?.id ?? "new"}
+          conversationId={conversation?.id ?? null}
+          initialMessages={messages}
+          depth={depth}
+          allowedDepths={access.limits.depths}
+          initialQuestion={initialQuestion}
+          passage={passage}
+          shared={shared}
+          remainingToday={access.remainingToday}
+          canPlan={access.limits.studyPlans}
+          suggestions={SUGGESTED_QUESTIONS}
+          freePlan={access.limits.tier === "free"}
+        />
       )}
 
-      <section aria-labelledby="areas-title" className="space-y-2">
-        <h2 id="areas-title" className="text-lg font-semibold">
-          Study areas
-        </h2>
-        {CATEGORIES.map((c) => {
-          const Icon = ICONS[c.id];
-          return (
-            <details key={c.id} className="group rounded-2xl border border-border bg-card" data-testid={`category-${c.id}`}>
-              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 [&::-webkit-details-marker]:hidden">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-gold-muted bg-gold/10">
-                  <Icon className="size-4 text-gold" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{c.title}</span>
-                  <span className="block text-sm text-muted-foreground">{c.description}</span>
-                </span>
-                <span aria-hidden className="text-gold transition-transform group-open:rotate-90">›</span>
-              </summary>
-              <ul className="grid gap-1 px-4 pb-4 sm:grid-cols-2">
-                {c.topics.map((t) => (
-                  <li key={t.label}>
-                    <Link
-                      href={t.label === "Personalized Bible study" ? "/faith/biblical-ai/studies/new" : askHref({ category: c.id, q: t.prompt || undefined, depth: c.id === "languages" ? "deep" : undefined })}
-                      className="flex min-h-11 items-center rounded-lg border border-border px-3 text-sm hover:border-gold-muted"
-                    >
-                      {t.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          );
-        })}
-      </section>
-
-      <nav aria-label="Your studies" className="grid grid-cols-2 gap-2">
-        <Link href="/faith/biblical-ai/saved" className="flex min-h-14 items-center gap-2 rounded-2xl border border-border bg-card px-4 text-sm font-semibold hover:border-gold-muted">
-          <BookMarked className="size-5 text-gold" aria-hidden /> Saved studies
-        </Link>
-        <Link href="/faith/biblical-ai/studies/new" className="flex min-h-14 items-center gap-2 rounded-2xl border border-border bg-card px-4 text-sm font-semibold hover:border-gold-muted">
-          <GraduationCap className="size-5 text-gold" aria-hidden /> New personalized study
-        </Link>
-      </nav>
-
-      <section aria-labelledby="recent-title" className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 id="recent-title" className="text-lg font-semibold">
-            Recent studies
-          </h2>
-          <Link href="/faith/biblical-ai/ask" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight">
-            <Plus className="size-4" aria-hidden /> New
-          </Link>
-        </div>
-        <ConversationList conversations={(convos ?? []).map((c) => ({ id: c.id as string, title: c.title as string, category: c.category as CategoryId, passage: (c.passage as string | null) ?? null, updatedAt: c.updated_at as string }))} />
-      </section>
+      <p className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
+        <Info className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
+        <span>
+          {BIBLICAL_AI_DISCLAIMER} Your questions are sent to our AI provider to be answered; your prayer journal and notes are never sent unless you choose to share a specific entry.
+        </span>
+      </p>
     </div>
   );
 }
