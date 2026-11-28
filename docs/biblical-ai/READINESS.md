@@ -23,7 +23,7 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 | G-8 | Independent accuracy review findings fixed | **Passed** | 10 adversarial unit tests; 9 new integration tests |
 | G-9 | Independent UX and accessibility review findings fixed | **Passed** | Touch targets of 44 px, per-word `lang`, labels, live region, focus; see below |
 | G-10 | Automated suites green | **Passed** (local) | See "Test results" |
-| G-11 | GitHub workflows green on the branch, nothing published | **Pending** | Dispatch CI, iOS checks and Android (publish off) on the branch |
+| G-11 | GitHub workflows green on the branch, nothing published | **Passed** | On `aa7bfb04` (manual runs, publishing off): CI run 46193360581, iOS checks run 46193363110, Android build run 46193365739. Pushing this branch starts no workflow; only `main`, release branches or a manual run with "publish" ticked can publish |
 | G-12 | Live evaluation of the 320 questions on the real model | **Not run: owner** | `scripts/eval/run-biblical-ai-eval.ts` needs an approved API key. Estimated cost: under $1 for quick and standard, about $9 for deep on Sonnet |
 | G-13 | Theological review of the live answers by a qualified reviewer | **Not done: owner** | Review the eval output against each question's `expect` and `avoid` notes; fix the prompt and retest until the agreed pass rate |
 | G-14 | Teacher material licensing | **Blocked: licensing** | All 11 teachers are `pending_review` with no content loaded. Biblical AI works on Scripture and the original-language data alone. Approval needs a founder (`FOUNDER_USER_IDS`) and, where the licence requires it, the credit text |
