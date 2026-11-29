@@ -40,7 +40,7 @@ describe("automatic knowledge routing", () => {
     const m = buildUserMessage({ question: "x", depth: "standard", areas: ["languages", "history"], passages: [], crossReferences: [], words: [], documents: [] });
     expect(m).toMatch(/combine them naturally in one answer/);
     expect(m).toMatch(/original languages/);
-    expect(m).toMatch(/history and archaeology/);
+    expect(m).toMatch(/manuscripts and archaeology/);
   });
 
   it("routes every evaluation question to at least one area, and the set spans every area", () => {

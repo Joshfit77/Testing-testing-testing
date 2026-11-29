@@ -1,12 +1,12 @@
 import "server-only";
 
 /**
- * The eleven approved modern teachers (founder's list, 2026-11-28): internal theological knowledge sources for the one
- * Narrow Gate Biblical AI assistant. Server-only and never shown to members: there are no teacher profiles, directories,
- * selection menus or teacher-specific modes. Their verified, licensed material (biblical_ai_source_documents, managed
- * in the restricted admin backend) informs answers that the assistant writes in its own words; Scripture stays the
- * final authority. The answer checks use these names to remove any mention of a teacher that the member didn't ask
- * about, and any attribution without a verified document (src/lib/biblical-ai/answer.ts).
+ * The eleven approved teachers (founder's list, 2026-11-28). No material of theirs (sermons, books, articles,
+ * transcripts, photographs, biographies) is imported, stored or shown (founder decision, 2026-11-29): the shared
+ * biblical understanding they represent is expressed in the app's own theological framework
+ * (src/lib/biblical-ai/framework.ts). This server-only list exists only as a guardrail: the answer checks
+ * (src/lib/biblical-ai/answer.ts) remove any sentence that names one of them or attributes a view to them, and add a
+ * fixed note when a member asks about one. Never shown to members; never sent to the AI.
  */
 export const APPROVED_TEACHERS: { slug: string; name: string; ministry: string | null }[] = [
   { slug: "john-macarthur", name: "John MacArthur", ministry: "Grace to You" },

@@ -1,7 +1,7 @@
 import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
-import { ANSWER_TOOL, CRISIS_PATTERN, SAFETY_TEXT, answerToText, checkText, rawAnswerSchema, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, CRISIS_PATTERN, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, rawAnswerSchema, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -27,6 +27,7 @@ import { isFlagOn } from "@/server/flags";
 import { logError, logInfo } from "@/server/log";
 import { AiError, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
+import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 
@@ -129,7 +130,7 @@ export function citedPassage(reference: string): CitedPassage | null {
 async function retrieveDocuments(question: string, limit: number): Promise<SourceDocument[]> {
   if (limit <= 0) return [];
   const admin = getServiceSupabase();
-  const { data: sources, error } = await admin.from("biblical_ai_sources").select("slug, attribution, attribution_required").eq("status", "approved").in("kind", ["teacher", "history"]);
+  const { data: sources, error } = await admin.from("biblical_ai_sources").select("slug, attribution, attribution_required").eq("status", "approved").eq("kind", "history");
   if (error) {
     logError("biblical_ai.sources", error);
     return [];
@@ -353,6 +354,8 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         let validated: ReturnType<typeof validateAnswer> | null = null;
         let budget = MAX_TOKENS[input.depth];
         const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references };
+        // Sonnet 5.5 can't be forced to call the tool; Haiku 5.5 runs without thinking (model-params.ts).
+        const call = toolCallParams(model, ANSWER_TOOL.name);
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
           const msg = await client.messages.create(
             {
@@ -360,7 +363,8 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
               max_tokens: budget,
               system: [{ type: "text", text: BIBLICAL_AI_SYSTEM, cache_control: { type: "ephemeral" } }],
               tools: [ANSWER_TOOL],
-              tool_choice: { type: "tool", name: ANSWER_TOOL.name },
+              tool_choice: call.tool_choice,
+              ...(call.thinking ? { thinking: call.thinking } : {}),
               messages,
             },
             { signal: input.signal, timeout: PROVIDER_ATTEMPT_TIMEOUT_MS },
@@ -386,6 +390,11 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
             validationFailures++;
             if (attempt < MAX_ATTEMPTS && toolUse) {
               messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: "The answer did not match the required structure. Call submit_study again with every required field." }] });
+              continue;
+            }
+            // Answered in text instead of calling the tool (possible where the call can't be forced): ask once more.
+            if (attempt < MAX_ATTEMPTS && !toolUse && !call.forced) {
+              messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(ANSWER_TOOL.name) });
               continue;
             }
             break;
@@ -418,6 +427,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
             originalLanguage: [],
             history: [],
             sources: [],
+            notices: needsTeacherNotice(question) ? [TEACHER_NOTICE] : [],
             application: null,
             reflectionQuestions: [],
             furtherStudy: [],
@@ -538,9 +548,10 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
       let outputTokens = 0;
       let cost = 0;
       let out: StudyPlan | null = null;
+      const planCall = toolCallParams(model, PLAN_TOOL.name);
       for (let attempt = 1; attempt <= MAX_ATTEMPTS && !out; attempt++) {
         const msg = await client.messages.create(
-          { model, max_tokens: PLAN_TOKENS[days], system: [{ type: "text", text: STUDY_PLAN_SYSTEM, cache_control: { type: "ephemeral" } }], tools: [PLAN_TOOL], tool_choice: { type: "tool", name: PLAN_TOOL.name }, messages },
+          { model, max_tokens: PLAN_TOKENS[days], system: [{ type: "text", text: STUDY_PLAN_SYSTEM, cache_control: { type: "ephemeral" } }], tools: [PLAN_TOOL], tool_choice: planCall.tool_choice, ...(planCall.thinking ? { thinking: planCall.thinking } : {}), messages },
           { signal: input.signal, timeout: PLAN_ATTEMPT_TIMEOUT_MS },
         );
         inputTokens += msg.usage.input_tokens;
@@ -558,6 +569,10 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
           else failures = { plan: null, failures: prose.failures };
         }
         if (out) break;
+        if (attempt < MAX_ATTEMPTS && !toolUse && !planCall.forced) {
+          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(PLAN_TOOL.name) });
+          continue;
+        }
         if (attempt < MAX_ATTEMPTS && toolUse) messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: `The plan failed these checks:\n${failures.failures.slice(0, 15).map((f) => `- ${f}`).join("\n")}\nCall submit_plan again with a corrected plan.` }] });
       }
       return { value: out, inputTokens, outputTokens, costMicros: cost };

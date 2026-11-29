@@ -10431,14 +10431,16 @@ create table public.biblical_ai_feedback (
 create index biblical_ai_feedback_status_idx on public.biblical_ai_feedback (status, created_at desc);
 create index biblical_ai_feedback_user_idx on public.biblical_ai_feedback (user_id, created_at desc);
 
--- Source inventory: what Biblical AI may draw on, with rights and approval. Restricted to the admin backend (no member
--- access): teachers are internal knowledge sources for one assistant, never shown to members as profiles, a directory
--- or modes. Their material is used only from documents of an approved source, synthesised into answers in the
--- assistant's own words. 'attribution_required': the licence requires a credit, so 'attribution' is shown with
--- answers that used it; otherwise nothing about the source is shown.
+-- Source inventory: the data Biblical AI draws on, with rights and approval. Restricted to the admin backend (no member
+-- access). No teacher's sermons, books, articles, transcripts, photographs, biographies or other materials are
+-- imported (founder decision, 2026-11-29): the assistant teaches from Scripture, the original-language data and its
+-- own theological framework (src/lib/biblical-ai/framework.ts), so there is no 'teacher' kind and no teacher row.
+-- A licensed third-party reference source (kind 'history') may be added only with founder approval; its documents
+-- are used as background, never quoted. 'attribution_required': its licence requires a credit, shown with answers
+-- that used it.
 create table public.biblical_ai_sources (
   slug text primary key check (slug ~ '^[a-z0-9-]{2,60}$'),
-  kind text not null check (kind in ('scripture', 'original_language', 'lexicon', 'cross_reference', 'teacher', 'history')),
+  kind text not null check (kind in ('scripture', 'original_language', 'lexicon', 'cross_reference', 'history')),
   name text not null check (char_length(name) <= 160),
   author text check (char_length(author) <= 120),
   ministry text check (char_length(ministry) <= 160),
@@ -10485,18 +10487,7 @@ insert into public.biblical_ai_sources (slug, kind, name, author, ministry, offi
   ('stepbible-tahot', 'original_language', 'Translators Amalgamated Hebrew OT (TAHOT)', null, 'STEP Bible / Tyndale House', 'https://www.stepbible.org', 'CC BY 4.0', 'permitted', 'permitted', 'STEP Bible (www.STEPBible.org), Tyndale House, Cambridge. CC BY 4.0.', 'approved', 'Leningrad Codex text with morphology; data/original-languages.'),
   ('stepbible-tagnt', 'original_language', 'Translators Amalgamated Greek NT (TAGNT)', null, 'STEP Bible / Tyndale House', 'https://www.stepbible.org', 'CC BY 4.0 (as declared by STEPBible; includes edition markers for NA27/28 words; see docs/biblical-ai/SOURCES.md)', 'permitted', 'permitted', 'STEP Bible (www.STEPBible.org), Tyndale House, Cambridge. CC BY 4.0.', 'approved', 'Greek NT words with editions, morphology and glosses; data/original-languages.'),
   ('stepbible-lexicons', 'lexicon', 'Brief lexicons of Extended Strongs (TBESH, TBESG)', null, 'STEP Bible / Tyndale House', 'https://www.stepbible.org', 'CC BY 4.0 (abridged BDB; Abbott-Smith)', 'permitted', 'permitted', 'STEP Bible (www.STEPBible.org), Tyndale House, Cambridge. CC BY 4.0.', 'approved', null),
-  ('openbible-cross-references', 'cross_reference', 'OpenBible.info cross references', null, 'OpenBible.info', 'https://www.openbible.info/labs/cross-references/', 'CC BY', 'permitted', 'permitted', 'Cross references: OpenBible.info, CC BY.', 'approved', 'data/cross-references.'),
-  ('john-macarthur', 'teacher', 'John MacArthur', 'John MacArthur', 'Grace to You', 'https://www.gty.org', null, 'unknown', 'unknown', null, 'pending_review', 'Rights to store or reproduce material not verified. No content loaded.'),
-  ('ray-comfort', 'teacher', 'Ray Comfort', 'Ray Comfort', 'Living Waters', 'https://livingwaters.com', null, 'unknown', 'unknown', null, 'pending_review', 'Rights not verified. No content loaded.'),
-  ('john-piper', 'teacher', 'John Piper', 'John Piper', 'Desiring God', 'https://www.desiringgod.org', null, 'unknown', 'unknown', null, 'pending_review', 'Rights not verified (Desiring God publishes a resource-use policy; it must be reviewed for AI storage and commercial use). No content loaded.'),
-  ('paul-washer', 'teacher', 'Paul Washer', 'Paul Washer', 'HeartCry Missionary Society', 'https://heartcrymissionary.com', null, 'unknown', 'unknown', null, 'pending_review', 'Rights not verified. No content loaded.'),
-  ('tim-conway', 'teacher', 'Tim Conway', 'Tim Conway', 'I''ll Be Honest', 'https://illbehonest.com', null, 'unknown', 'unknown', null, 'pending_review', 'Rights not verified. No content loaded.'),
-  ('voddie-baucham', 'teacher', 'Voddie Baucham', 'Voddie Baucham', null, null, null, 'unknown', 'unknown', null, 'pending_review', 'Official ministry website not yet verified (the founder confirms it). No content loaded.'),
-  ('billy-graham', 'teacher', 'Billy Graham', 'Billy Graham', 'Billy Graham Evangelistic Association', 'https://billygraham.org', null, 'unknown', 'unknown', null, 'pending_review', 'Rights not verified. Author-level checks needed: many BGEA articles are by other writers. No content loaded.'),
-  ('alistair-begg', 'teacher', 'Alistair Begg', 'Alistair Begg', 'Truth For Life', 'https://www.truthforlife.org', null, 'unknown', 'unknown', null, 'pending_review', 'Rights not verified. No content loaded.'),
-  ('mark-spence', 'teacher', 'Mark Spence', 'Mark Spence', 'Living Waters', 'https://livingwaters.com', null, 'unknown', 'unknown', null, 'pending_review', 'Rights not verified. Author-level checks needed (Living Waters also publishes Ray Comfort). No content loaded.'),
-  ('frank-turk', 'teacher', 'Frank Turk', 'Frank Turk', null, null, null, 'unknown', 'unknown', null, 'pending_review', 'Identity and original authorship (including Pyromaniacs posts, a blog with several authors) not yet verified. No content loaded.'),
-  ('jeff-durbin', 'teacher', 'Jeff Durbin', 'Jeff Durbin', 'Apologia Studios / Apologia Church', null, null, 'unknown', 'unknown', null, 'pending_review', 'Official ministry resources not yet verified. No content loaded.')
+  ('openbible-cross-references', 'cross_reference', 'OpenBible.info cross references', null, 'OpenBible.info', 'https://www.openbible.info/labs/cross-references/', 'CC BY', 'permitted', 'permitted', 'Cross references: OpenBible.info, CC BY.', 'approved', 'data/cross-references.')
 on conflict (slug) do nothing;
 
 -- RLS: members see and delete only their own rows; nobody writes directly (the server does).
@@ -10559,7 +10550,7 @@ $$;
 revoke all on function public.biblical_ai_admin_metrics(integer) from public, anon;
 grant execute on function public.biblical_ai_admin_metrics(integer) to authenticated;
 
--- Change a source's status, with an audit row. Disabling: any administrator. Approving a teacher's material:
+-- Change a source's status, with an audit row. Disabling: any administrator. Approving third-party reference material:
 -- only the server's founder check may pass p_founder = true (the server sets it after checking the founder list, and
 -- passes the administrator as p_actor). Service role only: members and the browser can't call it.
 create or replace function public.biblical_ai_set_source_status(p_slug text, p_status text, p_reason text, p_founder boolean, p_actor uuid)
@@ -10580,7 +10571,8 @@ begin
   if v_old is null then
     raise exception 'unknown source' using errcode = '22023';
   end if;
-  if p_status = 'approved' and v_kind = 'teacher' and not coalesce(p_founder, false) then
+  -- Third-party reference material can be approved only by a founder.
+  if p_status = 'approved' and v_kind = 'history' and not coalesce(p_founder, false) then
     raise exception 'founder approval required' using errcode = '42501';
   end if;
   -- A licence that requires a credit can't be approved until the credit text is recorded.

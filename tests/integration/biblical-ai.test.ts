@@ -11,7 +11,7 @@ import { anonClient, createTestUser, deleteTestUser, grantPlan, makeAdmin, servi
 const available = await stackAvailable();
 const svc = serviceClient();
 let mock: Server;
-type Req = { model: string; system: { text: string; cache_control?: unknown }[]; tools: { name: string }[]; tool_choice: { type: string; name: string }; messages: { role: string; content: unknown }[] };
+type Req = { model: string; thinking?: { type: string }; system: { text: string; cache_control?: unknown }[]; tools: { name: string }[]; tool_choice: { type: string; name: string }; messages: { role: string; content: unknown }[] };
 const requests: Req[] = [];
 /** Tool inputs the stand-in returns, in order (the last one repeats). */
 let queue: Record<string, unknown>[] = [];
@@ -20,14 +20,14 @@ const GOOD = { title: "God's love", answer: "God loved the world and gave His So
 
 /** A queued input may carry `__stop` (the stop reason to return) and `__delay` (ms before answering). */
 function reply(tool: string, queued: Record<string, unknown>) {
-  const { __stop, __delay: _delay, ...input } = queued;
+  const { __stop, __delay: _delay, __text, ...input } = queued;
   return {
     id: `msg_${requests.length}`,
     type: "message",
     role: "assistant",
     model: "claude-haiku-5-5",
-    content: [{ type: "tool_use", id: `toolu_${requests.length}`, name: tool, input }],
-    stop_reason: (__stop as string | undefined) ?? "tool_use",
+    content: __text ? [{ type: "text", text: String(__text) }] : [{ type: "tool_use", id: `toolu_${requests.length}`, name: tool, input }],
+    stop_reason: (__stop as string | undefined) ?? (__text ? "end_turn" : "tool_use"),
     stop_sequence: null,
     usage: { input_tokens: 1500, output_tokens: 300 },
   };
@@ -139,9 +139,26 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     // guidance combines the areas in one answer.
     expect(sent).toMatch(/G0025/);
     expect(sent).toMatch(/combine them naturally in one answer/);
-    expect(sent).toMatch(/history and archaeology/);
+    expect(sent).toMatch(/manuscripts and archaeology/);
     const { data: convo } = await svc.from("biblical_ai_conversations").select("category").eq("id", r.conversationId).single();
     expect(convo!.category).toBe("languages");
+  });
+
+  it("each model gets settings it accepts: Haiku is forced to the tool with thinking off; Sonnet (deep) chooses the tool and is nudged once if it answers in text", async () => {
+    await setFlag(true);
+    queue = [GOOD];
+    let before = requests.length;
+    expect(await ask(pro, "pro", { depth: "standard" })).toMatchObject({ ok: true });
+    expect(requests[before]).toMatchObject({ model: expect.stringMatching(/haiku/), tool_choice: { type: "tool", name: "submit_study" }, thinking: { type: "disabled" } });
+
+    queue = [{ __text: "Here is my answer in plain text." }, GOOD];
+    before = requests.length;
+    const deep = await ask(pro, "pro", { depth: "deep" });
+    expect(deep).toMatchObject({ ok: true });
+    const sent = requests.slice(before);
+    expect(sent[0]).toMatchObject({ model: expect.stringMatching(/sonnet/), tool_choice: { type: "auto" }, thinking: { type: "between_tools" } });
+    expect(sent).toHaveLength(2);
+    expect(JSON.stringify(sent[1]!.messages.at(-1)!.content)).toMatch(/Call the submit_study tool now/);
   });
 
   it("a retried request id returns the saved answer: nothing is asked or counted twice", async () => {
@@ -395,76 +412,82 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     }
   });
 
-  it("admin metrics are for administrators only; source status changes are server-only and teacher approval needs a founder", async () => {
+  it("admin metrics are for administrators only; source status changes are server-only and third-party material needs a founder", async () => {
     expect((await pro.client.rpc("biblical_ai_admin_metrics", { p_days: 30 })).error).not.toBeNull();
     expect((await pro.client.rpc("biblical_ai_set_source_status", { p_slug: "bsb", p_status: "disabled", p_reason: "x", p_founder: true, p_actor: pro.id })).error).not.toBeNull();
     const admin = await createTestUser("bai-admin");
+    const slug = "test-history-reference";
     try {
       await makeAdmin(admin);
       const m = await admin.client.rpc("biblical_ai_admin_metrics", { p_days: 30 });
       expect(m.error).toBeNull();
       expect(m.data).toMatchObject({ questions: expect.any(Number), reports_open: expect.any(Number) });
       expect(JSON.stringify(m.data)).not.toMatch(/John 3:16|user_id|@example/);
-      const refused = await svc.rpc("biblical_ai_set_source_status", { p_slug: "john-piper", p_status: "approved", p_reason: "test", p_founder: false, p_actor: admin.id });
+      await svc.from("biblical_ai_sources").insert({ slug, kind: "history", name: "Test history reference", status: "pending_review" });
+      const refused = await svc.rpc("biblical_ai_set_source_status", { p_slug: slug, p_status: "approved", p_reason: "test", p_founder: false, p_actor: admin.id });
       expect(refused.error?.message).toMatch(/founder approval required/);
-      const ok = await svc.rpc("biblical_ai_set_source_status", { p_slug: "john-piper", p_status: "approved", p_reason: "test", p_founder: true, p_actor: admin.id });
+      const ok = await svc.rpc("biblical_ai_set_source_status", { p_slug: slug, p_status: "approved", p_reason: "test", p_founder: true, p_actor: admin.id });
       expect(ok.error).toBeNull();
-      const { data: audit } = await svc.from("biblical_ai_source_audit").select("old_status, new_status, changed_by").eq("source_slug", "john-piper").order("changed_at", { ascending: false }).limit(1).single();
+      const { data: audit } = await svc.from("biblical_ai_source_audit").select("old_status, new_status, changed_by").eq("source_slug", slug).order("changed_at", { ascending: false }).limit(1).single();
       expect(audit).toEqual({ old_status: "pending_review", new_status: "approved", changed_by: admin.id });
     } finally {
-      await svc.from("biblical_ai_sources").update({ status: "pending_review" }).eq("slug", "john-piper");
+      await svc.from("biblical_ai_sources").delete().eq("slug", slug);
+      await svc.from("biblical_ai_source_audit").delete().eq("source_slug", slug);
       await deleteTestUser(admin);
     }
   });
 
-  it("the source inventory holds exactly the eleven approved teachers, all pending review, with no documents loaded", async () => {
-    const { data } = await svc.from("biblical_ai_sources").select("slug, status").eq("kind", "teacher").order("slug");
-    expect(data!.map((s) => s.slug)).toEqual(["alistair-begg", "billy-graham", "frank-turk", "jeff-durbin", "john-macarthur", "john-piper", "mark-spence", "paul-washer", "ray-comfort", "tim-conway", "voddie-baucham"]);
-    expect(data!.every((s) => s.status === "pending_review")).toBe(true);
+  it("no teacher material: the inventory holds only the data sources, teacher sources are refused by the database, and no documents are loaded", async () => {
+    const { data } = await svc.from("biblical_ai_sources").select("slug, kind, status").order("slug");
+    expect(data!.map((s) => s.slug)).toEqual(["bsb", "openbible-cross-references", "stepbible-lexicons", "stepbible-tagnt", "stepbible-tahot"]);
+    expect(data!.every((s) => s.status === "approved")).toBe(true);
+    const teacher = await svc.from("biblical_ai_sources").insert({ slug: "any-teacher", kind: "teacher", name: "Any teacher" });
+    expect(teacher.error?.code).toBe("23514");
     const { count } = await svc.from("biblical_ai_source_documents").select("id", { count: "exact", head: true });
     expect(count).toBe(0);
   });
 
-  it("members can't read the source inventory, documents or audit trail (teachers are internal to the admin backend)", async () => {
+  it("members can't read the source inventory, documents or audit trail (admin backend only)", async () => {
     for (const table of ["biblical_ai_sources", "biblical_ai_source_documents", "biblical_ai_source_audit"]) {
       const { data } = await pro.client.from(table).select("*").limit(5);
       expect(data ?? [], table).toEqual([]);
     }
   });
 
-  it("an approved teacher's material informs the answer without the teacher being named; a required credit is shown", async () => {
+  it("a licensed reference source informs answers as background with its required credit; teachers are never named, and asking about one adds the fixed note", async () => {
     await setFlag(true);
     const admin = await createTestUser("bai-admin2");
+    const slug = "test-history-credit";
     try {
       await makeAdmin(admin);
       // A licence that requires a credit can't be approved until the credit text is recorded.
-      await svc.from("biblical_ai_sources").update({ attribution_required: true, attribution: null }).eq("slug", "alistair-begg");
-      const missing = await svc.rpc("biblical_ai_set_source_status", { p_slug: "alistair-begg", p_status: "approved", p_reason: "test", p_founder: true, p_actor: admin.id });
+      await svc.from("biblical_ai_sources").insert({ slug, kind: "history", name: "Test atlas", attribution_required: true, status: "pending_review" });
+      const missing = await svc.rpc("biblical_ai_set_source_status", { p_slug: slug, p_status: "approved", p_reason: "test", p_founder: true, p_actor: admin.id });
       expect(missing.error?.message).toMatch(/attribution text required/);
-      await svc.from("biblical_ai_sources").update({ attribution: "Some material used with permission of Truth For Life." }).eq("slug", "alistair-begg");
-      expect((await svc.rpc("biblical_ai_set_source_status", { p_slug: "alistair-begg", p_status: "approved", p_reason: "test", p_founder: true, p_actor: admin.id })).error).toBeNull();
+      await svc.from("biblical_ai_sources").update({ attribution: "Maps courtesy of a test publisher." }).eq("slug", slug);
+      expect((await svc.rpc("biblical_ai_set_source_status", { p_slug: slug, p_status: "approved", p_reason: "test", p_founder: true, p_actor: admin.id })).error).toBeNull();
       const { data: doc } = await svc
         .from("biblical_ai_source_documents")
-        .insert({ source_slug: "alistair-begg", author: "Alistair Begg", title: "Forgiveness and the cross", url: "https://www.truthforlife.org/test", body: "Forgiveness flows from the cross, where God forgave our debts in Christ." })
+        .insert({ source_slug: slug, author: "Test Publisher", title: "Forgiveness in the first century", url: "https://example.org/atlas", body: "Forgiveness of debts was a familiar practice in first-century Galilee." })
         .select("id")
         .single();
       queue = [{ ...GOOD, answer: "Alistair Begg teaches that forgiveness flows from the cross. God loved the world (John 3:16).", knowledge_used: [doc!.id] }];
       const before = requests.length;
-      const r = await ask(pro, "pro", { question: "Why should I forgive others?" });
+      const r = await ask(pro, "pro", { question: "Why should I forgive others, and what would Alistair Begg say?" });
       expect(r).toMatchObject({ ok: true });
       if (!r.ok) return;
-      // The model received the material as knowledge; naming the teacher was sent back for correction.
       const sent = JSON.stringify(requests[before]!.messages.at(-1)!.content);
-      expect(JSON.stringify(requests.at(-1)!.messages.at(-1)!.content)).toMatch(/names a teacher/);
       expect(sent).toContain("<knowledge>");
-      expect(sent).toContain("Forgiveness flows from the cross");
-      // The member sees no teacher's name, only the credit the licence requires.
+      expect(sent).toContain("Forgiveness of debts was a familiar practice");
+      // Naming the teacher was sent back for correction, and removed.
+      expect(JSON.stringify(requests.at(-1)!.messages.at(-1)!.content)).toMatch(/names or attributes a view to a modern teacher/);
       expect(r.answer.answer).not.toMatch(/Begg/);
-      expect(r.answer.sources).toEqual([{ attribution: "Some material used with permission of Truth For Life.", url: "https://www.truthforlife.org/test" }]);
-      expect(JSON.stringify(r.answer)).not.toMatch(/Alistair|Forgiveness and the cross/);
+      expect(r.answer.notices).toEqual([expect.stringMatching(/doesn't speak for, quote or imitate any pastor or teacher/)]);
+      expect(r.answer.sources).toEqual([{ attribution: "Maps courtesy of a test publisher.", url: "https://example.org/atlas" }]);
     } finally {
-      await svc.from("biblical_ai_source_documents").delete().eq("source_slug", "alistair-begg");
-      await svc.from("biblical_ai_sources").update({ status: "pending_review", attribution_required: false, attribution: null }).eq("slug", "alistair-begg");
+      await svc.from("biblical_ai_source_documents").delete().eq("source_slug", slug);
+      await svc.from("biblical_ai_sources").delete().eq("slug", slug);
+      await svc.from("biblical_ai_source_audit").delete().eq("source_slug", slug);
       await deleteTestUser(admin);
     }
   });

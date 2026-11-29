@@ -100,7 +100,7 @@ export default async function AdminBiblicalAiPage({ searchParams }: { searchPara
         <h2 id="sources-title" className="font-semibold">
           Sources
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">Only approved sources are used. Teachers are internal knowledge sources: members never see this list, teacher names or profiles; their approved material informs one assistant&apos;s answers, and a credit is shown only where a licence requires it. Approving a teacher&apos;s material needs a founder (FOUNDER_USER_IDS) and confirmed rights; any administrator can disable a source. Every change is recorded.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Only approved sources are used: the Berean Standard Bible, the STEP Bible original-language data and lexicons, and the OpenBible cross references. No pastor&apos;s or teacher&apos;s sermons, books or other materials are imported; Biblical AI teaches from Scripture and its own theological framework. Any third-party reference source would need confirmed rights and a founder&apos;s approval (FOUNDER_USER_IDS); any administrator can disable a source. Every change is recorded.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-muted-foreground">

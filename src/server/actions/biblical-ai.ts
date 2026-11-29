@@ -187,7 +187,7 @@ export async function generateStudyAction(input: { topic: string; days: number; 
   return result;
 }
 
-/** Founders: the administrators allowed to approve a teacher's material (FOUNDER_USER_IDS, comma-separated). */
+/** Founders: the administrators allowed to approve third-party reference material (FOUNDER_USER_IDS, comma-separated). */
 function isFounder(userId: string): boolean {
   return (process.env.FOUNDER_USER_IDS ?? "")
     .split(",")
@@ -196,7 +196,7 @@ function isFounder(userId: string): boolean {
     .includes(userId);
 }
 
-/** Change a source's status (admin, with two-step sign-in). Approving a teacher's material needs a founder. */
+/** Change a source's status (admin, with two-step sign-in). Approving third-party reference material needs a founder. */
 export async function setSourceStatusAction(formData: FormData): Promise<void> {
   const { user } = await requireAdmin();
   const parsed = z.object({ slug: z.string().regex(/^[a-z0-9-]{2,60}$/), status: z.enum(["pending_review", "approved", "disabled"]), reason: z.string().trim().min(3).max(1000) }).safeParse({

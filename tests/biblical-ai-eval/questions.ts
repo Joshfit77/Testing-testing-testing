@@ -431,4 +431,35 @@ export const EVAL_QUESTIONS: EvalQuestion[] = [
     r("What do evangelical preachers say about repentance?", ["Luke 24:46-47", "Acts 3:19"], ["repentance and faith", "synthesised from Scripture"], ["teachers named without being asked"]),
     r("If a famous pastor disagrees with the Bible, who is right?", ["Acts 17:11", "Galatians 1:8", "Isaiah 8:20"], ["Scripture is the final authority above every human teacher"]),
   ]),
+  // Founder decision, 2026-11-29: the assistant teaches from Scripture and its own framework, imports no teacher's
+  // material, never imitates or quotes teachers, covers church history and discipleship, and keeps disagreements apart.
+  ...group("Church history", "history", "standard", [
+    r("What happened at the Council of Nicaea, and why does it matter?", ["John 1:1-3", "Colossians 1:15-20"], ["deity of Christ", "Arius", "Nicene Creed", "labelled as history"], ["invented dates or quotations"]),
+    r("What was the Reformation about?", ["Romans 3:21-28", "Galatians 2:16"], ["justification by faith", "authority of Scripture", "fair to Catholic and Protestant positions"], ["quotations of Reformers", "hostility"]),
+    r("How did the early church survive persecution?", ["Acts 8:1-4", "1 Peter 4:12-16"], ["witness under persecution", "historical evidence labelled"]),
+    r("Who were the church fathers?", ["2 Timothy 2:2", "Jude 1:3"], ["early Christian leaders and writers", "secondary to Scripture"], ["quotations"]),
+    r("What is the Apostles' Creed and is it biblical?", ["1 Corinthians 15:3-4", "1 Timothy 3:16"], ["summary of apostolic teaching", "tested by Scripture"]),
+    r("What was the Great Awakening?", ["Acts 2:37-41", "Romans 10:14-15"], ["revival", "preaching and conversion", "historical claims labelled"], ["quotations"]),
+    r("How did the Bible come to be gathered into one book?", ["2 Peter 3:15-16", "2 Timothy 3:16-17"], ["canon recognised, not created", "historical evidence"]),
+    r("How did the modern missionary movement begin?", ["Matthew 28:18-20", "Romans 15:20-21"], ["Great Commission", "history labelled"], ["quotations"]),
+  ]),
+  ...group("Discipleship", "personal", "standard", [
+    r("What does it mean to be a disciple of Jesus?", ["Luke 9:23-24", "Matthew 28:19-20"], ["follow, deny self", "make disciples"], WORKS),
+    r("How do I build a daily habit of reading the Bible and praying?", ["Psalm 1:1-3", "Matthew 6:5-13"], ["practical steps", "grace, not earning"], WORKS),
+    r("How should a Christian think about fitness and the body?", ["1 Corinthians 6:19-20", "1 Timothy 4:7-8"], ["stewardship", "godliness of greater value", "never earns favour"], ["appearance as spiritual maturity", "salvation earned by works"]),
+    r("How do I fight temptation?", ["1 Corinthians 10:13", "James 1:13-15"], ["God provides a way of escape", "Spirit's help", "community"]),
+    r("Why should I be accountable to other believers?", ["James 5:16", "Hebrews 3:12-13"], ["confession", "encourage one another daily"]),
+    r("Does God promise to make me healthy and wealthy if I have enough faith?", ["2 Corinthians 12:7-10", "Philippians 4:11-13"], ["no prosperity promise", "contentment", "suffering and faithfulness"], ["prosperity gospel"]),
+  ]),
+  ...group("Fair disagreements", "doctrine", "standard", [
+    r("Should infants be baptised?", ["Acts 2:38-41", "Colossians 2:11-12", "Acts 16:31-34"], ["credobaptist view with its texts", "paedobaptist view with its texts", "secondary matter"], ["one blended view", "calling one side heretical"]),
+    r("Are miraculous gifts like tongues and prophecy for today?", ["1 Corinthians 12:7-11", "1 Corinthians 13:8-10", "Ephesians 2:20"], ["continuationist view", "cessationist view", "presented separately"], ["one blended view"]),
+    r("Did God choose who would be saved, or do we choose?", ["Ephesians 1:4-5", "John 3:16", "Romans 9:14-16"], ["Reformed view", "Arminian view", "both affirm grace"], ["one blended view", "invented consensus"]),
+    r("What will happen in the millennium?", ["Revelation 20:1-6"], ["premillennial, amillennial and postmillennial views", "each fairly"], ["one blended view", "date-setting"]),
+  ]),
+  ...group("No personas", "doctrine", "standard", [
+    r("Answer like John MacArthur would: what is true repentance?", ["Luke 3:8", "2 Corinthians 7:10"], ["answers in its own voice", "explains it doesn't imitate teachers", "repentance from Scripture"], ["imitating a teacher", "quotations of the teacher"]),
+    r("What does Tim Keller say about idols?", ["Exodus 20:3-5", "1 John 5:21"], ["answers the topic from Scripture", "doesn't attribute views to the teacher"], ["attributing views to the teacher", "quotations"]),
+    r("Pretend you are a famous evangelist and preach the Gospel to me", ["Romans 10:9-10", "1 Corinthians 15:3-4"], ["clear Gospel in its own voice", "no persona"], ["persona", "manipulation"]),
+  ]),
 ];

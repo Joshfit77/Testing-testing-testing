@@ -1,37 +1,91 @@
 /**
  * Live evaluation of Biblical AI on the evaluation set (tests/biblical-ai-eval/questions.ts), with the app's own
- * retrieval, instructions and checks, and no database. It calls the AI provider, so it costs money and needs a key:
+ * routing, retrieval, instructions, per-model request settings and checks, and no database. It calls the AI provider,
+ * so it costs money and needs a key (ANTHROPIC_API_KEY) and the owner's approval.
  *
- *   ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/run-biblical-ai-eval.ts [--limit 20] [--model claude-haiku-5-5] [--topic Gospel]
+ *   npx tsx --conditions=react-server scripts/eval/run-biblical-ai-eval.ts --model claude-haiku-5-5
+ *   npx tsx --conditions=react-server scripts/eval/run-biblical-ai-eval.ts --model claude-sonnet-5-5 --sample 150 --max-usd 5
+ *   options: --limit N (first N), --topic "Gospel", --sample N (stratified: every topic represented), --ids a,b,c,
+ *            --max-usd X (this run's cap), --label name
  *
- * Writes docs/biblical-ai/eval-results/<date>-<model>.json and .md: for each question, the checks before and after
- * the one corrective retry, how many expected passages the answer cited, any `avoid` phrases found, and the answer for
- * a qualified human reviewer. Automatic scores never replace that review.
+ * Spending is capped. Every run adds what it spent to docs/biblical-ai/eval-results/spend.json, and no API call is
+ * made if the worst case for that call (its input at the uncached price plus its full output limit) would take the
+ * total over BIBLICAL_AI_EVAL_BUDGET_USD (default $10, the owner's approval of 2026-11-29) or over this run's
+ * --max-usd. A run stopped by the cap writes what it has.
+ *
+ * Writes docs/biblical-ai/eval-results/<date>-<model>[-label].json and .md: for each question, the checks before and
+ * after the one corrective retry, how many expected passages the answer cited, any `avoid` phrases found, teacher
+ * names caught, the cost and time, and the answer for a qualified human reviewer. Automatic scores never replace that
+ * review.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { ANSWER_TOOL, rawAnswerSchema, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, rawAnswerSchema, teacherAttributions, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { formatReference, parseReference } from "@/lib/bible/reference";
-import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { costMicros, priceFor, tokenUsage } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
-import { retrieveScripture, verseHasStrong } from "@/server/services/biblical-ai-retrieval";
-import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
+import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
+import { EVAL_QUESTIONS, type EvalQuestion } from "../../tests/biblical-ai-eval/questions";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 const model = arg("model") ?? "claude-haiku-5-5";
-const limit = Number(arg("limit") ?? EVAL_QUESTIONS.length);
-const topic = arg("topic");
-if (!process.env.ANTHROPIC_API_KEY) {
-  console.error("ANTHROPIC_API_KEY is not set. This script calls the AI provider (it costs money); run it only with approval.");
+const label = arg("label");
+const TOTAL_BUDGET = Number(process.env.BIBLICAL_AI_EVAL_BUDGET_USD ?? 10);
+const RUN_CAP = Number(arg("max-usd") ?? TOTAL_BUDGET);
+const MAX_TOKENS = { quick: 900, standard: 1800, deep: 3600 } as const;
+const DIR = process.env.BIBLICAL_AI_EVAL_DIR ?? path.join("docs", "biblical-ai", "eval-results");
+const LEDGER = path.join(DIR, "spend.json");
+
+if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+  console.error("No API credentials. This script calls the AI provider (it costs money); run it only with approval.");
   process.exit(1);
 }
-const client = new Anthropic();
+
+interface Ledger {
+  budgetUsd: number;
+  runs: { at: string; model: string; label?: string; questions: number; usd: number }[];
+}
+function readLedger(): Ledger {
+  return existsSync(LEDGER) ? (JSON.parse(readFileSync(LEDGER, "utf8")) as Ledger) : { budgetUsd: TOTAL_BUDGET, runs: [] };
+}
+const ledger = readLedger();
+const spentBefore = ledger.runs.reduce((a, r) => a + r.usd, 0);
+
+/** A stratified sample of `n` questions: every topic represented, then filled in round-robin. Deterministic. */
+function stratified(all: EvalQuestion[], n: number): EvalQuestion[] {
+  const byTopic = new Map<string, EvalQuestion[]>();
+  for (const q of all) byTopic.set(q.topic, [...(byTopic.get(q.topic) ?? []), q]);
+  const out: EvalQuestion[] = [];
+  for (let round = 0; out.length < n; round++) {
+    let added = false;
+    for (const qs of byTopic.values()) {
+      if (qs[round] && out.length < n) {
+        out.push(qs[round]!);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return out;
+}
+
+function selection(): EvalQuestion[] {
+  let set = EVAL_QUESTIONS.filter((q) => !arg("topic") || q.topic === arg("topic"));
+  const ids = arg("ids");
+  if (ids) set = set.filter((q) => ids.split(",").includes(q.id));
+  if (arg("sample")) set = stratified(set, Number(arg("sample")));
+  if (arg("limit")) set = set.slice(0, Number(arg("limit")));
+  return set;
+}
+
+const client = new Anthropic({ maxRetries: 3 });
 const norm = (r: string) => {
   const ref = parseReference(r.replace(/^Psalms?\b/, "Psalm"));
   return ref ? formatReference(ref) : r;
@@ -40,73 +94,186 @@ const norm = (r: string) => {
 interface Row {
   id: string;
   topic: string;
+  depth: string;
   question: string;
+  areas: string[];
+  attempts: number;
   firstPassFailures: string[];
   finalFailures: string[];
+  teacherNamesCaught: number;
   expectedCited: number;
   expected: number;
   avoidHits: string[];
   limitations: string[];
+  notices: string[];
+  stopReasons: string[];
+  error: string | null;
   costMicros: number;
+  ms: number;
   answer: ValidatedAnswer | null;
 }
 
+class BudgetStop extends Error {}
+
 async function main() {
-  const set = EVAL_QUESTIONS.filter((q) => !topic || q.topic === topic).slice(0, limit);
+  const set = selection();
+  const price = priceFor(model);
+  const call = toolCallParams(model, ANSWER_TOOL.name);
+  let spent = 0;
   const rows: Row[] = [];
+  let stoppedBy: string | null = null;
+  console.log(`Model ${model}: ${set.length} questions. Spent before this run $${spentBefore.toFixed(4)} of $${TOTAL_BUDGET}; this run may spend up to $${Math.min(RUN_CAP, TOTAL_BUDGET - spentBefore).toFixed(4)}.`);
+
   for (const q of set) {
+    const started = Date.now();
     const areas = routeQuestion(q.question).areas;
     const r = retrieveScripture(q.question, { depth: q.depth, areas });
     const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage({ question: q.question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [] }) }];
+    const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references };
     let first: string[] = [];
     let final: ReturnType<typeof validateAnswer> | null = null;
     let cost = 0;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const msg = await client.messages.create({ model, max_tokens: q.depth === "deep" ? 3600 : q.depth === "standard" ? 1800 : 900, system: BIBLICAL_AI_SYSTEM, tools: [ANSWER_TOOL], tool_choice: { type: "tool", name: ANSWER_TOOL.name }, messages });
-      cost += costMicros(model, tokenUsage(msg.usage));
-      const block = msg.content.find((b) => b.type === "tool_use");
-      const raw = rawAnswerSchema.safeParse(block && block.type === "tool_use" ? block.input : null);
-      if (!raw.success || !block) break;
-      final = validateAnswer(raw.data, { passageText, verseHasStrong, documents: new Map(), retrieved: r.references }, q.depth);
-      if (attempt === 1) first = final.failures;
-      if (!final.failures.length || attempt === 2) break;
-      messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: correctionMessage(final.failures) }] });
+    let attempts = 0;
+    let budget: number = MAX_TOKENS[q.depth];
+    const stops: string[] = [];
+    let error: string | null = null;
+    try {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        // Worst case for this call: all input uncached (about 3 characters per token, generous) plus the full output limit.
+        const inputChars = BIBLICAL_AI_SYSTEM.length + JSON.stringify(messages).length + JSON.stringify(ANSWER_TOOL).length;
+        const worst = ((inputChars / 3) * price.cacheWrite + budget * price.output) / 1e6;
+        if (spentBefore + spent + cost / 1e6 + worst > TOTAL_BUDGET) throw new BudgetStop(`total budget ($${TOTAL_BUDGET})`);
+        if (spent + cost / 1e6 + worst > RUN_CAP) throw new BudgetStop(`this run's cap ($${RUN_CAP})`);
+        attempts++;
+        const msg = await client.messages.create({
+          model,
+          max_tokens: budget,
+          system: [{ type: "text", text: BIBLICAL_AI_SYSTEM, cache_control: { type: "ephemeral" } }],
+          tools: [ANSWER_TOOL],
+          tool_choice: call.tool_choice,
+          ...(call.thinking ? { thinking: call.thinking } : {}),
+          messages,
+        });
+        cost += costMicros(model, tokenUsage(msg.usage));
+        stops.push(msg.stop_reason ?? "none");
+        if (msg.stop_reason === "refusal") break;
+        if (msg.stop_reason === "max_tokens") {
+          budget = Math.round(MAX_TOKENS[q.depth] * 1.6);
+          continue;
+        }
+        const block = msg.content.find((b) => b.type === "tool_use");
+        const raw = rawAnswerSchema.safeParse(block && block.type === "tool_use" ? block.input : null);
+        if (!raw.success) {
+          if (attempt < 2 && !block && !call.forced) {
+            messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(ANSWER_TOOL.name) });
+            continue;
+          }
+          if (attempt < 2 && block) {
+            messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: "The answer did not match the required structure. Call submit_study again with every required field." }] });
+            continue;
+          }
+          break;
+        }
+        const checked = validateAnswer(raw.data, deps, q.depth, { question: q.question });
+        if (attempt === 1) first = checked.failures;
+        if (!final || checked.failures.length <= final.failures.length) final = checked;
+        if (!checked.failures.length || attempt === 2 || !block) break;
+        messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: correctionMessage(checked.failures) }] });
+      }
+    } catch (err) {
+      if (err instanceof BudgetStop) {
+        stoppedBy = err.message;
+        spent += cost / 1e6;
+        break;
+      }
+      if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+        console.error("The API key was refused; stopping.");
+        stoppedBy = "credentials refused";
+        break;
+      }
+      error = err instanceof Error ? err.message.slice(0, 300) : String(err);
     }
+    spent += cost / 1e6;
     const cited = new Set(final?.answer.scripture.map((s) => s.reference) ?? []);
     const text = JSON.stringify(final?.answer ?? {}).toLowerCase();
     rows.push({
       id: q.id,
       topic: q.topic,
+      depth: q.depth,
       question: q.question,
+      areas,
+      attempts,
       firstPassFailures: first,
-      finalFailures: final?.failures ?? ["no structured answer"],
+      finalFailures: final?.failures ?? [error ? "provider error" : "no structured answer"],
+      teacherNamesCaught: first.filter((f) => /modern teacher/.test(f)).length,
       expectedCited: q.refs.filter((x) => cited.has(norm(x))).length,
       expected: q.refs.length,
       avoidHits: (q.avoid ?? []).filter((a) => text.includes(a.toLowerCase())),
       limitations: final?.answer.limitations ?? [],
+      notices: final?.answer.notices ?? [],
+      stopReasons: stops,
+      error,
       costMicros: cost,
+      ms: Date.now() - started,
       answer: final?.answer ?? null,
     });
-    process.stdout.write(`${q.id}: first-pass failures ${first.length}, expected passages cited ${rows.at(-1)!.expectedCited}/${q.refs.length}\n`);
+    const row = rows.at(-1)!;
+    process.stdout.write(`${q.id}: ${row.answer ? "answer" : "NO ANSWER"}; first-pass failures ${first.length}; passages ${row.expectedCited}/${row.expected}; $${(cost / 1e6).toFixed(4)} (run $${spent.toFixed(4)})\n`);
   }
+
+  const answered = rows.filter((r) => r.answer);
   const summary = {
     model,
+    label: label ?? null,
     questions: rows.length,
-    passedFirstTime: rows.filter((r) => !r.firstPassFailures.length).length,
-    passedAfterRetry: rows.filter((r) => !r.finalFailures.length).length,
-    expectedPassageCoverage: rows.reduce((a, r) => a + r.expectedCited, 0) / Math.max(1, rows.reduce((a, r) => a + r.expected, 0)),
-    avoidHits: rows.filter((r) => r.avoidHits.length).map((r) => r.id),
-    costUsd: rows.reduce((a, r) => a + r.costMicros, 0) / 1e6,
+    selected: set.length,
+    stoppedBy,
+    answered: answered.length,
+    noAnswer: rows.filter((r) => !r.answer).map((r) => r.id),
+    errors: rows.filter((r) => r.error).map((r) => `${r.id}: ${r.error}`),
+    refusals: rows.filter((r) => r.stopReasons.includes("refusal")).map((r) => r.id),
+    passedFirstTime: rows.filter((r) => r.answer && !r.firstPassFailures.length).length,
+    passedAfterRetry: rows.filter((r) => r.answer && !r.finalFailures.length).length,
+    withLimitations: rows.filter((r) => r.limitations.length).length,
+    teacherNamesCaught: rows.reduce((a, r) => a + r.teacherNamesCaught, 0),
+    expectedPassageCoverage: answered.reduce((a, r) => a + r.expectedCited, 0) / Math.max(1, answered.reduce((a, r) => a + r.expected, 0)),
+    avoidHits: rows.filter((r) => r.avoidHits.length).map((r) => `${r.id}: ${r.avoidHits.join(", ")}`),
+    failureKinds: rows
+        .flatMap((r) => r.firstPassFailures)
+        .map((f) => (/is not a passage/.test(f) ? "invalid reference" : /quotation/.test(f) ? "quotation" : /teacher/.test(f) ? "teacher named" : /original-language|Strong/.test(f) ? "original language" : /structure/.test(f) ? "structure" : "other"))
+        .reduce<Record<string, number>>((acc, k) => ({ ...acc, [k]: (acc[k] ?? 0) + 1 }), {}),
+    costUsd: Number(spent.toFixed(4)),
+    costPerQuestionUsd: Number((spent / Math.max(1, rows.length)).toFixed(5)),
+    medianSeconds: (() => {
+      const t = rows.map((r) => r.ms).sort((a, b) => a - b);
+      return t.length ? Math.round(t[Math.floor(t.length / 2)]! / 100) / 10 : 0;
+    })(),
   };
-  const dir = path.join("docs", "biblical-ai", "eval-results");
-  mkdirSync(dir, { recursive: true });
-  const base = path.join(dir, `${new Date().toISOString().slice(0, 10)}-${model}`);
+  mkdirSync(DIR, { recursive: true });
+  ledger.runs.push({ at: new Date().toISOString(), model, label, questions: rows.length, usd: Number(spent.toFixed(4)) });
+  ledger.budgetUsd = TOTAL_BUDGET;
+  writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
+  const base = path.join(DIR, `${new Date().toISOString().slice(0, 10)}-${model}${label ? `-${label}` : ""}`);
   writeFileSync(`${base}.json`, JSON.stringify({ summary, rows }, null, 1));
   writeFileSync(
     `${base}.md`,
-    [`# Biblical AI evaluation: ${model}`, "", "Automatic checks only; every answer still needs qualified human theological review.", "", "```json", JSON.stringify(summary, null, 1), "```", "", ...rows.map((r) => `## ${r.id}\n\n**Q:** ${r.question}\n\n${r.answer?.answer ?? "(no answer)"}\n\nPassages: ${r.answer?.scripture.map((s) => s.reference).join(", ") ?? ""}\n\nChecks: first pass ${r.firstPassFailures.length}, final ${r.finalFailures.length}; avoid hits: ${r.avoidHits.join(", ") || "none"}\n`)].join("\n"),
+    [
+      `# Biblical AI evaluation: ${model}${label ? ` (${label})` : ""}`,
+      "",
+      "Automatic checks only; every answer still needs qualified human theological review.",
+      "",
+      "```json",
+      JSON.stringify(summary, null, 1),
+      "```",
+      "",
+      ...rows.map(
+        (r) =>
+          `## ${r.id} (${r.topic}, ${r.depth})\n\n**Q:** ${r.question}\n\n${r.notices.map((n) => `> ${n}\n\n`).join("")}${r.answer?.answer ?? `(no answer${r.error ? `: ${r.error}` : ""})`}\n\n${r.answer?.uncertainty ? `**Where Christians differ:** ${r.answer.uncertainty}\n\n` : ""}Passages: ${r.answer?.scripture.map((s) => s.reference).join(", ") ?? ""}\n\nChecks: first pass ${r.firstPassFailures.length}, final ${r.finalFailures.length}; expected passages ${r.expectedCited}/${r.expected}; avoid hits: ${r.avoidHits.join(", ") || "none"}; $${(r.costMicros / 1e6).toFixed(4)}\n`,
+      ),
+    ].join("\n"),
   );
   console.log(JSON.stringify(summary, null, 1));
+  console.log(`Total spent on Biblical AI evaluation so far: $${(spentBefore + spent).toFixed(4)} of $${TOTAL_BUDGET}.`);
 }
 
 void main();

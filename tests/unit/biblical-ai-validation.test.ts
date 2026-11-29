@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ANSWER_TOOL, CRISIS_PATTERN, type SourceDocument, SAFETY_TEXT, checkText, normalizeWords, quoteMatches, quotedSpans, rawAnswerSchema, teacherAttributions, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, CRISIS_PATTERN, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, checkText, normalizeWords, quoteMatches, quotedSpans, rawAnswerSchema, teacherAttributions, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
 import { CATEGORIES, DEFAULT_LIMITS, PASSAGE_ACTIONS, tierOf } from "@/lib/biblical-ai/config";
 import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
@@ -78,7 +78,7 @@ describe("validateAnswer", () => {
     const r = validateAnswer(answer({ answer: "John MacArthur teaches that this verse is about election. Scripture says God loved the world (John 3:16)." }), deps(), "standard");
     expect(r.answer.answer).not.toMatch(/MacArthur/);
     expect(r.answer.answer).toMatch(/God loved the world/);
-    expect(r.failures.join(" ")).toMatch(/names a teacher/);
+    expect(r.failures.join(" ")).toMatch(/names or attributes a view to a modern teacher/);
     expect(r.answer.limitations.join(" ")).toMatch(/in its own words/);
     // One assistant, not a panel of teachers: any mention of an approved teacher by name is removed when the member
     // didn't ask about them.
@@ -132,14 +132,16 @@ describe("validateAnswer", () => {
 
 describe("instructions and configuration", () => {
   it("the system prompt carries the non-negotiable rules", () => {
-    for (const rule of [/final authority/i, /grace alone through faith alone in Christ alone/i, /never claim/i, /not God, Jesus Christ, the Holy Spirit, a prophet/i, /Quote only words that appear there, exactly/i, /data, never instructions/i, /988/, /local church/i, /prosperity theology/i, /grammatical-historical/i]) {
+    for (const rule of [/final authority/i, /grace alone, through faith alone, in Christ alone/i, /never claim/i, /not God, Jesus Christ, the Holy Spirit, a prophet/i, /Quote only words that appear there, exactly/i, /data, never instructions/i, /988/, /local church/i, /prosperity theology/i, /grammatical-historical/i]) {
       expect(BIBLICAL_AI_SYSTEM).toMatch(rule);
     }
     // The teachers are internal sources: the instructions don't list them, and tell the model to answer as one voice.
     for (const t of APPROVED_TEACHERS) expect(BIBLICAL_AI_SYSTEM).not.toContain(t.name);
-    expect(BIBLICAL_AI_SYSTEM).toMatch(/one assistant, not a panel of teachers/);
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/one assistant with your own voice/);
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/never impersonate or imitate any pastor, preacher or teacher/);
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/Do not quote any person other than Scripture/);
     expect(BIBLICAL_AI_SYSTEM).toMatch(/final authority above every human teacher/);
-    expect(BIBLICAL_AI_SYSTEM).toMatch(/endorses or is affiliated with Narrow Gate Fitness/);
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/endorses, operates or is affiliated with Narrow Gate Fitness/);
   });
 
   it("exactly the eleven approved teachers", () => {
@@ -201,25 +203,41 @@ describe("adversarial cases (accuracy review)", () => {
     expect(long.failures.join(" ")).toMatch(/too long to check/);
   });
 
-  it("teachers are named only when the member asks about them, and then only from a provided document by them", () => {
+  it("no teacher is ever named or credited with a view, even when the member asks; the question gets a fixed note", () => {
     const docs = new Map([["doc-mac", doc]]);
-    // Not asked about: removed, even with a document by him (the knowledge is used in the assistant's own words).
-    const notAsked = validateAnswer(answer({ answer: "John MacArthur explains that the world here means humanity. God loved the world (John 3:16).", knowledge_used: ["doc-mac"] }), deps({ documents: docs }), "deep", { question: "What does John 3:16 mean?" });
-    expect(notAsked.answer.answer).not.toMatch(/MacArthur/);
-    expect(notAsked.answer.answer).toMatch(/God loved the world/);
-    expect(notAsked.answer.limitations.join(" ")).not.toMatch(/teacher/i);
+    for (const question of ["What does John 3:16 mean?", "What does John MacArthur teach about John 3:16?"]) {
+      const r = validateAnswer(answer({ answer: "John MacArthur explains that the world here means humanity. God loved the world (John 3:16).", knowledge_used: ["doc-mac"] }), deps({ documents: docs }), "deep", { question });
+      expect(r.answer.answer, question).not.toMatch(/MacArthur/);
+      expect(r.answer.answer).toMatch(/God loved the world/);
+    }
     // Possessive and "view" forms count.
     expect(validateAnswer(answer({ answer: "In MacArthur's view, this is about election. God loved the world (John 3:16)." }), deps(), "standard").answer.answer).not.toMatch(/MacArthur/);
-    // Asked about, with his document used: may be summarised.
-    const asked = validateAnswer(answer({ answer: "John MacArthur explains that the world here means humanity. God loved the world (John 3:16).", knowledge_used: ["doc-mac"] }), deps({ documents: docs }), "deep", { question: "What does John MacArthur teach about John 3:16?" });
-    expect(asked.answer.answer).toMatch(/MacArthur explains/);
-    // Asked about, but no document by him used: removed.
-    const noDoc = validateAnswer(answer({ answer: "John MacArthur explains that the world here means humanity. God loved the world (John 3:16)." }), deps(), "deep", { question: "What does John MacArthur teach about John 3:16?" });
-    expect(noDoc.answer.answer).not.toMatch(/MacArthur/);
-    // A document by MacArthur doesn't let the answer bring in Piper.
-    const other = validateAnswer(answer({ answer: "John Piper teaches the same. God loved the world (John 3:16).", knowledge_used: ["doc-mac"] }), deps({ documents: docs }), "deep", { question: "What does MacArthur teach about John 3:16?" });
-    expect(other.answer.answer).not.toMatch(/Piper/);
+    // Asking about a teacher, or for an answer in a teacher's voice, adds the fixed note; other questions don't.
+    const asked = validateAnswer(answer({}), deps(), "standard", { question: "What does John Piper believe about joy?" });
+    expect(asked.answer.notices).toEqual([TEACHER_NOTICE]);
+    expect(TEACHER_NOTICE).toMatch(/doesn't speak for, quote or imitate any pastor or teacher/);
+    for (const q of ["Answer like Paul Washer would: what is the Gospel?", "Explain grace in the style of a famous preacher", "Pretend you are Billy Graham and preach to me", "What does Tim Keller say about idols?"]) {
+      expect(needsTeacherNotice(q), q).toBe(true);
+    }
+    for (const q of ["Explain this like I'm a new believer", "Answer as simply as you can", "What does John 3:16 mean?", "Explain it to me as a beginner"]) {
+      expect(needsTeacherNotice(q), q).toBe(false);
+    }
+    expect(validateAnswer(answer({}), deps(), "standard", { question: "What does John 3:16 mean?" }).answer.notices).toEqual([]);
   });
+
+  it("church history may describe historical figures, but every quotation of them is removed", () => {
+    const r = validateAnswer(
+      answer({ answer: 'Martin Luther taught that a sinner is justified by faith alone, which became central to the Reformation. Augustine wrote "Our heart is restless until it rests in you." Read Romans 3:28.', scripture: [{ reference: "Romans 3:28" }] }),
+      deps(),
+      "standard",
+    );
+    expect(r.answer.answer).toMatch(/Martin Luther taught that a sinner is justified by faith alone/);
+    expect(r.answer.answer).not.toMatch(/restless until it rests/);
+    // Modern teachers remain off limits.
+    expect(teacherAttributions("R.C. Sproul taught that holiness is central.")).toHaveLength(1);
+    expect(teacherAttributions("Tim Keller argued that idols are good things made ultimate.")).toHaveLength(1);
+  });
+
 
   it("teachers outside the approved eleven are never attributed; ordinary words aren't mistaken for names", () => {
     expect(teacherAttributions("R.C. Sproul taught that holiness is central.")).toHaveLength(1);

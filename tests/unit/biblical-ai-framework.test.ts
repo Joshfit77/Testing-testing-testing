@@ -1,0 +1,67 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { THEOLOGICAL_FRAMEWORK, frameworkText } from "@/lib/biblical-ai/framework";
+import { BIBLICAL_AI_SYSTEM } from "@/lib/biblical-ai/prompt";
+import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
+
+/**
+ * The original theological framework the one Biblical AI assistant teaches from (founder decision, 2026-11-29): it
+ * covers every required area, keeps Scripture above every teacher, names no teacher, forbids imitation and
+ * quotation, and sets out legitimate disagreements without merging them.
+ */
+const text = frameworkText();
+
+describe("theological framework", () => {
+  it("covers every area the founder listed", () => {
+    const ids = THEOLOGICAL_FRAMEWORK.map((s) => s.id);
+    for (const id of ["authority", "god", "christ", "spirit", "humanity", "salvation", "church", "last_things", "interpretation", "languages", "apologetics", "evangelism", "church_history", "discipleship", "disagreements", "voice"]) {
+      expect(ids, id).toContain(id);
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const s of THEOLOGICAL_FRAMEWORK) expect(s.points.length, s.id).toBeGreaterThan(0);
+  });
+
+  it("states the essentials of the faith and the Gospel", () => {
+    for (const re of [
+      /final authority over every teacher/i,
+      /three persons, one in being/i,
+      /fully God and fully man/i,
+      /rose bodily on the third day/i,
+      /grace alone, through faith alone, in Christ alone/i,
+      /never earned by works/i,
+      /repent and believe/i,
+      /fruit and evidence of saving faith, never its cause/i,
+      /Reject prosperity theology/i,
+      /never earn God's favour/i,
+    ]) {
+      expect(text).toMatch(re);
+    }
+  });
+
+  it("covers apologetics, evangelism, church history, original languages, discipleship and Christian living", () => {
+    for (const re of [/gentleness and respect/i, /strongest form/i, /never use pressure, manipulation/i, /Nicaea and Chalcedon/i, /Reformation/i, /Hebrew.*Aramaic.*Koine Greek/is, /context and usage, not from etymology/i, /Textual variants/i, /local church/i, /marriage, singleness and family/i, /mental-health care/i]) {
+      expect(text).toMatch(re);
+    }
+  });
+
+  it("recognises legitimate disagreements and forbids merging conflicting positions", () => {
+    expect(text).toMatch(/present each main position separately and fairly/i);
+    expect(text).toMatch(/Never blend conflicting positions into a hybrid/i);
+    for (const topic of [/baptism/i, /miraculous gifts/i, /Reformed and Arminian/i, /eternal security/i, /millennium/i, /age of the earth/i]) expect(text).toMatch(topic);
+  });
+
+  it("is the assistant's own voice: no teacher named, imitated or quoted", () => {
+    for (const t of APPROVED_TEACHERS) {
+      expect(text).not.toContain(t.name);
+      expect(BIBLICAL_AI_SYSTEM).not.toContain(t.name);
+    }
+    expect(text).toMatch(/never imitate any preacher's voice, catchphrases or writing style/i);
+    expect(text).toMatch(/never quote modern teachers/i);
+    expect(BIBLICAL_AI_SYSTEM).toContain(text);
+  });
+
+  it("stays a reasonable size for the cached instructions (about 4,000 tokens or fewer)", () => {
+    // Roughly four characters per token for English prose.
+    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(4000);
+  });
+});

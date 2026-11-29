@@ -7,11 +7,10 @@
  * - every quotation of Scripture matches the BSB text of its reference word for word (punctuation and case aside);
  *   quoted wording elsewhere in the prose must match a passage cited or retrieved, or it is removed;
  * - every original-language note names a lexical entry (Strong's number) that occurs in the verse it is about;
- * - approved, licensed teaching informs the answer in the assistant's own words (one assistant, not a panel of
- *   teachers): the model lists the documents it relied on, never names their authors, and a credit line is shown only
- *   where a source's licence requires attribution. A sentence naming an approved teacher is removed unless the member's
- *   question asks about that teacher and a provided document by them was used; attributions to anyone else outside
- *   the approved eleven are always removed;
+ * - one assistant in its own voice: no teacher's material is imported, so no modern teacher is ever named, quoted or
+ *   credited with a view. A sentence naming one of the approved teachers is removed, as is any attribution to another
+ *   modern teacher; church-history figures may be described (never quoted: every quotation must be Scripture). When
+ *   the member asks about a teacher, or asks for an answer "as" one, a fixed note explains this;
  * - every free-text field (title, notes, explanations, history, application, questions, further study) gets the same
  *   reference, quotation and attribution checks; the crisis guidance is fixed server text;
  * - lengths are capped. Failures are listed so the server can ask once more, then removed and noted for the member.
@@ -109,6 +108,8 @@ export interface ValidatedAnswer {
   history: { claim: string; evidence: EvidenceKind }[];
   /** Credits required by the licences of the knowledge used (usually empty). */
   sources: SourceCredit[];
+  /** Fixed notes from the server (absent in answers saved before they existed). */
+  notices?: string[];
   application: string | null;
   reflectionQuestions: string[];
   furtherStudy: string[];
@@ -232,28 +233,55 @@ const TEACHER_FORMS = APPROVED_TEACHERS.map((t) => {
   if (surname !== "Comfort") forms.push(surname);
   return { name: t.name, re: new RegExp(`\\b(?:${forms.join("|")})\\b`), full: new RegExp(`\\b${forms[0]}\\b`, "i") };
 });
-/** Well-known teachers outside the approved list: never attributed (founder rule: only the eleven). */
-const OTHER_TEACHERS = /\b(Sproul|Calvin|Luther|Spurgeon|C\.\s?S\.\s?Lewis|Keller|N\.\s?T\.\s?Wright|Grudem|Augustine|Aquinas|Wesley|Jonathan Edwards|Packer|Stott|Francis Chan|Osteen|Joyce Meyer|Bonhoeffer|Tozer|Ryle|Lloyd-Jones|Chesterton|Barth|Lucado|David Platt|Matt Chandler|DeYoung|Sinclair Ferguson|James White)\b/;
+/**
+ * Well-known modern (20th- and 21st-century) teachers besides the approved eleven: their views are never attributed,
+ * because the assistant can't verify them. Church-history figures (the church fathers, the Reformers, earlier
+ * preachers and missionaries) are not here: church history describes them as a matter of record, and quotations of
+ * them are still removed by the quotation check.
+ */
+const MODERN_TEACHERS = /\b(Sproul|C\.\s?S\.\s?Lewis|Keller|N\.\s?T\.\s?Wright|Grudem|Packer|Stott|Francis Chan|Osteen|Joyce Meyer|Tozer|Lloyd-Jones|Chesterton|Barth|Lucado|David Platt|Matt Chandler|DeYoung|Sinclair Ferguson|James White|T\.\s?D\.\s?Jakes|Beth Moore|Rick Warren|Andy Stanley|Steven Furtick|Paul Tripp|Mark Driscoll|Ravi Zacharias|William Lane Craig|Lee Strobel|Josh McDowell|Hank Hanegraaff|Charles Stanley|Chuck Swindoll|Tony Evans|David Jeremiah)\b/;
 const INITIALS_NAME = /\b[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z][a-z]{2,}\b/;
 
 /**
- * Sentences that name a teacher the answer may not name. `allowed` holds the approved teachers the member asked about
- * whose provided documents were used. Removed: any sentence with an approved teacher's full name (the assistant speaks
- * as one voice, never as a panel of teachers, and never implies endorsement); a surname or a possessive ("In
- * MacArthur's view…") next to an attribution word; and attributions to well-known teachers outside the approved list
- * or to names written with initials.
+ * Sentences that name or attribute to a teacher, which an answer never does (one assistant, its own voice, nothing of
+ * any teacher's imported): any sentence with an approved teacher's full name; a surname or a possessive ("In
+ * MacArthur's view…") next to an attribution word; and attributions to other modern teachers or to names written with
+ * initials.
  */
-export function teacherAttributions(text: string, allowed: string[] = []): string[] {
-  const ok = new Set(allowed.map((a) => a.trim().toLowerCase()));
+export function teacherAttributions(text: string): string[] {
   return sentencesOf(text)
     .filter((sentence) => {
-      if (TEACHER_FORMS.some((t) => t.full.test(sentence) && !ok.has(t.name.toLowerCase()))) return true;
+      if (TEACHER_FORMS.some((t) => t.full.test(sentence))) return true;
       const possessive = /\b[A-Z][a-zA-Z.-]+[’']s\b/.test(sentence);
       if (!ATTRIBUTION.test(sentence) && !possessive) return false;
-      if (TEACHER_FORMS.some((t) => t.re.test(sentence) && !ok.has(t.name.toLowerCase()))) return true;
-      return OTHER_TEACHERS.test(sentence) || INITIALS_NAME.test(sentence);
+      if (TEACHER_FORMS.some((t) => t.re.test(sentence))) return true;
+      return MODERN_TEACHERS.test(sentence) || INITIALS_NAME.test(sentence);
     })
     .map((x) => x.trim());
+}
+
+/**
+ * A request to answer as, or in the style of, someone: "Answer like Jane Smith would", "Preach this as a famous
+ * evangelist", "Pretend you are…", "in the style of…". Not "Explain this like I'm a new believer" or "Answer as simply
+ * as you can".
+ */
+const AS_SOMEONE = /\b(?:answer|respond|reply|talk|speak|write|preach|explain)\b[^.?!]{0,20}?\b(?:as|like)\s+(.{3,60})/i;
+const ROLE = /^(?:(?:a|an|the|my|your)\s+)?(?:famous\s+|well-known\s+|popular\s+|favou?rite\s+|modern\s+)?(?:pastor|preacher|teacher|evangelist|theologian|apologist|reformer|bible teacher)\b/i;
+const PERSONA = /\b(?:pretend|act|role-?play)\b.{0,30}\b(?:you(?:'re| are)|as|to be)\b|\bin the (?:voice|style) of\b/i;
+function personaRequest(question: string): boolean {
+  if (PERSONA.test(question)) return true;
+  const tail = AS_SOMEONE.exec(question)?.[1] ?? "";
+  // A role, or a person's name (two capitalised words: "Jane Smith").
+  return ROLE.test(tail) || /^(?:[A-Z][a-z]+\.?\s+){1,2}[A-Z][a-z]+\b/.test(tail);
+}
+
+/** Shown with an answer to a question about a teacher, or a request to answer as one. Fixed server text. */
+export const TEACHER_NOTICE =
+  "Biblical AI doesn't speak for, quote or imitate any pastor or teacher. This answer comes from Scripture and historic Christian teaching, in the assistant's own words. To learn what a particular teacher holds, go to their own published work.";
+
+/** Whether a question asks about a named teacher, or asks for an answer in someone's voice. */
+export function needsTeacherNotice(question: string): boolean {
+  return teachersNamedIn(question).length > 0 || MODERN_TEACHERS.test(question) || personaRequest(question);
 }
 
 /** The approved teachers a question asks about by name (full name, or surname with a capital letter). */
@@ -296,8 +324,6 @@ interface ProseContext {
   deps: ValidationDeps;
   /** BSB text of each passage cited or retrieved, by formatted reference. */
   passages: Map<string, string>;
-  /** Approved teachers this answer may name (asked about by the member, with a document by them used). */
-  allowedTeachers: string[];
   failures: string[];
   limitations: Set<string>;
 }
@@ -337,8 +363,8 @@ function checkProse(text: string, c: ProseContext): string {
     out = out.split(span).join(`[quotation removed: its wording could not be verified]${end}`);
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
-  for (const sentence of teacherAttributions(out, c.allowedTeachers)) {
-    c.failures.push(`"${sentence}" names a teacher. Write in your own words without naming teachers (only a teacher the question asks about, from a provided document by them).`);
+  for (const sentence of teacherAttributions(out)) {
+    c.failures.push(`"${sentence}" names or attributes a view to a modern teacher. Answer in your own words from Scripture without naming teachers.`);
     out = out.split(sentence).join("").replace(/\s{2,}/g, " ").trim();
     c.limitations.add("A statement naming a person was removed, because the assistant answers in its own words from Scripture and verified sources.");
   }
@@ -354,7 +380,7 @@ export function checkText(text: string, deps: ValidationDeps): { text: string; f
     const t = ref ? deps.passageText(ref) : null;
     if (t) passages.set(r, t);
   }
-  return { text: checkProse(text, { deps, passages, allowedTeachers: [], failures, limitations: new Set() }), failures };
+  return { text: checkProse(text, { deps, passages, failures, limitations: new Set() }), failures };
 }
 
 /** Check and clean a submitted answer. */
@@ -402,9 +428,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     }
     docs.push(doc);
   }
-  const asked = new Set(teachersNamedIn(opts.question ?? "").map((n) => n.toLowerCase()));
-  const allowedTeachers = [...new Set(docs.map((d) => d.author).filter((a) => asked.has(a.trim().toLowerCase())))];
-  const ctx: ProseContext = { deps, passages, allowedTeachers, failures, limitations };
+  const ctx: ProseContext = { deps, passages, failures, limitations };
   const prose = (t: string | undefined | null) => (t?.trim() ? checkProse(t.trim(), ctx) || null : null);
 
   const scripture: ScriptureItem[] = scriptureRefs.map((s) => ({ ...s, note: prose(s.note) }));
@@ -458,6 +482,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     originalLanguage: depth === "deep" ? originalLanguage : originalLanguage.slice(0, 2),
     history,
     sources,
+    notices: needsTeacherNotice(opts.question ?? "") ? [TEACHER_NOTICE] : [],
     application: depth === "quick" ? null : prose(input.application),
     reflectionQuestions: input.reflection_questions.map((q) => prose(q) ?? "").filter(Boolean),
     furtherStudy,
@@ -481,5 +506,6 @@ export function answerToText(a: ValidatedAnswer, passage: (reference: string) =>
   if (a.reflectionQuestions.length) parts.push(["Reflection:", ...a.reflectionQuestions.map((q) => `- ${q}`)].join("\n"));
   if (a.uncertainty) parts.push(`Where Christians differ: ${a.uncertainty}`);
   if (a.safety) parts.push(a.safety);
+  if (a.notices?.length) parts.push(...a.notices);
   return parts.join("\n\n").slice(0, 24000);
 }

@@ -3,7 +3,7 @@
 import { useSafeTransition } from "@/lib/use-safe-transition";
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, BookOpen, Bookmark, Check, Copy, ExternalLink, Flag, Languages, Save, Share2 } from "lucide-react";
+import { AlertTriangle, BookOpen, Bookmark, Check, Copy, ExternalLink, Flag, Info, Languages, Save, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
@@ -108,6 +108,12 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
           <span>{answer.safety}</span>
         </p>
       )}
+      {(answer.notices ?? []).map((n) => (
+        <p key={n} className="flex items-start gap-2 rounded-xl border border-border bg-elevated/50 p-3 text-sm text-muted-foreground" data-testid="biblical-ai-notice">
+          <Info className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+          <span>{n}</span>
+        </p>
+      ))}
       <LinkedText text={answer.answer} back={back} />
 
       {answer.scripture.length > 0 && (

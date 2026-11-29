@@ -1,24 +1,38 @@
 # Biblical AI: sources, licensing and approval
 
 The database holds the inventory itself (`biblical_ai_sources`, migration 100). Administrators see it at Admin →
-Biblical AI. Only **approved** sources are ever used. Approving a teacher's material needs a founder
-(`FOUNDER_USER_IDS`), and every status change is audited (`biblical_ai_source_audit`).
+Biblical AI; members have no access to it. Only **approved** sources are ever used, and every status change is
+audited (`biblical_ai_source_audit`).
 
-**The teachers are internal knowledge sources** (founder clarification, 2026-11-28). Members never see a teacher
-directory, profiles, photographs, biographies, selection menus or teacher-specific modes. Nothing suggests that any
-teacher endorses or is affiliated with Narrow Gate Fitness. Approved material is retrieved on the server as
-`<knowledge>`, and the one Biblical AI assistant synthesises it with Scripture in its own words. Scripture is the
-final authority above every human teacher.
+**No teacher material is imported** (founder decision, 2026-11-29). No sermons, books, articles, transcripts,
+photographs, biographies or other proprietary materials of the eleven approved Christian teachers, or of any other
+teacher, are imported, stored, retrieved or shown. Biblical AI is one assistant that teaches from these sources:
 
-- **Where the list lives:** `src/lib/biblical-ai/teachers.ts`, which is server-only. Members have no access to the
-  database inventory.
-- **What the checks enforce:** a sentence naming a teacher is removed unless the member's own question asks about that
-  teacher and a provided document by them was used. Quotations that aren't Scripture are removed.
-- **Credits:** where a source's licence requires a credit (`attribution_required`), its `attribution` text is shown
-  with answers that used it; otherwise nothing about the source is shown. A source that requires a credit can't be
-  approved until the text is recorded.
-- **Guard test:** `tests/unit/biblical-ai-teachers-internal.test.ts` fails if any other source file names a teacher,
-  or if browser code imports the list.
+- the Berean Standard Bible;
+- the original-language data, lexicons and cross references below;
+- the underlying AI model's general knowledge;
+- the app's own original theological framework (FRAMEWORK.md, `src/lib/biblical-ai/framework.ts`).
+
+The framework expresses the shared biblical understanding, interpretive method, apologetics, evangelism and
+doctrinal foundations of historic, conservative evangelical Christianity. It names no teacher and quotes none.
+Scripture is the final authority above every human teacher.
+
+- **Licensing:** because no teacher's material is used, there is nothing of theirs to license, and teacher licensing
+  is not a launch requirement. The database refuses a teacher source at all (there is no `teacher` kind).
+- **The eleven names:** kept only in a server-only guardrail list (`src/lib/biblical-ai/teachers.ts`). It is never
+  sent to the AI and never shown to members.
+- **What the checks enforce:**
+  - Any sentence naming one of the eleven, or attributing a view to another modern teacher, is removed.
+  - Every quotation that isn't the BSB wording of a passage is removed.
+  - A member who asks about a teacher, or asks for an answer "as" or "like" one, gets fixed server text saying that
+    Biblical AI doesn't speak for, quote or imitate any pastor or teacher.
+  - Church-history figures (the church fathers, councils and creeds, the Reformers, earlier preachers and
+    missionaries) may be described as matters of record, labelled as history, and never quoted.
+- **Guard tests:**
+  - `tests/unit/biblical-ai-teachers-internal.test.ts` fails if any other source file names a teacher, or if browser
+    code imports the list.
+  - `tests/unit/biblical-ai-framework.test.ts` fails if the framework or instructions name a teacher.
+  - An integration test confirms that the database refuses teacher sources.
 
 ## Data in use (approved)
 
@@ -45,51 +59,6 @@ commercial use.
 
 No word, gloss or definition was altered.
 
-## The eleven approved teachers (internal): pending review, no content loaded
-
-| Teacher | Ministry | Official site (as listed in the directive) | Status |
-|---|---|---|---|
-| John MacArthur | Grace to You | https://www.gty.org | Pending review |
-| Ray Comfort | Living Waters | https://livingwaters.com | Pending review |
-| John Piper | Desiring God | https://www.desiringgod.org | Pending review |
-| Paul Washer | HeartCry Missionary Society | https://heartcrymissionary.com | Pending review |
-| Tim Conway | I'll Be Honest | https://illbehonest.com | Pending review |
-| Voddie Baucham | Not yet verified | — | Pending review; official site to be confirmed |
-| Billy Graham | Billy Graham Evangelistic Association | https://billygraham.org | Pending review; author-level checks needed |
-| Alistair Begg | Truth For Life | https://www.truthforlife.org | Pending review |
-| Mark Spence | Living Waters | https://livingwaters.com | Pending review; author-level checks needed |
-| Frank Turk | Not yet verified | — | Pending review; identity and Pyromaniacs authorship to verify |
-| Jeff Durbin | Apologia Studios / Apologia Church | Not yet verified | Pending review |
-
-Why none is approved:
-
-- Publicly readable material is not automatically licensed for commercial AI storage, retrieval or reproduction.
-- No ministry's permission was obtained or checked here. This session can't contact ministries or agree to terms.
-- No website was scraped.
-
-**What the software does meanwhile:**
-
-- Biblical AI answers from Scripture.
-- The model is told it may summarise a teacher only from a provided document.
-- Software removes any sentence that attributes a view, quotation, sermon or book to an approved teacher without one.
-- The model is told to say plainly that verified material from that teacher isn't available.
-
-Tests: `tests/unit/biblical-ai-validation.test.ts` and `tests/integration/biblical-ai.test.ts`.
-
-**To use a teacher's material:**
-
-1. Obtain written permission, or confirm the terms that apply. The permission should cover commercial use, storage,
-   retrieval and short summaries with attribution and a link.
-2. Record the licence and the permissions on the source.
-3. Have a founder approve it (Admin → Biblical AI).
-4. Load documents into `biblical_ai_source_documents`. Each needs:
-   - the actual author, verified per document (not per website);
-   - title, URL, date and text, at most 6,000 characters per passage.
-
-Answers then show the author, title, date and a link from the document itself; the model never supplies them. Each
-summary also carries this statement: "A summary of the source, not the teacher's own words. No teacher or ministry
-endorses or is affiliated with this app."
-
 ## Historical and archaeological sources
 
 None is loaded. History answers label every claim with its kind of evidence:
@@ -101,5 +70,15 @@ None is loaded. History answers label every claim with its kind of evidence:
 - disputed among scholars;
 - Christian tradition.
 
-They also say where evidence is limited. A licensed historical reference (kind `history`) can be added the same way
-as a teacher, with founder-approved policies.
+They also say where evidence is limited. Church history is covered the same way.
+
+**Adding a licensed third-party reference (optional, none planned):**
+
+1. Obtain written permission covering commercial use, storage and retrieval.
+2. Record the licence and, if the licence requires it, the credit text (`attribution_required` and `attribution`). A
+   source that requires a credit can't be approved without the text.
+3. Have a founder approve it (Admin → Biblical AI; `FOUNDER_USER_IDS`).
+4. Load passages into `biblical_ai_source_documents`.
+
+Such material is used only as background in the assistant's own words, never quoted. Its required credit is shown with
+answers that used it. Teacher material can't be added this way.
