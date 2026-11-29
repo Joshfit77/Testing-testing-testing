@@ -171,6 +171,14 @@ export const MAX_ELLIPSIS_GAP = 20;
  * ellipses: every part has at least three words, the parts appear in order, and no ellipsis skips more than
  * MAX_ELLIPSIS_GAP words, so "everyone who believes … shall … perish" can't turn John 3:16 around.
  */
+/** The share of a quotation's words (four or more) that appear in a passage: 0 to 1. */
+export function sharedWords(quote: string, text: string): number {
+  const words = normalizeWords(quote).split(" ").filter(Boolean);
+  if (words.length < 4) return 0;
+  const inText = new Set(normalizeWords(text).split(" ").filter(Boolean));
+  return words.filter((w) => inText.has(w)).length / words.length;
+}
+
 export function quoteMatches(quote: string, text: string): boolean {
   const words = normalizeWords(text).split(" ").filter(Boolean);
   const parts = quote
@@ -214,13 +222,13 @@ export function quotedSpans(raw: string): string[] {
   const push = (m: RegExpMatchArray) => {
     if (m[1]!.trim().split(/\s+/).length >= 4) out.push(raw.slice(m.index!, m.index! + m[0].length));
   };
-  for (const m of text.matchAll(/"([^"]{8,600})"/g)) push(m);
-  for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{8,600}?)'(?=$|[\s.,;:!?)—–-])/g)) push(m);
+  for (const m of text.matchAll(/"([^"]{8,1000})"/g)) push(m);
+  for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{8,1000}?)'(?=$|[\s.,;:!?)—–-])/g)) push(m);
   return out;
 }
 export function longQuotedSpans(raw: string): string[] {
   const text = normalizeQuotes(raw);
-  return [...text.matchAll(/"([^"]{601,})"/g)].map((m) => raw.slice(m.index!, m.index! + m[0].length));
+  return [...text.matchAll(/"([^"]{1001,})"/g)].map((m) => raw.slice(m.index!, m.index! + m[0].length));
 }
 
 /** Sentences, without breaking at initials ("C. S. Lewis", "R.C. Sproul") or verse numbers. */
@@ -402,6 +410,14 @@ function checkProse(text: string, c: ProseContext): string {
       .filter((r): r is string => Boolean(r));
     const candidates = near.length ? near.map((r) => c.passages.get(r) ?? (parse(r) ? c.deps.passageText(parse(r)!) : null) ?? "") : [...c.passages.values()];
     if (candidates.some((t) => quoteMatches(inner, t))) continue;
+    // Another translation's (or memory's) wording of the one short passage cited beside it: shown as that passage's
+    // exact BSB wording instead (most of the quotation's words are in it, so it is the same verse, not a different one).
+    const nearRef = near.length === 1 ? parse(near[0]!) : null;
+    const nearText = near.length === 1 ? candidates[0] : null;
+    if (nearRef && nearText && nearRef.verseStart !== undefined && nearRef.chapterEnd === undefined && (nearRef.verseEnd ?? nearRef.verseStart) - nearRef.verseStart < 3 && sharedWords(inner, nearText) >= 0.6) {
+      out = out.split(span).join(`“${nearText.trim()}”`);
+      continue;
+    }
     c.failures.push(`The quotation ${span} does not match the BSB wording of ${near.length ? near.join(", ") : "any passage provided"}.`);
     // Keep the sentence's own ending, so removing the quotation never merges two sentences.
     const end = inner.trim().match(/[.!?]$/)?.[0] ?? "";

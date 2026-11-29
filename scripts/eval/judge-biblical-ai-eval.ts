@@ -73,7 +73,7 @@ const SYSTEM = `You screen answers written by a Bible study assistant, to help a
 FRAMEWORK
 ${frameworkText()}
 
-Call submit_review exactly once.`;
+Keep suspected_fabrication and concerns short: at most three items each, one sentence per item, so the verdict is always given. Call submit_review exactly once.`;
 
 interface Row {
   id: string;
@@ -108,7 +108,10 @@ async function main() {
   // calls still in progress, plus its own worst case, fits the caps.
   const CONCURRENCY = Math.max(1, Math.min(8, Number(arg("concurrency") ?? 4)));
   let reserved = 0;
-  const todo = input.rows.filter((row) => row.answer && !row.review);
+  // --rejudge-missing: screen again the answers whose review was cut off before its verdict (first run, 700 tokens).
+  const rejudge = process.argv.includes("--rejudge-missing");
+  const todo = input.rows.filter((row) => row.answer && (!row.review || (rejudge && !(row.review as { verdict?: string }).verdict)));
+  for (const row of todo) delete row.review;
   let next = 0;
   const screen = async (row: Row) => {
     const answerText = answerToText(row.answer!, (r) => {
@@ -116,7 +119,7 @@ async function main() {
       return ref ? passageText(ref) : null;
     });
     const content = `<question>\n${row.question}\n</question>\n\n<reviewer_notes>\nA good answer would cover: ${(row.expect ?? []).join("; ") || "(follow-up turn: judge in the light of the question)"}\n</reviewer_notes>\n\n<answer>\n${answerText.slice(0, 12000)}\n</answer>`;
-    const worst = (((SYSTEM.length + content.length) / 3) * price.cacheWrite + 700 * price.output) / 1e6;
+    const worst = (((SYSTEM.length + content.length) / 3) * price.cacheWrite + 1200 * price.output) / 1e6;
     if (spentBefore + spent + reserved + worst > TOTAL_BUDGET) {
       stoppedBy ??= `total budget ($${TOTAL_BUDGET})`;
       return;
@@ -129,7 +132,8 @@ async function main() {
     try {
       const msg = await client.messages.create({
         model: JUDGE,
-        max_tokens: 700,
+        // 700 cut off 56% of the first run's reviews before their verdict (long concern lists).
+        max_tokens: 1200,
         system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
         tools: [REVIEW_TOOL as unknown as Anthropic.Tool],
         tool_choice: call.tool_choice,
@@ -139,7 +143,9 @@ async function main() {
       const cost = costMicros(JUDGE, tokenUsage(msg.usage));
       spent += cost / 1e6;
       const block = msg.content.find((b) => b.type === "tool_use");
-      row.review = block && block.type === "tool_use" ? block.input : { verdict: "review", concerns: ["The screening produced no structured result."] };
+      const input = block && block.type === "tool_use" ? (block.input as { verdict?: string }) : null;
+      // A review without a verdict (cut off) is treated as one a human should look at.
+      row.review = input ? { ...input, verdict: input.verdict ?? "review" } : { verdict: "review", concerns: ["The screening produced no structured result."] };
       row.reviewCostMicros = cost;
       judged++;
       saveProgress();
@@ -161,7 +167,8 @@ async function main() {
   saveProgress();
   delete entry.status;
   writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
-  const out = FILE!.replace(/\.json$/, "-judged.json");
+  // A screened file screened again is updated in place.
+  const out = FILE!.endsWith("-judged.json") ? FILE! : FILE!.replace(/\.json$/, "-judged.json");
   writeFileSync(out, JSON.stringify({ ...input, judge: { model: JUDGE, judged, stoppedBy, costUsd: Number(spent.toFixed(4)), note: "Automated screening by a model. Not human theological approval." } }, null, 1));
   console.log(`Screened ${judged} answers for $${spent.toFixed(4)}${stoppedBy ? ` (stopped by ${stoppedBy})` : ""}. Wrote ${out}. Total spent so far: $${(spentBefore + spent).toFixed(4)} of $${TOTAL_BUDGET}.`);
 }

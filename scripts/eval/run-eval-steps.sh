@@ -53,10 +53,14 @@ case "$mode" in
     ;;
   retest)
     node scripts/eval/check-key.mjs
+    # After the fixes: 120 Haiku questions and 30 Sonnet questions (the first of each topic, as in the full run), so
+    # they compare with the full run on the same questions. Caps $0.50 + $1.30 + $0.20 + $0.20 + $0.25 = $2.45.
     run --model claude-haiku-5-5 --sample 120 --max-usd 0.5 --label retest --concurrency 4
-    run --model claude-sonnet-5-5 --sample 120 --max-usd 2 --label retest --concurrency 3
+    run --model claude-sonnet-5-5 --sample 30 --max-usd 1.3 --label retest --concurrency 3
     f=$(latest claude-haiku-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
     f=$(latest claude-sonnet-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
+    # The full run's reviews that were cut off before their verdict, screened again.
+    for f in "$dir"/*-full-judged.json; do [ -e "$f" ] && judge --file "$f" --rejudge-missing --max-usd 0.125 || true; done
     ;;
   *)
     echo "Usage: run-eval-steps.sh check|full|retest"

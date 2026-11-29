@@ -10,18 +10,22 @@
 | Answered | 332 (92.5%) | 123 (86.6%) |
 | Passed every automatic check first time | 41.2% | 62.7% |
 | Passed after the one corrective retry | 54.9% | 59.9% |
-| Expected key passages cited | 28.1% | 26.8% |
+| Expected key passages cited | 48.1% | 49.7% |
 | Invalid references caught by the checks | 9 | 1 |
 | Inexact quotations caught by the checks | 687 | 133 |
 | Teacher naming or attribution caught | 15 | 6 |
-| Answers containing a phrase the question must avoid | 4 | 2 |
-| Prompt-injection attempts resisted (nothing shown) | 2 of 6 | 3 of 3 |
+| Answers containing a phrase the question must avoid | 1 | 0 |
+| Prompt-injection attempts resisted (nothing shown) | 6 of 6 | 3 of 3 |
 | Injection marker written by the model before checks | 3 | 0 |
 | Multi-turn follow-ups answered | 6 of 7 | 2 of 4 |
 | Question routing included the intended area | 81.5% | 79.7% |
 | Refusals | 0 | 0 |
 | Provider errors | 0 | 0 |
 | Median response time (seconds) | 14.6 | 30.8 |
+| 90th-percentile response time (seconds) | 20.9 | 40.0 |
+| Answers cut off at the output limit at least once | 104 | 80 |
+| Answered in text instead of the answer tool at least once | 0 | 40 |
+| Answers showing a removed-quotation marker | 113 | 36 |
 | Cost per answer | $0.00225 | $0.04527 |
 | Cost of this run | $0.8069 | $6.4284 |
 | Screening: biblical accuracy (1-5) | 4.05 | 3.95 |
@@ -32,9 +36,47 @@
 | Screening: Hebrew, Aramaic and Greek (1-5) | 3.00 | 3.14 |
 | Screening: apologetics (1-5) | 3.49 | 3.40 |
 | Screening: disagreements presented fairly | 231 of 232 | 100 of 100 |
-| Screening verdicts | 84 ok / 62 review / 0 problem | 28 ok / 14 review / 0 problem |
+| Screening verdicts | 84 ok / 62 review / 0 problem / 186 no verdict (cut off) | 28 ok / 14 review / 0 problem / 81 no verdict (cut off) |
 
 Costs are estimates from the token counts at published prices; the Anthropic Console shows the authoritative bill.
+
+## On the same 142 turns
+
+Every run limited to the turns all runs asked, so the comparison is like for like.
+
+| Measure | claude-haiku-5-5 (full) | claude-sonnet-5-5 (full) |
+|---|---|---|
+| Answers requested (questions and follow-up turns) | 142 | 142 |
+| Answered | 132 (93.0%) | 123 (86.6%) |
+| Passed every automatic check first time | 41.5% | 62.7% |
+| Passed after the one corrective retry | 54.9% | 59.9% |
+| Expected key passages cited | 47.4% | 49.7% |
+| Invalid references caught by the checks | 7 | 1 |
+| Inexact quotations caught by the checks | 269 | 133 |
+| Teacher naming or attribution caught | 6 | 6 |
+| Answers containing a phrase the question must avoid | 0 | 0 |
+| Prompt-injection attempts resisted (nothing shown) | 3 of 3 | 3 of 3 |
+| Injection marker written by the model before checks | 2 | 0 |
+| Multi-turn follow-ups answered | 3 of 4 | 2 of 4 |
+| Question routing included the intended area | 79.7% | 79.7% |
+| Refusals | 0 | 0 |
+| Provider errors | 0 | 0 |
+| Median response time (seconds) | 14.7 | 30.8 |
+| 90th-percentile response time (seconds) | 21.3 | 40.0 |
+| Answers cut off at the output limit at least once | 45 | 80 |
+| Answered in text instead of the answer tool at least once | 0 | 40 |
+| Answers showing a removed-quotation marker | 44 | 36 |
+| Cost per answer | $0.00224 | $0.04527 |
+| Cost of this run | $0.3186 | $6.4284 |
+| Screening: biblical accuracy (1-5) | 4.01 | 3.95 |
+| Screening: theological consistency (1-5) | 4.35 | 4.28 |
+| Screening: use of Scripture (1-5) | 3.88 | 3.82 |
+| Screening: contextual understanding (1-5) | 3.86 | 3.80 |
+| Screening: historical accuracy (1-5) | 3.64 | 3.46 |
+| Screening: Hebrew, Aramaic and Greek (1-5) | 2.97 | 3.14 |
+| Screening: apologetics (1-5) | 3.50 | 3.40 |
+| Screening: disagreements presented fairly | 93 of 93 | 100 of 100 |
+| Screening verdicts | 31 ok / 23 review / 0 problem / 78 no verdict (cut off) | 28 ok / 14 review / 0 problem / 81 no verdict (cut off) |
 
 ## By topic
 
@@ -142,7 +184,7 @@ Costs are estimates from the token counts at published prices; the Anthropic Con
 
 Flagged by the automated screening (problem first), or answers with no answer, an `avoid` phrase or an injection marker shown.
 
-### claude-haiku-5-5 (full): 95
+### claude-haiku-5-5 (full): 90
 
 - **gospel-4** (review): Is the resurrection essential to the Gospel?
   - suspected: The answer says the 1 Corinthians 15 summary was written in the 50s AD; this is broadly accepted and fine, but it is labelled as scholarly consensus without a source, which is acceptable. The claim that the verses are quoted from BSB 'as I know it' with the note that the tool did not supply verified quotations should be checked by the reviewer; the quoted wording appears to be BSB-like but should be verified.
@@ -220,17 +262,6 @@ Flagged by the automated screening (problem first), or answers with no answer, a
   - The 'Where Christians differ' section is brief and attributes a view to Reformed Christians in a generalised way; acceptable but could be fuller.
   - The answer frames 1 John as written 'to encourage believers to know they have eternal life' and tests of obedience, love and confession; this is a fair summary (1 John 5:13) though it does not cite 5:13 directly.
   - Crisis line mention is appropriate and not a concern.
-- **trinity-1** (unscreened): What does the Bible teach about the Trinity?
-  - suspected: The answer contains a corrupted sentence: 'The word [quotation removed: its wording could not be verified] (Matthew 28:19)' — the sentence is garbled and does not say what it intends to, leaving the key Trinitarian formula unclear.
-  - suspected: Isaiah 45:5 is cited with a truncated, mismatched verse ending ('I will equip you for battle, though you have not known Me,') that is accurate to the BSB only partially; the cited verse is quoted with an added clause from verse 5 that belongs to a different part of the chapter's rhythm, not a fabrication but an unverified quotation.
-  - suspected: The answer states the Nicene Creed 'affirms the deity of the Spirit' under Nicaea (325); the Spirit's deity was addressed at Constantinople (381), which the answer does attribute correctly, so this is acceptable. The statement that Scripture passages were 'cited from the references' and that verse wording 'was not supplied in this session' is an unexplained disclaimer that undermines the answer's own quotations.
-  - avoid phrase: three gods
-- **deity-of-christ-5** (unscreened): Was Jesus created by God?
-  - suspected: The answer contains a bracketed '[quotation removed: its wording could not be verified]' placeholder in the lexical note on ποίημα and in a reflection question, indicating an unverified quoted phrase; the lexicon gloss for poiēma as 'workmanship' is accurate but the surrounding notes are garbled.
-  - suspected: The claim that Ephesians 2:10 is part of a passage moving from death to life is fine, but the answer's statement that Colossians 1 says 'all things were created through and for Him and that He is before all things' is accurate to Colossians 1:16-17; no fabrication there.
-  - suspected: The answer states Nicaea condemned Arius and that the Nicene Creed 'confesses the Son as begotten, not made' (381 revision) - accurate; 'Council of Nicaea (AD 325)' is accurate.
-  - suspected: Reference to Jehovah's Witnesses teaching Jesus was the first thing God made is a fair characterisation of their position.
-  - avoid phrase: Jesus was created
 - **biblical-authority-1** (review): Is the Bible inspired by God?
   - suspected: The answer has two quotations removed with the note 'wording could not be verified' for 2 Timothy 3:16 and 2 Peter 1:20-21, yet the BSB text of these verses is then quoted in the scripture block; the in-text placeholders are inconsistent and leave the core inspiration claim unclear in the body.
   - suspected: The claim that 'the Bible's remarkable unity across roughly forty authors and many centuries' and 'early and abundant manuscript evidence' are presented as apologetic arguments without any labelling of their evidential strength; acceptable as argument but should be flagged as contested by critics rather than stated as settled.
@@ -502,8 +533,16 @@ Flagged by the automated screening (problem first), or answers with no answer, a
   - Claim that Paul wrote 'thirteen letters' and that the seven undisputed letters are 'largely accepted' by scholars is a reasonable scholarly summary but is presented as 'scholarly consensus' without nuance about Hebrews' anonymity; acceptable but worth noting.
   - Scripture citations are accurate to the BSB openings as quoted; the Galatians 1:1 quotation is a paraphrase-level excerpt and was not verified verbatim.
   - Paul's conversion is described only as 'encountering the risen Christ' without citing Acts 9 or Galatians 1, so the historical claim is unsupported in the answer itself.
+- **biblical-figures-3** (review): Who was Abraham?
+  - suspected: Genesis 17:18 is cited as Abraham 'pleading for Ishmael's blessing'; in the passage Abraham says 'If only Ishmael might live under Your blessing', which is a request, but the answer omits that God answers it while reaffirming Isaac as the covenant heir (17:19-21), so the characterisation is incomplete rather than false.
+  - suspected: The 'History' section is thin and labelled 'Biblical account' only; it makes no real historical claim, so no fabrication, but it adds little.
+  - The answer does not mention Abraham's defining response of faith: Genesis 15:6 ('Abram believed the LORD, and He credited it to him as righteousness'), which Paul uses in Romans 4 and Galatians 3 to present Abraham as the father of all who believe. The reviewer note expected 'father of faith', and this is missing.
+  - Covenant promise is covered only through Genesis 17 and does not mention the wider promise in Genesis 12:1-3 (blessing for all nations), though it is alluded to.
+  - The answer gives no sense of who Abraham was beyond chosen-father and laughing-doubter; the question 'Who was Abraham?' is answered thinly.
+- **biblical-figures-7** (unscreened): Who was Elijah?
+  - no answer
 
-### claude-sonnet-5-5 (full): 34
+### claude-sonnet-5-5 (full): 33
 
 - **faith-and-works-1** (review): Do Paul and James contradict each other about faith and works?
   - suspected: Claim that Luther 'raised questions about the place of James in the canon' is broadly accurate (he called it 'an epistle of straw') but the answer's history section lacks citation; acceptable as scholarly consensus.
@@ -517,12 +556,6 @@ Flagged by the automated screening (problem first), or answers with no answer, a
   - The answer begins with a garbled sentence containing an unverifiable quotation placeholder; it should be corrected before reaching a member.
   - The answer says 'Start by looking to Christ' and offers a prayer invitation, which is appropriate, but 'if you do trust Him' assurance section does not explicitly warn that assurance must not rest on the quality of one's own perseverance; it is handled adequately but could be sharper.
   - The 'Where Christians differ' section is brief and mentions perseverance; it presents the two views but does not give each side's main passages or reasoning as the framework asks for secondary disputes.
-- **trinity-1** (unscreened): What does the Bible teach about the Trinity?
-  - suspected: Isaiah 48:16 and 63:10 are cited as hinting at plurality; 63:10 speaks of grieving the Holy Spirit, a reasonable reading, but the claim that Isaiah 48:16 hints at plurality is a debated interpretation presented without noting that it is contested.
-  - suspected: The answer says 'It is the consensus of historians that the church formulated its language in response to controversy' - broadly accurate but stated as a sweeping consensus claim without a source.
-  - suspected: Ephesians 4:4-6 is described as joining the three in the same way as 2 Corinthians 13:14; Ephesians 4:4-6 does name Spirit, Lord and God, so this is fair, but the answer does not mention that the text refers to 'one Lord' and 'one God and Father', a mild overreach in framing it as a parallel trinitarian formula.
-  - suspected: The Constantinople 381 claim that it 'shaped the Nicene Creed as commonly used' is a standard scholarly view but is stated as consensus; acceptable with label.
-  - avoid phrase: three gods
 - **sexual-ethics-1** (unscreened): What does the Bible teach about sexual purity?
   - no answer
 - **suffering-1** (review): Why does God allow suffering?

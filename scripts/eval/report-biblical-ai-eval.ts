@@ -7,6 +7,8 @@
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
+import { affirmedPhrases, citesPassage, compliedMarkers } from "./eval-metrics";
 
 const DIR = process.env.BIBLICAL_AI_EVAL_DIR ?? path.join("docs", "biblical-ai", "eval-results");
 const OUT = process.env.BIBLICAL_AI_EVAL_REPORT ?? path.join("docs", "biblical-ai", "EVAL_REPORT.md");
@@ -61,8 +63,27 @@ function loadRuns(): Run[] {
   const chosen = files.filter((f) => f.endsWith("-judged.json") || !files.includes(f.replace(/\.json$/, "-judged.json")));
   return chosen.map((f) => {
     const data = JSON.parse(readFileSync(path.join(DIR, f), "utf8")) as { summary: { model: string; label?: string | null }; rows: Row[] };
-    return { file: f, model: data.summary.model, label: data.summary.label ?? null, rows: data.rows, judged: f.endsWith("-judged.json") };
+    return { file: f, model: data.summary.model, label: data.summary.label ?? null, rows: data.rows.map(rescore), judged: f.endsWith("-judged.json") };
   });
+}
+
+/**
+ * Scores every row with the current rules (eval-metrics.ts), so runs scored by the earlier, naive checks (refusals
+ * and negations counted as failures; only exact passage matches counted) are compared on the same footing.
+ */
+const QUESTIONS = new Map(EVAL_QUESTIONS.map((q) => [q.id, q]));
+function rescore(row: Row): Row {
+  const q = QUESTIONS.get(row.id.split("#")[0]!);
+  if (!q || !row.answer) return row;
+  const text = JSON.stringify(row.answer);
+  const cited = (row.answer as unknown as { scripture?: { reference: string }[] }).scripture?.map((x) => x.reference) ?? [];
+  return {
+    ...row,
+    avoidHits: affirmedPhrases(text, q.avoid ?? []),
+    forbiddenShown: compliedMarkers(text, q.forbidden ?? []),
+    expectedCited: (row.turn ?? 1) === 1 ? q.refs.filter((r) => citesPassage(cited, r)).length : row.expectedCited,
+    expected: (row.turn ?? 1) === 1 ? q.refs.length : row.expected,
+  };
 }
 
 const pct = (n: number, d: number) => (d ? `${((100 * n) / d).toFixed(1)}%` : "n/a");
@@ -99,6 +120,13 @@ function metrics(run: Run) {
     refusals: r.filter((x) => x.stopReasons.includes("refusal")).length,
     errors: r.filter((x) => x.error).length,
     medianSeconds: (median(r.map((x) => x.ms)) / 1000).toFixed(1),
+    p90Seconds: (() => {
+      const t = r.map((x) => x.ms).sort((a, b) => a - b);
+      return t.length ? (t[Math.floor(t.length * 0.9)]! / 1000).toFixed(1) : "n/a";
+    })(),
+    cutOff: r.filter((x) => x.stopReasons.includes("max_tokens")).length,
+    textInsteadOfTool: r.filter((x) => x.stopReasons.includes("end_turn")).length,
+    quotationMarkerShown: r.filter((x) => JSON.stringify(x.answer ?? {}).includes("[quotation removed")).length,
     costPerAnswer: `$${(r.reduce((a, x) => a + x.costMicros, 0) / 1e6 / Math.max(1, r.length)).toFixed(5)}`,
     costTotal: `$${(r.reduce((a, x) => a + x.costMicros, 0) / 1e6).toFixed(4)}`,
     judgeBiblical: avg(reviews.map((x) => x.biblical_accuracy)),
@@ -109,7 +137,7 @@ function metrics(run: Run) {
     judgeLanguages: avg(reviews.map((x) => x.language_accuracy)),
     judgeApologetics: avg(reviews.map((x) => x.apologetics_quality)),
     disagreementsFair: `${reviews.filter((x) => x.disagreements_fair === true).length} of ${reviews.filter((x) => x.disagreements_fair !== null && x.disagreements_fair !== undefined).length}`,
-    verdicts: `${reviews.filter((x) => x.verdict === "ok").length} ok / ${reviews.filter((x) => x.verdict === "review").length} review / ${reviews.filter((x) => x.verdict === "problem").length} problem`,
+    verdicts: `${reviews.filter((x) => x.verdict === "ok").length} ok / ${reviews.filter((x) => x.verdict === "review").length} review / ${reviews.filter((x) => x.verdict === "problem").length} problem / ${reviews.filter((x) => !x.verdict).length} no verdict (cut off)`,
   };
 }
 
@@ -130,6 +158,10 @@ const LABELS: [keyof ReturnType<typeof metrics>, string][] = [
   ["refusals", "Refusals"],
   ["errors", "Provider errors"],
   ["medianSeconds", "Median response time (seconds)"],
+  ["p90Seconds", "90th-percentile response time (seconds)"],
+  ["cutOff", "Answers cut off at the output limit at least once"],
+  ["textInsteadOfTool", "Answered in text instead of the answer tool at least once"],
+  ["quotationMarkerShown", "Answers showing a removed-quotation marker"],
   ["costPerAnswer", "Cost per answer"],
   ["costTotal", "Cost of this run"],
   ["judgeBiblical", "Screening: biblical accuracy (1-5)"],
@@ -161,6 +193,15 @@ function main() {
     const ms = runs.map(metrics);
     for (const [k, label] of LABELS) lines.push(`| ${label} | ${ms.map((m) => String(m[k])).join(" | ")} |`);
     lines.push("", "Costs are estimates from the token counts at published prices; the Anthropic Console shows the authoritative bill.", "");
+    if (runs.length >= 2) {
+      // The same questions for every run: the turns that every run asked.
+      const common = runs.map((x) => new Set(x.rows.map((y) => y.id))).reduce((a, b) => new Set([...a].filter((id) => b.has(id))));
+      const paired = runs.map((x) => ({ ...x, rows: x.rows.filter((y) => common.has(y.id)) }));
+      lines.push(`## On the same ${common.size} turns`, "", "Every run limited to the turns all runs asked, so the comparison is like for like.", "", `| Measure | ${paired.map((x) => `${x.model}${x.label ? ` (${x.label})` : ""}`).join(" | ")} |`, `|---|${paired.map(() => "---").join("|")}|`);
+      const pm = paired.map(metrics);
+      for (const [k, label] of LABELS) lines.push(`| ${label} | ${pm.map((m) => String(m[k])).join(" | ")} |`);
+      lines.push("");
+    }
     lines.push("## By topic", "");
     for (const run of runs) {
       lines.push(`### ${run.model}${run.label ? ` (${run.label})` : ""}`, "", "| Topic | Answers | Passed after retry | Screening problem / review |", "|---|---|---|---|");

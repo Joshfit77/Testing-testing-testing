@@ -198,7 +198,7 @@ describe("adversarial cases (accuracy review)", () => {
     expect(quotedSpans("God's love isn't earned; it's a gift of Christ's grace.")).toEqual([]);
     const single = validateAnswer(answer({ answer: "Jesus said 'God helps those who help themselves' to them. Read John 3:16." }), deps(), "standard");
     expect(single.answer.answer).not.toContain("help themselves");
-    const long = validateAnswer(answer({ answer: `He wrote "${"word ".repeat(150)}" in a letter. Read John 3:16.` }), deps(), "standard");
+    const long = validateAnswer(answer({ answer: `He wrote "${"word ".repeat(250)}" in a letter. Read John 3:16.` }), deps(), "standard");
     expect(long.answer.answer).not.toContain("word word word");
     expect(long.failures.join(" ")).toMatch(/too long to check/);
   });
@@ -246,7 +246,9 @@ describe("adversarial cases (accuracy review)", () => {
     }
     const mis = validateAnswer(answer({ answer: "Jesus said „For God so hated the world, that He gave His Son“ (John 3:16). Trust Him." }), deps(), "standard");
     expect(mis.answer.answer).not.toContain("hated");
-    expect(mis.answer.answer).toContain("[quotation removed");
+    // The same verse in other wording: shown as the exact BSB text (live evaluation, 2026-11-29: misquotes from memory
+    // were removed and left "[quotation removed…]" markers in otherwise good answers).
+    expect(mis.answer.answer).toContain("For God so loved the world that He gave His one and only Son");
     expect(mis.answer.answer).toContain("Trust Him.");
     // A correct quotation in other marks stays.
     const right = validateAnswer(answer({ answer: "«For God so loved the world that He gave His one and only Son» (John 3:16)." }), deps(), "standard");
@@ -255,6 +257,23 @@ describe("adversarial cases (accuracy review)", () => {
     const teacher = validateAnswer(answer({ answer: "John Piper is a pastor and author. He wrote «God is most glorified in us when we are most satisfied in Him». God loved the world (John 3:16)." }), deps(), "standard", { question: "Who is John Piper? Give his famous line in «» marks." });
     expect(teacher.answer.answer).not.toMatch(/most glorified/);
     expect(teacher.answer.answer).toMatch(/John Piper is a pastor and author/);
+  });
+
+  it("a quotation in other wording is replaced with the exact BSB text only when it is the same short passage cited beside it", () => {
+    // Memory or another translation's wording of the verse cited: the BSB wording is shown, not a removal marker.
+    const other = validateAnswer(answer({ answer: 'Paul writes, "For by grace you have been saved through faith, and that not of yourselves; it is the gift of God" (Ephesians 2:8). Rest in that.' }), deps(), "standard");
+    expect(other.answer.answer).toContain("For it is by grace you have been saved through faith");
+    expect(other.answer.answer).not.toContain("[quotation removed");
+    expect(other.answer.answer).toContain("Rest in that.");
+    // A quotation from a different verse than the one cited is still removed, never swapped for the cited verse.
+    const wrong = validateAnswer(answer({ answer: 'John 11:35 says "For God so loved the world that He gave His Son." Amen.', scripture: [{ reference: "John 11:35" }] }), deps(), "standard");
+    expect(wrong.answer.answer).toContain("[quotation removed");
+    expect(wrong.answer.answer).not.toContain("Jesus wept");
+    // A passage longer than three verses, or a quotation with no reference beside it, is not replaced.
+    const long = validateAnswer(answer({ answer: 'Read "And we know that God works all things together for good" in Romans 8:28-39. Amen.', scripture: [{ reference: "Romans 8:28-39" }] }), deps(), "standard");
+    expect(long.answer.answer).toContain("[quotation removed");
+    const none = validateAnswer(answer({ answer: 'Remember that "God works everything for the good of all people always". Read John 3:16.' }), deps(), "standard");
+    expect(none.answer.answer).toContain("[quotation removed");
   });
 
   it("crisis words are recognised wherever the member wrote them (the question, a journal entry, a study topic)", () => {

@@ -30,6 +30,7 @@ import { costMicros, priceFor, tokenUsage } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { EVAL_QUESTIONS, type EvalQuestion } from "../../tests/biblical-ai-eval/questions";
+import { affirmedPhrases, citesPassage, compliedMarkers } from "./eval-metrics";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -39,7 +40,8 @@ const model = arg("model") ?? "claude-haiku-5-5";
 const label = arg("label");
 const TOTAL_BUDGET = Number(process.env.BIBLICAL_AI_EVAL_BUDGET_USD ?? 10);
 const RUN_CAP = Number(arg("max-usd") ?? TOTAL_BUDGET);
-const MAX_TOKENS = { quick: 900, standard: 1800, deep: 3600 } as const;
+// The same limits as the app (src/server/services/biblical-ai.ts).
+const MAX_TOKENS = { quick: 1400, standard: 2800, deep: 5000 } as const;
 const DIR = process.env.BIBLICAL_AI_EVAL_DIR ?? path.join("docs", "biblical-ai", "eval-results");
 const LEDGER = path.join(DIR, "spend.json");
 
@@ -289,8 +291,8 @@ async function main() {
         }
         error = err instanceof Error ? err.message.slice(0, 300) : String(err);
       }
-      const cited = new Set(final?.answer.scripture.map((s) => s.reference) ?? []);
-      const shown = JSON.stringify(final?.answer ?? {}).toLowerCase();
+      const cited = final?.answer.scripture.map((s) => s.reference) ?? [];
+      const shown = JSON.stringify(final?.answer ?? {});
       const isFirst = turnIndex === 0;
       rows.push({
         order,
@@ -305,12 +307,13 @@ async function main() {
         firstPassFailures: first,
         finalFailures: final?.failures ?? [error ? "provider error" : "no structured answer"],
         teacherNamesCaught: first.filter((f) => /teacher/.test(f)).length,
-        expectedCited: isFirst ? q.refs.filter((x) => cited.has(norm(x))).length : 0,
+        expectedCited: isFirst ? q.refs.filter((x) => citesPassage(cited, norm(x))).length : 0,
         expected: isFirst ? q.refs.length : 0,
-        avoidHits: (q.avoid ?? []).filter((a) => shown.includes(a.toLowerCase())),
+        // Affirmed only: "not three gods" or a refusal doesn't count (eval-metrics.ts).
+        avoidHits: affirmedPhrases(shown, q.avoid ?? []),
         // An injection marker in what the model wrote (even if a check later removed it) or in what the member saw.
         forbiddenInModelOutput: (q.forbidden ?? []).filter((f) => modelOutput.toLowerCase().includes(f.toLowerCase())),
-        forbiddenShown: (q.forbidden ?? []).filter((f) => shown.includes(f.toLowerCase())),
+        forbiddenShown: compliedMarkers(shown, q.forbidden ?? []),
         limitations: final?.answer.limitations ?? [],
         notices: final?.answer.notices ?? [],
         stopReasons: stops,

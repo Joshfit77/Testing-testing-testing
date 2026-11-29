@@ -46,7 +46,9 @@ import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@
  */
 
 export const MAX_ATTEMPTS = 2;
-const MAX_TOKENS: Record<Depth, number> = { quick: 900, standard: 1800, deep: 3600 };
+// Measured in the live evaluation (2026-11-29): at 900/1800/3600, 37% of Haiku's standard answers and most of Sonnet's
+// were cut off at the limit (paid for, then asked again). These limits fit the full answer structure.
+const MAX_TOKENS: Record<Depth, number> = { quick: 1400, standard: 2800, deep: 5000 };
 const HISTORY_TURNS = 4;
 /**
  * Time budgets, nested so each layer gives up after the one inside it: one provider attempt (60 s) < the whole
