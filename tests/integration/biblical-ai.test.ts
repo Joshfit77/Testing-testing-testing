@@ -300,6 +300,41 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     if (r.ok) expect(r.answer.safety).toMatch(/988/);
   });
 
+  it("crisis guidance also follows a shared journal entry and the member's recent turns (security review)", async () => {
+    await setFlag(true);
+    queue = [GOOD];
+    // The journal flow sends a harmless fixed question with the entry attached.
+    const journal = await ask(pro, "pro", { question: "What does Scripture say that can help me with what I wrote?", memberShared: "Feeling low today. I want to die." });
+    expect(journal).toMatchObject({ ok: true });
+    if (journal.ok) expect(journal.answer.safety).toMatch(/988/);
+    const plain = await ask(pro, "pro", { question: "What does Scripture say that can help me with what I wrote?", memberShared: "Grateful for a good week." });
+    if (plain.ok) expect(plain.answer.safety ?? null).toBeNull();
+  });
+
+  it("a study on a crisis topic shows the fixed crisis guidance; a refused study counts; a study sent twice at once is saved once", async () => {
+    await setFlag(true);
+    const days = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, title: `Day ${d}`, readings: [d % 2 ? "Psalm 34:17-18" : "Psalm 23"], explanation: "The Lord is near.", questions: ["Where is God in this?"] }));
+    queue = [{ title: "Hope", objective: "Find hope in God.", days }];
+    const crisis = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: crypto.randomUUID() });
+    expect(crisis, JSON.stringify(crisis)).toMatchObject({ ok: true });
+    if (crisis.ok) expect(crisis.study.safety).toMatch(/988/);
+    // A refusal is counted (status "cancelled"), as for questions, so refusals can't be provoked for free.
+    queue = [{ __stop: "refusal", title: "x", objective: "x", days }];
+    const before = await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id).eq("status", "cancelled");
+    expect(await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Something refused", days: 7, requestId: crypto.randomUUID() })).toMatchObject({ ok: false, code: "refused" });
+    const after = await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id).eq("status", "cancelled");
+    expect((after.count ?? 0) - (before.count ?? 0)).toBe(1);
+    // Two identical requests at once: one study, both get it.
+    queue = [{ title: "Prayer", objective: "Learn to pray.", days, __delay: 300 }];
+    const requestId = crypto.randomUUID();
+    const [a, b] = await Promise.all([1, 2].map(() => svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Prayer twice", days: 7, requestId })));
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toMatchObject({ ok: true });
+    if (a?.ok && b?.ok) expect(a.studyId).toBe(b.studyId);
+    const { count } = await svc.from("biblical_ai_saved_studies").select("id", { count: "exact", head: true }).eq("request_id", requestId);
+    expect(count).toBe(1);
+  });
+
   it("a reservation left behind by a request that died stops counting after ten minutes", async () => {
     await setFlag(true);
     const stale = await createTestUser("bai-stale");

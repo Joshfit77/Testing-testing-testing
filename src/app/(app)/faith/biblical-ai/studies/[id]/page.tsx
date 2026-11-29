@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen } from "lucide-react";
+import { BookOpen, LifeBuoy } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
 import { StudyDayToggle } from "@/components/biblical-ai/study-day-toggle";
 import { SavedStudyControls } from "@/components/biblical-ai/saved-study-controls";
@@ -35,6 +35,12 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
         <h1 className="font-display text-2xl font-bold">{plan.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{plan.objective}</p>
       </header>
+      {plan.safety && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/60 bg-destructive/10 p-3 text-sm" data-testid="biblical-ai-safety">
+          <LifeBuoy className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>{plan.safety}</span>
+        </p>
+      )}
       <div className="h-2 overflow-hidden rounded-full bg-elevated" role="progressbar" aria-valuemin={0} aria-valuemax={plan.durationDays} aria-valuenow={done.size} aria-label="Progress">
         <div className="h-full bg-gold" style={{ width: `${(done.size / plan.durationDays) * 100}%` }} />
       </div>

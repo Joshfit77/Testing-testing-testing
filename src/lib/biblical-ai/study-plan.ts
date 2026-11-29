@@ -42,6 +42,8 @@ export interface StudyPlan {
   topic: string;
   durationDays: StudyDuration;
   days: StudyDay[];
+  /** Fixed crisis guidance (SAFETY_TEXT) when the topic calls for it; never the model's words. */
+  safety?: string | null;
 }
 
 export function isStudyDuration(n: number): n is StudyDuration {

@@ -21,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { ANSWER_TOOL, rawAnswerSchema, teacherAttributions, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, rawAnswerSchema, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
 import { routeQuestion } from "@/lib/biblical-ai/routing";

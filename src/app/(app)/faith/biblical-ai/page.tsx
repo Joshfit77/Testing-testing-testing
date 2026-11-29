@@ -4,6 +4,8 @@ import { BookOpen, Info } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
 import { AiConsentCard } from "@/components/coach/ai-consent-card";
 import { BiblicalAiChat, type ChatMessage } from "@/components/biblical-ai/biblical-ai-chat";
+import { ReadOnlyConversation } from "@/components/biblical-ai/read-only-conversation";
+import type { CreatedStudy } from "@/components/biblical-ai/study-request-card";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { BIBLICAL_AI_DISCLAIMER, BIBLICAL_AI_NAME, BIBLICAL_AI_SUBTITLE, PASSAGE_ACTIONS, SUGGESTED_QUESTIONS, type Depth } from "@/lib/biblical-ai/config";
 import { formatReference, parseReference } from "@/lib/bible/reference";
@@ -16,6 +18,8 @@ import { loadBiblicalAiAccess } from "@/server/biblical-ai-access";
 import { citedPassage } from "@/server/services/biblical-ai";
 
 export const metadata = { title: "Narrow Gate Biblical AI" };
+/** Personalized studies are created from this chat; the longest take up to two minutes. */
+export const maxDuration = 180;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,12 +45,16 @@ export default async function BiblicalAiPage({ searchParams }: { searchParams: P
     const { data } = await supabase.from("biblical_ai_conversations").select("id, title, passage").eq("id", sp.c).maybeSingle();
     if (!data) notFound();
     conversation = { id: data.id as string, title: data.title as string, passage: (data.passage as string | null) ?? null };
-    const { data: rows } = await supabase.from("biblical_ai_messages").select("id, role, content, answer").eq("conversation_id", sp.c).order("created_at").limit(60);
+    const { data: rows } = await supabase.from("biblical_ai_messages").select("id, role, content, answer").eq("conversation_id", sp.c).order("created_at", { ascending: false }).limit(60);
     const ids = (rows ?? []).filter((r) => r.role === "assistant").map((r) => r.id as string);
     const { data: savedRows } = ids.length ? await supabase.from("biblical_ai_saved_studies").select("message_id").in("message_id", ids) : { data: [] };
     const savedIds = new Set((savedRows ?? []).map((s) => s.message_id as string));
-    messages = (rows ?? []).map((r) => {
-      const answer = (r.answer as ValidatedAnswer | null) ?? null;
+    // The newest 60, shown oldest first.
+    messages = [...(rows ?? [])].reverse().map((r) => {
+      // A personalized study created in this conversation is stored as { kind: "study", study }.
+      const stored = (r.answer as (ValidatedAnswer & { kind?: undefined }) | { kind: "study"; study: CreatedStudy } | null) ?? null;
+      if (stored?.kind === "study") return { id: r.id as string, role: "assistant" as const, content: r.content as string, study: stored.study };
+      const answer = stored as ValidatedAnswer | null;
       return {
         id: r.id as string,
         role: r.role as "user" | "assistant",
@@ -111,23 +119,27 @@ export default async function BiblicalAiPage({ searchParams }: { searchParams: P
       )}
 
       {!access.canAsk ? (
-        <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="biblical-ai-unavailable">
-          Biblical AI is temporarily unavailable. The Bible, word studies and your{" "}
-          <Link href="/faith/biblical-ai/saved" className="font-semibold text-gold-highlight underline">
-            saved studies
-          </Link>{" "}
-          are still here.
-        </p>
+        <div className="space-y-4">
+          <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="biblical-ai-unavailable">
+            Biblical AI is temporarily unavailable. The Bible, word studies, your past conversations and your{" "}
+            <Link href="/faith/biblical-ai/saved" className="font-semibold text-gold-highlight underline">
+              saved studies
+            </Link>{" "}
+            are still here.
+          </p>
+          <ReadOnlyConversation conversationId={conversation?.id ?? null} messages={messages} />
+        </div>
       ) : !access.consented ? (
         <div className="space-y-3" data-testid="biblical-ai-consent">
           <p className="rounded-xl border border-border bg-card p-4 text-sm">
             <span className="font-semibold">Allow AI data sharing to ask a question.</span> Biblical AI sends your question and the Bible passages it looks up to our AI provider, so it waits for your permission. It is the same setting the AI Coach uses; you can turn it off any time in Profile &amp; Settings → Privacy &amp; data.
           </p>
           <AiConsentCard />
+          {/* Past conversations stay readable (and deletable from History) without the permission: nothing is sent. */}
+          <ReadOnlyConversation conversationId={conversation?.id ?? null} messages={messages} />
         </div>
       ) : (
         <BiblicalAiChat
-          key={conversation?.id ?? "new"}
           conversationId={conversation?.id ?? null}
           initialMessages={messages}
           depth={depth}

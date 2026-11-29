@@ -1,6 +1,7 @@
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import { completeOnboarding, grantPlan, serviceRest, signUpAndConfirm, uniqueEmail } from "./helpers";
+import { listenWhenFree } from "./ai-mock-port";
 
 /**
  * Accessibility of the Biblical AI screens, checked with axe-core (WCAG 2.0/2.1 A and AA rules) against the
@@ -31,25 +32,19 @@ async function audit(page: Page, label: string) {
 test.describe.configure({ mode: "serial" });
 
 test("Biblical AI screens pass the WCAG A and AA checks", async ({ page }) => {
-  test.setTimeout(180_000);
-  let mock: Server | undefined;
-  try {
-    mock = createServer((req, res) => {
-      let body = "";
-      req.on("data", (c) => (body += c));
-      req.on("end", () => {
-        const parsed = JSON.parse(body);
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ id: "msg_a11y", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "tool_use", id: "toolu_a11y", name: parsed.tool_choice?.name ?? "submit_study", input: ANSWER }], stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 100 } }));
-      });
+  // Up to 10 minutes waiting for the shared AI stand-in port, then the test itself.
+  test.setTimeout(780_000);
+  const mock = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const parsed = JSON.parse(body);
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ id: "msg_a11y", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "tool_use", id: "toolu_a11y", name: parsed.tool_choice?.name ?? "submit_study", input: ANSWER }], stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 100 } }));
     });
-    await new Promise<void>((resolve, reject) => {
-      mock!.once("error", reject);
-      mock!.listen(MOCK_PORT, "127.0.0.1", () => resolve());
-    });
-  } catch {
-    test.skip(true, `port ${MOCK_PORT} is in use (another AI mock is running)`);
-  }
+  });
+  // Another file may hold the shared stand-in port for a while: wait for it (never skip silently).
+  await listenWhenFree(mock, MOCK_PORT);
   const email = uniqueEmail("bai-a11y");
   await serviceRest("feature_flags?key=eq.biblical_ai", { method: "PATCH", body: { enabled: true } });
   try {
@@ -84,6 +79,6 @@ test("Biblical AI screens pass the WCAG A and AA checks", async ({ page }) => {
     await audit(page, "word study");
   } finally {
     await serviceRest("feature_flags?key=eq.biblical_ai", { method: "PATCH", body: { enabled: false } });
-    await new Promise((r) => (mock ? mock.close(r) : r(null)));
+    await new Promise((r) => mock.close(r));
   }
 });

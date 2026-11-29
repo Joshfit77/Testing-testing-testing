@@ -42,9 +42,19 @@ export async function renameConversationAction(conversationId: string, title: st
 
 /** Delete one conversation and its messages (RLS: the member's own only). Saved copies of its answers are kept. */
 export async function deleteConversationAction(conversationId: string): Promise<Result> {
-  await requireUser();
+  const user = await requireUser();
   if (!id.safeParse(conversationId).success) return { ok: false, error: "Not found." };
   const supabase = await getServerSupabase();
+  // Reports keep only their kind and note: the copies of this conversation's questions and answers go with it.
+  const { data: answers } = await supabase.from("biblical_ai_messages").select("id").eq("conversation_id", conversationId).eq("role", "assistant");
+  const answerIds = (answers ?? []).map((a) => a.id as string);
+  if (answerIds.length) {
+    const reports = await getServiceSupabase().from("biblical_ai_feedback").update({ question: null, answer: null }).eq("user_id", user.id).in("message_id", answerIds);
+    if (reports.error) {
+      logError("biblical_ai.delete_conversation_reports", reports.error);
+      return { ok: false, error: "Couldn't delete it. Please try again." };
+    }
+  }
   const { error } = await supabase.from("biblical_ai_conversations").delete().eq("id", conversationId);
   if (error) {
     logError("biblical_ai.delete_conversation", error);
@@ -75,6 +85,8 @@ export async function saveAnswerAction(messageId: string, bookmarked = false): P
   const service = getServiceSupabase();
   const { data: msg } = await service.from("biblical_ai_messages").select("id, conversation_id, answer").eq("id", messageId).eq("user_id", m.userId).eq("role", "assistant").maybeSingle();
   if (!msg?.answer) return { ok: false, error: "That answer no longer exists." };
+  // A personalized study recorded in the conversation is already in Saved studies.
+  if ((msg.answer as { kind?: string }).kind === "study") return { ok: false, error: "That study is already in your saved studies." };
   const { data: existing } = await service.from("biblical_ai_saved_studies").select("id").eq("user_id", m.userId).eq("message_id", messageId).maybeSingle();
   if (existing) {
     if (bookmarked) await service.from("biblical_ai_saved_studies").update({ bookmarked: true, updated_at: new Date().toISOString() }).eq("id", existing.id).eq("user_id", m.userId);
@@ -175,16 +187,54 @@ export async function reportAnswerAction(messageId: string, kind: "inaccurate" |
 }
 
 /** Create a personalized Bible study (Pro). */
-export async function generateStudyAction(input: { topic: string; days: number; passage?: string | null; requestId: string }): Promise<PlanResult> {
+export async function generateStudyAction(input: { topic: string; days: number; passage?: string | null; requestId: string; conversationId?: string | null; message?: string | null }): Promise<PlanResult & { conversationId?: string | null }> {
   const user = await requireUser();
   const parsed = z
-    .object({ topic: z.string().trim().min(3).max(160), days: z.number().refine((d) => (STUDY_DURATIONS as readonly number[]).includes(d)), passage: z.string().max(60).nullish(), requestId: z.string().uuid() })
+    .object({
+      topic: z.string().trim().min(3).max(160),
+      days: z.number().refine((d) => (STUDY_DURATIONS as readonly number[]).includes(d)),
+      passage: z.string().max(60).nullish(),
+      requestId: z.string().uuid(),
+      conversationId: z.string().uuid().nullish(),
+      message: z.string().trim().min(1).max(600).nullish(),
+    })
     .safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid", error: "Choose a topic and a length." };
+  const { conversationId, message, ...plan } = parsed.data;
   // Bounded below the page's 180 s limit, so the provider call stops (and isn't counted) before the request is cut off.
-  const result = await generateStudyPlan({ userId: user.id, plan: await getUserPlan(user.id), ...parsed.data, signal: AbortSignal.timeout(170_000) });
-  if (result.ok) revalidatePath("/faith/biblical-ai/saved");
-  return result;
+  const result = await generateStudyPlan({ userId: user.id, plan: await getUserPlan(user.id), ...plan, signal: AbortSignal.timeout(170_000) });
+  if (!result.ok) return result;
+  revalidatePath("/faith/biblical-ai/saved");
+  // Asked for in the chat: the request and the created study become part of the conversation (shown again when it is
+  // reopened, and listed in History). A replay of the same request isn't recorded twice.
+  if (message === undefined || message === null || result.replayed) return { ...result, conversationId: conversationId ?? null };
+  return { ...result, conversationId: await recordStudyInConversation(user.id, conversationId ?? null, message, { id: result.studyId, title: result.study.title, days: result.study.durationDays }) };
+}
+
+/** Adds a study request and its result to the member's conversation (a new one if needed); returns its id, or null. */
+async function recordStudyInConversation(userId: string, conversationId: string | null, message: string, study: { id: string; title: string; days: number }): Promise<string | null> {
+  const service = getServiceSupabase();
+  let id = conversationId;
+  if (id) {
+    // Only the member's own conversation.
+    const { data } = await service.from("biblical_ai_conversations").select("id").eq("id", id).eq("user_id", userId).maybeSingle();
+    if (!data) id = null;
+  }
+  if (!id) {
+    const { data, error } = await service.from("biblical_ai_conversations").insert({ user_id: userId, title: message.slice(0, 120), category: "personal" }).select("id").single();
+    if (error || !data) {
+      logError("biblical_ai.study_conversation", error);
+      return conversationId;
+    }
+    id = data.id as string;
+  }
+  const { error } = await service.from("biblical_ai_messages").insert([
+    { user_id: userId, conversation_id: id, role: "user", content: message },
+    { user_id: userId, conversation_id: id, role: "assistant", content: study.title.slice(0, 120) || "Personalized study", answer: { kind: "study", study } },
+  ]);
+  if (error) logError("biblical_ai.study_message", error);
+  await service.from("biblical_ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", userId);
+  return id;
 }
 
 /** Founders: the administrators allowed to approve third-party reference material (FOUNDER_USER_IDS, comma-separated). */

@@ -87,7 +87,7 @@ export function ConversationList({ conversations, currentId = null, onOpen }: { 
                   aria-label={`Delete ${c.title}`}
                   disabled={pending}
                   onClick={async () => {
-                    if (!(await confirmDialog({ title: "Delete this study?", message: "The conversation and its answers will be deleted. Answers you saved to your studies are kept.", confirmLabel: "Delete", destructive: true }))) return;
+                    if (!(await confirmDialog({ title: "Delete this conversation?", message: "The conversation and its answers will be deleted. Answers you saved to your studies are kept.", confirmLabel: "Delete", destructive: true }))) return;
                     start(async () => {
                       const r = await deleteConversationAction(c.id);
                       if (!r.ok) return toast.error(r.error);

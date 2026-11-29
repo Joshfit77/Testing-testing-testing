@@ -236,7 +236,7 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
           <ul className="space-y-1 text-sm">
             {answer.furtherStudy.map((f) => {
               const href = referenceHref(f, back);
-              return <li key={f}>{href ? <Link href={href} className="font-semibold text-gold-highlight hover:underline">{f}</Link> : f}</li>;
+              return <li key={f}>{href ? <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-gold-highlight hover:underline">{f}</Link> : f}</li>;
             })}
           </ul>
         </Section>

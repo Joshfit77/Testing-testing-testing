@@ -27,7 +27,9 @@ export function StudyRequestCard(props: {
   initialTopic: string;
   passage: string | null;
   canPlan: boolean;
-  onCreated: (study: CreatedStudy) => void;
+  /** The conversation the request was made in (null for a new one); the created study is recorded in it. */
+  conversationId: string | null;
+  onCreated: (study: CreatedStudy, conversationId: string | null) => void;
   onAskInstead: () => void;
   onDismiss: () => void;
 }) {
@@ -44,14 +46,14 @@ export function StudyRequestCard(props: {
     setError(null);
     await runSafely(
       async () => {
-        const r = await generateStudyAction({ topic: topic.trim(), days: days!, passage: props.passage, requestId: requestId.current });
+        const r = await generateStudyAction({ topic: topic.trim(), days: days!, passage: props.passage, requestId: requestId.current, conversationId: props.conversationId, message: props.message });
         if (!r.ok) {
           setError(r.error);
           // A failed attempt saved and counted nothing; the next press is a new request.
           requestId.current = crypto.randomUUID();
           return;
         }
-        props.onCreated({ id: r.studyId, title: r.study.title, days: r.study.durationDays });
+        props.onCreated({ id: r.studyId, title: r.study.title, days: r.study.durationDays }, r.conversationId ?? null);
       },
       (message) => setError(message),
     );

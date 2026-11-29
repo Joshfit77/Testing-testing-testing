@@ -95,12 +95,17 @@ Both are rebuilt reproducibly by `scripts/build-original-languages.mjs` and `scr
      the data, never from the model;
    - reference documents only from those provided. Nothing of them is shown except a credit that a source's licence
      requires;
-   - one voice: any sentence naming one of the eleven approved teachers is removed, even when the member asked about
-     them, and so is any attribution to another modern teacher (possessive and "view/position" forms count). A
-     question about a teacher, or asking for an answer "as" one, gets fixed server text: Biblical AI doesn't speak
-     for, quote or imitate any pastor or teacher. Church-history figures may be described, never quoted;
+   - one voice (D-13): a sentence naming a modern teacher the member didn't ask about is removed, and so is any
+     attribution to one (possessive and "view/position" forms count). When the member asks about a teacher, factual
+     sentences about that teacher may stay, but never a quotation (in any quotation marks) or a claim of affiliation,
+     endorsement or access to their sermons, books or other materials; the fixed notice (`TEACHER_NOTICE`) is added.
+     A request to answer "as" someone gets the assistant's own voice and the notice. Church-history figures may be
+     described, never quoted;
    - crisis guidance (988 and the local emergency number) is fixed server text. It is shown whenever the model flags
-     a safety concern or the question itself mentions suicide, self-harm, abuse or danger.
+     a safety concern, or the question, a shared journal entry or the member's recent turns mention suicide,
+     self-harm, abuse or danger; a personalized study on such a topic shows it at the top;
+   - quotation checks treat every kind of quotation mark alike (« », „ ", ‹ ›, 「 」 and others), so a quotation
+     can't avoid the checks by using another language's marks.
 
    On failure, the model is asked **once** more with the list. The corrective answer replaces the first only if it
    is at least as good, and a refusal on the second attempt keeps the first. An answer cut off at the output limit is
@@ -127,8 +132,14 @@ died stops counting after 10 minutes.
 ## Screens
 
 Biblical AI is **one conversational assistant** (founder direction, 2026-11-28). Members never choose a category: each
-question is routed on the server (`routeQuestion` in `src/lib/biblical-ai/routing.ts`, deterministic, no AI call) to
-every knowledge area it touches. Several areas are combined in one answer. The six areas (Scripture, Gospel and
+question is routed on the server (`routeQuestion` in `src/lib/biblical-ai/routing.ts`, deterministic, no AI call,
+about 0.3 ms) to every knowledge area it touches. Several areas are combined in one answer. The router is a learned
+model (`routing-model.json`, one logistic regression per area over word stems, word pairs and the vocabulary scores in
+`routing-lexicon.ts`), trained by `scripts/routing/train-router.ts` on `data/routing/training*.json`. Each part of a
+multi-part question is read on its own; a follow-up keeps the areas of the question before it; original-language
+data is added only when a language is involved. Accuracy: `npx tsx --conditions=react-server
+scripts/eval/routing-accuracy.ts` (READINESS G-24). After editing a corpus, retrain; a test checks the committed model
+matches. The six areas (Scripture, Gospel and
 doctrine, apologetics and evangelism, original languages, history and archaeology, personal study) remain as
 internal routing and guidance only. A language question gets Hebrew, Aramaic or Greek words, Strong's numbers,
 morphology and lexicon entries at any depth.
@@ -146,9 +157,12 @@ morphology and lexicon entries at any depth.
   - **Answer actions:** Copy, Save, Bookmark, Share and Report.
   - **Personalized studies from the conversation:** a message such as "Create a 30-day study on prayer"
     (`parseStudyRequest`) opens a card in the chat instead of being sent as a question. The member checks the topic
-    and length (7, 14, 30, 60 or 90 days), then creates it: Pro only, with one request id per card. Free members are
+    and length (7, 14, 30, 60 or 90 days), then creates it: Pro only, with one request id per card. The request and
+    the created study are stored in the conversation (shown when it is reopened, listed in History). Free members are
     shown that it is part of Pro and can ask it as a question instead.
-  - `?c=` opens a conversation; `?q=`, `?passage=`, `?action=`, `?depth=` and `?share=journal:<id>` prepare one.
+  - **Asking unavailable** (switched off, not configured, or AI data sharing not allowed): past conversations can still
+    be read, and opened, renamed or deleted from History; nothing is sent.
+  - `?c=` opens a conversation (the newest 60 messages); `?q=`, `?passage=`, `?action=`, `?depth=` and `?share=journal:<id>` prepare one.
     The former `/faith/biblical-ai/ask` redirects here, so old links keep working.
 - **`/faith/biblical-ai/saved`** and **`/saved/[id]`:** saved answers with private notes (never sent to the AI).
 - **`/faith/biblical-ai/studies/[id]`:** a personalized study with day-by-day progress. `/studies/new` remains for
@@ -208,11 +222,16 @@ top of the migration. Nothing else depends on it, and the existing Bible helper 
   teacher, names and imitates no one, keeps disagreements apart, and matches FRAMEWORK.md.
 - `tests/unit/biblical-ai-model-params.test.ts`: per-model request settings (Sonnet 5.5 not forced, Haiku thinking off).
 - `tests/unit/biblical-ai-routing.test.ts`: automatic routing (multiple areas, defaults, language retrieval without a
-  category, every evaluation question routed) and study requests recognised in conversation.
+  category, every evaluation question routed), accuracy floors on two independent test sets
+  (`tests/biblical-ai-eval/routing-unseen.ts`, `routing-unseen-2.ts`), precision, speed, the model matching its
+  corpora, no overlap between corpora and test sets, and study requests recognised in conversation.
 - `tests/unit/biblical-ai-teachers-internal.test.ts`: the teacher list is server-only, no other source file names a
   teacher, and no browser code imports it.
-- `tests/integration/biblical-ai.test.ts` (28): the server path against the real database with a stand-in for the
-  AI API. It covers cancelling, time-outs, the same request sent twice at once, cut-off answers, a refused or worse
+- `tests/integration/biblical-ai-actions.test.ts`: deleting one conversation clears its report copies (only its own);
+  a study created in the chat is recorded in the conversation once, never in another member's.
+- `tests/integration/biblical-ai.test.ts` (30): the server path against the real database with a stand-in for the
+  AI API. It also covers crisis guidance from a shared journal entry, a crisis-topic study, a refused study counting
+  and a study sent twice at once. It covers cancelling, time-outs, the same request sent twice at once, cut-off answers, a refused or worse
   second attempt, the fallback not counting, crisis guidance, stale reservations and plan idempotency. It also checks:
   - the database refuses teacher sources;
   - a licensed reference is used as background, with its credit, and teacher names are removed even when asked;
@@ -220,10 +239,13 @@ top of the migration. Nothing else depends on it, and the existing Bible helper 
   - members can't read the source inventory.
 - `e2e/biblical-ai-a11y.spec.ts`: an axe-core WCAG 2.0/2.1 A and AA check of every Biblical AI screen (consent,
   empty chat, answer, study offer, history, saved studies, word study).
+- `e2e/biblical-ai-devices.spec.ts`: every Biblical AI screen at 320, 375, 393, 440 and 768 pt and at the largest
+  text size: loads without errors, nothing scrolls sideways, the end clears the tab bar; the history panel and study
+  card fit at 320 pt. Automated layout checks, not physical-device testing (PHYSICAL_DEVICE_CHECKLIST.md).
 - `e2e/biblical-ai.spec.ts`: the browser flow against the production build. It covers:
   - one chat with no categories, and suggested questions;
   - asking, saving and reporting;
-  - the reader peek and the way back;
+  - the reader peek and the way back, including the phone's Back after following a reference;
   - a study request on Free (offered as Pro) and on Pro (created from the chat);
   - the old Ask link redirect, history (rename and delete) and word study.
 - The existing deletion-closure, isolation, function-surface, retention, env and safe-transition guards cover the

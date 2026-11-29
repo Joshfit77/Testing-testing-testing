@@ -93,6 +93,8 @@ export function ChapterReader(props: {
   const fontTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = useMemo(() => new Map(verses), [verses]);
   const ref = selectionReference(bookId, chapter, selected);
+  // Biblical AI studies one passage: for a selection with gaps ("John 3:16, 18") its first run ("John 3:16").
+  const studyRef = ref.split(",")[0]!.trim();
 
   // Remember the chapter (Continue Reading + history) once it has been open a second, not on a rapid tap-through.
   // A peek from Biblical AI leaves the member's reading position where it was.
@@ -411,13 +413,13 @@ export function ChapterReader(props: {
         <Dialog open={studyOpen} onOpenChange={setStudyOpen}>
           <DialogContent side="bottom">
             <DialogHeader>
-              <DialogTitle>Study {ref} with Biblical AI</DialogTitle>
+              <DialogTitle>Study {studyRef} with Biblical AI</DialogTitle>
               <DialogDescription>Opens Biblical AI with your question ready; nothing is sent until you choose Ask.</DialogDescription>
             </DialogHeader>
             <ul className="mt-2 grid gap-1 sm:grid-cols-2" data-testid="study-actions">
               {PASSAGE_ACTIONS.map((a) => (
                 <li key={a.id}>
-                  <Link href={askHref({ passage: ref, depth: a.depth, action: a.id })} className="flex min-h-11 items-center rounded-lg border border-border px-3 text-sm hover:border-gold-muted" onClick={() => setStudyOpen(false)}>
+                  <Link href={askHref({ passage: studyRef, depth: a.depth, action: a.id })} className="flex min-h-11 items-center rounded-lg border border-border px-3 text-sm hover:border-gold-muted" onClick={() => setStudyOpen(false)}>
                     {a.label}
                   </Link>
                 </li>

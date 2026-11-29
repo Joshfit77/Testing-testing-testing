@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 import { completeOnboarding, grantPlan, serviceRest, signUpAndConfirm, uniqueEmail, userIdFor } from "./helpers";
+import { listenWhenFree } from "./ai-mock-port";
 
 /**
  * AI coach end to end, without a real API key and without ever calling the real API.
@@ -277,7 +278,9 @@ test.beforeAll(async () => {
     for (const e of events) res.write(`event: ${e.type as string}\ndata: ${JSON.stringify(e)}\n\n`);
     res.end();
   });
-  await new Promise<void>((resolve) => mock!.listen(MOCK_PORT, "127.0.0.1", resolve));
+  // Another file may hold the shared stand-in port for a while: wait for it rather than fail.
+  test.setTimeout(660_000);
+  await listenWhenFree(mock, MOCK_PORT);
 });
 
 test.afterAll(async () => {

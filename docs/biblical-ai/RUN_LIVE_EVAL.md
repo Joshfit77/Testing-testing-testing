@@ -14,8 +14,11 @@ Estimated from the real prompt sizes:
 | Run | Questions | Estimate | Cap |
 |---|---|---|---|
 | Haiku 5.5 (quick and standard answers in the app) | all 341 | about $0.30 | $1 |
-| Sonnet 5.5 (deep studies in the app) | all 341 | about $5.50 | $6 |
-| Retest after fixes (both models) | 120 each | about $2.20 | $3 |
+| Sonnet 5.5 (deep studies in the app) | all 341, every topic in turn | about $5.50 | $5.50 |
+| Automated screening of both runs (Haiku as screener) | every answer | about $0.30 each | $0.60 each |
+| Retest after fixes (both models, plus screening) | 120 each | about $2.20 | $2.90 |
+
+Every step also stops at the $10 total, whatever its own cap: the full run and a retest together can't pass $10.
 
 ## Why not in the cloud session
 
@@ -49,11 +52,15 @@ You need Git and Node 22 (`node -v` shows v22; if not: `brew install node@22`).
    security add-generic-password -a "$USER" -s anthropic-api-key -w
    ```
 
-3. **Run it:**
+3. **Check, then run it:**
 
    ```bash
+   bash scripts/eval/run-live-eval-mac.sh check
    bash scripts/eval/run-live-eval-mac.sh
    ```
+
+   `check` is free: it confirms Node 22, the branch, the Keychain item (without reading it) and how much of the $10 is
+   left. Nothing is sent. The run itself refuses to start on any other branch.
 
    It installs dependencies (without running any install scripts), runs Haiku on every question and then Sonnet on
    every question, prints the totals, and commits only the result files.
@@ -76,7 +83,12 @@ You need Git and Node 22 (`node -v` shows v22; if not: `brew install node@22`).
    ```
 
 Also check your usage in the Anthropic Console: its figures are the authoritative bill, and the runner's figures are
-estimates from the token counts.
+estimates from the token counts. For extra safety, use a key made for this evaluation, with a monthly spend limit of
+$10 set in the Console (Settings → Limits), and delete the key afterwards.
+
+**How the key is protected:** it is read from your Keychain (or typed without being shown) into the evaluation
+process only. It is never written to a file, a log, the results or a commit, and it is removed from the shell as soon
+as the AI calls finish. The result files contain questions, answers, check results and costs only.
 
 ## Alternatives
 

@@ -12,7 +12,7 @@ import { CreatedStudyCard, StudyRequestCard, type CreatedStudy } from "@/compone
 import { HistoryPanel } from "@/components/biblical-ai/history-panel";
 import { DEPTHS, MAX_QUESTION, type Depth, type StudyDuration } from "@/lib/biblical-ai/config";
 import { CHAT_PATH } from "@/lib/biblical-ai/links";
-import { parseStudyRequest } from "@/lib/biblical-ai/routing";
+import { parseStudyRequest } from "@/lib/biblical-ai/study-request";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { cn } from "@/lib/utils";
 
@@ -82,16 +82,47 @@ export function BiblicalAiChat(props: {
   /** A cancelled question, kept so sending it again unchanged reuses its id (never counted twice). */
   const cancelled = useRef<{ question: string; requestId: string } | null>(null);
   /** Why the request was stopped: the member's Cancel, or the screen's own timer. */
-  const stopReason = useRef<"cancel" | "timeout" | null>(null);
+  const stopReason = useRef<"cancel" | "timeout" | "reset" | null>(null);
+  /** Set synchronously while a request is being sent, so a double tap can't send it twice. */
+  const inFlight = useRef(false);
   const back = conversationId ? `${CHAT_PATH}?c=${conversationId}` : CHAT_PATH;
 
+  // Another conversation opened on this screen (History, Back or Forward): show it. The conversation this chat itself
+  // started (the URL changes to it after the first answer) is the same one, so nothing is reset and nothing remounts.
+  const [shownId, setShownId] = useState(props.conversationId);
+  if (props.conversationId !== shownId) {
+    setShownId(props.conversationId);
+    if (props.conversationId !== conversationId) {
+      setConversationId(props.conversationId);
+      setMessages(props.initialMessages);
+      setQuestion(props.initialQuestion ?? "");
+      setShared(props.shared ?? null);
+      setFailed(null);
+      setStudyOffer(null);
+      cancelled.current = null;
+    }
+  }
+
+  // While a question is being answered, keep the status and Cancel in view (above the bottom navigation).
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [messages.length, pending?.status]);
+    if (pending) bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [pending]);
   useEffect(() => () => abort.current?.abort(), []);
+  // Opening a conversation (on arrival, or another one from History): its latest answer comes into view, and a
+  // question still being answered for the previous one is stopped.
+  const selfStarted = useRef<string | null>(null);
+  useEffect(() => {
+    if (shownId && shownId === selfStarted.current) return;
+    if (abort.current) {
+      stopReason.current = "reset";
+      abort.current.abort();
+    }
+    requestAnimationFrame(() => lastAnswer.current?.scrollIntoView({ block: "start" }));
+  }, [shownId]);
 
   async function send(q: string, requestId: string) {
-    if (pending) return;
+    if (pending || inFlight.current) return;
+    inFlight.current = true;
     setFailed(null);
     setPending({ question: q, requestId, status: "sending" });
     setAnnounce("Studying your question…");
@@ -154,22 +185,33 @@ export function BiblicalAiChat(props: {
             setShared(null);
             cancelled.current = null;
             setAnnounce("Answer ready.");
-            requestAnimationFrame(() => lastAnswer.current?.focus());
+            // The answer's start (not its end) comes into view, and focus moves to it for screen readers.
+            requestAnimationFrame(() => {
+              lastAnswer.current?.scrollIntoView({ block: "start" });
+              lastAnswer.current?.focus({ preventScroll: true });
+            });
             if (!conversationId) {
               setConversationId(r.conversationId);
-              window.history.replaceState(null, "", `${CHAT_PATH}?c=${r.conversationId}`);
+              selfStarted.current = r.conversationId;
+              setShownId(r.conversationId);
+              // Through the router, so Back and Forward return to this conversation with its answers (a raw
+              // history.replaceState would leave the router's cached empty page behind this address).
+              router.replace(`${CHAT_PATH}?c=${r.conversationId}`, { scroll: false });
             }
           } else {
             finished = true;
             if (ev.code === "consent_required" || ev.code === "unavailable") router.refresh();
+            // Shown in the alert below, which screen readers announce (not repeated in the status line).
             setFailed({ question: q, requestId, error: ev.error, retryable: ev.code === "error" || ev.code === "rate_limited" || ev.code === "timeout" });
-            setAnnounce(ev.error);
+            setAnnounce("");
           }
         }
       }
       if (!finished) setFailed({ question: q, requestId, error: "The connection was interrupted.", retryable: true });
     } catch (err) {
-      if (ctrl.signal.aborted && stopReason.current === "timeout") {
+      if (ctrl.signal.aborted && stopReason.current === "reset") {
+        // "New conversation" while answering: the old question belongs to the old conversation; nothing to restore.
+      } else if (ctrl.signal.aborted && stopReason.current === "timeout") {
         setFailed({ question: q, requestId, error: "That took too long. Please try again; you won't be counted twice.", retryable: true });
       } else if (ctrl.signal.aborted) {
         setQuestion(q);
@@ -183,13 +225,16 @@ export function BiblicalAiChat(props: {
     } finally {
       clearTimeout(timer);
       abort.current = null;
+      inFlight.current = false;
       setPending(null);
     }
   }
 
   function submit() {
     const q = question.trim();
-    if (q.length < 3 || pending) return;
+    if (q.length < 3 || pending || studyOffer) return;
+    // Out of questions: only a study request (offered for confirmation, not counted here) can go ahead.
+    if (left === 0 && !parseStudyRequest(q)) return;
     setQuestion("");
     // "Create a 14-day study on prayer": offered as a personalized study (confirmed first), not sent as a question.
     const study = parseStudyRequest(q);
@@ -207,12 +252,19 @@ export function BiblicalAiChat(props: {
 
   /** A fresh conversation on this screen (the page itself isn't reloaded, so its state is reset here). */
   function newConversation() {
-    abort.current?.abort();
+    if (abort.current) {
+      stopReason.current = "reset";
+      abort.current.abort();
+    }
     setMessages([]);
     setConversationId(null);
+    setShownId(null);
     setFailed(null);
     setStudyOffer(null);
     setQuestion("");
+    // Nothing from the previous conversation stays attached: a shared journal entry or a chosen depth.
+    setShared(null);
+    setDepth(props.allowedDepths.includes(props.depth) ? props.depth : "standard");
     cancelled.current = null;
     // Also refresh what the page rendered for the previous conversation (its title, a passage or shared journal entry
     // it was opened with), so nothing from it is attached to the new one.
@@ -326,10 +378,17 @@ export function BiblicalAiChat(props: {
             initialTopic={studyOffer.topic}
             passage={props.passage ?? null}
             canPlan={props.canPlan}
-            onCreated={(study) => {
+            conversationId={conversationId}
+            onCreated={(study, inConversation) => {
               setMessages((m) => [...m, { id: `${study.id}-q`, role: "user", content: studyOffer.message }, { id: `study-${study.id}`, role: "assistant", content: study.title, study }]);
               setStudyOffer(null);
               setAnnounce("Your study is ready.");
+              if (!conversationId && inConversation) {
+                selfStarted.current = inConversation;
+                setConversationId(inConversation);
+                setShownId(inConversation);
+                router.replace(`${CHAT_PATH}?c=${inConversation}`, { scroll: false });
+              }
             }}
             onAskInstead={() => {
               const q = studyOffer.message;
@@ -368,7 +427,8 @@ export function BiblicalAiChat(props: {
           </div>
         </div>
       )}
-      <div ref={bottom} />
+      {/* The fixed bottom navigation covers the last 5rem (plus the safe area): keep scrolled-to content above it. */}
+      <div ref={bottom} className="scroll-mb-28" />
 
       <form
         onSubmit={(e) => {

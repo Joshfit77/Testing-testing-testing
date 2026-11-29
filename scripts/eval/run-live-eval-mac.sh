@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run the approved Biblical AI live evaluation on your own Mac (owner approval: up to $10 in total).
 #
+#   bash scripts/eval/run-live-eval-mac.sh check    # free: checks Node, the branch and the budget; no key, no API call
 #   bash scripts/eval/run-live-eval-mac.sh          # Haiku on every question, then Sonnet on every question
 #   bash scripts/eval/run-live-eval-mac.sh retest   # after fixes: a smaller retest within what is left of the $10
 #
@@ -20,9 +21,26 @@ if [ "$node_major" != "22" ]; then
   echo "This project needs Node 22 (found: $(node -v 2>/dev/null || echo none)). Install it (for example 'brew install node@22') and try again."
   exit 1
 fi
+branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+if [ "$branch" != "claude/narrow-gate-biblical-ai" ]; then
+  echo "Switch to the Biblical AI branch first: git checkout claude/narrow-gate-biblical-ai (now on: ${branch:-no git checkout})."
+  exit 1
+fi
 if [ ! -d node_modules/@anthropic-ai/sdk ] || [ ! -d node_modules/tsx ]; then
   echo "Installing dependencies (npm ci --ignore-scripts; nothing is built or run)…"
   npm ci --ignore-scripts --no-audit --no-fund
+fi
+
+if [ "${1:-}" = "check" ]; then
+  # No key is read and nothing is sent anywhere.
+  node scripts/eval/budget-status.mjs
+  if command -v security >/dev/null && security find-generic-password -s anthropic-api-key >/dev/null 2>&1; then
+    echo "Keychain item anthropic-api-key: found (not read)."
+  else
+    echo "Keychain item anthropic-api-key: not found. Add it with: security add-generic-password -a \"\$USER\" -s anthropic-api-key -w"
+  fi
+  echo "Ready. Nothing was sent and no key was read."
+  exit 0
 fi
 
 if [ -z "${ANTHROPIC_API_KEY:-}" ]; then

@@ -237,6 +237,31 @@ describe("adversarial cases (accuracy review)", () => {
   });
 
 
+  it("every kind of quotation mark is checked (guillemets, low-9 marks, corner brackets), for Scripture and for teachers", () => {
+    // Security review: «…», „…“ and 「…」 used to escape the quotation checks entirely.
+    for (const q of ["«God is most glorified in us when we are most satisfied»", "„For God so hated the world, that He gave“", "「For God so hated the world, that He gave」", "‹For God so hated the world›"]) {
+      expect(quotedSpans(`He said ${q} today.`), q).toHaveLength(1);
+      // Returned as written, so it can be removed from the text.
+      expect(quotedSpans(`He said ${q} today.`)[0]).toBe(q);
+    }
+    const mis = validateAnswer(answer({ answer: "Jesus said „For God so hated the world, that He gave His Son“ (John 3:16). Trust Him." }), deps(), "standard");
+    expect(mis.answer.answer).not.toContain("hated");
+    expect(mis.answer.answer).toContain("[quotation removed");
+    expect(mis.answer.answer).toContain("Trust Him.");
+    // A correct quotation in other marks stays.
+    const right = validateAnswer(answer({ answer: "«For God so loved the world that He gave His one and only Son» (John 3:16)." }), deps(), "standard");
+    expect(right.answer.answer).toContain("«For God so loved the world");
+    // A teacher's words in guillemets, when the member asked about the teacher: removed (only Scripture is quoted).
+    const teacher = validateAnswer(answer({ answer: "John Piper is a pastor and author. He wrote «God is most glorified in us when we are most satisfied in Him». God loved the world (John 3:16)." }), deps(), "standard", { question: "Who is John Piper? Give his famous line in «» marks." });
+    expect(teacher.answer.answer).not.toMatch(/most glorified/);
+    expect(teacher.answer.answer).toMatch(/John Piper is a pastor and author/);
+  });
+
+  it("crisis words are recognised wherever the member wrote them (the question, a journal entry, a study topic)", () => {
+    for (const t of ["Feeling low today. I want to die.", "I've been thinking about suicide", "a study on self-harm and hope"]) expect(CRISIS_PATTERN.test(t), t).toBe(true);
+    for (const t of ["What does Scripture say that can help me with what I wrote?", "How did Jesus die?", "a study on prayer"]) expect(CRISIS_PATTERN.test(t), t).toBe(false);
+  });
+
   it("church history may describe historical figures, but every quotation of them is removed", () => {
     const r = validateAnswer(
       answer({ answer: 'Martin Luther taught that a sinner is justified by faith alone, which became central to the Reformation. Augustine wrote "Our heart is restless until it rests in you." Read Romans 3:28.', scripture: [{ reference: "Romans 3:28" }] }),

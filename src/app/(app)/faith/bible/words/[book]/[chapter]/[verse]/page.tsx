@@ -30,6 +30,8 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
   const reference = formatReference(ref);
   const back = safeBack(sp.back) ?? null;
   const here = `/faith/bible/words/${book.slug}/${chapter}`;
+  // Moving between verses keeps the way back to the conversation.
+  const keepBack = back ? `?back=${encodeURIComponent(back)}` : "";
   const rtl = ov ? isRightToLeft(ov.language) : false;
   const lang = ov?.language === "greek" ? "grc" : ov?.language === "aramaic" ? "arc" : "he";
 
@@ -47,7 +49,7 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
       </header>
       <nav aria-label="Verse navigation" className="flex items-center justify-between">
         {verse > 1 ? (
-          <Link href={`${here}/${verse - 1}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight">
+          <Link href={`${here}/${verse - 1}${keepBack}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight">
             <ChevronLeft className="size-4" aria-hidden /> Verse {verse - 1}
           </Link>
         ) : (
@@ -57,7 +59,7 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
           <BookOpen className="size-4" aria-hidden /> Read the chapter
         </Link>
         {verse < lastVerse(book.id, chapter) ? (
-          <Link href={`${here}/${verse + 1}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight">
+          <Link href={`${here}/${verse + 1}${keepBack}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight">
             Verse {verse + 1} <ChevronRight className="size-4" aria-hidden />
           </Link>
         ) : (

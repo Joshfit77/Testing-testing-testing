@@ -1,125 +1,164 @@
 # Biblical AI: release gates and readiness
 
-**Status: not ready to turn on for members.** The engineering work is complete and tested with the flag off. Turning
-it on needs the owner actions below: the approved live evaluation (to be run on the owner's Mac; RUN_LIVE_EVAL.md), a
-theological review of its answers and of the framework, privacy text, device testing and the product decisions.
-Teacher licensing is **no longer a launch requirement**: no teacher material is used (founder decision, 2026-11-29).
+**Status: not ready to turn on for members.** The engineering work is complete and tested with the flag off. What
+remains needs the owner: the approved live evaluation (on the owner's Mac; RUN_LIVE_EVAL.md), a qualified
+theological review, legal review of the privacy and Terms text, physical-device testing, the founder decisions, and
+the production migration. Question routing measured **93.2%** on an independent test set: below the 95% target set
+before any paid evaluation (G-24). The owner decides whether to proceed at that level.
 
 The `biblical_ai` flag is **off**. Nothing of Biblical AI is visible or reachable while it is off; every page
-answers "not found" and the route answers "unavailable".
+answers "not found" and the route answers "unavailable". Nothing was deployed, merged or published, no production
+database was touched, pricing and billing are unchanged, and no paid AI call has been made.
 
 Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347ea48ada4531625`.
 
-## Gates
+## Completed (engineering, verified by automated tests)
 
-| # | Gate | Status | Evidence / what is needed |
+| # | Gate | Status | Evidence |
 |---|---|---|---|
 | G-1 | Off by default, server-controlled | **Passed** | Migration inserts `biblical_ai = false`; strict flag (missing = off); integration test "is off by default" |
 | G-2 | BSB preserved, not rebuilt | **Passed** | No change under `public/bible/bsb`; the existing Bible integrity tests pass; every displayed verse comes from it |
-| G-3 | Existing faith features and Bible helper unchanged | **Passed** | Full unit, integration and browser suites (below); `/faith/ask` untouched |
-| G-4 | Pricing unchanged: Free $0, Pro $24.99 a month, $149.99 a year | **Passed** | No pricing file changed; pricing tests pass. Section 26's $19.99/$149 was not applied (PRODUCT_DECISIONS D-1) |
-| G-5 | Free and Pro limits enforced on the server | **Passed** | Database counter plus money budgets; integration tests for Free 3 a day, depths, burst limit, Plus = Free |
-| G-6 | Data protection: RLS, no member writes, export, deletion, retention | **Passed** | RLS and deletion integration tests; isolation, deletion-closure and function-surface guards include the new tables |
-| G-7 | Independent security review findings fixed | **Passed** | See "Review findings" below |
-| G-8 | Independent accuracy review findings fixed | **Passed** | 10 adversarial unit tests; 9 new integration tests |
-| G-9 | Independent UX and accessibility review findings fixed | **Passed** | Touch targets of 44 px, per-word `lang`, labels, live region, focus; see below |
+| G-3 | Existing faith features and Bible helper unchanged | **Passed** | Full unit, integration and browser suites (below) |
+| G-4 | Pricing unchanged: Free $0, Pro $24.99 a month, $149.99 a year | **Passed** | No pricing or billing file changed; pricing tests pass (PRODUCT_DECISIONS D-1) |
+| G-5 | Free and Pro limits enforced on the server | **Passed** | Database counter plus money budgets; integration tests for Free 3 a day, depths, burst limit, Plus = Free; refused or abandoned study plans now count too |
+| G-6 | Data protection: RLS, no member writes, export, deletion, retention | **Passed** | RLS and deletion integration tests; isolation, deletion-closure and function-surface guards include the new tables; deleting one conversation clears its report copies (new test) |
+| G-7 | Independent security reviews: findings fixed | **Passed** | Two rounds; see "Review findings" |
+| G-8 | Independent accuracy review: findings fixed | **Passed** | Adversarial unit and integration tests |
+| G-9 | Independent UX, navigation and accessibility reviews: findings fixed | **Passed** | Two rounds; see "Review findings" |
 | G-10 | Automated suites green | **Passed** (local) | See "Test results" |
-| G-11 | GitHub workflows green on the branch, nothing published | **Passed** | On `aa7bfb04` (manual runs, publishing off): CI run 46193360581, iOS checks run 46193363110, Android build run 46193365739. Pushing this branch starts no workflow; only `main`, release branches or a manual run with "publish" ticked can publish |
-| G-12 | Live evaluation on the real models (341 questions; Haiku and Sonnet compared) | **Approved, not yet run: needs the key on the owner's Mac** | Owner approved up to $10 (2026-11-29). Cloud environments can't hold secrets for Anthropic's hosts, so it runs on the owner's Mac: `bash scripts/eval/run-live-eval-mac.sh` (RUN_LIVE_EVAL.md). Estimated $0.30 Haiku and $5.50 Sonnet for every question. The spend ledger (`eval-results/spend.json`) refuses any call that could pass $10 |
-| G-13 | Theological review of the live answers and of the framework (FRAMEWORK.md) by a qualified reviewer | **Not done: owner** | Review the evaluation output against each question's `expect` and `avoid` notes, and FRAMEWORK.md point by point; fix and retest until the agreed pass rate |
-| G-14 | Teacher material licensing | **Not applicable** | No teacher's sermons, books, articles, transcripts, photographs, biographies or other materials are imported (founder decision, 2026-11-29). The database refuses teacher sources (integration test). A licensed third-party reference would need a founder's approval; none is planned |
-| G-19 | One voice: no teacher profiles, personas, menus or modes; no teacher named, quoted, imitated or credited with a view | **Passed** | Teacher names only in a server-only guardrail list; never sent to the AI; checks remove any naming or attribution even when asked; fixed note for teacher or persona questions; guard tests; no teacher names in the browser bundle (checked after build) |
-| G-20 | One conversational assistant: no categories to choose; automatic routing across every knowledge area; history, saved studies, suggestions, depth and studies in the chat | **Passed** | Routing unit tests; integration test (question without a category routed to languages and history); browser test of the whole chat flow |
-| G-21 | Original theological framework covering doctrine, salvation, apologetics, evangelism, church history, original languages, discipleship and Christian living; disagreements kept apart | **Passed (automated); review pending (G-13)** | `src/lib/biblical-ai/framework.ts`, FRAMEWORK.md (kept identical by a test); `tests/unit/biblical-ai-framework.test.ts` |
-| G-22 | Requests accepted by each model | **Passed (stand-in); live confirmation in G-12** | Sonnet 5.5 rejects forced tool calls and the app forced one for deep studies (found 2026-11-29 from the current API reference, fixed before any live call): deep studies now offer the tool, with thinking off between tools and one nudge if the model answers in text. Haiku runs with thinking disabled. Unit and integration tests check the exact request per model |
-| G-23 | Accessibility of every Biblical AI screen | **Passed (automated)** | axe-core WCAG 2.0/2.1 A and AA rules on consent, empty chat, answer, study offer, history, saved studies and word study (`e2e/biblical-ai-a11y.spec.ts`), with no violations. Screen-reader testing on a device is part of G-16 |
-| G-15 | Privacy policy and Terms mention Biblical AI | **Not done: owner** | Questions sent to the AI provider, optional journal sharing, inaccuracy reports, retention (D-11, D-12) |
-| G-16 | Physical device testing (iPhone, Android) | **Not done: owner** | Not tested on a physical device. The web build and the Capacitor checks run in CI only |
-| G-17 | Production database migration | **Not done: owner** | Additive migration `20261128000100_biblical_ai.sql`; apply, then `npm run db:verify`. Rollback SQL is in its header |
-| G-18 | Founder decisions | **Pending: owner** | PRODUCT_DECISIONS.md D-1 to D-18 |
+| G-19 | One voice (D-13): no teacher profiles, personas, menus or modes; a teacher is never brought up unasked; asked about, factual statements only, never quotation, affiliation, endorsement or access claims | **Passed** | Teacher names only in a server-only guardrail list, never sent to the AI; checks per sentence, with every kind of quotation mark; fixed notice; guard tests; no teacher names in the browser bundle |
+| G-20 | One conversational assistant: no categories to choose; history, saved studies, suggestions, depth and studies in the chat | **Passed** | Routing unit tests; integration test (question without a category); browser test of the whole chat flow, including Back after following a reference |
+| G-21 | Original theological framework covering doctrine, salvation, apologetics, evangelism, church history, original languages, discipleship and Christian living; disagreements kept apart | **Passed (automated); human review pending (G-13)** | `src/lib/biblical-ai/framework.ts`, FRAMEWORK.md (kept identical by a test) |
+| G-22 | Requests accepted by each model | **Passed (stand-in); live confirmation in G-12** | Sonnet 5.5 is offered the tool (forced tool calls are rejected) with one nudge; Haiku runs with thinking disabled. Unit and integration tests check the exact request per model |
+| G-23 | Accessibility and layout of every Biblical AI screen | **Passed (automated)** | axe-core WCAG 2.0/2.1 A and AA rules on every screen (`e2e/biblical-ai-a11y.spec.ts`); every screen at 320, 375, 393, 440 and 768 pt and at the largest text size (`e2e/biblical-ai-devices.spec.ts`). Screen readers on a device are part of G-16 |
+| G-25 | Secure local evaluation method for the owner's Mac, within $10 | **Ready** | `bash scripts/eval/run-live-eval-mac.sh check`, then without `check` (RUN_LIVE_EVAL.md). Key from the macOS Keychain, never written anywhere; branch check; every call refused if its worst case could pass $10 (ledger `eval-results/spend.json`) |
+| G-14 | Teacher material licensing | **Not applicable** | No teacher material is imported (founder decision); the database refuses teacher sources. Licensing stays required for any third-party reference that is added (founder approval and credit) |
+
+## Pending
+
+| # | Gate | Status | What is needed |
+|---|---|---|---|
+| G-24 | Question routing at 95% or better before the paid evaluation | **Not met: 93.2% on independent data** | See "Question routing" below. Owner decision: proceed at 93%, or ask for another round (more independent training data and a third independent test set) |
+| G-12 | Live evaluation on the real models (341 questions; Haiku and Sonnet compared) | **Not run: needs the key on the owner's Mac** | Approved up to $10. Estimated $0.30 Haiku and $5.50 Sonnet, plus about $0.60 for automated screening. $0 spent so far |
+| G-11 | GitHub workflows green on the branch, nothing published | **Re-run needed for this commit** | Last green: CI, iOS checks and Android build on `aa7bfb04` (manual runs, publishing off). Pushing this branch starts no workflow |
+| G-13 | Theological review of the live answers and of FRAMEWORK.md by a qualified reviewer | **Not done: owner** | The automated screening prepares it (EVAL_REPORT.md); it is not approval |
+| G-15 | Privacy policy and Terms mention Biblical AI | **Drafted: needs founder and legal review** | Sections added to the counsel drafts in docs/legal (privacy 16A, terms 12.1); the versioned pages members accept are unchanged. Facts, sources and six questions for counsel in LEGAL_UPDATES.md |
+| G-16 | Physical device testing (iPhone, Android) | **Not done: owner** | PHYSICAL_DEVICE_CHECKLIST.md. Nothing has been tested on a physical device |
+| G-17 | Production database migration | **Not done: owner approval required** | Additive migration `20261128000100_biblical_ai.sql`; apply, then `npm run db:verify`. Rollback SQL is in its header |
+| G-18 | Founder decisions | **Partly decided** | PRODUCT_DECISIONS.md: D-6, D-13 and D-15 decided; D-17 and D-18 to confirm |
+
+## Question routing (G-24)
+
+Routing decides which knowledge areas a question needs (for example Scripture with history), so the right guidance
+and data are added. It runs on the server, costs nothing and takes about 0.3 ms per question. Members never see it.
+
+**What changed.** The keyword router was replaced by a learned model (one logistic regression per area) over word
+stems, word pairs and the old vocabulary's scores, plus three rules: each part of a multi-part question is read on its
+own, a follow-up keeps the areas of the question before it, and original-language data is added only when a language
+is involved. It was trained on 2,826 questions written for this purpose by three separate authors
+(`data/routing/training*.json`), none of whom saw the router or any test set. The trainer is deterministic; a test
+checks the committed model matches the corpora.
+
+**How it was measured, to avoid overfitting.**
+
+- Independent set 1 (279 cases, separate author): split by a fixed hash into a dev half, used while choosing settings,
+  and a held-out half.
+- Independent set 2 (220 cases, a different author): written after the router was built and never used for any
+  change.
+- 14 questions that the authors happened to share (common ones such as "What is grace?"; 20 training lines) were
+  removed from training before the figures below, and a test now keeps the corpora and test sets apart.
+- One mistake, corrected: a brief for an extra corpus first named examples similar to held-out cases. It was stopped
+  before writing anything and rewritten without them. For that reason the never-used set 2 is the figure to rely on.
+
+| Measure | Result |
+|---|---|
+| **Set 2, never used for any change** | **205 of 220 (93.2%)** |
+| Set 1, held-out half | 127 of 139 (91.4%) |
+| Set 1, dev half (used for settings) | 134 of 140 (95.7%) |
+| History, archaeology and church history (both sets) | 172 of 176 (97.7%) |
+| Follow-ups in a conversation (both sets) | 80 of 83 (96.4%) |
+| Multi-subject questions (set 2) | 20 of 25 (80%): the weakest kind |
+| Evaluation questions (single label each) | 287 of 352 (81.5%), up from 73.6% |
+| The keyword router on set 1 | 173 of 279 (62.0%) |
+| Areas per question | about 2.0 |
+| Language data added where no language was involved | 3 of 499 |
+
+A case passes when every area it needs is included. A missed area loses only that area's extra guidance: every answer
+still gets Scripture, the framework and the accuracy checks.
 
 ## Review findings and what was done
 
-Three independent reviews (security, AI accuracy, UX and accessibility) ran against the first complete version. Every
-finding was either fixed with a regression test or is listed here as accepted.
+Independent reviews ran twice: on the first complete version (security, AI accuracy, UX and accessibility), and on
+this version (security and abuse; UX, navigation, persistence and regressions). Every finding was fixed with a
+regression test or is listed as accepted.
 
-**Security**
+**Second round: security and abuse (no critical or high findings)**
 
-- Journal text could be attached without the separate journal permission. It is now attached only with it; otherwise
-  the member is told how to turn it on.
-- Copies of questions and answers in inaccuracy reports outlived the conversations. They now follow the retention
-  setting and are cleared by "Delete all history".
-- The 16 KB body limit trusted Content-Length. The body is now read in chunks and refused past 16 KB.
-- Teachers were named in the instructions and shown as a "Verified commentary" section, and the teacher list was in a
-  module that reaches the browser. Changed per the founder's clarifications: one assistant in its own voice, and no
-  teacher material at all (G-14, G-19).
-- Members could delete reports to hide them from review. Delete on reports is revoked; truncate, trigger and
-  references privileges are revoked on every new table.
-- Cancelling or provoking refusals could spend the AI budget without counting. A question already sent counts
-  (`cancelled`).
-- Two requests with the same id could both be paid for. The request is claimed in the database before the
-  provider call; a parallel duplicate gets "already being answered".
+- Crisis guidance looked only at the question. It now also looks at a shared journal entry and the member's recent
+  turns, and a study plan on a crisis topic shows it at the top.
+- Quotations in « », „ ", ‹ ›, 「 」 and similar marks escaped the Scripture and teacher-quotation checks. Every kind
+  of quotation mark is now checked.
+- The docs still described the earlier teacher rule. PRODUCT_DECISIONS D-13 and the README now describe the final
+  founder decision the code enforces.
+- A refused or abandoned study plan counted nowhere. It now counts, as questions do.
+- The same study request sent twice at once could fail although the study was saved. The second now returns the
+  saved study.
+- Deleting one conversation kept the copies of its questions and answers in reports. They are now cleared.
+- Accepted: the passages-only fallback isn't counted against the daily questions (members get no AI text; it stays
+  capped by the monthly request count and the money budget). Free's 10-conversation history limit applies to the list
+  (members' own data, readable through RLS). The journal-sharing permission is checked on the page, not the API (the
+  member's own text).
 
-**Accuracy**
+**Second round: UX, navigation and persistence**
 
-- Only the main answer was checked. Every free-text field is now checked.
-- Ellipses could stitch a passage into another meaning. Each part needs three words or more, and an ellipsis may skip
-  at most 20 words.
-- A quotation was accepted if it matched any passage. It must now match the reference cited in its sentence.
-- Single-quoted and over-long quotations went unchecked. Both are now checked or removed.
-- Attribution was checked loosely. It is now checked per sentence against the authors of cited documents, includes
-  possessive and "view" forms, and blocks well-known teachers outside the approved eleven. "Comfort" as a word is no
-  longer taken for Ray Comfort.
-- Real books such as "Song of Solomon" and "II Kings" were flagged, and ranges past a chapter's end were accepted.
-  Both fixed.
-- The model's spelling of Hebrew and Greek was shown. The word now comes from the data, and STEP prefix codes are
-  refused.
-- The model wrote its own crisis text. It is now fixed server text (988 and the local emergency number), also shown
-  when the question itself mentions suicide, self-harm, abuse or danger.
-- A worse or refused second attempt replaced a usable first. The first is now kept.
-- An answer cut off at the output limit failed. It is now asked again with more room.
-- The passages-only fallback counted as a question. It no longer does.
-- A passage cut to the retrieval cap kept its full label. The label now shows the verses actually sent.
-- Study plans had no prose checks. They now get the same checks.
-- Plan idempotency was a JSON lookup. It is now a unique `request_id` column.
-- A plan request could outlive its page. It is now stopped at 170 seconds and not counted.
+- Going Back to a conversation started on screen showed an empty chat, and the next question started a new
+  conversation. Fixed (the address now changes through the router); browser regression test.
+- Saving, renaming or creating a study reset the chat mid-task. Fixed (same cause).
+- Studies created in the chat disappeared on reload and never appeared in History. They are now stored in the
+  conversation (integration test).
+- Long conversations reopened showing the oldest 60 messages. They now show the newest 60.
+- Study creation from the chat could be cut off by the host's time limit. The chat page now allows 180 seconds.
+- On phones the Cancel row could sit behind the bottom navigation, and long answers opened at their end. The pending
+  row stays above the navigation and a new answer opens at its start.
+- "New conversation" kept a shared journal entry attached, and while answering it behaved like Cancel. Both fixed.
+- Past conversations couldn't be read or deleted while asking was unavailable or AI data sharing was off. They can now.
+- Smaller fixes: a reader selection with gaps studies its first passage; Ctrl/Cmd+Enter respects the same rules as
+  Ask; a double tap on "Try again" sends once; errors are announced once; word-study verse arrows keep the way back;
+  "Delete this conversation?" wording; 44 px further-study links.
+- Accepted: the "questions left" count can read one high after a Cancel until the page reloads; Search's "Ask the
+  Bible" link reaches Biblical AI through the existing redirect; the reader's toolbar has two rows on phones while the
+  feature is on.
 
-**UX and accessibility**
+**First round** (unchanged; summarised)
 
-- Raised to 44 px: answer section links, word-study links, source links and the saved-study filters.
-- `lang` is set per word on the word-study page, so Aramaic words in Daniel and Ezra are marked as Aramaic.
-- The reader's selection toolbar wraps to three columns on narrow screens.
-- Toggles whose label changes no longer also carry `aria-pressed`.
-- Evidence labels moved out of the validation module, so zod isn't sent to the browser.
-- The Faith page's last-study query runs in parallel with the others.
-- Original-language books are kept in a 12-book cache, least recently used dropped first. Each lexicon loads only
-  when its language is needed.
+- Security: journal text only with the separate permission; report copies follow retention; chunked 16 KB body limit;
+  delete on reports revoked; cancelled and refused questions count; request ids claimed before the provider call.
+- Accuracy: every free-text field checked; ellipsis, nearby-reference and single-quote quotation rules; per-sentence
+  attribution checks; real book names; original-language words from the data; fixed crisis text; first answer kept
+  over a worse retry; cut-off answers asked again; plan prose checked; plan idempotency by unique request id.
+- UX and accessibility: 44 px targets, per-word `lang`, labels, live region and focus; zod kept out of the browser;
+  caches for original-language books.
 
-**Accepted, not changed**
-
-- Biblical AI conversations are capped at 60 messages on screen. Older messages stay saved; a member starts a new
-  study for a long thread.
-- Retrieval is lexical: references, distinctive words, cross references. It has no embeddings. Its quality on the
-  320 questions is measured by a unit test; answer quality needs G-12.
-
-## Test results (local, this branch)
+## Test results (local, this commit)
 
 | Suite | Result |
 |---|---|
 | Typecheck (`tsc --noEmit`) | Passed |
 | Lint (`eslint .`) | Passed |
-| Unit (all) | 308 files: 5,057 passed, 1 skipped (pre-existing) |
-| Integration (all, local Supabase) | 103 files: 705 passed, 1 skipped (pre-existing) |
-| Production build | Passed. No teacher name appears anywhere in the browser bundle (`.next/static`) |
-| Browser, mocked AI (all) | 169 passed, 101 skipped (the same skips as the baseline), none failed |
+| Unit (all) | 310 files: 5,082 passed, 1 skipped (pre-existing) |
+| Integration (all, local Supabase) | 105 files: 710 passed, 1 skipped (pre-existing) |
+| Production build | Passed. The browser bundle (`.next/static`) contains no teacher name, no routing model and no prompt text |
+| Browser, mocked AI (all, in parallel) | 171 passed, 101 skipped (the same skips as the baseline), none failed |
 
-`e2e/fast-logging.spec.ts` ("skip exercise from the card…") timed out once in an earlier full run on this branch. It
-covers workout logging, which this branch doesn't change. It passed 3 of 3 times alone and passed in this full run. It
-is noted as intermittent under load; the test was not changed.
+Found and fixed while running them: the new devices test and the AI Coach test bound the same stand-in AI port when run
+in parallel, so the coach test failed and the main Biblical AI test skipped itself. Those files now wait for the port
+(`e2e/ai-mock-port.ts`) instead of failing or skipping; in the run above all of them ran and passed. The legal-version
+test also caught that the first draft of the Biblical AI privacy and Terms text had been put on the live, versioned
+pages; the text was moved to the counsel drafts (G-15).
 
 The suites run against a local Supabase and a local stand-in for the AI API. No paid AI call was made.
 
 ## What turning it on involves
 
-See README.md, "Turning it on". In short: pass G-11 to G-18, apply the migration, set `FOUNDER_USER_IDS`, turn the
-flag on, and watch Admin → Biblical AI and Admin → AI costs. Turning the flag off removes it immediately.
+See README.md, "Turning it on". In short: pass the pending gates, apply the migration, set `FOUNDER_USER_IDS`, turn
+the flag on, and watch Admin → Biblical AI and Admin → AI costs. Turning the flag off removes it immediately.

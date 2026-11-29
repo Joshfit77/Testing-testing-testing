@@ -1,6 +1,7 @@
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
 import { completeOnboarding, grantPlan, serviceRest, signUpAndConfirm, uniqueEmail, userIdFor } from "./helpers";
+import { listenWhenFree } from "./ai-mock-port";
 
 /**
  * Narrow Gate Biblical AI in the browser, against the production build with a local stand-in for the AI API (port
@@ -30,38 +31,32 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("Narrow Gate Biblical AI", () => {
   test("hidden while off; with it on: one chat (no categories), verified Scripture, save, report, reader peek, studies from the chat, history, word study", async ({ page }) => {
-    test.setTimeout(300_000);
-    let mock: Server | undefined;
+    // Up to 10 minutes waiting for the shared AI stand-in port, then the test itself.
+    test.setTimeout(900_000);
     const seen: { tool_choice?: { name: string }; messages: { content: unknown }[] }[] = [];
-    try {
-      mock = createServer((req, res) => {
-        let body = "";
-        req.on("data", (c) => (body += c));
-        req.on("end", () => {
-          const parsed = JSON.parse(body);
-          seen.push(parsed);
-          res.setHeader("content-type", "application/json");
-          res.end(
-            JSON.stringify({
-              id: `msg_bai_${seen.length}`,
-              type: "message",
-              role: "assistant",
-              model: "claude-haiku-5-5",
-              content: [{ type: "tool_use", id: `toolu_${seen.length}`, name: parsed.tool_choice?.name ?? "submit_study", input: parsed.tool_choice?.name === "submit_plan" ? PLAN : ANSWER }],
-              stop_reason: "tool_use",
-              stop_sequence: null,
-              usage: { input_tokens: 1200, output_tokens: 200 },
-            }),
-          );
-        });
+    const mock = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const parsed = JSON.parse(body);
+        seen.push(parsed);
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            id: `msg_bai_${seen.length}`,
+            type: "message",
+            role: "assistant",
+            model: "claude-haiku-5-5",
+            content: [{ type: "tool_use", id: `toolu_${seen.length}`, name: parsed.tool_choice?.name ?? "submit_study", input: parsed.tool_choice?.name === "submit_plan" ? PLAN : ANSWER }],
+            stop_reason: "tool_use",
+            stop_sequence: null,
+            usage: { input_tokens: 1200, output_tokens: 200 },
+          }),
+        );
       });
-      await new Promise<void>((resolve, reject) => {
-        mock!.once("error", reject);
-        mock!.listen(MOCK_PORT, "127.0.0.1", () => resolve());
-      });
-    } catch {
-      test.skip(true, `port ${MOCK_PORT} is in use (another AI mock is running)`);
-    }
+    });
+    // Another file may hold the shared stand-in port for a while: wait for it (never skip silently).
+    await listenWhenFree(mock, MOCK_PORT);
 
     const email = uniqueEmail("bai");
     try {
@@ -120,6 +115,15 @@ test.describe("Narrow Gate Biblical AI", () => {
       expect(sent.tool_choice?.name).toBe("submit_study");
       expect(JSON.stringify(sent.messages.at(-1)!.content)).toContain("John 3:16: For God so loved the world");
       expect(JSON.stringify(sent)).not.toMatch(/@example|journal/i);
+
+      // Regression (UX review H1): following a reference before anything else, then going back, shows the same
+      // conversation with its answer (it used to show an empty chat, and the next question started a new one).
+      await scripture.getByRole("link", { name: "Romans 5:8" }).click();
+      await page.waitForURL(/\/faith\/bible\/romans\/5\?v=8&from=ai/);
+      await page.goBack();
+      await page.waitForURL(/\/faith\/biblical-ai\?c=[0-9a-f-]{36}$/);
+      await expect(page.getByTestId("biblical-ai-answer")).toHaveCount(1);
+      await expect(page.getByTestId("biblical-ai-welcome")).toHaveCount(0);
 
       // Sections fold; save; report (an inaccuracy report says what is sent).
       await answer.getByTestId("section-context").locator("summary").click();
@@ -222,7 +226,7 @@ test.describe("Narrow Gate Biblical AI", () => {
       await expect(panel.getByText("Your conversations will appear here.")).toBeVisible();
     } finally {
       await setFlag(false);
-      await new Promise((r) => (mock ? mock.close(r) : r(null)));
+      await new Promise((r) => mock.close(r));
     }
   });
 });

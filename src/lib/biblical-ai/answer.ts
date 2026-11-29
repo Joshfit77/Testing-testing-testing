@@ -199,17 +199,28 @@ export function quoteMatches(quote: string, text: string): boolean {
  * and close before a space or punctuation, so apostrophes aren't mistaken for quotes). `long` holds double-quoted spans
  * too long to be a quotation that can be checked.
  */
-export function quotedSpans(text: string): string[] {
+/**
+ * Every quotation mark in use (guillemets, low-9 marks, CJK corner brackets, primes) mapped to the plain double or
+ * single mark, so a quotation can't escape the checks by using another language's marks.
+ */
+export function normalizeQuotes(text: string): string {
+  return text.replace(/[«»„‟“”〝〞＂「」『』″]/g, '"').replace(/[‹›‚‛‘’′]/g, "'");
+}
+
+export function quotedSpans(raw: string): string[] {
+  // Matched on the normalised text (one character for one, so positions agree), returned as the original text.
+  const text = normalizeQuotes(raw);
   const out: string[] = [];
   const push = (m: RegExpMatchArray) => {
-    if (m[1]!.trim().split(/\s+/).length >= 4) out.push(m[0]);
+    if (m[1]!.trim().split(/\s+/).length >= 4) out.push(raw.slice(m.index!, m.index! + m[0].length));
   };
-  for (const m of text.matchAll(/[“"]([^”"]{8,600})[”"]/g)) push(m);
-  for (const m of text.matchAll(/(?<=^|[\s(—–-])[‘']([^’'\n]{8,600}?)[’'](?=$|[\s.,;:!?)—–-])/g)) push(m);
+  for (const m of text.matchAll(/"([^"]{8,600})"/g)) push(m);
+  for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{8,600}?)'(?=$|[\s.,;:!?)—–-])/g)) push(m);
   return out;
 }
-export function longQuotedSpans(text: string): string[] {
-  return [...text.matchAll(/[“"‘]([^”"’]{601,})[”"’]/g)].map((m) => m[0]);
+export function longQuotedSpans(raw: string): string[] {
+  const text = normalizeQuotes(raw);
+  return [...text.matchAll(/"([^"]{601,})"/g)].map((m) => raw.slice(m.index!, m.index! + m[0].length));
 }
 
 /** Sentences, without breaking at initials ("C. S. Lewis", "R.C. Sproul") or verse numbers. */
@@ -274,7 +285,7 @@ export function teacherAttributions(text: string, asked: string[] = []): string[
       const named = modernNamesIn(sentence);
       // About a teacher (named here, or the one the member asked about, referred to as "he" or "she"): no claims of
       // affiliation, endorsement or access to their materials, and none of their words in quotation marks.
-      if ((named.length || ok.size) && AFFILIATION_OR_ACCESS.test(sentence)) return true;
+      if ((named.length || ok.size) && AFFILIATION_OR_ACCESS.test(normalizeQuotes(sentence))) return true;
       if (TEACHER_FORMS.some((t) => t.full.test(sentence) && !isAsked(t.name))) return true;
       const possessive = /\b[A-Z][a-zA-Z.-]+[’']s\b/.test(sentence);
       if (!ATTRIBUTION.test(sentence) && !possessive) return false;

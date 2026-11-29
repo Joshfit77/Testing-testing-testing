@@ -338,7 +338,9 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   });
 
   const started = Date.now();
-  const crisis = CRISIS_PATTERN.test(question);
+  // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
+  // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
+  const crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => CRISIS_PATTERN.test(t));
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
@@ -583,16 +585,29 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
       if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
       return { ok: false, code: "error", error: "A study that passed every check couldn't be prepared. Nothing was counted; please try again." };
     }
+    // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
+    if (CRISIS_PATTERN.test(topic)) study.safety = SAFETY_TEXT;
     const { data: row, error } = await service
       .from("biblical_ai_saved_studies")
       .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })
       .select("id")
       .single();
+    if (error?.code === "23505") {
+      // The same request was sent twice at once (a double tap): the other one saved it; return that study.
+      const { data: same } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
+      if (same) {
+        if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+        return { ok: true, studyId: same.id as string, study: (same.content as { plan: StudyPlan }).plan, replayed: true };
+      }
+    }
     if (error || !row) throw error ?? new Error("study not saved");
     if (usageId !== null) await service.from("bible_ai_usage").update({ status: "done", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
     return { ok: true, studyId: row.id as string, study, replayed: false };
   } catch (err) {
-    if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+    // As for questions: a refusal or a stop after the provider was called counts as "cancelled" (it counts towards
+    // the daily and monthly limits), so repeated refusals or abandoned requests can't spend without limit.
+    const counted = (err instanceof AiError && err.message === "refused") || Boolean(input.signal?.aborted);
+    if (usageId !== null) await service.from("bible_ai_usage").update({ status: counted ? "cancelled" : "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
     if (input.signal?.aborted) return abortedResult(input.signal);
     if (err instanceof AiError) {
       if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't create a study on that topic. Try another topic." };

@@ -405,6 +405,34 @@ We will post updates here and change the "Last updated" date. For material chang
 
 **Accountability partners (also switched off).** A second switched-off feature would let two members who exchange a code see each other's display name and, by default, workouts in the last 7 days and streaks; program name and week only if switched on; and send one of six fixed encouragement messages (one of them is "praying"). It raises the same questions and must be covered by the same review (audit F-21).
 
+## 16A. Biblical AI (not yet available) — [DRAFT FOR ATTORNEY REVIEW — NOT YET IN FORCE]
+
+Biblical AI is a Bible study companion in the Faith section. It is off and will be switched on only after this text
+is reviewed and published.
+
+**What is sent, and when.** Only after you allow AI data sharing (the same setting as the AI Coach), your question,
+the Bible passages and original-language data it looks up, and the last few turns of the same conversation are sent
+to our AI provider (Anthropic) to generate an answer. A journal entry is sent only if you choose to attach that entry
+to a question and you have turned on journal sharing for AI; your notes and prayers are never sent otherwise.
+
+**What is stored.** Your conversations, saved studies, private notes on saved studies and personalized study plans
+are stored with our database provider, readable only by you. If you report an answer as inaccurate, a copy of that
+question and answer is kept with your report so our team can review it; other reports keep no copy. We record usage
+counts and costs (not the text of your questions) to apply your plan's limits. Our administrators see only totals,
+never your conversations.
+
+**How long.** [Counsel: confirm the retention period. Today conversations are kept until you delete them or your
+account, unless a retention period is set (AI_CHAT_RETENTION_DAYS); report copies follow the same period.]
+
+**Your choices.** You can withdraw AI data sharing at any time in Profile → Privacy & data. You can rename or delete
+any conversation (deleting one also removes the copies kept with your reports about it), delete all of them at once,
+and delete saved studies. Exporting your data includes your Biblical AI conversations, saved studies and reports.
+Deleting your account deletes all of them.
+
+**Sensitive information.** Questions may reveal religious beliefs and, sometimes, health or crisis information.
+[Counsel: confirm whether explicit consent wording is required (GDPR Article 9, US state privacy laws); see
+docs/biblical-ai/LEGAL_UPDATES.md.]
+
 ## 17. Contact
 
 [LEGAL ENTITY NAME] · [POSTAL ADDRESS] · [PRIVACY EMAIL]
