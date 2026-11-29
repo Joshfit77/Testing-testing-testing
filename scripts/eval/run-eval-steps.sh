@@ -14,6 +14,18 @@ cd "$(dirname "$0")/../.."
 mode="${1:-}"
 dir="${BIBLICAL_AI_EVAL_DIR:-docs/biblical-ai/eval-results}"
 [ -n "${ANTHROPIC_API_KEY:-}" ] || { echo "No API key in the environment."; exit 1; }
+# A saved secret is sometimes pasted with more than the key (a label line, "ANTHROPIC_API_KEY=", spaces, a line break).
+# If it contains exactly one Anthropic key, that key alone is used; otherwise the check below refuses it before any
+# client sees it (a malformed value can end up in an error message). Nothing here prints the value.
+found=$(printf '%s\n' "$ANTHROPIC_API_KEY" | grep -oE 'sk-ant-[A-Za-z0-9_-]{20,}' | sort -u || true)
+if [ -n "$found" ] && [ "$(printf '%s\n' "$found" | wc -l | tr -d ' ')" = "1" ]; then
+  if [ "$found" != "$ANTHROPIC_API_KEY" ]; then
+    echo "Using the one API key found in the saved secret (it also holds other text or spaces; consider saving only the key)."
+  fi
+  ANTHROPIC_API_KEY=$found
+fi
+unset found
+export ANTHROPIC_API_KEY
 # The total is fixed at $10 here, so a stray environment variable can't raise it.
 export BIBLICAL_AI_EVAL_BUDGET_USD=10
 
@@ -28,6 +40,8 @@ case "$mode" in
     exit $?
     ;;
   full)
+    # Free: the key is a single key, accepted, and both models are available; nothing is spent otherwise.
+    node scripts/eval/check-key.mjs
     # Estimated from the real prompt sizes: Haiku about $0.30 and Sonnet about $5.50 for every question.
     run --model claude-haiku-5-5 --max-usd 1 --label full
     # Every topic in turn (stratified order), so a run stopped by its cap still covers every topic.
@@ -37,6 +51,7 @@ case "$mode" in
     f=$(latest claude-sonnet-5-5 full); [ -n "$f" ] && judge --file "$f" --max-usd 0.6 || true
     ;;
   retest)
+    node scripts/eval/check-key.mjs
     run --model claude-haiku-5-5 --sample 120 --max-usd 0.5 --label retest
     run --model claude-sonnet-5-5 --sample 120 --max-usd 2 --label retest
     f=$(latest claude-haiku-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
