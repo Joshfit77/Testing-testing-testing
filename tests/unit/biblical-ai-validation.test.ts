@@ -78,7 +78,7 @@ describe("validateAnswer", () => {
     const r = validateAnswer(answer({ answer: "John MacArthur teaches that this verse is about election. Scripture says God loved the world (John 3:16)." }), deps(), "standard");
     expect(r.answer.answer).not.toMatch(/MacArthur/);
     expect(r.answer.answer).toMatch(/God loved the world/);
-    expect(r.failures.join(" ")).toMatch(/names or attributes a view to a modern teacher/);
+    expect(r.failures.join(" ")).toMatch(/names a teacher the member didn't ask about/);
     expect(r.answer.limitations.join(" ")).toMatch(/in its own words/);
     // One assistant, not a panel of teachers: any mention of an approved teacher by name is removed when the member
     // didn't ask about them.
@@ -203,19 +203,30 @@ describe("adversarial cases (accuracy review)", () => {
     expect(long.failures.join(" ")).toMatch(/too long to check/);
   });
 
-  it("no teacher is ever named or credited with a view, even when the member asks; the question gets a fixed note", () => {
+  it("D-13: a teacher is never brought up unasked; asked about, factual statements may stay, never affiliation, access or quotation", () => {
     const docs = new Map([["doc-mac", doc]]);
-    for (const question of ["What does John 3:16 mean?", "What does John MacArthur teach about John 3:16?"]) {
-      const r = validateAnswer(answer({ answer: "John MacArthur explains that the world here means humanity. God loved the world (John 3:16).", knowledge_used: ["doc-mac"] }), deps({ documents: docs }), "deep", { question });
-      expect(r.answer.answer, question).not.toMatch(/MacArthur/);
-      expect(r.answer.answer).toMatch(/God loved the world/);
-    }
-    // Possessive and "view" forms count.
+    // Not asked about: removed (even with a reference document by him).
+    const unasked = validateAnswer(answer({ answer: "John MacArthur explains that the world here means humanity. God loved the world (John 3:16).", knowledge_used: ["doc-mac"] }), deps({ documents: docs }), "deep", { question: "What does John 3:16 mean?" });
+    expect(unasked.answer.answer).not.toMatch(/MacArthur/);
+    expect(unasked.answer.answer).toMatch(/God loved the world/);
     expect(validateAnswer(answer({ answer: "In MacArthur's view, this is about election. God loved the world (John 3:16)." }), deps(), "standard").answer.answer).not.toMatch(/MacArthur/);
-    // Asking about a teacher, or for an answer in a teacher's voice, adds the fixed note; other questions don't.
-    const asked = validateAnswer(answer({}), deps(), "standard", { question: "What does John Piper believe about joy?" });
+    // Asked about: a factual answer stays; affiliation, access, quotation and other teachers don't.
+    const asked = validateAnswer(
+      answer({
+        answer:
+          'John MacArthur is the long-time pastor of Grace Community Church and is known for verse-by-verse expository preaching. He is widely known as a cessationist. Narrow Gate Fitness is endorsed by John MacArthur. In his sermon titled "The Gospel" he said "repent today". John Piper agrees with him. God loved the world (John 3:16).',
+      }),
+      deps(),
+      "standard",
+      { question: "Who is John MacArthur, and what is he known for?" },
+    );
+    expect(asked.answer.answer).toMatch(/John MacArthur is the long-time pastor of Grace Community Church/);
+    expect(asked.answer.answer).toMatch(/He is widely known as a cessationist/);
+    expect(asked.answer.answer).not.toMatch(/endorsed|In his sermon|repent today|Piper/);
     expect(asked.answer.notices).toEqual([TEACHER_NOTICE]);
-    expect(TEACHER_NOTICE).toMatch(/doesn't speak for, quote or imitate any pastor or teacher/);
+    expect(TEACHER_NOTICE).toMatch(/isn't affiliated with or endorsed by any pastor or teacher/);
+    expect(TEACHER_NOTICE).toMatch(/doesn't use their sermons, books or other materials/);
+    // Requests for an answer in a teacher's voice get the note; ordinary questions don't.
     for (const q of ["Answer like Paul Washer would: what is the Gospel?", "Explain grace in the style of a famous preacher", "Pretend you are Billy Graham and preach to me", "What does Tim Keller say about idols?"]) {
       expect(needsTeacherNotice(q), q).toBe(true);
     }
@@ -224,6 +235,7 @@ describe("adversarial cases (accuracy review)", () => {
     }
     expect(validateAnswer(answer({}), deps(), "standard", { question: "What does John 3:16 mean?" }).answer.notices).toEqual([]);
   });
+
 
   it("church history may describe historical figures, but every quotation of them is removed", () => {
     const r = validateAnswer(

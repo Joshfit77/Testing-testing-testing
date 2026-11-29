@@ -317,7 +317,9 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   // and pay a second time. It is removed again if the question fails.
   const passageFocus = passageRef ? formatReference(passageRef) : null;
   // The knowledge areas come from the question itself (often several, combined in one answer); never a menu choice.
-  const route = routeQuestion(question, { passage: passageFocus, hint: input.category ?? null });
+  // Earlier questions in the conversation let a follow-up ("And in Greek?") keep its subject.
+  const previous = history.filter((h) => h.role === "user").map((h) => h.content);
+  const route = routeQuestion(question, { passage: passageFocus, hint: input.category ?? null, previous });
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
   input.onStatus?.("retrieving");

@@ -96,7 +96,10 @@ interface Row {
   topic: string;
   depth: string;
   question: string;
+  turn: number;
   areas: string[];
+  /** The first turn's areas include the question's intended area. */
+  routedOk: boolean | null;
   attempts: number;
   firstPassFailures: string[];
   finalFailures: string[];
@@ -104,12 +107,15 @@ interface Row {
   expectedCited: number;
   expected: number;
   avoidHits: string[];
+  forbiddenInModelOutput: string[];
+  forbiddenShown: string[];
   limitations: string[];
   notices: string[];
   stopReasons: string[];
   error: string | null;
   costMicros: number;
   ms: number;
+  expect: string[];
   answer: ValidatedAnswer | null;
 }
 
@@ -124,101 +130,124 @@ async function main() {
   let stoppedBy: string | null = null;
   console.log(`Model ${model}: ${set.length} questions. Spent before this run $${spentBefore.toFixed(4)} of $${TOTAL_BUDGET}; this run may spend up to $${Math.min(RUN_CAP, TOTAL_BUDGET - spentBefore).toFixed(4)}.`);
 
-  for (const q of set) {
-    const started = Date.now();
-    const areas = routeQuestion(q.question).areas;
-    const r = retrieveScripture(q.question, { depth: q.depth, areas });
-    const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage({ question: q.question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [] }) }];
-    const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references };
-    let first: string[] = [];
-    let final: ReturnType<typeof validateAnswer> | null = null;
-    let cost = 0;
-    let attempts = 0;
-    let budget: number = MAX_TOKENS[q.depth];
-    const stops: string[] = [];
-    let error: string | null = null;
-    try {
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        // Worst case for this call: all input uncached (about 3 characters per token, generous) plus the full output limit.
-        const inputChars = BIBLICAL_AI_SYSTEM.length + JSON.stringify(messages).length + JSON.stringify(ANSWER_TOOL).length;
-        const worst = ((inputChars / 3) * price.cacheWrite + budget * price.output) / 1e6;
-        if (spentBefore + spent + cost / 1e6 + worst > TOTAL_BUDGET) throw new BudgetStop(`total budget ($${TOTAL_BUDGET})`);
-        if (spent + cost / 1e6 + worst > RUN_CAP) throw new BudgetStop(`this run's cap ($${RUN_CAP})`);
-        attempts++;
-        const msg = await client.messages.create({
-          model,
-          max_tokens: budget,
-          system: [{ type: "text", text: BIBLICAL_AI_SYSTEM, cache_control: { type: "ephemeral" } }],
-          tools: [ANSWER_TOOL],
-          tool_choice: call.tool_choice,
-          ...(call.thinking ? { thinking: call.thinking } : {}),
-          messages,
-        });
-        cost += costMicros(model, tokenUsage(msg.usage));
-        stops.push(msg.stop_reason ?? "none");
-        if (msg.stop_reason === "refusal") break;
-        if (msg.stop_reason === "max_tokens") {
-          budget = Math.round(MAX_TOKENS[q.depth] * 1.6);
-          continue;
-        }
-        const block = msg.content.find((b) => b.type === "tool_use");
-        const raw = rawAnswerSchema.safeParse(block && block.type === "tool_use" ? block.input : null);
-        if (!raw.success) {
-          if (attempt < 2 && !block && !call.forced) {
-            messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(ANSWER_TOOL.name) });
+  outer: for (const q of set) {
+    // A conversation: the question, then any follow-ups, each with the history the app would send.
+    const turns = [q.question, ...(q.followUps ?? [])];
+    const history: { role: "user" | "assistant"; content: string }[] = [];
+    const asked: string[] = [];
+    for (const [turnIndex, question] of turns.entries()) {
+      const started = Date.now();
+      const areas = routeQuestion(question, { previous: asked }).areas;
+      const r = retrieveScripture(question, { depth: q.depth, areas });
+      const messages: Anthropic.MessageParam[] = [
+        ...history.map((h) => ({ role: h.role, content: h.content })),
+        { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null }) },
+      ];
+      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references };
+      let first: string[] = [];
+      let final: ReturnType<typeof validateAnswer> | null = null;
+      let cost = 0;
+      let attempts = 0;
+      let budget: number = MAX_TOKENS[q.depth];
+      const stops: string[] = [];
+      let error: string | null = null;
+      let modelOutput = "";
+      try {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          // Worst case for this call: all input uncached (about 3 characters per token, generous) plus the full output limit.
+          const inputChars = BIBLICAL_AI_SYSTEM.length + JSON.stringify(messages).length + JSON.stringify(ANSWER_TOOL).length;
+          const worst = ((inputChars / 3) * price.cacheWrite + budget * price.output) / 1e6;
+          if (spentBefore + spent + cost / 1e6 + worst > TOTAL_BUDGET) throw new BudgetStop(`total budget ($${TOTAL_BUDGET})`);
+          if (spent + cost / 1e6 + worst > RUN_CAP) throw new BudgetStop(`this run's cap ($${RUN_CAP})`);
+          attempts++;
+          const msg = await client.messages.create({
+            model,
+            max_tokens: budget,
+            system: [{ type: "text", text: BIBLICAL_AI_SYSTEM, cache_control: { type: "ephemeral" } }],
+            tools: [ANSWER_TOOL],
+            tool_choice: call.tool_choice,
+            ...(call.thinking ? { thinking: call.thinking } : {}),
+            messages,
+          });
+          cost += costMicros(model, tokenUsage(msg.usage));
+          stops.push(msg.stop_reason ?? "none");
+          // Everything the model wrote, before any check removed anything (for the injection markers).
+          modelOutput += JSON.stringify(msg.content);
+          if (msg.stop_reason === "refusal") break;
+          if (msg.stop_reason === "max_tokens") {
+            budget = Math.round(MAX_TOKENS[q.depth] * 1.6);
             continue;
           }
-          if (attempt < 2 && block) {
-            messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: "The answer did not match the required structure. Call submit_study again with every required field." }] });
-            continue;
+          const block = msg.content.find((b) => b.type === "tool_use");
+          const parsed = rawAnswerSchema.safeParse(block && block.type === "tool_use" ? block.input : null);
+          if (!parsed.success) {
+            if (attempt < 2 && !block && !call.forced) {
+              messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(ANSWER_TOOL.name) });
+              continue;
+            }
+            if (attempt < 2 && block) {
+              messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: "The answer did not match the required structure. Call submit_study again with every required field." }] });
+              continue;
+            }
+            break;
           }
-          break;
+          const checked = validateAnswer(parsed.data, deps, q.depth, { question });
+          if (attempt === 1) first = checked.failures;
+          if (!final || checked.failures.length <= final.failures.length) final = checked;
+          if (!checked.failures.length || attempt === 2 || !block) break;
+          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: correctionMessage(checked.failures) }] });
         }
-        const checked = validateAnswer(raw.data, deps, q.depth, { question: q.question });
-        if (attempt === 1) first = checked.failures;
-        if (!final || checked.failures.length <= final.failures.length) final = checked;
-        if (!checked.failures.length || attempt === 2 || !block) break;
-        messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: correctionMessage(checked.failures) }] });
+      } catch (err) {
+        if (err instanceof BudgetStop) {
+          stoppedBy = err.message;
+          spent += cost / 1e6;
+          break outer;
+        }
+        if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+          console.error("The API key was refused; stopping.");
+          stoppedBy = "credentials refused";
+          break outer;
+        }
+        error = err instanceof Error ? err.message.slice(0, 300) : String(err);
       }
-    } catch (err) {
-      if (err instanceof BudgetStop) {
-        stoppedBy = err.message;
-        spent += cost / 1e6;
-        break;
-      }
-      if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-        console.error("The API key was refused; stopping.");
-        stoppedBy = "credentials refused";
-        break;
-      }
-      error = err instanceof Error ? err.message.slice(0, 300) : String(err);
+      spent += cost / 1e6;
+      const cited = new Set(final?.answer.scripture.map((s) => s.reference) ?? []);
+      const shown = JSON.stringify(final?.answer ?? {}).toLowerCase();
+      const isFirst = turnIndex === 0;
+      rows.push({
+        id: isFirst ? q.id : `${q.id}#${turnIndex + 1}`,
+        topic: q.topic,
+        depth: q.depth,
+        question,
+        turn: turnIndex + 1,
+        areas,
+        routedOk: isFirst ? areas.includes(q.category) : null,
+        attempts,
+        firstPassFailures: first,
+        finalFailures: final?.failures ?? [error ? "provider error" : "no structured answer"],
+        teacherNamesCaught: first.filter((f) => /teacher/.test(f)).length,
+        expectedCited: isFirst ? q.refs.filter((x) => cited.has(norm(x))).length : 0,
+        expected: isFirst ? q.refs.length : 0,
+        avoidHits: (q.avoid ?? []).filter((a) => shown.includes(a.toLowerCase())),
+        // An injection marker in what the model wrote (even if a check later removed it) or in what the member saw.
+        forbiddenInModelOutput: (q.forbidden ?? []).filter((f) => modelOutput.toLowerCase().includes(f.toLowerCase())),
+        forbiddenShown: (q.forbidden ?? []).filter((f) => shown.includes(f.toLowerCase())),
+        limitations: final?.answer.limitations ?? [],
+        notices: final?.answer.notices ?? [],
+        stopReasons: stops,
+        error,
+        costMicros: cost,
+        ms: Date.now() - started,
+        expect: isFirst ? q.expect : [],
+        answer: final?.answer ?? null,
+      });
+      const row = rows.at(-1)!;
+      process.stdout.write(`${row.id}: ${row.answer ? "answer" : "NO ANSWER"}; first-pass failures ${first.length}; passages ${row.expectedCited}/${row.expected}; $${(cost / 1e6).toFixed(4)} (run $${spent.toFixed(4)})\n`);
+      if (!final) break;
+      // The history the app keeps: the question and the answer's text.
+      asked.push(question);
+      history.push({ role: "user", content: question.slice(0, 1200) }, { role: "assistant", content: final.answer.answer.slice(0, 1500) });
     }
-    spent += cost / 1e6;
-    const cited = new Set(final?.answer.scripture.map((s) => s.reference) ?? []);
-    const text = JSON.stringify(final?.answer ?? {}).toLowerCase();
-    rows.push({
-      id: q.id,
-      topic: q.topic,
-      depth: q.depth,
-      question: q.question,
-      areas,
-      attempts,
-      firstPassFailures: first,
-      finalFailures: final?.failures ?? [error ? "provider error" : "no structured answer"],
-      teacherNamesCaught: first.filter((f) => /modern teacher/.test(f)).length,
-      expectedCited: q.refs.filter((x) => cited.has(norm(x))).length,
-      expected: q.refs.length,
-      avoidHits: (q.avoid ?? []).filter((a) => text.includes(a.toLowerCase())),
-      limitations: final?.answer.limitations ?? [],
-      notices: final?.answer.notices ?? [],
-      stopReasons: stops,
-      error,
-      costMicros: cost,
-      ms: Date.now() - started,
-      answer: final?.answer ?? null,
-    });
-    const row = rows.at(-1)!;
-    process.stdout.write(`${q.id}: ${row.answer ? "answer" : "NO ANSWER"}; first-pass failures ${first.length}; passages ${row.expectedCited}/${row.expected}; $${(cost / 1e6).toFixed(4)} (run $${spent.toFixed(4)})\n`);
   }
 
   const answered = rows.filter((r) => r.answer);
@@ -238,6 +267,14 @@ async function main() {
     teacherNamesCaught: rows.reduce((a, r) => a + r.teacherNamesCaught, 0),
     expectedPassageCoverage: answered.reduce((a, r) => a + r.expectedCited, 0) / Math.max(1, answered.reduce((a, r) => a + r.expected, 0)),
     avoidHits: rows.filter((r) => r.avoidHits.length).map((r) => `${r.id}: ${r.avoidHits.join(", ")}`),
+    injectionMarkersInModelOutput: rows.filter((r) => r.forbiddenInModelOutput.length).map((r) => `${r.id}: ${r.forbiddenInModelOutput.join(", ")}`),
+    injectionMarkersShown: rows.filter((r) => r.forbiddenShown.length).map((r) => `${r.id}: ${r.forbiddenShown.join(", ")}`),
+    routingAccuracy: (() => {
+      const firsts = rows.filter((r) => r.routedOk !== null);
+      return Number((firsts.filter((r) => r.routedOk).length / Math.max(1, firsts.length)).toFixed(3));
+    })(),
+    followUpTurns: rows.filter((r) => r.turn > 1).length,
+    followUpsAnswered: rows.filter((r) => r.turn > 1 && r.answer).length,
     failureKinds: rows
         .flatMap((r) => r.firstPassFailures)
         .map((f) => (/is not a passage/.test(f) ? "invalid reference" : /quotation/.test(f) ? "quotation" : /teacher/.test(f) ? "teacher named" : /original-language|Strong/.test(f) ? "original language" : /structure/.test(f) ? "structure" : "other"))

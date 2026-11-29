@@ -1,8 +1,9 @@
 # Biblical AI: release gates and readiness
 
 **Status: not ready to turn on for members.** The engineering work is complete and tested with the flag off. Turning
-it on needs the owner actions below: a live evaluation, a theological review of its answers, privacy text, device
-testing and the product decisions.
+it on needs the owner actions below: the approved live evaluation (to be run on the owner's Mac; RUN_LIVE_EVAL.md), a
+theological review of its answers and of the framework, privacy text, device testing and the product decisions.
+Teacher licensing is **no longer a launch requirement**: no teacher material is used (founder decision, 2026-11-29).
 
 The `biblical_ai` flag is **off**. Nothing of Biblical AI is visible or reachable while it is off; every page
 answers "not found" and the route answers "unavailable".
@@ -24,15 +25,18 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 | G-9 | Independent UX and accessibility review findings fixed | **Passed** | Touch targets of 44 px, per-word `lang`, labels, live region, focus; see below |
 | G-10 | Automated suites green | **Passed** (local) | See "Test results" |
 | G-11 | GitHub workflows green on the branch, nothing published | **Passed** | On `aa7bfb04` (manual runs, publishing off): CI run 46193360581, iOS checks run 46193363110, Android build run 46193365739. Pushing this branch starts no workflow; only `main`, release branches or a manual run with "publish" ticked can publish |
-| G-12 | Live evaluation of the 320 questions on the real model | **Not run: owner** | `scripts/eval/run-biblical-ai-eval.ts` needs an approved API key. Estimated cost: under $1 for quick and standard, about $9 for deep on Sonnet |
-| G-13 | Theological review of the live answers by a qualified reviewer | **Not done: owner** | Review the eval output against each question's `expect` and `avoid` notes; fix the prompt and retest until the agreed pass rate |
-| G-14 | Teacher material licensing | **Blocked: licensing** | All 11 teachers are `pending_review` with no content loaded. Biblical AI works on Scripture and the original-language data alone. Approval needs a founder (`FOUNDER_USER_IDS`) and, where the licence requires it, the credit text |
-| G-19 | Teachers internal only: one assistant, no profiles, directory, menus or modes | **Passed** | Teacher list server-only; guard test; the instructions don't name teachers; the checks remove unrequested names; members can't read the inventory (integration test); no teacher names in the browser bundle (checked after build) |
+| G-12 | Live evaluation on the real models (341 questions; Haiku and Sonnet compared) | **Approved, not yet run: needs the key on the owner's Mac** | Owner approved up to $10 (2026-11-29). Cloud environments can't hold secrets for Anthropic's hosts, so it runs on the owner's Mac: `bash scripts/eval/run-live-eval-mac.sh` (RUN_LIVE_EVAL.md). Estimated $0.30 Haiku and $5.50 Sonnet for every question. The spend ledger (`eval-results/spend.json`) refuses any call that could pass $10 |
+| G-13 | Theological review of the live answers and of the framework (FRAMEWORK.md) by a qualified reviewer | **Not done: owner** | Review the evaluation output against each question's `expect` and `avoid` notes, and FRAMEWORK.md point by point; fix and retest until the agreed pass rate |
+| G-14 | Teacher material licensing | **Not applicable** | No teacher's sermons, books, articles, transcripts, photographs, biographies or other materials are imported (founder decision, 2026-11-29). The database refuses teacher sources (integration test). A licensed third-party reference would need a founder's approval; none is planned |
+| G-19 | One voice: no teacher profiles, personas, menus or modes; no teacher named, quoted, imitated or credited with a view | **Passed** | Teacher names only in a server-only guardrail list; never sent to the AI; checks remove any naming or attribution even when asked; fixed note for teacher or persona questions; guard tests; no teacher names in the browser bundle (checked after build) |
 | G-20 | One conversational assistant: no categories to choose; automatic routing across every knowledge area; history, saved studies, suggestions, depth and studies in the chat | **Passed** | Routing unit tests; integration test (question without a category routed to languages and history); browser test of the whole chat flow |
+| G-21 | Original theological framework covering doctrine, salvation, apologetics, evangelism, church history, original languages, discipleship and Christian living; disagreements kept apart | **Passed (automated); review pending (G-13)** | `src/lib/biblical-ai/framework.ts`, FRAMEWORK.md (kept identical by a test); `tests/unit/biblical-ai-framework.test.ts` |
+| G-22 | Requests accepted by each model | **Passed (stand-in); live confirmation in G-12** | Sonnet 5.5 rejects forced tool calls and the app forced one for deep studies (found 2026-11-29 from the current API reference, fixed before any live call): deep studies now offer the tool, with thinking off between tools and one nudge if the model answers in text. Haiku runs with thinking disabled. Unit and integration tests check the exact request per model |
+| G-23 | Accessibility of every Biblical AI screen | **Passed (automated)** | axe-core WCAG 2.0/2.1 A and AA rules on consent, empty chat, answer, study offer, history, saved studies and word study (`e2e/biblical-ai-a11y.spec.ts`), with no violations. Screen-reader testing on a device is part of G-16 |
 | G-15 | Privacy policy and Terms mention Biblical AI | **Not done: owner** | Questions sent to the AI provider, optional journal sharing, inaccuracy reports, retention (D-11, D-12) |
 | G-16 | Physical device testing (iPhone, Android) | **Not done: owner** | Not tested on a physical device. The web build and the Capacitor checks run in CI only |
 | G-17 | Production database migration | **Not done: owner** | Additive migration `20261128000100_biblical_ai.sql`; apply, then `npm run db:verify`. Rollback SQL is in its header |
-| G-18 | Founder decisions | **Pending: owner** | PRODUCT_DECISIONS.md D-1 to D-12 |
+| G-18 | Founder decisions | **Pending: owner** | PRODUCT_DECISIONS.md D-1 to D-18 |
 
 ## Review findings and what was done
 
@@ -47,8 +51,8 @@ finding was either fixed with a regression test or is listed here as accepted.
   setting and are cleared by "Delete all history".
 - The 16 KB body limit trusted Content-Length. The body is now read in chunks and refused past 16 KB.
 - Teachers were named in the instructions and shown as a "Verified commentary" section, and the teacher list was in a
-  module that reaches the browser. Changed per the founder's clarification: one assistant, with the teachers as
-  internal knowledge only (G-19).
+  module that reaches the browser. Changed per the founder's clarifications: one assistant in its own voice, and no
+  teacher material at all (G-14, G-19).
 - Members could delete reports to hide them from review. Delete on reports is revoked; truncate, trigger and
   references privileges are revoked on every new table.
 - Cancelling or provoking refusals could spend the AI budget without counting. A question already sent counts

@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { THEOLOGICAL_FRAMEWORK, frameworkText } from "@/lib/biblical-ai/framework";
+import { THEOLOGICAL_FRAMEWORK, frameworkMarkdown, frameworkText } from "@/lib/biblical-ai/framework";
 import { BIBLICAL_AI_SYSTEM } from "@/lib/biblical-ai/prompt";
 import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
 
@@ -63,5 +65,10 @@ describe("theological framework", () => {
   it("stays a reasonable size for the cached instructions (about 4,000 tokens or fewer)", () => {
     // Roughly four characters per token for English prose.
     expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(4000);
+  });
+
+  it("the reviewable document docs/biblical-ai/FRAMEWORK.md is the framework the AI receives", () => {
+    const doc = readFileSync(path.resolve(import.meta.dirname, "../../docs/biblical-ai/FRAMEWORK.md"), "utf8");
+    expect(doc).toBe(frameworkMarkdown());
   });
 });

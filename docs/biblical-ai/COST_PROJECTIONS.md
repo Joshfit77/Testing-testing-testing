@@ -6,7 +6,11 @@ Estimates, not measurements of a live service: no AI request was made (no API ke
   `MODEL_PRICES` in `src/lib/domain/ai-economics.ts` (read 2026-11-02). Haiku 5.5: $0.10 input, $0.50 output and
   $0.01 cache-read per million tokens. Sonnet 5.5: $2.00, $10.00 and $0.10. Re-check before launch.
 - **Prompt sizes, measured:** the real retrieval and message builder over the 314 evaluation questions
-  (2026-11-28):
+  (2026-11-28). On 2026-11-29 the theological framework added about 3,500 tokens to the cached instructions (about
+  13,800 characters in all). At cache-read prices that adds about $0.00004 per Haiku question and $0.0004 per Sonnet
+  question; the first question in each five-minute window pays the cache-write price instead. The 341-question
+  evaluation is estimated at about $0.30 on Haiku and $5.50 on Sonnet (RUN_LIVE_EVAL.md). These are the figures it
+  replaces:
   - system prompt plus tool schema: 7,924 characters;
   - question messages: 803 characters (quick), 1,801 (standard) and 6,694 (deep) on average;
   - 95th percentile: 2,195, 5,033 and 25,698.

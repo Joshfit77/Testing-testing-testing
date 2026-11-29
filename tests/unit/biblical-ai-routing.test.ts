@@ -4,6 +4,7 @@ import { buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { parseStudyRequest, routeQuestion } from "@/lib/biblical-ai/routing";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 import { EVAL_QUESTIONS } from "../biblical-ai-eval/questions";
+import { ROUTING_CASES } from "../biblical-ai-eval/routing-cases";
 
 /**
  * One assistant, no categories: every question is routed automatically to the knowledge areas it touches, often
@@ -51,6 +52,41 @@ describe("automatic knowledge routing", () => {
       r.areas.forEach((a) => seen.add(a));
     }
     expect([...seen].sort()).toEqual(["apologetics", "doctrine", "history", "languages", "personal", "scripture"]);
+  });
+});
+
+describe("routing accuracy (no AI call)", () => {
+  it("routes the separate routing cases (synonyms, follow-ups, ambiguous wording, several subjects) at 95% or better", () => {
+    const missed = ROUTING_CASES.filter((c) => {
+      const r = routeQuestion(c.question, { previous: c.previous });
+      return !c.must.every((m) => r.areas.includes(m));
+    }).map((c) => c.question);
+    // Measured 2026-11-29: 69 of 70. A drop below 95% fails.
+    expect(ROUTING_CASES.length - missed.length, missed.join(" | ")).toBeGreaterThanOrEqual(Math.ceil(ROUTING_CASES.length * 0.95));
+    // Every follow-up case keeps its subject.
+    for (const c of ROUTING_CASES.filter((x) => x.kind === "follow-up")) {
+      expect(routeQuestion(c.question, { previous: c.previous }).areas, c.question).toEqual(expect.arrayContaining(c.must));
+    }
+  });
+
+  it("includes the evaluation questions' intended area at 70% or better (each is labelled with one area; many touch two)", () => {
+    const hits = EVAL_QUESTIONS.filter((q) => routeQuestion(q.question).areas.includes(q.category)).length;
+    // Measured 2026-11-29: 251 of 341 (73.6%), up from 193 (56.6%) with the keyword router.
+    expect(hits / EVAL_QUESTIONS.length).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it("recognises synonyms without the technical word, and a follow-up without the earlier question routes on its own", () => {
+    expect(routeQuestion("Why did the Messiah have to suffer and be crucified?").areas).toContain("doctrine");
+    expect(routeQuestion("Has anything been dug up that confirms the Bible?").areas).toContain("history");
+    expect(routeQuestion("And in John 21:15?").areas).toEqual(["scripture"]);
+    expect(routeQuestion("And in John 21:15?", { previous: ["What does the Greek word for love in John 3:16 mean?"] }).areas).toContain("languages");
+    // "Romans 12" is the letter, not the Roman Empire.
+    expect(routeQuestion("What does Romans 12:1-2 ask of believers?").areas).not.toContain("history");
+  });
+
+  it("keeps the number of areas modest (guidance stays focused)", () => {
+    const avg = ROUTING_CASES.reduce((n, c) => n + routeQuestion(c.question, { previous: c.previous }).areas.length, 0) / ROUTING_CASES.length;
+    expect(avg).toBeLessThan(2.5);
   });
 });
 

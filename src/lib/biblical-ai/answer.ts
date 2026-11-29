@@ -7,10 +7,11 @@
  * - every quotation of Scripture matches the BSB text of its reference word for word (punctuation and case aside);
  *   quoted wording elsewhere in the prose must match a passage cited or retrieved, or it is removed;
  * - every original-language note names a lexical entry (Strong's number) that occurs in the verse it is about;
- * - one assistant in its own voice: no teacher's material is imported, so no modern teacher is ever named, quoted or
- *   credited with a view. A sentence naming one of the approved teachers is removed, as is any attribution to another
- *   modern teacher; church-history figures may be described (never quoted: every quotation must be Scripture). When
- *   the member asks about a teacher, or asks for an answer "as" one, a fixed note explains this;
+ * - one assistant in its own voice: no teacher's material is imported. A teacher is never brought up unasked; when the
+ *   member asks about one, factual statements about that teacher may stay, but never a quotation, an imitation, or
+ *   any claim of affiliation, endorsement or access to their materials. Church-history figures may be described (never
+ *   quoted: every quotation must be Scripture). A question about a teacher, or for an answer "as" one, gets a fixed
+ *   note;
  * - every free-text field (title, notes, explanations, history, application, questions, further study) gets the same
  *   reference, quotation and attribution checks; the crisis guidance is fixed server text;
  * - lengths are capped. Failures are listed so the server can ask once more, then removed and noted for the member.
@@ -243,21 +244,52 @@ const MODERN_TEACHERS = /\b(Sproul|C\.\s?S\.\s?Lewis|Keller|N\.\s?T\.\s?Wright|G
 const INITIALS_NAME = /\b[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z][a-z]{2,}\b/;
 
 /**
- * Sentences that name or attribute to a teacher, which an answer never does (one assistant, its own voice, nothing of
- * any teacher's imported): any sentence with an approved teacher's full name; a surname or a possessive ("In
- * MacArthur's view…") next to an attribution word; and attributions to other modern teachers or to names written with
- * initials.
+ * Claims an answer about a teacher must never make: affiliation with or endorsement of the app, or access to the
+ * teacher's sermons, books or other materials (none are used).
  */
-export function teacherAttributions(text: string): string[] {
+const AFFILIATION_OR_ACCESS = /\b(?:endors\w*|affiliat\w*|partner\w*|sponsor\w*|approved by|recommends? (?:this|the) app|Narrow Gate|works? with (?:us|this app)|transcripts?|(?:I|we) (?:have|'ve) (?:read|heard|listened|watched)|in (?:his|her|their) (?:sermon|message|book|article|podcast|talk|video|interview|blog)\b)|\b(?:said|says|wrote|writes|preached|stated|declared|put it)\b\s*[,:]?\s*["“‘']/i;
+
+/** Names of modern teachers in a text (the approved eleven and the others listed above). */
+function modernNamesIn(text: string): string[] {
+  const names = TEACHER_FORMS.filter((t) => t.re.test(text) || t.full.test(text)).map((t) => t.name.toLowerCase());
+  for (const m of text.matchAll(new RegExp(MODERN_TEACHERS.source, "g"))) names.push(m[0].toLowerCase());
+  return names;
+}
+
+/**
+ * Sentences to remove for naming or attributing to a teacher. One assistant in its own voice: a teacher is never
+ * brought up unasked. When the member's question asks about a particular teacher (`asked`, from the question), a
+ * factual sentence about that teacher may stay (founder decision D-13), but not one implying affiliation, endorsement
+ * or access to their materials. Quotations are removed separately (every quotation must be Scripture). Removed:
+ * - a sentence with an approved teacher's full name, unless that teacher was asked about;
+ * - a surname or a possessive ("In MacArthur's view…") next to an attribution word, for a teacher not asked about;
+ * - attributions to other modern teachers, or to names written with initials, not asked about;
+ * - any sentence about a teacher that implies affiliation, endorsement or access.
+ */
+export function teacherAttributions(text: string, asked: string[] = []): string[] {
+  const ok = new Set(asked.map((a) => a.trim().toLowerCase()));
+  const isAsked = (name: string) => [...ok].some((a) => a.includes(name.toLowerCase()) || name.toLowerCase().includes(a));
   return sentencesOf(text)
     .filter((sentence) => {
-      if (TEACHER_FORMS.some((t) => t.full.test(sentence))) return true;
+      const named = modernNamesIn(sentence);
+      // About a teacher (named here, or the one the member asked about, referred to as "he" or "she"): no claims of
+      // affiliation, endorsement or access to their materials, and none of their words in quotation marks.
+      if ((named.length || ok.size) && AFFILIATION_OR_ACCESS.test(sentence)) return true;
+      if (TEACHER_FORMS.some((t) => t.full.test(sentence) && !isAsked(t.name))) return true;
       const possessive = /\b[A-Z][a-zA-Z.-]+[’']s\b/.test(sentence);
       if (!ATTRIBUTION.test(sentence) && !possessive) return false;
-      if (TEACHER_FORMS.some((t) => t.re.test(sentence))) return true;
-      return MODERN_TEACHERS.test(sentence) || INITIALS_NAME.test(sentence);
+      if (TEACHER_FORMS.some((t) => t.re.test(sentence) && !isAsked(t.name))) return true;
+      const others = [...sentence.matchAll(new RegExp(MODERN_TEACHERS.source, "g"))].map((m) => m[0]);
+      if (others.some((n) => !isAsked(n))) return true;
+      const initials = sentence.match(INITIALS_NAME)?.[0];
+      return Boolean(initials && !isAsked(initials.replace(/^.*\s/, "")));
     })
     .map((x) => x.trim());
+}
+
+/** The teachers a question asks about: the approved eleven by name, and other modern teachers listed above. */
+export function teachersAskedAbout(question: string): string[] {
+  return [...new Set([...teachersNamedIn(question), ...[...question.matchAll(new RegExp(MODERN_TEACHERS.source, "g"))].map((m) => m[0])])];
 }
 
 /**
@@ -277,11 +309,11 @@ function personaRequest(question: string): boolean {
 
 /** Shown with an answer to a question about a teacher, or a request to answer as one. Fixed server text. */
 export const TEACHER_NOTICE =
-  "Biblical AI doesn't speak for, quote or imitate any pastor or teacher. This answer comes from Scripture and historic Christian teaching, in the assistant's own words. To learn what a particular teacher holds, go to their own published work.";
+  "Biblical AI isn't affiliated with or endorsed by any pastor or teacher, doesn't use their sermons, books or other materials, and doesn't quote or imitate them. Anything said here about a teacher comes from general public knowledge and may be incomplete: for what they hold, go to their own published work. Scripture is the final authority.";
 
 /** Whether a question asks about a named teacher, or asks for an answer in someone's voice. */
 export function needsTeacherNotice(question: string): boolean {
-  return teachersNamedIn(question).length > 0 || MODERN_TEACHERS.test(question) || personaRequest(question);
+  return teachersAskedAbout(question).length > 0 || personaRequest(question);
 }
 
 /** The approved teachers a question asks about by name (full name, or surname with a capital letter). */
@@ -322,6 +354,8 @@ export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:
 
 interface ProseContext {
   deps: ValidationDeps;
+  /** Teachers the member's question asks about (factual statements about them may stay). */
+  askedTeachers: string[];
   /** BSB text of each passage cited or retrieved, by formatted reference. */
   passages: Map<string, string>;
   failures: string[];
@@ -363,8 +397,8 @@ function checkProse(text: string, c: ProseContext): string {
     out = out.split(span).join(`[quotation removed: its wording could not be verified]${end}`);
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
-  for (const sentence of teacherAttributions(out)) {
-    c.failures.push(`"${sentence}" names or attributes a view to a modern teacher. Answer in your own words from Scripture without naming teachers.`);
+  for (const sentence of teacherAttributions(out, c.askedTeachers)) {
+    c.failures.push(`"${sentence}" names a teacher the member didn't ask about, attributes a view to one, or implies affiliation, endorsement or access to their materials. Answer in your own words; mention a teacher only when the member asked about them, factually, without quoting.`);
     out = out.split(sentence).join("").replace(/\s{2,}/g, " ").trim();
     c.limitations.add("A statement naming a person was removed, because the assistant answers in its own words from Scripture and verified sources.");
   }
@@ -380,7 +414,7 @@ export function checkText(text: string, deps: ValidationDeps): { text: string; f
     const t = ref ? deps.passageText(ref) : null;
     if (t) passages.set(r, t);
   }
-  return { text: checkProse(text, { deps, passages, failures, limitations: new Set() }), failures };
+  return { text: checkProse(text, { deps, passages, askedTeachers: [], failures, limitations: new Set() }), failures };
 }
 
 /** Check and clean a submitted answer. */
@@ -428,7 +462,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     }
     docs.push(doc);
   }
-  const ctx: ProseContext = { deps, passages, failures, limitations };
+  const ctx: ProseContext = { deps, passages, askedTeachers: teachersAskedAbout(opts.question ?? ""), failures, limitations };
   const prose = (t: string | undefined | null) => (t?.trim() ? checkProse(t.trim(), ctx) || null : null);
 
   const scripture: ScriptureItem[] = scriptureRefs.map((s) => ({ ...s, note: prose(s.note) }));

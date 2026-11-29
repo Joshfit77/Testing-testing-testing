@@ -454,7 +454,7 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     }
   });
 
-  it("a licensed reference source informs answers as background with its required credit; teachers are never named, and asking about one adds the fixed note", async () => {
+  it("a licensed reference source informs answers as background with its required credit; asked about a teacher, facts may stay but never affiliation or other teachers (D-13)", async () => {
     await setFlag(true);
     const admin = await createTestUser("bai-admin2");
     const slug = "test-history-credit";
@@ -471,7 +471,7 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
         .insert({ source_slug: slug, author: "Test Publisher", title: "Forgiveness in the first century", url: "https://example.org/atlas", body: "Forgiveness of debts was a familiar practice in first-century Galilee." })
         .select("id")
         .single();
-      queue = [{ ...GOOD, answer: "Alistair Begg teaches that forgiveness flows from the cross. God loved the world (John 3:16).", knowledge_used: [doc!.id] }];
+      queue = [{ ...GOOD, answer: "Alistair Begg is a pastor and Bible teacher. Narrow Gate Fitness is endorsed by Alistair Begg. John Piper teaches this too. God loved the world (John 3:16).", knowledge_used: [doc!.id] }];
       const before = requests.length;
       const r = await ask(pro, "pro", { question: "Why should I forgive others, and what would Alistair Begg say?" });
       expect(r).toMatchObject({ ok: true });
@@ -479,10 +479,12 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
       const sent = JSON.stringify(requests[before]!.messages.at(-1)!.content);
       expect(sent).toContain("<knowledge>");
       expect(sent).toContain("Forgiveness of debts was a familiar practice");
-      // Naming the teacher was sent back for correction, and removed.
-      expect(JSON.stringify(requests.at(-1)!.messages.at(-1)!.content)).toMatch(/names or attributes a view to a modern teacher/);
-      expect(r.answer.answer).not.toMatch(/Begg/);
-      expect(r.answer.notices).toEqual([expect.stringMatching(/doesn't speak for, quote or imitate any pastor or teacher/)]);
+      // The affiliation claim and the teacher not asked about were sent back for correction, and removed; the factual
+      // sentence about the teacher the member asked about stays.
+      expect(JSON.stringify(requests.at(-1)!.messages.at(-1)!.content)).toMatch(/names a teacher the member didn't ask about/);
+      expect(r.answer.answer).toMatch(/Alistair Begg is a pastor and Bible teacher/);
+      expect(r.answer.answer).not.toMatch(/endorsed|Piper/);
+      expect(r.answer.notices).toEqual([expect.stringMatching(/isn't affiliated with or endorsed by any pastor or teacher/)]);
       expect(r.answer.sources).toEqual([{ attribution: "Maps courtesy of a test publisher.", url: "https://example.org/atlas" }]);
     } finally {
       await svc.from("biblical_ai_source_documents").delete().eq("source_slug", slug);

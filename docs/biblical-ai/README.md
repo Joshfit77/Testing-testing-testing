@@ -2,12 +2,21 @@
 
 *Rooted in Scripture. Centered on Christ.* Know the Word. Defend the Truth. Grow in Christ.
 
-**One assistant.** Members meet one knowledgeable Bible study assistant: no teacher profiles, directory, menus or
-modes. Scripture (BSB), the original languages (Hebrew, Aramaic and Greek words, Strong's numbers, morphology, the
-lexicons and the concordance), cross references, history and archaeology, and approved, licensed Christian teaching
-are retrieved on the server. They are synthesised into one Scripture-centered answer, with Scripture as the final
-authority. The eleven approved teachers are internal knowledge sources, managed only in the admin backend
-(SOURCES.md).
+**One assistant, its own voice.** Members meet one knowledgeable Bible study assistant: no teacher profiles, directory,
+menus, personas or modes. **No teacher's sermons, books, articles, transcripts, photographs, biographies or other
+materials are imported** (founder decision, 2026-11-29). The assistant teaches from:
+
+- Scripture (BSB);
+- the original languages: Hebrew, Aramaic and Greek words, Strong's numbers, morphology, the lexicons and the
+  concordance;
+- cross references;
+- the AI model's general knowledge of the Bible, history and church history;
+- the app's original theological framework ([FRAMEWORK.md](FRAMEWORK.md)): doctrine, salvation, apologetics,
+  evangelism, church history, the original languages, discipleship and Christian living, with legitimate
+  disagreements set out fairly and never merged.
+
+Scripture is the final authority above every teacher. The assistant never names, quotes or imitates a modern teacher,
+and the software enforces that (SOURCES.md).
 
 Biblical AI is a Scripture study companion inside the Faith section. It sits behind the strict server-side feature flag
 `biblical_ai`, which is **off by default**: while it is off, every Biblical AI page answers "not found" and nothing of it
@@ -17,7 +26,9 @@ shows in the app. It was built on `claude/narrow-gate-biblical-ai` from the veri
 Other documents:
 
 - [READINESS.md](READINESS.md): release gates and status.
-- [SOURCES.md](SOURCES.md): data, licences and the eleven teachers (internal knowledge sources).
+- [FRAMEWORK.md](FRAMEWORK.md): the theological framework the assistant teaches from (for review).
+- [SOURCES.md](SOURCES.md): data and licences; why no teacher material is used.
+- [RUN_LIVE_EVAL.md](RUN_LIVE_EVAL.md): running the approved live evaluation (on your Mac).
 - [COST_PROJECTIONS.md](COST_PROJECTIONS.md): costs.
 - [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md): decisions for the founder.
 
@@ -63,13 +74,15 @@ Both are rebuilt reproducibly by `scripts/build-original-languages.mjs` and `scr
    - top cross references;
    - for deep studies and any language question, the original-language words of the key verses with their lexicon
      entries;
-   - approved knowledge documents (licensed teaching and history), of which there are none until a source is
-     approved.
-5. **Provider call.** A forced tool call, `submit_study`, with structured fields: answer, Scripture, context,
-   original language, labelled history, the knowledge documents relied on (`knowledge_used`), application, reflection,
-   further study, uncertainty and safety.
-   The system prompt is in `src/lib/biblical-ai/prompt.ts`.
-   - Quick and standard use Haiku; deep (Pro) asks for Sonnet within the larger-model share.
+   - licensed reference documents (kind `history` only), of which there are none. Teacher material can't be added:
+     the database refuses a teacher source.
+5. **Provider call.** A tool call, `submit_study`, with structured fields: answer, Scripture, context, original
+   language, labelled history, any reference documents relied on (`knowledge_used`), application, reflection, further
+   study, uncertainty (where Christians differ) and safety.
+   - The instructions (`src/lib/biblical-ai/prompt.ts`) include the framework and are cached.
+   - Quick and standard use Haiku 5.5: the tool is forced, with thinking off.
+   - Deep (Pro) uses Sonnet 5.5, which rejects a forced tool call. The tool is offered instead (`auto`), with thinking
+     off between tools, and the model is asked once more if it answers in text (`src/lib/biblical-ai/model-params.ts`).
    - Output limits: 900, 1,800 and 3,600 tokens.
 6. **Deterministic checks** (`validateAnswer` in `src/lib/biblical-ai/answer.ts`), on every free-text field (answer,
    title, notes, context, explanations, history, application, questions, further study, uncertainty):
@@ -80,11 +93,12 @@ Both are rebuilt reproducibly by `scripts/build-original-languages.mjs` and `scr
      Over-long quotations are removed;
    - Strong's numbers occur in the verse (STEP's prefix codes are refused), and the original word shown comes from
      the data, never from the model;
-   - knowledge documents only from those provided. Nothing of them is shown except a credit that a source's licence
+   - reference documents only from those provided. Nothing of them is shown except a credit that a source's licence
      requires;
-   - one voice: a sentence naming an approved teacher is removed unless the member's question asks about that teacher
-     and a provided document by them was used. Attributions to well-known teachers outside the approved eleven are
-     always removed. Possessive and "view/position" forms count;
+   - one voice: any sentence naming one of the eleven approved teachers is removed, even when the member asked about
+     them, and so is any attribution to another modern teacher (possessive and "view/position" forms count). A
+     question about a teacher, or asking for an answer "as" one, gets fixed server text: Biblical AI doesn't speak
+     for, quote or imitate any pastor or teacher. Church-history figures may be described, never quoted;
    - crisis guidance (988 and the local emergency number) is fixed server text. It is shown whenever the model flags
      a safety concern or the question itself mentions suicide, self-harm, abuse or danger.
 
@@ -174,8 +188,8 @@ morphology and lexicon entries at any depth.
 ## Turning it on (after the release gates)
 
 1. Apply migration `20261128000100_biblical_ai.sql`. It is additive. Run `npm run db:verify`.
-2. Set `FOUNDER_USER_IDS` if teacher sources will be approved. Optionally set the limit overrides
-   (`.env.example`).
+2. Optionally set the limit overrides (`.env.example`). `FOUNDER_USER_IDS` is needed only if a licensed third-party
+   reference source is ever added; none is planned, and teacher material can't be added.
 3. Admin → Feature flags → `biblical_ai` → on. It takes effect immediately.
 4. Watch Admin → Biblical AI and Admin → AI costs.
 
@@ -187,17 +201,25 @@ top of the migration. Nothing else depends on it, and the existing Bible helper 
 - `tests/unit/biblical-ai-validation.test.ts` (30): answer checks against the real BSB and the original-language
   data, including 10 adversarial cases from the independent accuracy review.
 - `tests/unit/biblical-ai-data.test.ts`: the data layers, retrieval, links and study plans.
-- `tests/unit/biblical-ai-eval-set.test.ts`: the 320-question evaluation set (including "One voice": no teacher
-  lists, personas or endorsement) and retrieval measured on it.
+- `tests/unit/biblical-ai-eval-set.test.ts`: the 341-question evaluation set and retrieval measured on it. Besides
+  the doctrinal topics it includes "One voice", "No personas", "Church history", "Discipleship" and "Fair
+  disagreements".
+- `tests/unit/biblical-ai-framework.test.ts`: the framework covers every required area, keeps Scripture above every
+  teacher, names and imitates no one, keeps disagreements apart, and matches FRAMEWORK.md.
+- `tests/unit/biblical-ai-model-params.test.ts`: per-model request settings (Sonnet 5.5 not forced, Haiku thinking off).
 - `tests/unit/biblical-ai-routing.test.ts`: automatic routing (multiple areas, defaults, language retrieval without a
   category, every evaluation question routed) and study requests recognised in conversation.
 - `tests/unit/biblical-ai-teachers-internal.test.ts`: the teacher list is server-only, no other source file names a
   teacher, and no browser code imports it.
-- `tests/integration/biblical-ai.test.ts` (27): the server path against the real database with a stand-in for the
+- `tests/integration/biblical-ai.test.ts` (28): the server path against the real database with a stand-in for the
   AI API. It covers cancelling, time-outs, the same request sent twice at once, cut-off answers, a refused or worse
-  second attempt, the fallback not counting, crisis guidance, stale reservations and plan idempotency. It also checks
-  that approved teacher material informs an answer without the teacher being named, and that members can't read the
-  source inventory.
+  second attempt, the fallback not counting, crisis guidance, stale reservations and plan idempotency. It also checks:
+  - the database refuses teacher sources;
+  - a licensed reference is used as background, with its credit, and teacher names are removed even when asked;
+  - each model gets settings it accepts;
+  - members can't read the source inventory.
+- `e2e/biblical-ai-a11y.spec.ts`: an axe-core WCAG 2.0/2.1 A and AA check of every Biblical AI screen (consent,
+  empty chat, answer, study offer, history, saved studies, word study).
 - `e2e/biblical-ai.spec.ts`: the browser flow against the production build. It covers:
   - one chat with no categories, and suggested questions;
   - asking, saving and reporting;
