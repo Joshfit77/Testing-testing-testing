@@ -54,29 +54,12 @@ fi
 [ -n "${ANTHROPIC_API_KEY:-}" ] || { echo "No key given."; exit 1; }
 export ANTHROPIC_API_KEY
 
-run() { npx tsx --conditions=react-server scripts/eval/run-biblical-ai-eval.ts "$@"; }
-judge() { npx tsx --conditions=react-server scripts/eval/judge-biblical-ai-eval.ts "$@"; }
-today=$(date -u +%Y-%m-%d)
-dir=docs/biblical-ai/eval-results
-
 if [ "${1:-}" = "retest" ]; then
-  # A balanced retest on both models, within whatever is left of the $10.
-  run --model claude-haiku-5-5 --sample 120 --max-usd 0.5 --label retest
-  run --model claude-sonnet-5-5 --sample 120 --max-usd 2 --label retest
-  judge --file "$dir/$today-claude-haiku-5-5-retest.json" --max-usd 0.2 || true
-  judge --file "$dir/$today-claude-sonnet-5-5-retest.json" --max-usd 0.2 || true
+  bash scripts/eval/run-eval-steps.sh retest || true
 else
-  # Estimated from the real prompt sizes: Haiku about $0.30 and Sonnet about $5.50 for every question.
-  run --model claude-haiku-5-5 --max-usd 1 --label full
-  # Every topic in turn (stratified order), so a run stopped by its cap still covers every topic.
-  run --model claude-sonnet-5-5 --sample 1000 --max-usd 5.5 --label full
-  # Automated theological screening of both (Haiku as the screener, about $0.30 each): a help for the human
-  # reviewer, not approval.
-  judge --file "$dir/$today-claude-haiku-5-5-full.json" --max-usd 0.6 || true
-  judge --file "$dir/$today-claude-sonnet-5-5-full.json" --max-usd 0.6 || true
+  bash scripts/eval/run-eval-steps.sh full || true
 fi
 unset ANTHROPIC_API_KEY
-npx tsx --conditions=react-server scripts/eval/report-biblical-ai-eval.ts
 
 git add docs/biblical-ai/eval-results docs/biblical-ai/EVAL_REPORT.md 2>/dev/null || true
 git commit -m "Biblical AI live evaluation results ($(date +%Y-%m-%d))" >/dev/null && echo "Results committed. Push them with: git push origin claude/narrow-gate-biblical-ai" || echo "Nothing new to commit."

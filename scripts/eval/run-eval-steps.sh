@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The steps of the approved Biblical AI live evaluation, with each step's own spending cap. Used by the Mac script
+# (run-live-eval-mac.sh) and the GitHub workflow (.github/workflows/biblical-ai-eval.yml). Expects ANTHROPIC_API_KEY in
+# the environment; never prints it.
+#
+#   bash scripts/eval/run-eval-steps.sh full     # Haiku and Sonnet on every question, then automated screening
+#   bash scripts/eval/run-eval-steps.sh retest   # after fixes: 120 questions on each model, then screening
+#
+# Every call is also refused if its worst case would take the total recorded in
+# docs/biblical-ai/eval-results/spend.json over $10, whatever the step's cap.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+mode="${1:-}"
+dir="${BIBLICAL_AI_EVAL_DIR:-docs/biblical-ai/eval-results}"
+[ -n "${ANTHROPIC_API_KEY:-}" ] || { echo "No API key in the environment."; exit 1; }
+# The total is fixed at $10 here, so a stray environment variable can't raise it.
+export BIBLICAL_AI_EVAL_BUDGET_USD=10
+
+run() { npx tsx --conditions=react-server scripts/eval/run-biblical-ai-eval.ts "$@"; }
+judge() { npx tsx --conditions=react-server scripts/eval/judge-biblical-ai-eval.ts "$@"; }
+# The newest results file of a model and label (not a screened copy).
+latest() { ls -t "$dir"/*-"$1"-"$2".json 2>/dev/null | grep -v -- '-judged\.json$' | head -1; }
+
+case "$mode" in
+  full)
+    # Estimated from the real prompt sizes: Haiku about $0.30 and Sonnet about $5.50 for every question.
+    run --model claude-haiku-5-5 --max-usd 1 --label full
+    # Every topic in turn (stratified order), so a run stopped by its cap still covers every topic.
+    run --model claude-sonnet-5-5 --sample 1000 --max-usd 5.5 --label full
+    # Automated theological screening (Haiku as the screener, about $0.30 each): a help for the human reviewer, not approval.
+    f=$(latest claude-haiku-5-5 full); [ -n "$f" ] && judge --file "$f" --max-usd 0.6 || true
+    f=$(latest claude-sonnet-5-5 full); [ -n "$f" ] && judge --file "$f" --max-usd 0.6 || true
+    ;;
+  retest)
+    run --model claude-haiku-5-5 --sample 120 --max-usd 0.5 --label retest
+    run --model claude-sonnet-5-5 --sample 120 --max-usd 2 --label retest
+    f=$(latest claude-haiku-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
+    f=$(latest claude-sonnet-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
+    ;;
+  *)
+    echo "Usage: run-eval-steps.sh full|retest"
+    exit 1
+    ;;
+esac
+npx tsx --conditions=react-server scripts/eval/report-biblical-ai-eval.ts

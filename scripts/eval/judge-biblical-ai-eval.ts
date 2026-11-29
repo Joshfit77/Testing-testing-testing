@@ -41,7 +41,7 @@ if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
 
 interface Ledger {
   budgetUsd: number;
-  runs: { at: string; model: string; label?: string; questions: number; usd: number }[];
+  runs: { at: string; model: string; label?: string; questions: number; usd: number; status?: "running" }[];
 }
 const ledger: Ledger = existsSync(LEDGER) ? JSON.parse(readFileSync(LEDGER, "utf8")) : { budgetUsd: TOTAL_BUDGET, runs: [] };
 const spentBefore = ledger.runs.reduce((a, r) => a + r.usd, 0);
@@ -94,6 +94,15 @@ async function main() {
   let spent = 0;
   let judged = 0;
   let stoppedBy: string | null = null;
+  // Recorded after every answer screened, so a screening stopped part-way still counts what it spent.
+  const entry: Ledger["runs"][number] = { at: new Date().toISOString(), model: JUDGE, label: `judge:${path.basename(FILE!)}`, questions: 0, usd: 0, status: "running" };
+  ledger.runs.push(entry);
+  const saveProgress = () => {
+    entry.usd = Number(spent.toFixed(4));
+    entry.questions = judged;
+    writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
+  };
+  saveProgress();
   for (const row of input.rows) {
     if (!row.answer || row.review) continue;
     const answerText = answerToText(row.answer, (r) => {
@@ -126,6 +135,7 @@ async function main() {
       row.review = block && block.type === "tool_use" ? block.input : { verdict: "review", concerns: ["The screening produced no structured result."] };
       row.reviewCostMicros = cost;
       judged++;
+      saveProgress();
       process.stdout.write(`${row.id}: ${(row.review as { verdict?: string }).verdict ?? "?"} ($${(cost / 1e6).toFixed(4)}, run $${spent.toFixed(4)})\n`);
     } catch (err) {
       if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
@@ -135,7 +145,8 @@ async function main() {
       row.review = { verdict: "review", concerns: [`Screening failed: ${err instanceof Error ? err.message.slice(0, 200) : String(err)}`] };
     }
   }
-  ledger.runs.push({ at: new Date().toISOString(), model: JUDGE, label: `judge:${path.basename(FILE!)}`, questions: judged, usd: Number(spent.toFixed(4)) });
+  saveProgress();
+  delete entry.status;
   writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
   const out = FILE!.replace(/\.json$/, "-judged.json");
   writeFileSync(out, JSON.stringify({ ...input, judge: { model: JUDGE, judged, stoppedBy, costUsd: Number(spent.toFixed(4)), note: "Automated screening by a model. Not human theological approval." } }, null, 1));

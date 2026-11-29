@@ -1,6 +1,6 @@
 # Running the live evaluation (owner-approved, $10 total)
 
-The evaluation sends each question in `tests/biblical-ai-eval/questions.ts` (341 questions) to the real AI. It uses
+The evaluation sends each question in `tests/biblical-ai-eval/questions.ts` (352 questions, plus 10 follow-up turns) to the real AI. It uses
 the app's own routing, retrieval, instructions, per-model request settings and accuracy checks, and needs no database.
 It writes the answers, the automatic check results and the cost per question to `docs/biblical-ai/eval-results/`, for
 qualified theological review.
@@ -13,12 +13,37 @@ Estimated from the real prompt sizes:
 
 | Run | Questions | Estimate | Cap |
 |---|---|---|---|
-| Haiku 5.5 (quick and standard answers in the app) | all 341 | about $0.30 | $1 |
-| Sonnet 5.5 (deep studies in the app) | all 341, every topic in turn | about $5.50 | $5.50 |
+| Haiku 5.5 (quick and standard answers in the app) | all 352 | about $0.30 | $1 |
+| Sonnet 5.5 (deep studies in the app) | all 352, every topic in turn (a run that reaches its cap still covers every topic) | about $5.50 to $5.90 | $5.50 |
 | Automated screening of both runs (Haiku as screener) | every answer | about $0.30 each | $0.60 each |
 | Retest after fixes (both models, plus screening) | 120 each | about $2.20 | $2.90 |
 
 Every step also stops at the $10 total, whatever its own cap: the full run and a retest together can't pass $10.
+What each run has spent is recorded after every call, so even a run stopped part-way counts towards the $10.
+
+## In the cloud, with nothing run on your Mac (recommended)
+
+The evaluation runs on GitHub's servers through `.github/workflows/biblical-ai-eval.yml`. Your key is stored as an
+encrypted GitHub secret: once saved, nobody can view it (not even you), GitHub masks it in every log, it is given only
+to the evaluation step, and only jobs on the Biblical AI branch can use it. Claude starts each run by committing a run
+request (`docs/biblical-ai/eval-requests/full-<date>.json` or `retest-<date>.json`), reads the results the workflow
+commits back to the branch, and reports. The workflow publishes nothing: no release, no deployment, no artifact.
+
+**Your setup, once, in a web browser (about 3 minutes):**
+
+1. On github.com, open the repository → **Settings** → **Environments** → **New environment**, name it
+   `biblical-ai-eval`, then **Configure environment**.
+2. **Required reviewers:** tick it and add yourself (`Joshfit77`), then **Save protection rules**. Every run then waits
+   for your approval before it can use the key (GitHub emails you; open the run and click **Review deployments →
+   Approve and deploy**). Recommended because another account has write access to the repository.
+3. **Deployment branches and tags:** choose **Selected branches and tags** → **Add deployment branch or tag rule** →
+   `claude/narrow-gate-biblical-ai`.
+4. **Environment secrets** → **Add environment secret**: name `ANTHROPIC_API_KEY`, value: your key → **Add secret**.
+5. Recommended backstop: in the Anthropic Console, set a spend limit of $10 for the workspace the key belongs to
+   (or create a workspace for this evaluation with that limit and a key in it). Don't buy more credits.
+
+Then tell Claude it's done. After the evaluation, you can delete the secret (or the whole environment) in the same
+place.
 
 ## Why not in the cloud session
 
@@ -26,7 +51,7 @@ Cloud environments can't store secrets for Anthropic's own hosts. A Claude API k
 environment variable, which every command in the environment's sessions can read. Running it on your Mac keeps the
 key on your Mac.
 
-## On your Mac (recommended)
+## On your Mac (alternative)
 
 You need Git and Node 22 (`node -v` shows v22; if not: `brew install node@22`).
 

@@ -50,7 +50,8 @@ if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
 
 interface Ledger {
   budgetUsd: number;
-  runs: { at: string; model: string; label?: string; questions: number; usd: number }[];
+  /** "running" while a run is in progress (what it has spent so far is recorded as it goes). */
+  runs: { at: string; model: string; label?: string; questions: number; usd: number; status?: "running" }[];
 }
 function readLedger(): Ledger {
   return existsSync(LEDGER) ? (JSON.parse(readFileSync(LEDGER, "utf8")) as Ledger) : { budgetUsd: TOTAL_BUDGET, runs: [] };
@@ -129,6 +130,18 @@ async function main() {
   const rows: Row[] = [];
   let stoppedBy: string | null = null;
   console.log(`Model ${model}: ${set.length} questions. Spent before this run $${spentBefore.toFixed(4)} of $${TOTAL_BUDGET}; this run may spend up to $${Math.min(RUN_CAP, TOTAL_BUDGET - spentBefore).toFixed(4)}.`);
+  // The ledger is written after every question, not only at the end, so a run that is stopped part-way (a time
+  // limit, a lost machine) still has what it spent recorded, and the next run counts it.
+  mkdirSync(DIR, { recursive: true });
+  const entry: Ledger["runs"][number] = { at: new Date().toISOString(), model, label: label ?? undefined, questions: 0, usd: 0, status: "running" };
+  ledger.runs.push(entry);
+  ledger.budgetUsd = TOTAL_BUDGET;
+  const saveProgress = () => {
+    entry.usd = Number(spent.toFixed(4));
+    entry.questions = rows.length;
+    writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
+  };
+  saveProgress();
 
   outer: for (const q of set) {
     // A conversation: the question, then any follow-ups, each with the history the app would send.
@@ -201,11 +214,13 @@ async function main() {
         if (err instanceof BudgetStop) {
           stoppedBy = err.message;
           spent += cost / 1e6;
+          saveProgress();
           break outer;
         }
         if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
           console.error("The API key was refused; stopping.");
           stoppedBy = "credentials refused";
+          saveProgress();
           break outer;
         }
         error = err instanceof Error ? err.message.slice(0, 300) : String(err);
@@ -241,6 +256,7 @@ async function main() {
         expect: isFirst ? q.expect : [],
         answer: final?.answer ?? null,
       });
+      saveProgress();
       const row = rows.at(-1)!;
       process.stdout.write(`${row.id}: ${row.answer ? "answer" : "NO ANSWER"}; first-pass failures ${first.length}; passages ${row.expectedCited}/${row.expected}; $${(cost / 1e6).toFixed(4)} (run $${spent.toFixed(4)})\n`);
       if (!final) break;
@@ -286,9 +302,8 @@ async function main() {
       return t.length ? Math.round(t[Math.floor(t.length / 2)]! / 100) / 10 : 0;
     })(),
   };
-  mkdirSync(DIR, { recursive: true });
-  ledger.runs.push({ at: new Date().toISOString(), model, label, questions: rows.length, usd: Number(spent.toFixed(4)) });
-  ledger.budgetUsd = TOTAL_BUDGET;
+  saveProgress();
+  delete entry.status;
   writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
   const base = path.join(DIR, `${new Date().toISOString().slice(0, 10)}-${model}${label ? `-${label}` : ""}`);
   writeFileSync(`${base}.json`, JSON.stringify({ summary, rows }, null, 1));
