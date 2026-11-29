@@ -5,6 +5,7 @@
 #
 #   bash scripts/eval/run-eval-steps.sh full     # Haiku and Sonnet on every question, then automated screening
 #   bash scripts/eval/run-eval-steps.sh retest   # after fixes: 120 questions on each model, then screening
+#   bash scripts/eval/run-eval-steps.sh check    # free: the key works and both models are available (no tokens)
 #
 # Every call is also refused if its worst case would take the total recorded in
 # docs/biblical-ai/eval-results/spend.json over $10, whatever the step's cap.
@@ -22,6 +23,10 @@ judge() { npx tsx --conditions=react-server scripts/eval/judge-biblical-ai-eval.
 latest() { ls -t "$dir"/*-"$1"-"$2".json 2>/dev/null | grep -v -- '-judged\.json$' | head -1; }
 
 case "$mode" in
+  check)
+    node scripts/eval/check-key.mjs
+    exit $?
+    ;;
   full)
     # Estimated from the real prompt sizes: Haiku about $0.30 and Sonnet about $5.50 for every question.
     run --model claude-haiku-5-5 --max-usd 1 --label full
@@ -38,7 +43,7 @@ case "$mode" in
     f=$(latest claude-sonnet-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
     ;;
   *)
-    echo "Usage: run-eval-steps.sh full|retest"
+    echo "Usage: run-eval-steps.sh check|full|retest"
     exit 1
     ;;
 esac
