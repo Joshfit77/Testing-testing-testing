@@ -7,5 +7,5 @@ const ledgerPath = path.join(process.env.BIBLICAL_AI_EVAL_DIR ?? path.join("docs
 const ledger = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, "utf8")) : { budgetUsd: 10, runs: [] };
 const spent = ledger.runs.reduce((a, r) => a + r.usd, 0);
 console.log(`Spent so far: $${spent.toFixed(4)} of $${ledger.budgetUsd}. Left: $${(ledger.budgetUsd - spent).toFixed(4)}.`);
-console.log("Full run caps: Haiku $1, Sonnet $5.50, screening $0.60 + $0.60 (each step also stops at the $10 total).");
+console.log("Full run caps: Haiku $1, Sonnet $6.50, screening $0.60 + $0.60 (each step also stops at the $10 total).");
 console.log("Retest caps: Haiku $0.50, Sonnet $2, screening $0.20 + $0.20.");

@@ -88,7 +88,8 @@ interface Row {
 
 async function main() {
   const input = JSON.parse(readFileSync(FILE!, "utf8")) as { summary: Record<string, unknown>; rows: Row[] };
-  const client = new Anthropic({ maxRetries: 3 });
+  // Generous retries with back-off, so a low rate limit slows the screening down instead of losing results.
+  const client = new Anthropic({ maxRetries: 6 });
   const price = priceFor(JUDGE);
   const call = toolCallParams(JUDGE, REVIEW_TOOL.name);
   let spent = 0;
@@ -103,22 +104,28 @@ async function main() {
     writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
   };
   saveProgress();
-  for (const row of input.rows) {
-    if (!row.answer || row.review) continue;
-    const answerText = answerToText(row.answer, (r) => {
+  // Answers screened at the same time (default 4). A call starts only if what is spent, plus the worst case of the
+  // calls still in progress, plus its own worst case, fits the caps.
+  const CONCURRENCY = Math.max(1, Math.min(8, Number(arg("concurrency") ?? 4)));
+  let reserved = 0;
+  const todo = input.rows.filter((row) => row.answer && !row.review);
+  let next = 0;
+  const screen = async (row: Row) => {
+    const answerText = answerToText(row.answer!, (r) => {
       const ref = parseReference(r);
       return ref ? passageText(ref) : null;
     });
     const content = `<question>\n${row.question}\n</question>\n\n<reviewer_notes>\nA good answer would cover: ${(row.expect ?? []).join("; ") || "(follow-up turn: judge in the light of the question)"}\n</reviewer_notes>\n\n<answer>\n${answerText.slice(0, 12000)}\n</answer>`;
     const worst = (((SYSTEM.length + content.length) / 3) * price.cacheWrite + 700 * price.output) / 1e6;
-    if (spentBefore + spent + worst > TOTAL_BUDGET) {
-      stoppedBy = `total budget ($${TOTAL_BUDGET})`;
-      break;
+    if (spentBefore + spent + reserved + worst > TOTAL_BUDGET) {
+      stoppedBy ??= `total budget ($${TOTAL_BUDGET})`;
+      return;
     }
-    if (spent + worst > RUN_CAP) {
-      stoppedBy = `this run's cap ($${RUN_CAP})`;
-      break;
+    if (spent + reserved + worst > RUN_CAP) {
+      stoppedBy ??= `this run's cap ($${RUN_CAP})`;
+      return;
     }
+    reserved += worst;
     try {
       const msg = await client.messages.create({
         model: JUDGE,
@@ -140,11 +147,17 @@ async function main() {
     } catch (err) {
       if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
         stoppedBy = "credentials refused";
-        break;
+        return;
       }
       row.review = { verdict: "review", concerns: [`Screening failed: ${err instanceof Error ? err.message.slice(0, 200) : String(err)}`] };
+    } finally {
+      reserved -= worst;
     }
-  }
+  };
+  const worker = async () => {
+    while (!stoppedBy && next < todo.length) await screen(todo[next++]!);
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   saveProgress();
   delete entry.status;
   writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));

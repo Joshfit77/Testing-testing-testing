@@ -42,18 +42,19 @@ case "$mode" in
   full)
     # Free: the key is a single key, accepted, and both models are available; nothing is spent otherwise.
     node scripts/eval/check-key.mjs
-    # Estimated from the real prompt sizes: Haiku about $0.30 and Sonnet about $5.50 for every question.
-    run --model claude-haiku-5-5 --max-usd 1 --label full
+    # Estimated from the real prompt sizes: Haiku about $0.30 and Sonnet about $5.50 to $5.90 for every question (352
+    # questions and 10 follow-ups). Caps: $1 + $6.50 + $0.60 + $0.60 = $8.70, under the $10 total.
+    run --model claude-haiku-5-5 --max-usd 1 --label full --concurrency 4
     # Every topic in turn (stratified order), so a run stopped by its cap still covers every topic.
-    run --model claude-sonnet-5-5 --sample 1000 --max-usd 5.5 --label full
+    run --model claude-sonnet-5-5 --sample 1000 --max-usd 6.5 --label full --concurrency 3
     # Automated theological screening (Haiku as the screener, about $0.30 each): a help for the human reviewer, not approval.
     f=$(latest claude-haiku-5-5 full); [ -n "$f" ] && judge --file "$f" --max-usd 0.6 || true
     f=$(latest claude-sonnet-5-5 full); [ -n "$f" ] && judge --file "$f" --max-usd 0.6 || true
     ;;
   retest)
     node scripts/eval/check-key.mjs
-    run --model claude-haiku-5-5 --sample 120 --max-usd 0.5 --label retest
-    run --model claude-sonnet-5-5 --sample 120 --max-usd 2 --label retest
+    run --model claude-haiku-5-5 --sample 120 --max-usd 0.5 --label retest --concurrency 4
+    run --model claude-sonnet-5-5 --sample 120 --max-usd 2 --label retest --concurrency 3
     f=$(latest claude-haiku-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
     f=$(latest claude-sonnet-5-5 retest); [ -n "$f" ] && judge --file "$f" --max-usd 0.2 || true
     ;;

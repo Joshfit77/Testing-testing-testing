@@ -15,7 +15,7 @@ if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(key)) {
 }
 let res;
 try {
-  res = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } });
+  res = await fetch(`${(process.env.ANTHROPIC_BASE_URL ?? "https://api.anthropic.com").replace(/\/$/, "")}/v1/models?limit=100`, { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } });
 } catch (err) {
   console.log(`Couldn't reach the API (${err instanceof Error ? err.name : "error"}).`);
   process.exit(1);

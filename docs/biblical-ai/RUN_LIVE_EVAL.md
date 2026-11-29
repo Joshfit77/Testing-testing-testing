@@ -14,12 +14,16 @@ Estimated from the real prompt sizes:
 | Run | Questions | Estimate | Cap |
 |---|---|---|---|
 | Haiku 5.5 (quick and standard answers in the app) | all 352 | about $0.30 | $1 |
-| Sonnet 5.5 (deep studies in the app) | all 352, every topic in turn (a run that reaches its cap still covers every topic) | about $5.50 to $5.90 | $5.50 |
+| Sonnet 5.5 (deep studies in the app) | all 352, every topic in turn (a run that reaches its cap still covers every topic) | about $5.50 to $5.90 | $6.50 |
 | Automated screening of both runs (Haiku as screener) | every answer | about $0.30 each | $0.60 each |
 | Retest after fixes (both models, plus screening) | 120 each | about $2.20 | $2.90 |
 
 Every step also stops at the $10 total, whatever its own cap: the full run and a retest together can't pass $10.
 What each run has spent is recorded after every call, so even a run stopped part-way counts towards the $10.
+Haiku answers 4 conversations at a time, Sonnet 3, and the screening 4, so the full run fits well within GitHub's
+6-hour limit. A call starts only if what is spent, plus the worst case of every call still in progress, plus its own
+worst case, fits both its step's cap and the $10 total. The results file is rewritten after every conversation, so a
+stopped run keeps its answers. A free `check` (models list only) confirms the key and both models first.
 
 ## In the cloud, with nothing run on your Mac (recommended)
 
