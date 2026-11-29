@@ -1,0 +1,33 @@
+{
+ "budgetUsd": 10,
+ "runs": [
+  {
+   "at": "2026-11-29T21:04:03.505Z",
+   "model": "claude-haiku-5-5",
+   "label": "full",
+   "questions": 359,
+   "usd": 0.8069
+  },
+  {
+   "at": "2026-11-29T21:26:50.620Z",
+   "model": "claude-sonnet-5-5",
+   "label": "full",
+   "questions": 142,
+   "usd": 6.4284
+  },
+  {
+   "at": "2026-11-29T21:50:23.077Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-29-claude-haiku-5-5-full.json",
+   "questions": 332,
+   "usd": 0.185
+  },
+  {
+   "at": "2026-11-29T21:54:32.726Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-29-claude-sonnet-5-5-full.json",
+   "questions": 123,
+   "usd": 0.0773
+  }
+ ]
+}
