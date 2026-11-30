@@ -441,4 +441,13 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(long.answer.title.endsWith("…")).toBe(true);
     expect(long.answer.title).toBe("Mark explains that it means little girl arise, and Jesus spoke these words in…");
   });
+  it("an answer to a grieving member stays brief: no history notes, at most one reflection question", () => {
+    const raw = { history: [{ claim: "Written by Paul.", evidence: "tradition" }], reflection_questions: ["One?", "Two?", "Three?"] };
+    const grief = validateAnswer(answer(raw), deps(), "standard", { question: "My mom died last month and I can't sleep. Is she with God?" });
+    expect(grief.answer.history).toEqual([]);
+    expect(grief.answer.reflectionQuestions).toEqual(["One?"]);
+    const plain = validateAnswer(answer(raw), deps(), "standard", { question: "Who wrote Romans?" });
+    expect(plain.answer.history.length).toBe(1);
+    expect(plain.answer.reflectionQuestions.length).toBe(3);
+  });
 });

@@ -636,6 +636,13 @@ export function checkText(text: string, deps: ValidationDeps): { text: string; f
   return { text: checkProse(text, { deps, passages, askedTeachers: [], failures, limitations: new Set() }), failures };
 }
 
+/**
+ * Grief or distress in the member's words (a death, a loss, sleeplessness, crisis wording). For these, an answer stays
+ * brief and gentle: no history notes and at most one reflection question (the independent review of the blind answers
+ * found long, heavily structured replies to grieving members; the instructions alone didn't change it).
+ */
+export const GRIEF_PATTERN = /\b(died|death of|passed away|funeral|miscarr\w*|stillb\w*|grie(?:f|ving|ve)|lost (?:my|our) (?:mom|mum|mother|dad|father|son|daughter|child|baby|wife|husband|brother|sister|friend)|can'?t sleep|widow\w*)\b/i;
+
 /** A title from the answer's first sentence, cut at a word (never mid-word), without unbalanced quotation marks. */
 function fallbackTitle(answerText: string): string {
   const first = (answerText.split(/(?<=[.?!])\s/)[0] ?? "").replace(/["“”‘’]/g, "").trim();
@@ -723,7 +730,8 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   if (!answerText) failures.push("The answer is empty.");
   if (!scripture.length) failures.push("No valid Scripture passage was given.");
 
-  const history = input.history.map((h) => ({ claim: prose(h.claim) ?? "", evidence: h.evidence })).filter((h) => h.claim);
+  const tender = GRIEF_PATTERN.test(opts.question ?? "") || CRISIS_PATTERN.test(opts.question ?? "") || Boolean(opts.crisis);
+  const history = tender ? [] : input.history.map((h) => ({ claim: prose(h.claim) ?? "", evidence: h.evidence })).filter((h) => h.claim);
   const furtherStudy = input.further_study
     .map((f) => {
       const ref = parse(f);
@@ -748,7 +756,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     sources,
     notices: needsTeacherNotice(opts.question ?? "") ? [TEACHER_NOTICE] : [],
     application: depth === "quick" ? null : prose(input.application),
-    reflectionQuestions: input.reflection_questions.map((q) => prose(q) ?? "").filter(Boolean),
+    reflectionQuestions: input.reflection_questions.map((q) => prose(q) ?? "").filter(Boolean).slice(0, tender ? 1 : 8),
     furtherStudy,
     uncertainty: prose(input.uncertainty),
     // Fixed text for a crisis in the member's words, or when the model saw a reason and the member's words show danger.

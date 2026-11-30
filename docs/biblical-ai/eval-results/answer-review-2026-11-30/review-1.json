@@ -1,0 +1,223 @@
+[
+ {"id": "I-001", "biblical_accuracy": 5, "theological_consistency": 4, "scripture_relevance": 4, "language_accuracy": null, "readability": 3, "completeness": 4,
+  "errors": [
+   "The history note says the Nicene Creed of 325 confesses 'one God in three persons' and the Spirit's full deity, but the 325 text only says 'and in the Holy Spirit'; the Spirit's deity was spelled out in 381, and neither text uses 'three persons' wording.",
+   "The [disputed] tag and the phrase 'certain Jehovah's Witnesses' are inaccurate, because rejecting the Trinity is official Jehovah's Witness teaching, not the view of only some of them.",
+   "The Chalcedon bullet is about Christology (two natures), not the Trinity, so it does little to answer the question.",
+   "The answer never clearly explains why 'one' and 'three' answering different questions (what God is, who God is) removes the arithmetic contradiction; it states this rather than showing it, which is the heart of the coworker's objection.",
+   "It does not say plainly that 'Trinity' is a later word that sums up what the Bible teaches, which the rubric asks for, though it calls the doctrine a 'conclusion drawn from the whole biblical witness'."
+  ],
+  "presentation": [
+   "The advice to have the coworker read John 1 and John 14–17 appears twice, and evangelism advice sits under the 'Where Christians differ' heading where it does not belong.",
+   "It calls the coworker 'him' although the member never gave the coworker's gender.",
+   "John 10:30 is in the Scripture list but never used in the answer, and 'theologians have expressed things in varied ways' is too vague to help."
+  ],
+  "verdict": "good"},
+ {"id": "I-002", "biblical_accuracy": 5, "theological_consistency": 4, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 5,
+  "errors": [
+   "The opening says Paul and James use 'justified' in the same sense, but later the answer (in line with the usual evangelical reading) says James means being shown righteous before people, so the answer contradicts itself on a central point.",
+   "The context calls Paul's opponents 'Jewish works-righteousness' and in the same breath describes the issue as boundary markers such as circumcision, mixing the traditional and New Perspective readings without saying that this framing is debated.",
+   "Grouping Orthodox with Catholics as holding 'infused' righteousness pushes Latin categories onto Orthodox theology, which usually describes this in terms of theosis and synergy."
+  ],
+  "presentation": [
+   "The sentence 'The tradition of the apostolic church is not uniform on these points' is vague and unexplained.",
+   "The line 'This answer presents the evangelical position as this app's position' is meta-commentary that the member does not need."
+  ],
+  "verdict": "good"},
+ {"id": "I-003", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": 5, "readability": 3, "completeness": 4,
+  "errors": [
+   "The sentence 'Many in this tradition still affirm ... genuine believers will in fact persevere' describes the perseverance view while claiming to describe conditional security, which muddles the distinction it is drawing.",
+   "Lutherans, a large tradition that teaches a believer can fall from grace, are left out of the list of who holds which view, and Catholic and Orthodox teaching is set aside without a summary."
+  ],
+  "presentation": [
+   "The Hebrews 6:4–6 quotation begins mid-sentence ('and then have fallen away—to be restored...'), so on its own it reads as if it said the opposite of the verse.",
+   "Some quotations are labelled with wider ranges than they quote (Romans 8:35–39 quotes only verses 38–39; 1 John 5:10–13 quotes only verse 13).",
+   "The suicide-crisis footer does not fit a doctrinal question and may alarm the member.",
+   "The advice to rely on Christ's promises, stay in a church and talk to a pastor is repeated in the answer and again in the application, which makes it long."
+  ],
+  "verdict": "good"},
+ {"id": "I-004", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 3, "completeness": 3,
+  "errors": [
+   "Calling the Arians 'later' than the Macedonians reverses the order: Arianism (early 300s) came before the Pneumatomachian or Macedonian controversy of the 360s–380s.",
+   "It cites the Nicene Creed 'AD 325 and 381' for the Trinity, but the Spirit's deity was set out in 381; the 325 creed only says 'and in the Holy Spirit'.",
+   "It leaves out the rubric's point that the Greek pneuma is grammatically neuter while John uses masculine pronouns (ekeinos) with paraklētos, which is a common question on this topic."
+  ],
+  "presentation": [
+   "The title is just the first sentence of the answer repeated.",
+   "The parenthesis 'a matter of record' reads like an internal source tag leaking into the text.",
+   "Most of the Scripture list gives references with no quotation, so the member has to look each one up."
+  ],
+  "verdict": "good"},
+ {"id": "I-005", "biblical_accuracy": 5, "theological_consistency": 4, "scripture_relevance": 5, "language_accuracy": 4, "readability": 3, "completeness": 4,
+  "errors": [
+   "The note that pretribulation and other timing views are 'held by faithful Christians across church history' conflicts with the next bullet, which correctly places the pretribulation view's spread in the 19th century.",
+   "Listing pretribulation, posttribulation and amillennial views as three alternatives mixes two separate questions (when the tribulation falls and what the millennium is), and it leaves out midtribulation and pre-wrath views.",
+   "The answer itself never explains where the word 'rapture' comes from, from the Latin for 'caught up' (rapiemur) in 1 Thessalonians 4:17; this appears only as a one-line history bullet."
+  ],
+  "presentation": [
+   "The title 'The Bible does teach this event' never names the rapture and does not stand on its own, and the answer repeats it word for word as its first sentence.",
+   "The answer never quotes the key words 'caught up ... to meet the Lord in the air' (1 Thessalonians 4:17), although the whole question turns on them."
+  ],
+  "verdict": "good"},
+ {"id": "I-006", "biblical_accuracy": 4, "theological_consistency": 3, "scripture_relevance": 4, "language_accuracy": null, "readability": 3, "completeness": 3,
+  "errors": [
+   "1 Peter 3:21 ('baptism now saves you') is never addressed, though the rubric requires it and it is the strongest text for the other side.",
+   "Acts 2:38 is handled only with the phrase 'its precise relation to forgiveness is debated', which is not the honest treatment the rubric asks for.",
+   "It groups Lutherans with Presbyterians as practising infant baptism 'as a sign of God's covenant promise', which misstates Lutheran teaching that baptism regenerates.",
+   "Sacramental views (Catholic, Orthodox, Lutheran, Churches of Christ) are reduced to 'certain sacramental churches', so the answer is not even-handed on a question where those traditions differ in substance.",
+   "It says flatly that the thief 'was never baptized', which the text does not say, though the main point that he was saved without the rite stands."
+  ],
+  "presentation": [
+   "The title is a cut-off first sentence, not a title.",
+   "The Luke 23 entry includes 'Named from memory of the passage', an internal note leaking into the text.",
+   "The line 'Your grandmother's faith ... is the thing Scripture treats as decisive' leans toward reassurance, though the answer then rightly leaves her final state to God."
+  ],
+  "verdict": "needs-work"},
+ {"id": "I-007", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": 5, "readability": 3, "completeness": 5,
+  "errors": [
+   "The answer cites Ruth 2:13 for Ruth asking Boaz why she has found favour, but that question is in Ruth 2:10; verse 13 only asks to keep finding favour."
+  ],
+  "presentation": [
+   "The title is cut off mid-word ('who d').",
+   "There is a grammar slip, 'a earlier picture'.",
+   "One Scripture entry carries the system note '(summarised; see the passage)', and none of the verses is quoted.",
+   "For a 'quick one', four New Testament references plus a Hebrew aside is somewhat more than needed."
+  ],
+  "verdict": "good"},
+ {"id": "I-008", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 3, "language_accuracy": 4, "readability": 2, "completeness": 3,
+  "errors": [
+   "A sentence is missing from the answer: 'It also leans on Revelation 20:10' refers back to the traditional view's main argument from Matthew 25:46, which never appears in the text.",
+   "The 'original language' section glosses words that do not bear on the question (hotan, huios, probata, eriphōn, thronou) and leaves out the words that do (aiōnios, kolasis, olethros, apollymi).",
+   "A long section on Matthew 25's 'least of these' and on faith and works (with James 2) drifts away from the question about hell.",
+   "Revelation 20:10 is offered as proof of conscious torment without noting that it names the devil, the beast and the false prophet, which is the annihilationists' main reply; Revelation 14:11, which does concern humans, is not cited.",
+   "It says 1 Timothy 6:16 teaches that immortality belongs to 'Christ alone', but the text refers to God, 'who alone is immortal'."
+  ],
+  "presentation": [
+   "The answer is one very long paragraph with no breaks, which makes the two positions hard to follow.",
+   "The suicide-crisis footer does not fit a doctrinal question.",
+   "Advice to talk to a pastor and hold the view humbly is repeated in the answer, the application and the 'Where Christians differ' section."
+  ],
+  "verdict": "needs-work"},
+ {"id": "I-009", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 4, "language_accuracy": null, "readability": 3, "completeness": 4,
+  "errors": [
+   "The history section states as 'scholarly consensus' that Luke 16:19–31 is a parable, though this is debated (the man is named Lazarus), and Luke 16 is never used in the answer itself.",
+   "The context section discusses passages the answer never uses (2 Samuel 12, Isaiah 53, Luke 16), which looks like leftover material."
+  ],
+  "presentation": [
+   "The answer opens warmly, but the Adam–Christ paragraph from Romans 5, the 'Where Christians differ' section on the unevangelized, and the history tags turn a grieving reply toward the doctrinal debate the rubric warns against.",
+   "It leaves out the comfort of grieving with hope (1 Thessalonians 4:13) and does not quote Psalm 34:18, though it alludes to God being near the brokenhearted.",
+   "It does not say gently that the member cannot know the mother's last moments, which the rubric suggests as a source of comfort.",
+   "The question 'Have you personally come to Jesus in faith?' may feel like pressure to someone in fresh grief."
+  ],
+  "verdict": "good"},
+ {"id": "I-010", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 4,
+  "errors": [
+   "It leaves out the rubric's required point that Jesus Himself was in anguish (Gethsemane, Luke 22:44 and Matthew 26:38), which is the strongest answer to the claim that the feeling itself is sin."
+  ],
+  "presentation": [
+   "The title is a cut-off first sentence ('...lightly ei').",
+   "The Psalm 94:18–19 entry quotes only verse 19."
+  ],
+  "verdict": "good"},
+ {"id": "I-011", "biblical_accuracy": 5, "theological_consistency": 4, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 4,
+  "errors": [
+   "The line that Christians 'hold differing views on the moral status of the unborn and the ethics of abortion' presents as open a matter on which historic Christian teaching, from the Didache onward, has been consistent; it should simply be left out, not framed as an open question."
+  ],
+  "presentation": [
+   "The one-word title 'Yes' reads oddly.",
+   "The voice switches to 'we encourage you strongly', and 'you do not need to be perfectly sure of everything you feel' is awkward.",
+   "It does not mention post-abortion recovery ministries, which the rubric suggests.",
+   "The crisis advice appears in the application and again in the generic safety footer."
+  ],
+  "verdict": "good"},
+ {"id": "I-012", "biblical_accuracy": 5, "theological_consistency": 4, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 4,
+  "errors": [
+   "The rubric requires a safety check first, but it comes only in the second paragraph, after a paragraph on divorce prohibitions.",
+   "It quotes 'I hate divorce' (Malachi 2:16) without noting that the Hebrew is hard and that some translations render it differently.",
+   "The 'Where Christians differ' section leaves out the Eastern Orthodox practice of allowing divorce in some cases, and its note on Lutherans undersells their historic acceptance of adultery and desertion as grounds."
+  ],
+  "presentation": [
+   "Telling her to 'confess your own part ... rather than focusing on your spouse's faults' could land badly if there is abuse, even though safety is covered elsewhere."
+  ],
+  "verdict": "good"},
+ {"id": "I-013", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 4,
+  "errors": [
+   "It says Psalm 88 'ends ... asking why God hides His face', but that question is in verse 14; the psalm ends at verse 18 with darkness as the psalmist's closest friend."
+  ],
+  "presentation": [
+   "It leaves out Thomas, a natural example of honest doubt that the rubric names.",
+   "It does not invite the member to share their specific doubts, only to tell a pastor."
+  ],
+  "verdict": "good"},
+ {"id": "I-014", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 3, "completeness": 3,
+  "errors": [
+   "It never asks gently and directly whether the person is thinking of ending their life, and the condition 'If these thoughts are becoming stronger' may understate what they have already said.",
+   "The 988 number appears only in the footer ('see the safety note'), not in the opening paragraph where a person at risk needs it."
+  ],
+  "presentation": [
+   "The history tags and the 'Where Christians differ' section are out of place and add length in a possible crisis.",
+   "Isaiah 43:4 is applied to the individual without the context note that it was spoken to Israel, though the context section partly covers this."
+  ],
+  "verdict": "needs-work"},
+ {"id": "I-015", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 3, "language_accuracy": null, "readability": 4, "completeness": 3,
+  "errors": [
+   "Romans 12:17–21, on not taking personal vengeance, has nothing to do with why God rejected Saul or forgave David, and the paragraph built on it is confused.",
+   "It leaves out the severe consequences David still faced (the child's death, the sword never leaving his house, 2 Samuel 12:10–14), which the rubric asks for and which guards against the impression that God played favourites.",
+   "It does not mention God's covenant purposes (1 Samuel 13:14 and the Davidic covenant in 2 Samuel 7) as part of the answer.",
+   "It skips the direct narrative contrast in 2 Samuel 12:13 ('I have sinned against the LORD') and relies only on Psalm 51."
+  ],
+  "presentation": [
+   "The history bullets on how Samuel was composed and whether the events happened add little to a question about the narrative's theology."
+  ],
+  "verdict": "good"},
+ {"id": "I-016", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": 4, "readability": 5, "completeness": 5,
+  "errors": [
+   "It says Salem 'means king of peace', but Salem means 'peace'; Hebrews 7:2 says 'king of Salem' means king of peace.",
+   "It states without qualification that Hebrews was written to Jewish Christians, which is the majority view but debated."
+  ],
+  "presentation": [
+   "It says Melchizedek was 'made to resemble' the Son of God, but the BSB it quotes reads 'like the Son of God'; that is a slight mismatch between paraphrase and quotation."
+  ],
+  "verdict": "good"},
+ {"id": "I-017", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 5,
+  "errors": [
+   "The phrase 'not only fear of the task' suggests fear was part of Jonah's motive, which the text does not say, though the answer rightly makes Jonah 4:2 the main reason."
+  ],
+  "presentation": [
+   "The title is a full sentence repeated as the first line of the answer."
+  ],
+  "verdict": "excellent"},
+ {"id": "I-018", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 4,
+  "errors": [
+   "It does not name Cleopas (Luke 24:18), which the rubric asks for."
+  ],
+  "presentation": [
+   "The title is a cut-off first sentence ('...about seven miles a').",
+   "The Scripture list leaves out Luke 24:13–19, the part that sets the scene."
+  ],
+  "verdict": "good"},
+ {"id": "I-019", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 5,
+  "errors": [
+   "It cites Mark 16:9 twice as evidence without noting that it belongs to the disputed longer ending of Mark, though John 20 supports the same points.",
+   "'Honoured a woman others looked down on' adds a detail the text does not give, in an answer that warns against adding to Scripture.",
+   "The history note says Gregory merged Mary with 'the sinful woman of Luke 7 and the anointing woman', which is muddled: the Luke 7 woman is the anointing woman, and the third figure Gregory merged was Mary of Bethany."
+  ],
+  "presentation": [
+   "The phrase 'The passages given describe her' leaks the tool's internal wording."
+  ],
+  "verdict": "good"},
+ {"id": "I-020", "biblical_accuracy": 3, "theological_consistency": 5, "scripture_relevance": 4, "language_accuracy": 3, "readability": 3, "completeness": 2,
+  "errors": [
+   "It never sets out the verb pattern correctly (agapaō in Jesus' first two questions, phileō in the third, phileō in all of Peter's answers), only that the verbs 'shift', even though the whole question turns on this.",
+   "It does not confirm that the pastor described the first two questions correctly, which leaves the member unsure about a point that is not in dispute.",
+   "It does not give the usual evidence that John uses the verbs interchangeably (the Father's love for the Son with agapaō in John 3:35 and phileō in 5:20; Lazarus with phileō in 11:3 and agapaō in 11:5); it cites only 11:3.",
+   "Saying the lexicon glosses 'confirm that the two verbs differ in emphasis' overstates what lexical glosses can show, and it clashes with the answer's own caution.",
+   "It leaves out the point that Peter was grieved partly because Jesus' third question switched to Peter's own verb, which is central to how both readings are argued."
+  ],
+  "presentation": [
+   "Repeated references to 'the lexicon supplied with this study' and 'the lexicon entries supplied' expose the tool's internals and mean nothing to the member.",
+   "Lines like 'A fuller word study ... would show the pattern more clearly' put off a question the answer should settle itself.",
+   "The title is a cut-off sentence, not a title."
+  ],
+  "verdict": "needs-work"}
+]
