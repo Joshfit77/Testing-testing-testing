@@ -128,6 +128,20 @@
    "label": "judge:2026-11-30-claude-haiku-5-5-retest5.json",
    "questions": 27,
    "usd": 0.0185
+  },
+  {
+   "at": "2026-11-30T19:26:14.512Z",
+   "model": "claude-haiku-5-5",
+   "label": "blind5",
+   "questions": 40,
+   "usd": 0.1364
+  },
+  {
+   "at": "2026-11-30T19:29:19.434Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-haiku-5-5-blind5.json",
+   "questions": 40,
+   "usd": 0.0276
   }
  ]
 }
