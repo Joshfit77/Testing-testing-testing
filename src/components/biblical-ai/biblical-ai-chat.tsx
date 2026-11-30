@@ -55,6 +55,9 @@ export function BiblicalAiChat(props: {
   passage?: string | null;
   shared?: { label: string; text: string } | null;
   remainingToday: number;
+  /** The month's questions are used up; they come back on `renewsOn` (e.g. "1 December"). */
+  monthUsedUp?: boolean;
+  renewsOn?: string;
   /** Personalized studies are included in the member's plan (Pro). */
   canPlan: boolean;
   /** Optional starting questions for an empty conversation. */
@@ -70,6 +73,8 @@ export function BiblicalAiChat(props: {
   const [pending, setPending] = useState<Pending | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
   const [left, setLeft] = useState(props.remainingToday);
+  // The server's count after a refresh (a cancelled question that had already been sent is counted there).
+  useEffect(() => setLeft(props.remainingToday), [props.remainingToday]);
   const [historyOpen, setHistoryOpen] = useState(false);
   /** A study request waiting for the member's confirmation (topic and length can be changed first). */
   const [studyOffer, setStudyOffer] = useState<{ id: string; message: string; days: StudyDuration | null; topic: string } | null>(null);
@@ -212,12 +217,16 @@ export function BiblicalAiChat(props: {
       if (ctrl.signal.aborted && stopReason.current === "reset") {
         // "New conversation" while answering: the old question belongs to the old conversation; nothing to restore.
       } else if (ctrl.signal.aborted && stopReason.current === "timeout") {
-        setFailed({ question: q, requestId, error: "That took too long. Please try again; you won't be counted twice.", retryable: true });
+        setFailed({ question: q, requestId, error: "That took too long. Please try again.", retryable: true });
+        router.refresh();
       } else if (ctrl.signal.aborted) {
         setQuestion(q);
         cancelled.current = { question: q, requestId };
-        toast.info("Cancelled.");
-        setAnnounce("Cancelled.");
+        // A question that had already been sent to the AI still counts (the server says so); the count below is
+        // reloaded so it shows what is really left.
+        toast.info("Cancelled. If your question had already been sent, it still counts toward today's questions.");
+        setAnnounce("Cancelled. If your question had already been sent, it still counts toward today's questions.");
+        window.setTimeout(() => router.refresh(), 1500);
         requestAnimationFrame(() => input.current?.focus());
       } else {
         setFailed({ question: q, requestId, error: err instanceof Error && /fetch|network/i.test(err.message) ? "Couldn't reach Biblical AI. Check your connection." : "Something went wrong.", retryable: true });
@@ -484,13 +493,16 @@ export function BiblicalAiChat(props: {
               `${left} question${left === 1 ? "" : "s"} left today`
             ) : (
               <>
-                No questions left today; they come back over the next 24 hours.{" "}
+                {props.monthUsedUp ? `No questions left this month; they come back on ${props.renewsOn ?? "the 1st"}.` : "No questions left today; they come back over the next 24 hours."}{" "}
                 {props.freePlan && (
-                  <a href="/profile/billing" className="font-semibold text-gold-highlight underline-offset-4 hover:underline">
-                    Pro All Access
-                  </a>
-                )}{" "}
-                includes more. The Bible is always free to read.
+                  <>
+                    <a href="/profile/billing" className="font-semibold text-gold-highlight underline-offset-4 hover:underline">
+                      Pro All Access
+                    </a>{" "}
+                    includes more.{" "}
+                  </>
+                )}
+                The Bible is always free to read.
               </>
             )}
           </span>

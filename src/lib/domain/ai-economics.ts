@@ -221,6 +221,9 @@ export const EXPECTED_COST_MICROS = {
   food_photo: 4_000,
   food_explain: 2_500,
   weekly_report: 1_500,
+  // Biblical AI, measured live (2026-11-30, passage planner and corrective requests included): $0.0038 an answer on
+  // the everyday model and $0.090 a deep study on the larger one (20 × this figure).
+  bible_study: 4_500,
 } as const;
 
 export type ExpectedCostKey = keyof typeof EXPECTED_COST_MICROS;

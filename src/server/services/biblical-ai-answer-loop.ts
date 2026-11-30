@@ -39,6 +39,8 @@ export interface AnswerLoopOptions {
    * function called afterwards with what the request cost (or 0 if it failed).
    */
   beforeCall?: (req: { model: string; maxTokens: number; inputChars: number }) => ((costMicros: number) => void) | void;
+  /** Called with each request's cost as soon as it is known, so a later failure doesn't lose what was already billed. */
+  onCost?: (costMicros: number) => void;
 }
 
 export interface AnswerLoopResult {
@@ -140,6 +142,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
     settle?.(cost);
     r.attempts++;
     r.costMicros += cost;
+    o.onCost?.(cost);
     r.inputTokens += msg.usage.input_tokens;
     r.outputTokens += msg.usage.output_tokens;
     r.stopReasons.push(msg.stop_reason ?? "none");

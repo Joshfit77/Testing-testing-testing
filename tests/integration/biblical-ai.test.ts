@@ -319,6 +319,47 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(usage!.status).toBe("failed");
   });
 
+  it("a question cancelled after it was sent is charged to the member's own AI allowance, not only the app's", async () => {
+    // Before, the reservation was deleted on a cancel: the spend reached the app's totals only, so a member who
+    // cancelled every request never reached their own monthly budget, AI message pool or larger-model share.
+    await setFlag(true);
+    const events = async () => (await svc.from("ai_usage_events").select("id, cost_micros, finalized_at").eq("user_id", pro.id).eq("kind", "bible_study")).data ?? [];
+    const before = (await events()).length;
+    const oneFailure = { ...GOOD, answer: 'God loved the world (John 3:16). "God helps those who help themselves always."' };
+    // The first answer comes back (and is billed); the member cancels while the corrective request is running.
+    queue = [oneFailure, { ...GOOD, __delay: 1500 }];
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), 500);
+    const r = await ask(pro, "pro", { signal: ctrl.signal });
+    expect(r).toMatchObject({ ok: false, code: "cancelled" });
+    const after = await events();
+    expect(after.length).toBe(before + 1);
+    const row = after.sort((a, b) => String(a.finalized_at).localeCompare(String(b.finalized_at))).at(-1)!;
+    expect(row.finalized_at).not.toBeNull();
+    expect(Number(row.cost_micros)).toBeGreaterThan(0);
+    // Running out of time is not the member's doing: their allowance is not charged (the app's totals are).
+    queue = [{ ...GOOD, __delay: 1500 }];
+    expect(await ask(pro, "pro", { signal: AbortSignal.timeout(300) })).toMatchObject({ ok: false, code: "timeout" });
+    expect((await events()).length).toBe(before + 1);
+  });
+
+  it("a study that runs out of time isn't counted, and says so; one the member cancels is counted, and says so", async () => {
+    await setFlag(true);
+    const last = async () => (await svc.from("bible_ai_usage").select("status, feature").eq("user_id", pro.id).order("created_at", { ascending: false }).limit(1).single()).data!;
+    queue = [{ title: "Grace", objective: "Understand grace.", days: [], __delay: 1500 }];
+    const timedOut = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Understanding grace", days: 7, requestId: crypto.randomUUID(), signal: AbortSignal.timeout(300) });
+    expect(timedOut).toMatchObject({ ok: false, code: "timeout" });
+    if (!timedOut.ok) expect(timedOut.error).toMatch(/wasn't counted/);
+    expect(await last()).toMatchObject({ status: "failed", feature: "study_plan" });
+    queue = [{ title: "Grace", objective: "Understand grace.", days: [], __delay: 1500 }];
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), 300);
+    const stopped = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Understanding grace", days: 7, requestId: crypto.randomUUID(), signal: ctrl.signal });
+    expect(stopped).toMatchObject({ ok: false, code: "cancelled" });
+    if (!stopped.ok) expect(stopped.error).toMatch(/still counts/);
+    expect(await last()).toMatchObject({ status: "cancelled", feature: "study_plan" });
+  });
+
   it("the same request id sent twice at once is answered (and paid for) once", async () => {
     await setFlag(true);
     queue = [{ ...GOOD, __delay: 600 }];

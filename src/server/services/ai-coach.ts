@@ -714,7 +714,22 @@ export async function coachTurn(params: {
  * is called (given back if the call fails), and token counts recorded afterwards. `run` makes the provider call.
  */
 export async function withAiRequest<T>(
-  params: { supabase: SupabaseClient; userId: string; plan: Plan; kind: Exclude<AiUsageKind, "chat" | "plan">; tier?: ModelTier; allowance?: AllowanceOverride },
+  params: {
+    supabase: SupabaseClient;
+    userId: string;
+    plan: Plan;
+    kind: Exclude<AiUsageKind, "chat" | "plan">;
+    tier?: ModelTier;
+    allowance?: AllowanceOverride;
+    /** What the provider has billed so far in this request (several calls), for a failure after the first call. */
+    billedSoFar?: () => number;
+    /**
+     * Whether a failed request's spend counts against the member's own allowance and budget instead of only the app's
+     * (Biblical AI: a question the member cancelled after it was sent, or one the model declined; otherwise cancelling
+     * every request would spend without ever reaching the member's limits).
+     */
+    chargeMember?: (err: unknown) => boolean;
+  },
   run: (ctx: { client: Anthropic; model: string; tier: ModelTier }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null }>,
 ): Promise<T> {
   // Consent first: a member who hasn't allowed AI use is told so, and their request doesn't count against the rate limit.
@@ -733,8 +748,12 @@ export async function withAiRequest<T>(
     // The member gets the request back either way. What the provider billed, or may have billed, still goes into the
     // app's spend figures (never the member's): a refusal or a cut-off answer reports its real cost
     // (AiError.billedMicros); a request cut off after it was sent, or an unreadable answer, counts at the expected cost.
-    const billed = err instanceof AiError && Number.isFinite(err.billedMicros) ? Math.max(0, err.billedMicros ?? 0) : 0;
-    await releaseUsage(reservation.usageId, billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0));
+    const reported = err instanceof AiError && Number.isFinite(err.billedMicros) ? Math.max(0, err.billedMicros ?? 0) : 0;
+    const soFar = Number(params.billedSoFar?.() ?? 0);
+    const billed = Math.max(reported, Number.isFinite(soFar) ? Math.max(0, soFar) : 0);
+    const charge = billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0);
+    if (charge > 0 && params.chargeMember?.(err)) await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge);
+    else await releaseUsage(reservation.usageId, charge);
     if (err instanceof AiError) throw err;
     if (unreadable) {
       logError("ai.unreadable_output", err, { kind: params.kind });

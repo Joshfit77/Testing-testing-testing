@@ -148,6 +148,8 @@ export default async function BiblicalAiPage({ searchParams }: { searchParams: P
           passage={passage}
           shared={shared}
           remainingToday={access.remainingToday}
+          monthUsedUp={access.monthUsedUp}
+          renewsOn={access.renewsOn}
           canPlan={access.limits.studyPlans}
           suggestions={SUGGESTED_QUESTIONS}
           freePlan={access.limits.tier === "free"}

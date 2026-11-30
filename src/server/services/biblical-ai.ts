@@ -51,7 +51,7 @@ import { planPassages, plannerEnabled } from "@/server/services/biblical-ai-pass
 export const MAX_ATTEMPTS = 2;
 // Measured in the live evaluation (2026-11-29): at 900/1800/3600, 37% of Haiku's standard answers and most of Sonnet's
 // were cut off at the limit (paid for, then asked again). These limits fit the full answer structure.
-const MAX_TOKENS: Record<Depth, number> = { quick: 1600, standard: 3400, deep: 6000 };
+export const MAX_TOKENS: Record<Depth, number> = { quick: 1600, standard: 3400, deep: 6000 };
 const HISTORY_TURNS = 4;
 /**
  * Time budgets, nested so each layer gives up after the one inside it: one provider attempt (90 s: a deep answer of
@@ -110,15 +110,15 @@ export async function biblicalAiFlagOn(): Promise<boolean> {
 }
 
 /** Questions left today (rolling 24 hours, like the counter). */
-export async function biblicalAiRemaining(userId: string, plan: Plan): Promise<{ today: number; month: number; limits: ReturnType<typeof biblicalAiLimits> }> {
+export async function biblicalAiRemaining(userId: string, plan: Plan): Promise<{ today: number; month: number; renewsOn: string; limits: ReturnType<typeof biblicalAiLimits> }> {
   const limits = biblicalAiLimits(plan);
   const admin = getServiceSupabase();
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
   const count = (from: string) => admin.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", userId).neq("status", "failed").gte("created_at", from);
   const [day, month] = await Promise.all([count(since), count(monthStart)]);
-  if (day.error || month.error) return { today: 0, month: 0, limits };
-  return { today: Math.max(0, limits.daily - (day.count ?? 0)), month: Math.max(0, limits.monthly - (month.count ?? 0)), limits };
+  if (day.error || month.error) return { today: 0, month: 0, renewsOn: nextMonthStarts(), limits };
+  return { today: Math.max(0, limits.daily - (day.count ?? 0)), month: Math.max(0, limits.monthly - (month.count ?? 0)), renewsOn: nextMonthStarts(), limits };
 }
 
 /** BSB text for display: whole passages up to 30 verses, then the first 30 with a note. */
@@ -177,18 +177,33 @@ function codeOf(err: AiError): BiblicalAiCode {
 
 const UNAVAILABLE = "Biblical AI is temporarily unavailable. The Bible is free to read and search.";
 
+/** Stopped by the member (not by running out of time), or declined by the model: both count toward the member's limits. */
+function stoppedByMember(signal: AbortSignal | undefined, err: unknown): boolean {
+  const timedOut = (signal?.reason as { name?: string } | undefined)?.name === "TimeoutError";
+  return Boolean(signal?.aborted && !timedOut) || (err instanceof AiError && err.message === "refused");
+}
+
+/** The first day of next month in UTC, as members read it ("1 December"). */
+function nextMonthStarts(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
 /** Stopped by the member, or out of time: neither is counted; running out of time can be retried. */
 export function abortedResult(signal: AbortSignal, counted = false): Failure {
   const reason = signal.reason as { name?: string } | undefined;
-  if (reason?.name === "TimeoutError") return { ok: false, code: "timeout", error: "That took too long, so nothing was counted. Please try again." };
-  return { ok: false, code: "cancelled", error: counted ? "Cancelled. A question already sent to the AI still counts toward your limit." : "Cancelled. Nothing was counted." };
+  if (reason?.name === "TimeoutError") return { ok: false, code: "timeout", error: "That took too long, so it wasn't counted toward your questions. Please try again." };
+  return { ok: false, code: "cancelled", error: counted ? "Cancelled. A question already sent to the AI still counts toward your limit." : "Cancelled. It wasn't counted toward your questions." };
 }
 
 /** Common checks before anything is retrieved, counted or sent. */
 async function preflight(userId: string, plan: Plan, depth: Depth): Promise<Failure | { limits: ReturnType<typeof biblicalAiLimits> }> {
   if (!(await biblicalAiEnabled())) return { ok: false, code: "unavailable", error: UNAVAILABLE };
   const blocked = await bibleAiBlocked(userId);
-  if (blocked) return { ok: false, code: blocked.code === "consent_required" ? "consent_required" : blocked.code === "unavailable" ? "unavailable" : "error", error: blocked.error };
+  // The shared check's messages name the older Bible helper's screen; these name this one.
+  if (blocked) {
+    if (blocked.code === "consent_required") return { ok: false, code: "consent_required", error: "Allow AI data sharing first: choose Allow on the Biblical AI screen. Reading and searching the Bible never need it." };
+    return { ok: false, code: blocked.code === "unavailable" ? "unavailable" : "error", error: blocked.code === "unavailable" ? UNAVAILABLE : blocked.error };
+  }
   const limits = biblicalAiLimits(plan);
   if (limits.daily <= 0 || limits.monthly <= 0) return { ok: false, code: "not_entitled", error: "Biblical AI is included with Pro All Access. The Bible is free to read and search." };
   if (!limits.depths.includes(depth)) return { ok: false, code: "not_entitled", error: "Deep studies are included with Pro All Access. Quick answers and standard studies are included in the Free plan." };
@@ -200,6 +215,21 @@ function allowanceFor(limits: ReturnType<typeof biblicalAiLimits>): AllowanceOve
   return limits.tier === "free" ? { chatLimit: limits.monthly, smartLimit: 0, memberBudgetMicros: FREE_MEMBER_BUDGET_MICROS } : undefined;
 }
 
+/**
+ * A limit shared with the rest of the app's AI (the monthly AI message pool) says when it comes back; the shared
+ * message alone doesn't.
+ */
+export function limitMessage(err: { code: string; message: string }, now = new Date()): string {
+  return err.code === "quota" && !/come back|renew|reset/i.test(err.message) ? `${err.message} They come back on ${nextMonthStarts(now)}. The Bible is always free to read and search.` : err.message;
+}
+
+/** What a member reads when their questions are used up: which limit it was and when questions come back. */
+export function quotaMessage(limits: { daily: number; monthly: number }, monthUsedUp: boolean, now = new Date()): string {
+  return monthUsedUp
+    ? `You've used this month's ${limits.monthly} Biblical AI questions. They come back on ${nextMonthStarts(now)}. The Bible is always free to read and search.`
+    : `You've used today's ${limits.daily} Biblical AI questions. They come back over the next 24 hours. The Bible is always free to read and search.`;
+}
+
 /** Reserve one Bible question on the shared counter (per minute, per day, per month). */
 async function reserveQuestion(userId: string, limits: Limits): Promise<number> {
   const service = getServiceSupabase();
@@ -209,7 +239,11 @@ async function reserveQuestion(userId: string, limits: Limits): Promise<number> 
   const { data, error } = await service.rpc("reserve_bible_ai_usage", { p_user_id: userId, p_per_minute: limits.perMinute, p_daily: limits.daily, p_monthly: limits.monthly });
   if (error) {
     if (error.message?.includes("bible_ai_rate_limited")) throw new AiError("rate_limited", "That's a lot of questions at once. Please wait a minute.", 60);
-    if (error.message?.includes("bible_ai_quota")) throw new AiError("quota", `You've reached your Biblical AI limit (${limits.daily} a day, ${limits.monthly} a month). The Bible is free to read and search.`);
+    if (error.message?.includes("bible_ai_quota")) {
+      // Which limit, and when questions come back (the counter alone can't say).
+      const { count } = await service.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", userId).neq("status", "failed").gte("created_at", new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString());
+      throw new AiError("quota", quotaMessage(limits, (count ?? 0) >= limits.monthly));
+    }
     logError("biblical_ai.reserve", error);
     throw new AiError("metering_unavailable", "Couldn't ask right now. Please try again.");
   }
@@ -354,11 +388,25 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
+  // What the provider has billed in this request so far (planner and every attempt), kept for a failure part-way.
+  let spent = 0;
+  // A deep study answered by the everyday model because this month's larger-model share is used: the member is told.
+  let everydayModelForDeep = false;
   try {
     const result = await withAiRequest(
-      { supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: input.depth === "deep" && limits.tier === "pro" ? "smart" : "fast", allowance: allowanceFor(limits) },
-      async ({ client, model }) => {
+      {
+        supabase: service,
+        userId: input.userId,
+        plan: input.plan,
+        kind: "bible_study",
+        tier: input.depth === "deep" && limits.tier === "pro" ? "smart" : "fast",
+        allowance: allowanceFor(limits),
+        billedSoFar: () => spent,
+        chargeMember: (err) => stoppedByMember(input.signal, err),
+      },
+      async ({ client, model, tier }) => {
         modelUsed = model;
+        everydayModelForDeep = input.depth === "deep" && limits.tier === "pro" && tier === "fast";
         usageId = await reserveQuestion(input.userId, limits);
         // Passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): the everyday model suggests passages, checked
         // against the BSB, and retrieval runs again with them. Its cost counts in this request's budget.
@@ -367,6 +415,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
           try {
             const p = await planPassages({ client, model: coachModelIds(process.env).fast, question, previous, signal: input.signal, timeoutMs: PLANNER_TIMEOUT_MS });
             planned = p;
+            spent += p.costMicros;
             if (p.references.length) {
               scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, suggested: p.references });
               userMessage = messageFor(scripture);
@@ -396,16 +445,19 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
             signal: input.signal,
             timeoutMs: PROVIDER_ATTEMPT_TIMEOUT_MS,
             onStatus: (st) => input.onStatus?.(st),
+            onCost: (c) => {
+              spent += c;
+            },
           });
         } catch (err) {
-          if (err instanceof RefusedError) throw new AiError("provider", "refused", undefined, err.costMicros);
+          if (err instanceof RefusedError) throw new AiError("provider", "refused", undefined, spent);
           throw err;
         }
         validationFailures += loop.validationFailures;
         if (loop.answeredBy) modelUsed = loop.answeredBy;
         // Cancelled (or out of time) while the answer was being checked: nothing is saved or counted for the member;
         // what the provider billed still goes into the app's spend figures.
-        if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, loop.costMicros);
+        if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, spent);
         return { value: loop.validated?.answer ?? null, inputTokens: loop.inputTokens + planned.inputTokens, outputTokens: loop.outputTokens + planned.outputTokens, costMicros: loop.costMicros + planned.costMicros };
       },
     );
@@ -431,6 +483,9 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
             safety: result?.safety ?? (crisis ? SAFETY_TEXT : null),
             limitations: ["The answer didn't pass the accuracy checks, so only the passages are shown."],
           };
+
+    // Told plainly, not silently: this month's larger-model studies are used, so this one came from the everyday model.
+    if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, `This month's most detailed deep studies are used up, so this study was prepared in the standard way. They come back on ${nextMonthStarts()}.`];
 
     input.onStatus?.("saving");
     const conversationId = claim.conversationId;
@@ -469,13 +524,12 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
     await releaseClaim(input.userId, claim);
     // A question already sent to the AI and then cancelled or declined still counts toward the member's limits
     // ('cancelled'), so neither can be used to spend the app's AI budget freely. Provider failures and time-outs don't.
-    const timedOut = (input.signal?.reason as { name?: string } | undefined)?.name === "TimeoutError";
-    const memberStopped = (input.signal?.aborted && !timedOut) || (err instanceof AiError && err.message === "refused");
+    const memberStopped = stoppedByMember(input.signal, err);
     if (usageId !== null) await service.from("bible_ai_usage").update({ status: memberStopped ? "cancelled" : "failed", model: modelUsed, feature: "biblical_ai", depth: input.depth, latency_ms: Date.now() - started, validation_failures: validationFailures }).eq("id", usageId);
     if (input.signal?.aborted) return abortedResult(input.signal, memberStopped && usageId !== null);
     if (err instanceof AiError) {
       if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't answer that one. Try asking about a passage, a person, a doctrine or a theme in the Bible." };
-      return { ok: false, code: codeOf(err), error: err.message, retryAfter: err.retryAfterSeconds };
+      return { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
     }
     logError("biblical_ai.ask", err);
     return { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
@@ -536,7 +590,8 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   let usageId: number | null = null;
   let modelUsed = "";
   try {
-    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits) }, async ({ client, model }) => {
+    let spent = 0;
+    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err) }, async ({ client, model }) => {
       modelUsed = model;
       usageId = await reserveQuestion(input.userId, pre.limits);
       const messages: Anthropic.MessageParam[] = [{ role: "user", content: userMessage }];
@@ -553,6 +608,7 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
         inputTokens += msg.usage.input_tokens;
         outputTokens += msg.usage.output_tokens;
         cost += costMicros(model, tokenUsage(msg.usage));
+        spent = cost;
         if (msg.stop_reason === "refusal") throw new AiError("provider", "refused", undefined, cost);
         const raw = rawPlanSchema.safeParse(toolInput(msg, PLAN_TOOL.name));
         const toolUse = msg.content.find((b) => b.type === "tool_use");
@@ -575,7 +631,7 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     });
     if (!study) {
       if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
-      return { ok: false, code: "error", error: "A study that passed every check couldn't be prepared. Nothing was counted; please try again." };
+      return { ok: false, code: "error", error: "A study that passed every check couldn't be prepared. It wasn't counted toward your questions; please try again." };
     }
     // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
     if (CRISIS_PATTERN.test(topic)) study.safety = SAFETY_TEXT;
@@ -598,12 +654,14 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   } catch (err) {
     // As for questions: a refusal or a stop after the provider was called counts as "cancelled" (it counts towards
     // the daily and monthly limits), so repeated refusals or abandoned requests can't spend without limit.
-    const counted = (err instanceof AiError && err.message === "refused") || Boolean(input.signal?.aborted);
+    // Running out of time is not the member's doing: it isn't counted, and the message says so (it used to be counted
+    // while the message said it wasn't).
+    const counted = stoppedByMember(input.signal, err);
     if (usageId !== null) await service.from("bible_ai_usage").update({ status: counted ? "cancelled" : "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
-    if (input.signal?.aborted) return abortedResult(input.signal);
+    if (input.signal?.aborted) return abortedResult(input.signal, counted && usageId !== null);
     if (err instanceof AiError) {
       if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't create a study on that topic. Try another topic." };
-      return { ok: false, code: codeOf(err), error: err.message, retryAfter: err.retryAfterSeconds };
+      return { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
     }
     logError("biblical_ai.plan", err);
     return { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };

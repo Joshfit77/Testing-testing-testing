@@ -21,6 +21,9 @@ export async function loadBiblicalAiAccess() {
     plan,
     limits: remaining.limits,
     remainingToday: Math.min(remaining.today, remaining.month),
+    /** The month's questions are used (the footer then says when they come back, not "the next 24 hours"). */
+    monthUsedUp: remaining.month <= 0,
+    renewsOn: remaining.renewsOn,
     /** The AI kill switch is on and the server can call the provider (reading and word studies work regardless). */
     canAsk: aiOn && isAiConfigured() && !isDemoMode(),
     consented: Boolean(profile.ai_data_consent_at),
