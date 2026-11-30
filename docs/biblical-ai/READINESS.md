@@ -144,18 +144,22 @@ regression test or is listed as accepted.
 - UX and accessibility: 44 px targets, per-word `lang`, labels, live region and focus; zod kept out of the browser;
   caches for original-language books.
 
-## Test results (local, this commit)
+## Test results (local, final code of 2026-11-30)
 
 | Suite | Result |
 |---|---|
 | Typecheck (`tsc --noEmit`) | Passed |
 | Lint (`eslint .`) | Passed |
-| Unit (all) | 310 files: 5,082 passed, 1 skipped (pre-existing) |
-| Integration (all, local Supabase) | 105 files: 710 passed, 1 skipped (pre-existing) |
-| Production build | Passed. The browser bundle (`.next/static`) contains no teacher name, no routing model and no prompt text |
-| Browser, mocked AI (all, in parallel) | 171 passed, 101 skipped (the same skips as the baseline), none failed |
+| Unit (all) | 314 files: 5,123 passed, 0 failed, 1 skipped (pre-existing) |
+| Integration (all, local Supabase: entitlements, Free and Pro limits, AI spending caps, data isolation, RLS, deletion) | 104 files: 711 passed, 0 failed, 1 skipped (pre-existing) |
+| Production build | Passed |
+| Browser, mocked AI (whole suite: Biblical AI chat, accessibility (axe WCAG A/AA), devices, Bible reader, fitness and faith) | 171 passed, 0 failed, 101 skipped (the same opt-in suites as the baseline) |
+| Retrieval evaluation (no model): development, held-out, independent, blind | RETRIEVAL.md |
 
-Found and fixed while running them: the new devices test and the AI Coach test bound the same stand-in AI port when run
+Found and fixed this round: the environment-variable test caught tuning settings left in the retrieval code and the
+new planner setting missing from `.env.example`; both fixed (the test was not changed).
+
+Earlier rounds: Found and fixed while running them: the new devices test and the AI Coach test bound the same stand-in AI port when run
 in parallel, so the coach test failed and the main Biblical AI test skipped itself. Those files now wait for the port
 (`e2e/ai-mock-port.ts`) instead of failing or skipping; in the run above all of them ran and passed. The legal-version
 test also caught that the first draft of the Biblical AI privacy and Terms text had been put on the live, versioned
