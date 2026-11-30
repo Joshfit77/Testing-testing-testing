@@ -412,4 +412,15 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     const bad = validateAnswer(answer({ answer: "See Hezekiah 3:5 for this." }), deps(), "standard");
     expect(bad.answer.answer).toContain("Hezekiah 3:5 [reference not found in the BSB]");
   });
+  it("answer-structure fragments at a field's end or inside it are stripped (blind evaluation): closing tags and JSON closers", async () => {
+    const { normalizeRawAnswer, stripStructure } = await import("@/lib/biblical-ai/answer");
+    expect(stripStructure("See a doctor if the sorrow persists. }]")).toBe("See a doctor if the sorrow persists.");
+    expect(stripStructure("Talk with your church leaders.</application>")).toBe("Talk with your church leaders.");
+    expect(stripStructure('He said "Come."')).toBe('He said "Come."');
+    expect(stripStructure("Read Romans 8 [and 9].")).toBe("Read Romans 8 [and 9].");
+    const raw = normalizeRawAnswer({ answer: "God loved the world (John 3:16).</uncertainty>", scripture: [{ reference: "John 3:16", note: "The heart of the gospel. }]" }], history: [{ claim: "Written by John.</claim>", evidence: "tradition" }] }) as { answer: string; scripture: { note: string }[]; history: { claim: string }[] };
+    expect(raw.answer).toBe("God loved the world (John 3:16).");
+    expect(raw.scripture[0]!.note).toBe("The heart of the gospel.");
+    expect(raw.history[0]!.claim).toBe("Written by John.");
+  });
 });

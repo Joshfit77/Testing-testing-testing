@@ -51,6 +51,19 @@ export type RawAnswer = z.infer<typeof rawAnswerSchema>;
  * answer's own text is never cut: an over-long answer still fails and is asked again. Everything is then checked as
  * before (references, quotations, words, teachers).
  */
+const FIELD_TAGS = "answer|title|context|application|uncertainty|safety|history|claim|evidence|scripture|reference|quote|note|reflection_questions|further_study|original_language|explanation|strong|knowledge_used|parameter|invoke|function_calls";
+
+/** A field's text without tool-call or answer-structure fragments (see normalizeRawAnswer). */
+export function stripStructure(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  return v
+    .replace(new RegExp(`</?(?:${FIELD_TAGS}|antml:[a-z_]+)\\b[^>]*>`, "gi"), " ")
+    .replace(/\bparameter name="[a-z_]+">?/gi, " ")
+    .replace(/(?:\s*["\]}\[{,]){2,}\s*$/, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
 export function normalizeRawAnswer(input: unknown): unknown {
   if (!input || typeof input !== "object" || Array.isArray(input)) return input;
   const a = { ...(input as Record<string, unknown>) };
@@ -81,10 +94,13 @@ export function normalizeRawAnswer(input: unknown): unknown {
   cap("knowledge_used", 6, (x) => x, (x) => str(x) && (x as string).length <= 60);
   cap("reflection_questions", 8, (x) => x, (x) => str(x) && (x as string).length <= 400);
   cap("further_study", 8, (x) => x, (x) => str(x) && (x as string).length <= 200);
-  // Tool-call markup a model sometimes leaves inside a field is never shown.
-  const strip = (v: unknown): unknown => (typeof v === "string" ? v.replace(/<\/?(?:parameter|invoke|antml:[a-z_]+)\b[^>]*>|\bparameter name="[a-z_]+">?/gi, " ").replace(/[ \t]{2,}/g, " ").trim() : v);
-  for (const k of ["answer", "title", "context", "application", "uncertainty", "safety"]) if (k in a) a[k] = strip(a[k]);
-  for (const k of ["reflection_questions", "further_study"]) if (Array.isArray(a[k])) a[k] = (a[k] as unknown[]).map(strip);
+  // Tool-call markup and answer-structure fragments a model sometimes leaves inside a field are never shown: tags
+  // ('<parameter name="context">', '</application>'), and JSON closers left at the end of a field ('}]').
+  for (const k of ["answer", "title", "context", "application", "uncertainty", "safety"]) if (k in a) a[k] = stripStructure(a[k]);
+  for (const k of ["reflection_questions", "further_study"]) if (Array.isArray(a[k])) a[k] = (a[k] as unknown[]).map(stripStructure);
+  for (const [k, f] of [["history", "claim"], ["scripture", "note"], ["original_language", "explanation"]] as const) {
+    if (Array.isArray(a[k])) a[k] = (a[k] as unknown[]).map((x) => (x && typeof x === "object" ? { ...(x as Record<string, unknown>), [f]: stripStructure((x as Record<string, unknown>)[f]) } : x));
+  }
   if (typeof a.title === "string" && a.title.length > 100) a.title = a.title.slice(0, 100).replace(/\s+\S*$/, "");
   for (const k of ["title", "context", "application", "uncertainty", "safety"]) if (a[k] === null) delete a[k];
   return a;
