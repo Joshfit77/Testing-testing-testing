@@ -16,6 +16,55 @@ D-17). Nothing here is human approval of any kind. Spent on Biblical AI evaluati
 | Without the planner | 52–63% on independent questions; more passages can't fix it (a budget 2.5 times larger reaches only 67.9%). The limit is knowledge of which passages answer which questions, which the planner supplies |
 | Is 100% possible? | Not against one answer key: two careful annotators agree on only part of each other's lists |
 
+## Fourth round (2026-11-30): embeddings, relevance, original languages
+
+**Embedding search: benchmarked, not adopted** (EMBEDDINGS.md). The verified BAAI bge-small-en-v1.5 model, run
+locally, changed planner-enabled recall by at most 0.3 points (development 85.9% → 86.2%, independent 86.5% →
+86.7%, blind E 84.2% → 84.2%) and would add a 300 MB native runtime, a 133 MB model and 48 MB of vectors. No embedding
+code remains in the app.
+
+**Independent relevance assessment** (`eval-results/relevance-2026-11-30/`). Four separate judges, who never saw the
+systems, the answer key or the code, rated every passage the two systems gave for 80 questions of blind set E (876 of
+887 pooled, shuffled passages rated: 2 directly relevant, 1 related, 0 unrelated). This counts passages that answer a
+question legitimately though they are not in the key:
+
+| System | Directly relevant | Related | Unrelated | Mean (of 2) | Judges' precision@5 | Questions with a directly relevant passage |
+|---|---|---|---|---|---|---|
+| Retrieval without the planner | 25.0% | 23.6% | 51.5% | 0.73 | 29.5% | 75.0% |
+| **With the planner** | **45.2%** | 31.2% | **23.6%** | **1.22** | **59.3%** | **98.8%** |
+
+The planner roughly doubles the share of passages a careful teacher would open and halves the unrelated ones. Still,
+about a quarter of the passages sent are unrelated: these come from the other sources filling the budget; trimming them
+is the next precision step (it needs care, since recall against the key would drop).
+
+**Fresh sets, frozen before this round** (`9d03783c`): independent set F (300 questions, two separate agents) and blind
+set G (160, a third agent, unread until measured once at `27f70304`). Neither has planner suggestions (that would be a
+paid run of about $0.06), so both are measured without the planner:
+
+| | Recall | Every / at least one | MRR | Precision@5 | Without the index | Entries | Language questions given words | Routing |
+|---|---|---|---|---|---|---|---|---|
+| Set F (development for this round) | 42.4% | 31.0% / 66.7% | 0.519 | 20.6% | 24.1% | 76.5% → 79.0% | 96.0% → 100% | 89.3% → 90.0% |
+| **Blind G (one run)** | **48.6%** | 33.8% / 73.8% | 0.520 | 21.1% | 30.7% | **64.1%** (25/39) | 92.6% | 88.1% |
+
+These newer sets were written to be harder (indirect wording), so recall without the planner is lower than on the
+earlier sets; the planner gained 32–33 points on every set where it was tested live.
+
+**Original languages this round**: cross-language equivalents from shared BSB renderings (nephesh ↔ psychē,
+ruach ↔ pneuma), required both ways and used only when a question links the languages; a meaning filter that drops
+same-consonant Hebrew words with unrelated meanings (racham "womb" keeps "compassion", drops "carrion"); "in the
+original", the Septuagint and a choice between two renderings as language cues; quoted phrases up to 60 characters;
+quoted words found in the passages retrieved. Blind G's 64.1% shows the limit plainly: of its 14 missed entries, most
+are words the question doesn't name or other-language equivalents without a shared rendering.
+
+**Licensed sources for the missing knowledge**: no openly licensed Septuagint–Hebrew alignment was found. CATSS (the
+standard alignment) is CC BY-NC-SA, not usable in a paid app; STEPBible (CC BY 4.0, the app's current source) lists a
+tagged Septuagint (TAGOT) as forthcoming. When it is released it would give verified equivalents.
+
+**Routing**: 88–90% on the new sets, with no area added to raise the score. The router already chooses about 3.2 of 6
+areas a question; the remaining misses are mostly judgement differences (a miscarriage question that one annotator
+says needs doctrine), plus a few real gaps (textual variants such as 1 John 5:7 not routed to history). Closing them
+properly needs more independently labelled training questions, not tuning to the test sets.
+
 ## Live planner test (run 46428447942)
 
 | Set | Questions | Recall without → with | Every key passage | At least one | MRR | Precision@5 | Verses sent |
@@ -226,9 +275,7 @@ case. Haiku stays the everyday model and Sonnet the deep-study model.
   example Haiku 60 questions and Sonnet 10, about $0.75 including the planner) is the next paid step, and would need
   a new approval: $0.7093 of the $10 remains, so it fits only at a slightly smaller size (for example Haiku 60 and
   Sonnet 8).
-- **Needs the owner's permission: a neural embedding search** (EMBEDDINGS.md). With the planner at 84–87%, its
-  expected gain is smaller than before; it would mainly help if the planner were unavailable, and it keeps questions
-  on the app's own servers.
+- **Embedding search**: benchmarked and not adopted (EMBEDDINGS.md).
 - **Human approval.** The curated index (TOPIC_INDEX_REVIEW.md) and FRAMEWORK.md by a qualified theologian (G-13;
   the condition on D-17). The planner's system instructions (`biblical-ai-passage-planner.ts`) should be part of that
   review: they ask for the passages "a careful, conservative evangelical pastor or Bible teacher would open first".
