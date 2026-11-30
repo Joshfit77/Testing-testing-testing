@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
+import { entriesForGlossName, lexiconEntry } from "./original-languages";
 
 /**
  * Original-language words named in a question, resolved to verified lexical entries (data/original-languages/
@@ -55,7 +56,19 @@ function editDistance(a: string, b: string, max: number): number {
  * English loanwords from the original languages that are spelled closer to another word's forms than to their own
  * headword ("paraclete" is the noun paraklētos, not the verb parakaleō). Lexical, not theological.
  */
-const LOANWORDS: Record<string, string> = { paraclete: "G3875", paraklete: "G3875", kenosis: "G2758", koinonia: "G2842", hallelujah: "G0239", alleluia: "G0239" };
+const LOANWORDS: Record<string, string> = {
+  paraclete: "G3875",
+  paraklete: "G3875",
+  kenosis: "G2758",
+  koinonia: "G2842",
+  hallelujah: "G0239",
+  alleluia: "G0239",
+  // The divine name, in the spellings members use for it (the lexicon's own is "ye.ho.vah").
+  yhwh: "H3068",
+  yahweh: "H3068",
+  jehovah: "H3068",
+  tetragrammaton: "H3068",
+};
 
 /** Whether a word is one of the known loanwords (looked up whatever its frequency in the BSB's English). */
 export function isLoanword(word: string): boolean {
@@ -73,7 +86,9 @@ export function entriesForWord(word: string): { strong: string; count: number }[
   const f = foldTransliteration(word);
   if (f.length < 3) return [];
   const exact = t.forms[f];
-  if (exact) return exact.map(([strong, count]) => ({ strong, count }));
+  if (exact) return byOwnSpelling(word, exact.map(([strong, count]) => ({ strong, count })));
+  const named = entriesForGlossName(word);
+  if (named.length) return named.map((strong) => ({ strong, count: 0 }));
   if (f.length < 6) return [];
   sortedForms ??= Object.keys(t.forms).sort();
   const prefix = f.slice(0, 4);
@@ -97,7 +112,24 @@ export function exactEntriesForWord(word: string): { strong: string; count: numb
   const loan = LOANWORDS[word.toLowerCase()];
   if (loan) return [{ strong: loan, count: 0 }];
   const e = load().forms[foldTransliteration(word)];
-  return e ? e.map(([strong, count]) => ({ strong, count })) : [];
+  if (e) return byOwnSpelling(word, e.map(([strong, count]) => ({ strong, count })));
+  return entriesForGlossName(word).map((strong) => ({ strong, count: 0 }));
+}
+
+/**
+ * Entries whose own transliteration is the typed word come first ("selah" is se.lah, H5542, before an inflected form of
+ * sa.lach, to forgive); otherwise the order is kept (most frequent first).
+ */
+function byOwnSpelling(word: string, list: { strong: string; count: number }[]): { strong: string; count: number }[] {
+  const f = foldTransliteration(word);
+  const own = (s: string) => foldTransliteration(lexiconEntry(s)?.transliteration ?? "") === f;
+  return [...list.filter((e) => own(e.strong)), ...list.filter((e) => !own(e.strong))];
+}
+
+/** Whether the BSB keeps this original word in its English ("Sheol", "Selah", "Hades"): an entry is spelled so. */
+export function keptInEnglish(word: string): boolean {
+  const f = foldTransliteration(word);
+  return exactEntriesForWord(word).some((e) => foldTransliteration(lexiconEntry(e.strong)?.transliteration ?? "") === f);
 }
 
 /** Lexical entries whose short English gloss contains the word ("repentance" → G3341), most frequent first. */

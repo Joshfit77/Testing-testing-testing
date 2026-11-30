@@ -136,6 +136,37 @@ export function aramaicEntries(): { strong: string; definition: string }[] {
   return aramaic;
 }
 
+let glossNames: Map<string, string[]> | null = null;
+/**
+ * English names the lexicon gives as a word's sense ("hell: Gehenna", "hell: Tartarus", "hell: Sheol"): the name,
+ * lowercased, to its entries. These words are often typed in their English spelling, which no transliteration matches.
+ */
+export function entriesForGlossName(name: string): string[] {
+  if (!glossNames) {
+    glossNames = new Map();
+    for (const lang of ["greek", "hebrew"] as const) {
+      for (const [strong, e] of Object.entries(lexicon(lang))) {
+        const m = /^[a-z][a-z ]*: ([A-Z][a-z]+)$/.exec(e[2]);
+        if (!m || /[A-Za-z]$/.test(strong.slice(5))) continue;
+        const k = m[1]!.toLowerCase();
+        glossNames.set(k, [...(glossNames.get(k) ?? []), strong]);
+      }
+    }
+  }
+  return glossNames.get(name.toLowerCase()) ?? [];
+}
+
+/**
+ * Whether an entry is the name of a person or place (Antipas, Siloam), as opposed to a word with a meaning. Titles
+ * and terms the lexicon tags as names (LORD, Messiah, Gehenna) and names given as a common word's sense ("hell: Sheol")
+ * are words.
+ */
+export function isPersonOrPlaceName(strong: string): boolean {
+  const e = lexiconEntry(strong);
+  if (!e || !e.partOfSpeech.startsWith("N:")) return false;
+  return !e.partOfSpeech.startsWith("N:N--T") && !/^[a-z][a-z ]*: /.test(e.gloss);
+}
+
 let xrefs: Record<string, string[]> | null = null;
 /** OpenBible.info cross references for one verse (most relevant first), each already checked against the BSB. */
 export function crossReferences(bookId: string, chapter: number, verse: number): string[] {

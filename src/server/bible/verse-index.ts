@@ -259,33 +259,3 @@ export function chapterLength(bookId: string, chapter: number): number {
   const bi = BIBLE_BOOKS.findIndex((b) => b.id === bookId);
   return verseIndex().chapterStart.get(key(bi, chapter))?.count ?? 0;
 }
-
-/**
- * Pseudo-relevance feedback: the most distinctive words of the best-matching verses, as extra query terms (each at a
- * fraction of the original weight). Bridges some of the gap between members' wording and the BSB's ("good person" →
- * "righteous", "works") without any curated list. Words already in the query are left as they are.
- */
-export function feedbackTerms(sv: ScoredVerses, query: Map<string, number>, opts: { docs: number; terms: number; weight: number }): Map<string, number> {
-  const ix = verseIndex();
-  const top = sv.touched
-    .slice()
-    .sort((a, b) => sv.scores[b]! - sv.scores[a]!)
-    .slice(0, opts.docs);
-  const gain = new Map<string, number>();
-  for (const n of top) {
-    const seen = new Set<string>();
-    for (const w of ix.norm[n]!.trim().split(" ")) {
-      if (!w || STOP_WORDS.has(w)) continue;
-      const st = stem(w);
-      if (st.length < 3 || seen.has(st) || query.has(st)) continue;
-      seen.add(st);
-      const df = ix.postings.get(st)?.ids.length ?? 0;
-      if (df < 3 || df > ix.size * 0.02) continue;
-      gain.set(st, (gain.get(st) ?? 0) + Math.log(ix.size / df));
-    }
-  }
-  const best = [...gain.entries()].filter(([, g]) => g > 0).sort((a, b) => b[1] - a[1]).slice(0, opts.terms);
-  const max = best[0]?.[1] ?? 1;
-  return new Map(best.map(([st, g]) => [st, (opts.weight * g) / max]));
-}
-

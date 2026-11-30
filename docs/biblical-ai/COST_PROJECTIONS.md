@@ -1,5 +1,9 @@
 # Biblical AI: cost projections
 
+**Superseded in part (2026-11-30):** the live evaluation measured real costs (EVAL_FINDINGS.md), and the current
+projection, including the larger retrieval and the optional passage planner, is in RETRIEVAL.md ("Projected operating
+cost"). This file is kept for its method.
+
 Estimates, not measurements of a live service: no AI request was made (no API key is configured here). They combine:
 
 - **Prices:** Anthropic's published first-party prices as recorded in the app's own table,

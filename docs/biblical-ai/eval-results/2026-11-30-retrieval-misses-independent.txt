@@ -1,0 +1,1253 @@
+# Retrieval misses on the frozen independent set, final code (2026-11-30)
+# No model, no cost. Produced by: npx tsx --conditions=react-server scripts/eval/retrieval-eval.ts --set independent --final
+# and scripts/eval/diagnose-misses.ts --set independent --cases (cause of each missed passage). See RETRIEVAL.md.
+
+Set: independent (390 questions, 983 expected passages)
+Passage recall: 609/983 (62.0%)
+Questions with every expected passage: 49.7%; with at least one: 80.5%
+Mean reciprocal rank of the first expected passage: 0.682
+Precision@5 (key passages only, a lower bound): 27.8%
+Expected original-language entries given: 89/106 (84.0%)
+Language questions given verified words: 83/94 (88.3%)
+Routing (all must-areas chosen): 328/390 (84.1%)
+Verses sent per question: 59.3; time per question p50 19.8 ms, p95 206.8 ms (first question includes loading)
+By kind:
+  doctrine: 64.0% (114/178)
+  personal: 36.4% (52/143)
+  apologetics: 46.9% (38/81)
+  ethics: 52.3% (34/65)
+  narrative: 93.5% (29/31)
+  difficult: 84.7% (50/59)
+  people: 53.4% (31/58)
+  history: 61.5% (24/39)
+  prophecy: 88.9% (24/27)
+  book: 83.3% (25/30)
+  wisdom: 76.9% (10/13)
+  language: 68.1% (109/160)
+  follow-up: 50.9% (27/53)
+  reference: 91.3% (42/46)
+
+Misses (200):
+A-002 [doctrine, standard] If Jesus is God, then who was he praying to in the garden? Was he talking to himself?
+   missing John 17:1–5, Philippians 2:5–11 | got Matthew 26:36–46, John 1:1–3, Hebrews 5:7–9, Mark 14:32–42, John 20:26–29, Luke 22:39–46, Colossians 2:8–10, Titus 2:11–14
+A-003 [personal, standard] How can God accept someone like me after everything I've done? I mean really bad stuff. I don't think church people would even sit next to me if they knew.
+   missing Romans 5:6–8, Luke 15:11–24, 1 Timothy 1:15–16, Isaiah 1:18 | got Psalm 139:1–6, John 15:12–15, Psalm 147:4–5, Hebrews 4:13, 1 Corinthians 15:33, Isaiah 46:9–10, Romans 8:19–34, 1 John 3:20
+A-005 [personal, standard] my dad died last month and i cant stop crying. does God even see this or care
+   missing Psalm 34:18, John 11:32–36, 1 Thessalonians 4:13–18, Revelation 21:4 | got 1 Peter 5:6–7, John 14:27, Psalm 55:22, Isaiah 26:3–4, Philippians 4:4–9, Ezekiel 18:15–26, 1 Samuel 7:7–9, Genesis 31:22–32
+A-006 [apologetics, deep] Why should I believe Jesus actually rose from the dead? Couldn't the disciples have just had grief hallucinations or something?
+   missing Luke 24:36–43 | got 1 Corinthians 15:1–20, 1 Thessalonians 4:13–18, Matthew 28:1–10, John 11:21–44, Luke 24:1–12, John 20:24–31, John 20:1–18, Matthew 5:4
+A-007 [ethics, quick] is it a sin to get a tattoo
+   missing Leviticus 19:28, 1 Corinthians 6:19–20 | got Romans 14:8–23, 1 Corinthians 8:1–13
+A-009 [personal, standard] i get so much anxeity at night that i cant sleep. what does the bible say to do
+   missing Psalm 4:8 | got Philippians 4:4–9, Psalm 55:22, Matthew 6:25–34, 1 Peter 5:6–7, John 14:27, Isaiah 26:3–4, Job 33:12–18, Job 4:12–14
+A-010 [doctrine, deep] What happens the moment we die? Do we go straight to be with the Lord or do we sleep until the resurrection? I've heard both at funerals.
+   missing 2 Corinthians 5:6–8, Philippians 1:21–23, Luke 23:43 | got 1 Thessalonians 4:13–18, 1 Corinthians 15:35–58, 1 Corinthians 15:12–34, Psalm 34:17–18, Philippians 3:20–21, John 11:19–42, Matthew 5:4, Revelation 21:3–4
+A-011 [apologetics, standard] if God is good and all powerful why did my friend's baby die. I genuinely want to know. she prayed every day.
+   missing Job 1:20–22, Revelation 21:4 | got 2 Samuel 12:21–23, Jeremiah 32:17, Romans 8:18–28, Romans 1:18–20, Luke 1:37, Genesis 50:15–21, Romans 2:12–16, Genesis 18:14
+A-012 [doctrine, standard] Did God really create everything in six 24-hour days or are the days meant to be read some other way?
+   missing Exodus 20:11 | got Psalm 90:1–2, Genesis 1:19–2:3, Revelation 4:11, Isaiah 40:28, Hebrews 11:3, Revelation 1:8, John 1:1–3, Colossians 1:16–17
+A-013 [personal, standard] how am I supposed to forgive my ex-husband who cheated on me for years? I honestly don't want to. Does God really expect that?
+   missing Romans 12:17–21 | got Matthew 18:21–35, 1 John 1:5–10, Exodus 20:16, Colossians 3:12–14, Psalm 103:8–13, Proverbs 12:22, Ephesians 4:31–32, Psalm 32:1–5
+A-017 [personal, standard] I keep going back to porn and then I feel disgusting. I've asked God to take the desire away like a hundred times and nothing changes. Is something wrong with my faith?
+   missing 1 John 1:9, Romans 7:15–25, Matthew 5:27–30 | got Malachi 3:6, Lamentations 3:21–26, Numbers 23:19, Deuteronomy 7:9, Hebrews 13:5–6, James 1:17, 2 Timothy 2:13, 2 Corinthians 4:7–18
+A-018 [apologetics, standard] How do we know the gospels weren't changed over the centuries, like a giant game of telephone?
+   missing Luke 1:1–4, 2 Peter 1:16–21, John 21:24 | got Genesis 6:1–4, 1 Samuel 17:1–16, Numbers 13:32–33, 2 Peter 2:4–5, Jude 6–7, Malachi 3:6, Genesis 27:1–11, James 1:16–18
+A-022 [personal, standard] My 17 year old son says he doesn't believe any of it anymore and refuses to come to church. I'm heartbroken and feel like I failed. What do I do now?
+   missing Luke 15:11–32, Proverbs 22:6, Deuteronomy 6:4–9 | got John 17:6–21, Lamentations 3:19–26, Numbers 14:23–38, Galatians 3:15–25, Isaiah 65:17–25
+A-023 [ethics, standard] Is it wrong to be wealthy? Jesus said it's easier for a camel to go through a needle than a rich man to get to heaven, and I make good money.
+   missing Mark 10:17–27 | got 1 Timothy 6:6–19, Luke 18:18–30, Matthew 6:19–24, Matthew 19:16–30, Luke 12:13–21, Proverbs 22:7, Hebrews 13:5, Proverbs 16:8
+A-024 [doctrine, standard] is satan a real being or just a way of talking about evil in the world
+   missing Genesis 3:1–15, Matthew 4:1–11 | got Job 1:5–10, Zechariah 3:1–2, Isaiah 35:7–9, 1 Peter 5:8–9, Ephesians 6:10–13, Job 1:11–12, James 4:7, John 8:44
+A-025 [apologetics, deep] Why did God command Israel to wipe out the Canaanites, including women and kids? That sounds like genocide and honestly it makes me not want to read the Old Testament.
+   missing Joshua 6:21 | got Psalm 137:1–9, Deuteronomy 20:16–18, Romans 12:17–21, Ezekiel 18:23, Exodus 34:6–7, Genesis 15:12–16, Ezekiel 33:11, Deuteronomy 9:4–6
+A-026 [personal, standard] God feels a million miles away. my prayers just bounce off the ceiling. has anyone in the bible felt like this
+   missing Psalm 13:1–6, Psalm 42:1–11, Isaiah 40:27–31, Hebrews 13:5 | got Matthew 5:40–42, 1 Corinthians 9:8–10, Exodus 15:14–16, Matthew 6:5–15, Matthew 5:43–48, Luke 11:1–13, Luke 6:27–36, Philippians 4:6–7
+A-029 [ethics, standard] How much am I actually supposed to give? Is the 10% tithe still a rule for Christians or was that just an Old Testament thing? Before or after taxes lol
+   missing 1 Corinthians 16:1–2, Matthew 23:23 | got 2 Corinthians 9:6–15, Romans 13:1–7, Romans 10:4, 2 Corinthians 8:1–9, 1 Peter 2:13–17, Genesis 18:20–33, Malachi 3:8–12, Acts 5:27–29
+A-030 [personal, standard] Is it ok to be angry at God? Because I am. Really angry.
+   missing Psalm 22:1–2, Habakkuk 1:2–4, Jonah 4:1–11 | got Romans 1:18–20, Ephesians 4:25–32, Lamentations 3:22–23, Romans 2:5–11, James 1:19–21, Deuteronomy 32:4, Nahum 1:2–3, Proverbs 15:1–4
+A-033 [personal, standard] Got laid off on Friday. Two kids, rent due in 10 days. I'm trying to trust God but I'm panicking. What do I hold onto?
+   missing Matthew 6:25–34, Philippians 4:11–13, Philippians 4:19, Psalm 37:25 | got Proverbs 3:5–6, Matthew 19:16–19, Jeremiah 29:10–14, Matthew 27:36–51, Psalm 37:3–7, Deuteronomy 5:6–21, Isaiah 26:3–4, Romans 8:28
+A-036 [personal, standard] how do i know what God wants me to do? i have two job offers and i keep praying but i dont hear anything. do i just pick one?
+   missing Proverbs 16:9 | got Proverbs 3:5–6, Colossians 3:22–24, 2 Thessalonians 3:6–13, Romans 12:1–2, Genesis 2:15, Job 42:1–16, James 1:5–8, 1 Corinthians 10:31
+A-037 [apologetics, standard] Isn't it kind of arrogant to say Jesus is the only way? My Hindu neighbor is one of the kindest, most sincere people I know.
+   missing Acts 17:22–31, Romans 2:14–16 | got John 14:6, 1 John 4:7–21, Acts 4:12, John 13:34–35, 1 Timothy 2:5–6, Leviticus 19:18, John 3:36, Matthew 22:34–40
+A-038 [doctrine, standard] Is Jesus really coming back? People have been predicting it forever. Can we know when?
+   missing 2 Peter 3:8–10 | got 1 Thessalonians 4:13–18, Romans 10:13–17, Acts 1:9–11, Matthew 24:29–44, 1 Thessalonians 5:1–11, Titus 2:11–14, Hebrews 13:6–17, Romans 11:35–36
+A-039 [doctrine, standard] whats the rapture and is it actually in the bible or did it come from those left behind movies
+   missing 1 Corinthians 15:51–52 | got 1 Thessalonians 4:13–18, Matthew 24:29–44, Acts 1:9–11, Revelation 19:11–16, 1 Thessalonians 5:1–11, 2 Peter 3:8–13, Titus 2:11–14, 2 Kings 25:10–14
+A-040 [personal, standard] I moved to a new city 8 months ago for work. I have zero friends. I go to church and nobody really talks to me after. I eat dinner alone every night. Does God care about loneliness?
+   missing Ecclesiastes 4:9–12 | got Luke 10:33–35, Psalm 71:17–19, Matthew 16:13–19, Genesis 16:13, Ephesians 4:11–16, Matthew 28:20, Acts 2:42–47, Psalm 25:16–18
+A-041 [ethics, standard] Is it a sin for a christian to drink alcohol? my parents say yes but jesus made wine
+   missing John 2:1–11, Romans 14:21 | got Hebrews 4:15, Deuteronomy 6:4–9, Proverbs 20:1, 2 Corinthians 5:21, Ephesians 6:1–4, 1 Timothy 5:23, 1 Peter 2:21–24, Proverbs 22:6
+A-042 [doctrine, standard] How can I know for sure I'm actually saved? Some days I feel it and some days I really don't, and it scares me.
+   missing Romans 8:1 | got 1 John 5:10–13, Psalm 22:1–11, John 10:27–30, Matthew 11:28–30, Romans 8:31–39, Genesis 16:13, Philippians 1:6, Matthew 28:20
+A-043 [apologetics, standard] Doesn't evolution basically disprove Genesis? If there was no literal Adam does the rest of the Bible fall apart?
+   missing Genesis 2:7, Romans 5:12–19, 1 Corinthians 15:21–22 | got Genesis 1:12–27, Genesis 1:28–2:3, Genesis 3:6–21, Psalm 19:1–6, Hebrews 11:3, Romans 1:20, Genesis 12:1–3, Colossians 1:16–17
+A-044 [personal, standard] My wife and I fight constantly. What does the Bible actually say about how a marriage is supposed to work? And please not just the 'wives submit' part.
+   missing 1 Peter 3:1–7, Colossians 3:18–19, 1 Corinthians 13:4–7 | got Genesis 2:18–25, Genesis 18:17–32, Ephesians 5:21–33, Matthew 19:3–9, Genesis 19:11–26
+A-045 [doctrine, standard] Do we each have a guardian angel? What are angels actually for?
+   missing Acts 12:7–15 | got Hebrews 1:13–14, Matthew 18:10, Psalm 91:9–13, Psalm 103:20–21, Luke 1:26–38, Revelation 5:11–12, Zechariah 1:6–16, Zechariah 1:18–20
+A-047 [apologetics, standard] Do miracles actually happen or were the people back then just superstitious and didnt understand science?
+   missing Mark 2:1–12, 1 Corinthians 15:12–19 | got John 20:30–31, Genesis 1:1–16, John 10:37–38, Acts 2:22, Psalm 19:1–6, Romans 1:20, Hebrews 11:3, Hebrews 2:3–4
+A-049 [doctrine, standard] What is 'the church' exactly? The building? Our denomination? All Christians everywhere?
+   missing Matthew 16:18, 1 Corinthians 12:12–27, Ephesians 2:19–22, Acts 2:42–47 | got Psalm 139:7–12, John 17:20–23, Psalm 133:1, Jeremiah 23:23–24, Ephesians 4:1–6, 1 Kings 8:27, 1 Corinthians 1:10–13, Acts 17:24–28
+A-050 [personal, standard] I was diagnosed with stage 3 cancer. Should I be praying for God to heal me or should I be accepting this as his will? I don't know how to feel.
+   missing 2 Corinthians 12:7–10, Philippians 1:21–24, 2 Corinthians 4:16–18 | got Matthew 6:5–15, Psalm 32:1–7, Luke 11:1–13, James 5:13–18, Philippians 4:6–7, Luke 4:27, Romans 8:26–27, Genesis 16:13
+A-052 [doctrine, deep] Why did Jesus have to die at all? If God wanted to forgive us couldn't he just... forgive us? Why the blood?
+   missing Hebrews 9:22 | got 1 John 1:5–10, Isaiah 53:4–12, Matthew 18:21–35, Psalm 103:8–13, Romans 3:21–26, Colossians 3:12–14, Psalm 32:1–5, 2 Corinthians 5:18–21
+A-054 [apologetics, standard] Who actually decided which books got into the Bible? Wasn't it just some council voting centuries later?
+   missing Luke 24:44, 2 Timothy 3:16 | got Galatians 2:1–10, Romans 3:1–2, Jude 3, Revelation 22:18–19, 2 Peter 3:15–16, Acts 25:9–14, Acts 4:27–29, John 13:5–14
+A-057 [doctrine, deep] Do Christians still have to keep the Old Testament law? Why do we keep some commands like don't murder but ignore others like not eating shellfish?
+   missing Acts 15:6–11 | got Galatians 3:19–25, Romans 13:8–10, Romans 3:19–22, Romans 10:4, Romans 7:7–13, Matthew 5:17–20, Hebrews 10:1–10, Romans 12:17–21
+A-059 [apologetics, quick] if God made everything then who made God
+   missing Psalm 90:2, Exodus 3:14, John 1:1–3 | got Ecclesiastes 3:9–14, Genesis 1:26–31, Genesis 9:6, 1 John 3:20, Ephesians 1:16–23
+A-060 [personal, standard] lately i have serious doubts about whether God is even real. does that mean im not really a christian? im scared to tell anyone at church
+   missing Matthew 11:2–6 | got Isaiah 41:10–13, Mark 9:20–27, Psalm 56:3–4, Joshua 1:6–9, Jude 20–23, 2 Timothy 1:7, John 20:24–31, 1 John 4:18
+A-061 [doctrine, quick] What does 'born again' mean?
+   missing 1 Peter 1:3, Titus 3:5 | got John 3:1–8, Matthew 1:18–25, 2 Corinthians 5:17, Luke 1:26–38
+A-062 [ethics, standard] What does the Bible really say about homosexuality? And separately, my coworker is gay and we're friends, how am I supposed to treat him as a Christian?
+   missing Matthew 19:4–6 | got Matthew 7:12, 1 Corinthians 6:9–20, Genesis 2:24, Luke 6:31, 1 Thessalonians 4:3–8, Hebrews 13:4, Matthew 5:27–30, Romans 1:24–27
+A-063 [personal, standard] Is depression a sin? I'm a believer and I take medication, and a lady in my Bible study told me I just need more faith. That really hurt.
+   missing 2 Corinthians 1:8–10 | got Psalm 42:1–11, Matthew 18:21–35, 2 Corinthians 4:7–18, 1 Kings 19:1–16, Colossians 3:12–14, Ephesians 4:31–32, 2 Timothy 2:15
+A-065 [doctrine, standard] Does the Holy Spirit still give gifts like speaking in tongues and prophecy today, or did that stop with the apostles?
+   missing 1 Corinthians 13:8–12, 1 Corinthians 14:1–5 | got 1 Corinthians 12:1–16, Acts 2:3–18, Ephesians 4:7–13, Romans 12:3–8, Joel 2:28–32, 1 Peter 4:10–11, Leviticus 23:15–21, 1 Corinthians 14:37
+A-066 [apologetics, standard] Didn't the early Christians just borrow the dying-and-rising god idea from pagan myths like Osiris and Mithras?
+   missing 2 Peter 1:16, Luke 1:1–4 | got 2 Corinthians 5:1–8, 1 Corinthians 15:3–8, Philippians 1:21–24, John 21:24–25, Luke 23:39–43, John 19:35, 1 Thessalonians 4:13–18, 1 John 1:1–4
+A-068 [apologetics, standard] The God of the Old Testament seems so angry and violent compared to Jesus. Are they even the same God?
+   missing John 14:9, Hebrews 1:1–3 | got Psalm 137:1–9, Exodus 34:6–7, Romans 12:17–21, Ezekiel 33:11, Genesis 18:20–33, Luke 13:15–25, Proverbs 15:1–2, Nahum 1:1–8
+A-069 [personal, standard] We've been trying to have a baby for four years. Every month it's another negative. Everyone at church has babies. Why won't God answer this prayer?
+   missing 1 Samuel 1:9–20, Psalm 113:9, Habakkuk 3:17–18 | got 2 Corinthians 12:7–10, Hebrews 11:23–29, James 4:2–3, Matthew 28:18–20, Luke 18:1–8, Leviticus 18:24–30, Matthew 26:36–46, Acts 16:30–34
+A-070 [ethics, standard] Should Christians get involved in politics? And what do we owe a government we think is corrupt?
+   missing Jeremiah 29:7 | got Romans 13:1–7, 1 Peter 2:13–17, 1 Timothy 2:1–2, Acts 5:27–29, Matthew 22:15–22, Daniel 3:16–18, Romans 13:8–9, Colossians 1:15–17
+A-071 [doctrine, quick] simple question, what is grace
+   missing Romans 3:23–24 | got Ephesians 2:4–10, Mark 9:20–27, Jude 20–23, Titus 2:11–14, Matthew 14:28–33
+A-074 [doctrine, standard] What does repent actually mean? Is it just feeling sorry and saying sorry?
+   missing Matthew 3:8 | got 2 Corinthians 7:8–11, Matthew 3:1–2, Acts 3:19–20, Malachi 3:6, Luke 15:11–24, Hebrews 13:8, Psalm 51:1–16, 1 Samuel 15:29
+A-075 [personal, standard] My mom has dementia and doesn't recognize me anymore. I'm her main caregiver and it's crushing me. I feel guilty for even wishing it was over.
+   missing Exodus 20:12, Galatians 6:2, Isaiah 46:4, 2 Corinthians 4:16–18 | got Romans 8:1–4, Isaiah 43:25, 1 John 1:8–2:2, Psalm 32:1–7, Micah 7:18–19, Psalm 103:8–14, Hebrews 10:19–23, Isaiah 53:1–12
+A-076 [ethics, standard] is it ok for married christians to use birth control or are we supposed to have as many kids as God gives
+   missing Genesis 1:28, Psalm 127:3–5 | got Isaiah 46:9–11, Genesis 2:18–25, 1 Corinthians 7:1–16, Daniel 4:34–35, Matthew 19:3–9, Hosea 1:1–11, Ephesians 1:11, Proverbs 16:9
+A-077 [apologetics, standard] Two Jehovah's Witnesses came to my door and said Jesus is actually Michael the archangel. I didn't know what to say. Is there anything in the Bible about that?
+   missing John 1:1–3, Colossians 1:15–17 | got Exodus 3:14–19, Jude 8–10, Hebrews 1:13–14, Matthew 18:10, Psalm 91:9–13, Exodus 6:2–3, Psalm 103:20–21, Exodus 34:5–7
+A-078 [personal, standard] whats the point of going to church honestly. i can worship God at home with a podcast and not deal with the drama
+   missing Hebrews 10:24–25, Acts 2:42–47, 1 Corinthians 12:12–27, Ephesians 4:11–16 | got John 4:21–24, Romans 12:1–2, Hebrews 12:28–29, Psalm 95:1–7, Colossians 3:16–17, Psalm 100:1–5, Romans 1:16–27, Matthew 22:15–17
+A-079 [apologetics, standard] I'm a biology major and I feel torn between my classes and my faith. Do science and Christianity really conflict?
+   missing Proverbs 25:2 | got Genesis 1:1–16, Romans 1:20, Psalm 19:1–6, Hebrews 11:3, Colossians 1:16–17, Job 38:1–16, James 4:1–7, Proverbs 22:9–11
+A-080 [doctrine, standard] Will we recognize our loved ones in heaven? I need to know I'll see my husband again.
+   missing 1 Thessalonians 4:13–18, 2 Samuel 12:23, Matthew 17:1–3, 1 Corinthians 13:12 | got Ephesians 5:21–33, Hebrews 13:4, Matthew 19:3–9, Genesis 2:18–25, 1 Corinthians 7:1–16, Psalm 36:3–12, Psalm 108:3–5, Philippians 2:3
+A-081 [personal, standard] My husband isn't a believer. Should I keep pushing him to come to church with me or back off? I'm worried about him.
+   missing 1 Peter 3:1–2, 1 Corinthians 7:12–16 | got Philippians 4:4–9, Isaiah 26:3–4, Matthew 6:25–34, Psalm 55:22, 1 Peter 5:6–7, John 14:27, John 16:13–14, Matthew 6:23–24
+A-082 [doctrine, quick] what is the gospel in like one sentence
+   missing 1 Corinthians 15:1–4, Romans 1:16–17, John 3:16 | got 1 John 3:8, Romans 13:8–10, Galatians 1:5–12, Ezekiel 16:37–39, Acts 13:26–33
+A-083 [ethics, standard] Is it ever ok to lie? Like if someone was hiding Jews from the Nazis. Didn't Rahab lie and get praised for it?
+   missing Exodus 1:15–21 | got Joshua 6:10–25, Ephesians 4:25, Hebrews 11:30–31, Joshua 2:1–16, Proverbs 12:22, Psalm 22:1–11, Exodus 20:16, Colossians 3:9–10
+A-084 [doctrine, standard] If God already knows everything that's going to happen, why bother praying? Does it actually change anything?
+   missing James 4:2, James 5:16–18, Luke 18:1–8 | got Malachi 3:6, Matthew 6:5–15, Luke 11:1–13, Numbers 23:19, James 1:17, Philippians 4:6–7, Hebrews 13:8, Romans 8:26–27
+A-085 [apologetics, deep] Can the Old Testament be trusted as history? My brother says archaeologists have proven the Exodus never happened.
+   missing 1 Kings 6:1, 1 Corinthians 10:1–11 | got Exodus 12:31–42, Exodus 3:1–15, Psalm 22:1–18, Exodus 13:17–22, Exodus 12:1–24, Matthew 5:17–20, Job 33:4, Exodus 1:8–14
+A-086 [personal, standard] I feel completely worthless. Sometimes I think no one would even notice if I was gone.
+   missing Psalm 139:13–18, 1 Kings 19:4–8, Luke 12:6–7, Romans 8:38–39 | got Deuteronomy 31:6–8, Genesis 16:13, Psalm 34:17–18, 1 John 1:8–2:2, Matthew 28:20, Acts 21:17–28, Job 33:13–15, Jeremiah 10:6–17
+A-087 [doctrine, standard] What does it mean to be 'filled with the Spirit'? Is it a one time thing or something that keeps happening?
+   missing Acts 4:31 | got Galatians 5:16–25, John 16:13–14, Romans 8:1–16, 2 Corinthians 3:17–18, 1 Corinthians 6:19–20, Ephesians 5:18–21, 1 Peter 4:12–19, Acts 2:1–8
+A-088 [personal, standard] My father abused me growing up. He's old now and wants a relationship. I'm so bitter it eats me alive. Do I have to forgive him? Do I have to let him back in?
+   missing Genesis 50:15–21, Hebrews 12:15 | got Matthew 18:21–35, Romans 12:17–21, Colossians 3:12–14, Matthew 6:12–15, Ephesians 4:31–32, Luke 6:27–37, Matthew 6:6–11, Mark 11:24–26
+A-089 [ethics, standard] A guy from my church owes me $8,000 and won't pay. Can I take him to court or is that unbiblical?
+   missing 1 Corinthians 6:1–8, Matthew 18:15–17 | got 1 Peter 2:24, Galatians 3:13, 1 Peter 3:18, 2 Corinthians 5:18–21, Mark 10:45, Romans 13:4–9, Matthew 18:22–32, Matthew 20:1–10
+A-091 [apologetics, deep] Jesus never actually claimed to be God, Paul and the church invented that later. True or not? My atheist friend keeps saying it.
+   missing John 10:30–33, Mark 2:5–12, Mark 14:61–64 | got John 1:1–3, John 20:26–29, Romans 1:18–23, Colossians 2:8–10, James 2:14–26, Titus 2:11–14, Galatians 1:11–17, Hebrews 1:1–8
+A-092 [personal, standard] I'm 34, single, and really want to be married. Everyone keeps saying 'God has someone for you' but what if he doesn't? Is something wrong with me?
+   missing Psalm 37:4, Philippians 4:11–13 | got 1 Corinthians 7:7–9, Genesis 2:18–25, 1 Corinthians 7:32–35, Matthew 19:3–9, 2 Corinthians 6:14, Ephesians 5:21–33, 1 Thessalonians 4:3–5, Song of Solomon 2:7
+A-093 [doctrine, standard] Was the Holy Spirit around in the Old Testament or did he only show up at Pentecost?
+   missing Psalm 139:7, Acts 2:16–18 | got Genesis 1:1–3, John 14:15–17, Leviticus 23:15–21, Psalm 104:30, John 14:25–26, Joel 2:28–32, Psalm 33:6, John 16:7–15
+A-094 [ethics, standard] I found out a coworker is stealing from the company. If I say something he'll get fired and he has a family. Is it wrong to keep quiet?
+   missing Leviticus 5:1, Proverbs 29:24, Ephesians 4:25, Ephesians 5:11 | got Matthew 25:41–46, Ecclesiastes 4:9–12, Revelation 20:11–15, 1 Corinthians 15:33, 2 Thessalonians 1:5–10, Proverbs 13:20, Mark 9:42–48, Romans 13:8–10
+A-096 [doctrine, standard] I'm reading through the Bible and just hit Leviticus. What was the point of killing all those animals? It's kind of gross.
+   missing Hebrews 10:1–14, John 1:29 | got Leviticus 11:44–45, Leviticus 17:11, Leviticus 16:1–16, Leviticus 19:1–16, Acts 11:1–16, Leviticus 20:10–18
+A-098 [personal, standard] honestly im terrified of dying. i know im supposed to have peace about it as a christian but i dont
+   missing Hebrews 2:14–15, John 11:25–26, 1 Corinthians 15:54–57, Psalm 23:4 | got 2 Corinthians 5:1–8, John 14:27, Matthew 14:22–33, Philippians 1:21–24, Philippians 4:6–9, John 6:16–21, Luke 23:39–43, Isaiah 26:3–4
+A-099 [doctrine, quick] Why do Christians go to church on Sunday instead of Saturday?
+   missing Acts 20:7, 1 Corinthians 16:2, Revelation 1:10, John 20:19 | got Matthew 16:13–19, Romans 14:5–6, Ephesians 4:11–16, Zechariah 9:9, Acts 11:21–27
+A-100 [ethics, standard] What does the Bible say about how we should treat immigrants and the poor? People at my church have really strong opinions both ways.
+   missing Leviticus 19:33–34, Deuteronomy 10:18–19, Matthew 25:31–46, James 2:14–17 | got Matthew 7:12, Micah 6:8, Luke 6:20–26, Luke 6:31, Isaiah 1:16–17, James 1:27, James 2:1–9, Matthew 5:1–12
+A-101 [doctrine, standard] Where was Jesus between Good Friday and Easter morning? The creed says he 'descended into hell' and that always confused me.
+   missing Acts 2:27–31 | got 1 Peter 3:18–22, Mark 15:25–41, 1 Peter 4:6, John 19:18–33, Ephesians 4:8–10, Luke 23:28–43, Jeremiah 32:38–40
+A-102 [personal, standard] I get so jealous scrolling instagram. my friends all have nice houses and vacations and perfect kids and I'm struggling. how do I stop comparing
+   missing Psalm 73:1–17, Philippians 4:11–13, James 3:14–16, Galatians 5:26 | got Colossians 3:22–24, Deuteronomy 6:4–9, John 14:27, Genesis 2:15, Ephesians 6:1–4, Isaiah 26:3–4, 1 Corinthians 10:31, Proverbs 22:6
+A-104 [apologetics, standard] Could the apostles have just made the whole thing up? Why would they all be willing to die for it if it was a lie?
+   missing Acts 4:18–20, Acts 12:1–2, 1 Corinthians 15:14–19, 2 Peter 1:16 | got Ephesians 4:25, Colossians 3:9–10, Proverbs 12:22, Exodus 20:16, Proverbs 11:1–3, Acts 17:26–31, Matthew 24:2–13, Matthew 24:23–25
+A-105 [ethics, quick] is buying lottery tickets a sin
+   missing 1 Timothy 6:9–10, Proverbs 13:11, Hebrews 13:5 | got Mark 10:45, Ephesians 1:7, Jeremiah 32:6–10, Isaiah 43:23–25, Genesis 42:1–8
+A-106 [personal, standard] Our senior pastor just admitted to an affair and the church is splitting over how to handle it. I feel betrayed and I don't know if I can trust any church leader again.
+   missing 1 Timothy 5:19–20, Galatians 6:1–2, Psalm 55:12–14 | got 1 Timothy 3:1–13, Ephesians 4:11–12, Titus 1:5–9, 1 Peter 5:1–4, Acts 20:28–31, John 13:19–30, John 13:1–3, Deuteronomy 3:6–11
+A-107 [doctrine, standard] Does God change his mind? In Exodus Moses talks him out of destroying Israel, but other places say he never changes.
+   missing Exodus 32:9–14 | got Malachi 3:6, Exodus 13:17–22, Numbers 23:19, Exodus 14:5–20, James 1:17, Hebrews 13:8, Jeremiah 18:7–10, Jonah 3:10
+A-108 [personal, standard] How do I talk about my faith with friends without being preachy or weird? I don't want to be that guy.
+   missing 1 Peter 3:15–16, Colossians 4:5–6, Matthew 28:18–20 | got Hebrews 13:5–6, Proverbs 27:5–17, 1 Timothy 2:8–15, Psalm 139:1–12, Proverbs 13:20, 1 Peter 4:6, Deuteronomy 31:6–8, 1 Corinthians 15:33
+A-109 [doctrine, standard] At communion the pastor says 'this cup is the new covenant.' New compared to what? What was the old one?
+   missing 2 Corinthians 3:6 | got Jeremiah 31:31–34, Exodus 19:3–8, Luke 22:14–23, Hebrews 8:6–13, Exodus 24:3–8, 1 Corinthians 11:18–33, Matthew 26:26–29, Ezekiel 36:25–27
+A-110 [ethics, deep] Should women be pastors? Paul says women should be silent in church but he also mentions women leaders like Phoebe and Junia. Which is it?
+   missing Galatians 3:28 | got 1 Timothy 2:8–15, 1 Timothy 3:1–13, Romans 16:1–7, 1 Corinthians 14:33–35, Titus 1:5–9, Acts 18:24–26, 1 Peter 5:1–4, Acts 2:17–18
+A-111 [personal, standard] I can't stop worrying about the future. The economy, wars, my kids' future, climate, all of it. It's like a constant weight on my chest.
+   missing Isaiah 41:10, John 16:33 | got Philippians 4:4–9, Psalm 55:22, Matthew 6:25–34, 1 Peter 5:6–7, John 14:27, Isaiah 26:3–4, Joshua 4:19–24, Joshua 4:5–7
+A-112 [doctrine, deep] If we're saved by faith alone, do good works even matter? James says faith without works is dead and that seems to contradict Paul.
+   missing Galatians 5:6 | got Ephesians 2:8–10, Romans 3:21–28, Galatians 2:16, James 2:14–26, Romans 4:1–8, Romans 5:1–2, Galatians 2:17–21, Philippians 3:7–11
+A-113 [apologetics, deep] The Bible endorses slavery, doesn't it? Paul even sent a runaway slave back. How can I trust a book like that on morality?
+   missing 1 Timothy 1:9–10 | got Philemon 1–24, Colossians 4:7–9, Colossians 4:1, Exodus 21:16, Deuteronomy 23:15–16, Galatians 3:28, Romans 6:10–23, Micah 6:3–5
+A-114 [personal, standard] Recovering alcoholic here, 2 yrs sober by Gods grace. But I still feel like people at church see me as damaged goods. Am I?
+   missing 2 Corinthians 5:17, 1 Corinthians 6:9–11, Romans 15:7 | got Genesis 50:15–21, Ephesians 2:4–10, Proverbs 23:29–35, Romans 8:18–28, Titus 2:11–14, Proverbs 20:1, Genesis 3:14–19, Romans 5:15–21
+A-115 [doctrine, quick] What does it mean when it says God is holy?
+   missing 1 Peter 1:15–16 | got Isaiah 6:1–8, Matthew 28:18–20, Revelation 4:8–11, 2 Corinthians 13:14, Leviticus 11:43–46
+A-117 [personal, standard] I feel guilty any time I'm not being productive. How do I actually rest without feeling lazy?
+   missing Matthew 11:28–30, Mark 6:31, Psalm 127:2, Exodus 20:8–11 | got Romans 8:1–4, Isaiah 43:25, 1 John 1:8–2:2, Psalm 32:1–7, Micah 7:18–19, Psalm 103:8–14, Hebrews 10:19–23, Leviticus 26:32–37
+A-118 [doctrine, standard] My Catholic friend prays to Mary and says she never sinned. Is that biblical? Should Protestants pray to her too?
+   missing Luke 1:46–48, 1 Timothy 2:5, Romans 3:23, Luke 11:27–28 | got Matthew 6:5–15, Hebrews 13:5–6, John 11:17–32, Luke 11:1–13, Psalm 139:1–12, Philippians 4:6–7, Deuteronomy 31:6–8, Acts 1:14
+A-119 [apologetics, standard] why are there four gospels that tell the story differently? if it really happened shouldnt they match exactly
+   missing Luke 1:1–4, John 20:30–31, John 21:25 | got Matthew 28:1–10, John 20:1–16, Mark 16:1–8, Luke 24:1–12, Galatians 1:4–13, Daniel 7:16–18, Matthew 27:56
+A-121 [doctrine, standard] What will heaven actually be like? Sitting on clouds playing harps forever sounds kind of boring tbh
+   missing Revelation 21:1–5, Revelation 22:1–5, Romans 8:19–23 | got Isaiah 11:6–9, Isaiah 65:17–25, Hebrews 12:1–3, Luke 16:19–31, 1 Samuel 16:12–23, Revelation 11:14–16, Daniel 7:11–20, Mark 14:61–63
+A-122 [personal, standard] My best friend betrayed me and spread lies about me to our whole friend group. I want to get even. How should a Christian respond to this?
+   missing Psalm 55:12–14, Romans 12:17–21, Matthew 5:43–44, 1 Peter 2:23 | got Ephesians 4:25, Hebrews 13:5–6, Acts 5:17–18, Proverbs 12:22, Psalm 139:1–12, Matthew 26:47–56, Exodus 20:16, Deuteronomy 31:6–8
+A-123 [ethics, standard] We're engaged and getting married in six months anyway. Is sex before the wedding really that big a deal to God?
+   missing 1 Corinthians 7:2 | got Genesis 2:18–25, 1 Corinthians 6:9–20, Hebrews 13:4, Matthew 19:3–9, 1 Thessalonians 4:3–8, Ephesians 5:21–33, Matthew 5:27–30, Hebrews 11:3
+A-124 [doctrine, standard] David prayed 'take not your Holy Spirit from me' and the Spirit left Saul. Can that happen to me if I sin badly?
+   missing Psalm 51:11, 1 Samuel 16:14, Ephesians 1:13–14 | got John 14:15–17, 1 Samuel 24:1–16, John 14:25–26, 1 Samuel 18:1–16, John 16:7–15, Acts 5:3–4, Matthew 12:22–32, Ephesians 4:30
+A-125 [apologetics, standard] Somebody online said the Bible teaches the earth is flat and sits on pillars. Is that true?
+   missing Isaiah 40:22, Job 26:7, 1 Samuel 2:8, Psalm 104:5 | got Psalm 19:7–11, Luke 1:1–4, Psalm 119:89–96, Nehemiah 9:5–20, John 17:17, 2 Peter 1:16–21, Proverbs 30:5–6, Psalm 51:1–16
+A-126 [personal, standard] I've had chronic back pain for 6 years. Doctors can't fix it. How do I keep from becoming bitter at God?
+   missing 2 Corinthians 12:7–10, 2 Corinthians 4:16–18, Romans 8:18 | got Matthew 18:21–35, Ephesians 4:31–32, Colossians 3:12–14, Matthew 6:12–15, Luke 6:27–37, Romans 12:17–21, 1 Peter 2:15–25, Luke 5:30–32
+A-127 [doctrine, standard] If God knew beforehand that certain people would end up in hell, why create them at all? How is that fair?
+   missing Romans 9:14–24, 2 Peter 3:9, Ezekiel 18:23 | got Psalm 90:1–2, Psalm 139:13–16, Isaiah 40:28, Revelation 1:8, Genesis 50:20, 1 Timothy 1:17, Mark 13:4–19, John 17:5
+A-128 [ethics, standard] can christians do yoga or mindfulness meditation? my wife goes to a class and my mom thinks its demonic
+   missing Psalm 1:1–2, Joshua 1:8, 1 Corinthians 10:20–21, Colossians 2:8 | got Genesis 18:16–31, Genesis 19:1–16, Ezekiel 16:49–50, Jude 7, Luke 17:28–32, Matthew 19:1–12, Mark 10:6–8, Genesis 26:6–8
+A-129 [personal, standard] I miscarried at 10 weeks. Is my baby in heaven? Was it even a person yet?
+   missing 2 Samuel 12:22–23, Psalm 139:13–16, Mark 10:13–16 | got Matthew 28:18–20, Matthew 19:16–19, Deuteronomy 5:6–21, Exodus 20:1–16, Colossians 2:16–17, John 20:1–5, Exodus 34:21–23, 1 Corinthians 16:1–3
+A-130 [doctrine, standard] Why does John call Jesus 'the Word'? What would that have meant to people reading it back then?
+   missing John 1:1–14, Genesis 1:1–3, Hebrews 1:1–3 | got Daniel 3:4–11, Isaiah 18:1–3, 2 Timothy 2:15, John 1:29–34, Psalm 1:1–3, Acts 13:13–16, Joshua 1:8, Acts 15:21
+B-003 [people, standard] I keep hearing 'the God who sees me' at a women's retreat. Who was Hagar and what happened to her and her son?
+   missing Genesis 16:1–16, Genesis 21:8–21 | got Proverbs 3:5–6, Luke 24:1–12, Romans 12:1–2, Jude 6–7, James 1:5–8, Numbers 13:32–33, Psalm 32:8–9, Genesis 6:1–4
+B-007 [difficult, standard] Why is the story of Judah sleeping with his daughter-in-law Tamar who was dressed as a prostitute even in the Bible? And she ends up in Jesus' family tree?
+   missing Matthew 1:3 | got Matthew 10:34–39, Luke 16:19–31, 1 Thessalonians 4:13–18, Acts 1:9–11, 2 Kings 23:1–16, Genesis 38:9–20, Genesis 38:23–25, Acts 14:4
+B-009 [people, standard] The two Hebrew midwives lied to Pharaoh about the baby boys and God blessed them. Does that mean lying is ok sometimes?
+   missing Exodus 1:15–21 | got James 3:1–12, Ephesians 4:25, Hosea 11:1, Ephesians 4:26–29, Proverbs 12:22, Jeremiah 31:15, Proverbs 18:21, Exodus 20:16
+B-011 [difficult, deep] If God hardened Pharoah's heart how is it fair for God to punish him and Egypt? Did Pharaoh even have a choice?
+   missing Exodus 4:21 | got Exodus 7:14–25, Romans 9:14–18, Exodus 8:9–32, Exodus 12:29–32, Exodus 9:12–35, Exodus 10:5–28, Exodus 10:1, Jeremiah 9:6
+B-018 [people, standard] Rahab was a prostitute and lied to protect the spies, yet she is in Hebrews 11 as a hero of faith. How does that work?
+   missing Joshua 6:22–25 | got Hebrews 11:18–33, Hebrews 12:1–3, James 2:14–26, Joshua 2:1–16, Hebrews 11:34–36, 2 Corinthians 5:7, 2 Corinthians 4:18, Romans 8:24–25
+B-021 [people, quick] Shamgar? Who is he, I only saw one verse about him
+   missing Judges 3:31, Judges 5:6 | got John 1:13–19, Acts 7:23–25, John 14:5–11, 1 Timothy 6:15–17, 1 John 4:8–15
+B-023 [people, quick] Who was Othniel, the first judge?
+   missing Judges 3:7–11, Judges 1:12–15 | got Matthew 7:1–5, Judges 2:6–21, Judges 17:6, Romans 2:5–11
+B-025 [people, quick] What do we know about the minor judges like Tola, Jair, Ibzan, Elon and Abdon? They just seem to be names.
+   missing Judges 10:1–5, Judges 12:8–15 | got Matthew 7:1–5, Judges 2:6–21, John 3:36, Judges 17:6, Revelation 20:11–15
+B-028 [people, standard] Samson - strong man, riddle at his wedding, Delilah cutting his hair. Why would God use somebody who lived like that?
+   missing Judges 14:1–20 | got Judges 13:1–16, Hebrews 11:32, Judges 16:4–19, 1 Peter 3:1–7, Proverbs 31:10–25, Mark 3:26–28, 1 Samuel 12:9
+B-030 [history, standard] What is a kinsman redeemer and why does Ruth lie down at Boaz's feet on the threshing floor? Seems strange to modern readers.
+   missing Leviticus 25:25 | got Ruth 1:4–19, Ruth 3:1–16, Ruth 4:1–16, Deuteronomy 25:6–8, Isaiah 21:9–11, Matthew 3:11–13, Genesis 12:10, Genesis 26:1
+B-031 [people, standard] We've been trying for a baby for years. Someone told me to read about Hannah. What's her story?
+   missing 1 Samuel 2:1–10 | got 1 Samuel 3:1–16, 2 Timothy 2:15, 1 Samuel 1:5–20, Psalm 1:1–3, Joshua 1:8, Hebrews 11:23–29, Acts 17:11, Hosea 11:1
+B-032 [people, standard] Who was Abigail? The woman married to the foolish guy who David almost killed.
+   missing 1 Samuel 25:2–42 | got Genesis 2:18–25, Matthew 5:38–48, Matthew 19:3–9, Romans 12:17–21, Matthew 7:24–27, Ephesians 5:21–33, Romans 13:1–4, Exodus 20:13
+B-034 [difficult, standard] Uzzah was just trying to keep the ark from falling and God struck him dead. That seems so harsh?
+   missing 1 Chronicles 15:11–15 | got 2 Samuel 6:2–17, Genesis 6:7–22, Numbers 4:15, 1 Chronicles 13:5–14, Genesis 7:3–18, 1 Kings 8:1
+B-035 [narrative, standard] David and Bathsheba, then Nathan's story about the lamb. How could a 'man after God's own heart' do that and how did God deal with him?
+   missing 2 Samuel 12:1–14 | got 2 Samuel 11:3–18, 1 Samuel 16:1–13, Psalm 51:1–16, Acts 13:22–23, 2 Samuel 7:1–10, 1 Chronicles 28:1–3
+B-036 [people, standard] Mefibosheth - the crippled son of Jonathan who ate at David's table. Our pastor preached on him as a picture of grace, can you explain?
+   missing 2 Samuel 4:4, 2 Samuel 9:1–13 | got 1 Samuel 18:1–16, 1 Timothy 3:1–13, Acts 2:17–18, 1 Samuel 24:2–17, Titus 1:5–9, 1 Corinthians 14:33–35, 1 Peter 5:1–4, Proverbs 18:24
+B-037 [people, standard] who was the mother who sat on a rock guarding the bodies of her dead sons for months to keep the birds off
+   missing 2 Samuel 21:1–14 | got 1 Corinthians 6:12–20, Mark 15:42–47, 1 Timothy 4:7–10, Matthew 27:57–66, Romans 12:1–2, 1 Corinthians 15:35–50, 1 Corinthians 9:24–27, Proverbs 25:28
+B-043 [people, standard] The queen who killed all the royal family except one baby who was hidden in the temple for six years - who was she?
+   missing 2 Kings 11:1–21, 2 Chronicles 22:10–12 | got 1 Kings 8:1–16, Matthew 5:38–48, Matthew 24:1–2, Romans 12:17–21, 1 Kings 11:1–13, Romans 13:1–4, Matthew 27:51, Exodus 20:13
+B-045 [people, standard] Manasseh was supposedly the worst king of Judah, but I heard he repented at the end? Is that true?
+   missing 2 Kings 21:1–18, 2 Chronicles 33:1–20 | got 2 Corinthians 7:8–11, Psalm 19:7–11, Luke 24:47, Acts 3:19–20, Psalm 119:89–96, Luke 15:11–24, John 17:17, Matthew 3:1–2
+B-046 [history, standard] Our tour group walked through Hezekiah's tunnel in Jerusalem last year. Where does the Bible mention it and what's the archaeology behind it?
+   missing 2 Chronicles 32:2–4, 2 Chronicles 32:30 | got 2 Kings 18:7–22, 2 Kings 20:6–21, 2 Kings 19:14–29, 2 Kings 18:1–6, Daniel 9:1–3, 2 Corinthians 9:1–3
+B-050 [difficult, standard] In Ezra the men are told to send away their foreign wives and children. Was that right? It seems cruel and also contradicts what the Bible says about divorce.
+   missing Ezra 9:1–15, Ezra 10:1–17 | got Psalm 19:7–11, Ezra 1:1–4, Matthew 19:3–9, Psalm 119:89–96, Ezra 3:10–13, Deuteronomy 24:1–4, John 17:17, Ezra 7:6–10
+B-051 [book, standard] What is the book of Job about? Does God ever actually answer why Job suffered?
+   missing Job 42:1–17 | got Job 1:1–16, James 5:11, Job 2:1–13, Job 19:23–27, Job 38:1–16, Ecclesiastes 1:2–4, Ezekiel 14:14, Ezekiel 14:20
+B-053 [difficult, standard] Psalm 137 says happy is he who dashes babies against rocks. HOW is that in the Bible? Should Christians pray like that?
+   missing Psalm 109:6–20 | got Psalm 137, Philippians 4:4–7, Psalm 1:1–6, Nehemiah 8:9–12, Psalm 23:1–6, Ezekiel 33:11, John 15:9–11, Psalm 51:1–16
+B-055 [wisdom, quick] why is psalm 119 so long and why does my bible have hebrew letters as headings in it
+   missing Psalm 119:1–16 | got Psalm 119:25–40, Psalm 1:1–6, Hebrews 1:13, Psalm 23:1–6, Ezekiel 33:11
+B-058 [wisdom, quick] Proverbs says don't answer a fool according to his folly and then the very next verse says answer a fool according to his folly. Contradiction?
+   missing Proverbs 26:4–5 | got Proverbs 1:1–7, Psalm 19:7–11, Proverbs 3:5–12, Psalm 119:89–96, John 10:30
+B-059 [wisdom, standard] is song of solomon really just about sex? or is it an allegory about God and the church
+   missing Song of Solomon 1:1–4 | got Song of Solomon 2:1–7, Song of Solomon 8:6–7, Hebrews 13:4, Genesis 2:24, 1 Thessalonians 4:3–8, Galatians 5:17–26, 1 Corinthians 6:8–10, 1 Corinthians 6:11–20
+B-063 [book, standard] what is nahum about
+   missing Jonah 3:4–10 | got Nahum 1:1–8, Nahum 3:1–7, Luke 3:23–27, Zephaniah 2:11–15, Jonah 1:1–4, Zechariah 9:1, Genesis 10:11, Isaiah 13:1
+B-069 [book, standard] Our social justice group wants to study Amos. What's the main message and where's the 'let justice roll down' verse?
+   missing Amos 7:10–17 | got Romans 9:26–28, Micah 6:8, Amos 1:1–2, Amos 5:18–24, Isaiah 1:16–17, James 1:27, Amos 9:11–15, Proverbs 31:8–9
+B-077 [prophecy, standard] What is the 'new covenant' Jesus talked about at the Last Supper? Where is it promised in the Old Testament?
+   missing Jeremiah 31:31–34, Hebrews 8:6–13 | got 1 Corinthians 11:17–32, Luke 22:7–22, Matthew 26:17–30, 1 Corinthians 10:16–17, John 6:53–58, Hebrews 12:23–25, 1 Peter 2:14, 1 Corinthians 14:23
+B-087 [difficult, standard] Why did Jesus curse a fig tree when it wasn't even the season for figs? Seems like he lost his temper.
+   missing Mark 11:12–14, Mark 11:20–25 | got Ephesians 4:25–32, Habakkuk 1:1–16, Proverbs 15:1–4, James 1:19–21, Habakkuk 2:1–4, Proverbs 29:11, Habakkuk 3:16–19, Colossians 3:8
+B-088 [history, standard] The woman who bled for twelve years and touched Jesus' robe - why was she so scared when he asked who touched him?
+   missing Leviticus 15:25–27 | got Isaiah 41:10–13, Psalm 56:3–4, Joshua 1:6–9, 1 John 4:18, 2 Timothy 1:7, Psalm 27:1–3, Psalm 23:4, Luke 8:39–50
+B-091 [history, standard] What's the difference between Pharisees and Sadducees? And why was Jesus so hard on the Pharisees when they seemed so religious?
+   missing Mark 12:18–27 | got Acts 23:6–10, Acts 5:17–18, Matthew 23:13–29, Mark 12:13–17, Matthew 22:23–33, Matthew 16:4–15, Matthew 22:34–35, Acts 23:4–5
+B-092 [history, deep] There are so many Herods in the New Testament - the one who killed the babies, the one who beheaded John, the one who killed James in Acts. Are they the same guy? Can you sort out the family?
+   missing Acts 12:1–23 | got Matthew 2:13–23, Matthew 3:1–12, Hosea 11:1, Jeremiah 31:15, Luke 3:1–20, John 1:19–34, Mark 6:14–29, Matthew 11:2–15
+B-094 [history, standard] What do we know about Pontius Pilate? Was he a weak guy who got pushed around or was he brutal?
+   missing Luke 13:1 | got Mark 14:53–65, Matthew 27:11–26, John 18:28–40, John 19:1–16, Matthew 27:27–28
+B-095 [history, standard] Was the Last Supper a Passover meal? How does the Passover help us understand communion?
+   missing Exodus 12:1–28, 1 Corinthians 5:7 | got 1 Corinthians 11:17–32, Luke 22:7–22, Matthew 26:17–30, 1 Corinthians 10:16–17, John 6:53–58, 1 Peter 2:14, Isaiah 58:1–4, 1 Corinthians 14:23
+B-096 [history, standard] render unto caesar - what was the trap the pharisees were setting and what does it say about paying taxes to a government you don't like?
+   missing Mark 12:13–17 | got Romans 13:1–7, Matthew 22:15–22, 1 Peter 2:13–17, 1 Timothy 2:1–2, Acts 5:27–29, Daniel 3:16–18, Romans 13:8–9, Luke 23:1–3
+B-097 [history, standard] What was the Feast of Tabernacles / booths? I read that Jesus said the rivers of living water thing during it.
+   missing John 7:2, John 7:37–39 | got Leviticus 23:29–44, John 4:2–17, Colossians 2:16–17, Deuteronomy 16:1–16, John 1:14, Revelation 7:16–17, Revelation 22:1–2, Psalm 36:7–9
+B-098 [history, standard] Jesus said not one stone of the temple would be left on another. When did that happen and what was the temple like in his day?
+   missing Mark 13:1–2, Luke 21:20–24, John 2:13–22 | got Genesis 1:4–19, 1 Kings 8:14–29, Matthew 24:1–2, John 7:53–8:11, Matthew 27:51, Matthew 4:1–11, Hebrews 11:3, Isaiah 45:18
+B-102 [narrative, standard] What happened at Pentecost and why were all those people from different countries in Jerusalem that day?
+   missing Acts 2:37–41 | got Acts 2:1–16, Joel 2:28–32, Leviticus 23:15–21, 1 Corinthians 16:7–9, Daniel 9:5–16, John 11:54–56, Acts 20:13–24, Romans 15:6
+B-103 [difficult, standard] the couple in acts who lied about the money from their land and dropped dead - isnt that an Old Testament style punishment? I thought the NT was about grace
+   missing Acts 5:1–11 | got 1 Timothy 6:6–19, Ephesians 2:4–10, Romans 7:7–13, Matthew 6:19–24, Titus 2:11–14, Romans 10:4, Luke 12:13–21, Romans 5:15–21
+B-105 [people, standard] simon the magician who tried to buy the holy spirit - was he ever really saved?
+   missing Acts 8:9–24 | got John 14:15–17, Acts 2:25–40, John 14:25–26, Ephesians 1:13–14, John 16:7–15, 1 Corinthians 6:19–20, Acts 5:3–4, John 21:15–19
+B-109 [people, standard] agabus the prophet who tied himself up with Paul's belt - who was he? does he show prophecy still happens in the church?
+   missing Acts 11:27–30, Acts 21:10–14 | got Ephesians 6:10–20, Joel 2:28–32, Acts 2:14–21, Luke 24:25–27, Matthew 2:1–6, Jeremiah 14:11–20, Isaiah 30:9–11, Jeremiah 27:7–18
+B-110 [people, quick] The servant girl who was so excited Peter was at the door that she forgot to let him in - what's her name?
+   missing Acts 12:12–17 | got John 18:15–27, Matthew 26:69–75, Luke 22:55–57, Mark 14:65–71
+B-112 [people, standard] Paul and Barnabas had a falling out over John Mark. Did they ever make up? I'm dealing with a church conflict and wondering.
+   missing Acts 15:36–41, Colossians 4:10, 2 Timothy 4:11 | got Mark 1:1–15, John 20:30–31, Mark 8:27–38, Romans 3:23, Mark 10:45, Matthew 24:15–28, Mark 16:1–8, 1 John 3:4
+B-123 [prophecy, standard] Where is the rapture in the Bible? The word isn't even in there right?
+   missing 1 Corinthians 15:51–52 | got 1 Thessalonians 4:13–18, Acts 1:9–11, Matthew 24:29–44, 1 Thessalonians 5:1–11, Revelation 19:11–16, Titus 2:11–14, 2 Peter 3:8–13, Leviticus 14:12–19
+B-127 [book, standard] The seven letters to the churches in Revelation - were those real churches? What was going on in Laodicea with the lukewarm thing?
+   missing Revelation 3:14–22 | got Revelation 1:1–16, Revelation 2:1–7, Revelation 1:17–20, Revelation 4:1–11, Revelation 5:1–14, Revelation 21:1–8
+B-130 [book, standard] honestly Revelation scares me and I've never read it. what is it even about and how should a normal person read it?
+   missing Revelation 21:1–5 | got Revelation 1:1–16, Revelation 2:1–7, Revelation 1:17–20, Ephesians 4:30, Revelation 4:1–11, John 14:25–26, Revelation 5:1–14, 1 Corinthians 2:10–11
+C-003 [language, deep] what does hesed mean? my bible keeps translating it lovingkindness and sometimes steadfast love
+   missing Psalm 136:1 | got Exodus 34:5–7, Psalm 103:7–12, Lamentations 3:22–23, Psalm 103:13–14, Ephesians 2:4–7, Micah 7:18–19, Romans 13:8–10, John 14:12–27
+C-005 [language, deep] Shalom - is it more than just 'peace'? I heard it means wholeness
+   missing Jeremiah 29:7 | got Isaiah 26:2–4, Numbers 6:25–27, John 14:27, Romans 5:1, Philippians 4:6–9, Colossians 3:15, Isaiah 57:16–21, Ecclesiastes 12:12–14
+C-006 [language, deep] What is the Logos in John 1 and where did John get that term from?
+   missing John 1:14 | got John 1:19–42, 1 John 1:1–10, 1 John 4:7–21, 1 John 5:11–13, John 1:1–2, Romans 6:10–22, Luke 14:31–33, John 3:20–31
+C-010 [language, deep] does ekklesia really mean 'called out ones'? whats the actual meaning of the greek word for church
+   missing Acts 19:32–41, Acts 7:38 | got Matthew 16:17–19, Ephesians 3:9–11, Matthew 16:13–16, 1 Corinthians 12:12–27, Ephesians 4:11–16, Hebrews 10:23–25, Acts 2:42–47, Matthew 28:18–20
+C-012 [language, deep] Does nephesh mean soul or living being? Genesis 2:7 says man became a living soul
+   missing Leviticus 17:11 | got Genesis 2:7, Genesis 1:4–27, Matthew 10:28, Genesis 3:1–24, Hebrews 4:12, 1 Thessalonians 5:23, Genesis 12:1–3, Genesis 50:15–21
+C-013 [language, deep] why is Elohim plural if there's only one God?
+   missing Genesis 1:1, Genesis 1:26 | got Deuteronomy 6:1–5, Isaiah 45:2–6, 1 Corinthians 8:4–6, Isaiah 44:6–8, 1 Corinthians 8:7–13, Malachi 2:7–17, Ephesians 4:1–13, Galatians 3:17–29
+C-014 [language, deep] What is YHWH, how was it pronounced, and why do English Bibles print LORD in small caps?
+   missing Exodus 3:13–15, Exodus 6:2–3 word H1961 | got 1 Kings 19:3–8, Luke 20:41–43, Psalm 115:8–13, Luke 3:3–5, 1 Kings 19:9–18, Psalm 115:14–18, 2 Kings 23:1–3, Amos 7:1–11
+C-016 [language, deep] propitiation vs expiation - what's the greek behind Romans 3:25 and 1 John 2:2?
+   missing Hebrews 9:5 word G2435 word G2434 | got Romans 3:25, 1 John 2:2, 3 John 1–12, 2 John 4–11, 1 John 1:1–10, 1 John 4:9–10, 1 John 4:11–21, 1 John 5:11–13
+C-018 [language, deep] metanoia - does repentance in the NT just mean a change of mind?
+   missing Mark 1:15 word G3340 | got 2 Corinthians 7:8–10, Luke 24:46–48, Malachi 3:6, Numbers 23:19, Acts 3:19–20, James 1:17, Luke 15:11–24, Matthew 3:1–2
+C-019 [language, deep] whats the hebrew word for glory, someone told me kavod means heavy?
+   missing Exodus 33:18–22, Isaiah 6:3, Psalm 19:1 | got Haggai 2:2–4, Psalm 45:12–14, Isaiah 35:1–3, Numbers 14:20–22, Ezekiel 23:40–42, Psalm 145:4–6, Hebrews 1:1–4, 1 John 2:19
+C-020 [language, deep] What does 'holy' (qadosh) mean in Isaiah 6:3 where the seraphim say it three times?
+   missing Leviticus 19:2 | got Isaiah 6:3, Isaiah 6:4–13, Isaiah 6:1–2, Luke 1:26–38, Matthew 18:10, Psalm 103:20–21, Hebrews 1:13–14, Revelation 5:11–12
+C-021 [language, deep] Is the word 'saints' the same Greek root as 'holy' and 'sanctify'?
+   missing Ephesians 1:1, 1 Peter 1:15–16 word G0040 word G0037 | got Philippians 2:12–13, Hebrews 12:14, 1 Thessalonians 4:1–8, 2 Corinthians 3:18, Romans 6:1–14, Romans 12:1–2, 2 Peter 1:3–11, Ephesians 1:13–14
+C-024 [language, deep] What is the Hebrew word for 'grace' in the Old Testament?
+   missing Genesis 6:8, Exodus 33:12–17, Exodus 34:6 word H2580 word H2617 | got Ephesians 2:4–10, Galatians 3:19–25, Genesis 1:1–3, Romans 10:4, Titus 2:11–14, Romans 3:19–22, Psalm 104:30, Romans 13:8–10
+C-027 [language, standard] greek word for mercy in 'God who is rich in mercy'?
+   missing Titus 3:5 | got Luke 16:23–25, Ephesians 2:3–5, Exodus 34:6–7, 1 Timothy 6:6–19, Ephesians 2:6–7, Psalm 103:8–14, Matthew 6:19–24, Luke 16:26–31
+C-030 [language, deep] maranatha meaning 1 cor 16 22 - is it 'our Lord has come' or 'come Lord'?
+   missing Revelation 22:20 | got 1 Corinthians 16:22, John 19:23–24, Matthew 27:39–46, Psalm 22:8–31, 2 Chronicles 2:9–11, Genesis 8:21–22, Luke 5:16–18, 2 Chronicles 27:4–6
+C-031 [language, standard] where does the word halleluyah come from?
+   missing Psalm 150:1–6 word H1984 word H3050 word G0239 | got Matthew 14:14–16, 1 Corinthians 11:14–16, Revelation 19:1–9, Psalm 105:44–45, Psalm 106:1–3, Psalm 106:47–48, Psalm 135:1–5, Psalm 112:1–2
+C-032 [language, deep] Jesus is called 'the Amen' in Revelation 3:14. What does amen mean in Hebrew and Greek?
+   missing 2 Corinthians 1:20, Isaiah 65:16 | got Revelation 3:14, Revelation 1:1–20, Matthew 1:18–25, Revelation 2:1–7, Revelation 4:1–11, Isaiah 7:10–16, Revelation 5:1–14, Revelation 21:1–8
+C-033 [language, standard] what does hosanna mean? the crowds yelled it on palm sunday
+   missing - word H3467 word H4994 | got Matthew 21:8–10, Genesis 21:7–9, Genesis 21:4–6, Hebrews 13:2–4, Matthew 21:1–7, Zechariah 9:9, John 12:12–19, Luke 19:28–43
+C-034 [language, standard] What does Selah mean in the Psalms?
+   missing Psalm 3:2–4, Psalm 46:7–11, Habakkuk 3:3 | got Psalm 67:1–5, Numbers 14:18–20, Psalm 1:1–6, Hebrews 1:13, Psalm 23:1–6, Ezekiel 33:11, Psalm 51:1–16, Matthew 22:41–46
+C-037 [language, deep] In John 1:1 what tense is 'was' (en) and why does it matter compared to 'became' in verse 14?
+   missing - word G2258 | got John 1:1, 1 John 1:1–10, Isaiah 8:8–10, 1 John 4:7–21, Isaiah 7:10–16, 1 John 5:11–13, Matthew 1:18–25, 1 Corinthians 10:31
+C-038 [language, deep] Jehovah's Witnesses say John 1:1 should be 'the Word was a god' because there's no article before theos. is that right grammatically?
+   missing John 20:28 | got John 1:1, 1 John 1:1–10, Exodus 3:13–15, 1 John 4:7–21, Exodus 6:2–3, John 14:6, 1 John 5:11–13, Exodus 34:5–7
+C-042 [language, deep] monogenes - 'only begotten' or 'one and only'? why did newer translations change John 3:16
+   missing John 1:14, Hebrews 11:17 | got John 3:16, 3 John 1–12, Malachi 3:6, Hebrews 13:8, 1 Samuel 15:29, Jonah 3:10, Numbers 23:19, James 1:17
+C-044 [language, deep] Isaiah 7:14 almah - virgin or young woman? skeptic friend says Matthew mistranslated
+   missing - word G3933 | got Isaiah 7:14, Isaiah 7:10–13, Isaiah 8:8–10, Matthew 1:18–25, Isaiah 7:15–16, Acts 1:14, John 19:25–27, John 2:1–11
+C-047 [language, deep] The Shema says the LORD is echad. does echad mean a compound unity?
+   missing Genesis 2:24 | got Deuteronomy 6:1–5, Habakkuk 3:1–3, Deuteronomy 11:12–14, 1 Kings 10:1–2, Genesis 11:5–7, John 17:20–23, Deuteronomy 6:6–9, Ephesians 4:1–6
+C-048 [language, deep] ezer kenegdo in Gen 2:18 - does 'helper' make the woman inferior?
+   missing Psalm 121:1–2 | got Genesis 2:18, John 14:15–17, Genesis 2:19–25, Genesis 1:27, John 14:25–26, 1 Corinthians 11:11–12, John 16:7–15, Galatians 3:28
+C-049 [language, deep] hevel in Ecclesiastes - vanity, meaningless, or vapor/breath?
+   missing Ecclesiastes 12:8 | got Deuteronomy 32:8–10, Ecclesiastes 1:1–3, Ecclesiastes 3:2–4, 1 Samuel 10:4–6, Ecclesiastes 2:14–20, Genesis 8:19–21, Ecclesiastes 1:4–11, Ecclesiastes 12:9–14
+C-050 [language, deep] What is a goel / kinsman redeemer?
+   missing Job 19:25 | got Nehemiah 13:28–30, Ruth 3:8–13, Ruth 4:1–5, Ruth 1:1–22, Ruth 3:1–7, Ruth 3:14–18, Ruth 4:6–22, Ephesians 1:7
+C-051 [language, deep] sheol, hades, gehenna - are they all 'hell'? is hell even in the hebrew bible
+   missing Acts 2:27, Matthew 10:28 | got Isaiah 14:8–12, Revelation 20:12–14, Mark 9:42–46, Isaiah 26:1–2, Psalm 16:9–11, Luke 16:22–24, Mark 9:47–48, Lamentations 2:7–9
+C-053 [language, deep] 'one like a son of man' in Daniel 7 - what's the Aramaic and how does Jesus use it?
+   missing - word H1247 word H0606 | got Daniel 7:1–24, Mark 14:61–62, Mark 14:63–64, Matthew 27:45–50, Revelation 1:12–18, Mark 2:10, Mark 15:33–37, John 5:18–27
+C-055 [language, deep] what does ego eimi mean in John 8:58 'before Abraham was, I am'?
+   missing John 18:5–6 | got John 8:58, John 1:1–3, Proverbs 16:18–19, John 20:26–29, 1 Peter 5:5–6, Colossians 2:8–10, Micah 6:8, Titus 2:11–14
+C-057 [language, deep] What does kipper (atonement) mean in Leviticus, and is kapporet the mercy seat?
+   missing Leviticus 17:11 | got Exodus 30:9–11, Exodus 25:16–21, Exodus 29:35–37, Exodus 26:33–35, Romans 3:23–26, Exodus 25:1–15, Leviticus 16:1–24, 1 John 2:1–2
+C-059 [language, deep] Rom 12:2 'be transformed' and 'conformed' - what are the greek verbs and tenses?
+   missing 2 Corinthians 3:18 | got Romans 12:2, John 19:37, Zechariah 11:12–13, Zechariah 13:7, Zechariah 12:10, Zechariah 9:9–10, Habakkuk 3:9–11, Romans 12:3–5
+C-063 [language, standard] splagchnizomai = moved with compassion, gut feeling? where is it used
+   missing Luke 15:20, Luke 10:33 | got Matthew 9:35–37, Psalm 139:5–7, Micah 7:18–19, Psalm 103:8–14, Lamentations 3:22–23, Ephesians 2:4–7, Exodus 34:6–7, Mark 1:40–42
+C-065 [language, standard] What does 'gospel' (euangelion) literally mean?
+   missing Mark 1:1, Mark 1:14–15, 1 Corinthians 15:1–4 | got Galatians 1:5–7, Galatians 1:8–13, Colossians 1:22–24, Colossians 1:3–12, Matthew 24:13–15, Philippians 1:3–14, Mark 16:14–16, Romans 15:12–22
+C-066 [language, standard] koinonia meaning - is fellowship more than coffee after church?
+   missing Philippians 1:5 | got Acts 2:41–43, Acts 4:32–37, Acts 2:44–47, 1 John 1:1–10, 2 Corinthians 13:13–14, Numbers 27:12–23, Philippians 2:1–2, 1 Corinthians 1:1–11
+C-067 [language, deep] Does baptizo always mean immerse?
+   missing Mark 1:9–10, Romans 6:3–4, Mark 7:4 | got Matthew 3:5–7, Deuteronomy 21:13–15, Matthew 3:10–15, Deuteronomy 24:6–8, Philippians 1:6, 1 John 5:10–13, John 10:27–30, John 6:37–40
+C-068 [language, standard] is christ jesus' last name? what does messiah / mashiach mean
+   missing Psalm 2:2 | got John 1:40–42, Daniel 9:24–26, Isaiah 9:6–7, John 4:25–26, Isaiah 11:1–10, John 1:43–45, Luke 4:16–21, Acts 2:29–40
+C-072 [follow-up, standard] where else does he say that?
+   missing Romans 3:21–24, Galatians 2:16 | got 1 Peter 1:3, Titus 3:4–7, Psalm 86:15, 1 Timothy 2:4, Ephesians 2:8, Isaiah 45:22, Ephesians 2:4–7, Titus 2:11–14
+C-073 [follow-up, standard] and in Hebrew?
+   missing Numbers 6:24–26, Isaiah 9:6–7 | got Hebrews 11:30–32, 2 Corinthians 13:10–12, Hebrews 6:4–12, Hebrews 11:16–29, 1 John 2:19, Hebrews 10:26–39, Hebrews 12:1–3, Matthew 13:20–21
+C-076 [follow-up, standard] what did Peter actually preach?
+   missing Acts 2:22–36, Acts 2:37–41 | got 1 Peter 3:18–22, 1 Timothy 2:8–15, 1 Peter 4:6, 1 Corinthians 14:33–35, Ephesians 4:8–10, Acts 18:24–26, Acts 2:17–18, Romans 16:1–7
+C-077 [follow-up, standard] is there a version in Luke too?
+   missing Luke 6:20–26 | got Luke 1:1–4, Luke 2:1–7, Acts 5:37, Luke 4:16–21, Matthew 2:1, Luke 19:10, Luke 24:44–49, 2 Timothy 4:8–13
+C-078 [follow-up, standard] what happened after he killed him
+   missing 1 Samuel 17:51–58, 1 Samuel 18:1–9 | got Matthew 5:38–48, Psalm 34:17–18, Romans 12:17–21, 1 Kings 19:1–8, Romans 13:1–4, Psalm 139:13–16, Exodus 20:13, 1 Corinthians 6:19–20
+C-080 [follow-up, standard] who was it originally written to?
+   missing Jeremiah 29:1–7, Jeremiah 29:10–14 | got Genesis 3:1–16, Romans 5:12–19, Romans 5:20–21, Psalm 51:1–5, Jeremiah 17:9, 1 Corinthians 15:21–22, Romans 3:9–23, Ephesians 2:1–3
+C-083 [follow-up, standard] why was he angry at the end
+   missing Jonah 4:1–11 | got Ephesians 4:25–32, Isaiah 43:6–7, James 1:19–21, 1 Corinthians 10:31, Proverbs 15:1–4, Psalm 19:1–4, Proverbs 29:11, Exodus 33:18–23
+C-085 [follow-up, standard] and the part about what kind of body we'll have?
+   missing 1 Corinthians 15:35–49, 1 Corinthians 15:51–54 | got 1 Corinthians 6:12–20, Hebrews 11:29, 1 Timothy 4:7–10, 1 Corinthians 10:1–4, Romans 12:1–2, 1 Corinthians 12:12–27, 1 Corinthians 9:24–27, Ephesians 4:11–16
+C-086 [follow-up, standard] how does James 2 fit with that?
+   missing Romans 4:1–5 | got James 2:11–26, 1 Corinthians 6:12–20, James 1:2–8, Proverbs 25:28, 1 Timothy 4:7–10, James 1:22–27, 3 John 2, Romans 12:1–2
+C-088 [follow-up, standard] is it used anywhere else?
+   missing Psalm 51:10, Isaiah 43:1, Isaiah 65:17 | got Matthew 1:1–2, Isaiah 45:17–19, John 1:1–3, Hebrews 11:3, Genesis 1:12–27, Colossians 1:16–17, Psalm 33:6–9, Genesis 1:28–30
+C-089 [follow-up, standard] is the version in Deuteronomy different?
+   missing Deuteronomy 5:6–21, Exodus 20:8–11 | got Deuteronomy 6:1–9, Deuteronomy 31:1–8, Deuteronomy 10:12–22, Deuteronomy 30:11–20, Daniel 7:15–26, Daniel 7:6–8, 2 Corinthians 11:3–5, Revelation 13:1–3
+C-090 [follow-up, standard] how is she related to king David?
+   missing Ruth 4:13–22, Matthew 1:5–6 | got 1 Samuel 16:1–13, 1 Samuel 17:36–51, 2 Samuel 7:5–20, Acts 13:22–23, 2 Samuel 8:3–14, 2 Kings 9:1
+C-091 [follow-up, standard] whats the verse right after it say
+   missing John 3:17–18 | got 3 John 1–12, Joshua 4:4–9, Jeremiah 8:5–7, Exodus 13:6–17, Exodus 29:19–21, Leviticus 14:12–19, Matthew 6:30–32, Isaiah 45:7–12
+C-094 [follow-up, standard] Peter mentions it later right? where
+   missing 2 Peter 1:16–18 | got Matthew 17:1–13, John 21:1–16, Mark 9:2–13, Luke 22:54–62, Luke 9:28–36, Matthew 26:37
+C-098 [follow-up, standard] so how does Paul resolve it?
+   missing Romans 7:24–25, Romans 8:1–4 | got Ezekiel 20:5–15, Ezekiel 20:20–22, Acts 19:13–23, 1 Corinthians 2:1–3, Jeremiah 42:13–22, 1 Peter 4:1–2, Zechariah 8:11–19, Acts 5:32–34
+C-109 [reference, standard] Second Timothy three sixteen
+   missing 2 Timothy 3:16–17 | got 1 Corinthians 14:33–35, Acts 2:17–18, Acts 18:24–26, 1 Corinthians 11:3–16, 1 Timothy 3:14–16, Acts 16:1–7, 1 Corinthians 4:16–18, 2 Corinthians 1:1–3
+C-113 [reference, standard] Deut 31:6 'he will never leave you nor forsake you' - is that promise for me too? Hebrews quotes it
+   missing Hebrews 13:5–6 | got Deuteronomy 31:6, Hebrews 6:4–12, Joel 2:28–32, Hebrews 10:26–39, Hebrews 8:6–13, 1 John 2:19, Acts 2:14–21, Matthew 13:20–21
+C-120 [reference, standard] Acts 15 jerusalem council what did they decide
+   missing Acts 15:19–29 | got Acts 15:1–16, Galatians 2:1–10, Luke 24:44–47, Romans 3:1–2, Jude 3, 2 Chronicles 30:1–7, 2 Kings 12:16–18, Acts 20:14–24
+C-130 [reference, standard] Jn 11 vs 25 & 35 - why did Jesus weep if he knew he'd raise Lazarus?
+   missing John 11:25–26 | got John 11:2–17, John 11:32–37, John 12:9–11, Hebrews 12:1–3, Luke 16:19–31, John 11:38–42, John 11:43–44, John 12:12–18
+
+## Cause of each missed passage
+Missed passages: 374
+   173  listed by an unmatched topic; search misses it
+    63  search ranks it high (<=30), lost in assembly
+    59  search ranks it 31-300
+    39  listed by a matched topic, cut by budget/ranking
+    25  no shared words at all (vocabulary gap)
+    10  search ranks it >300 (vocabulary gap)
+     5  cross reference of a given passage only
+
+A-002 [doctrine] John 17:1–5 — listed by a matched topic, cut by budget/ranking; search rank 34; topics listing it: god-eternal,christ-kenosis,np-high-priestly; matched: ev-gethsemane,christ-deity,ev-gethsemane,christ-priest,np-high-priestly
+   Q: If Jesus is God, then who was he praying to in the garden? Was he talking to himself?
+A-002 [doctrine] Philippians 2:5–11 — listed by a matched topic, cut by budget/ranking; search rank 61; topics listing it: christ-deity,christ-humanity,christ-kenosis; matched: ev-gethsemane,christ-deity,ev-gethsemane,christ-priest,np-high-priestly
+   Q: If Jesus is God, then who was he praying to in the garden? Was he talking to himself?
+A-003 [personal] Romans 5:6–8 — listed by an unmatched topic; search misses it; search rank 4115; topics listing it: god-love,reconciliation,np-romans-road; matched: god-omniscient
+   Q: How can God accept someone like me after everything I've done? I mean really bad stuff. I don't think church people would even sit next to me if they knew.
+A-003 [personal] Luke 15:11–24 — listed by an unmatched topic; search misses it; search rank 1405; topics listing it: repentance,np-prodigal; matched: god-omniscient
+   Q: How can God accept someone like me after everything I've done? I mean really bad stuff. I don't think church people would even sit next to me if they knew.
+A-003 [personal] 1 Timothy 1:15–16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: book-1ti; matched: god-omniscient
+   Q: How can God accept someone like me after everything I've done? I mean really bad stuff. I don't think church people would even sit next to me if they knew.
+A-003 [personal] Isaiah 1:18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: forgiveness-god; matched: god-omniscient
+   Q: How can God accept someone like me after everything I've done? I mean really bad stuff. I don't think church people would even sit next to me if they knew.
+A-005 [personal] Psalm 34:18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: grief,depression,suicide-life; matched: -
+   Q: my dad died last month and i cant stop crying. does God even see this or care
+A-005 [personal] John 11:32–36 — listed by an unmatched topic; search misses it; search rank 1635; topics listing it: grief,np-jesus-wept,ev-lazarus; matched: -
+   Q: my dad died last month and i cant stop crying. does God even see this or care
+A-005 [personal] 1 Thessalonians 4:13–18 — listed by an unmatched topic; search misses it; search rank 330; topics listing it: second-coming,death-believer,resurrection-body; matched: -
+   Q: my dad died last month and i cant stop crying. does God even see this or care
+A-005 [personal] Revelation 21:4 — search ranks it 31-300; search rank 129; topics listing it: heaven,grief,problem-of-evil; matched: -
+   Q: my dad died last month and i cant stop crying. does God even see this or care
+A-006 [apologetics] Luke 24:36–43 — listed by an unmatched topic; search misses it; search rank 1552; topics listing it: resurrection-evidence; matched: christ-resurrection
+   Q: Why should I believe Jesus actually rose from the dead? Couldn't the disciples have just had grief hallucinations or something?
+A-007 [ethics] Leviticus 19:28 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: christian-liberty
+   Q: is it a sin to get a tattoo
+A-007 [ethics] 1 Corinthians 6:19–20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-work,body-health,sexuality; matched: christian-liberty
+   Q: is it a sin to get a tattoo
+A-009 [personal] Psalm 4:8 — search ranks it 31-300; search rank 46; topics listing it: -; matched: -
+   Q: i get so much anxeity at night that i cant sleep. what does the bible say to do
+A-010 [doctrine] 2 Corinthians 5:6–8 — listed by an unmatched topic; search misses it; search rank 4646; topics listing it: death-believer; matched: grief,resurrection-body,np-resurrection-chapter
+   Q: What happens the moment we die? Do we go straight to be with the Lord or do we sleep until the resurrection? I've heard both at funerals.
+A-010 [doctrine] Philippians 1:21–23 — listed by an unmatched topic; search misses it; search rank 935; topics listing it: death-believer; matched: grief,resurrection-body,np-resurrection-chapter
+   Q: What happens the moment we die? Do we go straight to be with the Lord or do we sleep until the resurrection? I've heard both at funerals.
+A-010 [doctrine] Luke 23:43 — listed by an unmatched topic; search misses it; search rank none; topics listing it: death-believer,ev-crucifixion,ev-thief; matched: grief,resurrection-body,np-resurrection-chapter
+   Q: What happens the moment we die? Do we go straight to be with the Lord or do we sleep until the resurrection? I've heard both at funerals.
+A-011 [apologetics] Job 1:20–22 — listed by an unmatched topic; search misses it; search rank 4641; topics listing it: ev-job,book-job; matched: salvation-children,god-omnipotent,friendship
+   Q: if God is good and all powerful why did my friend's baby die. I genuinely want to know. she prayed every day.
+A-011 [apologetics] Revelation 21:4 — listed by an unmatched topic; search misses it; search rank 2501; topics listing it: heaven,grief,problem-of-evil; matched: salvation-children,god-omnipotent,friendship
+   Q: if God is good and all powerful why did my friend's baby die. I genuinely want to know. she prayed every day.
+A-012 [doctrine] Exodus 20:11 — search ranks it 31-300; search rank 59; topics listing it: rest-sabbath,np-ten-commandments,ev-sinai; matched: god-eternal,creation
+   Q: Did God really create everything in six 24-hour days or are the days meant to be read some other way?
+A-013 [personal] Romans 12:17–21 — listed by a matched topic, cut by budget/ranking; search rank 3594; topics listing it: forgiving-others,violence-war,bible-violence; matched: forgiving-others,forgiveness-god,honesty
+   Q: how am I supposed to forgive my ex-husband who cheated on me for years? I honestly don't want to. Does God really expect that?
+A-017 [personal] 1 John 1:9 — listed by an unmatched topic; search misses it; search rank 1174; topics listing it: spirit-blasphemy,forgiveness-god,guilt-shame; matched: god-unchanging,god-faithful
+   Q: I keep going back to porn and then I feel disgusting. I've asked God to take the desire away like a hundred times and nothing changes. Is something wrong with my faith?
+A-017 [personal] Romans 7:15–25 — search ranks it 31-300; search rank 34; topics listing it: temptation,flesh; matched: god-unchanging,god-faithful
+   Q: I keep going back to porn and then I feel disgusting. I've asked God to take the desire away like a hundred times and nothing changes. Is something wrong with my faith?
+A-017 [personal] Matthew 5:27–30 — listed by an unmatched topic; search misses it; search rank 2838; topics listing it: sexuality,np-sermon-mount; matched: god-unchanging,god-faithful
+   Q: I keep going back to porn and then I feel disgusting. I've asked God to take the desire away like a hundred times and nothing changes. Is something wrong with my faith?
+A-018 [apologetics] Luke 1:1–4 — listed by an unmatched topic; search misses it; search rank 838; topics listing it: scripture-reliable,gospel-reliability,book-luk; matched: nephilim,ev-david-goliath
+   Q: How do we know the gospels weren't changed over the centuries, like a giant game of telephone?
+A-018 [apologetics] 2 Peter 1:16–21 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-kingdom-coming,scripture-inspiration,scripture-reliable; matched: nephilim,ev-david-goliath
+   Q: How do we know the gospels weren't changed over the centuries, like a giant game of telephone?
+A-018 [apologetics] John 21:24 — listed by an unmatched topic; search misses it; search rank none; topics listing it: gospel-reliability; matched: nephilim,ev-david-goliath
+   Q: How do we know the gospels weren't changed over the centuries, like a giant game of telephone?
+A-022 [personal] Luke 15:11–32 — search ranks it high (<=30), lost in assembly; search rank 11; topics listing it: repentance,np-prodigal; matched: -
+   Q: My 17 year old son says he doesn't believe any of it anymore and refuses to come to church. I'm heartbroken and feel like I failed. What do I do now?
+A-022 [personal] Proverbs 22:6 — listed by an unmatched topic; search misses it; search rank 1124; topics listing it: parenting,np-train-child; matched: -
+   Q: My 17 year old son says he doesn't believe any of it anymore and refuses to come to church. I'm heartbroken and feel like I failed. What do I do now?
+A-022 [personal] Deuteronomy 6:4–9 — listed by an unmatched topic; search misses it; search rank none; topics listing it: trinity,god-one,parenting; matched: -
+   Q: My 17 year old son says he doesn't believe any of it anymore and refuses to come to church. I'm heartbroken and feel like I failed. What do I do now?
+A-023 [ethics] Mark 10:17–27 — listed by a matched topic, cut by budget/ranking; search rank 2; topics listing it: money,np-rich-young-ruler; matched: money
+   Q: Is it wrong to be wealthy? Jesus said it's easier for a camel to go through a needle than a rich man to get to heaven, and I make good money.
+A-024 [doctrine] Genesis 3:1–15 — listed by an unmatched topic; search misses it; search rank 570; topics listing it: the-fall,problem-of-evil,np-protoevangelium; matched: satan,satan
+   Q: is satan a real being or just a way of talking about evil in the world
+A-024 [doctrine] Matthew 4:1–11 — search ranks it 31-300; search rank 135; topics listing it: christ-humanity,temptation,ev-temptation; matched: satan,satan
+   Q: is satan a real being or just a way of talking about evil in the world
+A-025 [apologetics] Joshua 6:21 — search ranks it 31-300; search rank 221; topics listing it: ev-jericho,book-jos; matched: bible-violence
+   Q: Why did God command Israel to wipe out the Canaanites, including women and kids? That sounds like genocide and honestly it makes me not want to read the Old Testament.
+A-026 [personal] Psalm 13:1–6 — listed by an unmatched topic; search misses it; search rank 2983; topics listing it: god-hidden; matched: prayer
+   Q: God feels a million miles away. my prayers just bounce off the ceiling. has anyone in the bible felt like this
+A-026 [personal] Psalm 42:1–11 — search ranks it 31-300; search rank 51; topics listing it: god-hidden,depression; matched: prayer
+   Q: God feels a million miles away. my prayers just bounce off the ceiling. has anyone in the bible felt like this
+A-026 [personal] Isaiah 40:27–31 — listed by an unmatched topic; search misses it; search rank 3014; topics listing it: god-eternal,patience-waiting,strength-in-christ; matched: prayer
+   Q: God feels a million miles away. my prayers just bounce off the ceiling. has anyone in the bible felt like this
+A-026 [personal] Hebrews 13:5 — listed by an unmatched topic; search misses it; search rank 3787; topics listing it: god-hidden,loneliness,contentment; matched: prayer
+   Q: God feels a million miles away. my prayers just bounce off the ceiling. has anyone in the bible felt like this
+A-029 [ethics] 1 Corinthians 16:1–2 — cross reference of a given passage only; search rank none; topics listing it: -; matched: giving,government
+   Q: How much am I actually supposed to give? Is the 10% tithe still a rule for Christians or was that just an Old Testament thing? Before or after taxes lol
+A-029 [ethics] Matthew 23:23 — search ranks it 31-300; search rank 238; topics listing it: hypocrisy,inst-sects; matched: giving,government
+   Q: How much am I actually supposed to give? Is the 10% tithe still a rule for Christians or was that just an Old Testament thing? Before or after taxes lol
+A-030 [personal] Psalm 22:1–2 — listed by an unmatched topic; search misses it; search rank 821; topics listing it: god-hidden,christ-forsaken,messianic-prophecy; matched: god-justice,anger,god-justice,god-mercy,anger
+   Q: Is it ok to be angry at God? Because I am. Really angry.
+A-030 [personal] Habakkuk 1:2–4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: problem-of-evil,ev-habakkuk,book-hab; matched: god-justice,anger,god-justice,god-mercy,anger
+   Q: Is it ok to be angry at God? Because I am. Really angry.
+A-030 [personal] Jonah 4:1–11 — search ranks it high (<=30), lost in assembly; search rank 20; topics listing it: ev-jonah,book-jon; matched: god-justice,anger,god-justice,god-mercy,anger
+   Q: Is it ok to be angry at God? Because I am. Really angry.
+A-033 [personal] Matthew 6:25–34 — listed by an unmatched topic; search misses it; search rank 5202; topics listing it: anxiety,np-sermon-mount; matched: trusting-god
+   Q: Got laid off on Friday. Two kids, rent due in 10 days. I'm trying to trust God but I'm panicking. What do I hold onto?
+A-033 [personal] Philippians 4:11–13 — listed by an unmatched topic; search misses it; search rank none; topics listing it: contentment,strength-in-christ,np-all-things; matched: trusting-god
+   Q: Got laid off on Friday. Two kids, rent due in 10 days. I'm trying to trust God but I'm panicking. What do I hold onto?
+A-033 [personal] Philippians 4:19 — search ranks it >300 (vocabulary gap); search rank 5280; topics listing it: -; matched: trusting-god
+   Q: Got laid off on Friday. Two kids, rent due in 10 days. I'm trying to trust God but I'm panicking. What do I hold onto?
+A-033 [personal] Psalm 37:25 — search ranks it >300 (vocabulary gap); search rank 2120; topics listing it: -; matched: trusting-god
+   Q: Got laid off on Friday. Two kids, rent due in 10 days. I'm trying to trust God but I'm panicking. What do I hold onto?
+A-036 [personal] Proverbs 16:9 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: god-sovereign,guidance; matched: guidance,work-creation,ev-job
+   Q: how do i know what God wants me to do? i have two job offers and i keep praying but i dont hear anything. do i just pick one?
+A-037 [apologetics] Acts 17:22–31 — listed by an unmatched topic; search misses it; search rank 1256; topics listing it: god-omnipresent,repentance,salvation-children; matched: christ-only-way
+   Q: Isn't it kind of arrogant to say Jesus is the only way? My Hindu neighbor is one of the kindest, most sincere people I know.
+A-037 [apologetics] Romans 2:14–16 — listed by an unmatched topic; search misses it; search rank 468; topics listing it: salvation-children; matched: christ-only-way
+   Q: Isn't it kind of arrogant to say Jesus is the only way? My Hindu neighbor is one of the kindest, most sincere people I know.
+A-038 [doctrine] 2 Peter 3:8–10 — listed by a matched topic, cut by budget/ranking; search rank 5336; topics listing it: election,second-coming,millennium; matched: messianic-prophecy,second-coming,messianic-prophecy
+   Q: Is Jesus really coming back? People have been predicting it forever. Can we know when?
+A-039 [doctrine] 1 Corinthians 15:51–52 — listed by an unmatched topic; search misses it; search rank none; topics listing it: resurrection-body,np-resurrection-chapter; matched: second-coming
+   Q: whats the rapture and is it actually in the bible or did it come from those left behind movies
+A-040 [personal] Ecclesiastes 4:9–12 — listed by an unmatched topic; search misses it; search rank 961; topics listing it: friendship; matched: church-purpose
+   Q: I moved to a new city 8 months ago for work. I have zero friends. I go to church and nobody really talks to me after. I eat dinner alone every night. Does God care about loneliness?
+A-041 [ethics] John 2:1–11 — listed by a matched topic, cut by budget/ranking; search rank 7; topics listing it: alcohol,ev-cana,ev-mary-mother; matched: christ-sinless,parenting,alcohol
+   Q: Is it a sin for a christian to drink alcohol? my parents say yes but jesus made wine
+A-041 [ethics] Romans 14:21 — listed by a matched topic, cut by budget/ranking; search rank 134; topics listing it: alcohol,christian-liberty; matched: christ-sinless,parenting,alcohol
+   Q: Is it a sin for a christian to drink alcohol? my parents say yes but jesus made wine
+A-042 [doctrine] Romans 8:1 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-work,guilt-shame,np-romans-8; matched: assurance,fear
+   Q: How can I know for sure I'm actually saved? Some days I feel it and some days I really don't, and it scares me.
+A-043 [apologetics] Genesis 2:7 — listed by an unmatched topic; search misses it; search rank 1188; topics listing it: human-nature; matched: science-faith,book-gen,rest-sabbath
+   Q: Doesn't evolution basically disprove Genesis? If there was no literal Adam does the rest of the Bible fall apart?
+A-043 [apologetics] Romans 5:12–19 — search ranks it high (<=30), lost in assembly; search rank 13; topics listing it: the-fall,original-sin,grace; matched: science-faith,book-gen,rest-sabbath
+   Q: Doesn't evolution basically disprove Genesis? If there was no literal Adam does the rest of the Bible fall apart?
+A-043 [apologetics] 1 Corinthians 15:21–22 — search ranks it 31-300; search rank 35; topics listing it: the-fall,np-resurrection-chapter; matched: science-faith,book-gen,rest-sabbath
+   Q: Doesn't evolution basically disprove Genesis? If there was no literal Adam does the rest of the Bible fall apart?
+A-044 [personal] 1 Peter 3:1–7 — listed by a matched topic, cut by budget/ranking; search rank 3; topics listing it: marriage; matched: marriage,ev-sodom
+   Q: My wife and I fight constantly. What does the Bible actually say about how a marriage is supposed to work? And please not just the 'wives submit' part.
+A-044 [personal] Colossians 3:18–19 — search ranks it high (<=30), lost in assembly; search rank 4; topics listing it: -; matched: marriage,ev-sodom
+   Q: My wife and I fight constantly. What does the Bible actually say about how a marriage is supposed to work? And please not just the 'wives submit' part.
+A-044 [personal] 1 Corinthians 13:4–7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: love-others,np-love-chapter,book-1co; matched: marriage,ev-sodom
+   Q: My wife and I fight constantly. What does the Bible actually say about how a marriage is supposed to work? And please not just the 'wives submit' part.
+A-045 [doctrine] Acts 12:7–15 — search ranks it high (<=30), lost in assembly; search rank 17; topics listing it: -; matched: angels,angels
+   Q: Do we each have a guardian angel? What are angels actually for?
+A-047 [apologetics] Mark 2:1–12 — listed by a matched topic, cut by budget/ranking; search rank 1104; topics listing it: christ-son-of-man,miracles; matched: miracles,science-faith
+   Q: Do miracles actually happen or were the people back then just superstitious and didnt understand science?
+A-047 [apologetics] 1 Corinthians 15:12–19 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: christ-resurrection,resurrection-evidence,miracles; matched: miracles,science-faith
+   Q: Do miracles actually happen or were the people back then just superstitious and didnt understand science?
+A-049 [doctrine] Matthew 16:18 — search ranks it high (<=30), lost in assembly; search rank 4; topics listing it: church-purpose,ev-peter-confession,ev-peter; matched: god-omnipresent,unity
+   Q: What is 'the church' exactly? The building? Our denomination? All Christians everywhere?
+A-049 [doctrine] 1 Corinthians 12:12–27 — listed by an unmatched topic; search misses it; search rank 693; topics listing it: spirit-gifts,spirit-baptism,church-purpose; matched: god-omnipresent,unity
+   Q: What is 'the church' exactly? The building? Our denomination? All Christians everywhere?
+A-049 [doctrine] Ephesians 2:19–22 — search ranks it 31-300; search rank 265; topics listing it: racism; matched: god-omnipresent,unity
+   Q: What is 'the church' exactly? The building? Our denomination? All Christians everywhere?
+A-049 [doctrine] Acts 2:42–47 — listed by an unmatched topic; search misses it; search rank none; topics listing it: church-purpose,ev-early-church; matched: god-omnipresent,unity
+   Q: What is 'the church' exactly? The building? Our denomination? All Christians everywhere?
+A-050 [personal] 2 Corinthians 12:7–10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: grace,unanswered-prayer,suffering-purpose; matched: prayer
+   Q: I was diagnosed with stage 3 cancer. Should I be praying for God to heal me or should I be accepting this as his will? I don't know how to feel.
+A-050 [personal] Philippians 1:21–24 — listed by an unmatched topic; search misses it; search rank none; topics listing it: death-believer; matched: prayer
+   Q: I was diagnosed with stage 3 cancer. Should I be praying for God to heal me or should I be accepting this as his will? I don't know how to feel.
+A-050 [personal] 2 Corinthians 4:16–18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: depression,suffering-purpose,book-2co; matched: prayer
+   Q: I was diagnosed with stage 3 cancer. Should I be praying for God to heal me or should I be accepting this as his will? I don't know how to feel.
+A-052 [doctrine] Hebrews 9:22 — listed by an unmatched topic; search misses it; search rank 776; topics listing it: inst-sacrifices; matched: forgiveness-god,christ-atonement,forgiving-others
+   Q: Why did Jesus have to die at all? If God wanted to forgive us couldn't he just... forgive us? Why the blood?
+A-054 [apologetics] Luke 24:44 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-canon,resurrection-evidence,messianic-prophecy; matched: -
+   Q: Who actually decided which books got into the Bible? Wasn't it just some council voting centuries later?
+A-054 [apologetics] 2 Timothy 3:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration,scripture-sufficiency,book-2ti; matched: -
+   Q: Who actually decided which books got into the Bible? Wasn't it just some council voting centuries later?
+A-057 [doctrine] Acts 15:6–11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-jerusalem-council,inst-circumcision; matched: cov-law-purpose
+   Q: Do Christians still have to keep the Old Testament law? Why do we keep some commands like don't murder but ignore others like not eating shellfish?
+A-059 [apologetics] Psalm 90:2 — listed by an unmatched topic; search misses it; search rank 3022; topics listing it: god-eternal; matched: np-everything-beautiful,image-of-god,god-omniscient
+   Q: if God made everything then who made God
+A-059 [apologetics] Exodus 3:14 — listed by an unmatched topic; search misses it; search rank 1640; topics listing it: god-names,ev-burning-bush,ev-moses; matched: np-everything-beautiful,image-of-god,god-omniscient
+   Q: if God made everything then who made God
+A-059 [apologetics] John 1:1–3 — search ranks it 31-300; search rank 213; topics listing it: trinity,christ-deity,creation; matched: np-everything-beautiful,image-of-god,god-omniscient
+   Q: if God made everything then who made God
+A-060 [personal] Matthew 11:2–6 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: doubt,ev-john-baptist; matched: fear,doubt
+   Q: lately i have serious doubts about whether God is even real. does that mean im not really a christian? im scared to tell anyone at church
+A-061 [doctrine] 1 Peter 1:3 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: regeneration,suffering-purpose,hope; matched: regeneration,christ-virgin-birth,original-sin,regeneration
+   Q: What does 'born again' mean?
+A-061 [doctrine] Titus 3:5 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: grace,faith-works,regeneration; matched: regeneration,christ-virgin-birth,original-sin,regeneration
+   Q: What does 'born again' mean?
+A-062 [ethics] Matthew 19:4–6 — search ranks it 31-300; search rank 130; topics listing it: man-woman,marriage,divorce; matched: np-golden-rule,sexuality,loneliness
+   Q: What does the Bible really say about homosexuality? And separately, my coworker is gay and we're friends, how am I supposed to treat him as a Christian?
+A-063 [personal] 2 Corinthians 1:8–10 — search ranks it 31-300; search rank 116; topics listing it: -; matched: depression,forgiving-others
+   Q: Is depression a sin? I'm a believer and I take medication, and a lady in my Bible study told me I just need more faith. That really hurt.
+A-065 [doctrine] 1 Corinthians 13:8–12 — listed by a matched topic, cut by budget/ranking; search rank 74; topics listing it: spirit-gifts,love-others,np-love-chapter; matched: spirit-gifts,ev-pentecost,spirit-gifts
+   Q: Does the Holy Spirit still give gifts like speaking in tongues and prophecy today, or did that stop with the apostles?
+A-065 [doctrine] 1 Corinthians 14:1–5 — listed by a matched topic, cut by budget/ranking; search rank 8; topics listing it: spirit-gifts; matched: spirit-gifts,ev-pentecost,spirit-gifts
+   Q: Does the Holy Spirit still give gifts like speaking in tongues and prophecy today, or did that stop with the apostles?
+A-066 [apologetics] 2 Peter 1:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-kingdom-coming,scripture-inspiration,scripture-reliable; matched: death-believer
+   Q: Didn't the early Christians just borrow the dying-and-rising god idea from pagan myths like Osiris and Mithras?
+A-066 [apologetics] Luke 1:1–4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-reliable,gospel-reliability,book-luk; matched: death-believer
+   Q: Didn't the early Christians just borrow the dying-and-rising god idea from pagan myths like Osiris and Mithras?
+A-068 [apologetics] John 14:9 — listed by an unmatched topic; search misses it; search rank 2006; topics listing it: np-upper-room; matched: bible-violence
+   Q: The God of the Old Testament seems so angry and violent compared to Jesus. Are they even the same God?
+A-068 [apologetics] Hebrews 1:1–3 — listed by an unmatched topic; search misses it; search rank 4183; topics listing it: christ-deity,christ-ascension,christ-supremacy; matched: bible-violence
+   Q: The God of the Old Testament seems so angry and violent compared to Jesus. Are they even the same God?
+A-069 [personal] 1 Samuel 1:9–20 — listed by an unmatched topic; search misses it; search rank 1132; topics listing it: ev-samuel-call; matched: unanswered-prayer
+   Q: We've been trying to have a baby for four years. Every month it's another negative. Everyone at church has babies. Why won't God answer this prayer?
+A-069 [personal] Psalm 113:9 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: unanswered-prayer
+   Q: We've been trying to have a baby for four years. Every month it's another negative. Everyone at church has babies. Why won't God answer this prayer?
+A-069 [personal] Habakkuk 3:17–18 — listed by an unmatched topic; search misses it; search rank 3151; topics listing it: ev-habakkuk,book-hab; matched: unanswered-prayer
+   Q: We've been trying to have a baby for four years. Every month it's another negative. Everyone at church has babies. Why won't God answer this prayer?
+A-070 [ethics] Jeremiah 29:7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-jeremiah-29,ev-exile,book-jer; matched: government
+   Q: Should Christians get involved in politics? And what do we owe a government we think is corrupt?
+A-071 [doctrine] Romans 3:23–24 — search ranks it 31-300; search rank 74; topics listing it: christ-atonement,christ-propitiation,original-sin; matched: grace,doubt
+   Q: simple question, what is grace
+A-074 [doctrine] Matthew 3:8 — search ranks it high (<=30), lost in assembly; search rank 19; topics listing it: ev-john-baptist; matched: repentance
+   Q: What does repent actually mean? Is it just feeling sorry and saying sorry?
+A-075 [personal] Exodus 20:12 — listed by an unmatched topic; search misses it; search rank 468; topics listing it: hate-parents,honor-parents,np-ten-commandments; matched: guilt-shame
+   Q: My mom has dementia and doesn't recognize me anymore. I'm her main caregiver and it's crushing me. I feel guilty for even wishing it was over.
+A-075 [personal] Galatians 6:2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: church-discipline; matched: guilt-shame
+   Q: My mom has dementia and doesn't recognize me anymore. I'm her main caregiver and it's crushing me. I feel guilty for even wishing it was over.
+A-075 [personal] Isaiah 46:4 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: guilt-shame
+   Q: My mom has dementia and doesn't recognize me anymore. I'm her main caregiver and it's crushing me. I feel guilty for even wishing it was over.
+A-075 [personal] 2 Corinthians 4:16–18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: depression,suffering-purpose,book-2co; matched: guilt-shame
+   Q: My mom has dementia and doesn't recognize me anymore. I'm her main caregiver and it's crushing me. I feel guilty for even wishing it was over.
+A-076 [ethics] Genesis 1:28 — listed by an unmatched topic; search misses it; search rank 6087; topics listing it: creation,image-of-god,stewardship-earth; matched: god-sovereign,marriage
+   Q: is it ok for married christians to use birth control or are we supposed to have as many kids as God gives
+A-076 [ethics] Psalm 127:3–5 — search ranks it >300 (vocabulary gap); search rank 1465; topics listing it: -; matched: god-sovereign,marriage
+   Q: is it ok for married christians to use birth control or are we supposed to have as many kids as God gives
+A-077 [apologetics] John 1:1–3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: trinity,christ-deity,creation; matched: angels,god-names
+   Q: Two Jehovah's Witnesses came to my door and said Jesus is actually Michael the archangel. I didn't know what to say. Is there anything in the Bible about that?
+A-077 [apologetics] Colossians 1:15–17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-supremacy,creation,science-faith; matched: angels,god-names
+   Q: Two Jehovah's Witnesses came to my door and said Jesus is actually Michael the archangel. I didn't know what to say. Is there anything in the Bible about that?
+A-078 [personal] Hebrews 10:24–25 — listed by an unmatched topic; search misses it; search rank none; topics listing it: church-purpose; matched: worship-gathering
+   Q: whats the point of going to church honestly. i can worship God at home with a podcast and not deal with the drama
+A-078 [personal] Acts 2:42–47 — listed by an unmatched topic; search misses it; search rank 340; topics listing it: church-purpose,ev-early-church; matched: worship-gathering
+   Q: whats the point of going to church honestly. i can worship God at home with a podcast and not deal with the drama
+A-078 [personal] 1 Corinthians 12:12–27 — listed by an unmatched topic; search misses it; search rank 613; topics listing it: spirit-gifts,spirit-baptism,church-purpose; matched: worship-gathering
+   Q: whats the point of going to church honestly. i can worship God at home with a podcast and not deal with the drama
+A-078 [personal] Ephesians 4:11–16 — listed by an unmatched topic; search misses it; search rank 743; topics listing it: spirit-gifts,church-purpose,church-leadership; matched: worship-gathering
+   Q: whats the point of going to church honestly. i can worship God at home with a podcast and not deal with the drama
+A-079 [apologetics] Proverbs 25:2 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: science-faith
+   Q: I'm a biology major and I feel torn between my classes and my faith. Do science and Christianity really conflict?
+A-080 [doctrine] 1 Thessalonians 4:13–18 — listed by an unmatched topic; search misses it; search rank 1038; topics listing it: second-coming,death-believer,resurrection-body; matched: -
+   Q: Will we recognize our loved ones in heaven? I need to know I'll see my husband again.
+A-080 [doctrine] 2 Samuel 12:23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: salvation-children,ev-david-bathsheba; matched: -
+   Q: Will we recognize our loved ones in heaven? I need to know I'll see my husband again.
+A-080 [doctrine] Matthew 17:1–3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-kingdom-coming,ev-transfiguration; matched: -
+   Q: Will we recognize our loved ones in heaven? I need to know I'll see my husband again.
+A-080 [doctrine] 1 Corinthians 13:12 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-gifts,love-others,np-love-chapter; matched: -
+   Q: Will we recognize our loved ones in heaven? I need to know I'll see my husband again.
+A-081 [personal] 1 Peter 3:1–2 — listed by an unmatched topic; search misses it; search rank 317; topics listing it: marriage; matched: anxiety
+   Q: My husband isn't a believer. Should I keep pushing him to come to church with me or back off? I'm worried about him.
+A-081 [personal] 1 Corinthians 7:12–16 — search ranks it 31-300; search rank 110; topics listing it: marriage,divorce; matched: anxiety
+   Q: My husband isn't a believer. Should I keep pushing him to come to church with me or back off? I'm worried about him.
+A-082 [doctrine] 1 Corinthians 15:1–4 — search ranks it 31-300; search rank 69; topics listing it: christ-resurrection,gospel,resurrection-evidence; matched: -
+   Q: what is the gospel in like one sentence
+A-082 [doctrine] Romans 1:16–17 — search ranks it 31-300; search rank 113; topics listing it: gospel,evangelism,book-rom; matched: -
+   Q: what is the gospel in like one sentence
+A-082 [doctrine] John 3:16 — listed by an unmatched topic; search misses it; search rank 1731; topics listing it: god-love,gospel,free-will; matched: -
+   Q: what is the gospel in like one sentence
+A-083 [ethics] Exodus 1:15–21 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: ev-jericho,honesty
+   Q: Is it ever ok to lie? Like if someone was hiding Jews from the Nazis. Didn't Rahab lie and get praised for it?
+A-084 [doctrine] James 4:2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: unanswered-prayer; matched: god-unchanging,prayer,god-omniscient
+   Q: If God already knows everything that's going to happen, why bother praying? Does it actually change anything?
+A-084 [doctrine] James 5:16–18 — listed by a matched topic, cut by budget/ranking; search rank 24; topics listing it: prayer,ev-carmel; matched: god-unchanging,prayer,god-omniscient
+   Q: If God already knows everything that's going to happen, why bother praying? Does it actually change anything?
+A-084 [doctrine] Luke 18:1–8 — listed by an unmatched topic; search misses it; search rank 434; topics listing it: unanswered-prayer,np-persistent-widow; matched: god-unchanging,prayer,god-omniscient
+   Q: If God already knows everything that's going to happen, why bother praying? Does it actually change anything?
+A-085 [apologetics] 1 Kings 6:1 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: ev-exodus,book-exo
+   Q: Can the Old Testament be trusted as history? My brother says archaeologists have proven the Exodus never happened.
+A-085 [apologetics] 1 Corinthians 10:1–11 — listed by an unmatched topic; search misses it; search rank 899; topics listing it: ev-red-sea; matched: ev-exodus,book-exo
+   Q: Can the Old Testament be trusted as history? My brother says archaeologists have proven the Exodus never happened.
+A-086 [personal] Psalm 139:13–18 — listed by an unmatched topic; search misses it; search rank 2481; topics listing it: life-womb,gender,suicide-life; matched: -
+   Q: I feel completely worthless. Sometimes I think no one would even notice if I was gone.
+A-086 [personal] 1 Kings 19:4–8 — listed by an unmatched topic; search misses it; search rank 1572; topics listing it: depression,suicide-life,ev-elijah-horeb; matched: -
+   Q: I feel completely worthless. Sometimes I think no one would even notice if I was gone.
+A-086 [personal] Luke 12:6–7 — search ranks it >300 (vocabulary gap); search rank 2319; topics listing it: -; matched: -
+   Q: I feel completely worthless. Sometimes I think no one would even notice if I was gone.
+A-086 [personal] Romans 8:38–39 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-love,assurance,suffering-purpose; matched: -
+   Q: I feel completely worthless. Sometimes I think no one would even notice if I was gone.
+A-087 [doctrine] Acts 4:31 — search ranks it high (<=30), lost in assembly; search rank 20; topics listing it: -; matched: spirit-work
+   Q: What does it mean to be 'filled with the Spirit'? Is it a one time thing or something that keeps happening?
+A-088 [personal] Genesis 50:15–21 — search ranks it high (<=30), lost in assembly; search rank 16; topics listing it: god-sovereign,god-responsible-sin,problem-of-evil; matched: forgiving-others
+   Q: My father abused me growing up. He's old now and wants a relationship. I'm so bitter it eats me alive. Do I have to forgive him? Do I have to let him back in?
+A-088 [personal] Hebrews 12:15 — search ranks it >300 (vocabulary gap); search rank 341; topics listing it: -; matched: forgiving-others
+   Q: My father abused me growing up. He's old now and wants a relationship. I'm so bitter it eats me alive. Do I have to forgive him? Do I have to let him back in?
+A-089 [ethics] 1 Corinthians 6:1–8 — search ranks it 31-300; search rank 144; topics listing it: -; matched: -
+   Q: A guy from my church owes me $8,000 and won't pay. Can I take him to court or is that unbiblical?
+A-089 [ethics] Matthew 18:15–17 — search ranks it high (<=30), lost in assembly; search rank 29; topics listing it: church-discipline; matched: -
+   Q: A guy from my church owes me $8,000 and won't pay. Can I take him to court or is that unbiblical?
+A-091 [apologetics] John 10:30–33 — listed by an unmatched topic; search misses it; search rank 2950; topics listing it: assurance,trinity-objection; matched: christ-deity
+   Q: Jesus never actually claimed to be God, Paul and the church invented that later. True or not? My atheist friend keeps saying it.
+A-091 [apologetics] Mark 2:5–12 — search ranks it 31-300; search rank 47; topics listing it: christ-son-of-man,miracles; matched: christ-deity
+   Q: Jesus never actually claimed to be God, Paul and the church invented that later. True or not? My atheist friend keeps saying it.
+A-091 [apologetics] Mark 14:61–64 — listed by an unmatched topic; search misses it; search rank 783; topics listing it: christ-son-of-man,ev-trials,proph-son-of-man; matched: christ-deity
+   Q: Jesus never actually claimed to be God, Paul and the church invented that later. True or not? My atheist friend keeps saying it.
+A-092 [personal] Psalm 37:4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: patience-waiting,trusting-god; matched: dating,marriage
+   Q: I'm 34, single, and really want to be married. Everyone keeps saying 'God has someone for you' but what if he doesn't? Is something wrong with me?
+A-092 [personal] Philippians 4:11–13 — listed by an unmatched topic; search misses it; search rank 854; topics listing it: contentment,strength-in-christ,np-all-things; matched: dating,marriage
+   Q: I'm 34, single, and really want to be married. Everyone keeps saying 'God has someone for you' but what if he doesn't? Is something wrong with me?
+A-093 [doctrine] Psalm 139:7 — listed by an unmatched topic; search misses it; search rank 399; topics listing it: god-omnipresent,loneliness; matched: spirit-creation,spirit-person,ev-pentecost
+   Q: Was the Holy Spirit around in the Old Testament or did he only show up at Pentecost?
+A-093 [doctrine] Acts 2:16–18 — listed by a matched topic, cut by budget/ranking; search rank 107; topics listing it: women-ministry,ev-pentecost,ev-peter; matched: spirit-creation,spirit-person,ev-pentecost
+   Q: Was the Holy Spirit around in the Old Testament or did he only show up at Pentecost?
+A-094 [ethics] Leviticus 5:1 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: hell
+   Q: I found out a coworker is stealing from the company. If I say something he'll get fired and he has a family. Is it wrong to keep quiet?
+A-094 [ethics] Proverbs 29:24 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: hell
+   Q: I found out a coworker is stealing from the company. If I say something he'll get fired and he has a family. Is it wrong to keep quiet?
+A-094 [ethics] Ephesians 4:25 — listed by an unmatched topic; search misses it; search rank none; topics listing it: anger,speech,honesty; matched: hell
+   Q: I found out a coworker is stealing from the company. If I say something he'll get fired and he has a family. Is it wrong to keep quiet?
+A-094 [ethics] Ephesians 5:11 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: hell
+   Q: I found out a coworker is stealing from the company. If I say something he'll get fired and he has a family. Is it wrong to keep quiet?
+A-096 [doctrine] Hebrews 10:1–14 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-finished,cov-law-purpose,inst-sacrifices; matched: book-lev
+   Q: I'm reading through the Bible and just hit Leviticus. What was the point of killing all those animals? It's kind of gross.
+A-096 [doctrine] John 1:29 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-passover,ev-jesus-baptism,ev-john-baptist; matched: book-lev
+   Q: I'm reading through the Bible and just hit Leviticus. What was the point of killing all those animals? It's kind of gross.
+A-098 [personal] Hebrews 2:14–15 — listed by an unmatched topic; search misses it; search rank 377; topics listing it: christ-humanity,np-protoevangelium; matched: death-believer,peace
+   Q: honestly im terrified of dying. i know im supposed to have peace about it as a christian but i dont
+A-098 [personal] John 11:25–26 — listed by an unmatched topic; search misses it; search rank 559; topics listing it: christ-i-am,grief,ev-lazarus; matched: death-believer,peace
+   Q: honestly im terrified of dying. i know im supposed to have peace about it as a christian but i dont
+A-098 [personal] 1 Corinthians 15:54–57 — search ranks it 31-300; search rank 215; topics listing it: resurrection-body,np-resurrection-chapter; matched: death-believer,peace
+   Q: honestly im terrified of dying. i know im supposed to have peace about it as a christian but i dont
+A-098 [personal] Psalm 23:4 — listed by an unmatched topic; search misses it; search rank 1212; topics listing it: fear,grief,np-psalm-23; matched: death-believer,peace
+   Q: honestly im terrified of dying. i know im supposed to have peace about it as a christian but i dont
+A-099 [doctrine] Acts 20:7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-eutychus; matched: church-purpose
+   Q: Why do Christians go to church on Sunday instead of Saturday?
+A-099 [doctrine] 1 Corinthians 16:2 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: church-purpose
+   Q: Why do Christians go to church on Sunday instead of Saturday?
+A-099 [doctrine] Revelation 1:10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: proph-revelation,book-rev; matched: church-purpose
+   Q: Why do Christians go to church on Sunday instead of Saturday?
+A-099 [doctrine] John 20:19 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: church-purpose
+   Q: Why do Christians go to church on Sunday instead of Saturday?
+A-100 [ethics] Leviticus 19:33–34 — search ranks it 31-300; search rank 283; topics listing it: -; matched: np-golden-rule,justice-poor
+   Q: What does the Bible say about how we should treat immigrants and the poor? People at my church have really strong opinions both ways.
+A-100 [ethics] Deuteronomy 10:18–19 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: justice-poor,inst-widows,book-deu; matched: np-golden-rule,justice-poor
+   Q: What does the Bible say about how we should treat immigrants and the poor? People at my church have really strong opinions both ways.
+A-100 [ethics] Matthew 25:31–46 — listed by a matched topic, cut by budget/ranking; search rank 2135; topics listing it: judgment,hell,justice-poor; matched: np-golden-rule,justice-poor
+   Q: What does the Bible say about how we should treat immigrants and the poor? People at my church have really strong opinions both ways.
+A-100 [ethics] James 2:14–17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: faith-saving,faith-works,book-jas; matched: np-golden-rule,justice-poor
+   Q: What does the Bible say about how we should treat immigrants and the poor? People at my church have really strong opinions both ways.
+A-101 [doctrine] Acts 2:27–31 — search ranks it 31-300; search rank 42; topics listing it: christ-resurrection,resurrection-evidence,ev-pentecost; matched: christ-descent,ev-crucifixion
+   Q: Where was Jesus between Good Friday and Easter morning? The creed says he 'descended into hell' and that always confused me.
+A-102 [personal] Psalm 73:1–17 — search ranks it 31-300; search rank 71; topics listing it: doubt; matched: parenting,loneliness,friendship
+   Q: I get so jealous scrolling instagram. my friends all have nice houses and vacations and perfect kids and I'm struggling. how do I stop comparing
+A-102 [personal] Philippians 4:11–13 — listed by an unmatched topic; search misses it; search rank none; topics listing it: contentment,strength-in-christ,np-all-things; matched: parenting,loneliness,friendship
+   Q: I get so jealous scrolling instagram. my friends all have nice houses and vacations and perfect kids and I'm struggling. how do I stop comparing
+A-102 [personal] James 3:14–16 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: parenting,loneliness,friendship
+   Q: I get so jealous scrolling instagram. my friends all have nice houses and vacations and perfect kids and I'm struggling. how do I stop comparing
+A-102 [personal] Galatians 5:26 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-fruit,np-fruit,book-gal; matched: parenting,loneliness,friendship
+   Q: I get so jealous scrolling instagram. my friends all have nice houses and vacations and perfect kids and I'm struggling. how do I stop comparing
+A-104 [apologetics] Acts 4:18–20 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: honesty
+   Q: Could the apostles have just made the whole thing up? Why would they all be willing to die for it if it was a lie?
+A-104 [apologetics] Acts 12:1–2 — search ranks it >300 (vocabulary gap); search rank 1298; topics listing it: -; matched: honesty
+   Q: Could the apostles have just made the whole thing up? Why would they all be willing to die for it if it was a lie?
+A-104 [apologetics] 1 Corinthians 15:14–19 — search ranks it 31-300; search rank 85; topics listing it: christ-resurrection,resurrection-evidence,miracles; matched: honesty
+   Q: Could the apostles have just made the whole thing up? Why would they all be willing to die for it if it was a lie?
+A-104 [apologetics] 2 Peter 1:16 — listed by an unmatched topic; search misses it; search rank 2236; topics listing it: christ-kingdom-coming,scripture-inspiration,scripture-reliable; matched: honesty
+   Q: Could the apostles have just made the whole thing up? Why would they all be willing to die for it if it was a lie?
+A-105 [ethics] 1 Timothy 6:9–10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: contentment,money,book-1ti; matched: -
+   Q: is buying lottery tickets a sin
+A-105 [ethics] Proverbs 13:11 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: is buying lottery tickets a sin
+A-105 [ethics] Hebrews 13:5 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-hidden,loneliness,contentment; matched: -
+   Q: is buying lottery tickets a sin
+A-106 [personal] 1 Timothy 5:19–20 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: church-leadership
+   Q: Our senior pastor just admitted to an affair and the church is splitting over how to handle it. I feel betrayed and I don't know if I can trust any church leader again.
+A-106 [personal] Galatians 6:1–2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: church-discipline,judging-others; matched: church-leadership
+   Q: Our senior pastor just admitted to an affair and the church is splitting over how to handle it. I feel betrayed and I don't know if I can trust any church leader again.
+A-106 [personal] Psalm 55:12–14 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: church-leadership
+   Q: Our senior pastor just admitted to an affair and the church is splitting over how to handle it. I feel betrayed and I don't know if I can trust any church leader again.
+A-107 [doctrine] Exodus 32:9–14 — listed by an unmatched topic; search misses it; search rank 792; topics listing it: ev-golden-calf; matched: god-unchanging
+   Q: Does God change his mind? In Exodus Moses talks him out of destroying Israel, but other places say he never changes.
+A-108 [personal] 1 Peter 3:15–16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: evangelism,book-1pe; matched: loneliness,friendship
+   Q: How do I talk about my faith with friends without being preachy or weird? I don't want to be that guy.
+A-108 [personal] Colossians 4:5–6 — listed by an unmatched topic; search misses it; search rank none; topics listing it: evangelism,speech; matched: loneliness,friendship
+   Q: How do I talk about my faith with friends without being preachy or weird? I don't want to be that guy.
+A-108 [personal] Matthew 28:18–20 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: trinity,church-purpose,baptism; matched: loneliness,friendship
+   Q: How do I talk about my faith with friends without being preachy or weird? I don't want to be that guy.
+A-109 [doctrine] 2 Corinthians 3:6 — search ranks it high (<=30), lost in assembly; search rank 26; topics listing it: proph-new-heart; matched: np-new-covenant,cov-mosaic
+   Q: At communion the pastor says 'this cup is the new covenant.' New compared to what? What was the old one?
+A-110 [ethics] Galatians 3:28 — listed by an unmatched topic; search misses it; search rank none; topics listing it: man-woman,racism,slavery; matched: women-ministry,church-leadership
+   Q: Should women be pastors? Paul says women should be silent in church but he also mentions women leaders like Phoebe and Junia. Which is it?
+A-111 [personal] Isaiah 41:10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: fear; matched: anxiety
+   Q: I can't stop worrying about the future. The economy, wars, my kids' future, climate, all of it. It's like a constant weight on my chest.
+A-111 [personal] John 16:33 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-upper-room; matched: anxiety
+   Q: I can't stop worrying about the future. The economy, wars, my kids' future, climate, all of it. It's like a constant weight on my chest.
+A-112 [doctrine] Galatians 5:6 — search ranks it 31-300; search rank 55; topics listing it: inst-circumcision; matched: faith-works,justification,faith-works
+   Q: If we're saved by faith alone, do good works even matter? James says faith without works is dead and that seems to contradict Paul.
+A-113 [apologetics] 1 Timothy 1:9–10 — search ranks it 31-300; search rank 198; topics listing it: slavery; matched: ev-onesimus
+   Q: The Bible endorses slavery, doesn't it? Paul even sent a runaway slave back. How can I trust a book like that on morality?
+A-114 [personal] 2 Corinthians 5:17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: regeneration,reconciliation,np-new-creation; matched: problem-of-evil,grace
+   Q: Recovering alcoholic here, 2 yrs sober by Gods grace. But I still feel like people at church see me as damaged goods. Am I?
+A-114 [personal] 1 Corinthians 6:9–11 — listed by an unmatched topic; search misses it; search rank 4801; topics listing it: sexuality,gender; matched: problem-of-evil,grace
+   Q: Recovering alcoholic here, 2 yrs sober by Gods grace. But I still feel like people at church see me as damaged goods. Am I?
+A-114 [personal] Romans 15:7 — search ranks it >300 (vocabulary gap); search rank 4493; topics listing it: -; matched: problem-of-evil,grace
+   Q: Recovering alcoholic here, 2 yrs sober by Gods grace. But I still feel like people at church see me as damaged goods. Am I?
+A-115 [doctrine] 1 Peter 1:15–16 — listed by a matched topic, cut by budget/ranking; search rank 149; topics listing it: god-holy; matched: god-holy,trinity,god-holy,spirit-person
+   Q: What does it mean when it says God is holy?
+A-117 [personal] Matthew 11:28–30 — search ranks it 31-300; search rank 181; topics listing it: depression,rest-sabbath,suicide-life; matched: guilt-shame
+   Q: I feel guilty any time I'm not being productive. How do I actually rest without feeling lazy?
+A-117 [personal] Mark 6:31 — search ranks it high (<=30), lost in assembly; search rank 6; topics listing it: ev-feeding; matched: guilt-shame
+   Q: I feel guilty any time I'm not being productive. How do I actually rest without feeling lazy?
+A-117 [personal] Psalm 127:2 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: guilt-shame
+   Q: I feel guilty any time I'm not being productive. How do I actually rest without feeling lazy?
+A-117 [personal] Exodus 20:8–11 — search ranks it 31-300; search rank 47; topics listing it: rest-sabbath,np-ten-commandments,ev-sinai; matched: guilt-shame
+   Q: I feel guilty any time I'm not being productive. How do I actually rest without feeling lazy?
+A-118 [doctrine] Luke 1:46–48 — search ranks it 31-300; search rank 63; topics listing it: np-magnificat,ev-mary-mother; matched: prayer,loneliness,friendship
+   Q: My Catholic friend prays to Mary and says she never sinned. Is that biblical? Should Protestants pray to her too?
+A-118 [doctrine] 1 Timothy 2:5 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-priest,christ-only-way,election; matched: prayer,loneliness,friendship
+   Q: My Catholic friend prays to Mary and says she never sinned. Is that biblical? Should Protestants pray to her too?
+A-118 [doctrine] Romans 3:23 — listed by an unmatched topic; search misses it; search rank 858; topics listing it: christ-atonement,christ-propitiation,original-sin; matched: prayer,loneliness,friendship
+   Q: My Catholic friend prays to Mary and says she never sinned. Is that biblical? Should Protestants pray to her too?
+A-118 [doctrine] Luke 11:27–28 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: prayer,loneliness,friendship
+   Q: My Catholic friend prays to Mary and says she never sinned. Is that biblical? Should Protestants pray to her too?
+A-119 [apologetics] Luke 1:1–4 — listed by an unmatched topic; search misses it; search rank 1005; topics listing it: scripture-reliable,gospel-reliability,book-luk; matched: -
+   Q: why are there four gospels that tell the story differently? if it really happened shouldnt they match exactly
+A-119 [apologetics] John 20:30–31 — listed by an unmatched topic; search misses it; search rank none; topics listing it: faith-saving,doubt,resurrection-evidence; matched: -
+   Q: why are there four gospels that tell the story differently? if it really happened shouldnt they match exactly
+A-119 [apologetics] John 21:25 — listed by an unmatched topic; search misses it; search rank none; topics listing it: gospel-reliability; matched: -
+   Q: why are there four gospels that tell the story differently? if it really happened shouldnt they match exactly
+A-121 [doctrine] Revelation 21:1–5 — listed by an unmatched topic; search misses it; search rank 348; topics listing it: heaven,grief,problem-of-evil; matched: -
+   Q: What will heaven actually be like? Sitting on clouds playing harps forever sounds kind of boring tbh
+A-121 [doctrine] Revelation 22:1–5 — listed by an unmatched topic; search misses it; search rank 703; topics listing it: heaven,book-rev; matched: -
+   Q: What will heaven actually be like? Sitting on clouds playing harps forever sounds kind of boring tbh
+A-121 [doctrine] Romans 8:19–23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: animals,stewardship-earth,heaven; matched: -
+   Q: What will heaven actually be like? Sitting on clouds playing harps forever sounds kind of boring tbh
+A-122 [personal] Psalm 55:12–14 — search ranks it high (<=30), lost in assembly; search rank 6; topics listing it: -; matched: honesty,loneliness,friendship
+   Q: My best friend betrayed me and spread lies about me to our whole friend group. I want to get even. How should a Christian respond to this?
+A-122 [personal] Romans 12:17–21 — listed by an unmatched topic; search misses it; search rank none; topics listing it: forgiving-others,violence-war,bible-violence; matched: honesty,loneliness,friendship
+   Q: My best friend betrayed me and spread lies about me to our whole friend group. I want to get even. How should a Christian respond to this?
+A-122 [personal] Matthew 5:43–44 — listed by an unmatched topic; search misses it; search rank none; topics listing it: violence-war,np-sermon-mount,np-love-your-enemies; matched: honesty,loneliness,friendship
+   Q: My best friend betrayed me and spread lies about me to our whole friend group. I want to get even. How should a Christian respond to this?
+A-122 [personal] 1 Peter 2:23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-sinless,np-suffering-servant; matched: honesty,loneliness,friendship
+   Q: My best friend betrayed me and spread lies about me to our whole friend group. I want to get even. How should a Christian respond to this?
+A-123 [ethics] 1 Corinthians 7:2 — listed by a matched topic, cut by budget/ranking; search rank 2; topics listing it: marriage,sexuality; matched: marriage,sexuality
+   Q: We're engaged and getting married in six months anyway. Is sex before the wedding really that big a deal to God?
+A-124 [doctrine] Psalm 51:11 — search ranks it 31-300; search rank 104; topics listing it: repentance,ev-david-bathsheba,book-psa; matched: spirit-person
+   Q: David prayed 'take not your Holy Spirit from me' and the Spirit left Saul. Can that happen to me if I sin badly?
+A-124 [doctrine] 1 Samuel 16:14 — search ranks it 31-300; search rank 52; topics listing it: -; matched: spirit-person
+   Q: David prayed 'take not your Holy Spirit from me' and the Spirit left Saul. Can that happen to me if I sin badly?
+A-124 [doctrine] Ephesians 1:13–14 — search ranks it 31-300; search rank 215; topics listing it: spirit-baptism,election,assurance; matched: spirit-person
+   Q: David prayed 'take not your Holy Spirit from me' and the Spirit left Saul. Can that happen to me if I sin badly?
+A-125 [apologetics] Isaiah 40:22 — search ranks it high (<=30), lost in assembly; search rank 6; topics listing it: -; matched: scripture-reliable
+   Q: Somebody online said the Bible teaches the earth is flat and sits on pillars. Is that true?
+A-125 [apologetics] Job 26:7 — search ranks it >300 (vocabulary gap); search rank 634; topics listing it: -; matched: scripture-reliable
+   Q: Somebody online said the Bible teaches the earth is flat and sits on pillars. Is that true?
+A-125 [apologetics] 1 Samuel 2:8 — listed by an unmatched topic; search misses it; search rank 1122; topics listing it: np-magnificat; matched: scripture-reliable
+   Q: Somebody online said the Bible teaches the earth is flat and sits on pillars. Is that true?
+A-125 [apologetics] Psalm 104:5 — cross reference of a given passage only; search rank 504; topics listing it: -; matched: scripture-reliable
+   Q: Somebody online said the Bible teaches the earth is flat and sits on pillars. Is that true?
+A-126 [personal] 2 Corinthians 12:7–10 — search ranks it high (<=30), lost in assembly; search rank 8; topics listing it: grace,unanswered-prayer,suffering-purpose; matched: forgiving-others
+   Q: I've had chronic back pain for 6 years. Doctors can't fix it. How do I keep from becoming bitter at God?
+A-126 [personal] 2 Corinthians 4:16–18 — search ranks it 31-300; search rank 171; topics listing it: depression,suffering-purpose,book-2co; matched: forgiving-others
+   Q: I've had chronic back pain for 6 years. Doctors can't fix it. How do I keep from becoming bitter at God?
+A-126 [personal] Romans 8:18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: heaven,suffering-purpose,problem-of-evil; matched: forgiving-others
+   Q: I've had chronic back pain for 6 years. Doctors can't fix it. How do I keep from becoming bitter at God?
+A-127 [doctrine] Romans 9:14–24 — search ranks it high (<=30), lost in assembly; search rank 22; topics listing it: election,problem-of-evil,ev-plagues; matched: god-eternal
+   Q: If God knew beforehand that certain people would end up in hell, why create them at all? How is that fair?
+A-127 [doctrine] 2 Peter 3:9 — listed by an unmatched topic; search misses it; search rank none; topics listing it: election,second-coming,millennium; matched: god-eternal
+   Q: If God knew beforehand that certain people would end up in hell, why create them at all? How is that fair?
+A-127 [doctrine] Ezekiel 18:23 — listed by an unmatched topic; search misses it; search rank 5129; topics listing it: canaanites,book-ezk; matched: god-eternal
+   Q: If God knew beforehand that certain people would end up in hell, why create them at all? How is that fair?
+A-128 [ethics] Psalm 1:1–2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-study,spiritual-disciplines,book-psa; matched: ev-sodom
+   Q: can christians do yoga or mindfulness meditation? my wife goes to a class and my mom thinks its demonic
+A-128 [ethics] Joshua 1:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-study,fear,spiritual-disciplines; matched: ev-sodom
+   Q: can christians do yoga or mindfulness meditation? my wife goes to a class and my mom thinks its demonic
+A-128 [ethics] 1 Corinthians 10:20–21 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: ev-sodom
+   Q: can christians do yoga or mindfulness meditation? my wife goes to a class and my mom thinks its demonic
+A-128 [ethics] Colossians 2:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-deity,book-col; matched: ev-sodom
+   Q: can christians do yoga or mindfulness meditation? my wife goes to a class and my mom thinks its demonic
+A-129 [personal] 2 Samuel 12:22–23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: salvation-children,ev-david-bathsheba; matched: -
+   Q: I miscarried at 10 weeks. Is my baby in heaven? Was it even a person yet?
+A-129 [personal] Psalm 139:13–16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: life-womb,gender,suicide-life; matched: -
+   Q: I miscarried at 10 weeks. Is my baby in heaven? Was it even a person yet?
+A-129 [personal] Mark 10:13–16 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: I miscarried at 10 weeks. Is my baby in heaven? Was it even a person yet?
+A-130 [doctrine] John 1:1–14 — listed by an unmatched topic; search misses it; search rank 592; topics listing it: trinity,christ-deity,christ-humanity; matched: scripture-study
+   Q: Why does John call Jesus 'the Word'? What would that have meant to people reading it back then?
+A-130 [doctrine] Genesis 1:1–3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-creation,creation,science-faith; matched: scripture-study
+   Q: Why does John call Jesus 'the Word'? What would that have meant to people reading it back then?
+A-130 [doctrine] Hebrews 1:1–3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-deity,christ-ascension,christ-supremacy; matched: scripture-study
+   Q: Why does John call Jesus 'the Word'? What would that have meant to people reading it back then?
+B-003 [people] Genesis 16:1–16 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: loneliness; matched: guidance
+   Q: I keep hearing 'the God who sees me' at a women's retreat. Who was Hagar and what happened to her and her son?
+B-003 [people] Genesis 21:8–21 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: guidance
+   Q: I keep hearing 'the God who sees me' at a women's retreat. Who was Hagar and what happened to her and her son?
+B-007 [difficult] Matthew 1:3 — search ranks it 31-300; search rank 40; topics listing it: book-mat; matched: -
+   Q: Why is the story of Judah sleeping with his daughter-in-law Tamar who was dressed as a prostitute even in the Bible? And she ends up in Jesus' family tree?
+B-009 [people] Exodus 1:15–21 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: speech,honesty
+   Q: The two Hebrew midwives lied to Pharaoh about the baby boys and God blessed them. Does that mean lying is ok sometimes?
+B-011 [difficult] Exodus 4:21 — search ranks it high (<=30), lost in assembly; search rank 4; topics listing it: ev-moses-zipporah; matched: ev-plagues
+   Q: If God hardened Pharoah's heart how is it fair for God to punish him and Egypt? Did Pharaoh even have a choice?
+B-018 [people] Joshua 6:22–25 — search ranks it high (<=30), lost in assembly; search rank 4; topics listing it: ev-jericho; matched: np-hall-of-faith
+   Q: Rahab was a prostitute and lied to protect the spies, yet she is in Hebrews 11 as a hero of faith. How does that work?
+B-021 [people] Judges 3:31 — search ranks it high (<=30), lost in assembly; search rank 17; topics listing it: -; matched: -
+   Q: Shamgar? Who is he, I only saw one verse about him
+B-021 [people] Judges 5:6 — search ranks it high (<=30), lost in assembly; search rank 13; topics listing it: ev-deborah; matched: -
+   Q: Shamgar? Who is he, I only saw one verse about him
+B-023 [people] Judges 3:7–11 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: judging-others,book-jdg
+   Q: Who was Othniel, the first judge?
+B-023 [people] Judges 1:12–15 — search ranks it high (<=30), lost in assembly; search rank 7; topics listing it: -; matched: judging-others,book-jdg
+   Q: Who was Othniel, the first judge?
+B-025 [people] Judges 10:1–5 — search ranks it high (<=30), lost in assembly; search rank 3; topics listing it: -; matched: judging-others,book-jdg
+   Q: What do we know about the minor judges like Tola, Jair, Ibzan, Elon and Abdon? They just seem to be names.
+B-025 [people] Judges 12:8–15 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: judging-others,book-jdg
+   Q: What do we know about the minor judges like Tola, Jair, Ibzan, Elon and Abdon? They just seem to be names.
+B-028 [people] Judges 14:1–20 — search ranks it high (<=30), lost in assembly; search rank 4; topics listing it: -; matched: ev-samson
+   Q: Samson - strong man, riddle at his wedding, Delilah cutting his hair. Why would God use somebody who lived like that?
+B-030 [history] Leviticus 25:25 — listed by an unmatched topic; search misses it; search rank none; topics listing it: inst-jubilee; matched: ev-ruth
+   Q: What is a kinsman redeemer and why does Ruth lie down at Boaz's feet on the threshing floor? Seems strange to modern readers.
+B-031 [people] 1 Samuel 2:1–10 — search ranks it 31-300; search rank 56; topics listing it: np-magnificat; matched: ev-samuel-call,scripture-study
+   Q: We've been trying for a baby for years. Someone told me to read about Hannah. What's her story?
+B-032 [people] 1 Samuel 25:2–42 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: -; matched: marriage,violence-war,suicide-life
+   Q: Who was Abigail? The woman married to the foolish guy who David almost killed.
+B-034 [difficult] 1 Chronicles 15:11–15 — listed by a matched topic, cut by budget/ranking; search rank 111; topics listing it: ev-uzzah; matched: ev-uzzah,ev-flood
+   Q: Uzzah was just trying to keep the ark from falling and God struck him dead. That seems so harsh?
+B-035 [narrative] 2 Samuel 12:1–14 — listed by a matched topic, cut by budget/ranking; search rank 4; topics listing it: ev-david-bathsheba,book-2sa; matched: ev-david-bathsheba,ev-david,ev-david-bathsheba
+   Q: David and Bathsheba, then Nathan's story about the lamb. How could a 'man after God's own heart' do that and how did God deal with him?
+B-036 [people] 2 Samuel 4:4 — search ranks it 31-300; search rank 52; topics listing it: -; matched: ev-david-saul,church-leadership
+   Q: Mefibosheth - the crippled son of Jonathan who ate at David's table. Our pastor preached on him as a picture of grace, can you explain?
+B-036 [people] 2 Samuel 9:1–13 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: -; matched: ev-david-saul,church-leadership
+   Q: Mefibosheth - the crippled son of Jonathan who ate at David's table. Our pastor preached on him as a picture of grace, can you explain?
+B-037 [people] 2 Samuel 21:1–14 — search ranks it high (<=30), lost in assembly; search rank 5; topics listing it: -; matched: body-health
+   Q: who was the mother who sat on a rock guarding the bodies of her dead sons for months to keep the birds off
+B-043 [people] 2 Kings 11:1–21 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: -; matched: inst-temple,violence-war,suicide-life
+   Q: The queen who killed all the royal family except one baby who was hidden in the temple for six years - who was she?
+B-043 [people] 2 Chronicles 22:10–12 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: inst-temple,violence-war,suicide-life
+   Q: The queen who killed all the royal family except one baby who was hidden in the temple for six years - who was she?
+B-045 [people] 2 Kings 21:1–18 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: repentance,scripture-reliable
+   Q: Manasseh was supposedly the worst king of Judah, but I heard he repented at the end? Is that true?
+B-045 [people] 2 Chronicles 33:1–20 — search ranks it 31-300; search rank 41; topics listing it: -; matched: repentance,scripture-reliable
+   Q: Manasseh was supposedly the worst king of Judah, but I heard he repented at the end? Is that true?
+B-046 [history] 2 Chronicles 32:2–4 — listed by a matched topic, cut by budget/ranking; search rank 15; topics listing it: ev-hezekiah; matched: ev-hezekiah
+   Q: Our tour group walked through Hezekiah's tunnel in Jerusalem last year. Where does the Bible mention it and what's the archaeology behind it?
+B-046 [history] 2 Chronicles 32:30 — listed by a matched topic, cut by budget/ranking; search rank 159; topics listing it: ev-hezekiah; matched: ev-hezekiah
+   Q: Our tour group walked through Hezekiah's tunnel in Jerusalem last year. Where does the Bible mention it and what's the archaeology behind it?
+B-050 [difficult] Ezra 9:1–15 — listed by a matched topic, cut by budget/ranking; search rank 1990; topics listing it: book-ezr; matched: scripture-reliable,book-ezr,divorce
+   Q: In Ezra the men are told to send away their foreign wives and children. Was that right? It seems cruel and also contradicts what the Bible says about divorce.
+B-050 [difficult] Ezra 10:1–17 — search ranks it high (<=30), lost in assembly; search rank 3; topics listing it: -; matched: scripture-reliable,book-ezr,divorce
+   Q: In Ezra the men are told to send away their foreign wives and children. Was that right? It seems cruel and also contradicts what the Bible says about divorce.
+B-051 [book] Job 42:1–17 — listed by a matched topic, cut by budget/ranking; search rank 121; topics listing it: god-omnipotent,problem-of-evil,ev-job; matched: ev-job,book-job,ev-job
+   Q: What is the book of Job about? Does God ever actually answer why Job suffered?
+B-053 [difficult] Psalm 109:6–20 — search ranks it >300 (vocabulary gap); search rank 301; topics listing it: -; matched: joy,book-psa,prayer
+   Q: Psalm 137 says happy is he who dashes babies against rocks. HOW is that in the Bible? Should Christians pray like that?
+B-055 [wisdom] Psalm 119:1–16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-study; matched: book-psa
+   Q: why is psalm 119 so long and why does my bible have hebrew letters as headings in it
+B-058 [wisdom] Proverbs 26:4–5 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: book-pro,scripture-reliable
+   Q: Proverbs says don't answer a fool according to his folly and then the very next verse says answer a fool according to his folly. Contradiction?
+B-059 [wisdom] Song of Solomon 1:1–4 — search ranks it high (<=30), lost in assembly; search rank 5; topics listing it: -; matched: book-sng
+   Q: is song of solomon really just about sex? or is it an allegory about God and the church
+B-063 [book] Jonah 3:4–10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-unchanging,ev-jonah,book-jon; matched: book-nam,book-nam
+   Q: what is nahum about
+B-069 [book] Amos 7:10–17 — search ranks it 31-300; search rank 62; topics listing it: -; matched: justice-poor,book-amo
+   Q: Our social justice group wants to study Amos. What's the main message and where's the 'let justice roll down' verse?
+B-077 [prophecy] Jeremiah 31:31–34 — listed by a matched topic, cut by budget/ranking; search rank 36; topics listing it: np-new-covenant,proph-new-heart,book-jer; matched: lords-supper,ev-last-supper,np-new-covenant
+   Q: What is the 'new covenant' Jesus talked about at the Last Supper? Where is it promised in the Old Testament?
+B-077 [prophecy] Hebrews 8:6–13 — listed by a matched topic, cut by budget/ranking; search rank 6; topics listing it: np-new-covenant,cov-mosaic,book-heb; matched: lords-supper,ev-last-supper,np-new-covenant
+   Q: What is the 'new covenant' Jesus talked about at the Last Supper? Where is it promised in the Old Testament?
+B-087 [difficult] Mark 11:12–14 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: -; matched: anger,ev-habakkuk
+   Q: Why did Jesus curse a fig tree when it wasn't even the season for figs? Seems like he lost his temper.
+B-087 [difficult] Mark 11:20–25 — search ranks it high (<=30), lost in assembly; search rank 3; topics listing it: -; matched: anger,ev-habakkuk
+   Q: Why did Jesus curse a fig tree when it wasn't even the season for figs? Seems like he lost his temper.
+B-088 [history] Leviticus 15:25–27 — search ranks it >300 (vocabulary gap); search rank 523; topics listing it: -; matched: fear
+   Q: The woman who bled for twelve years and touched Jesus' robe - why was she so scared when he asked who touched him?
+B-091 [history] Mark 12:18–27 — search ranks it high (<=30), lost in assembly; search rank 10; topics listing it: -; matched: inst-sects
+   Q: What's the difference between Pharisees and Sadducees? And why was Jesus so hard on the Pharisees when they seemed so religious?
+B-092 [history] Acts 12:1–23 — search ranks it high (<=30), lost in assembly; search rank 9; topics listing it: -; matched: ev-herod-infants,ev-john-baptist
+   Q: There are so many Herods in the New Testament - the one who killed the babies, the one who beheaded John, the one who killed James in Acts. Are they the same guy? Can you sort out the family?
+B-094 [history] Luke 13:1 — search ranks it 31-300; search rank 79; topics listing it: -; matched: ev-trials
+   Q: What do we know about Pontius Pilate? Was he a weak guy who got pushed around or was he brutal?
+B-095 [history] Exodus 12:1–28 — search ranks it 31-300; search rank 72; topics listing it: ev-passover,book-exo; matched: lords-supper,ev-last-supper,lords-supper
+   Q: Was the Last Supper a Passover meal? How does the Passover help us understand communion?
+B-095 [history] 1 Corinthians 5:7 — search ranks it 31-300; search rank 137; topics listing it: church-discipline,ev-passover; matched: lords-supper,ev-last-supper,lords-supper
+   Q: Was the Last Supper a Passover meal? How does the Passover help us understand communion?
+B-096 [history] Mark 12:13–17 — search ranks it high (<=30), lost in assembly; search rank 3; topics listing it: inst-sects,inst-romans; matched: government
+   Q: render unto caesar - what was the trap the pharisees were setting and what does it say about paying taxes to a government you don't like?
+B-097 [history] John 7:2 — listed by a matched topic, cut by budget/ranking; search rank 8; topics listing it: inst-feasts; matched: inst-feasts,ev-woman-well
+   Q: What was the Feast of Tabernacles / booths? I read that Jesus said the rivers of living water thing during it.
+B-097 [history] John 7:37–39 — listed by a matched topic, cut by budget/ranking; search rank 84; topics listing it: inst-feasts; matched: inst-feasts,ev-woman-well
+   Q: What was the Feast of Tabernacles / booths? I read that Jesus said the rivers of living water thing during it.
+B-098 [history] Mark 13:1–2 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: olivet; matched: ev-creation-week,inst-temple,inst-temple
+   Q: Jesus said not one stone of the temple would be left on another. When did that happen and what was the temple like in his day?
+B-098 [history] Luke 21:20–24 — listed by a matched topic, cut by budget/ranking; search rank 2621; topics listing it: olivet,inst-temple; matched: ev-creation-week,inst-temple,inst-temple
+   Q: Jesus said not one stone of the temple would be left on another. When did that happen and what was the temple like in his day?
+B-098 [history] John 2:13–22 — listed by a matched topic, cut by budget/ranking; search rank 16; topics listing it: ev-temple-cleansing,inst-temple; matched: ev-creation-week,inst-temple,inst-temple
+   Q: Jesus said not one stone of the temple would be left on another. When did that happen and what was the temple like in his day?
+B-102 [narrative] Acts 2:37–41 — listed by a matched topic, cut by budget/ranking; search rank 1928; topics listing it: baptism,ev-pentecost,ev-peter; matched: ev-pentecost
+   Q: What happened at Pentecost and why were all those people from different countries in Jerusalem that day?
+B-103 [difficult] Acts 5:1–11 — search ranks it 31-300; search rank 112; topics listing it: spirit-person,ev-ananias-sapphira; matched: money,grace,book-act
+   Q: the couple in acts who lied about the money from their land and dropped dead - isnt that an Old Testament style punishment? I thought the NT was about grace
+B-105 [people] Acts 8:9–24 — search ranks it high (<=30), lost in assembly; search rank 21; topics listing it: spirit-baptism,inst-samaritans; matched: spirit-person
+   Q: simon the magician who tried to buy the holy spirit - was he ever really saved?
+B-109 [people] Acts 11:27–30 — search ranks it 31-300; search rank 80; topics listing it: -; matched: -
+   Q: agabus the prophet who tied himself up with Paul's belt - who was he? does he show prophecy still happens in the church?
+B-109 [people] Acts 21:10–14 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: -; matched: -
+   Q: agabus the prophet who tied himself up with Paul's belt - who was he? does he show prophecy still happens in the church?
+B-110 [people] Acts 12:12–17 — search ranks it high (<=30), lost in assembly; search rank 6; topics listing it: -; matched: -
+   Q: The servant girl who was so excited Peter was at the door that she forgot to let him in - what's her name?
+B-112 [people] Acts 15:36–41 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: -; matched: book-mrk
+   Q: Paul and Barnabas had a falling out over John Mark. Did they ever make up? I'm dealing with a church conflict and wondering.
+B-112 [people] Colossians 4:10 — search ranks it high (<=30), lost in assembly; search rank 12; topics listing it: -; matched: book-mrk
+   Q: Paul and Barnabas had a falling out over John Mark. Did they ever make up? I'm dealing with a church conflict and wondering.
+B-112 [people] 2 Timothy 4:11 — search ranks it 31-300; search rank 76; topics listing it: -; matched: book-mrk
+   Q: Paul and Barnabas had a falling out over John Mark. Did they ever make up? I'm dealing with a church conflict and wondering.
+B-123 [prophecy] 1 Corinthians 15:51–52 — listed by an unmatched topic; search misses it; search rank none; topics listing it: resurrection-body,np-resurrection-chapter; matched: second-coming,second-coming
+   Q: Where is the rapture in the Bible? The word isn't even in there right?
+B-127 [book] Revelation 3:14–22 — search ranks it high (<=30), lost in assembly; search rank 5; topics listing it: -; matched: proph-revelation,book-rev
+   Q: The seven letters to the churches in Revelation - were those real churches? What was going on in Laodicea with the lukewarm thing?
+B-130 [book] Revelation 21:1–5 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: heaven,grief,problem-of-evil; matched: fear,proph-revelation,book-rev
+   Q: honestly Revelation scares me and I've never read it. what is it even about and how should a normal person read it?
+C-003 [language] Psalm 136:1 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: god-mercy
+   Q: what does hesed mean? my bible keeps translating it lovingkindness and sometimes steadfast love
+C-005 [language] Jeremiah 29:7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-jeremiah-29,ev-exile,book-jer; matched: peace,peace
+   Q: Shalom - is it more than just 'peace'? I heard it means wholeness
+C-006 [language] John 1:14 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-humanity,inst-tabernacle,book-jhn; matched: book-1jn
+   Q: What is the Logos in John 1 and where did John get that term from?
+C-010 [language] Acts 19:32–41 — listed by an unmatched topic; search misses it; search rank 1408; topics listing it: ev-ephesus-riot; matched: church-purpose
+   Q: does ekklesia really mean 'called out ones'? whats the actual meaning of the greek word for church
+C-010 [language] Acts 7:38 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: church-purpose
+   Q: does ekklesia really mean 'called out ones'? whats the actual meaning of the greek word for church
+C-012 [language] Leviticus 17:11 — search ranks it 31-300; search rank 128; topics listing it: inst-sacrifices,book-lev; matched: human-nature,book-gen
+   Q: Does nephesh mean soul or living being? Genesis 2:7 says man became a living soul
+C-013 [language] Genesis 1:1 — listed by an unmatched topic; search misses it; search rank 2764; topics listing it: spirit-creation,creation,science-faith; matched: god-one
+   Q: why is Elohim plural if there's only one God?
+C-013 [language] Genesis 1:26 — listed by an unmatched topic; search misses it; search rank 5285; topics listing it: creation,image-of-god,gender; matched: god-one
+   Q: why is Elohim plural if there's only one God?
+C-014 [language] Exodus 3:13–15 — listed by an unmatched topic; search misses it; search rank 6470; topics listing it: god-names,ev-burning-bush,ev-moses; matched: -
+   Q: What is YHWH, how was it pronounced, and why do English Bibles print LORD in small caps?
+C-014 [language] Exodus 6:2–3 — listed by an unmatched topic; search misses it; search rank 1125; topics listing it: god-names; matched: -
+   Q: What is YHWH, how was it pronounced, and why do English Bibles print LORD in small caps?
+C-016 [language] Hebrews 9:5 — listed by an unmatched topic; search misses it; search rank none; topics listing it: inst-day-of-atonement,inst-tabernacle; matched: book-3jn,book-2jn,book-1jn
+   Q: propitiation vs expiation - what's the greek behind Romans 3:25 and 1 John 2:2?
+C-018 [language] Mark 1:15 — search ranks it 31-300; search rank 69; topics listing it: gospel,book-mrk; matched: god-unchanging,repentance
+   Q: metanoia - does repentance in the NT just mean a change of mind?
+C-019 [language] Exodus 33:18–22 — search ranks it 31-300; search rank 142; topics listing it: god-glory; matched: -
+   Q: whats the hebrew word for glory, someone told me kavod means heavy?
+C-019 [language] Isaiah 6:3 — listed by an unmatched topic; search misses it; search rank 340; topics listing it: god-holy,np-isaiah-6,book-isa; matched: -
+   Q: whats the hebrew word for glory, someone told me kavod means heavy?
+C-019 [language] Psalm 19:1 — listed by an unmatched topic; search misses it; search rank 371; topics listing it: god-glory,existence-of-god,science-faith; matched: -
+   Q: whats the hebrew word for glory, someone told me kavod means heavy?
+C-020 [language] Leviticus 19:2 — search ranks it 31-300; search rank 160; topics listing it: book-lev; matched: np-isaiah-6
+   Q: What does 'holy' (qadosh) mean in Isaiah 6:3 where the seraphim say it three times?
+C-021 [language] Ephesians 1:1 — search ranks it 31-300; search rank 190; topics listing it: -; matched: sanctification
+   Q: Is the word 'saints' the same Greek root as 'holy' and 'sanctify'?
+C-021 [language] 1 Peter 1:15–16 — search ranks it 31-300; search rank 136; topics listing it: god-holy; matched: sanctification
+   Q: Is the word 'saints' the same Greek root as 'holy' and 'sanctify'?
+C-024 [language] Genesis 6:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-flood; matched: grace,cov-law-purpose,spirit-creation,messianic-prophecy
+   Q: What is the Hebrew word for 'grace' in the Old Testament?
+C-024 [language] Exodus 33:12–17 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: grace,cov-law-purpose,spirit-creation,messianic-prophecy
+   Q: What is the Hebrew word for 'grace' in the Old Testament?
+C-024 [language] Exodus 34:6 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-names,god-mercy,bible-violence; matched: grace,cov-law-purpose,spirit-creation,messianic-prophecy
+   Q: What is the Hebrew word for 'grace' in the Old Testament?
+C-027 [language] Titus 3:5 — search ranks it 31-300; search rank 283; topics listing it: grace,faith-works,regeneration; matched: god-mercy,money
+   Q: greek word for mercy in 'God who is rich in mercy'?
+C-030 [language] Revelation 22:20 — search ranks it high (<=30), lost in assembly; search rank 24; topics listing it: -; matched: -
+   Q: maranatha meaning 1 cor 16 22 - is it 'our Lord has come' or 'come Lord'?
+C-031 [language] Psalm 150:1–6 — listed by an unmatched topic; search misses it; search rank none; topics listing it: book-psa; matched: -
+   Q: where does the word halleluyah come from?
+C-032 [language] 2 Corinthians 1:20 — search ranks it 31-300; search rank 53; topics listing it: -; matched: proph-revelation,book-rev
+   Q: Jesus is called 'the Amen' in Revelation 3:14. What does amen mean in Hebrew and Greek?
+C-032 [language] Isaiah 65:16 — cross reference of a given passage only; search rank none; topics listing it: -; matched: proph-revelation,book-rev
+   Q: Jesus is called 'the Amen' in Revelation 3:14. What does amen mean in Hebrew and Greek?
+C-034 [language] Psalm 3:2–4 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: -; matched: book-psa
+   Q: What does Selah mean in the Psalms?
+C-034 [language] Psalm 46:7–11 — search ranks it high (<=30), lost in assembly; search rank 14; topics listing it: np-be-still; matched: book-psa
+   Q: What does Selah mean in the Psalms?
+C-034 [language] Habakkuk 3:3 — search ranks it 31-300; search rank 135; topics listing it: -; matched: book-psa
+   Q: What does Selah mean in the Psalms?
+C-038 [language] John 20:28 — listed by an unmatched topic; search misses it; search rank 1463; topics listing it: christ-deity,doubt,resurrection-evidence; matched: book-1jn,god-names
+   Q: Jehovah's Witnesses say John 1:1 should be 'the Word was a god' because there's no article before theos. is that right grammatically?
+C-042 [language] John 1:14 — listed by an unmatched topic; search misses it; search rank 1944; topics listing it: christ-humanity,inst-tabernacle,book-jhn; matched: book-3jn
+   Q: monogenes - 'only begotten' or 'one and only'? why did newer translations change John 3:16
+C-042 [language] Hebrews 11:17 — listed by an unmatched topic; search misses it; search rank 1959; topics listing it: np-hall-of-faith,ev-isaac-sacrifice,ev-abraham; matched: book-3jn
+   Q: monogenes - 'only begotten' or 'one and only'? why did newer translations change John 3:16
+C-047 [language] Genesis 2:24 — listed by an unmatched topic; search misses it; search rank none; topics listing it: man-woman,marriage,sexuality; matched: unity,np-shema
+   Q: The Shema says the LORD is echad. does echad mean a compound unity?
+C-048 [language] Psalm 121:1–2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-god-helps; matched: spirit-person,man-woman
+   Q: ezer kenegdo in Gen 2:18 - does 'helper' make the woman inferior?
+C-049 [language] Ecclesiastes 12:8 — cross reference of a given passage only; search rank none; topics listing it: -; matched: ev-ecclesiastes,book-ecc,ev-ecclesiastes
+   Q: hevel in Ecclesiastes - vanity, meaningless, or vapor/breath?
+C-050 [language] Job 19:25 — search ranks it high (<=30), lost in assembly; search rank 11; topics listing it: book-job; matched: ev-ruth,ev-ruth
+   Q: What is a goel / kinsman redeemer?
+C-051 [language] Acts 2:27 — search ranks it high (<=30), lost in assembly; search rank 9; topics listing it: christ-resurrection,resurrection-evidence,ev-pentecost; matched: hell
+   Q: sheol, hades, gehenna - are they all 'hell'? is hell even in the hebrew bible
+C-051 [language] Matthew 10:28 — search ranks it high (<=30), lost in assembly; search rank 22; topics listing it: human-nature; matched: hell
+   Q: sheol, hades, gehenna - are they all 'hell'? is hell even in the hebrew bible
+C-055 [language] John 18:5–6 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: christ-deity
+   Q: what does ego eimi mean in John 8:58 'before Abraham was, I am'?
+C-057 [language] Leviticus 17:11 — search ranks it high (<=30), lost in assembly; search rank 19; topics listing it: inst-sacrifices,book-lev; matched: christ-propitiation,inst-tabernacle
+   Q: What does kipper (atonement) mean in Leviticus, and is kapporet the mercy seat?
+C-059 [language] 2 Corinthians 3:18 — search ranks it high (<=30), lost in assembly; search rank 26; topics listing it: spirit-work,sanctification; matched: -
+   Q: Rom 12:2 'be transformed' and 'conformed' - what are the greek verbs and tenses?
+C-063 [language] Luke 15:20 — search ranks it 31-300; search rank 109; topics listing it: repentance,np-prodigal; matched: -
+   Q: splagchnizomai = moved with compassion, gut feeling? where is it used
+C-063 [language] Luke 10:33 — search ranks it 31-300; search rank 43; topics listing it: np-good-samaritan,inst-samaritans; matched: -
+   Q: splagchnizomai = moved with compassion, gut feeling? where is it used
+C-065 [language] Mark 1:1 — search ranks it high (<=30), lost in assembly; search rank 19; topics listing it: book-mrk; matched: -
+   Q: What does 'gospel' (euangelion) literally mean?
+C-065 [language] Mark 1:14–15 — search ranks it high (<=30), lost in assembly; search rank 28; topics listing it: gospel,book-mrk; matched: -
+   Q: What does 'gospel' (euangelion) literally mean?
+C-065 [language] 1 Corinthians 15:1–4 — search ranks it high (<=30), lost in assembly; search rank 25; topics listing it: christ-resurrection,gospel,resurrection-evidence; matched: -
+   Q: What does 'gospel' (euangelion) literally mean?
+C-066 [language] Philippians 1:5 — listed by an unmatched topic; search misses it; search rank none; topics listing it: book-php; matched: ev-early-church
+   Q: koinonia meaning - is fellowship more than coffee after church?
+C-067 [language] Mark 1:9–10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-jesus-baptism,book-mrk; matched: -
+   Q: Does baptizo always mean immerse?
+C-067 [language] Romans 6:3–4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: sanctification,baptism; matched: -
+   Q: Does baptizo always mean immerse?
+C-067 [language] Mark 7:4 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: Does baptizo always mean immerse?
+C-068 [language] Psalm 2:2 — cross reference of a given passage only; search rank 1027; topics listing it: -; matched: proph-messiah
+   Q: is christ jesus' last name? what does messiah / mashiach mean
+C-072 [follow-up] Romans 3:21–24 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-atonement,christ-propitiation,original-sin; matched: -
+   Q: where else does he say that?
+C-072 [follow-up] Galatians 2:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: justification,faith-works,book-gal; matched: -
+   Q: where else does he say that?
+C-073 [follow-up] Numbers 6:24–26 — listed by an unmatched topic; search misses it; search rank none; topics listing it: peace,np-priestly-blessing,book-num; matched: apostasy,np-hall-of-faith,book-heb
+   Q: and in Hebrew?
+C-073 [follow-up] Isaiah 9:6–7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: messianic-prophecy,np-isaiah-9,ev-jesus-birth; matched: apostasy,np-hall-of-faith,book-heb
+   Q: and in Hebrew?
+C-076 [follow-up] Acts 2:22–36 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-resurrection,god-responsible-sin,resurrection-evidence; matched: christ-descent,women-ministry,ev-eutychus
+   Q: what did Peter actually preach?
+C-076 [follow-up] Acts 2:37–41 — search ranks it 31-300; search rank 135; topics listing it: baptism,ev-pentecost,ev-peter; matched: christ-descent,women-ministry,ev-eutychus
+   Q: what did Peter actually preach?
+C-077 [follow-up] Luke 6:20–26 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-beatitudes,np-sermon-mount; matched: book-luk,historical-census,book-luk
+   Q: is there a version in Luke too?
+C-078 [follow-up] 1 Samuel 17:51–58 — search ranks it 31-300; search rank 192; topics listing it: ev-david-goliath,ev-david; matched: violence-war,suicide-life,violence-war,suicide-life,canaanites
+   Q: what happened after he killed him
+C-078 [follow-up] 1 Samuel 18:1–9 — listed by an unmatched topic; search misses it; search rank 339; topics listing it: ev-david-saul; matched: violence-war,suicide-life,violence-war,suicide-life,canaanites
+   Q: what happened after he killed him
+C-080 [follow-up] Jeremiah 29:1–7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-jeremiah-29,ev-exile,book-jer; matched: the-fall,original-sin
+   Q: who was it originally written to?
+C-080 [follow-up] Jeremiah 29:10–14 — listed by an unmatched topic; search misses it; search rank none; topics listing it: hope,trusting-god,np-jeremiah-29; matched: the-fall,original-sin
+   Q: who was it originally written to?
+C-083 [follow-up] Jonah 4:1–11 — search ranks it 31-300; search rank 61; topics listing it: ev-jonah,book-jon; matched: anger,god-glory,second-coming,olivet
+   Q: why was he angry at the end
+C-085 [follow-up] 1 Corinthians 15:35–49 — search ranks it 31-300; search rank 32; topics listing it: resurrection-body,np-resurrection-chapter; matched: body-health
+   Q: and the part about what kind of body we'll have?
+C-085 [follow-up] 1 Corinthians 15:51–54 — listed by an unmatched topic; search misses it; search rank none; topics listing it: resurrection-body,np-resurrection-chapter; matched: body-health
+   Q: and the part about what kind of body we'll have?
+C-086 [follow-up] Romans 4:1–5 — listed by an unmatched topic; search misses it; search rank none; topics listing it: faith-saving,justification,faith-works; matched: body-health,book-jas
+   Q: how does James 2 fit with that?
+C-088 [follow-up] Psalm 51:10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: repentance,ev-david-bathsheba,book-psa; matched: -
+   Q: is it used anywhere else?
+C-088 [follow-up] Isaiah 43:1 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: is it used anywhere else?
+C-088 [follow-up] Isaiah 65:17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: heaven,millennium,book-isa; matched: -
+   Q: is it used anywhere else?
+C-089 [follow-up] Deuteronomy 5:6–21 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-ten-commandments; matched: book-deu
+   Q: is the version in Deuteronomy different?
+C-089 [follow-up] Exodus 20:8–11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: rest-sabbath,np-ten-commandments,ev-sinai; matched: book-deu
+   Q: is the version in Deuteronomy different?
+C-090 [follow-up] Ruth 4:13–22 — listed by an unmatched topic; search misses it; search rank 418; topics listing it: ev-ruth,book-rut; matched: ev-david,ev-david-anointed,ev-david
+   Q: how is she related to king David?
+C-090 [follow-up] Matthew 1:5–6 — search ranks it high (<=30), lost in assembly; search rank 5; topics listing it: book-mat; matched: ev-david,ev-david-anointed,ev-david
+   Q: how is she related to king David?
+C-091 [follow-up] John 3:17–18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-love,gospel,free-will; matched: -
+   Q: whats the verse right after it say
+C-094 [follow-up] 2 Peter 1:16–18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-kingdom-coming,scripture-inspiration,scripture-reliable; matched: -
+   Q: Peter mentions it later right? where
+C-098 [follow-up] Romans 7:24–25 — listed by an unmatched topic; search misses it; search rank none; topics listing it: temptation,flesh; matched: -
+   Q: so how does Paul resolve it?
+C-098 [follow-up] Romans 8:1–4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-work,guilt-shame,np-romans-8; matched: -
+   Q: so how does Paul resolve it?
+C-109 [reference] 2 Timothy 3:16–17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration,scripture-sufficiency,book-2ti; matched: -
+   Q: Second Timothy three sixteen
+C-113 [reference] Hebrews 13:5–6 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: god-hidden,loneliness,contentment; matched: apostasy
+   Q: Deut 31:6 'he will never leave you nor forsake you' - is that promise for me too? Hebrews quotes it
+C-120 [reference] Acts 15:19–29 — listed by a matched topic, cut by budget/ranking; search rank 51; topics listing it: ev-jerusalem-council,inst-synagogue; matched: ev-jerusalem-council,ev-jerusalem-council
+   Q: Acts 15 jerusalem council what did they decide
+C-130 [reference] John 11:25–26 — listed by a matched topic, cut by budget/ranking; search rank 1354; topics listing it: christ-i-am,grief,ev-lazarus; matched: ev-lazarus,np-jesus-wept
+   Q: Jn 11 vs 25 & 35 - why did Jesus weep if he knew he'd raise Lazarus?
+
+Routing misses (62):
+A-006 must apologetics+history got apologetics+personal+doctrine+scripture: Why should I believe Jesus actually rose from the dead? Couldn't the disciples have just had grief hallucinations or something?
+A-007 must scripture+history got personal+scripture: is it a sin to get a tattoo
+A-012 must scripture+languages got apologetics+history+doctrine+scripture: Did God really create everything in six 24-hour days or are the days meant to be read some other way?
+A-014 must scripture+history got personal+doctrine+scripture: Is devorce ever allowed for a Christian? What if your spouse leaves you or is abusive?
+A-021 must doctrine+history got apologetics+doctrine+scripture: What actually happens when we take communion? Is the bread really Jesus' body or is it just a symbol?
+A-034 must doctrine+languages got doctrine+history+scripture: What does it really mean that we're made in the image of God? Do animals have it too?
+A-043 must apologetics+doctrine got apologetics+scripture: Doesn't evolution basically disprove Genesis? If there was no literal Adam does the rest of the Bible fall apart?
+A-051 must scripture+languages got apologetics+doctrine+scripture: The Bible never actually mentions abortion, so how do Christians say it's wrong?
+A-055 must doctrine+languages got personal+doctrine+apologetics+scripture: Is hell really eternal conscious torment, or do the lost just cease to exist? I've been reading about annihilationism and now I'm confused.
+A-074 must languages+doctrine got doctrine+apologetics+personal+scripture: What does repent actually mean? Is it just feeling sorry and saying sorry?
+A-090 must languages+doctrine got doctrine+apologetics+scripture: Is there a difference between your soul and your spirit or are they the same thing?
+A-096 must history+doctrine got history+personal+scripture+apologetics: I'm reading through the Bible and just hit Leviticus. What was the point of killing all those animals? It's kind of gross.
+A-107 must doctrine+languages got scripture+apologetics+doctrine: Does God change his mind? In Exodus Moses talks him out of destroying Israel, but other places say he never changes.
+A-125 must apologetics+languages got apologetics+doctrine+scripture: Somebody online said the Bible teaches the earth is flat and sits on pillars. Is that true?
+B-002 must scripture+languages got personal+history+apologetics+scripture+doctrine: Who were the nephilim?? 'sons of God' marrying 'daughters of men' sounds like angels having kids with humans. A kid in my youth group asked and I had no answer at all.
+B-004 must scripture+doctrine got scripture+languages+history: who was melchisedec and why does hebrews make such a big deal about him
+B-009 must scripture+doctrine got languages+history+personal+scripture: The two Hebrew midwives lied to Pharaoh about the baby boys and God blessed them. Does that mean lying is ok sometimes?
+B-010 must scripture+languages got scripture+apologetics+history: very weird passage: God tries to kill Moses on the road, Zipporah cuts off her son's foreskin and says 'bridegroom of blood'. what on earth is going on there
+B-011 must doctrine+scripture got history+apologetics+scripture: If God hardened Pharoah's heart how is it fair for God to punish him and Egypt? Did Pharaoh even have a choice?
+B-017 must apologetics+scripture got history+scripture+personal: when the sun stopped in the sky during the battle - did that literally happen? wouldn't the earth stop spinning and everything fly off?
+B-019 must scripture+apologetics got history+scripture: Achan stole some stuff from Jericho and his whole family got stoned and burned. Why punish the kids for what he did?
+B-020 must apologetics+history got personal+apologetics+scripture: I'm really struggling with God commanding Israel to wipe out the Canaanites, men women and children. How is that not genocide? How do Christians make sense of this?
+B-030 must history got scripture+doctrine: What is a kinsman redeemer and why does Ruth lie down at Boaz's feet on the threshing floor? Seems strange to modern readers.
+B-035 must scripture+personal got scripture+history+apologetics: David and Bathsheba, then Nathan's story about the lamb. How could a 'man after God's own heart' do that and how did God deal with him?
+B-040 must scripture+languages got scripture+personal: Elisha got made fun of for being bald and bears came out and mauled 42 kids. How is that justice?
+B-051 must scripture+personal got scripture+apologetics: What is the book of Job about? Does God ever actually answer why Job suffered?
+B-053 must scripture+history got scripture+personal+apologetics: Psalm 137 says happy is he who dashes babies against rocks. HOW is that in the Bible? Should Christians pray like that?
+B-059 must scripture+history got scripture+apologetics+doctrine+personal: is song of solomon really just about sex? or is it an allegory about God and the church
+B-062 must scripture+languages got personal+doctrine+scripture: What does 'the fear of the Lord' mean - am I supposed to be scared of God?
+B-063 must scripture+history got scripture+doctrine: what is nahum about
+B-118 must doctrine+personal got personal+scripture: 'The good I want to do I don't do' - is Paul in Romans 7 talking about himself as a Christian? Because that's exactly how I feel.
+C-010 must languages+scripture+history got languages+doctrine+scripture: does ekklesia really mean 'called out ones'? whats the actual meaning of the greek word for church
+C-020 must languages+scripture+doctrine got languages+scripture: What does 'holy' (qadosh) mean in Isaiah 6:3 where the seraphim say it three times?
+C-023 must languages+scripture+doctrine got languages+apologetics+scripture: Is the 'faith' in Habakkuk 2:4 really faithfulness? what's the hebrew word emunah
+C-028 must languages+scripture+history got languages+doctrine+scripture: Abba Father - does Abba really mean 'daddy'?
+C-036 must languages+doctrine got scripture+languages: What tense is 'you have been saved' in Ephesians 2:8?
+C-037 must languages+doctrine+scripture got languages+scripture: In John 1:1 what tense is 'was' (en) and why does it matter compared to 'became' in verse 14?
+C-038 must languages+apologetics+doctrine got apologetics+languages+scripture: Jehovah's Witnesses say John 1:1 should be 'the Word was a god' because there's no article before theos. is that right grammatically?
+C-043 must languages+doctrine+apologetics got doctrine+scripture+languages: theopneustos in 2 Tim 3:16 - what does God-breathed mean for inspiration?
+C-050 must languages+scripture+history got doctrine+scripture+languages: What is a goel / kinsman redeemer?
+C-052 must languages+scripture+history got languages+scripture: mene mene tekel upharsin - what do the words on the wall mean?
+C-055 must languages+apologetics+doctrine got scripture+personal+doctrine+languages: what does ego eimi mean in John 8:58 'before Abraham was, I am'?
+C-060 must languages+doctrine+apologetics got scripture+languages: Petros and petra in Matthew 16:18 - is Peter the rock?
+C-061 must languages+doctrine+scripture got scripture+languages: logizomai in Romans 4 - credited, counted, reckoned, imputed?
+C-065 must languages+scripture+history got languages+scripture: What does 'gospel' (euangelion) literally mean?
+C-074 must scripture+doctrine got scripture+history: where does the NT talk about him?
+C-081 must scripture+history got scripture: what does thy rod and thy staff mean
+C-086 must scripture+doctrine+apologetics got scripture+doctrine+personal: how does James 2 fit with that?
+C-092 must scripture+languages got scripture+personal: and 'keeps no record of wrongs'?
+C-098 must scripture+doctrine got scripture+personal: so how does Paul resolve it?
+C-101 must scripture+doctrine got scripture: Rom 8:1, Rom 8:28 and Rom 8:38-39 - how do they connect?
+C-102 must scripture+doctrine got scripture: Can you explain 1st John chapter 1 verse 9?
+C-103 must scripture+doctrine got scripture: jn 14:6 meaning
+C-106 must scripture+doctrine got scripture: Isaiah fifty-three, verses four through six
+C-107 must scripture+doctrine+apologetics got scripture+apologetics: eph 2:8-10 vs james 2:14-26 - isn't that a contradiction?
+C-109 must scripture+doctrine got scripture: Second Timothy three sixteen
+C-110 must scripture+doctrine+history got scripture: the 2nd chapter of Philippians, verses 5 to 11 - is this an early hymn?
+C-115 must scripture+doctrine got scripture: jer 17 9 the heart is deceitful above all things
+C-119 must scripture+history+apologetics got apologetics+scripture: Lk 2:1-14 - was there really a census under Quirinius?
+C-122 must scripture+doctrine got scripture+history+personal: Romans chapter 13 verses 1 thru 7, do we have to obey the government
+C-128 must scripture+history got scripture+apologetics: dan 9 24-27 seventy weeks, how do people calculate it
+C-129 must scripture+doctrine got scripture: 1 Thess 4:13-18 and 1 Cor 15:51-52 - same event?

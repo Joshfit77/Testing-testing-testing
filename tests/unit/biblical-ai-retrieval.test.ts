@@ -200,9 +200,37 @@ describe("spelling and transliterations", () => {
   });
   it("routes known transliterations to languages without a cue word, and the divine name; English words that collide do not", async () => {
     const { routeWithData } = await import("@/server/services/biblical-ai-routing");
-    expect(routeWithData("hevel in ecclesiastes - vanity or vapor?").areas).toContain("languages");
+    expect(routeWithData("Thoughts on hevel and futility in Solomon").areas).toContain("languages");
     expect(routeWithData("Why is LORD in capitals in my Bible?").areas).toContain("languages");
-    expect(routeWithData("Is Selah meant to be read aloud?").areas).toContain("languages");
+    expect(routeWithData("Should a reader pause at Selah?").areas).toContain("languages");
     expect(routeWithData("I spend too long on my phone. What does the Bible say about self-control?").areas).not.toContain("languages");
+  });
+});
+
+describe("original-language retrieval, third round", () => {
+  it("words the lexicon tags as names but which are terms (Sheol, Gehenna, the divine name) are retrieved; people and places only when a name is asked about", async () => {
+    const { isPersonOrPlaceName } = await import("@/server/bible/original-languages");
+    expect(isPersonOrPlaceName("H7585")).toBe(false); // "hell: Sheol"
+    expect(isPersonOrPlaceName("G1067")).toBe(false); // Gehenna (a term)
+    expect(isPersonOrPlaceName("H3068")).toBe(false); // the divine name
+    expect(isPersonOrPlaceName("G4074")).toBe(true); // Peter
+    const r = retrieveScripture("Is Gehenna the same place as Sheol?", { depth: "deep", areas: ["languages"] });
+    expect(r.words.some((w) => w.strong.startsWith("H7585"))).toBe(true);
+    expect(r.words.some((w) => w.strong.startsWith("G1067"))).toBe(true);
+  });
+  it("an English spelling the lexicon gives only as a sense (Tartarus) and the divine name's spellings resolve", () => {
+    expect(entriesForWord("tartarus").map((e) => e.strong)).toContain("G5020");
+    expect(entriesForWord("Yahweh").map((e) => e.strong)).toEqual(["H3068"]);
+    const r = retrieveScripture("Why do some old translations print Jehovah?", { depth: "standard", areas: ["languages"] });
+    expect(r.words.some((w) => w.strong.startsWith("H3068"))).toBe(true);
+  });
+  it("a word that is its own entry's spelling comes before a look-alike form of another word (Selah, not 'to forgive')", () => {
+    expect(entriesForWord("selah")[0]?.strong).toBe("H5542");
+    const r = retrieveScripture("Selah?", { depth: "quick", areas: ["languages"] });
+    expect(r.words[0]?.strong.startsWith("H5542")).toBe(true);
+  });
+  it("a short follow-up keeps the word the earlier question asked about", () => {
+    const r = retrieveScripture("is it used anywhere else?", { depth: "standard", areas: ["languages"], previous: ["What does the Greek word logos mean?"] });
+    expect(r.words.some((w) => w.strong.startsWith("G3056"))).toBe(true);
   });
 });

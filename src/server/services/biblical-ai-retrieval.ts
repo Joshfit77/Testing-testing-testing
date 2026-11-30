@@ -12,10 +12,10 @@ import { centrality, spread } from "@/server/bible/cross-reference-graph";
 import { annotatedPassages } from "@/server/bible/annotated-passages";
 import { correctSpelling } from "@/server/bible/spelling";
 import { getPassage, passageText } from "@/server/bible/text";
-import { aramaicEntries, crossReferences, lexiconEntry, occurrencesOfBase, originalVerse } from "@/server/bible/original-languages";
-import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
+import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse } from "@/server/bible/original-languages";
+import { entriesForGloss, entriesForWord, keptInEnglish } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
-import { bestPassages, chapterLength, documentFrequency, feedbackTerms, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
+import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
 /*
  * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
@@ -60,7 +60,6 @@ export interface RetrieveOptions {
   useGraph?: boolean;
   useTopicRanking?: boolean;
   useAnnotated?: boolean;
-  useFeedback?: boolean;
   /** Passages suggested by the passage planner (biblical-ai-passage-planner.ts), already checked against the BSB. */
   suggested?: string[];
 }
@@ -199,16 +198,19 @@ function namedLexicalEntries(question: string, languages: boolean): string[] {
   if (!cue) return [];
   const found: string[] = [];
   const asksName = /\bname\b/i.test(question);
+  // "LORD" in capitals is the divine name (the BSB's rendering of YHWH).
+  if (/\bLORD\b/.test(question)) found.push("H3068");
   const raw = question.replace(/[“”"‘’']/g, " ").split(/[^A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿.-]+/).filter(Boolean);
   for (const w of raw) {
     const lower = w.toLowerCase().replace(/[.-]/g, "");
     if (lower.length < 3 || STOP_WORDS.has(lower)) continue;
     // An English word that is common in the BSB is English, not a transliteration ("love", "word"); a rare one
     // ("logos", "shalom", "abba") may be either and is looked up.
+    // The BSB's own transliterations ("Sheol", "Selah", "Hades") are looked up however common they are.
     const df = documentFrequency(stem(lower));
-    if (df > 25 && !/[Ͱ-Ͽἀ-῿֐-׿]/.test(w)) continue;
-    // Proper names ("Jushab-hesed") only when the question asks about a name.
-    const entries = entriesForWord(w).filter((e) => asksName || !(lexiconEntry(e.strong)?.partOfSpeech ?? "").startsWith("N:"));
+    if (df > 25 && !/[Ͱ-Ͽἀ-῿֐-׿]/.test(w) && !keptInEnglish(lower)) continue;
+    // Names of people and places ("Jushab-hesed") only when the question asks about a name.
+    const entries = entriesForWord(w).filter((e) => asksName || !isPersonOrPlaceName(e.strong));
     for (const e of entries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
   }
   // "the Greek word for repentance", "repentance in Greek", "what Hebrew word is translated 'helper'".
@@ -286,21 +288,16 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     // Curated passages matched one by one through their descriptions (document expansion).
     if (opts.useAnnotated !== false) {
       const ann = annotatedPassages(question, termWeight, per);
-      ann.forEach((a, i) => push(a.ref, Number(process.env.T_ANN0 ?? 795) - Number(process.env.T_ANNSTEP ?? 10) * i, "topic"));
+      ann.forEach((a, i) => push(a.ref, 795 - 10 * i, "topic"));
     }
   }
 
   // 5. Full-text search (computed before 4: the language verses prefer passages it finds relevant).
   // The search words leave out the references themselves ("Psalm 119", "Isaiah 40–55"): a book's name isn't its subject.
   const { query, phrases } = buildQuery(withoutReferences(question), isShortFollowUp && lastPrevious ? withoutReferences(lastPrevious) : null);
-  let sv = query.size ? scoreVerses(query, phrases) : null;
+  const sv = query.size ? scoreVerses(query, phrases) : null;
   // Direct word matches only (before the graph adds its spread), for choosing the window within a long passage.
   let direct: Float32Array | null = null;
-  // Second pass with the best verses' distinctive words (pseudo-relevance feedback).
-  if (sv && opts.useFeedback !== false && Number(process.env.T_FB_TERMS ?? 0) > 0) {
-    const extra = feedbackTerms(sv, query, { docs: Number(process.env.T_FB_DOCS ?? 8), terms: Number(process.env.T_FB_TERMS ?? 8), weight: Number(process.env.T_FB_W ?? 0.3) });
-    if (extra.size) sv = scoreVerses(new Map([...query, ...extra]), phrases);
-  }
   // Cross-reference graph: scores flow from the verses that match the question to the verses they point to, and the
   // verses readers point to most rank a little higher among those that match (general-purpose, no curation).
   if (sv) direct = Float32Array.from(sv.scores);
@@ -315,7 +312,9 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   const searched = sv ? bestPassages(sv, { chapters: lim.searchChapters, width: lim.window, context: lim.context }) : [];
 
   // 4. Original-language words named in the question: verses where they occur (in a named or found passage first).
-  const entries = namedLexicalEntries(question, languages);
+  // A short follow-up ("is it used anywhere else?") keeps the words the earlier question asked about.
+  const own = namedLexicalEntries(question, languages);
+  const entries = own.length || !isShortFollowUp || !lastPrevious ? own : namedLexicalEntries(lastPrevious, languages);
   const entryVerses: { bookId: string; chapter: number; verse: number }[] = [];
   /** The lexical entry each entry verse was chosen for. */
   const entryOf = new Map<string, string>();
