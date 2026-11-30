@@ -43,6 +43,49 @@ export const rawAnswerSchema = z.object({
 });
 export type RawAnswer = z.infer<typeof rawAnswerSchema>;
 
+/**
+ * Repairs the mechanical shape slips models make in a structured answer, before it is checked against the schema
+ * (the retest of 2026-11-30 found Haiku's answer rejected twice for its structure on 6 of 124 turns): a single string
+ * where a list belongs, a list of references where objects belong, too many list items, a Strong's number with a note
+ * attached, a history point with an unknown evidence label, an over-long title. Content is never invented, and the
+ * answer's own text is never cut: an over-long answer still fails and is asked again. Everything is then checked as
+ * before (references, quotations, words, teachers).
+ */
+export function normalizeRawAnswer(input: unknown): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const a = { ...(input as Record<string, unknown>) };
+  const list = (v: unknown): unknown[] | undefined => (v === undefined || v === null ? undefined : Array.isArray(v) ? v : [v]);
+  const cap = (k: string, n: number, fix: (x: unknown) => unknown = (x) => x, keep: (x: unknown) => boolean = () => true) => {
+    const l = list(a[k]);
+    if (l === undefined) {
+      delete a[k];
+      return;
+    }
+    a[k] = l.map(fix).filter(keep).slice(0, n);
+  };
+  const str = (x: unknown) => typeof x === "string";
+  cap("scripture", 20, (x) => (typeof x === "string" ? { reference: x } : x), (x) => Boolean(x && typeof x === "object" && typeof (x as { reference?: unknown }).reference === "string"));
+  cap(
+    "original_language",
+    10,
+    (x) => {
+      if (!x || typeof x !== "object") return x;
+      const o = { ...(x as Record<string, unknown>) };
+      const m = typeof o.strong === "string" ? o.strong.match(/[GH]\d{1,5}[A-Za-z]?/) : null;
+      if (m) o.strong = m[0];
+      return o;
+    },
+    (x) => Boolean(x && typeof x === "object"),
+  );
+  cap("history", 10, (x) => x, (x) => Boolean(x && typeof x === "object" && (EVIDENCE_KINDS as readonly string[]).includes(String((x as { evidence?: unknown }).evidence))));
+  cap("knowledge_used", 6, (x) => x, (x) => str(x) && (x as string).length <= 60);
+  cap("reflection_questions", 8, (x) => x, (x) => str(x) && (x as string).length <= 400);
+  cap("further_study", 8, (x) => x, (x) => str(x) && (x as string).length <= 200);
+  if (typeof a.title === "string" && a.title.length > 100) a.title = a.title.slice(0, 100).replace(/\s+\S*$/, "");
+  for (const k of ["title", "context", "application", "uncertainty", "safety"]) if (a[k] === null) delete a[k];
+  return a;
+}
+
 /** The JSON schema of the tool the model must call (kept in step with rawAnswerSchema by a unit test). */
 export const ANSWER_TOOL = {
   name: "submit_study",
@@ -54,28 +97,28 @@ export const ANSWER_TOOL = {
       answer: { type: "string", description: "The biblical answer, in plain paragraphs (no headings). Cite Scripture as Book Chapter:Verse." },
       scripture: {
         type: "array",
-        description: "The passages the answer rests on. Quote only exact BSB wording from the passages provided.",
+        description: "The passages the answer rests on (at most 20). Quote only exact BSB wording from the passages provided.",
         items: { type: "object", properties: { reference: { type: "string" }, quote: { type: "string" }, note: { type: "string" } }, required: ["reference"] },
       },
       context: { type: "string", description: "Literary and historical context of the passages (standard and deep)." },
       original_language: {
         type: "array",
-        description: "Original-language notes, only for words listed in <original_language> (deep).",
+        description: "Original-language notes, only for words listed in <original_language> (deep; at most 10). strong is the number only, e.g. G0025.",
         items: { type: "object", properties: { reference: { type: "string" }, strong: { type: "string" }, word: { type: "string" }, explanation: { type: "string" } }, required: ["reference", "strong", "explanation"] },
       },
       history: {
         type: "array",
-        description: "Historical or archaeological points, each labelled with the kind of evidence.",
+        description: "Historical or archaeological points (at most 10), each labelled with one of the listed kinds of evidence.",
         items: { type: "object", properties: { claim: { type: "string" }, evidence: { type: "string", enum: [...EVIDENCE_KINDS] } }, required: ["claim", "evidence"] },
       },
       knowledge_used: {
         type: "array",
-        description: "The ids of <knowledge> documents that informed this answer. Empty when none were provided or used.",
+        description: "The ids of <knowledge> documents that informed this answer (at most 6). Empty when none were provided or used.",
         items: { type: "string" },
       },
       application: { type: "string", description: "Practical application (standard and deep)." },
-      reflection_questions: { type: "array", items: { type: "string" } },
-      further_study: { type: "array", items: { type: "string" }, description: "References or topics for further study." },
+      reflection_questions: { type: "array", items: { type: "string" }, description: "At most 8 short questions." },
+      further_study: { type: "array", items: { type: "string" }, description: "References or topics for further study (at most 8, each short)." },
       uncertainty: { type: "string", description: "Where Christians disagree, or the evidence is limited, say so here." },
       safety: { type: "string", description: "Only for crisis, abuse, self-harm, medical or immediate danger: where to get help now." },
     },
@@ -193,6 +236,43 @@ export function sharedWords(quote: string, text: string): number {
   if (words.length < 4) return 0;
   const inText = new Set(normalizeWords(text).split(" ").filter(Boolean));
   return words.filter((w) => inText.has(w)).length / words.length;
+}
+
+/** The verses of a reference, one by one (at most `cap`), with their BSB text. */
+function versesOfRef(ref: ScriptureRef, deps: ValidationDeps, cap = 30): { ref: ScriptureRef; text: string }[] {
+  const out: { ref: ScriptureRef; text: string }[] = [];
+  const lastChapter = ref.chapterEnd ?? ref.chapter;
+  for (let ch = ref.chapter; ch <= lastChapter && out.length < cap; ch++) {
+    const from = ch === ref.chapter ? (ref.verseStart ?? 1) : 1;
+    const to = ch === lastChapter ? (ref.verseEnd ?? (ref.verseStart !== undefined && ref.chapterEnd === undefined ? ref.verseStart : 200)) : 200;
+    for (let v = from; v <= to && out.length < cap; v++) {
+      const one = { bookId: ref.bookId, chapter: ch, verseStart: v };
+      const text = deps.passageText(one);
+      if (!text) {
+        if (v > from) break;
+        continue;
+      }
+      out.push({ ref: one, text });
+    }
+  }
+  return out;
+}
+
+/**
+ * The one verse a misquotation stands for, if it is clearly that verse in other wording (another translation, or
+ * memory): most of the quotation's words are in it and it isn't much longer. Never a different verse: a quotation
+ * whose words aren't mostly in a single verse gets no match.
+ */
+function verseQuoted(inner: string, verses: { ref: ScriptureRef; text: string }[]): { ref: ScriptureRef; text: string } | null {
+  const n = normalizeWords(inner).split(" ").filter(Boolean).length;
+  if (n < 5) return null;
+  let best: { ref: ScriptureRef; text: string; score: number } | null = null;
+  for (const v of verses) {
+    const score = sharedWords(inner, v.text);
+    const len = normalizeWords(v.text).split(" ").filter(Boolean).length;
+    if (score >= 0.7 && len <= n * 3 && (!best || score > best.score)) best = { ...v, score };
+  }
+  return best;
 }
 
 export function quoteMatches(quote: string, text: string): boolean {
@@ -413,7 +493,7 @@ function checkProse(text: string, c: ProseContext): string {
   }
   for (const span of longQuotedSpans(out)) {
     c.failures.push("A quotation is too long to check; quote at most a few verses.");
-    out = out.split(span).join("[quotation removed: its wording could not be verified]");
+    out = out.split(span).join("[quotation removed]");
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
   const sentences = sentencesOf(out);
@@ -439,10 +519,26 @@ function checkProse(text: string, c: ProseContext): string {
       out = out.split(span).join(`“${nearText.trim()}”`);
       continue;
     }
+    // Likewise one verse within a longer passage cited beside it: that verse's exact BSB wording.
+    const inNear = near.length ? verseQuoted(inner, near.flatMap((r) => (parse(r) ? versesOfRef(parse(r)!, c.deps) : []))) : null;
+    if (inNear) {
+      out = out.split(span).join(`“${inNear.text.trim()}”`);
+      continue;
+    }
+    // No reference beside it, but clearly one verse of a passage given: that verse's exact wording, with its reference
+    // added so the member can check it.
+    if (!near.length) {
+      const pool = [...c.passages.keys()].slice(0, 20).flatMap((r) => (parse(r) ? versesOfRef(parse(r)!, c.deps, 24) : []));
+      const found = verseQuoted(inner, pool);
+      if (found) {
+        out = out.split(span).join(`“${found.text.trim()}” (${formatReference(found.ref)})`);
+        continue;
+      }
+    }
     c.failures.push(`The quotation ${span} does not match the BSB wording of ${near.length ? near.join(", ") : "any passage provided"}.`);
     // Keep the sentence's own ending, so removing the quotation never merges two sentences.
     const end = inner.trim().match(/[.!?]$/)?.[0] ?? "";
-    out = out.split(span).join(`[quotation removed: its wording could not be verified]${end}`);
+    out = out.split(span).join(`[quotation removed]${end}`);
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
   // Greek or Hebrew script must be one of the verified words given (not the model's memory of a word).

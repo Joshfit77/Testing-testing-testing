@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { ANSWER_TOOL, rawAnswerSchema, type RawAnswer, type ValidationResult } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, normalizeRawAnswer, rawAnswerSchema, type RawAnswer, type ValidationResult } from "@/lib/biblical-ai/answer";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { correctionMessage } from "@/lib/biblical-ai/prompt";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
@@ -163,7 +163,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       }
       o.onStatus?.("checking");
       const { input, toolUseId } = readAnswer(msg, mode);
-      const raw = rawAnswerSchema.safeParse(input);
+      const raw = rawAnswerSchema.safeParse(normalizeRawAnswer(input));
       if (!raw.success) {
         r.validationFailures++;
         // Which fields were wrong (the retest found Haiku's tool calls rejected twice on 6 of 124 turns, with no way to

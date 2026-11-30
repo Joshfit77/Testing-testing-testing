@@ -1,7 +1,7 @@
 // @vitest-environment node
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
-import { foldScript, rawAnswerSchema, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
+import { foldScript, normalizeRawAnswer, rawAnswerSchema, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
 import { ANSWER_FORMAT, RefusedError, runAnswerLoop } from "@/server/services/biblical-ai-answer-loop";
 import { passageText } from "@/server/bible/text";
 import { verseHasStrong } from "@/server/services/biblical-ai-retrieval";
@@ -96,17 +96,48 @@ describe("the shared answer request", () => {
   });
 
   it("an answer that doesn't match the structure is asked again naming the fields to fix, and the fields are kept", async () => {
-    const tooMany = { ...GOOD, knowledge_used: ["a", "b", "c", "d", "e", "f", "g"] };
-    const { client, sent } = fakeClient([{ kind: "tool", input: tooMany }, { kind: "tool", input: GOOD }]);
+    // An over-long answer can't be repaired (the answer's text is never cut): asked again, naming the field.
+    const tooLong = { ...GOOD, answer: `God loved the world (John 3:16). ${"Grace. ".repeat(1000)}` };
+    const { client, sent } = fakeClient([{ kind: "tool", input: tooLong }, { kind: "tool", input: GOOD }]);
     const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
     expect(r.validated).not.toBeNull();
     expect(r.schemaIssues).toHaveLength(1);
-    expect(r.schemaIssues[0]).toMatch(/^knowledge_used: /);
+    expect(r.schemaIssues[0]).toMatch(/^answer: /);
     const correction = JSON.stringify(sent[1]!.messages);
-    expect(correction).toMatch(/knowledge_used: /);
+    expect(correction).toMatch(/answer: /);
     expect(correction).toMatch(/Call submit_study again, fixing these/);
     // The model's text never goes into the issues: paths and limits only.
     expect(r.schemaIssues.join(" ")).not.toMatch(/God loved/);
+  });
+
+  it("mechanical shape slips are repaired before the check, so they cost no second request", async () => {
+    const slips = {
+      ...GOOD,
+      scripture: ["John 3:16"],
+      reflection_questions: "What does this show about God?",
+      knowledge_used: ["a", "b", "c", "d", "e", "f", "g"],
+      original_language: [{ reference: "John 3:16", strong: "G0025 (agapaō, to love)", explanation: "to love" }],
+      history: [{ claim: "Written in the first century.", evidence: "tradition-ish" }],
+      title: "A title that is far too long ".repeat(6),
+    };
+    const fixed = normalizeRawAnswer(slips) as Record<string, unknown>;
+    expect(fixed.scripture).toEqual([{ reference: "John 3:16" }]);
+    expect(fixed.reflection_questions).toEqual(["What does this show about God?"]);
+    expect(fixed.knowledge_used).toHaveLength(6);
+    expect((fixed.original_language as { strong: string }[])[0]!.strong).toBe("G0025");
+    expect(fixed.history).toEqual([]);
+    expect((fixed.title as string).length).toBeLessThanOrEqual(100);
+    expect(rawAnswerSchema.safeParse(fixed).success).toBe(true);
+    // In the loop: no structure issue and no second request for the shape (made-up document ids, like any content
+    // problem, are still caught by the checks; they are left out here).
+    const { knowledge_used: _ids, ...shapeOnly } = slips;
+    const { client, sent } = fakeClient([{ kind: "tool", input: shapeOnly }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
+    expect(r.validated).not.toBeNull();
+    expect(r.schemaIssues).toEqual([]);
+    expect(sent).toHaveLength(1);
+    // Nothing is invented: a missing answer is still a structure failure.
+    expect(rawAnswerSchema.safeParse(normalizeRawAnswer({ scripture: [] })).success).toBe(false);
   });
 
   it("a budget stop from the hook stops before the request is sent", async () => {

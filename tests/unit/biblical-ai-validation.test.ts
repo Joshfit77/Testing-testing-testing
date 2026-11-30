@@ -269,9 +269,17 @@ describe("adversarial cases (accuracy review)", () => {
     const wrong = validateAnswer(answer({ answer: 'John 11:35 says "For God so loved the world that He gave His Son." Amen.', scripture: [{ reference: "John 11:35" }] }), deps(), "standard");
     expect(wrong.answer.answer).toContain("[quotation removed");
     expect(wrong.answer.answer).not.toContain("Jesus wept");
-    // A passage longer than three verses, or a quotation with no reference beside it, is not replaced.
+    // One verse within a longer passage cited beside it: that verse's exact BSB wording (retest, 2026-11-30).
     const long = validateAnswer(answer({ answer: 'Read "And we know that God works all things together for good" in Romans 8:28-39. Amen.', scripture: [{ reference: "Romans 8:28-39" }] }), deps(), "standard");
-    expect(long.answer.answer).toContain("[quotation removed");
+    expect(long.answer.answer).toContain(`“${passageText({ bookId: "ROM", chapter: 8, verseStart: 28 })!.trim()}”`);
+    expect(long.answer.answer).not.toContain("[quotation removed");
+    // A quotation whose words are spread over several verses of the passage is still removed, never stitched together.
+    const spread = validateAnswer(answer({ answer: 'Read "God works all things together, neither height nor depth can separate us" in Romans 8:28-39. Amen.', scripture: [{ reference: "Romans 8:28-39" }] }), deps(), "standard");
+    expect(spread.answer.answer).toContain("[quotation removed]");
+    // No reference beside it but clearly a verse that was given: that verse's exact wording, with its reference added.
+    const given = validateAnswer(answer({ answer: 'Remember, "God so loved the world, that he gave his only begotten Son". Trust Him.' }), deps({ retrieved: ["John 3:16"] }), "standard");
+    expect(given.answer.answer).toContain(`“${passageText({ bookId: "JHN", chapter: 3, verseStart: 16 })!.trim()}” (John 3:16)`);
+    // A quotation that is no verse given is removed.
     const none = validateAnswer(answer({ answer: 'Remember that "God works everything for the good of all people always". Read John 3:16.' }), deps(), "standard");
     expect(none.answer.answer).toContain("[quotation removed");
   });
