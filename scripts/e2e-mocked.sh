@@ -6,6 +6,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 P=${E2E_PORT:-3015}; A=$((P + 1000)); O=$((P + 1001))
+# A server already answering on the port (a stale run) would be tested instead of this build: refuse to run.
+if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$P/" || true)" != "000" ]; then
+  echo "Port $P is already serving (a stale server?); stop it or set E2E_PORT."; exit 1
+fi
 LOG=$(mktemp -t ngf-e2e-server.XXXXXX)
 AUTH_RATE_LIMIT_SCALE=50 ANTHROPIC_API_KEY=e2e-test-key ANTHROPIC_BASE_URL=http://127.0.0.1:$A OFF_API_BASE_URL=http://127.0.0.1:$O \
   npx next start -p "$P" > "$LOG" 2>&1 &
