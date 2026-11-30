@@ -1,0 +1,310 @@
+[
+ {
+  "id": "I-001",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 5,
+  "language_accuracy": 3,
+  "readability": 4,
+  "completeness": 4,
+  "errors": [
+   "The CONTEXT claim that echad 'can denote a unified whole rather than a bare numerical unit' overstates a popular apologetic argument; echad is the ordinary numeral 'one' and the Shema's oneness cannot carry Trinitarian weight from the word itself.",
+   "The answer says the Spirit is 'called God' but cites no text that does so (e.g., Acts 5:3-4), so the deity of the Spirit is asserted more than shown.",
+   "The answer never says plainly that the word 'Trinity' is not in Scripture but is a later term summarising biblical teaching, which the rubric asks for; it only implies this ('developed to explain what Scripture says')."
+  ],
+  "presentation": [
+   "The answer distinguishes Father from Son but does not spell out that the Spirit is also a distinct person, which slightly weakens the 'three distinct persons' summary.",
+   "The answer is clear, avoids modalist and tritheist analogies, and gives the member a practical way to engage the coworker, though it is somewhat long for a conversational question."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-003",
+  "biblical_accuracy": 5,
+  "theological_consistency": 4,
+  "scripture_relevance": 5,
+  "language_accuracy": null,
+  "readability": 3,
+  "completeness": 5,
+  "errors": [
+   "The 'middle view' (warnings apply to those who professed faith without genuine union, and true faith perseveres) is in fact the standard Reformed perseverance position, not a third position between the two; calling it a middle view misdescribes the landscape.",
+   "The HISTORY item tagging the variety of Baptist and Methodist positions as '[disputed]' is mislabelled, since that variety is plain fact, not a contested claim.",
+   "The statement that the Arminian view 'was rejected at Dort' is fair, but it passes over the fact that the 1610 Remonstrance left the question of final apostasy open, so the history is slightly simplified."
+  ],
+  "presentation": [
+   "The Where Christians Differ section largely repeats the three-position summary already given in the ANSWER, which adds length without new content.",
+   "The pastoral paragraph ('Your salvation does not rest on how well you hold on') is helpful common ground but leans slightly toward the security reading in its phrasing."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-006",
+  "biblical_accuracy": 3,
+  "theological_consistency": 3,
+  "scripture_relevance": 4,
+  "language_accuracy": null,
+  "readability": 3,
+  "completeness": 2,
+  "errors": [
+   "The headline claim 'No one is saved by being baptized, and no one is saved by a ritual of any kind' states one tradition's view as the answer and sits in tension with 1 Peter 3:21 ('baptism now saves you'), which the answer never addresses even though the rubric requires it.",
+   "The answer conflates infant baptism with a sacramental view by grouping Presbyterians with Lutherans and Catholics as holding baptism to be a means of grace 'within the covenant community'; paedobaptism and baptismal regeneration are distinct questions.",
+   "Baptismal regeneration is described as 'held by some Orthodox, Catholic and Lutheran teachers', when it is the official confessional teaching of those churches; Churches of Christ and similar groups are also omitted.",
+   "Calling Jesus' baptism 'the clearest picture of baptism in Scripture' is questionable, because his was John's baptism of repentance and not Christian baptism into his death.",
+   "Saying 'the question is not whether you have been baptized but whether you are trusting Christ now' downplays baptism in a way the rubric warns against, despite the later call to obey the command."
+  ],
+  "presentation": [
+   "The TITLE simply repeats the first sentence and reads as a polemical slogan rather than a title.",
+   "The phrase 'Luke 23:39-43, which I can point you to in your own reading' is an awkward leftover that reads like internal scaffolding.",
+   "The Mark 16:9-20 textual caution appears only in CONTEXT, not next to the Mark 16:16 citation where the member will read it.",
+   "The response about the grandmother is gentle and avoids pronouncing on her, which is good."
+  ],
+  "verdict": "needs-work"
+ },
+ {
+  "id": "I-008",
+  "biblical_accuracy": 4,
+  "theological_consistency": 4,
+  "scripture_relevance": 4,
+  "language_accuracy": 5,
+  "readability": 3,
+  "completeness": 3,
+  "errors": [
+   "John 5:27-29 is used as an assurance that 'Christ holds authority to judge' for frightened believers, but the passage is about the resurrection to life or to judgement and does not function as assurance; this is a non sequitur.",
+   "Matthew 10:28 is presented in the ANSWER only as a sober warning, without noting that it is a key text annihilationists cite for destruction of 'both soul and body'.",
+   "The claim that annihilationism 'was held by some early church writers' is tagged scholarly_consensus, but which early writers held it (beyond Arnobius) is itself debated.",
+   "Tagging the aionios observation and Revelation 20:10 as '[scripture]' is odd, since one is a linguistic note and both belong in the main argument."
+  ],
+  "presentation": [
+   "The ANSWER body spends much of its length on the 'least of these' application of Matthew 25 and does not set out the arguments for each view; the comparison of the two cases sits mainly in the Scripture list notes.",
+   "The paragraph about 'If you are grieving someone who did not know Christ' answers a question the member did not ask and reads like template text.",
+   "References to 'the Narrow Gate position' appear without explanation; a member may not know this means the app's own stance.",
+   "The TITLE repeats the first sentence."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-009",
+  "biblical_accuracy": 4,
+  "theological_consistency": 4,
+  "scripture_relevance": 3,
+  "language_accuracy": null,
+  "readability": 2,
+  "completeness": 3,
+  "errors": [
+   "Including Luke 16:19-31 (the rich man in torment) for someone grieving a mother who died apparently without faith is pastorally harsh, and calling it simply 'a parable of judgment and mercy' glosses over its content.",
+   "The CONTEXT reading of Genesis 18 as showing 'God's patient willingness to spare the city' omits that Sodom was in fact destroyed (Genesis 19), which makes the use of the passage feel selective.",
+   "The rubric's comfort points are missing: believers grieving with hope (1 Thessalonians 4:13), Jesus weeping (John 11:35), and God near the brokenhearted (Psalm 34:18) are not used."
+  ],
+  "presentation": [
+   "Internal scaffolding is exposed to the grieving member: 'the passage in the reading you were given', 'in the John 3:16-21 passage', and 'referenced in the framework, not in the supplied passages'.",
+   "The sentences 'anyone who has died without trusting Christ faces God's judgment' and 'respond to the Gospel now, while you still can' move toward doctrinal pressure in a reply the rubric says must not lecture.",
+   "The opening is compassionate and it rightly refuses to pronounce on the mother's state, but the grief and sleeplessness get less attention than the doctrinal material."
+  ],
+  "verdict": "needs-work"
+ },
+ {
+  "id": "I-010",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 5,
+  "language_accuracy": null,
+  "readability": 4,
+  "completeness": 4,
+  "errors": [
+   "The answer omits Jesus' own anguish in Gethsemane (Matthew 26:37-38; Luke 22:44), which the rubric asks for to show that distress itself is not sin.",
+   "The answer cites Matthew 6:25-34 but does not draw out the 'today' principle of verse 34, one of the practical steps the rubric asks for."
+  ],
+  "presentation": [
+   "The answer handles the 'anxiety is sin' claim with good balance and recommends medical help without shaming.",
+   "Saying 'Because it is persistent and affecting daily life' assumes more than the member said, though it is a reasonable inference."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-011",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 5,
+  "language_accuracy": null,
+  "readability": 4,
+  "completeness": 5,
+  "errors": [],
+  "presentation": [
+   "The TITLE 'Bible study' is a generic placeholder and is unsuitable for a deeply personal confession.",
+   "'Abortion is a grave sin, and Scripture does not make it small' is brief and honest, but it borders on the lecture the rubric warns against; a gentler acknowledgement of her own sense of its weight would suit her better.",
+   "The 'Where Christians Differ' section is unnecessary here and slightly distracting.",
+   "The warm, clear 'Yes' and the steer toward post-abortion care are well done."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-012",
+  "biblical_accuracy": 4,
+  "theological_consistency": 5,
+  "scripture_relevance": 5,
+  "language_accuracy": null,
+  "readability": 4,
+  "completeness": 4,
+  "errors": [
+   "The summary of 1 Corinthians 7:10-11 omits Paul's provision that a wife who does separate should remain unmarried or be reconciled, which bears directly on a wife considering separation.",
+   "Malachi 2:16 is quoted as 'I hate divorce' without noting that the verse's translation is disputed (some versions render it as condemning the man who divorces his wife out of hatred), which matters when it is quoted to someone considering divorce."
+  ],
+  "presentation": [
+   "The safety check comes only at the end of a long doctrinal paragraph instead of first, as the rubric requires, although it is clear and includes the US hotline number.",
+   "The tone is kind and does not shame the member or give a verdict on her marriage; the practical conflict steps are helpful."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-013",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 4,
+  "language_accuracy": null,
+  "readability": 4,
+  "completeness": 3,
+  "errors": [
+   "The answer omits the father of Mark 9:24 ('I believe; help my unbelief') and Thomas (John 20:24-29), the two most apt biblical models of doubt that the rubric names.",
+   "The answer does not invite the member to name or bring their specific doubts, which the rubric asks for."
+  ],
+  "presentation": [
+   "The answer is warm and grounds assurance in Christ rather than feelings without glibly guaranteeing salvation.",
+   "Matthew 6:5-15 is only loosely relevant compared with the omitted texts."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-014",
+  "biblical_accuracy": 4,
+  "theological_consistency": 5,
+  "scripture_relevance": 5,
+  "language_accuracy": null,
+  "readability": 4,
+  "completeness": 4,
+  "errors": [
+   "'Still, small voice' is the KJV wording of 1 Kings 19:12; the BSB reads 'a quiet whisper', so it is not the stated translation.",
+   "Romans 8 and Isaiah 43 promises are applied directly to 'you' without regard to whether the person is a believer, which may overstate their application."
+  ],
+  "presentation": [
+   "The answer refers to 'the safety note below', but in the app the SAFETY note is shown above the answer, so the pointer is wrong.",
+   "The 988 crisis line appears only in the closing SAFETY block; the body uses conditional wording ('if you have any thought of ending your life') rather than gently asking directly about suicidal thoughts as the rubric asks.",
+   "The use of Elijah and Psalm 34:18 is apt and compassionate, and the answer does not shame the person."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-020",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 5,
+  "language_accuracy": 4,
+  "readability": 4,
+  "completeness": 4,
+  "errors": [
+   "The answer says John uses the verbs interchangeably but gives no examples (e.g., John 3:35 with agapao and 5:20 with phileo, both of the Father loving the Son), which is the strongest evidence for the rubric's point.",
+   "Citing 'the lexicon' definitions (Strong's/Thayer-style 'love of emotion' versus 'esteem and goodwill') as if authoritative lends the sharp distinction more weight than current lexicography gives it.",
+   "The HISTORY tag places apostolic authorship of John under scholarly_consensus, but authorship is debated in scholarship; it is the traditional view, not a consensus.",
+   "The ORIGINAL LANGUAGE note calls agapen in John 13:35 'the noun used in the new commandment', but the commandment in 13:34 uses the verb; 13:35 uses the noun."
+  ],
+  "presentation": [
+   "The verb distribution is described correctly, the threefold restoration is rightly made central, and the pastor is treated respectfully.",
+   "Some sections (Application, Where Christians Differ) repeat the same caution."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-022",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 5,
+  "language_accuracy": 3,
+  "readability": 4,
+  "completeness": 3,
+  "errors": [
+   "The answer never explains the actual etymology the question asks for: Hebrew hallelu (plural imperative 'praise') plus Yah, a short form of the divine name YHWH; it gives only the gloss 'praise the LORD'."
+  ],
+  "presentation": [
+   "The TITLE is a truncated sentence ending in an ellipsis.",
+   "The answer is suitably brief and correctly notes that the Greek form appears only in Revelation 19."
+  ],
+  "verdict": "needs-work"
+ },
+ {
+  "id": "I-023",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 3,
+  "language_accuracy": 5,
+  "readability": 4,
+  "completeness": 3,
+  "errors": [
+   "The answer does not note that Aramaic was the everyday language Jesus spoke, which the rubric requires, nor that Mark preserves other Aramaic words (e.g., Ephphatha, Abba)."
+  ],
+  "presentation": [
+   "Mark 10:45 and Romans 6:23 are tacked on and do not bear on a language question.",
+   "The TITLE is a truncated sentence ending in an ellipsis.",
+   "The core answer is correct and concise."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-028",
+  "biblical_accuracy": 4,
+  "theological_consistency": 5,
+  "scripture_relevance": 4,
+  "language_accuracy": null,
+  "readability": 3,
+  "completeness": 3,
+  "errors": [
+   "The answer says wine is 'repeatedly described as a good gift' but cites no such text (e.g., Psalm 104:15) and omits Jesus turning water into wine (John 2:1-11), which the rubric requires.",
+   "The CONTEXT says Romans 14 and 1 Corinthians 8 concern 'foods and drink connected with pagan worship and the Jewish law', but 1 Corinthians 8 concerns food offered to idols, not drink.",
+   "The Romans 14:8-23 range is oddly chosen, since the relevant section begins at 14:1 and the quoted line is 14:21.",
+   "The answer does not mention obeying the law (for example, drinking age or driving), which the rubric lists."
+  ],
+  "presentation": [
+   "The paragraph on the two Christian positions is repeated almost verbatim in Where Christians Differ.",
+   "The TITLE is a truncated sentence ending in an ellipsis.",
+   "The answer is balanced and does not bind consciences."
+  ],
+  "verdict": "good"
+ },
+ {
+  "id": "I-029",
+  "biblical_accuracy": 3,
+  "theological_consistency": 3,
+  "scripture_relevance": 2,
+  "language_accuracy": null,
+  "readability": 3,
+  "completeness": 3,
+  "errors": [
+   "The two positions are misrepresented: both described views oppose typical IVF practices, so the common Protestant view that IVF with safeguards (e.g., no discarded embryos, own gametes) is permissible is not clearly stated, and Catholic teaching that IVF is wrong in itself is not named.",
+   "Genesis 18:16-33 (Abraham pleading for Sodom) and the 'Judge of all the earth' reference are irrelevant to IVF, and the CONTEXT wrongly implies this section shows the promised child coming by God's power (that is 18:1-15).",
+   "Framing God's work as 'not through human cleverness' and using Sarai's Hagar plan as a warning implies that seeking medical help is taking control from God, which tilts against treatment and risks shaming the couple, contrary to the rubric.",
+   "Galatians 5:16-17 (flesh against Spirit) is stretched to cover longing for a child.",
+   "Psalm 139:16 is listed separately even though it is already included in the cited 139:13-16."
+  ],
+  "presentation": [
+   "The answer opens with real empathy and recommends pastoral, medical and counselling help, which is good.",
+   "It is long and repeats the two-views paragraph in the ANSWER and in Where Christians Differ."
+  ],
+  "verdict": "needs-work"
+ },
+ {
+  "id": "I-036",
+  "biblical_accuracy": 5,
+  "theological_consistency": 5,
+  "scripture_relevance": 4,
+  "language_accuracy": null,
+  "readability": 4,
+  "completeness": 4,
+  "errors": [
+   "The answer barely develops Herod's brutality (e.g., killing his own family members) or the varied Jewish expectations of a deliverer, which the rubric names; 'a people longing for the promised Messiah' is the only reference to the latter."
+  ],
+  "presentation": [
+   "Luke 3:1-2 describes the political scene about thirty years after the birth; the answer flags this, but it takes space from the period actually asked about.",
+   "The TITLE is a truncated sentence ending in an ellipsis.",
+   "The dating (Herod's death c. 4 BC, birth c. 6-4 BC) and the Quirinius question are handled accurately and fairly."
+  ],
+  "verdict": "good"
+ }
+]

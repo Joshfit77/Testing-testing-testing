@@ -2,8 +2,10 @@
 
 **What was tested how.** Retrieval: locally, with no model. The passage planner: **live** on Haiku 5.5 (GitHub run
 46428447942, owner-approved, $0.1118 of a $0.25 cap), suggestions only, no answers generated. **The effect on answers
-has not been tested live.** The curated topic index is **pending qualified theological review** (the condition on
-D-17). Nothing here is human approval of any kind. Spent on Biblical AI evaluation in total: $9.2907 of $10.
+was tested live afterwards** (fifth round, below, and EVAL_FINDINGS.md "Phase 5"). The curated topic index is
+**pending qualified theological review** (the condition on D-17); a separate reviewing agent's 27 findings on it were
+applied (`reviews/`), which is not that review. Nothing here is human approval of any kind. Spent on Biblical AI
+evaluation in total: $10.7202 (the first $10 budget plus $1.4295 of a further $2.00 the owner approved).
 
 ## Summary
 
@@ -12,9 +14,31 @@ D-17). Nothing here is human approval of any kind. Spent on Biblical AI evaluati
 | Does the planner work? | **Yes, on retrieval.** Key-passage recall on a fresh blind set (E, 160 questions written by a separate agent and frozen unread before the test, measured once): **51.7% → 84.2%**; independent set 62.3% → 86.5%; development set 61.5% → 85.9%. Ranking and precision rose too, with the same passage budget (below) |
 | Is recall at 90%? | **No: 84–87%.** A second careful annotator, choosing from memory, covered 89.4% of a key; the planner alone reaches 83.3–83.5%. The combination is close to what agreement between careful people allows against one answer key |
 | Cost and speed | $0.000124 a question (773 input and 92 output tokens on Haiku); median 0.78 s, 90th percentile 0.88 s, added before the answer starts. 57 of 4,462 suggestions (1.3%) were not real BSB passages and were dropped; the text always comes from the BSB |
-| Is it on? | **No.** `BIBLICAL_AI_PASSAGE_PLANNER` stays off, and Biblical AI stays off for members. Recommended to switch on together with Biblical AI, after an answer-level test |
+| Is it on? | **No.** `BIBLICAL_AI_PASSAGE_PLANNER` stays off, and Biblical AI stays off for members. The owner has approved switching it on together with Biblical AI once the engineering, answer-quality and human theological approval requirements are met |
 | Without the planner | 52–63% on independent questions; more passages can't fix it (a budget 2.5 times larger reaches only 67.9%). The limit is knowledge of which passages answer which questions, which the planner supplies |
 | Is 100% possible? | Not against one answer key: two careful annotators agree on only part of each other's lists |
+
+## Fifth round (2026-11-30): planner on the newest sets, precision cap, answers
+
+**Planner on sets F and G** (live, run approved by the owner, $0.0614). Blind G was measured once, on the final code:
+
+| Set | Questions | Recall without → with the planner | Every key passage | At least one | MRR | Precision@5 | Verses sent |
+|---|---|---|---|---|---|---|---|
+| Set F (development for this round) | 300 | 42.6% → 77.7% | | | | | |
+| **Blind G (one run)** | 160 | **48.1% → 80.8%** | 58.1% | 99.4% | 0.886 | 43.5% | 47.7 |
+
+Weakest kinds on blind G: pastoral 61.5%, ethics 69.2%, adversarial 72.4%. Planner cost $0.000124–0.000133 a question,
+median about 0.75 s. Full results: `eval-results/2026-11-30-blind3-planner-results.txt`.
+
+**Precision cap.** When the planner gives three or more passages, at most two passages from the topic index and word
+search are added. A second independent relevance assessment (same method as below) rated 49.0% of passages directly
+relevant, up from 45.2%, and 19.6% unrelated, down from 23.6%. The cost in recall against the keys is 0.5–1.2 points
+(development 85.9% → 84.7%, independent 86.5% → 85.8%, blind E 84.2% → 83.7%), and about 11 fewer verses are sent.
+
+**Answers with the planner** were tested live this round: EVAL_FINDINGS.md, "Phase 5". Expected passages cited in
+answers rose from 53% to 72–83%.
+
+**Still not at 90%.** Recall with the planner is 78–86% across the sets (81–84% on the two blind sets).
 
 ## Fourth round (2026-11-30): embeddings, relevance, original languages
 

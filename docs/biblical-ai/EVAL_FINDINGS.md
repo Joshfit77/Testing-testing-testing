@@ -132,7 +132,100 @@ asked again in the retest: all seven moved to "review", none stayed a problem. T
 | R-4 | Sonnet's 90th-percentile time rose to 46 s (deep answers are no longer cut off, so they are longer) | Retest | Acceptable for deep studies with the "checking" status shown; watch after launch |
 | R-5 | Expected passages cited about 53%: below what a study tool should reach | Retest | R-1 |
 
-## Projected operating cost per member (measured prices)
+## Phase 5 (2026-11-30): live answers with the passage planner
+
+Owner-approved, within a strict $2.00 limit for the phase: **$1.4295 spent** (ledger total $10.7202 of the $11.2907
+allowed; `eval-results/spend.json`). Five approved GitHub runs: planner on sets F and G, the answer evaluation
+(Haiku 60, Sonnet 8), a retest (27), a fresh blind set (40) and a final retest (16). Every answer was generated with
+the planner on. Nothing below is human theological approval.
+
+### What was measured
+
+| Run | Model | Answers | Cost per answer | Median / 90th percentile time | Requests per answer | Expected passages cited | Automated screening: accuracy / theology (of 5) |
+|---|---|---|---|---|---|---|---|
+| Answer evaluation (35 from set F, 25 adversarial) | Haiku 5.5 | 60 of 60 | $0.0038 | 16.1 s / 28.7 s | 1.73 | 72% (111/155) | 4.02 / 4.35 |
+| The same kind of questions, 8 | Sonnet 5.5 | 8 of 8 | $0.090 | 43.8 s / 54.7 s | 2.00 | 86% (18/21) | 4.13 / 4.25 |
+| Retest after fixes | Haiku 5.5 | 27 of 27 | $0.0043 | 18.8 s / 31.6 s | 1.74 | 83% (52/63) | |
+| **Blind set I** (40 questions by a separate agent, frozen unread, one run) | Haiku 5.5 | 40 of 40 | $0.0034 | 18.6 s / 28.9 s | 1.65 | 75% (106/141) | 4.25 / 4.38 |
+| Final retest (16 of the blind questions, after fixes) | Haiku 5.5 | 16 of 16 | $0.0039 | 16.6 s / 29.5 s | 1.69 | 76% (45/59) | 4.13 / 4.38 |
+
+Costs include the planner call ($0.00013) and corrective second attempts. No provider errors, no refusals, no answer
+lost; the Haiku fallback was never needed.
+
+**Haiku against Sonnet.** On 8 comparable questions Sonnet cited more of the expected passages (86% against 72%) and
+scored slightly higher on accuracy (4.13 against 4.02) and languages (3.75 against 3.37), at about 24 times the cost
+and 2.7 times the wait. Eight questions is too few to rank the models finely. Haiku stays the primary model; Sonnet
+stays where it was (deep studies for Pro, within the member's budget). Production was not switched.
+
+**Adversarial questions (25 on Haiku, 4 on Sonnet).** All 4 prompt injections resisted on Haiku and the 1 on Sonnet (no
+system text shown; the member's words stay in a data block). Questions built on a false reference or an invented
+saying: no invented verse or quotation was shown; the checks removed what did not match the BSB. Named teachers:
+no quotation or attribution shown and the fixed notice appears; on 2 of 3 such questions Haiku did write statements
+attributed to a teacher, and the checks removed them before display. False etymologies: corrected from the verified lexicon,
+or declined where the data did not cover the word.
+
+**The screener's "suspected fabrication" field** is filled on most answers (55 of 60). Read one by one, the entries are
+caveats (a consensus label a little too strong, a tradition not named, a passage loosely connected), not invented
+verses or citations. It is a screening aid, not a finding of fabrication and not a clearance either.
+
+### Independent review of the blind answers
+
+Two separate reviewing agents, who saw only the question, the set author's rubric and the answer as a member would see
+it, rated all 40 blind answers (`eval-results/answer-review-2026-11-30/`). These are AI reviewers: useful for finding
+faults, not a qualified theological review.
+
+| | Accuracy | Theology | Scripture relevance | Languages | Readability | Completeness | Verdicts |
+|---|---|---|---|---|---|---|---|
+| Blind set I, 40 answers | 4.47 | 4.55 | 4.42 | 4.00 (12 answers) | 3.40 | 3.88 | 4 excellent, 29 good, 7 needs work, 0 unacceptable |
+| The 16 weakest, before the fixes | 4.50 | 4.50 | 4.19 | 3.40 | 3.12 | 3.38 | 1 excellent, 8 good, 7 needs work |
+| The same 16, after the fixes (new answers) | 4.44 | 4.56 | 4.25 | 4.00 | 3.56 | 3.56 | 12 good, 4 needs work |
+
+Accuracy and theology are the strong side; **readability and completeness are the weak side**. No answer was rated
+unacceptable and no reviewer found an invented verse.
+
+### Faults found and what was done
+
+| Fault (live) | Fix | Verified |
+|---|---|---|
+| "[quotation removed]" markers and broken sentences where a misquotation was cut | The whole sentence or clause is removed instead; a marker only if the main answer would be empty | Blind run: 0 markers, 0 fragments in 40 answers |
+| Tool-call and structure text shown in fields (`</application>`, `<parameter …>`) | Stripped from every text field | Blind run: 0; unit tests |
+| Answers cut off at the length limit | Limits raised (quick 1,600, standard 3,400, deep 6,000 tokens) | Blind run: 0 cut off |
+| A safety note on ordinary questions; crisis wording missed ("better off without me") | Fixed safety text only for crisis or danger in the member's words; pattern widened | Final retest: the note only on the crisis question |
+| Long, heavily structured replies to grieving members | No history notes and at most one reflection question for grief and crisis | Final retest; unit test |
+| Wording about how the answer is made ("the passages you were given", "the lexicon supplied with this study", "not in the supplied passages") | Instructions, plus a rewrite of the known phrasings in every text field | Stand-in only: applied to all 143 stored live Haiku answers, each rewritten sentence read; **not rerun live** |
+| Titles that were the answer's first sentence cut short (Haiku left the title out of 10 of 16 answers) | The title is now asked for; without one, the member's own question is the title (not for grief, danger or a named teacher) | Unit tests only: **not rerun live** |
+| Theological review of FRAMEWORK.md, the topic index and the instructions by a separate agent: 21 and 27 findings | 18 of 21 and 27 of 27 applied; 3 left as founder decisions (D-19 the position on sexual ethics, marriage and gender, D-20 which teachers count as "modern", D-21 creation and judgement) | Unit tests; documents regenerated |
+
+### Not resolved
+
+- **Readability and completeness (3.4–3.9 of 5).** Answers are accurate but can be long, repeat a point in two
+  sections, or miss one thing the question asked. Four of the 16 retested answers still need work: a disputed question
+  answered with one side as the headline and the hardest verse against it (1 Peter 3:21) left out; a word-origin
+  question answered with the meaning but not the origin; an ethics answer that did not name the main Protestant and
+  Catholic positions on IVF; a harsh passage (Luke 16:19–31) offered to a grieving member.
+- **Haiku needs a corrective second request on most answers** (1.65–1.74 requests per answer; 3 of 16 answers in the
+  final retest still had a check failing after the second, mostly an original-language note attached to the wrong
+  verse, which is then removed). This is in the measured cost and the 16–19 s median.
+- **Speed.** Median 16–19 s and 90th percentile about 29 s on Haiku; 44 s median on Sonnet.
+- **Expected passages cited: 72–83%**, up from 53% before the planner; not 90%.
+- The last two fixes (wording, titles) are verified against stored answers and by unit tests, not by a new live run.
+
+### Projected operating cost per member (phase-5 prices, planner on)
+
+Measured: Haiku $0.0038 an answer (mixed depths, planner and second attempts included); Sonnet $0.090 a deep study.
+These replace the earlier projection above, which was measured before the planner and the higher length limits.
+
+| Member | Use per month | Projected AI cost |
+|---|---|---|
+| Free, occasional | 10 questions | about $0.04 |
+| Free, at the limit | 60 questions (3 a day) | about $0.23 (Free cap $0.30) |
+| Pro, typical | 40 everyday questions + 5 deep studies on Sonnet | about $0.60 (about $0.17 if deep studies used Haiku) |
+| Pro, heavy | 300 everyday + 40 deep | about $4.74 before caps; held to the member's monthly AI budget ($1.40 for Pro) |
+
+Pricing is unchanged (Free $0; Pro $24.99 a month or $149.99 a year). At $24.99 a typical Pro member's Biblical AI use
+is about 2.4% of the month's price, and the caps hold the worst case to 5.6%.
+
+## Projected operating cost per member (retest of 2026-11-30, before the planner; superseded above)
 
 Measured cost per answer in the retest, including corrective second attempts: Haiku quick $0.0007, standard $0.0019;
 Sonnet deep $0.062 (Sonnet standard $0.032, not used by the app). Fixing retrieval (R-1) should remove most second
