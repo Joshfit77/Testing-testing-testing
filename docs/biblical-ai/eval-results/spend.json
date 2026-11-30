@@ -70,6 +70,14 @@
    "label": "judge:2026-11-29-claude-sonnet-5-5-full-judged.json",
    "questions": 81,
    "usd": 0.049
+  },
+  {
+   "at": "2026-11-30T13:41:01.673Z",
+   "model": "claude-haiku-5-5",
+   "label": "planner:blind2+independent+dev",
+   "questions": 902,
+   "usd": 0.1118,
+   "status": "done"
   }
  ]
 }
