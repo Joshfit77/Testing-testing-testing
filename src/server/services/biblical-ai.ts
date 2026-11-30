@@ -51,7 +51,7 @@ import { planPassages, plannerEnabled } from "@/server/services/biblical-ai-pass
 export const MAX_ATTEMPTS = 2;
 // Measured in the live evaluation (2026-11-29): at 900/1800/3600, 37% of Haiku's standard answers and most of Sonnet's
 // were cut off at the limit (paid for, then asked again). These limits fit the full answer structure.
-const MAX_TOKENS: Record<Depth, number> = { quick: 1400, standard: 2800, deep: 5000 };
+const MAX_TOKENS: Record<Depth, number> = { quick: 1600, standard: 3400, deep: 6000 };
 const HISTORY_TURNS = 4;
 /**
  * Time budgets, nested so each layer gives up after the one inside it: one provider attempt (90 s: a deep answer of
@@ -378,7 +378,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         }
         input.onStatus?.("answering");
         const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content: userMessage }];
-        const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references, originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]) };
+        const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references, originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: scripture.words.flatMap((w) => [w.gloss, w.definition]) };
         // Shared with the live evaluation (biblical-ai-answer-loop.ts): structured output where the tool can't be
         // forced (Sonnet 5.5), the tool forced elsewhere (Haiku 5.5), one corrective request, and Haiku as a fallback
         // when the main model gives nothing usable.

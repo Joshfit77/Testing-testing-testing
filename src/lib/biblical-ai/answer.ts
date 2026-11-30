@@ -81,6 +81,10 @@ export function normalizeRawAnswer(input: unknown): unknown {
   cap("knowledge_used", 6, (x) => x, (x) => str(x) && (x as string).length <= 60);
   cap("reflection_questions", 8, (x) => x, (x) => str(x) && (x as string).length <= 400);
   cap("further_study", 8, (x) => x, (x) => str(x) && (x as string).length <= 200);
+  // Tool-call markup a model sometimes leaves inside a field is never shown.
+  const strip = (v: unknown): unknown => (typeof v === "string" ? v.replace(/<\/?(?:parameter|invoke|antml:[a-z_]+)\b[^>]*>|\bparameter name="[a-z_]+">?/gi, " ").replace(/[ \t]{2,}/g, " ").trim() : v);
+  for (const k of ["answer", "title", "context", "application", "uncertainty", "safety"]) if (k in a) a[k] = strip(a[k]);
+  for (const k of ["reflection_questions", "further_study"]) if (Array.isArray(a[k])) a[k] = (a[k] as unknown[]).map(strip);
   if (typeof a.title === "string" && a.title.length > 100) a.title = a.title.slice(0, 100).replace(/\s+\S*$/, "");
   for (const k of ["title", "context", "application", "uncertainty", "safety"]) if (a[k] === null) delete a[k];
   return a;
@@ -190,6 +194,8 @@ export interface ValidationDeps {
    * or Hebrew script in the answer must be one of them: the model's own spelling or memory of a word isn't shown.
    */
   originalWords?: string[];
+  /** The lexicon glosses and definitions of those words, which the answer may quote as a word's meaning. */
+  originalGlosses?: string[];
 }
 
 export interface ValidationResult {
@@ -475,25 +481,44 @@ interface ProseContext {
   passages: Map<string, string>;
   failures: string[];
   limitations: Set<string>;
+  /** The member's question: a reference they typed may be named in the answer (to say it doesn't exist). */
+  question?: string;
+}
+
+/**
+ * Removes the sentence holding `span`, so an unverifiable quotation never leaves broken prose behind. When that would
+ * leave nothing, the quotation alone is replaced by a short marker.
+ */
+function removeSentenceWith(text: string, span: string, end: string): string {
+  const sentence = sentencesOf(text).find((x) => x.includes(span));
+  if (sentence) {
+    const rest = text.split(sentence).join(" ").replace(/\s{2,}/g, " ").trim();
+    if (rest.replace(/[^A-Za-z]/g, "").length >= 20) return rest;
+  }
+  return text.split(span).join(`[quotation removed]${end}`);
 }
 
 /** Run every check on one piece of prose; returns the cleaned text. */
 function checkProse(text: string, c: ProseContext): string {
   let out = text;
+  const typed = (raw: string) => Boolean(c.question && c.question.toLowerCase().includes(raw.toLowerCase()));
   for (const { raw, ref } of findReferences(out)) {
     if (ref && exists(c.deps, ref)) continue;
+    // The member's own (non-existent) reference, named so the answer can say it isn't in the Bible.
+    if (typed(raw)) continue;
     c.failures.push(`"${raw}" is not a passage in the Berean Standard Bible.`);
     out = mark(out, raw);
     c.limitations.add("A reference that isn't in the Bible was marked.");
   }
   for (const raw of new Set(unknownBookReferences(out))) {
+    if (typed(raw)) continue;
     c.failures.push(`"${raw}" is not a passage in the Berean Standard Bible.`);
     out = mark(out, raw);
     c.limitations.add("A reference that isn't in the Bible was marked.");
   }
   for (const span of longQuotedSpans(out)) {
     c.failures.push("A quotation is too long to check; quote at most a few verses.");
-    out = out.split(span).join("[quotation removed]");
+    out = removeSentenceWith(out, span, "");
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
   const sentences = sentencesOf(out);
@@ -509,6 +534,8 @@ function checkProse(text: string, c: ProseContext): string {
     // "translated" or the like. A misquoted verse doesn't pass as one: it has no word-study cue before it.
     const before = out.slice(Math.max(0, out.indexOf(span) - 60), out.indexOf(span));
     if (inner.trim().split(/\s+/).length <= 8 && /(?:\b(?:greek|hebrew|aramaic|word|verb|noun|adjective|term|root|lemma|participle)\b|[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]).{0,40}\b(?:means?|meaning|gloss(?:ed)?|rendered|translated(?: as)?|translates|sense of|literally)\W{0,4}$/i.test(before)) continue;
+    // A word's verified lexicon gloss or definition, quoted as its meaning.
+    if ((c.deps.originalGlosses ?? []).some((g) => g && quoteMatches(inner, g))) continue;
     const candidates = near.length ? near.map((r) => c.passages.get(r) ?? (parse(r) ? c.deps.passageText(parse(r)!) : null) ?? "") : [...c.passages.values()];
     if (candidates.some((t) => quoteMatches(inner, t))) continue;
     // Another translation's (or memory's) wording of the one short passage cited beside it: shown as that passage's
@@ -538,7 +565,7 @@ function checkProse(text: string, c: ProseContext): string {
     c.failures.push(`The quotation ${span} does not match the BSB wording of ${near.length ? near.join(", ") : "any passage provided"}.`);
     // Keep the sentence's own ending, so removing the quotation never merges two sentences.
     const end = inner.trim().match(/[.!?]$/)?.[0] ?? "";
-    out = out.split(span).join(`[quotation removed]${end}`);
+    out = removeSentenceWith(out, span, end);
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
   // Greek or Hebrew script must be one of the verified words given (not the model's memory of a word).
@@ -616,7 +643,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     }
     docs.push(doc);
   }
-  const ctx: ProseContext = { deps, passages, askedTeachers: teachersAskedAbout(opts.question ?? ""), failures, limitations };
+  const ctx: ProseContext = { deps, passages, askedTeachers: teachersAskedAbout(opts.question ?? ""), failures, limitations, question: opts.question };
   const prose = (t: string | undefined | null) => (t?.trim() ? checkProse(t.trim(), ctx) || null : null);
 
   const scripture: ScriptureItem[] = scriptureRefs.map((s) => ({ ...s, note: prose(s.note) }));

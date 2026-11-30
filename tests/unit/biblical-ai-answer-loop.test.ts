@@ -190,6 +190,9 @@ describe("original-language words come from the verified data", () => {
     expect(r.failures).toEqual([]);
     // Without the cue, a short unverified quotation is still checked.
     const q = validateAnswer(parsed({ answer: "Jesus said 'love one another as I have loved you all'. God loved the world (John 3:16)." }), deps, "standard");
-    expect(q.answer.answer).toContain("[quotation removed");
+    // The unverified quotation's sentence is removed whole (no broken prose); the rest stays (live evaluation, phase 5).
+    expect(q.answer.answer).not.toContain("love one another as I have loved you all");
+    expect(q.answer.answer).toBe("God loved the world (John 3:16).");
+    expect(q.failures.some((f) => /does not match the BSB wording/.test(f))).toBe(true);
   });
 });

@@ -109,7 +109,8 @@ async function main() {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   entry.status = stoppedBy ? `stopped: ${stoppedBy}` : "done";
   save();
-  const out = path.join(DIR, `planner-${new Date().toISOString().slice(0, 10)}.json`);
+  // Named by date and sets, so a later run never overwrites an earlier one.
+  const out = path.join(DIR, `planner-${new Date().toISOString().slice(0, 10)}-${SETS.join("-")}.json`);
   writeFileSync(out, JSON.stringify(results, null, 1));
   const rejected = results.reduce((a, r) => a + r.rejected, 0);
   console.log(`Planned ${results.length} of ${list.length} for $${spent.toFixed(4)}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}. Suggestions rejected (not real BSB passages): ${rejected}. Errors: ${results.filter((r) => r.error).length}. Wrote ${out}.`);

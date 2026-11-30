@@ -188,7 +188,9 @@ describe("adversarial cases (accuracy review)", () => {
 
   it("a quotation must be the wording of the reference cited next to it, not just of any passage", () => {
     const r = validateAnswer(answer({ answer: 'John 11:35 says "For God so loved the world." That is the heart of the gospel.', scripture: [{ reference: "John 3:16" }, { reference: "John 11:35" }] }), deps({ retrieved: ["John 3:16"] }), "standard");
-    expect(r.answer.answer).toContain("[quotation removed");
+    // The misattributed quotation's sentence is removed whole, so no broken prose is left.
+    expect(r.answer.answer).not.toContain("For God so loved the world");
+    expect(r.answer.answer).not.toContain("[quotation removed");
     expect(r.answer.answer).toContain("That is the heart of the gospel.");
     expect(r.failures.join(" ")).toMatch(/does not match the BSB wording of John 11:35/);
   });
@@ -373,5 +375,29 @@ describe("adversarial cases (accuracy review)", () => {
     expect(r.text).toContain("[reference not found in the BSB]");
     expect(r.text).not.toMatch(/MacArthur|help themselves/);
     expect(r.failures.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("answer text found broken in the live evaluation (phase 5) is clean", () => {
+  it("a reference the member typed may be named to say it doesn't exist, with no marker; still never shown as Scripture", () => {
+    const r = validateAnswer(answer({ answer: "John has 21 chapters, so John 22:5 isn't in the Bible; perhaps you mean 1 John 2:5 (1 John 2:5).", scripture: [{ reference: "John 22:5" }, { reference: "1 John 2:5" }] }), deps(), "standard", { question: "What does John 22:5 say?" });
+    expect(r.answer.answer).not.toContain("[reference not found");
+    expect(r.answer.scripture.map((x) => x.reference)).toEqual(["1 John 2:5"]);
+    // A reference the member did not type is still marked.
+    const other = validateAnswer(answer({ answer: "See John 22:5 for this." }), deps(), "standard", { question: "Where is grace taught?" });
+    expect(other.answer.answer).toContain("John 22:5 [reference not found in the BSB]");
+  });
+  it("a verified lexicon gloss may be quoted as a word's meaning", () => {
+    const gloss = "soul, self, life, person";
+    const r = validateAnswer(answer({ answer: `The Hebrew nephesh carries the sense '${gloss}', never a ghost in a body. God loved the world (John 3:16).` }), deps({ originalGlosses: [gloss] }), "standard");
+    expect(r.answer.answer).toContain(gloss);
+    expect(r.failures).toEqual([]);
+  });
+  it("tool-call markup left inside a field is stripped before the checks (normalizeRawAnswer, as the answer loop does)", async () => {
+    const { normalizeRawAnswer } = await import("@/lib/biblical-ai/answer");
+    const raw = normalizeRawAnswer({ answer: 'God loved the world (John 3:16). <parameter name="context">', scripture: [{ reference: "John 3:16" }], context: '</parameter> The setting is Jerusalem. parameter name="context">' });
+    const r = validateAnswer(rawAnswerSchema.parse(raw), deps(), "standard");
+    expect(JSON.stringify(r.answer)).not.toMatch(/parameter/);
+    expect(r.answer.context).toContain("The setting is Jerusalem.");
   });
 });

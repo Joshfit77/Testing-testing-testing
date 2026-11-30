@@ -80,6 +80,17 @@ case "$mode" in
     node scripts/eval/budget-status.mjs
     exit 0
     ;;
+  retest5)
+    # Within the same $2.00 phase limit (total fixed at $11.2907): Haiku re-answers, with the planner on, the 27
+    # questions of the phase-5 run whose answers had check failures, markers, tool-call fragments or a cut-off, after
+    # the fixes (cap $0.20), then automated screening (cap $0.05).
+    export BIBLICAL_AI_EVAL_BUDGET_USD=11.2907
+    node scripts/eval/check-key.mjs
+    run --model claude-haiku-5-5 --questions tests/biblical-ai-eval/answers-2026-11-30.json --ids H-001,H-005,H-007,H-008,H-012,H-014,H-018,H-019,H-021,H-022,F1-039,F1-055,F1-063,F1-071,F1-117,F1-143,F2-008,F2-032,F2-039,F2-055,F2-063,F2-078,F2-102,F2-109,F2-117,F2-125,F2-143 --planner --max-usd 0.20 --label retest5 --concurrency 4
+    f=$(latest claude-haiku-5-5 retest5); [ -n "$f" ] && judge --file "$f" --max-usd 0.05 || true
+    node scripts/eval/budget-status.mjs
+    exit 0
+    ;;
   planner)
     node scripts/eval/check-key.mjs
     # Owner approval of 2026-11-30: live test of the passage planner, at most $0.25 more. Haiku suggests passages for
@@ -90,7 +101,7 @@ case "$mode" in
     exit 0
     ;;
   *)
-    echo "Usage: run-eval-steps.sh check|full|retest|planner|phase5"
+    echo "Usage: run-eval-steps.sh check|full|retest|planner|phase5|retest5"
     exit 1
     ;;
 esac

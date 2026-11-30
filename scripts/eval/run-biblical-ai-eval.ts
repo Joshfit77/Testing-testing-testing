@@ -42,7 +42,7 @@ const label = arg("label");
 const TOTAL_BUDGET = Number(process.env.BIBLICAL_AI_EVAL_BUDGET_USD ?? 10);
 const RUN_CAP = Number(arg("max-usd") ?? TOTAL_BUDGET);
 // The same limits as the app (src/server/services/biblical-ai.ts).
-const MAX_TOKENS = { quick: 1400, standard: 2800, deep: 5000 } as const;
+const MAX_TOKENS = { quick: 1600, standard: 3400, deep: 6000 } as const;
 /** As in the app: asked once when the main model gives nothing usable. */
 const FALLBACK_MODEL = "claude-haiku-5-5";
 const DIR = process.env.BIBLICAL_AI_EVAL_DIR ?? path.join("docs", "biblical-ai", "eval-results");
@@ -261,7 +261,7 @@ async function main() {
         ...history.map((h) => ({ role: h.role, content: h.content })),
         { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null }) },
       ];
-      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]) };
+      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]) };
       // The app's own answer request (biblical-ai-answer-loop.ts): structured output for Sonnet 5.5, the tool forced
       // for Haiku 5.5, one corrective request, and Haiku as a fallback when the main model gives nothing usable.
       let loop: AnswerLoopResult | null = null;
