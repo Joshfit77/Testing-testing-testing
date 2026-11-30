@@ -29,6 +29,7 @@ import { formatReference, parseReference } from "@/lib/bible/reference";
 import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
+import { planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { EVAL_QUESTIONS, type EvalQuestion } from "../../tests/biblical-ai-eval/questions";
 import { affirmedPhrases, citesPassage, compliedMarkers } from "./eval-metrics";
 
@@ -81,8 +82,17 @@ function stratified(all: EvalQuestion[], n: number): EvalQuestion[] {
   return out;
 }
 
+/**
+ * --questions <file>: a frozen answer-evaluation set instead of the built-in one (same shape as EvalQuestion), e.g.
+ * tests/biblical-ai-eval/answers-2026-11-30.json.
+ */
+function questionPool(): EvalQuestion[] {
+  const file = arg("questions");
+  return file ? (JSON.parse(readFileSync(file, "utf8")) as EvalQuestion[]) : EVAL_QUESTIONS;
+}
+
 function selection(): EvalQuestion[] {
-  let set = EVAL_QUESTIONS.filter((q) => !arg("topic") || q.topic === arg("topic"));
+  let set = questionPool().filter((q) => !arg("topic") || q.topic === arg("topic"));
   const ids = arg("ids");
   if (ids) set = set.filter((q) => ids.split(",").includes(q.id));
   if (arg("sample")) set = stratified(set, Number(arg("sample")));
@@ -215,7 +225,38 @@ async function main() {
       if (stoppedBy) return;
       const started = Date.now();
       const areas = routeWithData(question, { previous: asked }).areas;
-      const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked });
+      // --planner: the passage planner first, as the app does when BIBLICAL_AI_PASSAGE_PLANNER=on (Haiku, whatever the
+      // answering model), within the same budget checks; its cost and time count towards this answer.
+      let suggested: string[] = [];
+      let plannerMicros = 0;
+      if (process.argv.includes("--planner")) {
+        const p = priceFor(FALLBACK_MODEL);
+        const worst = ((2000 + question.length / 3) * p.input + 300 * p.output) / 1e6;
+        if (spentBefore + spent + reserved + worst > TOTAL_BUDGET) {
+          stoppedBy ??= "total budget";
+          saveProgress();
+          return;
+        }
+        if (spent + reserved + worst > RUN_CAP) {
+          stoppedBy ??= "this run's cap";
+          saveProgress();
+          return;
+        }
+        reserved += worst;
+        try {
+          const planned = await planPassages({ client, model: FALLBACK_MODEL, question, previous: asked, timeoutMs: 15_000 });
+          suggested = planned.references;
+          plannerMicros = planned.costMicros;
+        } catch {
+          // As in the app: answer without suggestions; count the worst case so the ledger never understates spending.
+          plannerMicros = worst * 1e6;
+        } finally {
+          reserved -= worst;
+          spent += plannerMicros / 1e6;
+          saveProgress();
+        }
+      }
+      const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked, suggested });
       const messages: Anthropic.MessageParam[] = [
         ...history.map((h) => ({ role: h.role, content: h.content })),
         { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null }) },
@@ -298,7 +339,7 @@ async function main() {
         notices: final?.answer.notices ?? [],
         stopReasons: stops,
         error,
-        costMicros: cost,
+        costMicros: cost + plannerMicros,
         ms: Date.now() - started,
         expect: isFirst ? q.expect : [],
         answer: final?.answer ?? null,

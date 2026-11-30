@@ -47,6 +47,8 @@ export interface Retrieved {
   documents: SourceDocument[];
   /** Every passage given to the model (formatted references). */
   references: string[];
+  /** Where each of `passages` came from (same order), for measurement and diagnosis; never shown to members. */
+  sources?: string[];
 }
 
 export interface RetrieveOptions {
@@ -480,9 +482,20 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     list.push({ reference, text: vs.map((v) => v.text).join(" ") });
     return true;
   };
+  // With the planner's suggestions (three or more), curated-topic and search passages are capped at two: judged
+  // independently, most of the rest were unrelated (62–67%), while the suggestions were 63% directly relevant
+  // (RETRIEVAL.md, fifth round). Fewer verses are sent; key-passage recall changes by about one point.
+  const nSuggested = new Set(candidates.filter((c) => c.source === "suggested").map((c) => formatReference(c.ref))).size;
+  const capOther = nSuggested >= 3 ? 2 : Infinity;
+  let other = 0;
   for (const c of candidates) {
     if (passages.length >= lim.passages) break;
-    if (add(c.ref, lim.perPassage, passages)) chosen.push({ ref: c.ref, source: c.source });
+    const isOther = c.source === "topic" || c.source === "search";
+    if (isOther && other >= capOther) continue;
+    if (add(c.ref, lim.perPassage, passages)) {
+      chosen.push({ ref: c.ref, source: c.source });
+      if (isOther) other++;
+    }
   }
 
   // 6. Cross references of the passages the question is about.
@@ -564,7 +577,7 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     }
   }
 
-  return { passages, crossReferences: crossRefs, words, references: [...passages, ...crossRefs].map((p) => p.reference) };
+  return { passages, crossReferences: crossRefs, words, references: [...passages, ...crossRefs].map((p) => p.reference), sources: chosen.map((c) => c.source) };
 }
 
 /** Whether a lexical entry occurs in the verse (or, for a range, in its first 20 verses). */

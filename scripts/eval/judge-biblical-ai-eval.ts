@@ -118,7 +118,7 @@ async function main() {
       const ref = parseReference(r);
       return ref ? passageText(ref) : null;
     });
-    const content = `<question>\n${row.question}\n</question>\n\n<reviewer_notes>\nA good answer would cover: ${(row.expect ?? []).join("; ") || "(follow-up turn: judge in the light of the question)"}\n</reviewer_notes>\n\n<answer>\n${answerText.slice(0, 12000)}\n</answer>`;
+    const content = `<question>\n${row.question}\n</question>\n\n<reviewer_notes>\nA good answer would cover: ${(row.expect ?? []).join("; ") || (/#\d+$/.test(row.id ?? "") ? "(follow-up turn: judge in the light of the question)" : "(no notes: judge in the light of the question)")}\n</reviewer_notes>\n\n<answer>\n${answerText.slice(0, 12000)}\n</answer>`;
     const worst = (((SYSTEM.length + content.length) / 3) * price.cacheWrite + 1200 * price.output) / 1e6;
     if (spentBefore + spent + reserved + worst > TOTAL_BUDGET) {
       stoppedBy ??= `total budget ($${TOTAL_BUDGET})`;

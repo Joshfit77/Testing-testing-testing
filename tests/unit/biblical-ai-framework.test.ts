@@ -62,9 +62,11 @@ describe("theological framework", () => {
     expect(BIBLICAL_AI_SYSTEM).toContain(text);
   });
 
-  it("stays a reasonable size for the cached instructions (about 4,000 tokens or fewer)", () => {
-    // Roughly four characters per token for English prose.
-    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(4000);
+  it("stays a reasonable size for the cached instructions (about 4,700 tokens or fewer)", () => {
+    // Roughly four characters per token for English prose. Raised from 4,000 on 2026-11-30 for the safety and fairness
+    // guidance from the theological review (abuse, assurance, grief, fasting, other traditions); the instructions are
+    // cached, so the added cost is a fraction of a cent per thousand answers.
+    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(4700);
   });
 
   it("the reviewable document docs/biblical-ai/FRAMEWORK.md is the framework the AI receives", () => {

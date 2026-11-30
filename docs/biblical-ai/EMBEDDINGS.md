@@ -35,6 +35,6 @@ and topic resemble the question; it doesn't know which passages a teacher would 
 
 ## If it were reconsidered
 
-A larger or Bible-specific model might do better, but the planner already reaches 84–87% at $0.000124 a question. The
-scratch copies (model, vectors, runtime) are outside the repository and can be deleted; the network hosts added for the
-download can be removed from the environment on request.
+A larger or Bible-specific model might do better, but the planner already reaches 84–87% at $0.000124 a question. After
+the decision the network hosts added for the download were removed from the environment (owner-approved), and the
+scratch copies (model, vectors, runtime: about 1.3 GB, never in the repository) were deleted.

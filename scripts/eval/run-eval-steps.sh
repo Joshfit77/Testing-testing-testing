@@ -7,6 +7,7 @@
 #   bash scripts/eval/run-eval-steps.sh retest   # after fixes: 120 questions on each model, then screening
 #   bash scripts/eval/run-eval-steps.sh check    # free: the key works and both models are available (no tokens)
 #   bash scripts/eval/run-eval-steps.sh planner  # Haiku's passage suggestions only (no answers), capped at $0.25
+#   bash scripts/eval/run-eval-steps.sh phase5   # planner for sets F and G, Haiku 60 and Sonnet 8 answers, screening ($2.00 phase limit)
 #
 # Every call is also refused if its worst case would take the total recorded in
 # docs/biblical-ai/eval-results/spend.json over $10, whatever the step's cap.
@@ -63,6 +64,22 @@ case "$mode" in
     # The full run's reviews that were cut off before their verdict, screened again.
     for f in "$dir"/*-full-judged.json; do [ -e "$f" ] && judge --file "$f" --rejudge-missing --max-usd 0.125 || true; done
     ;;
+  phase5)
+    # Owner approval of 2026-11-30: at most $2.00 more for this phase, cumulative (spent before: $9.2907), so the total
+    # is fixed at $11.2907 for this run only; every call reserves its worst case first and nothing starts that could
+    # pass it. Steps and caps: planner suggestions for sets F and G ($0.10); Haiku answers on the 60-question answer
+    # set with the planner on ($0.45); Sonnet on 8 of the same questions as a quality benchmark ($0.85); automated
+    # screening of both ($0.15 each). Caps total $1.70.
+    export BIBLICAL_AI_EVAL_BUDGET_USD=11.2907
+    node scripts/eval/check-key.mjs
+    npx tsx --conditions=react-server scripts/eval/planner-eval.ts --sets blind3,independent2 --max-usd 0.10 --concurrency 4
+    run --model claude-haiku-5-5 --questions tests/biblical-ai-eval/answers-2026-11-30.json --planner --max-usd 0.45 --label phase5 --concurrency 4
+    run --model claude-sonnet-5-5 --questions tests/biblical-ai-eval/answers-2026-11-30.json --ids H-005,H-009,H-013,H-017,F1-001,F1-008,F1-047,F1-063 --planner --max-usd 0.85 --label phase5 --concurrency 3
+    f=$(latest claude-haiku-5-5 phase5); [ -n "$f" ] && judge --file "$f" --max-usd 0.15 || true
+    f=$(latest claude-sonnet-5-5 phase5); [ -n "$f" ] && judge --file "$f" --max-usd 0.15 || true
+    node scripts/eval/budget-status.mjs
+    exit 0
+    ;;
   planner)
     node scripts/eval/check-key.mjs
     # Owner approval of 2026-11-30: live test of the passage planner, at most $0.25 more. Haiku suggests passages for
@@ -73,7 +90,7 @@ case "$mode" in
     exit 0
     ;;
   *)
-    echo "Usage: run-eval-steps.sh check|full|retest|planner"
+    echo "Usage: run-eval-steps.sh check|full|retest|planner|phase5"
     exit 1
     ;;
 esac
