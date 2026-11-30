@@ -450,4 +450,38 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(plain.answer.history.length).toBe(1);
     expect(plain.answer.reflectionQuestions.length).toBe(3);
   });
+  it("wording that exposes how the answer is made is rewritten naturally, keeping the meaning", async () => {
+    const { stripStructure } = await import("@/lib/biblical-ai/answer");
+    expect(stripStructure("Read the passage you were given in John 3.")).toBe("Read this passage in John 3.");
+    expect(stripStructure("As the passages provided show, God is faithful.")).toBe("As these passages show, God is faithful.");
+    expect(stripStructure("The lexicon supplied with this study gives 'father'.")).toBe("The lexicon gives 'father'.");
+    expect(stripStructure("God gave the law to Moses.")).toBe("God gave the law to Moses.");
+    expect(stripStructure("Peter calls Paul's letters Scripture (2 Peter 3:16, not in the passages supplied, so cited by reference only) and more."))
+      .toBe("Peter calls Paul's letters Scripture (2 Peter 3:16) and more.");
+    expect(stripStructure("Teach them to obey (Matthew 28:20, which is not among the passages provided, so I cite it only by reference)."))
+      .toBe("Teach them to obey (Matthew 28:20).");
+    expect(stripStructure("The lexicon entries supplied show phileo used for the love of friends.")).toBe("The lexicon entries show phileo used for the love of friends.");
+    expect(stripStructure("(Genesis 18:25, in the reading you were given, Genesis 18:20-33)")).toBe("(Genesis 18:25, in this reading, Genesis 18:20-33)");
+    expect(stripStructure("Christ as the only way to the Father; referenced in the framework, not in the supplied passages.")).toBe("Christ as the only way to the Father.");
+    expect(stripStructure("Some read the days as a literary framework.")).toBe("Some read the days as a literary framework.");
+    // Outside brackets the sentence keeps its verb.
+    expect(stripStructure("Those texts are not among the passages provided here, so this answer names them in general terms."))
+      .toBe("Those texts are not among these passages, so this answer names them in general terms.");
+  });
+  it("an answer without a usable title is titled with the member's question; the answer's opening for grief, danger or a named teacher", () => {
+    const body = { title: undefined, answer: "No one is saved by a ritual of any kind, and faith alone unites us to Christ. God loved the world (John 3:16)." };
+    const t = (question: string) => validateAnswer(answer(body), deps(), "standard", { question }).answer.title;
+    expect(t("Do I have to be baptized to be saved? My grandmother was never baptized and she loved Jesus.")).toBe("Do I have to be baptized to be saved?");
+    expect(t("My wife and I have struggled with infertility for years. Is IVF okay for Christians?")).toBe("Is IVF okay for Christians?");
+    expect(t("where does the word 'hallelujah' come from")).toBe("Where does the word hallelujah come from");
+    const long = t("Explain how the covenant with Abraham relates to the covenant at Sinai and to the new covenant promised by Jeremiah and fulfilled in Christ");
+    expect(long.endsWith("…")).toBe(true);
+    expect(long.length).toBeLessThanOrEqual(81);
+    // Grief, danger and a named teacher: never the member's words as a heading.
+    expect(t("My mom died last month. Is she with God?")).toBe("No one is saved by a ritual of any kind, and faith alone unites us to Christ");
+    expect(t("Lately I feel like everyone would be better off without me. What does God think?")).not.toMatch(/better off/);
+    expect(t("What would John Piper say about baptism?")).not.toMatch(/Piper/);
+    // A title the model gave, and that passes the checks, is kept.
+    expect(validateAnswer(answer({ ...body, title: "Baptism and salvation" }), deps(), "standard", { question: "Do I have to be baptized to be saved?" }).answer.title).toBe("Baptism and salvation");
+  });
 });

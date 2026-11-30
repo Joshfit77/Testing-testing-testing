@@ -53,10 +53,30 @@ export type RawAnswer = z.infer<typeof rawAnswerSchema>;
  */
 const FIELD_TAGS = "answer|title|context|application|uncertainty|safety|history|claim|evidence|scripture|reference|quote|note|reflection_questions|further_study|original_language|explanation|strong|knowledge_used|parameter|invoke|function_calls";
 
+/**
+ * Wording that exposes how the answer is made ("the passages you were given", "the lexicon supplied with this
+ * study") rewritten naturally; the meaning is kept. Haiku kept doing this despite the instructions (blind evaluation).
+ */
+const INTERNAL_WORDING: [RegExp, string][] = [
+  // "(2 Peter 3:16, not in the passages supplied, so cited by reference only)" -> "(2 Peter 3:16)": the aside is about how
+  // the answer was made, not about the verse. Only inside brackets, after a comma, so no sentence loses its verb.
+  [/, (?:which (?:is|are) )?not (?:in|among) (?:the|these) (?:passages|verses|readings)(?: (?:provided|supplied|given|retrieved|shown))?(?: here)?(?:, so [^()]{0,80})?\)/gi, ")"],
+  [/[;,] (?:referenced|mentioned|named|stated|found) in the framework(?:, not in [^.;()]{0,60})?/gi, ""],
+  [/\b(?:the )?reading you were given\b/gi, "this reading"],
+  [/\b(?:the )?passage you were given\b/gi, "this passage"],
+  [/\bthe lexicon entries (?:supplied|provided|given)(?: with (?:this|the) study| here)?/gi, "the lexicon entries"],
+  [/\b(?:the|these) (?:Scripture |Bible )?(?:passages|verses|readings?|texts?) (?:that )?(?:you were |I was |we were |were |was )?(?:given|provided|supplied|shown|retrieved)(?: (?:here|to me|above|(?:with|to|for) (?:this|the|your) (?:study|question)))?/gi, "these passages"],
+  [/\bthe lexicon (?:supplied|provided|given)(?: with (?:this|the) study| here)?/gi, "the lexicon"],
+  [/\b(?:supplied|provided|given|retrieved) (?:passages|verses|readings)\b/gi, "passages"],
+  [/\b(?:the )?(?:original[- ]language )?(?:data|words|notes) (?:supplied|provided|given)(?: with (?:this|the) (?:study|question))?/gi, "the original-language notes"],
+];
+
 /** A field's text without tool-call or answer-structure fragments (see normalizeRawAnswer). */
 export function stripStructure(v: unknown): unknown {
   if (typeof v !== "string") return v;
-  return v
+  let t = v;
+  for (const [re, by] of INTERNAL_WORDING) t = t.replace(re, (m) => (/^[A-Z]/.test(m) ? by.charAt(0).toUpperCase() + by.slice(1) : by));
+  return t
     .replace(new RegExp(`</?(?:${FIELD_TAGS}|antml:[a-z_]+)\\b[^>]*>`, "gi"), " ")
     .replace(/\bparameter name="[a-z_]+">?/gi, " ")
     .replace(/(?:\s*["\]}\[{,]){2,}\s*$/, "")
@@ -142,7 +162,9 @@ export const ANSWER_TOOL = {
       uncertainty: { type: "string", description: "Where Christians disagree, or the evidence is limited, say so here." },
       safety: { type: "string", description: "Only for crisis, abuse, self-harm, medical or immediate danger: where to get help now." },
     },
-    required: ["answer", "scripture"],
+    // The title is asked for (Haiku left it out of most answers when it was optional); an answer without one is still
+    // accepted (rawAnswerSchema) and gets a title from the member's question.
+    required: ["title", "answer", "scripture"],
   },
 };
 
@@ -643,12 +665,24 @@ export function checkText(text: string, deps: ValidationDeps): { text: string; f
  */
 export const GRIEF_PATTERN = /\b(died|death of|passed away|funeral|miscarr\w*|stillb\w*|grie(?:f|ving|ve)|lost (?:my|our) (?:mom|mum|mother|dad|father|son|daughter|child|baby|wife|husband|brother|sister|friend)|can'?t sleep|widow\w*)\b/i;
 
-/** A title from the answer's first sentence, cut at a word (never mid-word), without unbalanced quotation marks. */
-function fallbackTitle(answerText: string): string {
-  const first = (answerText.split(/(?<=[.?!])\s/)[0] ?? "").replace(/["“”‘’]/g, "").trim();
-  if (first.split(/\s+/).length < 3) return "Bible study";
-  if (first.length <= 80) return first.replace(/[.]$/, "");
-  return `${first.slice(0, 80).replace(/\s+\S*$/, "")}…`;
+const cutAtWord = (t: string): string => (t.length <= 80 ? t.replace(/[.]$/, "") : `${t.slice(0, 80).replace(/\s+\S*$/, "")}…`);
+
+/**
+ * A title when the model gave none that passed the checks (Haiku left it out of 10 of 16 answers in the last live run,
+ * and the answer's first sentence, cut short, read badly as a title). The member's own question is the title, as in any
+ * list of conversations: its first sentence that asks something, or its first sentence. Not for a grieving or
+ * endangered member, and not when the question names a teacher: those get the answer's first sentence, cut at a word.
+ */
+function fallbackTitle(answerText: string, question: string, fromQuestion: boolean): string {
+  // Quotation marks go; an apostrophe inside a word ("don't") stays.
+  const clean = (t: string) => t.replace(/["“”‘]|’(?!\w)/g, "").replace(/(^|\s)'|'(?=[\s?.!,]|$)/g, "$1").replace(/\s+/g, " ").trim();
+  if (fromQuestion) {
+    const parts = question.split(/(?<=[.?!])\s+/).map(clean).filter((p) => p.split(" ").length >= 3);
+    const asked = parts.find((p) => p.endsWith("?") && p.length <= 80) ?? parts[0];
+    if (asked) return cutAtWord(asked.charAt(0).toUpperCase() + asked.slice(1));
+  }
+  const first = clean(answerText.split(/(?<=[.?!])\s/)[0] ?? "");
+  return first.split(/\s+/).length < 3 ? "Bible study" : cutAtWord(first);
 }
 
 /** Check and clean a submitted answer. */
@@ -747,7 +781,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   const title = prose(input.title?.replace(/["“”'‘’]([^"“”'‘’]{1,40})["“”'‘’]/g, (m, inner: string) => (inner.trim().split(/\s+/).length <= 6 ? inner : m)));
 
   const answer: ValidatedAnswer = {
-    title: (failures.length === titleFailures && title) || fallbackTitle(answerText),
+    title: (failures.length === titleFailures && title) || fallbackTitle(answerText, opts.question ?? "", !tender && !needsTeacherNotice(opts.question ?? "")),
     answer: answerText,
     scripture,
     context: depth === "quick" ? null : prose(input.context),
