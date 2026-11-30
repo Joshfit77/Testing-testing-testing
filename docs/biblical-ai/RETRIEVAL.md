@@ -1,19 +1,43 @@
-# Biblical AI: Scripture retrieval (2026-11-30, second round)
+# Biblical AI: Scripture retrieval (2026-11-30, third round: live planner test)
 
-**Verified locally, with no model and no API cost.** Nothing in this document has been tested on the live models:
-the effect on answers needs a paid retest, which needs the owner's approval (the remaining $0.82 of the evaluation
-budget is untouched). The curated topic index is **pending qualified theological review** (D-17 was approved on that
-condition). Nothing here is human approval of any kind.
+**What was tested how.** Retrieval: locally, with no model. The passage planner: **live** on Haiku 5.5 (GitHub run
+46428447942, owner-approved, $0.1118 of a $0.25 cap), suggestions only, no answers generated. **The effect on answers
+has not been tested live.** The curated topic index is **pending qualified theological review** (the condition on
+D-17). Nothing here is human approval of any kind. Spent on Biblical AI evaluation in total: $9.2907 of $10.
 
 ## Summary
 
 | Question | Answer |
 |---|---|
-| Is key-passage recall at 90%? | **No.** About 62–63% on questions written by independent authors (390 independent, 160 blind), 61.5% on the development set. 94% on the earlier held-out set, which overstates it (same author as the index) |
-| Can more passages get it there? | **No.** Sending 2.5 times as many passages raises development recall only to 67.9% (below). The limit is which passages the engine can find, not how many it may send |
-| What is the limit? | Lexical retrieval (words, stems, a vocabulary map, a curated index, cross references) cannot know that "If Jesus is God, who was he praying to?" needs Philippians 2:5–11. 46–51% of the remaining misses are passages listed under a topic the question doesn't name in words the index recognises, and 6–8% share no word with the question at all |
-| What would close the gap? | A step that brings knowledge of which passages answer which questions: the passage planner (built, off; a simulation reached 92.5%; live test needs about $0.06–0.25 and approval), or a neural embedding search (needs an approved model source and the owner's permission) |
-| Is 100% possible? | Not against one answer key: a second careful annotator listed different passages for the same questions; only half of theirs were in the key, so recall against any single key has a ceiling well below 100% |
+| Does the planner work? | **Yes, on retrieval.** Key-passage recall on a fresh blind set (E, 160 questions written by a separate agent and frozen unread before the test, measured once): **51.7% → 84.2%**; independent set 62.3% → 86.5%; development set 61.5% → 85.9%. Ranking and precision rose too, with the same passage budget (below) |
+| Is recall at 90%? | **No: 84–87%.** A second careful annotator, choosing from memory, covered 89.4% of a key; the planner alone reaches 83.3–83.5%. The combination is close to what agreement between careful people allows against one answer key |
+| Cost and speed | $0.000124 a question (773 input and 92 output tokens on Haiku); median 0.78 s, 90th percentile 0.88 s, added before the answer starts. 57 of 4,462 suggestions (1.3%) were not real BSB passages and were dropped; the text always comes from the BSB |
+| Is it on? | **No.** `BIBLICAL_AI_PASSAGE_PLANNER` stays off, and Biblical AI stays off for members. Recommended to switch on together with Biblical AI, after an answer-level test |
+| Without the planner | 52–63% on independent questions; more passages can't fix it (a budget 2.5 times larger reaches only 67.9%). The limit is knowledge of which passages answer which questions, which the planner supplies |
+| Is 100% possible? | Not against one answer key: two careful annotators agree on only part of each other's lists |
+
+## Live planner test (run 46428447942)
+
+| Set | Questions | Recall without → with | Every key passage | At least one | MRR | Precision@5 | Verses sent |
+|---|---|---|---|---|---|---|---|
+| **Blind E (one run)** | 160 | **51.7% → 84.2%** | 35.6% → 70.0% | 74.4% → 99.4% | 0.569 → 0.869 | 22.4% → 40.8% | 57.8 → 58.9 |
+| Independent ¹ | 390 | 62.3% → 86.5% | 50.0% → 75.9% | 80.8% → 99.2% | 0.686 → 0.919 | 27.8% → 40.7% | 58.8 → 60.0 |
+| Development | 352 | 61.5% → 85.9% | 53.4% → 77.3% | 74.4% → 95.5% | 0.567 → 0.821 | 20.0% → 32.7% | 60.7 → 64.0 |
+
+¹ Its misses were read in the previous round, so it is not fully independent; blind E is the clean measure.
+
+- Planner suggestions on their own: 83.5% (E), 83.3% (independent), 83.3% (development).
+- **Without the curated index**, with the planner: 82.3% on E (35.2% without either). The planner makes retrieval
+  largely independent of the curated index.
+- The way suggestions are combined was decided on the development set before E was measured: moving them ahead of
+  every other source changed recall by 0.1 point; 33% more verses added 2 points, so the budget was left unchanged.
+  Retrieval code was frozen at `bb0e7521` before E was first measured.
+- Blind E without the planner (51.7%) is lower than the earlier independent sets: its author was asked for questions
+  that share few words with the passages that answer them.
+- Original languages on E (one run): expected entries 69.6% (32/46) without the planner, 71.7% with it; language
+  questions given verified words 100%; routing 87.5%. After reading E's misses, two general fixes (several "word for
+  X" phrases in one question; Hebrew roots across a feminine ending or noun prefix) raised entries to 73.9% / 76.1%
+  (not blind). Full results: `eval-results/2026-11-30-blind2-results.txt`.
 
 ## How it works now
 
@@ -111,7 +135,7 @@ Retrieval takes about 5–19 ms per question (median) and 35–180 ms at the 95t
 tests ran. The first question per server process loads the indexes: about 0.6 s. A 1,200-character adversarial
 question takes under one second.
 
-## Why recall stops at about 62%: every remaining miss, by cause
+## Why lexical retrieval alone stops at about 62%: every remaining miss, by cause (second round)
 
 From `scripts/eval/diagnose-misses.ts`. Every missed passage on each set, with its question and cause, is listed in
 `eval-results/2026-11-30-retrieval-misses-{independent,blind,dev}.txt`.
@@ -151,17 +175,29 @@ which needs a paid run.
 | Passage planner, built and tested, **off** | Simulation above; live effect unmeasured |
 | Tried and not adopted | Pseudo-relevance feedback (lower recall), interleaving topic and search passages, a bonus for single strong topics, promoting search results (all measured lower) |
 
-## Original languages: what is missing and why
+## Original languages (third round)
 
-Of the 36 Strong's numbers the blind set expects, 33 are now given (91.7%; 72.2% in the one blind run). The
-remaining misses on both sets, separated by cause:
+Built this round, from the app's own verified data (no model):
+
+| Feature | How | Example |
+|---|---|---|
+| English → original | `english-map.json.gz`: for each BSB English word, the entries that occur in the same verses most consistently (Dice over verses), built by `scripts/build-english-original-map.ts` | "the Hebrew word translated atonement" → kaphar; "grace" (Old Testament) → chen |
+| Word families | Greek: the root the lexicon names after the headword, its derivatives and siblings, and Hebrew origins the lexicon cites in Hebrew script; Hebrew: the same consonants, also across a feminine ending or noun prefix. Used for root, origin and "related" questions and in deep word studies | metanoia → metanoeō; hilastērion → hilaskomai, hilasmos; hallelujah → halal, Yah; tsedaqah → tsedeq |
+| Grammar lookup | A word or phrase the question quotes from a passage it names comes first, with its parsing (searching up to 40 verses) | "what tense is 'was' in John 1:1" → ēn, imperfect; "son of man" in Daniel 7 → bar enash |
+| Fixes | Book names in references are not looked up as words; loanwords are looked up however common; several "word for X" phrases in one question | "Romans 3:25" no longer adds "Roman" |
+
+Expected entries: held-out 93.3% → 100%; independent 84.0% → 94.3% (not independent); blind E 69.6% in its one run
+(73.9% after the two post-blind fixes).
+
+What remains, by cause:
 
 | Cause | Examples | Kind |
 |---|---|---|
-| The question doesn't name the word; knowing it needs knowledge | The Greek of Matthew 1:23 (parthenos) for a question about Isaiah's almah; Aramaic bar enash for "son of man"; hallelujah's Hebrew parts | **Knowledge, not data.** The lexicon's derivations are written in Hebrew script without Strong's numbers, so they can't be followed reliably. The planner could suggest them |
-| Sibling words of a named word | hilasmos (G2434) when hilastērion (G2435) is named; the verb when the noun is named | Engineering possible (a root-family table), but it risks adding unrelated words; not done |
-| Grammar questions about very short words | ēn ("was") in John 1:1 | Two-letter words can't be looked up safely as typed. Morphology data exists for verses given; the word itself isn't singled out |
-| A word the English Bible translates but the question names in English only | "the Hebrew word for grace" (chen, hesed) when the gloss says "favor" | Engineering possible (which Hebrew words a BSB English word translates, from the tagged text); not done this round |
+| The Greek or Hebrew equivalent of a word in the other Testament | nefesh → psychē, ruach → pneuma, almah → parthenos | **Not in the data** (no Septuagint alignment); the planner and the answering model know them, but the app can't verify them from its data |
+| Words the question doesn't name | "the writing on the wall" (mene, tekel, peres); "Eloi" when only "sabachthani" is typed | Knowledge; the planner finds the passage, whose word data then comes from the tagged text if the passage is named |
+| Language not named | "the word for 'daily' in the Lord's Prayer" (Greek implied) | Engineering possible: infer Greek or Hebrew from the passages found. Not done |
+| Numbering convention | The key expects G2258 (ēn); STEPBible tags the same word under eimi (G1510), with the same parsing | Data convention, not an error |
+| Families noise | Same-consonant words with unrelated meanings (racham "womb" and racham "carrion") | Lexical relationships only; the answer judges relevance |
 
 No linguistic information is invented: every word given comes from the STEPBible lexicon and the tagged text of a
 verse that is given, and the instructions say not to state what the data doesn't show.
@@ -171,7 +207,7 @@ verse that is given, and the instructions say not to state what the data doesn't
 Retrieval sends about 57–61 verses per question (about 1,600–2,800 more input tokens than before round 1). Against
 that, fewer corrective second requests are expected. At measured prices:
 
-| | Before (retest) | Projected, planner off | Planner on (adds about $0.00007–0.0002 a question) |
+| | Before (retest) | Projected, planner off | Planner on (measured live: $0.000124 a question) |
 |---|---|---|---|
 | Haiku, standard answer | $0.0019 | $0.0017–$0.0022 | $0.0018–$0.0024 |
 | Sonnet, deep study | $0.062 | $0.055–$0.071 | $0.055–$0.071 (the planner always uses Haiku) |
@@ -184,14 +220,15 @@ case. Haiku stays the everyday model and Sonnet the deep-study model.
 
 ## What needs live testing or human approval
 
-- **Paid, owner approval needed.** (1) The planner's live suggestions: `scripts/eval/planner-eval.ts` runs Haiku's
-  suggestion step alone over the development, independent and blind questions (about 900; no answers generated) and
-  measures recall with them; estimated $0.06–0.25, capped by `--max-usd`, reserving the worst case before each call.
-  The blind set is no longer blind (its misses were read after the final run), so this would be a development
-  measurement on it. (2) Whether answers improve (key passages quoted, fewer removed quotations, fewer corrective
-  requests): a small answer retest (about $0.75 for Haiku 60 and Sonnet 10) fits only if (1) isn't run.
-- **Needs the owner's permission and an approved model source.** A neural embedding search. An attempt to try a small
-  open embedding model in the scratch area was stopped by the session's safety checks (third-party model weights from
-  npm), and the model hub is blocked by the network policy. It was not worked around.
+- **Done (live, approved): the planner's suggestions** (run 46428447942, $0.1118). Results above.
+- **Not yet tested live: answers.** Whether answers with the planner quote the key passages, need fewer corrective
+  requests, keep theological consistency and stay within time. A small answer retest with the planner on (for
+  example Haiku 60 questions and Sonnet 10, about $0.75 including the planner) is the next paid step, and would need
+  a new approval: $0.7093 of the $10 remains, so it fits only at a slightly smaller size (for example Haiku 60 and
+  Sonnet 8).
+- **Needs the owner's permission: a neural embedding search** (EMBEDDINGS.md). With the planner at 84–87%, its
+  expected gain is smaller than before; it would mainly help if the planner were unavailable, and it keeps questions
+  on the app's own servers.
 - **Human approval.** The curated index (TOPIC_INDEX_REVIEW.md) and FRAMEWORK.md by a qualified theologian (G-13;
-  the condition on D-17).
+  the condition on D-17). The planner's system instructions (`biblical-ai-passage-planner.ts`) should be part of that
+  review: they ask for the passages "a careful, conservative evangelical pastor or Bible teacher would open first".

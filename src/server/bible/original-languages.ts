@@ -230,8 +230,13 @@ export function wordFamily(strong: string, max = 3): string[] {
     for (const c of families.children.get(s) ?? []) out.add(c);
     if (root) for (const c of families.children.get(root) ?? []) out.add(c);
   } else {
+    // The same consonants, and the same root without a feminine ending or a noun-forming prefix (צְדָקָה, צֶדֶק; רַחֲמִים, רֶחֶם).
     const e = lexicon("hebrew")[s];
-    for (const k of e ? (families.skeleton.get(hebrewSkeleton(e[0])) ?? []) : []) out.add(k);
+    const sk = e ? hebrewSkeleton(e[0]) : "";
+    const stems = new Set([sk, sk.replace(/[הת]$/, ""), sk.replace(/ימ$/, ""), sk.replace(/^[מת]/, "")].filter((x) => x.length >= 3));
+    for (const st of stems) for (const k of families.skeleton.get(st) ?? []) out.add(k);
+    // Entries whose own consonants reduce to this one's root the same way.
+    if (sk.length >= 3) for (const [other, ks] of families.skeleton) if (other.length === sk.length + 1 && /[הת]$/.test(other) && other.slice(0, -1) === sk) for (const k of ks) out.add(k);
   }
   out.delete(s);
   const origin = new Set(families.hebrewOrigin.get(s) ?? []);

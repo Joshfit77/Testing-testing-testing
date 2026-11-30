@@ -243,6 +243,10 @@ describe("original-language retrieval, fourth round: English words, word familie
     expect(entriesForEnglish("covenant", "H")[0]).toBe("H1285");
     const r = retrieveScripture("Which Hebrew word is translated 'atonement' in Leviticus?", { depth: "standard", areas: ["languages"] });
     expect(r.words.some((w) => w.strong.startsWith("H3722"))).toBe(true);
+    // Two words asked about in one question: both are looked up.
+    const two = retrieveScripture("Is the Hebrew word for covenant related to the word for cutting?", { depth: "standard", areas: ["languages"] });
+    expect(two.words.some((w) => w.strong.startsWith("H1285"))).toBe(true);
+    expect(two.words.some((w) => w.strong.startsWith("H3772"))).toBe(true);
   });
   it("finds a word's family in the lexicons: the Greek root and its derivatives, Hebrew origins the lexicon cites, same Hebrew consonants", async () => {
     const { wordFamily } = await import("@/server/bible/original-languages");
@@ -250,6 +254,7 @@ describe("original-language retrieval, fourth round: English words, word familie
     expect(wordFamily("G2435")).toEqual(expect.arrayContaining(["G2433", "G2434"])); // hilastērios → hilaskomai, hilasmos
     expect(wordFamily("G0239")).toEqual(expect.arrayContaining(["H1984", "H3050"])); // hallelujah → halal, Yah
     expect(wordFamily("H5828")).toContain("H5826"); // ezer → azar
+    expect(wordFamily("H6666")).toContain("H6664"); // tsedaqah → tsedeq (feminine ending)
     // A personal name that happens to share the spelling of a cited Hebrew word is not given as an origin.
     expect(wordFamily("G5614")).not.toContain("H1954");
     const r = retrieveScripture("Where does the word hallelujah come from?", { depth: "standard", areas: ["languages"] });

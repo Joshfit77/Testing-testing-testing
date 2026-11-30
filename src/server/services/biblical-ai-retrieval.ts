@@ -235,8 +235,13 @@ function namedLexicalEntries(question: string, languages: boolean, depth: Depth 
   // "the Greek word for repentance", "repentance in Greek", "what Hebrew word is translated 'helper'".
   // A few words may come between ("What Aramaic word did Jesus use for father?").
   const gloss = question.match(/\b(?:greek|hebrew|aramaic)\b(?:\s+[a-z']+){0,5}?\s+(?:for|behind|translated(?: as)?)\s+["“']?([a-z]+)/i) ?? question.match(/\b([a-z]{4,})["”']?\s+(?:in|from the)\s+(?:greek|hebrew|aramaic)\b/i);
-  const w = gloss?.[1]?.toLowerCase() ?? "";
-  if (w && !STOP_WORDS.has(w) && !findBook(w) && !/^(?:mean|means|meaning|word|words)$/.test(w)) {
+  // Every English word the question asks the original of: the first as above, then any further "the word for X".
+  const glossWords = [gloss?.[1], ...[...question.matchAll(/\bword (?:for|translated(?: as)?)\s+["“']?([a-z]{4,})/gi)].map((m) => m[1])]
+    .map((x) => (x ?? "").toLowerCase())
+    .filter((x, i, a) => x && a.indexOf(x) === i)
+    .slice(0, 3);
+  for (const w of glossWords) {
+    if (STOP_WORDS.has(w) || findBook(w) || /^(?:mean|means|meaning|word|words)$/.test(w)) continue;
     // Entries in the language the question names ("Greek word for repentance" → Greek entries only).
     const lang = /\bgreek\b/i.test(question) ? "G" : /\bhebrew\b/i.test(question) ? "H" : "";
     // Aramaic: entries tagged Aramaic, and New Testament Aramaic words whose definition gives the English word.
