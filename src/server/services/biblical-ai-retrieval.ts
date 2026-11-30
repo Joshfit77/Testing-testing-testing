@@ -10,7 +10,8 @@ import { matchTopics } from "@/lib/biblical-ai/topic-match";
 import { getPassage, passageText } from "@/server/bible/text";
 import { crossReferences, occurrences, originalVerse } from "@/server/bible/original-languages";
 import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
-import { bestPassages, chapterLength, distinctiveness, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
+import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
+import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
 /*
  * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
@@ -30,8 +31,8 @@ import { bestPassages, chapterLength, distinctiveness, documentFrequency, refOf,
 
 export const RETRIEVAL_LIMITS: Record<Depth, { verses: number; passages: number; perPassage: number; crossRefs: number; searchChapters: number; window: number; context: number; wordVerses: number; words: number; documents: number }> = {
   quick: { verses: 30, passages: 5, perPassage: 16, crossRefs: 0, searchChapters: 3, window: 6, context: 1, wordVerses: 0, words: 0, documents: 2 },
-  standard: { verses: 60, passages: 8, perPassage: 24, crossRefs: 4, searchChapters: 4, window: 8, context: 2, wordVerses: 3, words: 40, documents: 3 },
-  deep: { verses: 100, passages: 12, perPassage: 32, crossRefs: 8, searchChapters: 6, window: 10, context: 3, wordVerses: 5, words: 80, documents: 5 },
+  standard: { verses: 60, passages: 10, perPassage: 16, crossRefs: 4, searchChapters: 4, window: 8, context: 2, wordVerses: 3, words: 40, documents: 3 },
+  deep: { verses: 100, passages: 14, perPassage: 24, crossRefs: 8, searchChapters: 6, window: 10, context: 3, wordVerses: 5, words: 80, documents: 5 },
 };
 
 export interface Retrieved {
@@ -147,7 +148,9 @@ function buildQuery(question: string, previous: string | null): { query: Map<str
       for (const [t, wt] of expandStem(s, w)) {
         // Very common words carry little; a word that never occurs in the BSB carries nothing.
         if (!documentFrequency(t)) continue;
-        query.set(t, Math.max(query.get(t) ?? 0, wt * scale));
+        // A word common in questions ("christian", "bible-believing") narrows little, whatever its rarity in the BSB.
+        const q = Math.max(0.3, questionDistinctiveness(s));
+        query.set(t, Math.max(query.get(t) ?? 0, wt * scale * q));
       }
     }
   };
@@ -211,17 +214,22 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
   // 2. Follow-ups: what the earlier question was about, and what this one points to in it.
   const isShortFollowUp = Boolean(lastPrevious) && (contentStems(question).length <= 6 || /\b(?:it|that|this|he|she|him|her|they|them|his|verse|chapter|there)\b/i.test(question));
   if (lastPrevious && !named.length) {
-    const earlier = retrieveScripture(lastPrevious, { depth: "quick", areas: opts.areas, previous: previous.slice(0, -1), useTopics: opts.useTopics });
-    const focus = earlier.references.map((r) => parseReference(r)).filter((r): r is ScriptureRef => Boolean(r));
+    // The passage the earlier question named, as named (not as cut to a budget); otherwise what it retrieved.
+    const earlierNamed = findScriptureReferences(lastPrevious);
+    const focus = earlierNamed.length
+      ? earlierNamed
+      : retrieveScripture(lastPrevious, { depth: "quick", areas: opts.areas, previous: previous.slice(0, -1), useTopics: opts.useTopics })
+          .references.map((r) => parseReference(r))
+          .filter((r): r is ScriptureRef => Boolean(r));
     followUpRefs(question, focus).forEach((r, i) => push(r, 900 - i, "follow-up"));
   }
 
   // 3. Curated topics (pending theological review). In a short follow-up, the earlier question's topics come after
   // this question's own.
   if (opts.useTopics !== false) {
-    const own = matchTopics(question, opts.depth === "deep" ? 3 : 2, distinctiveness);
-    const carried = own.length || !isShortFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, distinctiveness);
-    const per = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 4 : 6;
+    const own = matchTopics(question, opts.depth === "deep" ? 3 : 2, termWeight);
+    const carried = own.length || !isShortFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, termWeight);
+    const per = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 5 : 7;
     const lists = [...own, ...carried].map((m) => m.topic.passages.slice(0, per));
     // Interleave: each topic's first passage, then each one's second, and so on.
     for (let k = 0; k < per; k++) lists.forEach((l, ti) => push(l[k] ? parseReference(l[k]!) : null, 800 - k * 10 - ti, "topic"));

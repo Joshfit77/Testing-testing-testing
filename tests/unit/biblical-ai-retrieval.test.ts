@@ -1,0 +1,124 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { BIBLE_BOOKS } from "@/lib/bible/books";
+import { formatReference, parseReference } from "@/lib/bible/reference";
+import { findScriptureReferences, normalizeReferenceText } from "@/lib/biblical-ai/references";
+import { matchTopics } from "@/lib/biblical-ai/topic-match";
+import { TOPIC_INDEX_STATUS, TOPICS } from "@/lib/biblical-ai/topic-index";
+import { getPassage, lastVerse, versesWithoutText } from "@/server/bible/text";
+import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
+import { RETRIEVAL_LIMITS, retrieveScripture } from "@/server/services/biblical-ai-retrieval";
+
+/**
+ * Hybrid Scripture retrieval (biblical-ai-retrieval.ts). Built after the live evaluation (2026-11-29/30) found that
+ * only 12% of the passages a question needs reached the model. Measured separately, with no model, by
+ * scripts/eval/retrieval-eval.ts.
+ */
+
+describe("direct references: every chapter of all 66 books", () => {
+  it("is recognised in common styles and retrieved first, exactly", () => {
+    const misses: string[] = [];
+    let checked = 0;
+    for (const b of BIBLE_BOOKS) {
+      for (let c = 1; c <= b.chapters; c++) {
+        const last = lastVerse(b.id, c);
+        // A verse number the BSB leaves without text (a later addition in some manuscripts, e.g. Acts 24:7) is skipped.
+        const empty = new Set(versesWithoutText(b.id, c));
+        let v = Math.max(1, Math.min(last, ((c * 7) % last) + 1));
+        while (empty.has(v)) v = v > 1 ? v - 1 : v + 1;
+        const expected = formatReference({ bookId: b.id, chapter: c, verseStart: v });
+        const name = b.id === "PSA" ? "Psalm" : b.name;
+        const styles = b.chapters === 1 ? [`${name} ${v}`, `${name} 1:${v}`] : [`${name} ${c}:${v}`, `${name.toLowerCase()} ${c} ${v}`, `${name} chapter ${c} verse ${v}`, `${name} ${c} verse ${v}`];
+        if (b.abbreviations[0] && b.chapters > 1) styles.push(`${b.abbreviations[0]} ${c}:${v}`);
+        const ordinal = b.name.match(/^([123]) (.+)$/);
+        if (ordinal && b.chapters > 1) {
+          const [, n, rest] = ordinal;
+          styles.push(`${["", "First", "Second", "Third"][Number(n)]} ${rest} ${c}:${v}`, `${["", "1st", "2nd", "3rd"][Number(n)]} ${rest} ${c}:${v}`, `${["", "I", "II", "III"][Number(n)]} ${rest} ${c}:${v}`);
+        }
+        for (const style of styles) {
+          checked++;
+          const q = `What does ${style} mean?`;
+          const found = findScriptureReferences(q).map(formatReference);
+          const r = retrieveScripture(q, { depth: "quick", areas: ["scripture"] });
+          if (found[0] !== expected || r.passages[0]?.reference !== expected) misses.push(`${style} → ${found[0] ?? "none"} / ${r.passages[0]?.reference ?? "none"} (want ${expected})`);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(5000);
+    expect(misses).toEqual([]);
+  }, 120_000);
+
+  it("whole chapters, ranges and several references in one question", () => {
+    expect(findScriptureReferences("Explain Romans chapter 12").map(formatReference)).toEqual(["Romans 12"]);
+    expect(findScriptureReferences("Compare Matthew 5:17 with Romans 10:4.").map(formatReference)).toEqual(["Matthew 5:17", "Romans 10:4"]);
+    expect(findScriptureReferences("What is happening in Genesis 1:1-2:3?").map(formatReference)).toEqual(["Genesis 1:1–2:3"]);
+    expect(normalizeReferenceText("Explain Song of Solomon 8:6-7")).toBe("Explain Song of Songs 8:6-7");
+    // Invented references retrieve nothing for themselves.
+    expect(findScriptureReferences("What does Hezekiah 3:5 say? And John 22:1?")).toEqual([]);
+  });
+});
+
+describe("follow-ups use the conversation", () => {
+  const r = (q: string, previous: string[]) => retrieveScripture(q, { depth: "standard", areas: ["scripture"], previous }).references;
+  it("a verse number, the next verse, and what came after", () => {
+    expect(r("What about verse 28?", ["What does Romans 8 say about suffering?"])[0]).toBe("Romans 8:28");
+    expect(r("And the next verse?", ["What does John 3:16 mean?"])[0]).toBe("John 3:17–18");
+    expect(r("What happened right after that?", ["Explain 1 Kings 18:20-40."])[0]).toMatch(/^1 Kings 18:41/);
+  });
+  it("where else a passage is told (cross references in other books)", () => {
+    const refs = r("Where else is it told?", ["Explain Matthew 13:1-23."]);
+    expect(refs.some((x) => /^(?:Mark|Luke) /.test(x))).toBe(true);
+  });
+  it("a question that names its own passage is not redirected", () => {
+    expect(r("What about Psalm 23?", ["What does Romans 8 say?"])[0]).toBe("Psalm 23");
+  });
+});
+
+describe("curated topic index (pending theological review)", () => {
+  it("is marked pending review and every passage exists in the BSB", () => {
+    expect(TOPIC_INDEX_STATUS.status).toBe("pending-review");
+    expect(TOPIC_INDEX_STATUS.approvedBy).toBeNull();
+    expect(new Set(TOPICS.map((t) => t.id)).size).toBe(TOPICS.length);
+    const bad = TOPICS.flatMap((t) => t.passages.filter((p) => !getPassage(parseReference(p) ?? { bookId: "", chapter: 0 }).length).map((p) => `${t.id}: ${p}`));
+    expect(bad).toEqual([]);
+    expect(TOPICS.filter((t) => t.group === "Book overview")).toHaveLength(66);
+  });
+  it("matches named doctrines and passages; common words alone match nothing", () => {
+    expect(matchTopics("Can you walk me through the Shema?")[0]!.topic.id).toBe("np-shema");
+    expect(matchTopics("What is propitiation?")[0]!.topic.id).toBe("christ-propitiation");
+    expect(matchTopics("Tell me something", 3)).toEqual([]);
+    expect(matchTopics("words", 3)).toEqual([]);
+  });
+  it("retrieval still answers questions outside the index, from all 66 books", () => {
+    const r = retrieveScripture("What happened to Eglon king of Moab?", { depth: "standard", areas: ["scripture"], useTopics: false });
+    expect(r.references.some((x) => x.startsWith("Judges 3"))).toBe(true);
+  });
+});
+
+describe("original-language words", () => {
+  it("typed transliterations and near spellings resolve to verified lexical entries", () => {
+    expect(entriesForWord("tetelestai")[0]!.strong).toBe("G5055");
+    expect(entriesForWord("hesed")[0]!.strong).toBe("H2617");
+    expect(entriesForWord("chesed")[0]!.strong).toBe("H2617");
+    expect(entriesForWord("paraclete")[0]!.strong).toBe("G3875");
+    expect(entriesForGloss("repentance")[0]!.strong).toBe("G3341");
+  });
+  it("a language question gets the verified words of a verse where the word occurs", () => {
+    const r = retrieveScripture("What does tetelestai mean?", { depth: "deep", areas: ["languages"] });
+    expect(r.references.some((x) => x.startsWith("John 19"))).toBe(true);
+    expect(r.words.some((w) => w.strong.startsWith("G5055"))).toBe(true);
+  });
+});
+
+describe("budget", () => {
+  it("never exceeds the verse or passage limits at any depth", () => {
+    for (const depth of ["quick", "standard", "deep"] as const) {
+      for (const q of ["Explain Psalm 119 and Genesis 1–3 and Isaiah 40–55", "What does the Bible say about grief, anxiety, fear and loneliness?", "Tell me about Abraham, Moses, David and Elijah."]) {
+        const r = retrieveScripture(q, { depth, areas: ["scripture", "personal"] });
+        const verses = r.passages.reduce((n, p) => n + getPassage(parseReference(p.reference)!).length, 0);
+        expect(verses).toBeLessThanOrEqual(RETRIEVAL_LIMITS[depth].verses);
+        expect(r.passages.length).toBeLessThanOrEqual(RETRIEVAL_LIMITS[depth].passages);
+      }
+    }
+  });
+});

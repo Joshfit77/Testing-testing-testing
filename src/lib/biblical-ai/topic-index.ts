@@ -18,6 +18,8 @@
  * `passages`: most central first.
  */
 
+import { BIBLE_BOOKS } from "@/lib/bible/books";
+
 export const TOPIC_INDEX_STATUS = {
   status: "pending-review" as const,
   drafted: "2026-11-30",
@@ -42,7 +44,8 @@ export type TopicGroup =
   | "Named passage"
   | "People and events"
   | "Covenants and institutions"
-  | "Prophecy and Messiah";
+  | "Prophecy and Messiah"
+  | "Book overview";
 
 export interface Topic {
   id: string;
@@ -50,6 +53,102 @@ export interface Topic {
   group: TopicGroup;
   aliases: string[];
   passages: string[];
+}
+
+/**
+ * Book overviews: for a question about a whole book ("What is Hebrews about?", "Give me an overview of Romans"), the
+ * passages that state its purpose or carry its main movement. Same review status as the rest of the index.
+ */
+const BOOK_OVERVIEWS: Record<string, string[]> = {
+  GEN: ["Genesis 1:1-2:3", "Genesis 3:1-24", "Genesis 12:1-3", "Genesis 50:15-21"],
+  EXO: ["Exodus 3:1-15", "Exodus 12:1-28", "Exodus 14:10-31", "Exodus 20:1-17", "Exodus 40:34-38"],
+  LEV: ["Leviticus 11:44-45", "Leviticus 16:1-34", "Leviticus 17:11", "Leviticus 19:1-18"],
+  NUM: ["Numbers 6:22-27", "Numbers 13:25-33", "Numbers 14:1-24", "Numbers 21:4-9"],
+  DEU: ["Deuteronomy 6:1-9", "Deuteronomy 10:12-22", "Deuteronomy 30:11-20", "Deuteronomy 31:1-8"],
+  JOS: ["Joshua 1:1-9", "Joshua 6:1-21", "Joshua 21:43-45", "Joshua 24:14-24"],
+  JDG: ["Judges 2:6-23", "Judges 17:6", "Judges 21:25", "Judges 6:11-24"],
+  RUT: ["Ruth 1:16-17", "Ruth 2:8-13", "Ruth 4:9-17"],
+  "1SA": ["1 Samuel 3:1-21", "1 Samuel 8:4-22", "1 Samuel 15:22-23", "1 Samuel 16:1-13"],
+  "2SA": ["2 Samuel 5:1-5", "2 Samuel 7:8-17", "2 Samuel 11:1-27", "2 Samuel 12:1-14"],
+  "1KI": ["1 Kings 3:5-14", "1 Kings 8:22-30", "1 Kings 11:1-13", "1 Kings 18:20-40"],
+  "2KI": ["2 Kings 2:1-14", "2 Kings 17:5-23", "2 Kings 22:8-20", "2 Kings 25:1-21"],
+  "1CH": ["1 Chronicles 16:7-36", "1 Chronicles 17:7-15", "1 Chronicles 29:10-20"],
+  "2CH": ["2 Chronicles 7:11-22", "2 Chronicles 34:14-33", "2 Chronicles 36:15-23"],
+  EZR: ["Ezra 1:1-4", "Ezra 3:10-13", "Ezra 7:6-10", "Ezra 9:5-15"],
+  NEH: ["Nehemiah 1:1-11", "Nehemiah 6:15-16", "Nehemiah 8:1-12", "Nehemiah 9:5-38"],
+  EST: ["Esther 4:12-17", "Esther 7:1-10", "Esther 9:20-32"],
+  JOB: ["Job 1:1-22", "Job 19:23-27", "Job 38:1-11", "Job 42:1-17"],
+  PSA: ["Psalm 1:1-6", "Psalm 23:1-6", "Psalm 51:1-17", "Psalm 150:1-6"],
+  PRO: ["Proverbs 1:1-7", "Proverbs 3:5-12", "Proverbs 9:10", "Proverbs 31:10-31"],
+  ECC: ["Ecclesiastes 1:1-11", "Ecclesiastes 3:1-14", "Ecclesiastes 12:9-14"],
+  SNG: ["Song of Songs 2:1-7", "Song of Songs 8:6-7"],
+  ISA: ["Isaiah 6:1-8", "Isaiah 9:1-7", "Isaiah 40:1-11", "Isaiah 52:13-53:12", "Isaiah 65:17-25"],
+  JER: ["Jeremiah 1:4-10", "Jeremiah 7:1-15", "Jeremiah 29:4-14", "Jeremiah 31:31-34"],
+  LAM: ["Lamentations 1:1-6", "Lamentations 3:19-33", "Lamentations 5:19-22"],
+  EZK: ["Ezekiel 1:26-28", "Ezekiel 18:21-32", "Ezekiel 36:24-28", "Ezekiel 37:1-14"],
+  DAN: ["Daniel 1:8-21", "Daniel 2:31-45", "Daniel 6:1-28", "Daniel 7:9-14"],
+  HOS: ["Hosea 1:2-11", "Hosea 3:1-5", "Hosea 11:1-11", "Hosea 14:1-9"],
+  JOL: ["Joel 1:1-15", "Joel 2:12-17", "Joel 2:28-32"],
+  AMO: ["Amos 1:1-2", "Amos 5:18-24", "Amos 9:11-15"],
+  OBA: ["Obadiah 1:1-21"],
+  JON: ["Jonah 1:1-17", "Jonah 3:1-10", "Jonah 4:1-11"],
+  MIC: ["Micah 5:2-5", "Micah 6:6-8", "Micah 7:18-20"],
+  NAM: ["Nahum 1:1-8", "Nahum 3:1-7"],
+  HAB: ["Habakkuk 1:2-11", "Habakkuk 2:1-4", "Habakkuk 3:17-19"],
+  ZEP: ["Zephaniah 1:14-18", "Zephaniah 3:14-20"],
+  HAG: ["Haggai 1:1-15", "Haggai 2:6-9"],
+  ZEC: ["Zechariah 1:1-6", "Zechariah 9:9-10", "Zechariah 12:10", "Zechariah 14:1-9"],
+  MAL: ["Malachi 1:1-5", "Malachi 3:1-12", "Malachi 4:1-6"],
+  MAT: ["Matthew 1:1-17", "Matthew 5:1-12", "Matthew 16:13-20", "Matthew 28:16-20"],
+  MRK: ["Mark 1:1-15", "Mark 8:27-38", "Mark 10:45", "Mark 16:1-8"],
+  LUK: ["Luke 1:1-4", "Luke 4:16-21", "Luke 19:10", "Luke 24:44-49"],
+  JHN: ["John 1:1-18", "John 3:16-18", "John 20:30-31", "John 14:6"],
+  ACT: ["Acts 1:1-11", "Acts 2:1-41", "Acts 9:1-19", "Acts 28:23-31"],
+  ROM: ["Romans 1:16-17", "Romans 3:21-26", "Romans 5:1-11", "Romans 8:1-4", "Romans 12:1-2"],
+  "1CO": ["1 Corinthians 1:10-17", "1 Corinthians 1:18-31", "1 Corinthians 13:1-13", "1 Corinthians 15:1-8"],
+  "2CO": ["2 Corinthians 1:3-7", "2 Corinthians 4:7-18", "2 Corinthians 5:17-21", "2 Corinthians 12:7-10"],
+  GAL: ["Galatians 1:6-9", "Galatians 2:15-21", "Galatians 5:1", "Galatians 5:16-26"],
+  EPH: ["Ephesians 1:3-14", "Ephesians 2:1-10", "Ephesians 4:1-16", "Ephesians 6:10-20"],
+  PHP: ["Philippians 1:3-11", "Philippians 2:5-11", "Philippians 3:7-14", "Philippians 4:4-13"],
+  COL: ["Colossians 1:15-20", "Colossians 2:6-15", "Colossians 3:1-17"],
+  "1TH": ["1 Thessalonians 1:2-10", "1 Thessalonians 4:13-18", "1 Thessalonians 5:1-11"],
+  "2TH": ["2 Thessalonians 1:3-12", "2 Thessalonians 2:1-12", "2 Thessalonians 3:6-13"],
+  "1TI": ["1 Timothy 1:12-17", "1 Timothy 2:1-7", "1 Timothy 3:14-16", "1 Timothy 6:6-12"],
+  "2TI": ["2 Timothy 1:8-14", "2 Timothy 3:10-17", "2 Timothy 4:1-8"],
+  TIT: ["Titus 1:5-9", "Titus 2:11-14", "Titus 3:3-8"],
+  PHM: ["Philemon 1:8-21"],
+  HEB: ["Hebrews 1:1-4", "Hebrews 4:14-16", "Hebrews 8:6-13", "Hebrews 11:1-6", "Hebrews 12:1-3"],
+  JAS: ["James 1:2-8", "James 1:22-27", "James 2:14-26", "James 3:1-12"],
+  "1PE": ["1 Peter 1:3-9", "1 Peter 2:4-12", "1 Peter 3:13-18", "1 Peter 5:6-11"],
+  "2PE": ["2 Peter 1:3-11", "2 Peter 1:16-21", "2 Peter 3:8-13"],
+  "1JN": ["1 John 1:1-10", "1 John 4:7-21", "1 John 5:11-13"],
+  "2JN": ["2 John 1:4-11"],
+  "3JN": ["3 John 1:1-12"],
+  JUD: ["Jude 1:3-4", "Jude 1:20-25"],
+  REV: ["Revelation 1:1-8", "Revelation 1:9-20", "Revelation 4:1-11", "Revelation 5:1-14", "Revelation 21:1-8", "Revelation 22:1-5"],
+};
+
+function bookOverviewTopics(): Topic[] {
+  return BIBLE_BOOKS.map((b) => {
+    const names = [...new Set([b.name, ...(b.id === "SNG" ? ["Song of Solomon"] : []), ...(b.id === "PSA" ? ["Psalms"] : [])])].map((n) => n.toLowerCase());
+    const aliases = names.flatMap((n) => [
+      `book of ${n}`,
+      `overview of ${n}`,
+      `summary of ${n}`,
+      `theme of ${n}`,
+      `themes of ${n}`,
+      `purpose of ${n}`,
+      `message of ${n}`,
+      `structure of ${n}`,
+      `outline of ${n}`,
+      `${n} about`,
+      `point of ${n}`,
+      `why was ${n} written`,
+      `who wrote ${n}`,
+      ...(["MAT", "MRK", "LUK", "JHN"].includes(b.id) ? [`gospel of ${n}`] : []),
+    ]);
+    return { id: `book-${b.id.toLowerCase()}`, title: `The book of ${b.name}`, group: "Book overview" as const, aliases, passages: BOOK_OVERVIEWS[b.id] ?? [] };
+  });
 }
 
 export const TOPICS: Topic[] = [
@@ -163,7 +262,7 @@ export const TOPICS: Topic[] = [
   { id: "judgment", title: "The final judgment", group: "Last things", aliases: ["final judgment", "judgment day", "day of judgment", "judge everyone", "great white throne", "judgment seat", "will god judge"], passages: ["Revelation 20:11-15", "2 Corinthians 5:10", "Hebrews 9:27-28", "Matthew 25:31-46", "Romans 14:10-12", "Acts 17:31"] },
   { id: "hell", title: "Hell", group: "Last things", aliases: ["hell", "is hell real", "eternal punishment", "lake of fire", "annihilation", "gehenna", "hell forever", "eternal fire", "outer darkness"], passages: ["Matthew 25:41-46", "Revelation 20:11-15", "2 Thessalonians 1:5-10", "Mark 9:42-48", "Luke 16:19-31", "Revelation 14:9-11"] },
   { id: "heaven", title: "Heaven and the new creation", group: "Last things", aliases: ["heaven", "new heaven", "new earth", "what is heaven like", "eternity", "new jerusalem", "paradise", "heaven like"], passages: ["Revelation 21:1-7", "Revelation 22:1-5", "Isaiah 65:17-25", "John 14:1-3", "2 Peter 3:13", "1 Corinthians 2:9", "Romans 8:18-23"] },
-  { id: "death-believer", title: "What happens when a believer dies", group: "Last things", aliases: ["after death", "when we die", "after we die", "right after they die", "absent from the body", "soul sleep", "die go to heaven", "intermediate state", "die and go"], passages: ["2 Corinthians 5:1-8", "Philippians 1:21-24", "Luke 23:39-43", "1 Thessalonians 4:13-18", "Revelation 6:9-11", "Luke 16:19-31"] },
+  { id: "death-believer", title: "What happens when a believer dies", group: "Last things", aliases: ["after death", "when we die", "after we die", "right after they die", "absent from the body", "soul sleep", "die go to heaven", "intermediate state", "die and go", "when a christian dies", "happens when we die", "happens when you die", "christian die"], passages: ["2 Corinthians 5:1-8", "Philippians 1:21-24", "Luke 23:39-43", "1 Thessalonians 4:13-18", "Revelation 6:9-11", "Luke 16:19-31"] },
   { id: "resurrection-body", title: "The resurrection of the body", group: "Last things", aliases: ["resurrection body", "resurrection of the dead", "new bodies", "glorified body", "bodily resurrection", "resurrection chapter"], passages: ["1 Corinthians 15:35-58", "Philippians 3:20-21", "1 Thessalonians 4:13-18", "John 5:25-29", "Daniel 12:1-3"] },
   { id: "millennium", title: "The millennium", group: "Last things", aliases: ["millennium", "thousand years", "premillennial", "amillennial", "postmillennial"], passages: ["Revelation 20:1-10", "Isaiah 65:17-25", "2 Peter 3:8-10", "1 Corinthians 15:23-26"] },
   { id: "antichrist", title: "The antichrist and tribulation", group: "Last things", aliases: ["antichrist", "tribulation", "mark of the beast", "666", "man of lawlessness", "beast"], passages: ["2 Thessalonians 2:1-12", "1 John 2:18-22", "Revelation 13:1-18", "Matthew 24:15-28", "Daniel 9:24-27"] },
@@ -486,4 +585,5 @@ export const TOPICS: Topic[] = [
   { id: "proph-psalm-110", title: "Psalm 110", group: "Prophecy and Messiah", aliases: ["psalm 110", "the lord said to my lord", "sit at my right hand"], passages: ["Psalm 110:1-7", "Matthew 22:41-46", "Hebrews 1:13", "Acts 2:32-36"] },
   { id: "proph-messiah", title: "The promised Messiah", group: "Prophecy and Messiah", aliases: ["messiah", "who is the messiah", "christ meaning", "anointed one", "messiah promised"], passages: ["Isaiah 9:6-7", "Isaiah 11:1-10", "Daniel 9:24-26", "John 1:40-45", "Luke 4:16-21", "John 4:25-26"] },
   { id: "proph-revelation", title: "The book of Revelation", group: "Prophecy and Messiah", aliases: ["revelation", "book of revelation", "seven churches", "four horsemen", "seven seals"], passages: ["Revelation 1:1-20", "Revelation 2:1-7", "Revelation 4:1-11", "Revelation 5:1-14", "Revelation 21:1-8"] },
+  ...bookOverviewTopics(),
 ];

@@ -52,11 +52,19 @@ function editDistance(a: string, b: string, max: number): number {
 }
 
 /**
+ * English loanwords from the original languages that are spelled closer to another word's forms than to their own
+ * headword ("paraclete" is the noun paraklētos, not the verb parakaleō). Lexical, not theological.
+ */
+const LOANWORDS: Record<string, string> = { paraclete: "G3875", paraklete: "G3875", kenosis: "G2758", koinonia: "G2842" };
+
+/**
  * Lexical entries for a typed word: an exact (folded) form first; otherwise, for words of six letters or more, a form
- * within two edits that shares the first four letters ("paraclete" ~ "paracletos").
+ * within two edits that shares the first four letters ("parakletos" ~ "paraklētos"); known loanwords first.
  */
 export function entriesForWord(word: string): { strong: string; count: number }[] {
   const t = load();
+  const loan = LOANWORDS[word.toLowerCase()];
+  if (loan) return [{ strong: loan, count: 0 }];
   const f = foldTransliteration(word);
   if (f.length < 3) return [];
   const exact = t.forms[f];
