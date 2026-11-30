@@ -1,0 +1,250 @@
+import "server-only";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { BIBLE_BOOKS } from "@/lib/bible/books";
+import type { ScriptureRef } from "@/lib/bible/reference";
+import { normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+
+/**
+ * A ranked full-text index over every verse of the BSB (66 books, 1,189 chapters), for Biblical AI retrieval. Built in
+ * memory on first use (about half a second; a few MB) from the same files the reader uses, so it always matches the
+ * text members see. BM25 ranking over stemmed words: rare words (names, places, distinctive terms) count for more than
+ * common ones. Verses are then gathered into passages, so the model sees context, not isolated verses.
+ */
+
+interface BookFile {
+  id: string;
+  chapters: [number, string][][];
+}
+
+export interface VerseIndex {
+  size: number;
+  book: Uint8Array;
+  chapter: Uint16Array;
+  verse: Uint16Array;
+  norm: string[];
+  length: Uint16Array;
+  avgLength: number;
+  postings: Map<string, { ids: Int32Array; tf: Uint8Array }>;
+  /** Verse id of each (book index, chapter)'s first verse, and its verse count. */
+  chapterStart: Map<number, { first: number; count: number }>;
+  id: Map<string, number>;
+}
+
+let built: VerseIndex | null = null;
+
+const key = (b: number, c: number) => b * 1000 + c;
+
+export function verseIndex(): VerseIndex {
+  if (built) return built;
+  const dir = path.join(process.cwd(), "public", "bible", "bsb", "books");
+  const book: number[] = [];
+  const chapter: number[] = [];
+  const verse: number[] = [];
+  const norm: string[] = [];
+  const length: number[] = [];
+  const lists = new Map<string, { ids: number[]; tf: number[] }>();
+  const chapterStart = new Map<number, { first: number; count: number }>();
+  const id = new Map<string, number>();
+  BIBLE_BOOKS.forEach((b, bi) => {
+    const file = JSON.parse(readFileSync(path.join(dir, `${b.id}.json`), "utf8")) as BookFile;
+    file.chapters.forEach((verses, ci) => {
+      chapterStart.set(key(bi, ci + 1), { first: book.length, count: verses.length });
+      for (const [v, text] of verses) {
+        const n = book.length;
+        const t = normalizeText(text);
+        book.push(bi);
+        chapter.push(ci + 1);
+        verse.push(v);
+        norm.push(` ${t} `);
+        id.set(`${b.id} ${ci + 1}:${v}`, n);
+        const counts = new Map<string, number>();
+        let len = 0;
+        for (const w of t.split(" ")) {
+          if (!w || STOP_WORDS.has(w)) continue;
+          const s = stem(w);
+          if (s.length < 2) continue;
+          len++;
+          counts.set(s, (counts.get(s) ?? 0) + 1);
+        }
+        length.push(len);
+        for (const [s, c] of counts) {
+          let l = lists.get(s);
+          if (!l) lists.set(s, (l = { ids: [], tf: [] }));
+          l.ids.push(n);
+          l.tf.push(Math.min(c, 255));
+        }
+      }
+    });
+  });
+  const postings = new Map<string, { ids: Int32Array; tf: Uint8Array }>();
+  for (const [s, l] of lists) postings.set(s, { ids: Int32Array.from(l.ids), tf: Uint8Array.from(l.tf) });
+  const total = length.reduce((a, b) => a + b, 0);
+  built = {
+    size: book.length,
+    book: Uint8Array.from(book),
+    chapter: Uint16Array.from(chapter),
+    verse: Uint16Array.from(verse),
+    norm,
+    length: Uint16Array.from(length),
+    avgLength: total / book.length,
+    postings,
+    chapterStart,
+    id,
+  };
+  return built;
+}
+
+/** Inverse document frequency of a stem (0 when it never occurs). */
+export function idf(s: string): number {
+  const ix = verseIndex();
+  const df = ix.postings.get(s)?.ids.length ?? 0;
+  return df ? Math.log(1 + (ix.size - df + 0.5) / (df + 0.5)) : 0;
+}
+
+/** How many verses a stem occurs in. */
+export function documentFrequency(s: string): number {
+  return verseIndex().postings.get(s)?.ids.length ?? 0;
+}
+
+export interface ScoredVerses {
+  scores: Float32Array;
+  touched: number[];
+  /** Distinct query stems matched per verse (for a coordination bonus). */
+  matched: Uint8Array;
+}
+
+/**
+ * BM25 over a weighted query (stem → weight). Verses matching several distinct query concepts get a bonus, so a verse
+ * with "Jacob" and "wrestled" outranks one with "Jacob" alone. `phrases` (normalized, two or more words) found
+ * verbatim in a verse add to its score.
+ */
+export function scoreVerses(query: Map<string, number>, phrases: string[] = []): ScoredVerses {
+  const ix = verseIndex();
+  const k1 = 1.2;
+  const b = 0.4;
+  const scores = new Float32Array(ix.size);
+  const matched = new Uint8Array(ix.size);
+  const touched: number[] = [];
+  for (const [s, w] of query) {
+    const p = ix.postings.get(s);
+    if (!p || w <= 0) continue;
+    const df = p.ids.length;
+    const weight = w * Math.log(1 + (ix.size - df + 0.5) / (df + 0.5));
+    for (let i = 0; i < p.ids.length; i++) {
+      const n = p.ids[i]!;
+      const tf = p.tf[i]!;
+      if (scores[n] === 0) touched.push(n);
+      scores[n] = scores[n]! + (weight * (tf * (k1 + 1))) / (tf + k1 * (1 - b + (b * ix.length[n]!) / ix.avgLength));
+      if (matched[n]! < 255) matched[n] = matched[n]! + 1;
+    }
+  }
+  for (const n of touched) {
+    const m = matched[n]!;
+    if (m > 1) scores[n] = scores[n]! * (1 + 0.35 * (m - 1));
+    for (const ph of phrases) if (ix.norm[n]!.includes(` ${ph} `)) scores[n] = scores[n]! + 4;
+  }
+  return { scores, touched, matched };
+}
+
+export interface ScoredPassage {
+  ref: ScriptureRef;
+  score: number;
+  /** The highest-scoring verse in the passage. */
+  peak: number;
+}
+
+/**
+ * Gathers scored verses into passages: the best chapters (by their strongest verses), and in each the window of up to
+ * `width` verses with the most weight, trimmed to the scoring verses plus `context` verses either side.
+ */
+export function bestPassages(sv: ScoredVerses, opts: { chapters: number; width: number; context: number; exclude?: Set<number> }): ScoredPassage[] {
+  const ix = verseIndex();
+  const byChapter = new Map<number, number[]>();
+  for (const n of sv.touched) {
+    if (opts.exclude?.has(n)) continue;
+    const k = key(ix.book[n]!, ix.chapter[n]!);
+    let l = byChapter.get(k);
+    if (!l) byChapter.set(k, (l = []));
+    l.push(n);
+  }
+  const ranked = [...byChapter.entries()]
+    .map(([k, ids]) => {
+      const top = ids.map((n) => sv.scores[n]!).sort((a, b) => b - a);
+      return { k, ids, score: top[0]! + 0.5 * (top[1] ?? 0) + 0.25 * (top[2] ?? 0) };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, opts.chapters);
+  const out: ScoredPassage[] = [];
+  for (const ch of ranked) {
+    const start = ix.chapterStart.get(ch.k)!;
+    const s = (i: number) => sv.scores[start.first + i] ?? 0;
+    // Best window of `width` verses by total score.
+    let best = 0;
+    let bestSum = -1;
+    let sum = 0;
+    for (let i = 0; i < start.count; i++) {
+      sum += s(i);
+      if (i >= opts.width) sum -= s(i - opts.width);
+      if (sum > bestSum) {
+        bestSum = sum;
+        best = Math.max(0, i - opts.width + 1);
+      }
+    }
+    let lo = best;
+    let hi = Math.min(start.count - 1, best + opts.width - 1);
+    while (lo < hi && s(lo) === 0) lo++;
+    while (hi > lo && s(hi) === 0) hi--;
+    lo = Math.max(0, lo - opts.context);
+    hi = Math.min(start.count - 1, hi + opts.context);
+    let peak = start.first + lo;
+    for (let i = lo; i <= hi; i++) if (s(i) > sv.scores[peak]!) peak = start.first + i;
+    const first = start.first + lo;
+    const last = start.first + hi;
+    out.push({
+      ref: { bookId: BIBLE_BOOKS[ix.book[first]!]!.id, chapter: ix.chapter[first]!, verseStart: ix.verse[first]!, ...(last !== first ? { verseEnd: ix.verse[last]! } : {}) },
+      score: ch.score,
+      peak,
+    });
+  }
+  return out;
+}
+
+/** The verse ids a reference covers (empty if it isn't in the BSB). */
+export function verseIds(ref: ScriptureRef): number[] {
+  const ix = verseIndex();
+  const bi = BIBLE_BOOKS.findIndex((b) => b.id === ref.bookId);
+  if (bi < 0) return [];
+  const out: number[] = [];
+  const lastChapter = ref.chapterEnd ?? ref.chapter;
+  for (let c = ref.chapter; c <= lastChapter; c++) {
+    const st = ix.chapterStart.get(key(bi, c));
+    if (!st) continue;
+    for (let i = 0; i < st.count; i++) {
+      const n = st.first + i;
+      const v = ix.verse[n]!;
+      if (c === ref.chapter && ref.verseStart !== undefined && v < ref.verseStart) continue;
+      if (c === lastChapter && ref.verseEnd !== undefined && v > ref.verseEnd) continue;
+      if (c === lastChapter && ref.verseEnd === undefined && ref.chapterEnd === undefined && ref.verseStart !== undefined && v > ref.verseStart) continue;
+      out.push(n);
+    }
+  }
+  return out;
+}
+
+/** The reference of a verse id. */
+export function refOf(n: number): ScriptureRef {
+  const ix = verseIndex();
+  return { bookId: BIBLE_BOOKS[ix.book[n]!]!.id, chapter: ix.chapter[n]!, verseStart: ix.verse[n]! };
+}
+
+/** The verse id of a book/chapter/verse, or null. */
+export function idOf(bookId: string, chapter: number, verse: number): number | null {
+  return verseIndex().id.get(`${bookId} ${chapter}:${verse}`) ?? null;
+}
+
+/** Number of verses in a chapter (0 if none). */
+export function chapterLength(bookId: string, chapter: number): number {
+  const bi = BIBLE_BOOKS.findIndex((b) => b.id === bookId);
+  return verseIndex().chapterStart.get(key(bi, chapter))?.count ?? 0;
+}
