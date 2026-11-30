@@ -445,12 +445,18 @@ export function teachersNamedIn(question: string): string[] {
 /** Text shaped like a reference ("Hezekiah 3:5", "II Kings 2:11", "Song of Solomon 2:4", "Romans 8:28–9:1"). */
 const REFERENCE_SHAPE = /\b(?:(?:[1-3]|I{1,3})\s)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+){0,2}\.?\s\d{1,3}:\d{1,3}(?:\s?[-–]\s?\d{1,3}(?::\d{1,3})?)?/g;
 /** References to a book the Bible doesn't have. A shape is a real book if any of its endings parses ("See John 3:16"). */
+const COMMON_BEFORE_REFERENCE = new Set(["in", "at", "on", "see", "and", "or", "also", "then", "from", "to", "of", "with", "by", "after", "before", "until", "through", "verse", "verses", "chapter", "chapters", "compare", "cf", "both", "while", "where", "when", "as", "but", "so", "like", "unlike", "than", "about", "into", "later", "earlier", "here", "there", "read", "notice", "note", "versus", "vs"]);
+
 export function unknownBookReferences(text: string): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(REFERENCE_SHAPE)) {
     const words = m[0].split(/\s+/);
     let real = false;
     for (let i = 0; i < words.length - 1 && !real; i++) real = parseReference(words.slice(i).join(" ").replace(/^Psalms?\b/, "Psalm")) !== null;
+    // A chapter and verse after an ordinary word ("In 13:5–6", "verse 4:2", "and 5:1") is a reference within the book
+    // already being discussed, not an invented book.
+    const word = (words.at(-2) ?? "").toLowerCase();
+    if (!real && COMMON_BEFORE_REFERENCE.has(word)) continue;
     // Report the book word and numbers only ("See Hezekiah 3:5" → "Hezekiah 3:5").
     if (!real) out.push(words.slice(-2).join(" "));
   }
@@ -483,18 +489,27 @@ interface ProseContext {
   limitations: Set<string>;
   /** The member's question: a reference they typed may be named in the answer (to say it doesn't exist). */
   question?: string;
+  /** Set while the main answer is checked: it can't be emptied, so a last-resort marker is kept there. */
+  mainAnswer?: boolean;
 }
 
 /**
- * Removes the sentence holding `span`, so an unverifiable quotation never leaves broken prose behind. When that would
- * leave nothing, the quotation alone is replaced by a short marker.
+ * Removes the sentence holding `span` (from the end of the previous sentence to the end of the one the quotation
+ * finishes in, so a quotation spanning a full stop goes too), so an unverifiable quotation never leaves broken prose
+ * behind. An emptied field is dropped by the caller; only the main answer, which can't be empty, keeps a short marker.
  */
-function removeSentenceWith(text: string, span: string, end: string): string {
-  const sentence = sentencesOf(text).find((x) => x.includes(span));
-  if (sentence) {
-    const rest = text.split(sentence).join(" ").replace(/\s{2,}/g, " ").trim();
-    if (rest.replace(/[^A-Za-z]/g, "").length >= 20) return rest;
-  }
+function removeSentenceWith(text: string, span: string, end: string, mustKeep: boolean): string {
+  const i = text.indexOf(span);
+  if (i < 0) return text;
+  const before = text.slice(0, i);
+  const prev = Math.max(before.lastIndexOf(". "), before.lastIndexOf("! "), before.lastIndexOf("? "), before.lastIndexOf("\n"));
+  const start = prev < 0 ? 0 : prev + 1;
+  const after = text.slice(i + span.length);
+  const stop = after.search(/[.!?](?=\s|$)/);
+  // A quotation that ends with its own full stop ends the sentence.
+  const finish = /[.!?]\W{0,2}$/.test(span) ? i + span.length : stop < 0 ? text.length : i + span.length + stop + 1;
+  const rest = `${text.slice(0, start)} ${text.slice(finish)}`.replace(/\s{2,}/g, " ").trim();
+  if (rest.replace(/[^A-Za-z]/g, "").length >= 20 || !mustKeep) return rest.replace(/[^A-Za-z]/g, "").length >= 20 ? rest : "";
   return text.split(span).join(`[quotation removed]${end}`);
 }
 
@@ -518,7 +533,7 @@ function checkProse(text: string, c: ProseContext): string {
   }
   for (const span of longQuotedSpans(out)) {
     c.failures.push("A quotation is too long to check; quote at most a few verses.");
-    out = removeSentenceWith(out, span, "");
+    out = removeSentenceWith(out, span, "", Boolean(c.mainAnswer));
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
   const sentences = sentencesOf(out);
@@ -565,7 +580,7 @@ function checkProse(text: string, c: ProseContext): string {
     c.failures.push(`The quotation ${span} does not match the BSB wording of ${near.length ? near.join(", ") : "any passage provided"}.`);
     // Keep the sentence's own ending, so removing the quotation never merges two sentences.
     const end = inner.trim().match(/[.!?]$/)?.[0] ?? "";
-    out = removeSentenceWith(out, span, end);
+    out = removeSentenceWith(out, span, end, Boolean(c.mainAnswer));
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
   // Greek or Hebrew script must be one of the verified words given (not the model's memory of a word).
@@ -671,7 +686,9 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     if (explanation) originalLanguage.push({ reference: formatReference(ref), strong, word: deps.wordFor?.(ref, strong) ?? null, explanation });
   }
 
+  ctx.mainAnswer = true;
   const answerText = prose(input.answer) ?? "";
+  ctx.mainAnswer = false;
   if (!answerText) failures.push("The answer is empty.");
   if (!scripture.length) failures.push("No valid Scripture passage was given.");
 

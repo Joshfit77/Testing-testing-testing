@@ -400,4 +400,16 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(JSON.stringify(r.answer)).not.toMatch(/parameter/);
     expect(r.answer.context).toContain("The setting is Jerusalem.");
   });
+  it("an unverifiable quotation in a short field, or spanning a full stop, removes that clause or the field; no marker is left", () => {
+    const r = validateAnswer(answer({ answer: "God loved the world, and that love is the heart of the gospel (John 3:16).", history: [{ claim: 'Romans 15:4 adds that these writings were written "to make us wise forever and ever".', evidence: "scripture" }], context: 'Jesus said "I am the gate. Whoever enters is safe forever." The setting is the temple.' }), deps(), "standard");
+    expect(JSON.stringify(r.answer)).not.toContain("[quotation removed");
+    expect(r.answer.history).toEqual([]);
+    expect(r.answer.context).toBe("The setting is the temple.");
+  });
+  it("a chapter and verse after an ordinary word is a reference within the book being discussed, not an invented book", () => {
+    const r = validateAnswer(answer({ answer: "Saul's impatience shows again later. In 13:5–6 the Philistines gather (1 Samuel 13:5–6)." }), deps(), "standard");
+    expect(r.answer.answer).not.toContain("[reference not found");
+    const bad = validateAnswer(answer({ answer: "See Hezekiah 3:5 for this." }), deps(), "standard");
+    expect(bad.answer.answer).toContain("Hezekiah 3:5 [reference not found in the BSB]");
+  });
 });
