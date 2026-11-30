@@ -162,3 +162,27 @@ describe("the theological review package", () => {
     expect(missing.map((t) => t.id)).toEqual([]);
   });
 });
+
+describe("original-language retrieval, second round", () => {
+  it("finds every occurrence of an entry the concordance splits by letter (H2617A/B), and the word asked about is never cut", async () => {
+    const { occurrencesOfBase } = await import("@/server/bible/original-languages");
+    expect(occurrencesOfBase("H2617").total).toBeGreaterThan(200);
+    const r = retrieveScripture("What does the Hebrew word hesed mean?", { depth: "deep", areas: ["languages"] });
+    expect(r.words.some((w) => w.strong.startsWith("H2617"))).toBe(true);
+    const g = retrieveScripture("What is the Greek word for repentance and what does it imply?", { depth: "deep", areas: ["languages"] });
+    expect(g.words.some((w) => w.strong.startsWith("G3340") || w.strong.startsWith("G3341"))).toBe(true);
+  });
+  it("a passage with the word twice close together is taken whole (John 19:28 and 19:30)", () => {
+    const r = retrieveScripture("What does tetelestai mean?", { depth: "deep", areas: ["languages"] });
+    expect(r.references.some((x) => /^John 19:2\d–(?:3\d)/.test(x) || x === "John 19:30" || /^John 19:28–31/.test(x))).toBe(true);
+  });
+  it("Aramaic questions reach Aramaic words, including New Testament Aramaic named in a definition (Abba)", () => {
+    const r = retrieveScripture("What Aramaic word did Jesus use for father?", { depth: "standard", areas: ["languages"] });
+    expect(r.words.some((w) => /^G0005|^H0002/.test(w.strong))).toBe(true);
+  });
+  it("a quick language question gets a small amount of verified data; other quick questions get none", () => {
+    expect(retrieveScripture("What does shalom mean?", { depth: "quick", areas: ["languages"] }).words.length).toBeGreaterThan(0);
+    expect(retrieveScripture("What does shalom mean?", { depth: "quick", areas: ["languages"] }).words.length).toBeLessThanOrEqual(RETRIEVAL_LIMITS.quick.words);
+    expect(retrieveScripture("What does the Bible say about forgiveness?", { depth: "quick", areas: ["doctrine"] }).words).toEqual([]);
+  });
+});

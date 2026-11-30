@@ -107,6 +107,35 @@ export function occurrences(strong: string): { total: number; verses: string[] }
   return e ? { total: e[0], verses: e[1] } : { total: 0, verses: [] };
 }
 
+/**
+ * Every occurrence of a lexical entry by its base number, whatever disambiguation letters the concordance splits it
+ * into ("H2617" covers H2617A and H2617B): verses in canonical order, without duplicates.
+ */
+export function occurrencesOfBase(strong: string): { total: number; verses: string[] } {
+  concordance ??= gz<Record<string, [number, string[]]>>("concordance.json.gz");
+  const base = strong.replace(/^([GH])0*(\d+)[A-Za-z]?$/, (_m, l: string, n: string) => `${l}${n.padStart(4, "0")}`);
+  const keys = Object.keys(concordance).filter((k) => k === base || (k.length === base.length + 1 && k.startsWith(base) && /[A-Z]$/.test(k)));
+  const verses = [...new Set(keys.flatMap((k) => concordance![k]![1]))];
+  return { total: keys.reduce((a, k) => a + concordance![k]![0], 0), verses };
+}
+
+let aramaic: { strong: string; definition: string }[] | null = null;
+/**
+ * Aramaic words in the original-language data: Hebrew-lexicon entries tagged Aramaic (Daniel, Ezra) and Greek entries
+ * that are Aramaic in the New Testament (tagged Aramaic, or whose definition says so: "Abba"), with their definitions,
+ * for questions like "What Aramaic word did Jesus use for father?".
+ */
+export function aramaicEntries(): { strong: string; definition: string }[] {
+  if (aramaic) return aramaic;
+  aramaic = [];
+  for (const lang of ["greek", "hebrew"] as const) {
+    for (const [strong, e] of Object.entries(lexicon(lang))) {
+      if (e[4].startsWith("A:") || (lang === "greek" && /\(Aram\b|\bAramaic\b/.test(e[3]))) aramaic.push({ strong, definition: `${e[2]} ${e[3]}`.toLowerCase() });
+    }
+  }
+  return aramaic;
+}
+
 let xrefs: Record<string, string[]> | null = null;
 /** OpenBible.info cross references for one verse (most relevant first), each already checked against the BSB. */
 export function crossReferences(bookId: string, chapter: number, verse: number): string[] {

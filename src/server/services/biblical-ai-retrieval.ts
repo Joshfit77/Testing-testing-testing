@@ -11,7 +11,7 @@ import { matchTopics, rankTopics } from "@/lib/biblical-ai/topic-match";
 import { centrality, spread } from "@/server/bible/cross-reference-graph";
 import { annotatedPassages } from "@/server/bible/annotated-passages";
 import { getPassage, passageText } from "@/server/bible/text";
-import { crossReferences, lexiconEntry, occurrences, originalVerse } from "@/server/bible/original-languages";
+import { aramaicEntries, crossReferences, lexiconEntry, occurrencesOfBase, originalVerse } from "@/server/bible/original-languages";
 import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { bestPassages, chapterLength, documentFrequency, feedbackTerms, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
@@ -33,7 +33,7 @@ import { bestPassages, chapterLength, documentFrequency, feedbackTerms, refOf, s
  */
 
 export const RETRIEVAL_LIMITS: Record<Depth, { verses: number; passages: number; perPassage: number; crossRefs: number; searchChapters: number; window: number; context: number; wordVerses: number; words: number; documents: number }> = {
-  quick: { verses: 30, passages: 5, perPassage: 16, crossRefs: 0, searchChapters: 3, window: 6, context: 1, wordVerses: 0, words: 0, documents: 2 },
+  quick: { verses: 30, passages: 5, perPassage: 16, crossRefs: 0, searchChapters: 3, window: 6, context: 1, wordVerses: 1, words: 20, documents: 2 },
   standard: { verses: 60, passages: 10, perPassage: 16, crossRefs: 4, searchChapters: 4, window: 8, context: 2, wordVerses: 3, words: 40, documents: 3 },
   deep: { verses: 100, passages: 14, perPassage: 24, crossRefs: 8, searchChapters: 6, window: 10, context: 3, wordVerses: 5, words: 80, documents: 5 },
 };
@@ -211,12 +211,18 @@ function namedLexicalEntries(question: string, languages: boolean): string[] {
     for (const e of entries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
   }
   // "the Greek word for repentance", "repentance in Greek", "what Hebrew word is translated 'helper'".
-  const gloss = question.match(/\b(?:greek|hebrew|aramaic)\s+(?:word|term|verb|noun)?\s*(?:for|behind|translated(?: as)?)\s+["“']?([a-z]+)/i) ?? question.match(/\b([a-z]{4,})["”']?\s+(?:in|from the)\s+(?:greek|hebrew|aramaic)\b/i);
+  // A few words may come between ("What Aramaic word did Jesus use for father?").
+  const gloss = question.match(/\b(?:greek|hebrew|aramaic)\b(?:\s+[a-z']+){0,5}?\s+(?:for|behind|translated(?: as)?)\s+["“']?([a-z]+)/i) ?? question.match(/\b([a-z]{4,})["”']?\s+(?:in|from the)\s+(?:greek|hebrew|aramaic)\b/i);
   const w = gloss?.[1]?.toLowerCase() ?? "";
   if (w && !STOP_WORDS.has(w) && !/^(?:mean|means|meaning|word|words)$/.test(w)) {
     // Entries in the language the question names ("Greek word for repentance" → Greek entries only).
-    const lang = /\bgreek\b/i.test(question) ? "G" : /\b(?:hebrew|aramaic)\b/i.test(question) ? "H" : "";
-    const glossEntries = [...entriesForGloss(w), ...entriesForGloss(stem(w))].filter((e) => !lang || e.strong.startsWith(lang));
+    const lang = /\bgreek\b/i.test(question) ? "G" : /\bhebrew\b/i.test(question) ? "H" : "";
+    // Aramaic: entries tagged Aramaic, and New Testament Aramaic words whose definition gives the English word.
+    const glossEntries = /\baramaic\b/i.test(question)
+      ? aramaicEntries()
+          .filter((e) => new RegExp(`\\b${w}\\b`).test(e.definition))
+          .map((e) => ({ strong: e.strong.replace(/[A-Za-z]$/, ""), count: 0 }))
+      : [...entriesForGloss(w), ...entriesForGloss(stem(w))].filter((e) => !lang || e.strong.startsWith(lang));
     for (const e of glossEntries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
   }
   return found.slice(0, 4);
@@ -308,6 +314,8 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
   // 4. Original-language words named in the question: verses where they occur (in a named or found passage first).
   const entries = namedLexicalEntries(question, languages);
   const entryVerses: { bookId: string; chapter: number; verse: number }[] = [];
+  /** The lexical entry each entry verse was chosen for. */
+  const entryOf = new Map<string, string>();
   // Deep studies get two occurrences of a named word (a word study needs more than one use), others one.
   const perEntry = opts.depth === "deep" ? 2 : 1;
   for (const strong of entries) {
@@ -321,8 +329,7 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
     }
     if (hits.length < perEntry) {
       // Then the occurrences the full-text search ranks highest; with nothing to go on, the most cross-referenced.
-      const occ = occurrences(strong.replace(/^([GH])(\d+)$/, (_m, l: string, n: string) => `${l}${n.padStart(4, "0")}`));
-      const list = occ.verses.length ? occ.verses : occurrences(`${strong}G`).verses;
+      const list = occurrencesOfBase(strong).verses;
       const scored: { v: { bookId: string; chapter: number; verse: number }; sc: number }[] = [];
       for (const o of list.slice(0, 300)) {
         const r = parseCompactReference(o);
@@ -338,7 +345,14 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
     }
     hits.forEach((hit, i) => {
       entryVerses.push(hit);
-      push({ bookId: hit.bookId, chapter: hit.chapter, verseStart: Math.max(1, hit.verse - 1), verseEnd: Math.min(chapterLength(hit.bookId, hit.chapter), hit.verse + 1) }, (named.length ? 700 : 950) - i * 5, "language");
+      entryOf.set(`${hit.bookId} ${hit.chapter}:${hit.verse}`, strong);
+      // The verse with a verse either side, stretched to take in the same word nearby (John 19:28 and 19:30).
+      const len = chapterLength(hit.bookId, hit.chapter);
+      let lo = Math.max(1, hit.verse - 1);
+      let hi = Math.min(len, hit.verse + 1);
+      for (let v = hit.verse + 2; v <= Math.min(len, hit.verse + 3); v++) if (verseHasEntry(hit.bookId, hit.chapter, v, strong)) hi = Math.min(len, v + 1);
+      for (let v = hit.verse - 2; v >= Math.max(1, hit.verse - 3); v--) if (verseHasEntry(hit.bookId, hit.chapter, v, strong)) lo = Math.max(1, v - 1);
+      push({ bookId: hit.bookId, chapter: hit.chapter, verseStart: lo, verseEnd: hi }, (named.length ? 700 : 950) - i * 5, "language");
     });
   }
 
@@ -445,6 +459,18 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
     const targets: { bookId: string; chapter: number; verse: number }[] = [...entryVerses];
     const focusRefs = chosen.filter((c) => c.source === "named" || c.source === "follow-up").map((c) => c.ref);
     for (const ref of focusRefs.length ? focusRefs : chosen.slice(0, 1).map((c) => c.ref)) targets.push(...firstVerses(ref, languages ? lim.wordVerses : Math.min(2, lim.wordVerses)));
+    // The word the question asks about, in each verse chosen for it, comes first (never cut by the word limit).
+    for (const v of entryVerses) {
+      const strong = entryOf.get(`${v.bookId} ${v.chapter}:${v.verse}`);
+      const ov = originalVerse(v.bookId, v.chapter, v.verse);
+      if (!strong || !ov) continue;
+      const reference = formatReference({ bookId: v.bookId, chapter: v.chapter, verseStart: v.verse });
+      for (const w of ov.words.filter((x) => sameStrong(x.strongs, strong) || sameStrong(x.strong, strong))) {
+        if (words.length >= lim.words) break;
+        words.push({ reference, surface: w.surface, transliteration: w.transliteration, strong: w.strong, lemma: w.lemma, parsing: w.parsing, gloss: w.gloss, definition: w.lexicon?.definition ?? "", language: w.language });
+      }
+    }
+    const given = new Set(words.map((w) => `${w.reference}|${w.surface}|${w.strong}`));
     const seenVerse = new Set<string>();
     for (const v of targets) {
       const key = `${v.bookId} ${v.chapter}:${v.verse}`;
@@ -455,6 +481,7 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
       const reference = formatReference({ bookId: v.bookId, chapter: v.chapter, verseStart: v.verse });
       for (const w of ov.words) {
         if (words.length >= lim.words) break;
+        if (given.has(`${reference}|${w.surface}|${w.strong}`)) continue;
         words.push({ reference, surface: w.surface, transliteration: w.transliteration, strong: w.strong, lemma: w.lemma, parsing: w.parsing, gloss: w.gloss, definition: w.lexicon?.definition ?? "", language: w.language });
       }
     }
