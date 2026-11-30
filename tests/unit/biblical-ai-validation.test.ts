@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ANSWER_TOOL, CRISIS_PATTERN, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, checkText, normalizeWords, quoteMatches, quotedSpans, rawAnswerSchema, teacherAttributions, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, CRISIS_PATTERN, GRIEF_PATTERN, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, checkText, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, teacherAttributions, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
 import { CATEGORIES, DEFAULT_LIMITS, PASSAGE_ACTIONS, tierOf } from "@/lib/biblical-ai/config";
 import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
@@ -483,5 +483,75 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(t("What would John Piper say about baptism?")).not.toMatch(/Piper/);
     // A title the model gave, and that passes the checks, is kept.
     expect(validateAnswer(answer({ ...body, title: "Baptism and salvation" }), deps(), "standard", { question: "Do I have to be baptized to be saved?" }).answer.title).toBe("Baptism and salvation");
+  });
+});
+
+/**
+ * Checks that used to fail correct answers (and so cost a second request, and removed good sentences): found in the
+ * live runs of 2026-11-30, where 99 of 143 Haiku answers needed a corrective request.
+ */
+describe("the checks don't fail a correct answer", () => {
+  it("pairs quotation marks in order: the words between two quotations are not a quotation, and the one after a short term is checked", () => {
+    expect(quotedSpans('He calls it "fish" (the Hebrew word is generic), and Matthew 12:40 calls it "the belly of the great fish" plainly.')).toEqual(['"the belly of the great fish"']);
+    expect(quotedSpans("The word “one” can mean a unified whole, and they become “one flesh in the sight of God” there.")).toEqual(["“one flesh in the sight of God”"]);
+    // A second opening mark means the first was never closed.
+    expect(quotedSpans("He said “and then nothing. Later he wrote “the grace of our Lord be with you” to them.")).toEqual(["“the grace of our Lord be with you”"]);
+    // An unclosed mark doesn't reach into the next paragraph.
+    expect(quotedSpans('A stray " mark here.\n\nPaul writes "the grace of our Lord be with you" to them.')).toEqual(['"the grace of our Lord be with you"']);
+
+    const good = validateAnswer(answer({ answer: 'The word "world" is wide, and John 3:16 says "For God so loved the world" plainly.' }), deps(), "standard");
+    expect(good.failures).toEqual([]);
+    expect(good.answer.answer).toContain("is wide, and John 3:16 says");
+    // Before, the misquotation after a short quoted term was never checked. It is now.
+    const bad = validateAnswer(answer({ answer: 'The word "world" is wide, and John 3:16 says "God helps those who help themselves always" plainly. God loved the world (John 3:16).' }), deps(), "standard");
+    expect(bad.failures.join(" ")).toMatch(/God helps those who help themselves always/);
+    expect(bad.answer.answer).not.toMatch(/helps those who help/);
+  });
+
+  it("a Strong's number written without its letter is read by the verse's testament, and must still occur in the verse", () => {
+    const ok = validateAnswer(answer({ original_language: [{ reference: "John 3:16", strong: "0025", explanation: "The verb for love." }, { reference: "Genesis 1:1", strong: "1254", explanation: "The verb for create." }] }), deps(), "deep");
+    expect(ok.failures).toEqual([]);
+    expect(ok.answer.originalLanguage.map((o) => o.strong)).toEqual(["G0025", "H1254"]);
+    const wrong = validateAnswer(answer({ original_language: [{ reference: "John 3:16", strong: "1254", explanation: "Not in this verse." }] }), deps(), "deep");
+    expect(wrong.failures.join(" ")).toMatch(/1254 does not occur in John 3:16/);
+    expect(wrong.answer.originalLanguage).toEqual([]);
+    expect(ANSWER_TOOL.input_schema.properties.original_language.description).toMatch(/with its letter, e\.g\. G0025 or H2617/);
+  });
+
+  it("a list written as one reference is its separate passages; an invented one is still refused", () => {
+    expect(expandReferences("John 18:18, 25–27")).toEqual(["John 18:18", "John 18:25–27"]);
+    expect(expandReferences("Genesis 1:1; John 1:1")).toEqual(["Genesis 1:1", "John 1:1"]);
+    expect(expandReferences("John 3:16")).toEqual(["John 3:16"]);
+    expect(expandReferences("John 22:5, 7")).toEqual(["John 22:5, 7"]);
+    const r = validateAnswer(answer({ scripture: [{ reference: "John 18:18, 25-27" }, { reference: "John 22:5, 7" }] }), deps(), "standard");
+    expect(r.answer.scripture.map((x) => x.reference)).toEqual(["John 18:18", "John 18:25–27"]);
+    expect(r.failures.join(" ")).toMatch(/"John 22:5, 7" is not a passage/);
+  });
+
+  it("a quotation beside \"First John 1:9\" is checked against 1 John, not John", () => {
+    const r = validateAnswer(answer({ answer: 'First John 1:9 promises that God "is faithful and just to forgive us our sins" when we confess.', scripture: [{ reference: "1 John 1:9" }] }), deps(), "standard");
+    expect(r.failures).toEqual([]);
+    const wrong = validateAnswer(answer({ answer: 'First John 1:9 promises that "God helps those who help themselves always" when we confess. God forgives (1 John 1:9).', scripture: [{ reference: "1 John 1:9" }] }), deps(), "standard");
+    expect(wrong.failures.length).toBeGreaterThan(0);
+  });
+
+  it("a sentence of the answer repeated word for word in another section is dropped there", () => {
+    const twice = "Some hold that the bread and wine are a memorial, and others that Christ is truly present in them.";
+    const r = validateAnswer(answer({ answer: `God loved the world (John 3:16). ${twice}`, uncertainty: `${twice} Talk it through with the leaders of your local church.`, application: twice, context: "John wrote so that his readers would believe." }), deps(), "standard");
+    expect(r.answer.answer).toContain(twice);
+    expect(r.answer.uncertainty).toBe("Talk it through with the leaders of your local church.");
+    expect(r.answer.application).toBeNull();
+    expect(r.answer.context).toBe("John wrote so that his readers would believe.");
+    expect(r.failures).toEqual([]);
+  });
+
+  it("grief is the member's own loss or illness, not any question that mentions death", () => {
+    for (const q of ["My mom died last month. Is she with God?", "our baby was stillborn in March", "I just lost my husband of forty years", "We buried our son on Tuesday", "my dad has cancer and I'm scared", "I was diagnosed with ALS last week", "How do I get through my wife's funeral?", "I can't stop crying since the miscarriage", "my best friend took his own life"]) expect(q).toMatch(GRIEF_PATTERN);
+    for (const q of ["Why did Jesus have to die?", "What happened after Jesus died on the cross?", "What does it mean that we died to sin in Romans 6?", "Who was Lazarus and how did he die?", "What does dying to self mean?", "Did Judas lose his salvation?"]) expect(q).not.toMatch(GRIEF_PATTERN);
+    // An ordinary question that mentions a death keeps its history notes and reflection questions.
+    const raw = { history: [{ claim: "Crucifixion was a Roman punishment.", evidence: "primary_source" }], reflection_questions: ["One?", "Two?"] };
+    const plain = validateAnswer(answer(raw), deps(), "standard", { question: "What happened after Jesus died on the cross?" });
+    expect(plain.answer.history.length).toBe(1);
+    expect(plain.answer.reflectionQuestions.length).toBe(2);
   });
 });

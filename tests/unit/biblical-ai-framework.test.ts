@@ -62,12 +62,31 @@ describe("theological framework", () => {
     expect(BIBLICAL_AI_SYSTEM).toContain(text);
   });
 
-  it("stays a reasonable size for the cached instructions (about 4,900 tokens or fewer)", () => {
+  it("says how to answer disputed, original-language and pastoral questions, and to write naturally", () => {
+    const how = BIBLICAL_AI_SYSTEM.slice(BIBLICAL_AI_SYSTEM.indexOf("HOW TO ANSWER"));
+    // Readability.
+    expect(how).toMatch(/short paragraphs, everyday words/);
+    expect(how).toMatch(/Say each thing once/);
+    expect(how).toMatch(/Quotation marks are only for exact BSB words/);
+    // Disputed questions: who holds each view, its passages and the passage hardest for it; no side as the headline.
+    expect(how).toMatch(/say who holds it and give its passages, including the well-known passage that seems to count against it/);
+    expect(how).toMatch(/Never make one side of a secondary dispute the headline/);
+    // Original languages: four things kept apart, each only from the verified data.
+    expect(how).toMatch(/what the word means[^.]*where it comes from[^.]*its grammar in this verse[^.]*how it is used in this context/);
+    expect(how).toMatch(/never supply it from memory/);
+    // Grief, suffering and crisis.
+    expect(how).toMatch(/Do not bring passages of judgement, torment or warning unless the member asks about them/);
+    expect(how).toMatch(/Never guess where someone who has died is now or why God allowed a loss/);
+  });
+
+  it("stays a reasonable size for the cached instructions (about 5,250 tokens or fewer)", () => {
     // Roughly four characters per token for English prose. Raised from 4,000 on 2026-11-30 for the safety and fairness
     // guidance from the theological review (abuse, assurance, grief, fasting, other traditions), then to 4,900 for the
     // answer-presentation guidance from the independent blind answer review; the instructions are cached, so the added
-    // cost is a fraction of a cent per thousand answers.
-    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(4900);
+    // cost is a fraction of a cent per thousand answers. Then to 5,250 for the guidance on disputed questions, original
+    // languages (meaning, origin, grammar and usage kept apart) and grief, which the independent reviews of live
+    // answers showed the short version did not secure.
+    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(5250);
   });
 
   it("the reviewable document docs/biblical-ai/FRAMEWORK.md is the framework the AI receives", () => {

@@ -18,9 +18,11 @@
  */
 import { z } from "zod";
 import { findReferences } from "@/lib/bible/ai";
+import { BIBLE_BOOKS } from "@/lib/bible/books";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { strongBase } from "@/lib/bible/original-languages";
 import { EVIDENCE_KINDS, EVIDENCE_LABEL, type Depth, type EvidenceKind } from "./config";
+import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
 
 export { EVIDENCE_KINDS, EVIDENCE_LABEL, type EvidenceKind } from "./config";
@@ -143,7 +145,7 @@ export const ANSWER_TOOL = {
       context: { type: "string", description: "Literary and historical context of the passages (standard and deep)." },
       original_language: {
         type: "array",
-        description: "Original-language notes, only for words listed in <original_language> (deep; at most 10). strong is the number only, e.g. G0025.",
+        description: "Original-language notes, only for words listed in <original_language> (deep; at most 10). strong is the Strong's number with its letter, e.g. G0025 or H2617.",
         items: { type: "object", properties: { reference: { type: "string" }, strong: { type: "string" }, word: { type: "string" }, explanation: { type: "string" } }, required: ["reference", "strong", "explanation"] },
       },
       history: {
@@ -355,20 +357,50 @@ export function normalizeQuotes(text: string): string {
   return text.replace(/[«»„‟“”〝〞＂「」『』″]/g, '"').replace(/[‹›‚‛‘’′]/g, "'");
 }
 
+const OPENING_MARKS = new Set(["“", "„", "「", "『", "〝"]);
+const CLOSING_MARKS = new Set(["”", "」", "』", "〞"]);
+
+/**
+ * Quotation marks paired in order within a paragraph: an opening mark with the next closing one. Pairing any mark with
+ * the next went wrong after a short quoted term ("fish"): its closing mark was read as opening a quotation that ran to
+ * the next one, so the words between two quotations were checked as Scripture (and removed), and the real quotation
+ * after them was not checked at all (live runs: about half of all corrective requests). Positions are those of the
+ * original text (normalizeQuotes maps one character to one).
+ */
+function quotePairs(raw: string): { start: number; end: number }[] {
+  const text = normalizeQuotes(raw);
+  const pairs: { start: number; end: number }[] = [];
+  let open = -1;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\n" && text[i + 1] === "\n") open = -1;
+    if (text[i] !== '"') continue;
+    const mark = raw[i]!;
+    if (open < 0) {
+      if (!CLOSING_MARKS.has(mark)) open = i;
+    } else if (OPENING_MARKS.has(mark) && raw[open] !== "„") {
+      open = i; // a second opening mark: the first was never closed
+    } else {
+      pairs.push({ start: open, end: i });
+      open = -1;
+    }
+  }
+  return pairs;
+}
+
 export function quotedSpans(raw: string): string[] {
-  // Matched on the normalised text (one character for one, so positions agree), returned as the original text.
   const text = normalizeQuotes(raw);
   const out: string[] = [];
-  const push = (m: RegExpMatchArray) => {
+  for (const { start, end } of quotePairs(raw)) {
+    const inner = text.slice(start + 1, end);
+    if (inner.length >= 8 && inner.length <= 1000 && inner.trim().split(/\s+/).length >= 4) out.push(raw.slice(start, end + 1));
+  }
+  for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{8,1000}?)'(?=$|[\s.,;:!?)—–-])/g)) {
     if (m[1]!.trim().split(/\s+/).length >= 4) out.push(raw.slice(m.index!, m.index! + m[0].length));
-  };
-  for (const m of text.matchAll(/"([^"]{8,1000})"/g)) push(m);
-  for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{8,1000}?)'(?=$|[\s.,;:!?)—–-])/g)) push(m);
+  }
   return out;
 }
 export function longQuotedSpans(raw: string): string[] {
-  const text = normalizeQuotes(raw);
-  return [...text.matchAll(/"([^"]{1001,})"/g)].map((m) => raw.slice(m.index!, m.index! + m[0].length));
+  return quotePairs(raw).filter(({ start, end }) => end - start - 1 > 1000).map(({ start, end }) => raw.slice(start, end + 1));
 }
 
 /** Sentences, without breaking at initials ("C. S. Lewis", "R.C. Sproul") or verse numbers. */
@@ -586,7 +618,7 @@ function checkProse(text: string, c: ProseContext): string {
     const inner = span.slice(1, -1);
     // A quotation next to a reference must be that reference's wording; otherwise any passage cited or retrieved.
     const sentence = sentences.find((x) => x.includes(span)) ?? "";
-    const near = findReferences(sentence)
+    const near = findReferences(normalizeReferenceText(sentence))
       .map(({ ref }) => (ref ? formatReference(ref) : null))
       .filter((r): r is string => Boolean(r));
     // A word's meaning given in quotation marks ("the verb agapaō means 'to love'") is a gloss, not a quotation of
@@ -659,11 +691,22 @@ export function checkText(text: string, deps: ValidationDeps): { text: string; f
 }
 
 /**
- * Grief or distress in the member's words (a death, a loss, sleeplessness, crisis wording). For these, an answer stays
+ * Grief or distress in the member's own life (a death, a loss, a diagnosis, sleeplessness, crisis wording). For these, an answer stays
  * brief and gentle: no history notes and at most one reflection question (the independent review of the blind answers
  * found long, heavily structured replies to grieving members; the instructions alone didn't change it).
  */
-export const GRIEF_PATTERN = /\b(died|death of|passed away|funeral|miscarr\w*|stillb\w*|grie(?:f|ving|ve)|lost (?:my|our) (?:mom|mum|mother|dad|father|son|daughter|child|baby|wife|husband|brother|sister|friend)|can'?t sleep|widow\w*)\b/i;
+const KIN = "mom|mum|mother|dad|father|son|daughter|child|kid|baby|wife|husband|spouse|brother|sister|friend|grandmother|grandfather|grandma|grandpa|granddaughter|grandson|aunt|uncle|cousin|pastor|pregnancy|twins?";
+export const GRIEF_PATTERN = new RegExp(
+  [
+    // A loss or illness in the member's own life ("my mom died", "our son was diagnosed"); not "Why did Jesus die?".
+    String.raw`\b(?:my|our)\s+(?:\w+\s+){0,3}(?:died|passed away|is dying|was killed|took (?:his|her|their) (?:own )?life|has (?:cancer|dementia)|(?:was|has been) diagnosed|is in hospice)\b`,
+    String.raw`\b(?:i|we)(?:'ve| have)?\s+(?:just\s+|recently\s+)?(?:lost|buried)\s+(?:my|our|a|the)\s+(?:\w+\s+){0,2}(?:${KIN})\b`,
+    String.raw`\b(?:i|we)(?:'ve| have|'m| am| was| were)?\s+(?:just\s+|recently\s+|been\s+)*diagnosed\b`,
+    String.raw`\b(?:miscarr\w*|stillb\w*|funeral|widow\w*|grie(?:f|ving|ve[ds]?)|bereave\w*|hospice|terminal(?:ly)? ill|i(?:'m| am) dying)\b`,
+    String.raw`\bcan'?t (?:sleep|stop crying)\b`,
+  ].join("|"),
+  "i",
+);
 
 const cutAtWord = (t: string): string => (t.length <= 80 ? t.replace(/[.]$/, "") : `${t.slice(0, 80).replace(/\s+\S*$/, "")}…`);
 
@@ -685,6 +728,23 @@ function fallbackTitle(answerText: string, question: string, fromQuestion: boole
   return first.split(/\s+/).length < 3 ? "Bible study" : cutAtWord(first);
 }
 
+/**
+ * A list written as one reference ("John 18:18, 25–27", "Genesis 1:1; John 1:1") as its separate passages, when every
+ * one of them is real; otherwise the reference as written (and it is checked, and refused, as before).
+ */
+export function expandReferences(reference: string): string[] {
+  if (parse(reference)) return [reference];
+  const out: string[] = [];
+  for (const part of reference.split(/\s*;\s*/)) {
+    const m = part.match(/^(.*?\b\d{1,3}):(\d{1,3}(?:\s*[–—-]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[–—-]\s*\d{1,3})?)+)$/);
+    if (m) for (const verses of m[2]!.split(/\s*,\s*/)) out.push(`${m[1]}:${verses}`);
+    else out.push(part);
+  }
+  return out.length > 1 && out.every((r) => parse(r)) ? out : [reference];
+}
+
+const NEW_TESTAMENT_IDS = new Set(BIBLE_BOOKS.filter((b) => b.testament === "NT").map((b) => b.id));
+
 /** Check and clean a submitted answer. */
 export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: Depth, opts: { crisis?: boolean; question?: string } = {}): ValidationResult {
   const failures: string[] = [];
@@ -693,7 +753,12 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   // Scripture: valid references only; a quotation is kept only if it is the BSB's wording of that reference.
   const scriptureRefs: { reference: string; quote: string | null; note: string | null }[] = [];
   const passages = new Map<string, string>();
-  for (const s of input.scripture) {
+  const listed = input.scripture.flatMap((item) => {
+    const parts = expandReferences(item.reference);
+    // A quotation given for a list can't be tied to one of its passages; each passage is shown from the BSB anyway.
+    return parts.length === 1 ? [item] : parts.map((reference) => ({ ...item, reference, quote: undefined }));
+  });
+  for (const s of listed) {
     const ref = parse(s.reference);
     const text = ref && exists(deps, ref) ? deps.passageText(ref) : null;
     if (!ref || text === null) {
@@ -745,7 +810,10 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   const seenWords = new Set<string>();
   for (const o of input.original_language) {
     const ref = parse(o.reference);
-    const strong = strongBase(o.strong);
+    // A number without its letter ("1722" for a verse in 1 Timothy) is Greek for a New Testament verse and Hebrew or
+    // Aramaic otherwise; it must still occur in that verse.
+    const bare = o.strong.trim().match(/^0*(\d{1,4})[A-Za-z]?$/);
+    const strong = strongBase(bare && ref ? `${NEW_TESTAMENT_IDS.has(ref.bookId) ? "G" : "H"}${bare[1]}` : o.strong);
     if (!ref || !strong || Number(strong.slice(1)) >= 9000 || !exists(deps, ref) || !deps.verseHasStrong(ref, strong)) {
       failures.push(`Original-language note: ${o.strong} does not occur in ${o.reference}.`);
       limitations.add("An original-language note that couldn't be checked against the Hebrew or Greek text was removed.");
@@ -780,19 +848,30 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   // A term in quotation marks in a title is a term, not a quotation of Scripture: its marks are dropped before checking.
   const title = prose(input.title?.replace(/["“”'‘’]([^"“”'‘’]{1,40})["“”'‘’]/g, (m, inner: string) => (inner.trim().split(/\s+/).length <= 6 ? inner : m)));
 
+  // Said once: a sentence of the answer repeated word for word in the context, application or "where Christians
+  // differ" is dropped there (independent reviews of live answers found the same paragraph in two sections).
+  const said = new Set(sentencesOf(answerText).map((x) => normalizeWords(x)).filter((x) => x.split(" ").length >= 8));
+  const fresh = (t: string | null): string | null => {
+    if (!t) return t;
+    let out = t;
+    for (const sentence of sentencesOf(t)) if (said.has(normalizeWords(sentence))) out = out.replace(sentence, "");
+    out = out.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+    return out.replace(/[^\p{L}]/gu, "").length >= 20 ? out : null;
+  };
+
   const answer: ValidatedAnswer = {
     title: (failures.length === titleFailures && title) || fallbackTitle(answerText, opts.question ?? "", !tender && !needsTeacherNotice(opts.question ?? "")),
     answer: answerText,
     scripture,
-    context: depth === "quick" ? null : prose(input.context),
+    context: depth === "quick" ? null : fresh(prose(input.context)),
     originalLanguage: depth === "deep" ? originalLanguage : originalLanguage.slice(0, 2),
     history,
     sources,
     notices: needsTeacherNotice(opts.question ?? "") ? [TEACHER_NOTICE] : [],
-    application: depth === "quick" ? null : prose(input.application),
+    application: depth === "quick" ? null : fresh(prose(input.application)),
     reflectionQuestions: input.reflection_questions.map((q) => prose(q) ?? "").filter(Boolean).slice(0, tender ? 1 : 8),
     furtherStudy,
-    uncertainty: prose(input.uncertainty),
+    uncertainty: fresh(prose(input.uncertainty)),
     // Fixed text for a crisis in the member's words, or when the model saw a reason and the member's words show danger.
     safety: opts.crisis || CRISIS_PATTERN.test(opts.question ?? "") || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? SAFETY_TEXT : null,
     limitations: [...limitations],
