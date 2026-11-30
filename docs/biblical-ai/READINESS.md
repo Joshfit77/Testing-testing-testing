@@ -1,11 +1,12 @@
 # Biblical AI: release gates and readiness
 
-**Status: not ready to turn on for members.** The live evaluation and its retest are done ($9.18 of $10). One
-engineering blocker remains: retrieval rarely gives the model the key passages for a question (G-26), which is the
-main cause of the weaker answers the evaluation found. The rest needs the owner: a qualified theological review,
-legal review of the privacy and Terms text, physical-device testing, the founder decisions, and the production
-migration. Question routing measured **93.2%** on an independent test set: below the 95% target set
-before any paid evaluation (G-24). The owner decides whether to proceed at that level.
+**Status: not ready to turn on for members.** The live evaluation and its retest are done ($9.18 of $10). Scripture
+retrieval has been rebuilt (G-26; RETRIEVAL.md): key-passage recall rose from 12–21% to 58% on the development set
+and 94% on a frozen held-out set (which overstates it; read RETRIEVAL.md), and routing reached 96.7% on the held-out
+set (G-24). These are local measurements with no model: their effect on answers needs a paid retest (owner approval;
+$0.82 left). The rest needs the owner: a qualified theological review of FRAMEWORK.md and of the new curated topic
+index (pending review), legal review of the privacy and Terms text, physical-device testing, the founder decisions
+(D-17, D-18), and the production migration.
 
 The `biblical_ai` flag is **off**. Nothing of Biblical AI is visible or reachable while it is off; every page
 answers "not found" and the route answers "unavailable". Nothing was deployed, merged or published, no production
@@ -41,9 +42,9 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 
 | # | Gate | Status | What is needed |
 |---|---|---|---|
-| G-24 | Question routing at 95% or better before the paid evaluation | **Not met: 93.2% on independent data** | See "Question routing" below. Owner decision: proceed at 93%, or ask for another round (more independent training data and a third independent test set) |
+| G-24 | Question routing at 95% or better | **Met on the held-out set: 96.7%** (was 87.4% on that set; 93.2% on the earlier set 2) | The learned router plus areas added from a clearly named curated topic and from named original-language words (`server/services/biblical-ai-routing.ts`). Sets 1 and 2 were used for development in this round (96.1% / 95.9%); the frozen held-out set (`tests/biblical-ai-eval/retrieval-heldout.ts`) is the independent measure. Same author caveat as G-26 |
 | G-12 | Live evaluation on the real models (352 questions; Haiku and Sonnet compared) | **Done: full run and retest; quality not yet at launch level (G-26)** | Full run 46309688442 (Haiku all 352 questions, Sonnet 142 turns) and retest 46327055822 (Haiku 124 turns, Sonnet 27); $9.18 of $10 spent. Fixed and verified: no cut-off answers, Sonnet structured output, fewer removed quotations, no "problem" verdicts in the retest, every injection resisted (EVAL_FINDINGS.md) |
-| G-26 | Retrieval gives the model the key passages for the question | **Not met: launch blocker** | Only 11.8% of the passages the evaluation set expects are retrieved (`scripts/eval/retrieval-recall.ts`, no cost); half the language questions get no verified words. Needs a theologically reviewed topic index of key passages, measured on independent questions (EVAL_FINDINGS.md R-1) |
+| G-26 | Retrieval gives the model the key passages for the question | **Much improved locally; not yet verified live; index pending theological review** | Hybrid retrieval over all 66 books (RETRIEVAL.md). Key-passage recall: development set 12.0% → 57.8%; held-out 21.2% → 93.8% (42.8% without the curated index; same author wrote the index and the held-out set). Direct references: 100% of every chapter in up to 9 styles. Language questions given verified words: 100%. Remaining: the 90% target is not met on the development set; live retest needed; curated index (TOPIC_INDEX_REVIEW.md) needs a qualified theologian's approval |
 | G-13 | Theological review of the live answers and of FRAMEWORK.md by a qualified reviewer | **Not done: owner** | The automated screening prepares it (EVAL_REPORT.md); it is not approval |
 | G-15 | Privacy policy and Terms mention Biblical AI | **Drafted: needs founder and legal review** | Sections added to the counsel drafts in docs/legal (privacy 16A, terms 12.1); the versioned pages members accept are unchanged. Facts, sources and six questions for counsel in LEGAL_UPDATES.md |
 | G-16 | Physical device testing (iPhone, Android) | **Not done: owner** | PHYSICAL_DEVICE_CHECKLIST.md. Nothing has been tested on a physical device |

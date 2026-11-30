@@ -22,3 +22,22 @@ These were implemented as stated in the directive, or as the safest default. Eac
 | D-16 | **Studies from the conversation** | A study request opens a confirmation card (topic and length) instead of generating at once | A study is a larger AI request than a question, so it is confirmed first. Not stored in the conversation thread: the study itself is saved to Saved studies. |
 | D-17 | **Theological framework** | An original framework (FRAMEWORK.md) covering authority, God, Christ, the Spirit, humanity, salvation, the church, last things, interpretation, original languages, apologetics, evangelism, church history, discipleship and Christian living, with legitimate disagreements kept apart and the assistant's own voice | Please have it reviewed by a qualified theologian (G-13). Wording changes are one file and change every answer. |
 | D-18 | **Church history** | Historical figures, councils and creeds may be described as matters of record (labelled as history), never quoted. Attributions to modern teachers are removed | Confirm. The alternative is to name no person at all, which would make church-history answers vague. |
+
+## D-17 and D-18 in plain English (2026-11-30)
+
+**D-17: the theological framework.** FRAMEWORK.md is the set of beliefs and reading rules every Biblical AI answer
+follows: Scripture is the final authority, Christ and the gospel are central, passages are read in their context, and
+where faithful Christians disagree (for example on baptism or the end times) the assistant explains the main views
+fairly instead of taking a side. It is written in the app's own words, not copied from any church's statement. The
+decision: **do you approve this framework as the app's position, after a qualified theologian has reviewed it?** If you
+approve, nothing changes in the app. If you want changes, they are made in one file and apply to every answer. The new
+curated topic index (TOPIC_INDEX_REVIEW.md), which chooses the key passages for each topic, follows this framework and
+should be reviewed at the same time. Until both are approved, Biblical AI stays off.
+
+**D-18: church history.** When members ask about church history (the early church fathers, the councils, the creeds,
+the Reformation), the assistant may describe what happened and what those people and councils taught, labelled as
+history, but it never quotes them, and it never attributes views to modern teachers. The decision: **do you confirm
+that approach?** The alternative is to name no historical person at all, which would make answers like "What did the
+Council of Nicaea decide?" vague and less useful. Confirming keeps the current behaviour; choosing the alternative is a
+small change to the instructions and checks.
+

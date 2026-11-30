@@ -142,3 +142,13 @@ describe("routing with the app's data", () => {
     }
   });
 });
+
+describe("the theological review package", () => {
+  it("docs/biblical-ai/TOPIC_INDEX_REVIEW.md lists every topic and passage the app uses", async () => {
+    const { readFileSync } = await import("node:fs");
+    const doc = readFileSync(`${process.cwd()}/docs/biblical-ai/TOPIC_INDEX_REVIEW.md`, "utf8");
+    expect(doc).toMatch(/Status: PENDING-REVIEW/);
+    const missing = TOPICS.filter((t) => !doc.includes(`\`${t.id}\``) || !doc.includes(t.passages.join("; ")));
+    expect(missing.map((t) => t.id)).toEqual([]);
+  });
+});
