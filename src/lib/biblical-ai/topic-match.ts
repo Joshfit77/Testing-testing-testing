@@ -67,7 +67,11 @@ export function matchTopics(question: string, max = 3, weight: (s: string) => nu
         score = 0.35 * a.seq.length;
       } else {
         if (!a.content.every((c) => content.has(c))) continue;
-        score = a.content.reduce((s, c) => s + weight(c), 0) + (phrase ? 0.5 + 0.25 * (a.seq.length - a.content.length) : 0);
+        const words = a.content.reduce((s, c) => s + weight(c), 0);
+        // An alias of three or more words is a phrase: matched by its words alone only when they are distinctive
+        // together ("helps those who help themselves" is not matched by "help").
+        if (a.seq.length >= 3 && !phrase && words < 1) continue;
+        score = words + (phrase ? 0.5 + 0.25 * (a.seq.length - a.content.length) : 0);
       }
       if (score > best) best = score;
     }

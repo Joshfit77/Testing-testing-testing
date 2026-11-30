@@ -29,7 +29,7 @@ describe("direct references: every chapter of all 66 books", () => {
         const expected = formatReference({ bookId: b.id, chapter: c, verseStart: v });
         const name = b.id === "PSA" ? "Psalm" : b.name;
         const styles = b.chapters === 1 ? [`${name} ${v}`, `${name} 1:${v}`] : [`${name} ${c}:${v}`, `${name.toLowerCase()} ${c} ${v}`, `${name} chapter ${c} verse ${v}`, `${name} ${c} verse ${v}`];
-        if (b.abbreviations[0] && b.chapters > 1) styles.push(`${b.abbreviations[0]} ${c}:${v}`);
+        if (b.abbreviations[0] && b.chapters > 1) styles.push(`${b.abbreviations[0]} ${c}:${v}`, `${b.abbreviations[0]}. ${c}:${v}`);
         const ordinal = b.name.match(/^([123]) (.+)$/);
         if (ordinal && b.chapters > 1) {
           const [, n, rest] = ordinal;
@@ -50,6 +50,9 @@ describe("direct references: every chapter of all 66 books", () => {
 
   it("whole chapters, ranges and several references in one question", () => {
     expect(findScriptureReferences("Explain Romans chapter 12").map(formatReference)).toEqual(["Romans 12"]);
+    // A full stop after an abbreviation is part of the name (held-out run, 2026-11-30: "Ps. 51" was read as Psalm 1).
+    expect(findScriptureReferences("What's going on in Ps. 51?").map(formatReference)).toEqual(["Psalm 51"]);
+    expect(findScriptureReferences("Read Gen. 1 and Rom. 8:28").map(formatReference)).toEqual(["Genesis 1", "Romans 8:28"]);
     expect(findScriptureReferences("Compare Matthew 5:17 with Romans 10:4.").map(formatReference)).toEqual(["Matthew 5:17", "Romans 10:4"]);
     expect(findScriptureReferences("What is happening in Genesis 1:1-2:3?").map(formatReference)).toEqual(["Genesis 1:1–2:3"]);
     expect(normalizeReferenceText("Explain Song of Solomon 8:6-7")).toBe("Explain Song of Songs 8:6-7");

@@ -8,7 +8,7 @@ import { findScriptureReferences } from "@/lib/biblical-ai/references";
 import { contentStems, expandStem, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
 import { matchTopics } from "@/lib/biblical-ai/topic-match";
 import { getPassage, passageText } from "@/server/bible/text";
-import { crossReferences, occurrences, originalVerse } from "@/server/bible/original-languages";
+import { crossReferences, lexiconEntry, occurrences, originalVerse } from "@/server/bible/original-languages";
 import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
@@ -169,6 +169,7 @@ function namedLexicalEntries(question: string, languages: boolean): string[] {
   const cue = languages || LANGUAGE_CUE.test(question);
   if (!cue) return [];
   const found: string[] = [];
+  const asksName = /\bname\b/i.test(question);
   const raw = question.replace(/[“”"‘’']/g, " ").split(/[^A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿.-]+/).filter(Boolean);
   for (const w of raw) {
     const lower = w.toLowerCase().replace(/[.-]/g, "");
@@ -177,13 +178,18 @@ function namedLexicalEntries(question: string, languages: boolean): string[] {
     // ("logos", "shalom", "abba") may be either and is looked up.
     const df = documentFrequency(stem(lower));
     if (df > 25 && !/[Ͱ-Ͽἀ-῿֐-׿]/.test(w)) continue;
-    for (const e of entriesForWord(w).slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
+    // Proper names ("Jushab-hesed") only when the question asks about a name.
+    const entries = entriesForWord(w).filter((e) => asksName || !(lexiconEntry(e.strong)?.partOfSpeech ?? "").startsWith("N:"));
+    for (const e of entries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
   }
   // "the Greek word for repentance", "repentance in Greek", "what Hebrew word is translated 'helper'".
   const gloss = question.match(/\b(?:greek|hebrew|aramaic)\s+(?:word|term|verb|noun)?\s*(?:for|behind|translated(?: as)?)\s+["“']?([a-z]+)/i) ?? question.match(/\b([a-z]{4,})["”']?\s+(?:in|from the)\s+(?:greek|hebrew|aramaic)\b/i);
-  if (gloss) {
-    const w = gloss[1]!.toLowerCase();
-    for (const e of [...entriesForGloss(w), ...entriesForGloss(stem(w))].slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
+  const w = gloss?.[1]?.toLowerCase() ?? "";
+  if (w && !STOP_WORDS.has(w) && !/^(?:mean|means|meaning|word|words)$/.test(w)) {
+    // Entries in the language the question names ("Greek word for repentance" → Greek entries only).
+    const lang = /\bgreek\b/i.test(question) ? "G" : /\b(?:hebrew|aramaic)\b/i.test(question) ? "H" : "";
+    const glossEntries = [...entriesForGloss(w), ...entriesForGloss(stem(w))].filter((e) => !lang || e.strong.startsWith(lang));
+    for (const e of glossEntries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
   }
   return found.slice(0, 4);
 }
@@ -259,7 +265,8 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
         const r = parseCompactReference(o);
         const id = r && r.verseStart !== undefined ? verseIndex().id.get(`${r.bookId} ${r.chapter}:${r.verseStart}`) : undefined;
         if (!r || id === undefined) continue;
-        const sc = sv?.scores[id] ?? 0;
+        // Relevance to the question first; otherwise how often other passages point to the verse.
+        const sc = (sv?.scores[id] ?? 0) * 100 + crossReferences(r.bookId, r.chapter, r.verseStart!).length;
         if (sc > bestScore) {
           bestScore = sc;
           hit = { bookId: r.bookId, chapter: r.chapter, verse: r.verseStart! };
@@ -299,21 +306,50 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
   const covered = new Set<number>();
   let verses = 0;
   const add = (ref: ScriptureRef, cap: number, list: PromptPassage[]): boolean => {
-    const all = getPassage(ref);
-    const vs = all.slice(0, cap);
+    const allIds = verseIds(ref);
+    if (!allIds.length) return false;
+    // A passage longer than the cap: the window of `cap` verses that best matches the question ("How did David beat
+    // Goliath?" gets the fight in 1 Samuel 17, not its first verses); with nothing to go on, its opening.
+    let ids = allIds.slice(0, cap);
+    if (allIds.length > cap && sv) {
+      let best = 0;
+      let bestSum = 0;
+      let sum = 0;
+      for (let i = 0; i < allIds.length; i++) {
+        sum += sv.scores[allIds[i]!]!;
+        if (i >= cap) sum -= sv.scores[allIds[i - cap]!]!;
+        if (i >= cap - 1 && sum > bestSum) {
+          bestSum = sum;
+          best = i - cap + 1;
+        }
+      }
+      ids = allIds.slice(best, best + cap);
+    }
+    // Overlap with passages already chosen: only the new verses, as one contiguous run of at least two.
+    if (ids.some((n) => covered.has(n))) {
+      let run: number[] = [];
+      let bestRun: number[] = [];
+      for (const n of ids) {
+        if (covered.has(n)) run = [];
+        else {
+          run.push(n);
+          if (run.length > bestRun.length) bestRun = [...run];
+        }
+      }
+      if (bestRun.length < 2 && !(bestRun.length === 1 && ids.length === 1)) return false;
+      ids = bestRun;
+    }
+    if (!ids.length || verses + ids.length > lim.verses) return false;
+    const first = refOf(ids[0]!);
+    const last = refOf(ids[ids.length - 1]!);
+    if (first.bookId !== last.bookId) return false;
+    const sent: ScriptureRef = { bookId: first.bookId, chapter: first.chapter, verseStart: first.verseStart, ...(last.chapter !== first.chapter ? { chapterEnd: last.chapter } : {}), ...(ids.length > 1 ? { verseEnd: last.verseStart } : {}) };
+    // Labelled with the verses actually sent, so the model never cites text it didn't see.
+    const reference = ids.length === allIds.length ? formatReference(ref) : formatReference(sent);
+    const vs = getPassage(sent);
     if (!vs.length) return false;
-    const ids = verseIds({ bookId: ref.bookId, chapter: vs[0]!.chapter, verseStart: vs[0]!.verse, ...(vs.at(-1)!.chapter !== vs[0]!.chapter ? { chapterEnd: vs.at(-1)!.chapter } : {}), verseEnd: vs.at(-1)!.verse });
-    const fresh = ids.filter((n) => !covered.has(n)).length;
-    if (fresh === 0 || fresh < ids.length * 0.5) return false;
-    if (verses + vs.length > lim.verses) return false;
-    // A passage cut to the cap is labelled with the verses actually sent, so the model never cites text it didn't see.
-    const last = vs[vs.length - 1]!;
-    const reference =
-      vs.length < all.length
-        ? formatReference({ bookId: ref.bookId, chapter: vs[0]!.chapter, verseStart: vs[0]!.verse, ...(last.chapter !== vs[0]!.chapter ? { chapterEnd: last.chapter } : {}), verseEnd: last.verse })
-        : formatReference(ref);
     for (const n of ids) covered.add(n);
-    verses += vs.length;
+    verses += ids.length;
     list.push({ reference, text: vs.map((v) => v.text).join(" ") });
     return true;
   };

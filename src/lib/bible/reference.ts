@@ -19,7 +19,11 @@ export interface ScriptureRef {
  * checked against the text by the server.
  */
 export function parseReference(input: string): ScriptureRef | null {
-  const s = input.trim().replace(/\s+/g, " ");
+  // A full stop after an abbreviated book name is part of the name, never a chapter separator ("Ps. 51" is Psalm 51).
+  const s = input
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/^((?:[1-3]|i{1,3}|first|second|third)?\s*[a-z][a-z ]*?)\.\s*(?=\d)/i, "$1 ");
   // Book name: optional leading number, then letters/spaces/dots, then the numbers.
   const m = s.match(/^((?:[1-3]|i{1,3}|first|second|third)?\s*[a-z][a-z .]*?)\s*(\d+)?(?:\s*[:.]\s*(\d+))?(?:\s*[-–—]\s*(\d+)(?:\s*[:.]\s*(\d+))?)?$/i);
   if (!m) return null;
