@@ -79,5 +79,7 @@ export function routeWithData(question: string, opts: Parameters<typeof routeQue
   const top = matchTopics(question, 1, termWeight)[0];
   if (top && top.score >= STRONG_TOPIC) add(GROUP_AREA[top.topic.group]);
   if (namesOriginalWord(question)) add("languages");
+  // Every answer rests on Scripture read in its context: the Scripture area's one line of guidance always applies.
+  add("scripture");
   return { ...route, areas };
 }
