@@ -2,6 +2,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatReference, parseReference } from "@/lib/bible/reference";
 import { toolCallParams } from "@/lib/biblical-ai/model-params";
+import { data } from "@/lib/biblical-ai/prompt";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { getPassage } from "@/server/bible/text";
 
@@ -67,13 +68,14 @@ export function checkSuggestions(raw: unknown): { references: string[]; rejected
 
 export async function planPassages(o: { client: Anthropic; model: string; question: string; previous?: string[]; signal?: AbortSignal; timeoutMs?: number }): Promise<PlannedPassages> {
   const call = toolCallParams(o.model, PLANNER_TOOL.name);
-  const earlier = (o.previous ?? []).slice(-2).map((q) => `<earlier_question>${q.slice(0, 600)}</earlier_question>`).join("\n");
+  // The member's words are data: a tag they type can't close the block (as in the answer request, prompt.ts).
+  const earlier = (o.previous ?? []).slice(-2).map((q) => `<earlier_question>${data(q.slice(0, 600))}</earlier_question>`).join("\n");
   const msg = await o.client.messages.create(
     {
       model: o.model,
       max_tokens: 300,
       system: SYSTEM,
-      messages: [{ role: "user", content: `${earlier ? `${earlier}\n` : ""}<question>${o.question.slice(0, 1200)}</question>` }],
+      messages: [{ role: "user", content: `${earlier ? `${earlier}\n` : ""}<question>${data(o.question.slice(0, 1200))}</question>` }],
       tools: [PLANNER_TOOL as unknown as Anthropic.Tool],
       tool_choice: call.tool_choice,
       ...(call.thinking ? { thinking: call.thinking } : {}),

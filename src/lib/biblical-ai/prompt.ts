@@ -78,9 +78,9 @@ export interface PromptDocument {
   body: string;
 }
 
-/** Wrap text so a closing tag inside it can't end the block early. */
-function data(text: string): string {
-  return text.replace(/<\/?(scripture|cross_references|original_language|knowledge|commentary|member_shared|question)>/gi, (m) => m.replace("<", "‹").replace(">", "›"));
+/** Wrap text so a closing tag inside it can't end the block early (also used by the passage planner). */
+export function data(text: string): string {
+  return text.replace(/<\/?(scripture|cross_references|original_language|knowledge|commentary|member_shared|question|earlier_question)>/gi, (m) => m.replace("<", "‹").replace(">", "›"));
 }
 
 export function buildUserMessage(input: {
