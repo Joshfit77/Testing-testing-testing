@@ -215,7 +215,7 @@ async function main() {
       if (stoppedBy) return;
       const started = Date.now();
       const areas = routeQuestion(question, { previous: asked }).areas;
-      const r = retrieveScripture(question, { depth: q.depth, areas });
+      const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked });
       const messages: Anthropic.MessageParam[] = [
         ...history.map((h) => ({ role: h.role, content: h.content })),
         { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null }) },

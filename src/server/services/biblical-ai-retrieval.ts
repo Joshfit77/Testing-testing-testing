@@ -1,24 +1,37 @@
 import "server-only";
-import { findReferences, searchTerms } from "@/lib/bible/ai";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { parseCompactReference, strongsIn } from "@/lib/bible/original-languages";
 import type { CategoryId, Depth } from "@/lib/biblical-ai/config";
 import type { PromptDocument, PromptPassage, PromptWord } from "@/lib/biblical-ai/prompt";
 import type { SourceDocument } from "@/lib/biblical-ai/answer";
-import { getPassage, passageText, searchBible } from "@/server/bible/text";
-import { crossReferences, originalVerse } from "@/server/bible/original-languages";
+import { findScriptureReferences } from "@/lib/biblical-ai/references";
+import { contentStems, expandStem, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+import { matchTopics } from "@/lib/biblical-ai/topic-match";
+import { getPassage, passageText } from "@/server/bible/text";
+import { crossReferences, occurrences, originalVerse } from "@/server/bible/original-languages";
+import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
+import { bestPassages, chapterLength, distinctiveness, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
 /*
- * Retrieval for Biblical AI: the BSB passages a question names (or the passage being studied), the most relevant
- * cross references of those passages, verses found by the question's distinctive words, the original-language words
- * of the key verses, and approved knowledge documents. Everything comes from the app's own verified data; nothing
- * is fetched from the web. Sizes are capped per depth so the cost of a question stays bounded.
+ * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
+ * of trust:
+ *   1. references it names ("Jn 3:16", "First Peter 5:7", "Romans chapter 12") or the passage being studied;
+ *   2. in a conversation, what a follow-up points back to ("verse 28", "the next verse", "what happened after that",
+ *      "where else is it told");
+ *   3. the curated topic and doctrine index (topic-index.ts, pending theological review): key passages for named
+ *      doctrines, passages, events and pastoral needs;
+ *   4. original-language words it names (verified lexical data): verses where the word occurs;
+ *   5. ranked full-text search (BM25 over stems, with modern wording mapped to the BSB's vocabulary and the earlier
+ *      question's words in a follow-up), gathered into passages with surrounding verses;
+ *   6. cross references (OpenBible.info) of the passages it is about.
+ * Passages are whole units with context, never isolated words, and sizes are capped per depth so cost stays bounded.
+ * Everything comes from the app's own verified data; nothing is fetched from the web.
  */
 
-export const RETRIEVAL_LIMITS: Record<Depth, { verses: number; perPassage: number; crossRefs: number; searchHits: number; wordVerses: number; words: number; documents: number }> = {
-  quick: { verses: 40, perPassage: 20, crossRefs: 0, searchHits: 6, wordVerses: 0, words: 0, documents: 2 },
-  standard: { verses: 70, perPassage: 30, crossRefs: 6, searchHits: 10, wordVerses: 2, words: 30, documents: 3 },
-  deep: { verses: 110, perPassage: 40, crossRefs: 10, searchHits: 12, wordVerses: 4, words: 70, documents: 5 },
+export const RETRIEVAL_LIMITS: Record<Depth, { verses: number; passages: number; perPassage: number; crossRefs: number; searchChapters: number; window: number; context: number; wordVerses: number; words: number; documents: number }> = {
+  quick: { verses: 30, passages: 5, perPassage: 16, crossRefs: 0, searchChapters: 3, window: 6, context: 1, wordVerses: 0, words: 0, documents: 2 },
+  standard: { verses: 60, passages: 8, perPassage: 24, crossRefs: 4, searchChapters: 4, window: 8, context: 2, wordVerses: 3, words: 40, documents: 3 },
+  deep: { verses: 100, passages: 12, perPassage: 32, crossRefs: 8, searchChapters: 6, window: 10, context: 3, wordVerses: 5, words: 80, documents: 5 },
 };
 
 export interface Retrieved {
@@ -30,66 +43,283 @@ export interface Retrieved {
   references: string[];
 }
 
+export interface RetrieveOptions {
+  depth: Depth;
+  areas: CategoryId[];
+  passage?: string | null;
+  /** The conversation's earlier questions, oldest first. */
+  previous?: string[];
+  /** Off only for measurement (how much comes from the curated index). */
+  useTopics?: boolean;
+}
+
+type Source = "named" | "follow-up" | "topic" | "language" | "search" | "cross-reference";
+interface Candidate {
+  ref: ScriptureRef;
+  priority: number;
+  source: Source;
+}
+
 function firstVerses(ref: ScriptureRef, n: number): { bookId: string; chapter: number; verse: number }[] {
   return getPassage(ref)
     .slice(0, n)
     .map((v) => ({ bookId: ref.bookId, chapter: v.chapter, verse: v.verse }));
 }
 
-/** Retrieval without knowledge documents (those need the database; see biblical-ai.ts). Pure over the app's data. */
-/**
- * `areas` are the knowledge areas the question touches (routeQuestion): Scripture and cross references are always
- * retrieved; a language question adds the original-language words at any depth, with more verses.
- */
-export function retrieveScripture(question: string, opts: { depth: Depth; areas: CategoryId[]; passage?: string | null }): Omit<Retrieved, "documents"> {
-  const languages = opts.areas.includes("languages");
-  const lim = RETRIEVAL_LIMITS[opts.depth];
-  const passages: PromptPassage[] = [];
-  const seen = new Set<string>();
-  let verses = 0;
-  const focus: ScriptureRef[] = [];
+const LANGUAGE_CUE = /\b(?:greek|hebrew|aramaic|original language|original word|word for|lexicon|strong'?s|transliterat\w*|literally means?|root word)\b/i;
 
+// ── Follow-ups ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const NEXT = /\b(?:next|following)\s+(?:verse|verses|line|part)\b|\bverses? after\b|\bkeep reading\b|\bread on\b|\bwhat comes next\b/i;
+const AFTER = /\b(?:right\s+)?after (?:that|this)\b|\bwhat happen(?:ed|s) (?:next|then)\b|\bthen what\b|\bafterwards?\b|\bwhat did (?:he|she|they) do next\b/i;
+const BEFORE = /\bbefore (?:that|this)\b|\b(?:previous|preceding) verses?\b|\bverses? before\b|\bwhat led up to\b/i;
+const PARALLEL = /\bwhere else\b|\banywhere else\b|\belsewhere\b|\bother gospels?\b|\bparallel\b|\bother accounts?\b|\btold (?:again|elsewhere)\b|\bquote[ds]?\b|\bquoting\b|\bnew testament use\b/i;
+const VERSE_N = /\bverses?\s+(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\b/i;
+const CHAPTER_N = /\bchapter\s+(\d{1,3})\b/i;
+
+function shiftRef(focus: ScriptureRef, from: number, count: number): ScriptureRef | null {
+  const ids = verseIds(focus);
+  if (!ids.length) return null;
+  const start = from >= 0 ? ids[ids.length - 1]! + 1 + from : ids[0]! + from;
+  const ix = verseIndex();
+  const a = Math.max(0, start);
+  const b = Math.min(ix.size - 1, a + count - 1);
+  if (b < a) return null;
+  const ra = refOf(a);
+  const rb = refOf(b);
+  if (ra.bookId !== rb.bookId) return ra;
+  return { bookId: ra.bookId, chapter: ra.chapter, verseStart: ra.verseStart, ...(rb.chapter !== ra.chapter ? { chapterEnd: rb.chapter } : {}), ...(b !== a ? { verseEnd: rb.verseStart } : {}) };
+}
+
+/** What a follow-up question points back to, from the passages the earlier question was about. */
+function followUpRefs(question: string, focus: ScriptureRef[]): ScriptureRef[] {
+  const f = focus[0];
+  if (!f) return [];
+  const out: ScriptureRef[] = [];
+  const v = question.match(VERSE_N);
+  const c = question.match(CHAPTER_N);
+  if (v && !findScriptureReferences(question).length) {
+    const start = Number(v[1]);
+    const end = v[2] ? Number(v[2]) : start;
+    if (start <= chapterLength(f.bookId, f.chapter)) out.push({ bookId: f.bookId, chapter: f.chapter, verseStart: start, ...(end > start ? { verseEnd: end } : {}) });
+  } else if (c && !findScriptureReferences(question).length) {
+    const ch = Number(c[1]);
+    if (chapterLength(f.bookId, ch)) out.push({ bookId: f.bookId, chapter: ch });
+  }
+  if (NEXT.test(question)) {
+    const r = shiftRef(f, 0, 2);
+    if (r) out.push(r);
+  }
+  if (AFTER.test(question)) {
+    const r = shiftRef(f, 0, 18);
+    if (r) out.push(r);
+  }
+  if (BEFORE.test(question)) {
+    const r = shiftRef(f, -8, 8);
+    if (r) out.push(r);
+  }
+  if (PARALLEL.test(question)) {
+    for (const x of focus.slice(0, 2)) {
+      const seen = new Set<string>();
+      for (const fv of firstVerses(x, 3)) {
+        for (const cr of crossReferences(fv.bookId, fv.chapter, fv.verse)) {
+          const r = parseCompactReference(cr);
+          if (!r || r.bookId === x.bookId || seen.has(r.bookId)) continue;
+          seen.add(r.bookId);
+          out.push(r);
+          if (seen.size >= 3) break;
+        }
+        if (seen.size >= 3) break;
+      }
+    }
+  }
+  return out;
+}
+
+// ── Full-text query ────────────────────────────────────────────────────────────────────────────────────────────────
+
+function buildQuery(question: string, previous: string | null): { query: Map<string, number>; phrases: string[] } {
+  const query = new Map<string, number>();
+  const addText = (text: string, scale: number) => {
+    const raw = normalizeText(text).split(" ").filter((w) => w.length >= 2 && !STOP_WORDS.has(w) && !/^\d+$/.test(w));
+    for (const w of raw) {
+      const s = stem(w);
+      for (const [t, wt] of expandStem(s, w)) {
+        // Very common words carry little; a word that never occurs in the BSB carries nothing.
+        if (!documentFrequency(t)) continue;
+        query.set(t, Math.max(query.get(t) ?? 0, wt * scale));
+      }
+    }
+  };
+  addText(question, 1);
+  if (previous) addText(previous, 0.45);
+  // Two-word phrases from the question ("burning bush", "golden calf") count when a verse has them verbatim.
+  const words = normalizeText(question).split(" ").filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  const phrases: string[] = [];
+  for (let i = 0; i + 1 < words.length; i++) phrases.push(`${words[i]} ${words[i + 1]}`);
+  return { query, phrases };
+}
+
+// ── Original-language words named in the question ──────────────────────────────────────────────────────────────────
+
+function namedLexicalEntries(question: string, languages: boolean): string[] {
+  const cue = languages || LANGUAGE_CUE.test(question);
+  if (!cue) return [];
+  const found: string[] = [];
+  const raw = question.replace(/[“”"‘’']/g, " ").split(/[^A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿.-]+/).filter(Boolean);
+  for (const w of raw) {
+    const lower = w.toLowerCase().replace(/[.-]/g, "");
+    if (lower.length < 3 || STOP_WORDS.has(lower)) continue;
+    // An English word that is common in the BSB is English, not a transliteration ("love", "word"); a rare one
+    // ("logos", "shalom", "abba") may be either and is looked up.
+    const df = documentFrequency(stem(lower));
+    if (df > 25 && !/[Ͱ-Ͽἀ-῿֐-׿]/.test(w)) continue;
+    for (const e of entriesForWord(w).slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
+  }
+  // "the Greek word for repentance", "repentance in Greek", "what Hebrew word is translated 'helper'".
+  const gloss = question.match(/\b(?:greek|hebrew|aramaic)\s+(?:word|term|verb|noun)?\s*(?:for|behind|translated(?: as)?)\s+["“']?([a-z]+)/i) ?? question.match(/\b([a-z]{4,})["”']?\s+(?:in|from the)\s+(?:greek|hebrew|aramaic)\b/i);
+  if (gloss) {
+    const w = gloss[1]!.toLowerCase();
+    for (const e of [...entriesForGloss(w), ...entriesForGloss(stem(w))].slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
+  }
+  return found.slice(0, 4);
+}
+
+const sameStrong = (a: string, b: string) => strongsIn(a).some((x) => strongsIn(b).includes(x));
+
+function verseHasEntry(bookId: string, chapter: number, verse: number, strong: string): boolean {
+  return Boolean(originalVerse(bookId, chapter, verse)?.words.some((w) => sameStrong(w.strongs, strong) || sameStrong(w.strong, strong)));
+}
+
+// ── Retrieval ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Retrieval without knowledge documents (those need the database; see biblical-ai.ts). Pure over the app's data. */
+export function retrieveScripture(question: string, opts: RetrieveOptions): Omit<Retrieved, "documents"> {
+  const lim = RETRIEVAL_LIMITS[opts.depth];
+  const languages = opts.areas.includes("languages") || LANGUAGE_CUE.test(question);
+  const previous = (opts.previous ?? []).filter(Boolean);
+  const lastPrevious = previous.at(-1) ?? null;
+  const candidates: Candidate[] = [];
+  const push = (ref: ScriptureRef | null, priority: number, source: Source) => {
+    if (ref && getPassage(ref).length) candidates.push({ ref, priority, source });
+  };
+
+  // 1. Named references (the passage being studied first).
+  const named = [...(opts.passage ? [parseReference(opts.passage)] : []), ...findScriptureReferences(question)].filter((r): r is ScriptureRef => Boolean(r));
+  named.forEach((r, i) => push(r, 1000 - i, "named"));
+
+  // 2. Follow-ups: what the earlier question was about, and what this one points to in it.
+  const isShortFollowUp = Boolean(lastPrevious) && (contentStems(question).length <= 6 || /\b(?:it|that|this|he|she|him|her|they|them|his|verse|chapter|there)\b/i.test(question));
+  if (lastPrevious && !named.length) {
+    const earlier = retrieveScripture(lastPrevious, { depth: "quick", areas: opts.areas, previous: previous.slice(0, -1), useTopics: opts.useTopics });
+    const focus = earlier.references.map((r) => parseReference(r)).filter((r): r is ScriptureRef => Boolean(r));
+    followUpRefs(question, focus).forEach((r, i) => push(r, 900 - i, "follow-up"));
+  }
+
+  // 3. Curated topics (pending theological review). In a short follow-up, the earlier question's topics come after
+  // this question's own.
+  if (opts.useTopics !== false) {
+    const own = matchTopics(question, opts.depth === "deep" ? 3 : 2, distinctiveness);
+    const carried = own.length || !isShortFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, distinctiveness);
+    const per = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 4 : 6;
+    const lists = [...own, ...carried].map((m) => m.topic.passages.slice(0, per));
+    // Interleave: each topic's first passage, then each one's second, and so on.
+    for (let k = 0; k < per; k++) lists.forEach((l, ti) => push(l[k] ? parseReference(l[k]!) : null, 800 - k * 10 - ti, "topic"));
+  }
+
+  // 5. Full-text search (computed before 4: the language verses prefer passages it finds relevant).
+  const { query, phrases } = buildQuery(question, isShortFollowUp ? lastPrevious : null);
+  const sv = query.size ? scoreVerses(query, phrases) : null;
+  const searched = sv ? bestPassages(sv, { chapters: lim.searchChapters, width: lim.window, context: lim.context }) : [];
+
+  // 4. Original-language words named in the question: verses where they occur (in a named or found passage first).
+  const entries = namedLexicalEntries(question, languages);
+  const entryVerses: { bookId: string; chapter: number; verse: number }[] = [];
+  for (const strong of entries) {
+    const pool = [...named, ...candidates.filter((c) => c.source !== "named").map((c) => c.ref), ...searched.map((s) => s.ref)];
+    let hit: { bookId: string; chapter: number; verse: number } | null = null;
+    for (const r of pool) {
+      hit = firstVerses(r, 40).find((v) => verseHasEntry(v.bookId, v.chapter, v.verse, strong)) ?? null;
+      if (hit) break;
+    }
+    if (!hit) {
+      // Otherwise the occurrence the full-text search ranks highest, or the first one.
+      const occ = occurrences(strong.replace(/^([GH])(\d+)$/, (_m, l: string, n: string) => `${l}${n.padStart(4, "0")}`));
+      const list = occ.verses.length ? occ.verses : occurrences(`${strong}G`).verses;
+      let bestScore = -1;
+      for (const o of list.slice(0, 200)) {
+        const r = parseCompactReference(o);
+        const id = r && r.verseStart !== undefined ? verseIndex().id.get(`${r.bookId} ${r.chapter}:${r.verseStart}`) : undefined;
+        if (!r || id === undefined) continue;
+        const sc = sv?.scores[id] ?? 0;
+        if (sc > bestScore) {
+          bestScore = sc;
+          hit = { bookId: r.bookId, chapter: r.chapter, verse: r.verseStart! };
+        }
+      }
+    }
+    if (hit) {
+      entryVerses.push(hit);
+      push({ bookId: hit.bookId, chapter: hit.chapter, verseStart: Math.max(1, hit.verse - 1), verseEnd: Math.min(chapterLength(hit.bookId, hit.chapter), hit.verse + 1) }, named.length ? 700 : 950, "language");
+    }
+  }
+
+  // Search results: the best passages (chapters with several matching verses), interleaved with the best single
+  // verses elsewhere (a doctrine's key verse often stands alone in its chapter), each with a verse of context.
+  const singles: ScriptureRef[] = [];
+  if (sv) {
+    const inPassages = new Set(searched.flatMap((s) => verseIds(s.ref)));
+    const top = sv.touched.filter((n) => !inPassages.has(n)).sort((a, b) => sv.scores[b]! - sv.scores[a]!);
+    const want = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 4 : 6;
+    const peak = searched.length ? Math.max(...searched.map((s) => sv.scores[s.peak]!)) : sv.scores[top[0] ?? 0]!;
+    for (const n of top) {
+      if (singles.length >= want || sv.scores[n]! < peak * 0.5) break;
+      const r = refOf(n);
+      const len = chapterLength(r.bookId, r.chapter);
+      singles.push({ bookId: r.bookId, chapter: r.chapter, verseStart: Math.max(1, r.verseStart! - 1), verseEnd: Math.min(len, r.verseStart! + 1) });
+    }
+  }
+  for (let i = 0; i < Math.max(searched.length, singles.length); i++) {
+    if (searched[i]) push(searched[i]!.ref, 600 - 2 * i, "search");
+    if (singles[i]) push(singles[i]!, 599 - 2 * i, "search");
+  }
+
+  // Assemble within the budget: most trusted first; a passage mostly covered by one already chosen is skipped.
+  candidates.sort((a, b) => b.priority - a.priority);
+  const passages: PromptPassage[] = [];
+  const chosen: { ref: ScriptureRef; source: Source }[] = [];
+  const covered = new Set<number>();
+  let verses = 0;
   const add = (ref: ScriptureRef, cap: number, list: PromptPassage[]): boolean => {
     const all = getPassage(ref);
     const vs = all.slice(0, cap);
-    if (!vs.length || verses + vs.length > lim.verses) return false;
+    if (!vs.length) return false;
+    const ids = verseIds({ bookId: ref.bookId, chapter: vs[0]!.chapter, verseStart: vs[0]!.verse, ...(vs.at(-1)!.chapter !== vs[0]!.chapter ? { chapterEnd: vs.at(-1)!.chapter } : {}), verseEnd: vs.at(-1)!.verse });
+    const fresh = ids.filter((n) => !covered.has(n)).length;
+    if (fresh === 0 || fresh < ids.length * 0.5) return false;
+    if (verses + vs.length > lim.verses) return false;
     // A passage cut to the cap is labelled with the verses actually sent, so the model never cites text it didn't see.
     const last = vs[vs.length - 1]!;
     const reference =
       vs.length < all.length
         ? formatReference({ bookId: ref.bookId, chapter: vs[0]!.chapter, verseStart: vs[0]!.verse, ...(last.chapter !== vs[0]!.chapter ? { chapterEnd: last.chapter } : {}), verseEnd: last.verse })
         : formatReference(ref);
-    if (seen.has(reference)) return false;
-    seen.add(reference);
+    for (const n of ids) covered.add(n);
     verses += vs.length;
     list.push({ reference, text: vs.map((v) => v.text).join(" ") });
     return true;
   };
-
-  const named = [
-    ...(opts.passage ? [parseReference(opts.passage)] : []),
-    ...findReferences(question).map((r) => r.ref),
-  ].filter((r): r is ScriptureRef => Boolean(r));
-  for (const ref of named) {
-    if (add(ref, lim.perPassage, passages)) focus.push(ref);
+  for (const c of candidates) {
+    if (passages.length >= lim.passages) break;
+    if (add(c.ref, lim.perPassage, passages)) chosen.push({ ref: c.ref, source: c.source });
   }
 
-  // Verses with the question's distinctive words (all of them first; if that's too narrow, the two most distinctive).
-  const terms = searchTerms(question);
-  if (terms.length && lim.searchHits && (opts.depth !== "quick" || !focus.length)) {
-    const all = searchBible(terms.join(" "), { limit: lim.searchHits });
-    const hits = all.total ? all.hits : searchBible(terms.slice(0, 2).join(" "), { limit: lim.searchHits }).hits;
-    for (const h of hits) {
-      const ref = parseReference(h.reference);
-      if (ref) add(ref, 1, passages);
-    }
-  }
-
-  // Cross references of the passages the question is about.
+  // 6. Cross references of the passages the question is about.
   const crossRefs: PromptPassage[] = [];
   if (lim.crossRefs) {
-    const targets = focus.length ? focus : passages.slice(0, 2).map((p) => parseReference(p.reference)).filter((r): r is ScriptureRef => Boolean(r));
-    outer: for (const ref of targets) {
+    const targets = chosen.filter((c) => c.source === "named" || c.source === "follow-up").map((c) => c.ref);
+    const from = targets.length ? targets : chosen.slice(0, 1).map((c) => c.ref);
+    outer: for (const ref of from) {
       for (const v of firstVerses(ref, 2)) {
         for (const x of crossReferences(v.bookId, v.chapter, v.verse)) {
           if (crossRefs.length >= lim.crossRefs) break outer;
@@ -100,20 +330,25 @@ export function retrieveScripture(question: string, opts: { depth: Depth; areas:
     }
   }
 
-  // Original-language words of the key verses (deep studies and language questions).
+  // Original-language words: the verses with the named words first, then the key verses of the passages the question
+  // is about (deep studies and language questions).
   const words: PromptWord[] = [];
   const wantWords = lim.wordVerses > 0 && (opts.depth === "deep" || languages);
   if (wantWords) {
-    const targets = focus.length ? focus : passages.slice(0, 1).map((p) => parseReference(p.reference)).filter((r): r is ScriptureRef => Boolean(r));
-    for (const ref of targets) {
-      for (const v of firstVerses(ref, languages ? lim.wordVerses + 2 : lim.wordVerses)) {
-        const ov = originalVerse(v.bookId, v.chapter, v.verse);
-        if (!ov) continue;
-        const reference = formatReference({ bookId: v.bookId, chapter: v.chapter, verseStart: v.verse });
-        for (const w of ov.words) {
-          if (words.length >= lim.words) break;
-          words.push({ reference, surface: w.surface, transliteration: w.transliteration, strong: w.strong, lemma: w.lemma, parsing: w.parsing, gloss: w.gloss, definition: w.lexicon?.definition ?? "", language: w.language });
-        }
+    const targets: { bookId: string; chapter: number; verse: number }[] = [...entryVerses];
+    const focusRefs = chosen.filter((c) => c.source === "named" || c.source === "follow-up").map((c) => c.ref);
+    for (const ref of focusRefs.length ? focusRefs : chosen.slice(0, 1).map((c) => c.ref)) targets.push(...firstVerses(ref, languages ? lim.wordVerses : Math.min(2, lim.wordVerses)));
+    const seenVerse = new Set<string>();
+    for (const v of targets) {
+      const key = `${v.bookId} ${v.chapter}:${v.verse}`;
+      if (seenVerse.has(key)) continue;
+      seenVerse.add(key);
+      const ov = originalVerse(v.bookId, v.chapter, v.verse);
+      if (!ov) continue;
+      const reference = formatReference({ bookId: v.bookId, chapter: v.chapter, verseStart: v.verse });
+      for (const w of ov.words) {
+        if (words.length >= lim.words) break;
+        words.push({ reference, surface: w.surface, transliteration: w.transliteration, strong: w.strong, lemma: w.lemma, parsing: w.parsing, gloss: w.gloss, definition: w.lexicon?.definition ?? "", language: w.language });
       }
     }
   }

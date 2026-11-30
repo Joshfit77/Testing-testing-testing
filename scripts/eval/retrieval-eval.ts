@@ -83,7 +83,7 @@ const misses: string[] = [];
 for (const c of cases) {
   const t0 = performance.now();
   const route = routeQuestion(c.question, { previous: c.previous ?? [] });
-  const r = retrieveScripture(c.question, { depth: c.depth, areas: route.areas, previous: c.previous ?? [] } as Parameters<typeof retrieveScripture>[1]);
+  const r = retrieveScripture(c.question, { depth: c.depth, areas: route.areas, previous: c.previous ?? [], useTopics: !arg("--no-topics") });
   times.push(performance.now() - t0);
   const given = r.references;
   verses += given.reduce((a, g) => a + versesOf(g).size, 0);

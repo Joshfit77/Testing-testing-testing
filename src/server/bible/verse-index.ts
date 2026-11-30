@@ -102,6 +102,17 @@ export function idf(s: string): number {
   return df ? Math.log(1 + (ix.size - df + 0.5) / (df + 0.5)) : 0;
 }
 
+/**
+ * How distinctive a word stem is in the BSB, 0–1: 1 for words in 30 verses or fewer ("melchizedek", "propitiation"),
+ * falling toward 0.15 for the commonest ("god", "people"). A word the BSB never uses (modern wording) counts 0.7.
+ */
+export function distinctiveness(s: string): number {
+  const ix = verseIndex();
+  const df = ix.postings.get(s)?.ids.length ?? 0;
+  if (!df) return 0.7;
+  return Math.max(0.15, Math.min(1, Math.log(ix.size / df) / Math.log(ix.size / 30)));
+}
+
 /** How many verses a stem occurs in. */
 export function documentFrequency(s: string): number {
   return verseIndex().postings.get(s)?.ids.length ?? 0;

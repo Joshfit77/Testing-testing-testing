@@ -328,7 +328,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
   input.onStatus?.("retrieving");
-  const scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus });
+  const scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous });
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
   const userMessage = buildUserMessage({
     question,

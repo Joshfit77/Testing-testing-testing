@@ -72,13 +72,13 @@ export const STOP_WORDS = new Set(
     "a about above according after again against all almost also although am among an and another any anyone anything are aren't as ask asked asking at " +
     "back be became because become been before being below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't done down during " +
     "each either else even ever every exactly explain explained few for from further get gets getting give go going got had hadn't has hasn't have haven't having he he's " +
-    "help her here hers herself him himself his how however i i'm i've if in into is isn't it it's its itself just know let like made make many may me mean meaning means meant " +
-    "might mine more most much must my myself need no nor not now of off often on once one only or other others our ours ourselves out over own please put quite rather " +
+    "her here hers herself him himself his how however i i'm i've if in into is isn't it it's its itself just know let like make many may me mean meaning means meant " +
+    "might mine more most much must my myself need no nor not now of off often on once only or other others our ours ourselves out over own please put quite rather " +
     "really said same say says see seem shall she should shouldn't show since so some someone something still such sure take tell than that that's the their theirs them " +
-    "themselves then there there's these they they're thing things think this those though through thus to told too under until up upon us use used very want was wasn't way " +
+    "themselves then there there's these they they're thing things think this those though through thus to told too under until up upon us use used very want was wasn't " +
     "we we're were weren't what what's whatever when where where's whether which while who who's whom whose why will with within without won't would wouldn't yes yet you " +
     "you're your yours yourself yourselves bible biblical scripture scriptures verse verses passage passages chapter chapters book books teach teaches taught " +
-    "talk talks talking read story stories walk walks happened happen happens actually simple simply words word plainly kind sort lot bit well also okay ok"
+    "talk talks talking story stories walk walks happened happen happens actually simple simply words word plainly kind sort lot bit well also okay ok"
   ).split(" "),
 );
 

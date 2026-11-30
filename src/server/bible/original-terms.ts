@@ -1,0 +1,86 @@
+import "server-only";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
+
+/**
+ * Original-language words named in a question, resolved to verified lexical entries (data/original-languages/
+ * terms.json.gz, built from STEPBible-Data by scripts/build-original-language-terms.mjs). "tetelestai" → G5055,
+ * "hesed"/"chesed" → H2617, "paraclete" → G3875 (a near spelling), "the Greek word for repentance" → G3341.
+ */
+
+interface Terms {
+  forms: Record<string, [string, number][]>;
+  gloss: Record<string, [string, number][]>;
+}
+let terms: Terms | null = null;
+let sortedForms: string[] | null = null;
+
+function load(): Terms {
+  terms ??= JSON.parse(gunzipSync(readFileSync(path.join(process.cwd(), "data", "original-languages", "terms.json.gz"))).toString("utf8")) as Terms;
+  return terms;
+}
+
+/** The same folding the build script uses (ch/kh → h, ph → f, k/q → c, doubled letters single). */
+export function foldTransliteration(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z]/g, "")
+    .replace(/ch|kh/g, "h")
+    .replace(/ph/g, "f")
+    .replace(/[kq]/g, "c")
+    .replace(/w/g, "v")
+    .replace(/(.)\1+/g, "$1");
+}
+
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]!);
+    }
+    if (rowMin > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+/**
+ * Lexical entries for a typed word: an exact (folded) form first; otherwise, for words of six letters or more, a form
+ * within two edits that shares the first four letters ("paraclete" ~ "paracletos").
+ */
+export function entriesForWord(word: string): { strong: string; count: number }[] {
+  const t = load();
+  const f = foldTransliteration(word);
+  if (f.length < 3) return [];
+  const exact = t.forms[f];
+  if (exact) return exact.map(([strong, count]) => ({ strong, count }));
+  if (f.length < 6) return [];
+  sortedForms ??= Object.keys(t.forms).sort();
+  const prefix = f.slice(0, 4);
+  let lo = 0;
+  let hi = sortedForms.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sortedForms[mid]! < prefix) lo = mid + 1;
+    else hi = mid;
+  }
+  let best: { key: string; d: number } | null = null;
+  for (let i = lo; i < sortedForms.length && sortedForms[i]!.startsWith(prefix); i++) {
+    const d = editDistance(f, sortedForms[i]!, 2);
+    if (d <= 2 && (!best || d < best.d)) best = { key: sortedForms[i]!, d };
+  }
+  return best ? t.forms[best.key]!.map(([strong, count]) => ({ strong, count })) : [];
+}
+
+/** Lexical entries whose short English gloss contains the word ("repentance" → G3341), most frequent first. */
+export function entriesForGloss(word: string): { strong: string; count: number }[] {
+  const g = load().gloss[word.toLowerCase()];
+  return g ? g.map(([strong, count]) => ({ strong, count })) : [];
+}

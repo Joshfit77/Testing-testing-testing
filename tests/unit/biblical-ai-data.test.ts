@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { describeMorphology, isRightToLeft, parseCompactReference, strongBase, strongsIn } from "@/lib/bible/original-languages";
+import { parseReference } from "@/lib/bible/reference";
 import { linkReferences, readerHref, safeBack, askHref } from "@/lib/biblical-ai/links";
 import { validatePlan, rawPlanSchema, MAX_DAY_VERSES } from "@/lib/biblical-ai/study-plan";
 import { bibleMeta, getChapter, getPassage, passageText } from "@/server/bible/text";
@@ -142,15 +143,20 @@ describe("retrieval", () => {
     expect(q.words).toEqual([]);
     expect(q.crossReferences).toEqual([]);
     expect(q.passages.length).toBeGreaterThan(0);
-    expect(q.passages.length).toBeLessThanOrEqual(RETRIEVAL_LIMITS.quick.searchHits);
-    expect(q.passages.every((p) => /forgiv/i.test(p.text))).toBe(true);
+    expect(q.passages.length).toBeLessThanOrEqual(RETRIEVAL_LIMITS.quick.passages);
+    // Passages come with their surrounding verses (context, not proof texts); the leading one is about forgiveness.
+    expect(q.passages[0]!.text).toMatch(/forgiv/i);
+    expect(q.passages.filter((p) => /forgiv/i.test(p.text)).length).toBeGreaterThanOrEqual(Math.ceil(q.passages.length / 2));
   });
 
   it("never exceeds the verse budget, and invented references retrieve nothing", () => {
     const big = retrieveScripture("Explain Psalm 119 and Genesis 1–3 and Isaiah 40–55", { depth: "deep", areas: ["scripture"] });
-    const verses = [...big.passages, ...big.crossReferences].reduce((n, p) => n + p.text.split(/(?<=[.!?”])\s+/).length, 0);
+    const verses = big.references.reduce((n, r) => n + getPassage(parseReference(r)!).length, 0);
     expect(verses).toBeGreaterThan(0);
-    expect(big.passages.length).toBeLessThan(40);
+    expect(verses).toBeLessThanOrEqual(RETRIEVAL_LIMITS.deep.verses);
+    expect(big.passages.length).toBeLessThanOrEqual(RETRIEVAL_LIMITS.deep.passages);
+    // The named passages come first, each cut to the per-passage cap and labelled with the verses actually sent.
+    expect(big.passages[0]!.reference).toBe(`Psalm 119:1–${RETRIEVAL_LIMITS.deep.perPassage}`);
     expect(retrieveScripture("What does Hezekiah 3:5 say?", { depth: "quick", areas: ["scripture"] }).passages.some((p) => /Hezekiah/.test(p.reference))).toBe(false);
   });
 });
