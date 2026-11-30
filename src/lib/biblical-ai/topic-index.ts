@@ -407,7 +407,7 @@ export const TOPICS: Topic[] = [
   { id: "np-everything-beautiful", title: "\"He has made everything beautiful in its time\"", group: "Named passage", aliases: ["everything beautiful in its time", "eternity in their hearts"], passages: ["Ecclesiastes 3:9-14"] },
   { id: "np-cast-cares", title: "\"Cast all your anxiety on Him\"", group: "Named passage", aliases: ["cast all your anxiety", "cast your cares", "cast all your care"], passages: ["1 Peter 5:6-11"] },
   { id: "np-new-creation", title: "\"If anyone is in Christ, he is a new creation\"", group: "Named passage", aliases: ["new creation", "old has gone", "new has come"], passages: ["2 Corinthians 5:16-21"] },
-  { id: "np-mustard-seed", title: "Faith like a mustard seed", group: "Named passage", aliases: ["mustard seed", "move mountains"], passages: ["Matthew 17:14-21", "Matthew 13:31-32", "Luke 17:5-6"] },
+  { id: "np-mustard-seed", title: "Faith like a mustard seed", group: "Named passage", aliases: ["mustard seed", "move mountains"], passages: ["Matthew 17:14-20", "Matthew 13:31-32", "Luke 17:5-6"] },
   { id: "np-narrow-gate", title: "The narrow gate", group: "Named passage", aliases: ["narrow gate", "narrow way", "wide gate", "broad road"], passages: ["Matthew 7:13-14", "Luke 13:22-30"] },
   { id: "np-wise-foolish-builders", title: "The wise and foolish builders", group: "Named passage", aliases: ["house on the rock", "wise and foolish builders", "built on sand"], passages: ["Matthew 7:24-27", "Luke 6:46-49"] },
   { id: "np-lost-sheep-coin", title: "The lost sheep and lost coin", group: "Named passage", aliases: ["lost sheep", "lost coin", "ninety nine"], passages: ["Luke 15:1-10", "Matthew 18:10-14"] },

@@ -84,6 +84,16 @@ describe("curated topic index (pending theological review)", () => {
     expect(new Set(TOPICS.map((t) => t.id)).size).toBe(TOPICS.length);
     const bad = TOPICS.flatMap((t) => t.passages.filter((p) => !getPassage(parseReference(p) ?? { bookId: "", chapter: 0 }).length).map((p) => `${t.id}: ${p}`));
     expect(bad).toEqual([]);
+    // A passage never starts or ends on a verse number the BSB leaves without text (e.g. Matthew 17:21).
+    const edge = TOPICS.flatMap((t) =>
+      t.passages
+        .filter((p) => {
+          const r = parseReference(p)!;
+          return (r.verseStart !== undefined && versesWithoutText(r.bookId, r.chapter).includes(r.verseStart)) || (r.verseEnd !== undefined && versesWithoutText(r.bookId, r.chapterEnd ?? r.chapter).includes(r.verseEnd));
+        })
+        .map((p) => `${t.id}: ${p}`),
+    );
+    expect(edge).toEqual([]);
     expect(TOPICS.filter((t) => t.group === "Book overview")).toHaveLength(66);
   });
   it("matches named doctrines and passages; common words alone match nothing", () => {

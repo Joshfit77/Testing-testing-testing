@@ -339,7 +339,7 @@ date, and record the decision in READINESS.md (G-13).
 | "He has made everything beautiful in its time" | Ecclesiastes 3:9-14 | everything beautiful in its time; eternity in their hearts | `np-everything-beautiful` |
 | "Cast all your anxiety on Him" | 1 Peter 5:6-11 | cast all your anxiety; cast your cares; cast all your care | `np-cast-cares` |
 | "If anyone is in Christ, he is a new creation" | 2 Corinthians 5:16-21 | new creation; old has gone; new has come | `np-new-creation` |
-| Faith like a mustard seed | Matthew 17:14-21; Matthew 13:31-32; Luke 17:5-6 | mustard seed; move mountains | `np-mustard-seed` |
+| Faith like a mustard seed | Matthew 17:14-20; Matthew 13:31-32; Luke 17:5-6 | mustard seed; move mountains | `np-mustard-seed` |
 | The narrow gate | Matthew 7:13-14; Luke 13:22-30 | narrow gate; narrow way; wide gate; broad road | `np-narrow-gate` |
 | The wise and foolish builders | Matthew 7:24-27; Luke 6:46-49 | house on the rock; wise and foolish builders; built on sand | `np-wise-foolish-builders` |
 | The lost sheep and lost coin | Luke 15:1-10; Matthew 18:10-14 | lost sheep; lost coin; ninety nine | `np-lost-sheep-coin` |

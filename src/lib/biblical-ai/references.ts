@@ -36,11 +36,15 @@ export function normalizeReferenceText(text: string): string {
 export function findScriptureReferences(text: string): ScriptureRef[] {
   return findReferences(normalizeReferenceText(text))
     .map((r) => r.ref)
-    .filter((r): r is ScriptureRef => Boolean(r));
+    .filter((r): r is ScriptureRef => Boolean(r))
+    .slice(0, MAX_REFERENCES);
 }
 
+/** More than any real question names; bounds the work a question stuffed with references can cause. */
+export const MAX_REFERENCES = 10;
+
 /**
- * References in the text that name a chapter or verse the Bible doesn't have ("Psalm 151", "John 22:1"), so the
+ * References in the text that name a chapter or verse the Bible doesn't have ("Psalm 151", "Hezekiah 3:5"), so the
  * answer can say so instead of guessing.
  */
 export function invalidReferences(text: string): string[] {
