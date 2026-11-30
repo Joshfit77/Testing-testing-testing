@@ -32,6 +32,7 @@ import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params"
 import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
+import { planPassages, plannerEnabled } from "@/server/services/biblical-ai-passage-planner";
 
 /*
  * Narrow Gate Biblical AI (behind the strict flag `biblical_ai`). One question:
@@ -59,6 +60,8 @@ const HISTORY_TURNS = 4;
  * timer (170 s, it shows Try again). A question that runs out of time is given back and can be retried.
  */
 export const PROVIDER_ATTEMPT_TIMEOUT_MS = 90_000;
+/** The passage planner is a short request (about 300 output tokens); if it is slow, the answer goes ahead without it. */
+export const PLANNER_TIMEOUT_MS = 15_000;
 export const BIBLICAL_AI_TIMEOUT_MS = 140_000;
 
 export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
@@ -328,19 +331,21 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
   input.onStatus?.("retrieving");
-  const scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous });
+  let scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous });
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
-  const userMessage = buildUserMessage({
-    question,
-    depth: input.depth,
-    areas: route.areas,
-    passages: scripture.passages,
-    crossReferences: scripture.crossReferences,
-    words: scripture.words,
-    documents: toPromptDocuments(documents),
-    memberShared: input.memberShared?.slice(0, 2000) ?? null,
-    passageFocus,
-  });
+  const messageFor = (s: typeof scripture) =>
+    buildUserMessage({
+      question,
+      depth: input.depth,
+      areas: route.areas,
+      passages: s.passages,
+      crossReferences: s.crossReferences,
+      words: s.words,
+      documents: toPromptDocuments(documents),
+      memberShared: input.memberShared?.slice(0, 2000) ?? null,
+      passageFocus,
+    });
+  let userMessage = messageFor(scripture);
 
   const started = Date.now();
   // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
@@ -355,6 +360,22 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
       async ({ client, model }) => {
         modelUsed = model;
         usageId = await reserveQuestion(input.userId, limits);
+        // Passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): the everyday model suggests passages, checked
+        // against the BSB, and retrieval runs again with them. Its cost counts in this request's budget.
+        let planned = { costMicros: 0, inputTokens: 0, outputTokens: 0 };
+        if (plannerEnabled()) {
+          try {
+            const p = await planPassages({ client, model: coachModelIds(process.env).fast, question, previous, signal: input.signal, timeoutMs: PLANNER_TIMEOUT_MS });
+            planned = p;
+            if (p.references.length) {
+              scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, suggested: p.references });
+              userMessage = messageFor(scripture);
+            }
+          } catch (err) {
+            // Planning is an aid: if it fails, the answer goes ahead with retrieval alone (never on a cancel).
+            if (input.signal?.aborted) throw err;
+          }
+        }
         input.onStatus?.("answering");
         const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content: userMessage }];
         const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references, originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]) };
@@ -385,7 +406,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         // Cancelled (or out of time) while the answer was being checked: nothing is saved or counted for the member;
         // what the provider billed still goes into the app's spend figures.
         if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, loop.costMicros);
-        return { value: loop.validated?.answer ?? null, inputTokens: loop.inputTokens, outputTokens: loop.outputTokens, costMicros: loop.costMicros };
+        return { value: loop.validated?.answer ?? null, inputTokens: loop.inputTokens + planned.inputTokens, outputTokens: loop.outputTokens + planned.outputTokens, costMicros: loop.costMicros + planned.costMicros };
       },
     );
 

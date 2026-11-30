@@ -147,6 +147,32 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(convo!.category).toBe("languages");
   });
 
+  it("passage planner (off by default; on here): suggestions are checked against the BSB, reach the answer, and the planner's cost is counted", async () => {
+    await setFlag(true);
+    process.env.BIBLICAL_AI_PASSAGE_PLANNER = "on";
+    try {
+      queue = [{ passages: ["Romans 5:8", "Hezekiah 3:5"] }, GOOD];
+      const before = requests.length;
+      const r = await ask(pro, "pro", { question: "How do I know God loves me?" });
+      expect(r).toMatchObject({ ok: true });
+      const sent = requests.slice(before);
+      expect(sent[0]).toMatchObject({ model: expect.stringMatching(/haiku/), tool_choice: { type: "tool", name: "suggest_passages" } });
+      const answerRequest = JSON.stringify(sent[1]!.messages);
+      expect(answerRequest).toMatch(/Romans 5:8/);
+      expect(answerRequest).not.toMatch(/Hezekiah 3:5/);
+    } finally {
+      delete process.env.BIBLICAL_AI_PASSAGE_PLANNER;
+    }
+    const lastCost = async () => Number((await svc.from("ai_usage_events").select("cost_micros").eq("user_id", pro.id).order("created_at", { ascending: false }).limit(1).single()).data!.cost_micros);
+    const withPlanner = await lastCost();
+    // Off again: no planner request, and the recorded cost is the answer's alone (the planner's cost was counted).
+    queue = [GOOD];
+    const before = requests.length;
+    expect(await ask(pro, "pro")).toMatchObject({ ok: true });
+    expect(requests.slice(before).every((q) => q.tool_choice?.name !== "suggest_passages")).toBe(true);
+    expect(withPlanner).toBeGreaterThan(await lastCost());
+  });
+
   it("each model gets settings it accepts: Haiku is forced to the tool with thinking off; Sonnet (deep) gets structured output; nothing usable from Sonnet falls back to Haiku", async () => {
     await setFlag(true);
     queue = [GOOD];

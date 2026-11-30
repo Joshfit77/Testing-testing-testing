@@ -4,14 +4,17 @@ import { parseCompactReference, strongsIn } from "@/lib/bible/original-languages
 import type { CategoryId, Depth } from "@/lib/biblical-ai/config";
 import type { PromptDocument, PromptPassage, PromptWord } from "@/lib/biblical-ai/prompt";
 import type { SourceDocument } from "@/lib/biblical-ai/answer";
-import { findScriptureReferences } from "@/lib/biblical-ai/references";
+import { findScriptureReferences, normalizeReferenceText } from "@/lib/biblical-ai/references";
+import { findReferences } from "@/lib/bible/ai";
 import { contentStems, expandStem, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
-import { matchTopics } from "@/lib/biblical-ai/topic-match";
+import { matchTopics, rankTopics } from "@/lib/biblical-ai/topic-match";
+import { centrality, spread } from "@/server/bible/cross-reference-graph";
+import { annotatedPassages } from "@/server/bible/annotated-passages";
 import { getPassage, passageText } from "@/server/bible/text";
 import { crossReferences, lexiconEntry, occurrences, originalVerse } from "@/server/bible/original-languages";
 import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
-import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
+import { bestPassages, chapterLength, documentFrequency, feedbackTerms, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
 /*
  * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
@@ -52,9 +55,27 @@ export interface RetrieveOptions {
   previous?: string[];
   /** Off only for measurement (how much comes from the curated index). */
   useTopics?: boolean;
+  /** Off only for measurement: cross-reference graph ranking, and topic ranking by similarity. */
+  useGraph?: boolean;
+  useTopicRanking?: boolean;
+  useAnnotated?: boolean;
+  useFeedback?: boolean;
+  /** Passages suggested by the passage planner (biblical-ai-passage-planner.ts), already checked against the BSB. */
+  suggested?: string[];
 }
 
-type Source = "named" | "follow-up" | "topic" | "language" | "search" | "cross-reference";
+/** The words of a topic's first key passages, so topic ranking can match a question's wording to their content. */
+function topicPassageWords(t: { passages: string[] }): string {
+  return t.passages
+    .slice(0, 2)
+    .map((p) => {
+      const r = parseReference(p);
+      return r ? getPassage(r).slice(0, 8).map((v) => v.text).join(" ") : "";
+    })
+    .join(" ");
+}
+
+type Source = "named" | "follow-up" | "suggested" | "topic" | "language" | "search" | "cross-reference";
 interface Candidate {
   ref: ScriptureRef;
   priority: number;
@@ -135,6 +156,13 @@ function followUpRefs(question: string, focus: ScriptureRef[]): ScriptureRef[] {
     }
   }
   return out;
+}
+
+/** The question with the Scripture references it names taken out (for the search words). */
+function withoutReferences(text: string): string {
+  let t = normalizeReferenceText(text);
+  for (const r of findReferences(t)) t = t.split(r.raw).join(" ");
+  return t;
 }
 
 // ── Full-text query ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -230,53 +258,88 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
     followUpRefs(question, focus).forEach((r, i) => push(r, 900 - i, "follow-up"));
   }
 
+  // 2b. Passages the planner suggested (checked against the BSB; text always from the BSB).
+  (opts.suggested ?? []).forEach((r, i) => push(parseReference(r), 850 - i, "suggested"));
+
   // 3. Curated topics (pending theological review). In a short follow-up, the earlier question's topics come after
   // this question's own.
   if (opts.useTopics !== false) {
-    const own = matchTopics(question, opts.depth === "deep" ? 3 : 2, termWeight);
+    const maxTopics = opts.depth === "deep" ? 3 : 2;
+    // Topics the question names (an alias whole), then topics whose name and passages cover most of its wording.
+    const named = matchTopics(question, maxTopics, termWeight);
+    const ranked = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, maxTopics);
+    const own = [...named, ...ranked.filter((r) => !named.some((n) => n.topic.id === r.topic.id))].slice(0, maxTopics);
     const carried = own.length || !isShortFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, termWeight);
     const per = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 5 : 7;
     const lists = [...own, ...carried].map((m) => m.topic.passages.slice(0, per));
     // Interleave: each topic's first passage, then each one's second, and so on.
     for (let k = 0; k < per; k++) lists.forEach((l, ti) => push(l[k] ? parseReference(l[k]!) : null, 800 - k * 10 - ti, "topic"));
+    // Curated passages matched one by one through their descriptions (document expansion).
+    if (opts.useAnnotated !== false) {
+      const ann = annotatedPassages(question, termWeight, per);
+      ann.forEach((a, i) => push(a.ref, Number(process.env.T_ANN0 ?? 795) - Number(process.env.T_ANNSTEP ?? 10) * i, "topic"));
+    }
   }
 
   // 5. Full-text search (computed before 4: the language verses prefer passages it finds relevant).
-  const { query, phrases } = buildQuery(question, isShortFollowUp ? lastPrevious : null);
-  const sv = query.size ? scoreVerses(query, phrases) : null;
+  // The search words leave out the references themselves ("Psalm 119", "Isaiah 40–55"): a book's name isn't its subject.
+  const { query, phrases } = buildQuery(withoutReferences(question), isShortFollowUp && lastPrevious ? withoutReferences(lastPrevious) : null);
+  let sv = query.size ? scoreVerses(query, phrases) : null;
+  // Direct word matches only (before the graph adds its spread), for choosing the window within a long passage.
+  let direct: Float32Array | null = null;
+  // Second pass with the best verses' distinctive words (pseudo-relevance feedback).
+  if (sv && opts.useFeedback !== false && Number(process.env.T_FB_TERMS ?? 0) > 0) {
+    const extra = feedbackTerms(sv, query, { docs: Number(process.env.T_FB_DOCS ?? 8), terms: Number(process.env.T_FB_TERMS ?? 8), weight: Number(process.env.T_FB_W ?? 0.3) });
+    if (extra.size) sv = scoreVerses(new Map([...query, ...extra]), phrases);
+  }
+  // Cross-reference graph: scores flow from the verses that match the question to the verses they point to, and the
+  // verses readers point to most rank a little higher among those that match (general-purpose, no curation).
+  if (sv) direct = Float32Array.from(sv.scores);
+  if (sv && opts.useGraph !== false) {
+    const sp = spread(sv.scores, sv.touched);
+    for (const n of sp.reached) {
+      if (sv.scores[n] === 0) sv.touched.push(n);
+      sv.scores[n] = sv.scores[n]! + 0.4 * sp.spread[n]!;
+    }
+    for (const n of sv.touched) sv.scores[n] = sv.scores[n]! * (1 + 0.15 * Math.log1p(centrality(n)));
+  }
   const searched = sv ? bestPassages(sv, { chapters: lim.searchChapters, width: lim.window, context: lim.context }) : [];
 
   // 4. Original-language words named in the question: verses where they occur (in a named or found passage first).
   const entries = namedLexicalEntries(question, languages);
   const entryVerses: { bookId: string; chapter: number; verse: number }[] = [];
+  // Deep studies get two occurrences of a named word (a word study needs more than one use), others one.
+  const perEntry = opts.depth === "deep" ? 2 : 1;
   for (const strong of entries) {
     const pool = [...named, ...candidates.filter((c) => c.source !== "named").map((c) => c.ref), ...searched.map((s) => s.ref)];
-    let hit: { bookId: string; chapter: number; verse: number } | null = null;
+    const hits: { bookId: string; chapter: number; verse: number }[] = [];
+    const has = (v: { bookId: string; chapter: number; verse: number }) => hits.some((h) => h.bookId === v.bookId && h.chapter === v.chapter && Math.abs(h.verse - v.verse) <= 2);
     for (const r of pool) {
-      hit = firstVerses(r, 40).find((v) => verseHasEntry(v.bookId, v.chapter, v.verse, strong)) ?? null;
-      if (hit) break;
+      const v = firstVerses(r, 40).find((x) => verseHasEntry(x.bookId, x.chapter, x.verse, strong) && !has(x));
+      if (v) hits.push(v);
+      if (hits.length >= perEntry) break;
     }
-    if (!hit) {
-      // Otherwise the occurrence the full-text search ranks highest, or the first one.
+    if (hits.length < perEntry) {
+      // Then the occurrences the full-text search ranks highest; with nothing to go on, the most cross-referenced.
       const occ = occurrences(strong.replace(/^([GH])(\d+)$/, (_m, l: string, n: string) => `${l}${n.padStart(4, "0")}`));
       const list = occ.verses.length ? occ.verses : occurrences(`${strong}G`).verses;
-      let bestScore = -1;
-      for (const o of list.slice(0, 200)) {
+      const scored: { v: { bookId: string; chapter: number; verse: number }; sc: number }[] = [];
+      for (const o of list.slice(0, 300)) {
         const r = parseCompactReference(o);
         const id = r && r.verseStart !== undefined ? verseIndex().id.get(`${r.bookId} ${r.chapter}:${r.verseStart}`) : undefined;
         if (!r || id === undefined) continue;
-        // Relevance to the question first; otherwise how often other passages point to the verse.
-        const sc = (sv?.scores[id] ?? 0) * 100 + crossReferences(r.bookId, r.chapter, r.verseStart!).length;
-        if (sc > bestScore) {
-          bestScore = sc;
-          hit = { bookId: r.bookId, chapter: r.chapter, verse: r.verseStart! };
-        }
+        scored.push({ v: { bookId: r.bookId, chapter: r.chapter, verse: r.verseStart! }, sc: (sv?.scores[id] ?? 0) * 100 + crossReferences(r.bookId, r.chapter, r.verseStart!).length });
+      }
+      scored.sort((a, b) => b.sc - a.sc);
+      for (const { v } of scored) {
+        if (hits.length >= perEntry) break;
+        if (!has(v)) hits.push(v);
       }
     }
-    if (hit) {
+    hits.forEach((hit, i) => {
       entryVerses.push(hit);
-      push({ bookId: hit.bookId, chapter: hit.chapter, verseStart: Math.max(1, hit.verse - 1), verseEnd: Math.min(chapterLength(hit.bookId, hit.chapter), hit.verse + 1) }, named.length ? 700 : 950, "language");
-    }
+      push({ bookId: hit.bookId, chapter: hit.chapter, verseStart: Math.max(1, hit.verse - 1), verseEnd: Math.min(chapterLength(hit.bookId, hit.chapter), hit.verse + 1) }, (named.length ? 700 : 950) - i * 5, "language");
+    });
   }
 
   // Search results: the best passages (chapters with several matching verses), interleaved with the best single
@@ -311,13 +374,13 @@ export function retrieveScripture(question: string, opts: RetrieveOptions): Omit
     // A passage longer than the cap: the window of `cap` verses that best matches the question ("How did David beat
     // Goliath?" gets the fight in 1 Samuel 17, not its first verses); with nothing to go on, its opening.
     let ids = allIds.slice(0, cap);
-    if (allIds.length > cap && sv) {
+    if (allIds.length > cap && direct) {
       let best = 0;
       let bestSum = 0;
       let sum = 0;
       for (let i = 0; i < allIds.length; i++) {
-        sum += sv.scores[allIds[i]!]!;
-        if (i >= cap) sum -= sv.scores[allIds[i - cap]!]!;
+        sum += direct[allIds[i]!]!;
+        if (i >= cap) sum -= direct[allIds[i - cap]!]!;
         if (i >= cap - 1 && sum > bestSum) {
           bestSum = sum;
           best = i - cap + 1;

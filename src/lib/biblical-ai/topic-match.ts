@@ -81,3 +81,47 @@ export function matchTopics(question: string, max = 3, weight: (s: string) => nu
   const top = out[0]?.score ?? 0;
   return out.filter((m) => m.score >= top * 0.6).slice(0, max);
 }
+
+interface TopicDoc {
+  topic: Topic;
+  /** Stems of the topic's title and aliases. */
+  named: Set<string>;
+  /** Stems of the words of its key passages (supplied by the server; empty without it). */
+  text: Set<string>;
+}
+let docs: TopicDoc[] | null = null;
+
+/**
+ * Topics ranked by how much of the question's meaningful wording they cover: a word in a topic's title or aliases counts
+ * fully, a word in its key passages' text partly, each by how distinctive it is (`weight`). Unlike `matchTopics`, no
+ * alias has to appear whole, so "Can I be saved by being a good person?" reaches faith and works through "saved",
+ * "good" and "works" in its aliases and passages. Returns topics covering at least `minCoverage` of the question.
+ */
+export function rankTopics(question: string, weight: (s: string) => number, passageWords: (t: Topic) => string = () => "", max = 3, minCoverage = 0.5): TopicMatch[] {
+  docs ??= TOPICS.map((topic) => ({
+    topic,
+    named: new Set([topic.title, ...topic.aliases].flatMap((a) => tokens(a).filter((w) => !STOP_WORDS.has(w)).map(stem))),
+    text: new Set(tokens(passageWords(topic)).filter((w) => !STOP_WORDS.has(w)).map(stem)),
+  }));
+  const qStems = [...new Set(tokens(question).filter((w) => !STOP_WORDS.has(w)).map(stem))];
+  const total = qStems.reduce((s, q) => s + weight(q), 0);
+  if (total <= 0) return [];
+  const out: TopicMatch[] = [];
+  for (const d of docs) {
+    let named = 0;
+    let all = 0;
+    for (const q of qStems) {
+      const w = weight(q);
+      if (d.named.has(q)) {
+        named += w;
+        all += w;
+      } else if (d.text.has(q)) all += 0.4 * w;
+    }
+    // At least one distinctive word must be in the topic's own name or aliases, not just its passages.
+    if (named < 0.4) continue;
+    const coverage = all / total;
+    if (coverage >= minCoverage) out.push({ topic: d.topic, score: coverage });
+  }
+  out.sort((a, b) => b.score - a.score);
+  return out.slice(0, max);
+}

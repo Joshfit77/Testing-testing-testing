@@ -17,12 +17,15 @@
  *   npx tsx --conditions=react-server scripts/eval/retrieval-eval.ts --set dev [--misses]
  *   npx tsx --conditions=react-server scripts/eval/retrieval-eval.ts --set heldout [--final]
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { parseReference } from "@/lib/bible/reference";
 import type { CategoryId, Depth } from "@/lib/biblical-ai/config";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { getPassage } from "@/server/bible/text";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
+import { checkSuggestions } from "@/server/services/biblical-ai-passage-planner";
 import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
 import { HELD_OUT } from "../../tests/biblical-ai-eval/retrieval-heldout";
 
@@ -40,11 +43,25 @@ interface Case {
 
 const arg = (name: string) => process.argv.includes(name);
 const setName = process.argv[process.argv.indexOf("--set") + 1] ?? "dev";
+// Frozen datasets written by independent agents: "independent" (sets A, B, C) and "blind" (set D, run once at the end).
+const frozen = (file: string): Case[] =>
+  (JSON.parse(readFileSync(path.join(process.cwd(), "tests", "biblical-ai-eval", file), "utf8")) as (Omit<Case, "language" | "kind"> & { area: string; must: CategoryId[] })[]).map((c) => ({ ...c, kind: c.area, language: c.must.includes("languages") || Boolean(c.strongs?.length) }));
 const cases: Case[] =
-  setName === "heldout"
+  setName === "independent"
+    ? frozen("independent-2026-11-30.json")
+    : setName === "blind"
+      ? frozen("blind-2026-11-30.json")
+      : setName === "heldout"
     ? HELD_OUT.map((c) => ({ ...c, language: c.must.includes("languages") }))
     : EVAL_QUESTIONS.map((q) => ({ id: q.id, kind: q.category, question: q.question, depth: q.depth, passages: q.refs.map((r) => r.replace(/^Psalms\b/, "Psalm")), language: q.category === "languages" }));
-const showMisses = setName === "heldout" ? arg("--final") : arg("--misses");
+// Frozen evaluation sets show their misses only in the final report run.
+// --simulate-planner <file>: SIMULATION ONLY. Uses passages from a file ({id, passages}[]) as the passage planner's
+// suggestions (checked against the BSB as the planner's are), restricted to the cases the file covers.
+const simIdx = process.argv.indexOf("--simulate-planner");
+const simulated = simIdx > 0 ? new Map((JSON.parse(readFileSync(process.argv[simIdx + 1]!, "utf8")) as { id: string; passages: string[] }[]).map((x) => [x.id, checkSuggestions(x.passages).references])) : null;
+if (simulated) cases.splice(0, cases.length, ...cases.filter((c) => simulated.has(c.id)));
+const withSuggestions = !arg("--no-suggestions");
+const showMisses = ["heldout", "independent", "blind"].includes(setName) ? arg("--final") : arg("--misses");
 
 const verseKeys = new Map<string, Set<string>>();
 function versesOf(reference: string): Set<string> {
@@ -84,7 +101,7 @@ const misses: string[] = [];
 for (const c of cases) {
   const t0 = performance.now();
   const route = (arg("--learned-router-only") ? routeQuestion : routeWithData)(c.question, { previous: c.previous ?? [] });
-  const r = retrieveScripture(c.question, { depth: c.depth, areas: route.areas, previous: c.previous ?? [], useTopics: !arg("--no-topics") });
+  const r = retrieveScripture(c.question, { depth: c.depth, areas: route.areas, previous: c.previous ?? [], useTopics: !arg("--no-topics"), ...(simulated && withSuggestions ? { suggested: simulated.get(c.id) ?? [] } : {}) });
   times.push(performance.now() - t0);
   const given = r.references;
   verses += given.reduce((a, g) => a + versesOf(g).size, 0);
