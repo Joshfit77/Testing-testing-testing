@@ -6,6 +6,7 @@
 #   bash scripts/eval/run-eval-steps.sh full     # Haiku and Sonnet on every question, then automated screening
 #   bash scripts/eval/run-eval-steps.sh retest   # after fixes: 120 questions on each model, then screening
 #   bash scripts/eval/run-eval-steps.sh check    # free: the key works and both models are available (no tokens)
+#   bash scripts/eval/run-eval-steps.sh planner  # Haiku's passage suggestions only (no answers), capped at $0.25
 #
 # Every call is also refused if its worst case would take the total recorded in
 # docs/biblical-ai/eval-results/spend.json over $10, whatever the step's cap.
@@ -62,8 +63,17 @@ case "$mode" in
     # The full run's reviews that were cut off before their verdict, screened again.
     for f in "$dir"/*-full-judged.json; do [ -e "$f" ] && judge --file "$f" --rejudge-missing --max-usd 0.125 || true; done
     ;;
+  planner)
+    node scripts/eval/check-key.mjs
+    # Owner approval of 2026-11-30: live test of the passage planner, at most $0.25 more. Haiku suggests passages for
+    # the new blind set (first, so it is always complete), the independent set and the development set; no answers
+    # are generated. Estimated about $0.0001 a question (about 900 questions, about $0.10); every call reserves its
+    # worst case first, so the run stops before $0.25.
+    npx tsx --conditions=react-server scripts/eval/planner-eval.ts --sets blind2,independent,dev --max-usd 0.25 --concurrency 4
+    exit 0
+    ;;
   *)
-    echo "Usage: run-eval-steps.sh check|full|retest"
+    echo "Usage: run-eval-steps.sh check|full|retest|planner"
     exit 1
     ;;
 esac

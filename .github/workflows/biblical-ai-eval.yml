@@ -4,7 +4,8 @@ name: Biblical AI live evaluation
 # docs/biblical-ai/eval-results/spend.json), run on GitHub's servers with the owner's Anthropic key kept as an
 # encrypted secret of the "biblical-ai-eval" environment (docs/biblical-ai/RUN_LIVE_EVAL.md).
 #
-# - Starts only when a run request (docs/biblical-ai/eval-requests/check-*.json, full-*.json or retest-*.json) is pushed to the
+# - Starts only when a run request (docs/biblical-ai/eval-requests/check-*.json, full-*.json, retest-*.json or
+#   planner-*.json) is pushed to the
 #   Biblical AI branch (check: free key and model check; full: the evaluation; retest: after fixes). Nothing else
 #   starts it; a push of anything else to any branch does not.
 # - Publishes nothing: no release, no deployment, no artifact. It commits the result files back to the same branch.
@@ -54,6 +55,7 @@ jobs:
             check-*.json) mode=check ;;
             full-*.json) mode=full ;;
             retest-*.json) mode=retest ;;
+            planner-*.json) mode=planner ;;
             *) mode=none ;;
           esac
           echo "Request: ${file:-none} -> $mode"
@@ -72,7 +74,7 @@ jobs:
         run: node scripts/eval/budget-status.mjs
       - name: Commit the results to the Biblical AI branch
         # Also after a failure or a time-out, so whatever was spent stays recorded in the ledger.
-        if: always() && (steps.request.outputs.mode == 'full' || steps.request.outputs.mode == 'retest')
+        if: always() && (steps.request.outputs.mode == 'full' || steps.request.outputs.mode == 'retest' || steps.request.outputs.mode == 'planner')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

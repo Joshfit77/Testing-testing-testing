@@ -43,7 +43,8 @@ interface Case {
 
 const arg = (name: string) => process.argv.includes(name);
 const setName = process.argv[process.argv.indexOf("--set") + 1] ?? "dev";
-// Frozen datasets written by independent agents: "independent" (sets A, B, C) and "blind" (set D, run once at the end).
+// Frozen datasets written by independent agents: "independent" (sets A, B, C), "blind" (set D, run once at the end of
+// the second round) and "blind2" (set E, written for the planner test and frozen before it).
 const frozen = (file: string): Case[] =>
   (JSON.parse(readFileSync(path.join(process.cwd(), "tests", "biblical-ai-eval", file), "utf8")) as (Omit<Case, "language" | "kind"> & { area: string; must: CategoryId[] })[]).map((c) => ({ ...c, kind: c.area, language: c.must.includes("languages") || Boolean(c.strongs?.length) }));
 const cases: Case[] =
@@ -51,6 +52,8 @@ const cases: Case[] =
     ? frozen("independent-2026-11-30.json")
     : setName === "blind"
       ? frozen("blind-2026-11-30.json")
+      : setName === "blind2"
+      ? frozen("blind2-2026-11-30.json")
       : setName === "heldout"
     ? HELD_OUT.map((c) => ({ ...c, language: c.must.includes("languages") }))
     : EVAL_QUESTIONS.map((q) => ({ id: q.id, kind: q.category, question: q.question, depth: q.depth, passages: q.refs.map((r) => r.replace(/^Psalms\b/, "Psalm")), language: q.category === "languages" }));
@@ -61,7 +64,7 @@ const simIdx = process.argv.indexOf("--simulate-planner");
 const simulated = simIdx > 0 ? new Map((JSON.parse(readFileSync(process.argv[simIdx + 1]!, "utf8")) as { id: string; passages: string[] }[]).map((x) => [x.id, checkSuggestions(x.passages).references])) : null;
 if (simulated) cases.splice(0, cases.length, ...cases.filter((c) => simulated.has(c.id)));
 const withSuggestions = !arg("--no-suggestions");
-const showMisses = ["heldout", "independent", "blind"].includes(setName) ? arg("--final") : arg("--misses");
+const showMisses = ["heldout", "independent", "blind", "blind2"].includes(setName) ? arg("--final") : arg("--misses");
 
 const verseKeys = new Map<string, Set<string>>();
 function versesOf(reference: string): Set<string> {

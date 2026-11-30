@@ -24,7 +24,7 @@ type DCase = { id: string; category: string; question: string; depth: "quick" | 
 const SET: DCase[] =
   setName === "dev"
     ? EVAL_QUESTIONS.map((q) => ({ id: q.id, category: q.category, question: q.question, depth: q.depth, refs: q.refs }))
-    : (JSON.parse(readFileSync(path.join(process.cwd(), "tests", "biblical-ai-eval", `${setName === "blind" ? "blind" : "independent"}-2026-11-30.json`), "utf8")) as { id: string; area: string; question: string; depth: "quick" | "standard" | "deep"; passages: string[]; previous?: string[]; must: string[] }[]).map((c) => ({ id: c.id, category: c.area, question: c.question, depth: c.depth, refs: c.passages, previous: c.previous, must: c.must }));
+    : (JSON.parse(readFileSync(path.join(process.cwd(), "tests", "biblical-ai-eval", `${setName === "blind" || setName === "blind2" ? setName : "independent"}-2026-11-30.json`), "utf8")) as { id: string; area: string; question: string; depth: "quick" | "standard" | "deep"; passages: string[]; previous?: string[]; must: string[] }[]).map((c) => ({ id: c.id, category: c.area, question: c.question, depth: c.depth, refs: c.passages, previous: c.previous, must: c.must }));
 const routingMisses: string[] = [];
 
 const showCases = process.argv.includes("--cases");

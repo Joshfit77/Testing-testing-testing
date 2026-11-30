@@ -8,7 +8,10 @@
  * take this run past --max-usd or the total past BIBLICAL_AI_EVAL_BUDGET_USD (default $10); the ledger
  * (eval-results/spend.json) is written after every call.
  *
- *   npx tsx --conditions=react-server scripts/eval/planner-eval.ts --sets dev,heldout,independent[,blind] --max-usd 0.3 [--model claude-haiku-5-5] [--concurrency 4]
+ *   npx tsx --conditions=react-server scripts/eval/planner-eval.ts --sets blind2,independent,dev --max-usd 0.25 [--model claude-haiku-5-5] [--concurrency 4]
+ *
+ * Sets are run in the order given, so a run stopped by its cap has covered the first ones completely. Each result
+ * records its tokens and time, for the cost and latency report.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -44,6 +47,7 @@ function cases(): { id: string; question: string; previous?: string[] }[] {
     else if (s === "heldout") out.push(...HELD_OUT.map((c) => ({ id: c.id, question: c.question, previous: c.previous })));
     else if (s === "independent") out.push(...frozen("independent-2026-11-30.json"));
     else if (s === "blind") out.push(...frozen("blind-2026-11-30.json"));
+    else if (s === "blind2") out.push(...frozen("blind2-2026-11-30.json"));
     else throw new Error(`unknown set ${s}`);
   }
   return out;
@@ -63,7 +67,7 @@ async function main() {
   let spent = 0;
   let reserved = 0;
   let stoppedBy: string | null = null;
-  const results: { id: string; passages: string[]; rejected: number; usd: number; error?: string }[] = [];
+  const results: { id: string; passages: string[]; rejected: number; usd: number; inputTokens?: number; outputTokens?: number; ms?: number; error?: string }[] = [];
   const save = () => {
     entry.usd = Number(spent.toFixed(4));
     entry.questions = results.length;
@@ -87,12 +91,15 @@ async function main() {
         break;
       }
       reserved += worst;
+      const t0 = Date.now();
       try {
         const p = await planPassages({ client, model: MODEL, question: c.question, previous: c.previous, timeoutMs: 30_000 });
         spent += p.costMicros / 1e6;
-        results.push({ id: c.id, passages: p.references, rejected: p.rejected, usd: p.costMicros / 1e6 });
+        results.push({ id: c.id, passages: p.references, rejected: p.rejected, usd: p.costMicros / 1e6, inputTokens: p.inputTokens, outputTokens: p.outputTokens, ms: Date.now() - t0 });
       } catch (err) {
-        results.push({ id: c.id, passages: [], rejected: 0, usd: 0, error: (err as Error).constructor.name });
+        // A failed call may still have been billed: count its worst case, so the ledger never understates spending.
+        spent += worst;
+        results.push({ id: c.id, passages: [], rejected: 0, usd: worst, ms: Date.now() - t0, error: (err as Error).constructor.name });
       } finally {
         reserved -= worst;
         save();

@@ -1,0 +1,6 @@
+{
+  "mode": "planner",
+  "requested": "2026-11-30",
+  "approvedBy": "owner (chat approval of live planner testing with a strict maximum of $0.25 more, 2026-11-30); the run itself waits for the owner's approval on GitHub",
+  "note": "Passage planner only: Haiku suggests passages (references only, checked against the BSB) for the new blind set E (160, frozen unread), the independent set (390) and the development set (352). No answers are generated. Estimated about $0.10; cap $0.25; every call refused if it could take this run past $0.25 or the total past $10 (spent before: $9.1789)."
+}
