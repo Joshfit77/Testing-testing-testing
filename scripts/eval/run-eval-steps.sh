@@ -113,6 +113,17 @@ case "$mode" in
     node scripts/eval/budget-status.mjs
     exit 0
     ;;
+  confirm6)
+    # Owner approval of 2026-11-30: one live confirmation, at most $0.08 (inside the earlier $2.00 phase limit; the
+    # total stays fixed at $11.2907). Haiku answers a fresh blind set of 18 questions (written by a separate agent,
+    # frozen unread) with the planner on, after the checker, wording, title and answering-instruction changes. No paid
+    # screening: independent reviewing agents read the answers afterwards.
+    export BIBLICAL_AI_EVAL_BUDGET_USD=11.2907
+    node scripts/eval/check-key.mjs
+    run --model claude-haiku-5-5 --questions tests/biblical-ai-eval/answers-blind2-2026-11-30.json --planner --max-usd 0.08 --label confirm6 --concurrency 3
+    node scripts/eval/budget-status.mjs
+    exit 0
+    ;;
   planner)
     node scripts/eval/check-key.mjs
     # Owner approval of 2026-11-30: live test of the passage planner, at most $0.25 more. Haiku suggests passages for
@@ -123,7 +134,7 @@ case "$mode" in
     exit 0
     ;;
   *)
-    echo "Usage: run-eval-steps.sh check|full|retest|planner|phase5|retest5|blind5|final5"
+    echo "Usage: run-eval-steps.sh check|full|retest|planner|phase5|retest5|blind5|final5|confirm6"
     exit 1
     ;;
 esac

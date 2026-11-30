@@ -5,7 +5,7 @@ name: Biblical AI live evaluation
 # encrypted secret of the "biblical-ai-eval" environment (docs/biblical-ai/RUN_LIVE_EVAL.md).
 #
 # - Starts only when a run request (docs/biblical-ai/eval-requests/check-*.json, full-*.json, retest-*.json or
-#   planner-*.json, phase5-*.json, retest5-*.json, blind5-*.json, final5-*.json) is pushed to the
+#   planner-*.json, phase5-*.json, retest5-*.json, blind5-*.json, final5-*.json, confirm6-*.json) is pushed to the
 #   Biblical AI branch (check: free key and model check; full: the evaluation; retest: after fixes). Nothing else
 #   starts it; a push of anything else to any branch does not.
 # - Publishes nothing: no release, no deployment, no artifact. It commits the result files back to the same branch.
@@ -60,6 +60,7 @@ jobs:
             retest5-*.json) mode=retest5 ;;
             blind5-*.json) mode=blind5 ;;
             final5-*.json) mode=final5 ;;
+            confirm6-*.json) mode=confirm6 ;;
             *) mode=none ;;
           esac
           echo "Request: ${file:-none} -> $mode"
@@ -78,7 +79,7 @@ jobs:
         run: node scripts/eval/budget-status.mjs
       - name: Commit the results to the Biblical AI branch
         # Also after a failure or a time-out, so whatever was spent stays recorded in the ledger.
-        if: always() && (steps.request.outputs.mode == 'full' || steps.request.outputs.mode == 'retest' || steps.request.outputs.mode == 'planner' || steps.request.outputs.mode == 'phase5' || steps.request.outputs.mode == 'retest5' || steps.request.outputs.mode == 'blind5' || steps.request.outputs.mode == 'final5')
+        if: always() && (steps.request.outputs.mode == 'full' || steps.request.outputs.mode == 'retest' || steps.request.outputs.mode == 'planner' || steps.request.outputs.mode == 'phase5' || steps.request.outputs.mode == 'retest5' || steps.request.outputs.mode == 'blind5' || steps.request.outputs.mode == 'final5' || steps.request.outputs.mode == 'confirm6')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
