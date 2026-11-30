@@ -58,6 +58,10 @@ const ABOUT_A_WORD = /\b(?:mean|means|meaning|meant|word|words|translat\w*|prono
 function namesOriginalWord(question: string): boolean {
   // The divine name ("Why is LORD in capitals?", "Yahweh", "the tetragrammaton") is a Hebrew question.
   if (/\bLORD\b/.test(question) || /\b(?:divine name|tetragrammaton|yhwh|yahweh|jehovah)\b/i.test(question)) return true;
+  // "in the original", the Septuagint, or a choice between two renderings of a named passage ("is it 'born again' or
+  // 'born from above' in John 3:3?").
+  if (/\b(?:in the original|original (?:text|language|wording)|septuagint|lxx)\b/i.test(question)) return true;
+  if (/["“'‘][^"”'’]{2,40}["”'’]\s*,?\s*or\s+["“'‘][^"”'’]{2,40}["”'’]/.test(question) && /\d+:\d+/.test(question)) return true;
   const aboutAWord = ABOUT_A_WORD.test(question) || question.trim().split(/\s+/).length <= 4;
   for (const w of question.replace(/[“”"‘’']/g, " ").split(/[^A-Za-z\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF-]+/)) {
     const lower = w.toLowerCase();

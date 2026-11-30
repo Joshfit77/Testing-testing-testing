@@ -271,3 +271,27 @@ describe("original-language retrieval, fourth round: English words, word familie
     expect(t.words[0]?.parsing).toMatch(/imperfect/i);
   });
 });
+
+describe("original-language retrieval, fifth round: equivalents, filtering, cues", () => {
+  it("links Hebrew and Greek words the BSB renders with the same English, both ways", async () => {
+    const { equivalentsAcrossLanguages } = await import("@/server/bible/original-terms");
+    expect(equivalentsAcrossLanguages("H5315")).toContain("G5590"); // nephesh ↔ psychē ("soul")
+    expect(equivalentsAcrossLanguages("H7307")).toContain("G4151"); // ruach ↔ pneuma ("spirit")
+    const r = retrieveScripture("Is the Hebrew nephesh the same as the Greek word for soul?", { depth: "standard", areas: ["languages"] });
+    expect(r.words.some((w) => w.strong.startsWith("G5590"))).toBe(true);
+  });
+  it("leaves out same-consonant Hebrew words whose meaning is unrelated", async () => {
+    const { shareMeaning } = await import("@/server/bible/original-terms");
+    expect(shareMeaning("H7356", "H7355")).toBe(true); // womb, to have compassion
+    expect(shareMeaning("H7356", "H7360")).toBe(false); // womb, carrion
+  });
+  it("'in the original' and a choice between two renderings of a named verse are language questions", async () => {
+    const { routeWithData } = await import("@/server/services/biblical-ai-routing");
+    expect(routeWithData("Does 'be strong' in Joshua 1:9 mean something stronger in the original?").areas).toContain("languages");
+    expect(routeWithData("Should Psalm 23:6 say 'follow me' or 'pursue me'?").areas).toContain("languages");
+  });
+  it("a quoted word is found in the passages retrieved when the question names none", () => {
+    const r = retrieveScripture("In the Shepherd Psalm, what is the Hebrew behind 'restores'?", { depth: "standard", areas: ["languages"], suggested: ["Psalm 23:1-6"] });
+    expect(r.words.some((w) => w.reference.startsWith("Psalm 23:3") && /restore/i.test(w.gloss))).toBe(true);
+  });
+});

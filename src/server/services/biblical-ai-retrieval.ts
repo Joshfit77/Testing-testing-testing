@@ -14,7 +14,7 @@ import { annotatedPassages } from "@/server/bible/annotated-passages";
 import { correctSpelling } from "@/server/bible/spelling";
 import { getPassage, passageText } from "@/server/bible/text";
 import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse, wordFamily } from "@/server/bible/original-languages";
-import { entriesForEnglish, entriesForGloss, entriesForWord, foldTransliteration, isLoanword, keptInEnglish } from "@/server/bible/original-terms";
+import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, isLoanword, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
@@ -89,7 +89,7 @@ function firstVerses(ref: ScriptureRef, n: number): { bookId: string; chapter: n
     .map((v) => ({ bookId: ref.bookId, chapter: v.chapter, verse: v.verse }));
 }
 
-const LANGUAGE_CUE = /\b(?:greek|hebrew|aramaic|original language|original word|word for|lexicon|strong'?s|transliterat\w*|literally means?|root word)\b/i;
+const LANGUAGE_CUE = /\b(?:greek|hebrew|aramaic|septuagint|original language|original word|in the original|word for|lexicon|strong'?s|transliterat\w*|literally means?|root word)\b/i;
 
 // ── Follow-ups ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -197,7 +197,7 @@ function buildQuery(question: string, previous: string | null): { query: Map<str
 /** Words the question quotes ("what tense is 'was' (en)?"): quoted words and single words in brackets. */
 function quotedWords(question: string, maxWords = 3): string[] {
   const out: string[] = [];
-  for (const m of question.matchAll(/["“'‘]([^"”'’]{2,30})["”'’]|\(([A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿]{2,20})\)/g)) {
+  for (const m of question.matchAll(/["“'‘]([^"”'’]{2,60})["”'’]|\(([A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿]{2,20})\)/g)) {
     const t = (m[1] ?? m[2] ?? "").trim();
     if (t && t.split(/\s+/).length <= maxWords) out.push(t);
   }
@@ -265,10 +265,18 @@ function namedLexicalEntries(question: string, languages: boolean, depth: Depth 
   }
   // Related words (the same root or the same Hebrew consonants) when the question asks about roots or relationships,
   // or in a deep study of a word.
-  if (found.length && (depth === "deep" || /\b(?:root|roots|related|family|cognate|derived?|same word|connected|origin|comes? from|etymology)\b/i.test(question))) {
-    for (const s of found.slice(0, 2)) for (const f of wordFamily(s, 2)) if (!found.includes(f)) found.push(f);
+  // Family members must share meaning with the word (a gloss word or a BSB rendering), except the Greek root and the
+  // Hebrew origins the lexicon itself states: same-consonant Hebrew words with unrelated meanings are left out here
+  // rather than left for the answer to sort out.
+  const compares = /\b(?:root|roots|related|family|cognate|derived?|same (?:word|one|root)|connected|origin|comes? from|etymology|different|difference|vs\.?|versus|other (?:greek|hebrew) words?)\b/i.test(question);
+  if (found.length && (depth === "deep" || compares)) {
+    for (const s of found.slice(0, 2)) for (const f of wordFamily(s, 3).filter((f) => !f.startsWith("H") || !s.startsWith("H") || shareMeaning(s, f)).slice(0, 2)) if (!found.includes(f)) found.push(f);
   }
-  return found.slice(0, 5);
+  // The other Testament's word with the same English rendering, when the question links the languages ("the Hebrew
+  // behind Jesus' Greek", "what did the Septuagint use", "the same idea as the Hebrew in Psalm 37").
+  const linksLanguages = (/\bgreek\b/i.test(question) && /\bhebrew\b/i.test(question)) || /\b(?:septuagint|lxx|equivalent)\b/i.test(question);
+  if (found.length && linksLanguages) for (const s of found.slice(0, 2)) for (const e of equivalentsAcrossLanguages(s, 1)) if (!found.includes(e)) found.push(e);
+  return found.slice(0, 6);
 }
 
 const sameStrong = (a: string, b: string) => strongsIn(a).some((x) => strongsIn(b).includes(x));
@@ -507,8 +515,10 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     const asked = quotedWords(question, 6).map((t) => t.toLowerCase());
     const contentOf = (t: string) => t.split(/\s+/).filter((x) => x.length >= 2 && !STOP_WORDS.has(x));
     const glossHas = (gloss: string, word: string) => new RegExp(`(^|[^a-z])${word.replace(/[^a-z]/g, "")}([^a-z]|$)`, "i").test(gloss);
-    if (asked.length && focusRefs.length) {
-      for (const ref of focusRefs) {
+    // In the passages the question names, or else the first passages found ("'go' in the Great Commission").
+    const askedIn = focusRefs.length ? focusRefs : chosen.slice(0, 3).map((c) => c.ref);
+    if (asked.length && askedIn.length) {
+      for (const ref of askedIn) {
         for (const v of firstVerses(ref, 40)) {
           const ov = originalVerse(v.bookId, v.chapter, v.verse);
           if (!ov) continue;

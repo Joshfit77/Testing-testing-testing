@@ -47,7 +47,7 @@ function cases(): { id: string; question: string; previous?: string[] }[] {
     else if (s === "heldout") out.push(...HELD_OUT.map((c) => ({ id: c.id, question: c.question, previous: c.previous })));
     else if (s === "independent") out.push(...frozen("independent-2026-11-30.json"));
     else if (s === "blind") out.push(...frozen("blind-2026-11-30.json"));
-    else if (s === "blind2") out.push(...frozen("blind2-2026-11-30.json"));
+    else if (["blind2", "independent2", "blind3"].includes(s)) out.push(...frozen(`${s}-2026-11-30.json`));
     else throw new Error(`unknown set ${s}`);
   }
   return out;

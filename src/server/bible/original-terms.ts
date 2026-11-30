@@ -145,9 +145,60 @@ let englishMap: Record<string, [string, number][]> | null = null;
  * (data/original-languages/english-map.json.gz, built from the BSB and the tagged original text by
  * scripts/build-english-original-map.ts): "repent" → metanoeō, "atonement" → kaphar. Optionally one language ("H"/"G").
  */
-export function entriesForEnglish(word: string, lang: "" | "H" | "G" = ""): string[] {
+function loadEnglishMap(): Record<string, [string, number][]> {
   englishMap ??= JSON.parse(gunzipSync(readFileSync(path.join(process.cwd(), "data", "original-languages", "english-map.json.gz"))).toString("utf8")) as Record<string, [string, number][]>;
+  return englishMap;
+}
+
+export function entriesForEnglish(word: string, lang: "" | "H" | "G" = ""): string[] {
+  const map = loadEnglishMap();
   const w = word.toLowerCase();
-  const list = englishMap[stem(w)] ?? englishMap[w] ?? [];
+  const list = map[stem(w)] ?? map[w] ?? [];
   return list.filter(([s]) => !lang || s.startsWith(lang)).map(([s]) => s);
+}
+
+let byEntry: Map<string, [string, number][]> | null = null;
+/** The BSB English stems an entry is rendered by (from the same map), strongest first. */
+export function englishStemsFor(strong: string): [string, number][] {
+  if (!byEntry) {
+    byEntry = new Map();
+    for (const [st, list] of Object.entries(loadEnglishMap())) for (const [e, d] of list) byEntry.set(e, [...(byEntry.get(e) ?? []), [st, d]]);
+    for (const l of byEntry.values()) l.sort((a, b) => b[1] - a[1]);
+  }
+  return byEntry.get(strong.replace(/^([GH]\d{4})[A-Za-z]$/, "$1")) ?? [];
+}
+
+/**
+ * The word in the other Testament's language that the BSB renders with the same English ("meek": anav ↔ praus;
+ * "assembly": qahal ↔ ekklēsia; "virgin": bethulah ↔ parthenos). A shared English rendering, from the app's own data:
+ * not a Septuagint alignment, which the app doesn't have. Strongest shared renderings first.
+ */
+function candidates(strong: string): Map<string, number> {
+  const map = loadEnglishMap();
+  const other = strong.startsWith("H") ? "G" : "H";
+  const score = new Map<string, number>();
+  // The entry's two strongest English renderings, each linking to the other language's entry it is rendered by.
+  for (const [st, d] of englishStemsFor(strong).filter(([, d]) => d >= 0.15).slice(0, 2)) {
+    for (const [e, d2] of map[st] ?? []) if (e.startsWith(other) && d2 >= 0.15) score.set(e, Math.max(score.get(e) ?? 0, d * d2));
+  }
+  return score;
+}
+
+export function equivalentsAcrossLanguages(strong: string, max = 2): string[] {
+  const base = strong.replace(/^([GH]\d{4})[A-Za-z]$/, "$1");
+  // Both ways: each must be among the other's candidates, and the link strong enough.
+  return [...candidates(base).entries()]
+    .filter(([e, sc]) => sc >= 0.04 && candidates(e).has(base))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, max)
+    .map(([e]) => e);
+}
+
+/** Whether two entries share meaning: a gloss word, or an English word the BSB renders both with. */
+export function shareMeaning(a: string, b: string): boolean {
+  const words = (s: string) => new Set((lexiconEntry(s)?.gloss ?? "").toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !/^(?:the|and|for|with|one|who|that|this|from|into|have|make|cause)$/.test(w)).map((w) => stem(w)));
+  const wa = words(a);
+  if ([...words(b)].some((w) => wa.has(w))) return true;
+  const sa = new Set(englishStemsFor(a).filter(([, d]) => d >= 0.05).map(([st]) => st));
+  return englishStemsFor(b).some(([st, d]) => d >= 0.05 && sa.has(st));
 }
