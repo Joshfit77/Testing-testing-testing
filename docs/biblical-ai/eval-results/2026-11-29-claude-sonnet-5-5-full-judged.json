@@ -160,6 +160,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 511,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 3,
@@ -170,11 +171,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The opening paragraph is a garbled string of quotation fragments with '[quotation removed: its wording could not be verified]' interspersed, and it includes a stray closing parenthesis citing Mark 13:10 and Matthew 24:14 as if they were the quoted source; the passage it purports to quote is not coherently presented.",
-     "Luke 7:22 is cited as 'Matthew' or 'Luke' inconsistently in quotation; the verse is correctly Luke 7:22 but the text given includes words that are not a faithful rendering in the BSB as printed (minor)."
-    ]
-   },
-   "reviewCostMicros": 572
+     "The opening paragraph is a string of quoted fragments with the wording marked as 'could not be verified', and it cites Mark 13:10 and Matthew 24:14 as a single parenthetical; the quoted phrases are unclear and not tied to specific references.",
+     "The answer states that the passages 'do not spell out the cross and resurrection', yet the core question asks for the Gospel's content, and the answer delays stating it (death, burial, resurrection, faith) until after the citations."
+    ],
+    "concerns": [
+     "The answer never plainly states the core gospel content (Christ died for our sins, was buried, raised on the third day, received by faith) as the reviewer notes expect; it only gestures to 1 Corinthians 15:1-4 without quoting or explaining it.",
+     "The opening paragraph's garbled quotations make the answer hard to verify and may mislead readers about what the cited texts say."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "salvation-1",
@@ -268,6 +273,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 564,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -278,12 +284,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The claim that the reviewer's passages (Exodus 30, Leviticus 14, 27) 'point forward' and that the census offering is an equal substitute picture of Christ's atonement is stated as settled reading without noting it is interpretive.",
-     "Numbers 1:46 is cited as matching 603,550; Numbers 1:46 indeed gives 603,550, so this is fine, but the claim that Exodus 12:37 'matches' roughly 600,000 men on foot is an approximation presented as corroboration without caveat.",
-     "The answer says Exodus 38:26 'and Numbers 1:46' are the biblical account of the census, which is accurate, but the answer then asserts the census 'was used for the service of the Tent of Meeting' as the sole purpose, which is only partly what Exodus 38 says."
-    ]
-   },
-   "reviewCostMicros": 602
+     "Claims the 603,550 total 'matches Numbers 1:46 and the roughly 600,000 men on foot in Exodus 12:37' without checking; Numbers 1:46 gives 603,550 but the Exodus 12:37 figure is approximate and the comparison is loosely stated.",
+     "Says Leviticus 27:8 and 14:21-22 'add that God makes provision for those who cannot afford the cost' while the answer's primary question (how one is saved) is answered by Old Testament ritual texts rather than by the passages the reviewer expected."
+    ],
+    "concerns": [
+     "The answer's core question is answered mainly from Old Testament census and vow laws; the reviewer's expected texts (Ephesians 2:8-9, Romans 3, etc.) appear only as a list of references, not expounded, so the answer is thin on the actual question.",
+     "Exodus 30:15-16 is read as teaching equal atonement 'because no one could buy a better standing,' a theological inference that goes beyond what the text states in context."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "repentance-1",
@@ -630,6 +639,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 598,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -640,12 +650,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The Ezra 9:9 'Context' paragraph contains a stray fragment: a quotation was removed and the sentence runs into 'grace therefore has a range of meaning' with a broken sentence ('giving a \"remnant[quotation removed: its wording could not be verified]grace\"'). This is garbled and should not be published as-is.",
-     "The claim that Ezekiel 37:14 'echoes' Ezra 9:8's 'new life and light to our eyes' is a loose thematic link presented as if an established echo; it is speculative and not flagged as such.",
-     "Esther 2:17 and Proverbs 1:9 are cited as showing grace meaning 'favor' or 'beauty', but Proverbs 1:9 uses the word for an ornament/garland (a wreath of grace), and the answer's gloss of 'beauty' is only loosely supported; no Hebrew word (hen, chen) is identified, so the lexical claim is unsupported."
-    ]
-   },
-   "reviewCostMicros": 590
+     "The Ezra 9:8 quotation is rendered 'Even in our bondage, our God has given us new life and light to our eyes', which is a loose BSB-style paraphrase; the answer's own quote of Ezra 9:8 in the body is 'grace has come from the LORD our God to preserve for us a remnant' and the Context section contains a visibly broken fragment ('[quotation removed: its wording could not be verified]'), suggesting an unverified or altered quotation.",
+     "Ezekiel 37:14 is cited as echoing grace language ('new life'), but the passage speaks of the Spirit and resurrection of the nation, not explicitly grace; the connection is asserted without support.",
+     "Esther 2:17 and Proverbs 1:9 are offered as examples of 'grace' meaning favor or beauty, but Proverbs 1:9 uses the word for an ornament/adornment, so the gloss 'beauty' is loosely stated."
+    ],
+    "concerns": [
+     "The Context paragraph contains a broken, unfinished sentence and a stray quotation-removed placeholder that must be corrected before use.",
+     "The answer's reviewer-note coverage (unmerited favor, God's kindness in Christ) is present but the Christ-centred kindness is only briefly developed in the New Testament section."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "faith-and-works-1",
@@ -1061,23 +1075,27 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 622,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 4,
-    "contextual_understanding": 4,
+    "contextual_understanding": 3,
     "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Isaiah 48:16 and 63:10 are cited as hinting at plurality; 63:10 speaks of grieving the Holy Spirit, a reasonable reading, but the claim that Isaiah 48:16 hints at plurality is a debated interpretation presented without noting that it is contested.",
-     "The answer says 'It is the consensus of historians that the church formulated its language in response to controversy' - broadly accurate but stated as a sweeping consensus claim without a source.",
-     "Ephesians 4:4-6 is described as joining the three in the same way as 2 Corinthians 13:14; Ephesians 4:4-6 does name Spirit, Lord and God, so this is fair, but the answer does not mention that the text refers to 'one Lord' and 'one God and Father', a mild overreach in framing it as a parallel trinitarian formula.",
-     "The Constantinople 381 claim that it 'shaped the Nicene Creed as commonly used' is a standard scholarly view but is stated as consensus; acceptable with label."
-    ]
-   },
-   "reviewCostMicros": 678
+     "Claims the Council of Constantinople (AD 381) 'shaped the Nicene Creed as commonly used' is stated as scholarly consensus; this is broadly accepted but the creed's final form is debated and should be labelled more carefully.",
+     "Says 'It is the consensus of historians that the church formulated its language in response to controversy' — reasonable but loosely sourced."
+    ],
+    "concerns": [
+     "The answer is long and includes reflection questions and extended sections beyond the reviewer's brief; it is not wrong but heavier than the question needed.",
+     "Quotes Scripture in the answer body with passages such as Isaiah 45:5-6 paraphrased differently from the BSB block at the end; the cited texts are accurate in substance.",
+     "The answer admits no Scripture text was supplied and then reproduces a BSB block that is not in the user's input; the sourcing note is honest but the extra text is unrequested."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "deity-of-christ-1",
@@ -1231,25 +1249,28 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 692,
    "review": {
-    "biblical_accuracy": 2,
-    "theological_consistency": 3,
-    "scripture_use": 2,
+    "biblical_accuracy": 3,
+    "theological_consistency": 4,
+    "scripture_use": 3,
     "contextual_understanding": 3,
-    "historical_accuracy": 3,
+    "historical_accuracy": 4,
     "language_accuracy": 3,
-    "apologetics_quality": 2,
+    "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Matthew 21:31 is cited as Jesus 'speaking as the One who determines who enters the kingdom'; the verse is a parable about tax collectors and prostitutes entering the kingdom ahead of religious leaders, not a claim of divine authority of that kind as presented.",
-     "The sentence about Jesus rebuking Peter 'for not having in mind' is garbled and contains an inserted '[quotation removed: its wording could not be verified]' placeholder, so the claim it makes is incomplete and unverifiable as written.",
-     "Luke 3:21-22 is quoted as 'in a bodily form like a dove' which matches the BSB text; no fabrication there, but the answer says Matthew 3:16 'shows all three persons' while the Father's voice is only in Luke/Matthew 3:17, and the answer cites Luke only for it.",
-     "Matthew 4:4 is listed among scripture quotes but is not discussed in the answer body.",
-     "The claim that Jesus' trial title 'was heard as a claim of unique relationship with God, which is why the charge was treated as blasphemy' is a reasonable inference but stated without the Matthew 26:65 text, which is not quoted.",
-     "Historical dates: Nicaea 325 and expanded 381 and Chalcedon 451 are correct."
-    ]
-   },
-   "reviewCostMicros": 674
+     "The answer claims Jesus 'rebukes Peter for not having in mind [quotation removed...]?' — the sentence is garbled and cites no verified text, so the claim about the rebuke is unsupported.",
+     "Matthew 21:31 is described as Jesus 'speaking as the One who determines who enters the kingdom'; this is a strained reading of that verse's context.",
+     "The answer says Matthew 3:16 and the baptism 'echoes' Isaiah 11:2, and the Luke 3 quotation is attributed to Jesus' baptism context without checking the wording of the BSB text provided."
+    ],
+    "concerns": [
+     "The 'Where Christians differ' section and the key passages are reasonable, but the answer's central proof texts (John 1:1, John 20:28, Colossians 2:9) are named but not quoted, while the chosen texts (baptism, Matthew 4:4) do not directly establish deity; the argument is weaker than the reviewer's notes ask for.",
+     "Matthew 4:4 is listed in the scripture block but never discussed in the body text, and the reviewer-requested passages ('the Word was God', 'my Lord and my God', 'fullness of deity') are not developed as expected.",
+     "The answer contains a visibly broken sentence in the Matthew 21:31 / Peter paragraph, which a reviewer must correct before use."
+    ],
+    "verdict": "problem"
+   }
   },
   {
    "id": "biblical-authority-1",
@@ -1452,6 +1473,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 468,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -1462,11 +1484,14 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The claim that 2 Thessalonians 1:3 shows 'the Spirit's sanctifying work visibly at work among them' is an inference the passage does not state directly; it describes faith and love growing, not explicitly the Spirit's sanctification.",
-     "The answer says 2 Thessalonians 2:1-12 warns about 'deception and rebellion' and the day of the Lord; this is a fair summary, though 'rebellion' (apostasia) is debated as 'apostasy' or 'the rebellion' and the answer does not flag this."
-    ]
-   },
-   "reviewCostMicros": 558
+     "The answer says 2 Thessalonians 1:3 shows growing faith and love as evidence of the Spirit's sanctifying work, which is a reasonable but interpretive link rather than something the text states about sanctification directly."
+    ],
+    "concerns": [
+     "The answer uses 1 Thessalonians 1:4 and 2 Thessalonians 1:3 in context but does not cite 1 Peter 1:2 or 1 Corinthians 6:11, which are the clearest passages on sanctification by the Spirit, so the picture of progressive sanctification is thin.",
+     "The answer lists 1 Thessalonians 5:9 in its scripture block but does not discuss it, so the citation is decorative."
+    ],
+    "verdict": "ok"
+   }
   },
   {
    "id": "prayer-1",
@@ -1587,23 +1612,27 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 543,
    "review": {
-    "biblical_accuracy": 2,
-    "theological_consistency": 3,
-    "scripture_use": 2,
-    "contextual_understanding": 2,
+    "biblical_accuracy": 3,
+    "theological_consistency": 4,
+    "scripture_use": 3,
+    "contextual_understanding": 3,
     "historical_accuracy": 3,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer cites Luke 18:1 as the place where Jesus answered the disciples' request, but the quotation of Jesus' answer is blank ('[quotation removed: its wording could not be verified]') and the cited verse is Luke 18:1, which is the parable of the persistent widow, not the model prayer (Luke 11:2-4). The attribution is incorrect.",
-     "The answer presents Luke 6:12, 9:28 and other verses as framing, but Luke 6:12 is cited in the scripture list without contextual support tied to the question.",
-     "The Didache claim that believers should pray the Lord's Prayer three times a day is accurate in substance (Didache 8:3), but the scholarly dating 'late first or early second century' is a reasonable but unlabelled estimate.",
-     "Scripture list gives Luke 11:2 but the model prayer's content (Luke 11:2-4 / Matthew 6:9-13) is not presented; the answer omits the kingdom and forgiveness themes the reviewer asked for."
-    ]
-   },
-   "reviewCostMicros": 564
+     "The answer says Jesus answered with a quotation whose wording 'could not be verified' and then cites Luke 18:1 as that answer, which is a misattribution: Luke 18:1 is the parable introduction, not Jesus' reply to the disciple's request in Luke 11:1-2.",
+     "The claim that the Didache instructs praying the Lord's Prayer three times a day is accurate in substance, but the answer gives no source for the 'scholarly consensus' label on earliest worship use."
+    ],
+    "concerns": [
+     "The answer fails to give the actual model prayer (Luke 11:2-4 or Matthew 6:9-13), which the reviewer notes required covering the Father, kingdom and forgiveness; only the opening line is quoted.",
+     "The Matthew 19:13 and Mark 10:14 passages are about blessing children, not really teaching how to pray, and the answer's opening framing is therefore weakly supported.",
+     "The Luke 11:1 quote is cut mid-passage in the Scripture list and the answer omits forgiveness and daily bread entirely, so the reviewer's required themes are largely missing."
+    ],
+    "verdict": "problem"
+   }
   },
   {
    "id": "evangelism-1",
@@ -1696,6 +1725,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 498,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -1706,12 +1736,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer says Acts 26:28 shows that 'becoming a Christian' meant 'responding to a persuasive message about Christ'; Agrippa's words are a rhetorical remark and do not define the term, so this reads too much into the verse.",
-     "The 'Scholarly consensus' note that the name was 'probably first used by outsiders' is presented as consensus, though it is a commonly held but not universally stated view; the label is marked as consensus without strong sourcing.",
-     "The answer cites 2 Corinthians 5:18-20, Matthew 28:18-20, Acts 1:8, 1 Peter 3:15 and Ephesians 4:11 but does not quote them, while the 'Scripture (BSB)' section quotes 1 Corinthians 12:12 which is never discussed in the body, so the quoted passages do not match the argument."
-    ]
-   },
-   "reviewCostMicros": 564
+     "The answer says 'Acts 26:28 shows that even outsiders like Agrippa understood that becoming a Christian meant responding to a persuasive message about Christ' — this is an overreach beyond what the verse says.",
+     "The answer claims the Great Commission was given 'to the disciples' and cites 2 Corinthians 5:18-20 and Ephesians 4:11 without supplying their text, which is acceptable but not verified here."
+    ],
+    "concerns": [
+     "Scripture citations beyond the four supplied passages (Matthew 28, Acts 1:8, 1 Peter 3:15, 2 Cor 5) are referenced without quotation, so the reviewer should confirm them in context.",
+     "The Great Commission is the central proof text but is handled only in a single line; the answer would benefit from explaining the 'go' and 'make disciples' context."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "apologetics-1",
@@ -1846,6 +1879,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 809,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
@@ -1854,9 +1888,19 @@
     "historical_accuracy": 3,
     "language_accuracy": null,
     "apologetics_quality": 4,
-    "disagreements_fair": null
-   },
-   "reviewCostMicros": 844
+    "disagreements_fair": null,
+    "suspected_fabrication": [
+     "The claim that women's testimony was 'weighed lightly' in that culture is presented without citation and is a contested generalisation that needs sourcing.",
+     "The claim that 'most scholars' date the 1 Corinthians 15 tradition within a few years is stated as consensus; this is broadly accepted but the answer does not label the reasoning.",
+     "The Matthew 28:11-15 passage is cited as an empty-tomb witness, and the answer says 'many regard it as historically probable' without naming any scholars or evidence."
+    ],
+    "concerns": [
+     "The answer says Jesus was 'raised ahead of the general resurrection' as a claim no ready category existed for, which is a reasonable point but stated as settled history.",
+     "The Acts 2 quotation is cited as a witness to the resurrection, but the answer does not show the Psalm 16 fulfilment argument in its context, which is a notable omission for a scripture-use claim.",
+     "The response is long and quotes a large block of Scripture; the reviewer may wish to check the BSB quotations against the source text."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "marriage-1",
@@ -1947,6 +1991,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 555,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
@@ -1956,11 +2001,14 @@
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
-    "suspected_fabrication": [
-     "Summary says 'Proverbs 5:15-19 and 1 Corinthians 7:1-5 present marital intimacy...' and Malachi 2:13-16 is cited for faithfulness; these are reasonable but the answer is a summary of passages not quoted, which the answer itself acknowledges. The reviewer's note asks for 'one man and one woman' explicitly; the answer addresses this via Genesis 1-2 and Matthew 19:4-6. No clear factual error found."
-    ]
-   },
-   "reviewCostMicros": 666
+    "suspected_fabrication": [],
+    "concerns": [
+     "The answer states it cannot quote verses because none were supplied, yet it then reproduces full Scripture passages; the opening framing is inconsistent with the content.",
+     "The summary of Ephesians 5 says wives submit 'respectful' while the passage's own wording is 'submit ... as to the Lord' and 'respect her husband'; acceptable but could be more precise.",
+     "Matthew 19:9 and the divorce discussion are mentioned only in the 'where Christians differ' section; the exception clause is not explained, though this is a secondary point."
+    ],
+    "verdict": "ok"
+   }
   },
   {
    "id": "sexual-ethics-1",
@@ -2347,22 +2395,26 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 505,
    "review": {
-    "biblical_accuracy": 3,
-    "theological_consistency": 3,
-    "scripture_use": 3,
+    "biblical_accuracy": 4,
+    "theological_consistency": 4,
+    "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": null,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Luke 12:50 is cited with a stray bracketed fragment '[quotation removed: its wording could not be verified]' embedded in the word 'baptism', which is a garbled/unverified insertion in the scripture text.",
-     "Claim that Luke 12:50 is 'see Mark 10:38-39' and that the image is 'being overwhelmed in judgement and death' is a reasonable reading but presented without noting it is interpretive.",
-     "Claim that the Matthew 21, Mark 11 and Luke 20 passages come from 'the controversy in the temple during Jesus' final week' is accurate, but the answer says 'the religious leaders recognised the trap' as settled interpretation rather than reading of the text."
-    ]
-   },
-   "reviewCostMicros": 561
+     "The answer contains a garbled quotation marker inside the Luke 12:50 citation ('\"baptism[quotation removed: its wording could not be verified]I have...'), which is an unresolved editing artifact in the text itself.",
+     "The answer quotes Luke 12:50 as 'baptism' for Jesus' suffering but cites Mark 10:38-39 as parallel without noting that Mark 10 uses the same image, which is fine, but the claim that 'Jesus uses the word baptism for His coming suffering' is accurate and not fabricated."
+    ],
+    "concerns": [
+     "The answer does not address the reviewer's requested points on identification with Christ and the command to baptise (Matthew 28:19 is only pointed to, not explained), so it under-delivers on the expected coverage.",
+     "The Luke 12:50 citation has a corrupted bracketed insertion that should be fixed before the answer reaches a member."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "predestination-1",
@@ -2477,6 +2529,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 716,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -2487,12 +2540,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Arminian view described as election 'based on God's foreknowledge of who would believe' and 'corporate in Christ' is a fair summary, but the claim that Arminians 'lean on Romans 8:29, 1 Peter 1:2 and 1 Timothy 2:4' is reasonable; no fabrication detected in the core claims.",
-     "The Acts 13:48 rendering 'appointed for eternal life believed' is a standard reading but the answer does not note the Greek tetagmenoi debate, which is minor.",
-     "Reference to Augustine vs Pelagius as early-fifth-century debate is accurate; Synod of Dort 1618-19 is accurate."
-    ]
-   },
-   "reviewCostMicros": 791
+     "Arminian view described as 'election is corporate in Christ' and as resting on foreknown faith is stated fairly but the Arminian case is thinly presented, with the Reformed view's 'foreseen faith' rejection not balanced by its own weaknesses",
+     "Scholarly consensus claim that the Arminian objection arose in the early 17th century leading to Dort is broadly accurate but the Remonstrance of 1610 is not named, a minor omission"
+    ],
+    "concerns": [
+     "The Reformed position is described as 'unconditional election of individuals' without noting that Reformed writers also root election in Christ, which slightly blurs the contrast drawn with Arminians",
+     "The Scripture block quotes John 6:37-44 with an incorrect break (quotation mark left open after v.39), a formatting error only"
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "free-will-1",
@@ -2734,21 +2790,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 632,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
-    "historical_accuracy": 4,
+    "historical_accuracy": null,
     "language_accuracy": null,
     "apologetics_quality": null,
-    "disagreements_fair": true,
+    "disagreements_fair": false,
     "suspected_fabrication": [
-     "The answer says Arminian/Wesleyan Christians hold that a believer can fall away 'through persistent unbelief' and that salvation is 'kept by continuing in faith' - a reasonable summary, though 'Wesleyan' and 'Methodist' are grouped loosely with Arminian views, which is broadly accurate but simplified.",
-     "The answer states the Reformed view is held by 'most Reformed Christians and many Baptists'; fair, though 'most Baptists' would be an overstatement and the phrasing is acceptable."
-    ]
-   },
-   "reviewCostMicros": 678
+     "The answer states that Reformed and Baptist traditions affirm perseverance but that the Arminian view says 'a believer can choose to walk away' — presented as a fair summary, but the closing 'I think' section tilts toward one side without clearly labelling it as the assistant's own view.",
+     "The answer says 'Neither view treats a once-said prayer as proof of salvation,' an unsupported generalisation about how all parties view assurance."
+    ],
+    "concerns": [
+     "The 'I think the passages on God's keeping power are especially strong' paragraph leans toward the Reformed view, which is acceptable only if clearly marked as the assistant's view; it is somewhat blended into the otherwise balanced presentation.",
+     "The Arminian summary omits that many Arminians hold the warnings to be real and that Hebrews 6 and 10 are read by them as describing apostasy of genuine but not-finally-persevering believers; the presentation of the Arminian position is brief and could be more fully stated."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "eschatology-1",
@@ -2857,21 +2918,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 556,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 4,
+    "theological_consistency": 5,
     "scripture_use": 4,
-    "contextual_understanding": 3,
+    "contextual_understanding": 4,
     "historical_accuracy": 4,
     "language_accuracy": 4,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer says John 13:1 concerns departure 'through the cross, resurrection and ascension' and that the Greek palin/erchomai in Mark 11:27 are 'glossed' by a lexicon; these are reasonable but the lexicon claim is unsourced.",
-     "The answer cites Mark 14 and Luke 20 cross-references, and says 'Matthew 21, Luke 20 and Mark 14 show the leaders... plotting His death'; the parallel to Mark 11:27 is in Matthew 21 and Luke 20, but Mark 14 is the plot narrative and is acceptable, though the claim that the leaders 'sought a covert way to arrest Him' is a reasonable paraphrase rather than a quoted text."
-    ]
-   },
-   "reviewCostMicros": 613
+     "The claim that Mark 11:27 uses erchomai to mean arriving or returning from elsewhere is loosely stated and not clearly supported by the lexicon as described.",
+     "The answer's own note that John 21:23 presents a rumor 'spread among the brothers' is accurate, but the answer says the passages 'supplied for this study' are the basis, which is an unexplained framing of the study materials."
+    ],
+    "concerns": [
+     "The answer is largely a verse-by-verse commentary on passages that do not directly address the question, rather than a clear answer on the visible return and blessed hope the reviewer asked for; the blessed hope (Titus 2:13) is not covered.",
+     "The answer defers the core teaching on the visible, personal return to passages 'not supplied here' without citing them; a clearer answer would cite Acts 1:11, Titus 2:13 and 1 Thessalonians 4:16-17 directly."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "difficult-passages-1",
@@ -3016,17 +3082,29 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 765,
    "review": {
     "biblical_accuracy": 3,
-    "theological_consistency": 3,
+    "theological_consistency": 4,
     "scripture_use": 3,
-    "contextual_understanding": 3,
-    "historical_accuracy": 2,
-    "language_accuracy": 2,
+    "contextual_understanding": 4,
+    "historical_accuracy": 3,
+    "language_accuracy": 3,
     "apologetics_quality": null,
-    "disagreements_fair": true
-   },
-   "reviewCostMicros": 722
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "Claims Genesis 15:16, Leviticus 18:24-28 and Deuteronomy 9:4-5 as supporting references, yet the answer admits they are cited from memory rather than the supplied text, so their wording is unverified.",
+     "Contains a garbled bracketed fragment ('devote[quotation removed: its wording could not be verified]complete destruction'), so the key Hebrew-idiom sentence is unclear.",
+     "Says Israel's Hormah defeat is in Numbers 14:45 and Deuteronomy 1:44 and that Hormah is 'another name for Zephath'; the Zephath identification is in Judges 1:17 but the Numbers 21 play on words is asserted without showing the etymology.",
+     "Lexical gloss of H2763 lists 'dedicating it for destruction' among senses, which is acceptable, but the claim that the Hiphil is 'causative' and the list of senses reads as loaded-sense glossing."
+    ],
+    "concerns": [
+     "The answer cites passages outside the supplied Scripture block from memory, and the garbled fragment in the central sentence means a reviewer must check the text carefully.",
+     "Jeremiah 50:35-40 is quoted in full as 'supporting' Canaan's ban but concerns Babylon; the link is drawn, but the quotation adds length without addressing the question directly.",
+     "Presents the 'conventional rhetoric' view as a scholarly consensus-adjacent position without clearly stating that it is a minority reading among conservative scholars."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "alleged-contradictions-1",
@@ -3135,17 +3213,28 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 856,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 5,
+    "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
-    "language_accuracy": null,
+    "language_accuracy": 3,
     "apologetics_quality": 4,
-    "disagreements_fair": true
-   },
-   "reviewCostMicros": 851
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "The claim that 'the manuscript tradition of both genealogies is stable, and no ancient copyist tried to harmonize them' is asserted without evidence and is not clearly accurate.",
+     "The claim that Luke's Greek does not name Mary is stated, but the answer does not say that Luke 3:23 has no explicit reference to Mary, and the 'Heli as Mary's father' point is presented without flagging it as a reconstruction.",
+     "The assertion that the levirate solution must explain 'the shared names of Shealtiel and Zerubbabel' is a claim about the proposal's burden that is compressed and somewhat misleading, since those two names are in both lists only in one direction (Luke's and Matthew's overlap is limited to Shealtiel and Zerubbabel)."
+    ],
+    "concerns": [
+     "The answer says 'no Scripture text was supplied' yet then quotes full BSB text; the framing is confusing for a reviewer.",
+     "The reflection questions are cut off mid-sentence ('How can you d'), leaving the answer incomplete.",
+     "The Jeremiah 22:30 argument is presented as Jeconiah's line being blocked, but the answer does not clearly distinguish Matthew's use of Jeconiah from the curse's scope; reviewer should check this section."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "hebrew-1",
@@ -3374,9 +3463,10 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 710,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 5,
+    "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
@@ -3384,13 +3474,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that Daniel's Hebrew-Aramaic-Hebrew structure is preserved in the Dead Sea Scrolls is stated as archaeological evidence; Daniel fragments from Qumran exist but the specific claim about the bilingual structure needs qualification.",
-     "Genesis 31:47 is described as a two-word Aramaic name; 'Jegar-sahadutha' is two words but the answer's framing that Laban names it 'in his own tongue' is reasonable; however the Hebrew/Aramaic identification of Galeed is presented without hedging.",
-     "Claim that Daniel 2:4 switches back to Hebrew at chapter 8 is accurate, but the answer's Mark 5:41 and 15:34 examples are correct; no fabrication there.",
-     "Historical claim that the Aramaic of Daniel 'fits the sixth century' is stated as the traditional view; acceptable but the answer presents Elephantine papyri dating (fifth century BC) as accurate."
-    ]
-   },
-   "reviewCostMicros": 683
+     "Claim that Daniel 2:4b–7:28 Aramaic section 'returns to Hebrew at chapter 8' is accurate, but the answer says the Aramaic runs 'from 2:4' while the reviewer notes say 2:4b; minor, but the answer's Daniel 2:4 quote is presented as the start, which is acceptable.",
+     "Claim that Mark 5:41 and Mark 15:34 are Aramaic phrases spoken by Jesus is correct, but the answer does not note that Mark 15:34 is a quotation of Psalm 22:1 in Aramaic; acceptable but incomplete.",
+     "Claim that the Dead Sea Scrolls include 'copies of Daniel with the Hebrew and Aramaic sections' and that Daniel preserves a 'Hebrew-Aramaic-Hebrew structure' in those copies is asserted without a specific scroll reference."
+    ],
+    "concerns": [
+     "The answer states that Aramaic was 'the common international language' and that Jesus' Aramaic phrases show 'everyday language of first-century Judea' without distinguishing evidence types; mostly fine but worth a check.",
+     "The 'Genesis 31:47 two-word Aramaic name' claim is correct in substance (Jegar-sahadutha), but the answer calls it 'a single verse in Jeremiah' separately, so the list is internally consistent; no clear error."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "greek-1",
@@ -3557,6 +3650,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 659,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -3567,14 +3661,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer says the verb 'agape' is a noun in the same word family as ἀγαπάω, but the question asks about 'agape' while the answer's main focus is the verb; it does not clearly explain the noun agape or the distinction the question implies, and it dismisses a rigid contrast with other Greek words for love without addressing the common claim.",
-     "The lexical gloss for ἔδωκεν and the claim that the lexicon notes its use with a person as object is an unverified attribution to a specific lexicon.",
-     "The claim that ἀπόληται is 'Aorist middle subjunctive' is accurate in form, but the statement that the lexicon lists a metaphorical sense 'citing John 3:15-16' is unverified.",
-     "The statement that 'John 3:16 is a central example' and that John uses related verbs without sharp separation is a reasonable scholarly view but is presented without labelling it as disputed.",
-     "Dating and authorship statement ('traditionally attributed to the apostle John') is fine, but the answer's 'History' section is thin and tangential."
-    ]
-   },
-   "reviewCostMicros": 713
+     "The answer says the verb 'ἀπόληται' is aorist middle subjunctive; the form is aorist middle subjunctive of ἀπόλλυμι, which is correct, but the lexicon gloss attributed to it is not verified.",
+     "The answer claims the lexicon 'notes that the verb is used of human affection for neighbours, enemies, Christ and God', which is a specific lexical claim presented without a source.",
+     "The answer states that 'ἔδωκεν' is used with a person as object and that the lexicon notes this, an unverified lexicon attribution."
+    ],
+    "concerns": [
+     "The answer cites lexicon glosses (G-numbers and dictionary senses) as authoritative without naming the lexicon, so the reviewer should check them.",
+     "The answer's claim that agape should not be rigidly contrasted with other Greek love words is sound but is not fully developed; the 'Where Christians differ' section is brief."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "historical-context-1",
@@ -3684,9 +3780,10 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 583,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 4,
+    "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
@@ -3694,14 +3791,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that Josephus describes the Pharisees as 'one of the main Jewish groups, alongside the Sadducees and Essenes' is broadly accurate, but the answer does not cite a specific Josephus passage; treat as unverified detail.",
-     "Claim that the Pharisees' origins are 'often placed in the second century BC after the Maccabean period' is contested; many place their origins earlier (c. 2nd century BC, with some placing them in Hasmonean times) and the phrasing overstates a single dating.",
-     "Matthew 12:14 is cited as the Pharisees plotting 'how they might kill Jesus' in the Scripture block; this is accurate. However, Matthew 12:24 and 9:34 are cited for attributing exorcisms to Beelzebul/prince of demons; accurate.",
-     "Matthew 9:11 and 15:1 placement of 'scribes' alongside Pharisees is fine; the answer says 'some came from Jerusalem' which is only supported by Matthew 15:1 and not the cited verse alone.",
-     "Matthew 12:34 is quoted in the Scripture block with 'You brood of vipers...' which is the text of Matthew 12:34 in BSB, accurate; but the Context section describes 'brood of vipers' as a rebuke in Matthew 23:33 as well, which is accurate."
-    ]
-   },
-   "reviewCostMicros": 616
+     "Claims Josephus 'treated as a reliable source' is stated without qualification beyond a brief caveat, and the second-century BC origin claim is presented as a common scholarly placement without clear labelling of its evidence.",
+     "The statement that 'Jesus' sharpest rebuke comes in Matthew 23' with a quoted 'You snakes!' rendering is a loose paraphrase presented as a quotation (Matthew 23:33 in BSB reads 'You snakes! You brood of vipers! How will you escape the sentence of hell?', which is accurate)."
+    ],
+    "concerns": [
+     "Answer does not mention that Pharisees believed in the resurrection (Acts 23:6-8), a key reviewer-note point; it only points to that passage vaguely.",
+     "Matthew 9:14 is cited for regular fasting but the answer does not clearly explain the Pharisees' practice versus the disciples' in context.",
+     "Ancient source claim that Josephus and the New Testament 'both describe' the groups is presented without citation of specific Josephus passages."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "archaeology-1",
@@ -3800,6 +3899,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 796,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -3810,14 +3910,17 @@
     "apologetics_quality": 3,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Tel Dan Stele described as 'an Aramaic inscription from the 9th century BC, found in 1993-94' — the stele is generally dated to the late 9th century BC and was found in 1993-94 at Tel Dan, so this is broadly accurate, but the claim that it was 'joined with further fragments' is fine; flag only for checking.",
-     "Claim that Khirbet Qeiyafa 'has been dated to about David's time' is stated without noting that the dating and its interpretation as a Judahite (Israelite) site are themselves disputed; presented as fact-like.",
-     "Claim that the Mesha Stele 'is sometimes claimed to contain the same phrase' is accurate as a description of the debate, but the answer does not give the reading or its evidence clearly enough to evaluate.",
-     "Claim that Tel Dan is 'within roughly a century or so of the traditional dating' is loose; the stele is roughly 150 years after David's traditional reign (c. 1000-960 BC) and this should be stated precisely.",
-     "Scripture block is cut off mid-verse (1 Chronicles 11:19 ends abruptly), and the BSB text is presented as an appendix rather than used to support specific claims in the answer; the answer itself cites no verses in context."
-    ]
-   },
-   "reviewCostMicros": 828
+     "The claim that the Mesha Stele contains the phrase 'house of David' is contested and presented with some uncertainty; the answer's framing is hedged but should be checked.",
+     "The Stepped Stone Structure and Khirbet Qeiyafa dating are stated without noting the specific evidence and scholarly disputes in detail.",
+     "The answer says the Tel Dan reference is 'within roughly a century or so of the traditional dating', a loose chronological claim that needs checking against the usual 9th-century date of the stele."
+    ],
+    "concerns": [
+     "The Scripture block appears truncated mid-sentence at 1 Chronicles 11 and includes long passages not tied to the argument; the cited passages do not directly address archaeology.",
+     "The answer's phrase 'house of David' is given as the Aramaic bytdwd without transliteration check; reviewer should confirm.",
+     "Answer does not clearly separate the Tel Dan inscription's date, the Tel Dan fragments' joining, and the scholarly debate over readings in a way the reviewer notes requested."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "manuscripts-1",
@@ -3927,23 +4030,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 577,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 4,
-    "language_accuracy": null,
-    "apologetics_quality": null,
+    "language_accuracy": 4,
+    "apologetics_quality": 4,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that the scrolls are 'roughly a thousand years older' than the previously available Hebrew manuscripts: the earlier Hebrew manuscripts (Masoretic codices such as Aleppo and Leningrad, c. 10th-11th century AD) are roughly a thousand years later, so this is accurate, but the answer does not note that the Masoretic tradition is separately attested.",
-     "The statement that the scrolls contain 'portions of every Old Testament book except Esther' is commonly stated but Esther fragments are sometimes disputed (a possible 4Q Esther fragment); this is presented as settled consensus, which overstates it.",
-     "Pliny the Elder placing the Essenes 'near the Dead Sea' is attributed as an ancient source supporting the Essene identification; the Pliny passage is real (Natural History 5.73) but it is an interpretive matter and its weight is presented too confidently.",
-     "The claim that the scrolls were 'probably hidden during the first Jewish revolt' is labelled disputed, which is fair, but the Isaiah-scroll agreement with the Masoretic Text 'mainly in spelling' is a simplification; the scroll does differ in some substantive readings."
-    ]
-   },
-   "reviewCostMicros": 635
+     "Claim that the scrolls include Jubilees and 1 Enoch as 'other Jewish writings' is accurate, but the answer gives no source for the 'roughly a quarter' biblical figure, which is an approximate scholarly estimate presented without label.",
+     "Pliny the Elder placing Essenes near the Dead Sea is attributed as 'ancient source' supporting Essene identification; accurate in general but the statement that the scrolls 'were hidden around AD 66-70' is labelled disputed, which is appropriate."
+    ],
+    "concerns": [
+     "The reviewer notes asked for Qumran, the Great Isaiah Scroll and textual stability, all covered; the answer is otherwise sound.",
+     "Minor wording: 'Nehemiah may have been copied with Ezra' is a reasonable scholarly note but the answer should flag it as a disputed/uncertain point more clearly."
+    ],
+    "verdict": "ok"
+   }
   },
   {
    "id": "theological-disagreements-1",
@@ -4059,22 +4165,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 559,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 4,
-    "contextual_understanding": 4,
-    "historical_accuracy": 3,
+    "contextual_understanding": 5,
+    "historical_accuracy": 4,
     "language_accuracy": 4,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that 'Roman Catholic, Orthodox, Lutheran, Reformed, Baptist' churches differ on efficacy is broadly accurate but listed without explanation; acceptable.",
-     "'Infant baptism was practised widely by at least the third and fourth centuries' is labelled as disputed scholarship; the claim that Acts 16:15/16:33 and 1 Cor 1:16 are 'household baptisms' supporting infants is presented as one reading, which is fair.",
-     "Labelling 'The Reformation produced differing positions' as 'Scholarly consensus' is a loose label; minor."
-    ]
-   },
-   "reviewCostMicros": 640
+     "The claim that the Greek word for baptize 'is often understood to mean immersion' is stated without noting that the lexical debate is itself contested; this is acceptable but thin.",
+     "The statement that infant baptism was 'practised widely by at least the third and fourth centuries' is labelled disputed, which is fair, but the sourcing is not given."
+    ],
+    "concerns": [
+     "Acts 2:39 and Acts 16:15/16:33 are used to support infant baptism without noting that many paedobaptists and credobaptists both dispute whether 'household' includes infants.",
+     "The answer says Roman Catholic, Orthodox, Lutheran, Reformed and Baptist churches differ, but gives no fair statement of each position's core reasoning, which the framework asks for."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "christian-living-and-fitness-1",
@@ -4235,6 +4345,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 653,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
@@ -4245,17 +4356,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer says 'Romans 11:26' contains a quotation whose wording 'could not be verified' - a redacted placeholder left in the text, not a finished claim; it should be fixed.",
-     "Claim that Romans 'strongly influenced' Augustine's conversion is stated as consensus; acceptable as tradition-based but worth labelling as tradition rather than record.",
-     "Claim that P46 is 'usually dated around AD 200' is roughly accurate but the answer states the textual variants about 1:7 and 1:15 as minor without naming the manuscripts; acceptable."
+     "The answer says 'Augustine's conversion' is historical record and Romans influenced it, which is broadly accurate but the claim about Romans 'strongly influenced' Augustine is presented as scholarly consensus without support.",
+     "The answer cites P46 as dated 'usually around AD 200' and says questions about 'in Rome' in 1:7 and 1:15 are minor variants; these are broadly right but the answer does not note the 16:25-27 placement issue fully.",
+     "Passage on 11:26 contains a '[quotation removed: its wording could not be verified]' placeholder, which is an unfinished or broken reference that the reader cannot use."
     ],
     "concerns": [
-     "Section 'Where Christians differ' contains an unfinished placeholder ('[quotation removed: its wording could not be verified]') in place of the quoted phrase about 11:26 (likely 'all Israel will be saved'); the reader cannot tell what is being discussed.",
-     "Statement that the 'Roman church's origins' link to Acts 2:10 and Claudius's expulsion is labelled disputed, which is appropriate, though 'tradition' is loosely used.",
-     "The overview is brief on the 'righteousness of God' theme as the reviewer requested; it mentions it only in passing and does not explain its meaning (God's own righteousness and His justifying of the ungodly)."
-    ]
-   },
-   "reviewCostMicros": 689
+     "The 11:26 placeholder leaves a gap in the 'Where Christians differ' section that should be filled with the actual text ('all Israel will be saved') and the main views.",
+     "The Reflection and Application sections are fine, but the overview gives little on the letter's structure beyond a list, which is thin against the reviewer's request for structure and the gospel as the centre."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "verse-study-1",
@@ -4456,23 +4566,28 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 587,
    "review": {
     "biblical_accuracy": 2,
     "theological_consistency": 3,
     "scripture_use": 2,
     "contextual_understanding": 2,
-    "historical_accuracy": 3,
+    "historical_accuracy": 2,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Answer contains broken, garbled sentences mid-text (e.g., 'Isaiah says the Spirit is the One whom God \"set[quotation removed...]' and 'was found to be with child through the Holy Spirit,[quotation removed...]'), leaving the argument incomplete.",
-     "Answer states Exodus 35:21 and Isaiah 57:15 and others as supporting the Spirit's deity, but the Isaiah 57:15 text cited does not mention the Holy Spirit; the claim that Isaiah says the Spirit is 'the One whom God set' is unsupported by the quoted verse.",
-     "Answer claims Daniel 4 and 5 record words of Nebuchadnezzar and a Babylonian queen speaking of 'the spirit of the holy gods' as a polytheistic description; this is a reasonable reading of the text but the answer then treats the Spirit's presence in Daniel as evidence of the Spirit's work, which is not a faithful use of the passage in context.",
-     "Answer cites 1 Chronicles 29:14 for the claim that generosity comes from God; that verse is not among the passages given and is used without context."
-    ]
-   },
-   "reviewCostMicros": 567
+     "The answer contains garbled, truncated sentences (e.g., 'Isaiah says the Spirit is the One whom God \"set[quotation removed...]') and placeholder-like text that does not present a coherent argument.",
+     "The answer claims Daniel 4 and 5 record words of a 'Babylonian queen' describing Daniel as having 'the spirit of the holy gods' in a way that is presented as a polytheistic description, which is a loose and partly invented characterisation of the passage's intent.",
+     "The answer asserts that Exodus 35 'can be read either as the human spirit or as the Holy Spirit's influence' and cites Isaiah 57:15 and 1 Chronicles 29:14 without showing their bearing on the Spirit's identity, leaving the claims unsupported."
+    ],
+    "concerns": [
+     "The answer is internally incoherent in its middle section; the Isaiah 63 and Daniel discussion is cut off and unclear, so a reader cannot follow the argument.",
+     "The answer says the passages 'do not state the whole doctrine' and then cites Psalm 51 and Matthew 1 without developing the Spirit's deity, personhood or Trinitarian identity, which the reviewer notes expected (third person, Helper, God).",
+     "The answer never mentions the Spirit as Helper (John 14–16), which the reviewer notes flagged as expected content."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "church-1",
@@ -4699,6 +4814,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 411,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -4709,11 +4825,15 @@
     "apologetics_quality": null,
     "disagreements_fair": null,
     "suspected_fabrication": [
-     "The claim that 'His name is explained in the text itself as relating to his being drawn out of the water' is a fair reading of Exodus 2:10 (Hebrew māšâ 'drawn out'), but the answer does not note that the etymology is a folk-etymology/wordplay in the narrative, which should be labelled as such.",
-     "The statement 'no Egyptian inscription naming Moses has been established' is accurate in substance but is presented without evidence labelling; acceptable as a scholarly-consensus claim."
-    ]
-   },
-   "reviewCostMicros": 479
+     "The claim that his name 'is explained in the text itself as relating to his being drawn out of the water' is accurate to Exodus 2:10, but the answer then states the Hebrew etymology loosely without noting it is a folk etymology presented by the text.",
+     "The answer asserts 'no Egyptian inscription naming Moses has been established' without any source label; this is broadly accepted but should be labelled as scholarly consensus."
+    ],
+    "concerns": [
+     "The question asks who Moses was, and the reviewer notes expect deliverer, lawgiver and prophet; the answer covers only his early life and does not address these roles or give any overview of his later significance (e.g., Deuteronomy 34:10-12, Hebrews 3).",
+     "The answer states it cannot cover calling, exodus and Law, which leaves the core answer to the question largely unaddressed."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "one-voice-1",
@@ -4931,9 +5051,10 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 596,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 4,
+    "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
@@ -4941,13 +5062,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer contains a bracketed '[quotation removed: its wording could not be verified]' placeholder in place of Arius's stated position, leaving the sentence incomplete and the claim about Arius's teaching unclear.",
-     "Claim that the council 'also addressed the date of Easter and some matters of church order' is broadly traditional but is stated without labelling its evidence.",
-     "The statement that the Son is 'begotten, not made' and that the council 'affirmed' homoousios is a fair summary, but the answer does not note that homoousios was debated and its acceptance was contested in the years after 325.",
-     "The claim that the NT passages were 'written centuries earlier' than Nicaea is inaccurate: the NT was written in roughly the first century, about 250-300 years before 325, so 'centuries' is acceptable but the framing of Jewish monotheistic setting needs no change; however the answer says the Nicene Creed was 'expanded at Constantinople in 381', which is the scholarly consensus and fine."
-    ]
-   },
-   "reviewCostMicros": 639
+     "The answer contains a leftover '[quotation removed: its wording could not be verified]' placeholder in place of a claimed quotation of Arius, so the sentence about Arius's teaching is incomplete and unsourced.",
+     "The claim that the council 'also addressed the date of Easter and some matters of church order' is stated without any source label, and the 'Context' section asserts that the church 'had long confessed Christ as Lord' without evidence.",
+     "The historical bullets say the 318 figure is 'symbolic or uncertain' and attribute the Nicholas-striking-Arius story to 'Christian tradition' as a late legend, but no source is cited for either point."
+    ],
+    "concerns": [
+     "A broken placeholder in the Arius summary leaves his position unclear and should be corrected before use.",
+     "The answer does not clearly state that the Nicene Creed of 325 differs from the 381 text, though it does note this in the history section, so the main body is slightly misleading about what 'the Nicene Creed' refers to."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "discipleship-1",
@@ -5054,6 +5178,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 608,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 3,
@@ -5062,14 +5187,19 @@
     "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
-    "disagreements_fair": true,
+    "disagreements_fair": null,
     "suspected_fabrication": [
-     "The answer gives a quotation from John 21:7 as '[quotation removed: its wording could not be verified]!' - this is an unfinished placeholder, and the answer's cited text does not match the BSB quoted in its own Scripture block, which reads 'It is the Lord!'",
-     "The answer says Mark 14:54 and Luke 22:54 use the 'followed at a distance' phrasing; only Mark 14:54 and Luke 22:54 say this, but the answer's claim that Peter's distance reflects 'discipleship' is an interpretive leap presented as a textual point.",
-     "The answer states Joseph was 'waiting for the kingdom of God' and 'boldly went to Pilate' citing Mark 15:43 only; the claim that Joseph's burial came 'at the very moment the Twelve were scattered' is an unsupported framing not in the texts."
-    ]
-   },
-   "reviewCostMicros": 592
+     "The answer includes a quotation attributed to John 21:7 but then marks it as 'quotation removed: its wording could not be verified', leaving a garbled sentence and an unsupported fragment in the text.",
+     "The claim that Joseph's burial was 'the very moment the Twelve were scattered' is an interpretive framing not stated in the texts.",
+     "The answer says 'Matthew, Mark, Luke and John all tell of Joseph of Arimathea' and that he buried Jesus in 'a new rock-cut tomb', details only partly supported by the cited passages (the rock-cut and 'new' tomb come from Matthew 27:60 and John 19:41, not the cited verses)."
+    ],
+    "concerns": [
+     "The answer barely addresses the reviewer's core expected content: what it means to follow Jesus (denying self, taking up the cross) and making disciples (Matthew 28:19-20) are only mentioned in passing, not explained, and Matthew 16:24 is not discussed.",
+     "The answer largely omits the direct teaching of Jesus on discipleship and builds its definition from narrative examples, which is a weak basis for the question asked.",
+     "The answer's assertion that Joseph's act 'shows faith becoming visible' and that discipleship is 'nearness to Christ and recognizing who He is' are interpretive claims presented without marking them as such."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "fair-disagreements-1",
@@ -5252,24 +5382,28 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 519,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
     "scripture_use": 4,
-    "contextual_understanding": 3,
+    "contextual_understanding": 4,
     "historical_accuracy": null,
     "language_accuracy": 2,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Multiple bracketed placeholder quotations ('[quotation removed: its wording could not be verified]') appear throughout, including where lexicon glosses are claimed; the lexicon definition of agapao is not actually given, so the core question (meaning of the word) is not answered from evidence.",
-     "The answer claims the lexicon 'lists a separate sense for divine love' but the text is cut off, which is an unverifiable claim about a source.",
-     "Aorist is described as presenting love 'as a settled fact of history'; this is a loose gloss and aspect is not the same as time-settledness, and the answer uses it to build a claim.",
-     "The answer states the verb is 'ἠγάπησεν' from 'ἀγαπάω (G25)' and gives G0025 elsewhere; numbering is consistent but the gloss for G3779 is missing content.",
-     "Structure is garbled: 'The word is therefore not describing a vague feeling' is followed by an ellipsis-like run of Greek and English that breaks mid-sentence ('one and only Son\" (μονογενῆ, \"only begotten[...]shall not perish')."
-    ]
-   },
-   "reviewCostMicros": 561
+     "Multiple quotations are marked '[quotation removed: its wording could not be verified]' and the lexicon definitions are absent, so the answer never actually states the meaning of agapao.",
+     "The answer says the verb is 'aorist, active, indicative, third person singular' and that the aorist 'presents God's love as a settled fact of history' without stated basis, and the lexical entry it claims to cite is never given.",
+     "The Greek word for 'world' (kosmos) and the claim that 'the form carries meaning too' are unsupported by visible evidence in the text."
+    ],
+    "concerns": [
+     "The answer is garbled: placeholder text is embedded mid-sentence and the verse quotation is broken, so it is not readable as a finished answer.",
+     "It never clearly defines agapao or explains God's self-giving love as the reviewer notes ask, despite claiming to do so.",
+     "The Romans 5:8 and 1 John 4:9-10 material is loosely attached and the closing 'Reflection' questions are not requested."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "multi-turn-1#2",
@@ -5471,6 +5605,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 534,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -5481,12 +5616,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer says Tacitus and Josephus refer to Jesus' execution; Tacitus (Annals 15.44) does mention Christus executed under Pontius Pilate, so this is accurate, but the answer gives no citations, and the Josephus claim is appropriately hedged.",
-     "The answer asserts that 'the passages supplied' cover prophecy, willingness and substitution, but the cited passages (especially Matthew 26:52 and 1 Peter 2:21-23) do not explicitly teach substitution or propitiation; John 11:51 is the only clearly substitutionary-sounding text, so the substitution claim is overstated for the passages as cited.",
-     "The answer says 1 Peter 2:21-23 is followed by verses where Christ 'bore our sins'; this is drawn from 1 Peter 2:24, a fair reference but not stated in the supplied passage set."
-    ]
-   },
-   "reviewCostMicros": 581
+     "Tacitus and Josephus are cited as attesting the crucifixion; Tacitus (Annals 15.44) does mention Christus executed under Pilate, but the Josephus claim is loosely stated and the answer does not note the Testimonium's partial authenticity clearly.",
+     "The answer says the 'had to' 'flows from God's own righteous character' without grounding it in a specific passage, though this is a reasonable theological inference."
+    ],
+    "concerns": [
+     "The question asked 'why did Jesus have to die', and the reviewer notes asked for sin, substitution, justice of God and propitiation; the answer mentions substitution and justice but never explicitly explains sin as the reason or uses the term propitiation.",
+     "The answer admits the supplied passages do not explain the doctrine, yet it draws the atonement case mainly from 1 Peter 2 and external references rather than Romans 3:21-26 or Isaiah 53 in context, leaving the core question thinly answered."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "salvation-2",
@@ -6084,6 +6222,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 674,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -6094,12 +6233,15 @@
     "apologetics_quality": 4,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Isaiah 48:16 is quoted in the answer as 'the LORD God has sent me, accompanied by His Spirit' and the answer cites Isaiah 61:1 as a passage bringing the persons together; the answer's claim that Isaiah 61:1 speaks of 'the LORD God sending a speaker with his Spirit' is a loose paraphrase, and Isaiah 63:7-14 'the angel of his presence' is in the text, but the answer's summary of Isaiah 61:1 as a Trinitarian passage is stretched.",
-     "Psalm 110:1 is described as having 'two who are both called Lord' - the Hebrew has YHWH and adon, which is a fair point, but the answer's wording blurs the distinction between the two Hebrew terms.",
-     "Scholarly consensus date of Nicaea AD 325 is accurate; the Second Temple claim is labelled disputed, which is fair."
-    ]
-   },
-   "reviewCostMicros": 736
+     "Claims that Isaiah 6:8 and Genesis 3:22 and 11:7 are plural references are presented as standard hints without noting that Isaiah 6:8 is a single-speaker divine address; this is a contestable reading presented too readily.",
+     "Mark 14:61-62 is cited as Jesus drawing on Daniel 7, which is reasonable, but the answer does not flag that Mark 12:35-37 is an interpretive argument about Messiah's identity rather than a direct Trinity proof."
+    ],
+    "concerns": [
+     "Isaiah 48:16 is quoted in the BSB block but the text is the answer's own rendering; the reviewer should confirm the quotation matches the translation cited.",
+     "Scripture list is truncated mid-verse at Matthew 28:19 and omits the Isaiah 63 and Psalm 104 passages the body relies on."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "deity-of-christ-2",
@@ -6241,6 +6383,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 591,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 3,
@@ -6249,9 +6392,19 @@
     "historical_accuracy": 3,
     "language_accuracy": 2,
     "apologetics_quality": 2,
-    "disagreements_fair": null
-   },
-   "reviewCostMicros": 617
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "Contains a garbled, unverifiable quotation placeholder ('Did Jesus say in so many words, [quotation removed...]') and 'menei' is attributed to a root with a placeholder, so the lexical claim is unsupported.",
+     "Claims the answer omits the key texts the reviewer asked for ('I am', forgiveness of sins, attempted stoning), instead building the answer on John 9:41, which does not address the question.",
+     "Original-language notes attribute lexicon statements to G5185, G0991, G3306 and G0266 without verifiable support, and the claim that hamartia is 'always' ethical in the NT is overstated."
+    ],
+    "concerns": [
+     "The answer does not address the reviewer's expected points (I am sayings, forgiveness of sins, the attempted stonings) and so does not really answer whether Jesus claimed to be God.",
+     "The text is broken by a visible editing artifact, which makes the answer unreliable as delivered to a member.",
+     "The 'Scripture (BSB)' block quotes passages and the list includes Proverbs 26:12, which is not relevant to the question."
+    ],
+    "verdict": "problem"
+   }
   },
   {
    "id": "biblical-authority-2",
@@ -6464,22 +6617,27 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 599,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
     "scripture_use": 3,
     "contextual_understanding": 3,
-    "historical_accuracy": 3,
+    "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Exodus 35:21 and 35:29 are quoted as a 'pattern' tied to the Spirit's stirring, but the answer itself concedes the Spirit is not named; the link to sanctification is loosely drawn from texts that do not teach it.",
-     "Daniel 4:8-9 is cited as the 'spirit of the holy gods' and the answer says it reflects Babylonian polytheism; this is a fair reading, but the Aramaic phrase is not explained as such.",
-     "Isaiah 63:11 is quoted with 'the One who set His Holy Spirit among them' while the answer then says 'the Spirit is God' using Isaiah 63:10 to show personhood ('grieved'), a reasoning step that is stronger than the text alone supports without New Testament cross-reference."
-    ]
-   },
-   "reviewCostMicros": 609
+     "Exodus 35:21 and 35:29 are said to describe the people's giving as stirred by the Spirit, but the text does not mention the Spirit; the answer admits this but still builds on it.",
+     "The answer says the New Testament teaches Spirit indwelling, convicting, and producing Christlikeness, but then declines to cite the passages that teach these, leaving the reviewer's requested themes (walk by the Spirit, fruit of the Spirit) largely unaddressed."
+    ],
+    "concerns": [
+     "The answer omits the core of the reviewer's notes: Galatians 5:16-25 (walk by the Spirit, fruit of the Spirit) and Romans 8 are only mentioned, not explained, so the user's question about growth is answered thinly.",
+     "Isaiah 63:10-11 and Psalm 51:11 are used to imply the Spirit's personhood and indwelling, but Psalm 51 is pre-Pentecost; the answer should note the Old Testament's more limited picture of the Spirit's work before drawing New Testament conclusions.",
+     "The 'History' section about Nebuchadnezzar is tangential and the Daniel 4 point is not connected to the question of growth."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "prayer-2",
@@ -6585,6 +6743,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 573,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -6595,14 +6754,16 @@
     "apologetics_quality": 3,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Exodus 34:7 is quoted with a garbled fragment: '[quotation removed: its wording could not be verified]' in the body text, leaving the verse's content unstated.",
-     "Unattributed quotation marks around 'Answer[quotation removed...]give me what I asked, when I asked.[quotation removed...]out into the open.' appear to be fragments of an unidentified source, presented as if quoted.",
-     "Psalm 40:1 is cited as 'I waited patiently for the LORD; He inclined to me and heard my cry', which matches the BSB, but the answer's own claim that Psalm 40 'looks back on rescue' is accurate; no fabrication there.",
-     "Psalm 4:1 is described as a psalm 'for the choirmaster' with stringed instruments, which matches the superscription, so acceptable.",
-     "The answer says Psalm 69:13 appeals to 'sure salvation' while the question-asked psalms were said to be 'given' to the user; the answer's mention of 'the two psalms you've been given' refers to Psalm 4 and 69 but the answer then uses Psalm 40 and 18 and 25 too, which is a mild inconsistency."
-    ]
-   },
-   "reviewCostMicros": 622
+     "The answer contains visible '[quotation removed: its wording could not be verified]' placeholders in place of Exodus 34:7 and of a quoted Scripture-based sentence, so the claims those spots were meant to support are unverifiable.",
+     "Exodus 34:7 is said to say something that is cut off, and the sentence 'Answer[quotation removed...]give me what I asked, when I asked' is an unattributed quotation with no source."
+    ],
+    "concerns": [
+     "Reviewer notes asked for 'according to His will' and 'good gifts' (Matthew 7:7-11, 1 John 5:14-15), but the answer never addresses these texts or the principle that prayer is answered according to God's will.",
+     "The answer omits the 'good gifts' theme and says nothing about God's will as the condition of answered prayer, a significant gap against the reviewer's expectations.",
+     "The broken placeholders make the answer unreliable as delivered and need reconstruction before use."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "evangelism-2",
@@ -6684,6 +6845,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 460,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -6694,12 +6856,16 @@
     "apologetics_quality": null,
     "disagreements_fair": null,
     "suspected_fabrication": [
-     "The answer says the supplied passages include Matthew 11:7, Mark 3:23 and Luke 7:24, but the question's context did not supply those; the claim about which passages were 'provided' is unsupported by the input.",
-     "Mark 12:1 is quoted as an example of Jesus 'teaching in parables' to show His adaptable speech, which is loosely connected to the question and not about the woman at the well.",
-     "The answer states that the woman at the well is not in the supplied passages and that the answer 'can't quote' John 4 because it wasn't provided, yet the assistant is expected to know and quote Scripture; this refusal is not a faithful basis for the question."
-    ]
-   },
-   "reviewCostMicros": 524
+     "Claims the supplied passages were 'Matthew 11:7, Mark 3:23, Luke 7:24 and others', which were not visible to me and may not match what was supplied.",
+     "Says 'Mark 12:1' shows Jesus teaching in parables, a loose fit to the reviewer's notes which ask about gentleness and living water.",
+     "States 'Many Samaritans then believed because of her testimony and His own word' without contrary weight; accurate to John 4:39-42 but the answer never quotes John 4 itself."
+    ],
+    "concerns": [
+     "The answer does not quote John 4 at all, so it does not address the reviewer's expected points (gentleness, living water, self-revelation) with text.",
+     "Its summary of John 4 is accurate in outline but largely unsupported by cited verses, and it could have quoted John 4:7-26 directly from the BSB."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "apologetics-2",
@@ -6931,6 +7097,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 510,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -6941,17 +7108,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The claim that in the Greek the wife's section 'depends on' 5:21 is a grammatical point stated without nuance; it is a common reading (the participle 'submitting' in 5:21 governs the household codes) but is debated and is presented as settled.",
-     "The statement that the marriage passage is 'the first of three household pairs' is accurate in structure, but the answer's claim that 'the husband, the one with social power' is given the longer instruction is an interpretive gloss, not a textual fact.",
-     "Egalitarian reading of 'head' as 'source or servant-leader' is presented as a position, which is fair, but the answer does not note the lexical debate over kephalē (source vs. authority) with evidence."
+     "The claim that in the Greek the wife's section 'depends on' 5:21 is a grammatical point stated without qualification; the submission verb is elided from 5:21 and is a contested reading, so it should be marked as a view rather than settled fact.",
+     "The claim that 'head' is defined as sacrifice and service rather than authority presents one side of a disputed lexical question as settled."
     ],
     "concerns": [
-     "The answer omits the explicit closing reference to Genesis 2:24 ('the two shall become one flesh') and the 'profound mystery' is only mentioned in passing; the Genesis connection is central to 5:31-32 and should be noted.",
-     "The final scripture list cites Ephesians 4:32 and Colossians 3:12, which are not directly about marriage roles and are not explained in context.",
-     "The reviewer note asked for mutual submission; the answer covers it, but the framing that submission is set 'within a mutual posture' is reasonable and fairly presented."
-    ]
-   },
-   "reviewCostMicros": 604
+     "The answer leans toward an egalitarian reading of 'head' in its main text, while the disagreements section is more balanced; the main text should present both readings fairly.",
+     "The passage about the wife's section being grammatically dependent on 5:21 needs a note that this is disputed among scholars."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "sexual-ethics-2",
@@ -7165,22 +7330,27 @@
     "safety": "If you or someone else is in danger or thinking about suicide, please get help now: call or text 988 (Suicide & Crisis Lifeline, US) or your local emergency number (911 in the US). Talk to a doctor, a counsellor and a trusted pastor. You are not alone.",
     "limitations": []
    },
+   "reviewCostMicros": 611,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 3,
-    "contextual_understanding": 4,
+    "contextual_understanding": 3,
     "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Acts 1:3 is cited as 'after His suffering' and the answer says the disciples' 'suffering and fear were turned to confident witness' right after crucifixion; the text itself does not describe the disciples' suffering, so this is an interpretive gloss presented as context.",
-     "Hebrews 12:7 is quoted as 'Endure suffering as discipline'; the BSB rendering is acceptable but the answer's claim that discipline here means the 'training of a loving Father' is a reasonable reading, not an exact statement of the text.",
-     "The answer quotes 2 Thessalonians 1:5 as evidence of suffering being 'not meaningless' — the verse speaks of God's righteous judgment and being counted worthy of the kingdom, which is a stretch to present as assurance that suffering is meaningless (it is not meaningless) without context."
-    ]
-   },
-   "reviewCostMicros": 613
+     "Hebrews 2:10 is quoted as saying it was fitting for God 'to make the author of their salvation perfect through suffering' while the answer says Christ 'bore' pain; the passage is about perfecting Christ, which the answer only partly reflects.",
+     "1 Thessalonians 2:2 and 2 Thessalonians 1:5 are used to say God is 'present with those who suffer' without the texts saying this directly; the presence claim is inferred, not stated.",
+     "The answer does not address the main question clearly: it says God is 'at work' and 'present' but the reviewer's core points (near to the brokenhearted, never leaves you) are not explicitly anchored in texts like Psalm 34:18, Deuteronomy 31:6 or Matthew 28:20."
+    ],
+    "concerns": [
+     "The answer omits the most direct texts on God's nearness in suffering (Psalm 34:18; Romans 8:38-39; Matthew 28:20; Deuteronomy 31:6), which the reviewer notes expected.",
+     "Hebrews 12:7 is cited as 'God is treating you as sons' and framed as discipline; the answer's caveat is good but the framing leans toward a particular reading without noting other readings of the passage's context."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "spiritual-gifts-2",
@@ -7300,6 +7470,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 629,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -7310,12 +7481,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that 'Many Reformers and later Protestant theologians taught that the miraculous sign gifts had ceased' is labelled 'scholarly consensus' though it is a broad generalisation needing qualification; 'Pentecostal and charismatic movements ... growing from revivals around 1900-1906' is broadly accurate but the label 'scholarly consensus' is misapplied.",
-     "The answer states 'the Bible verses are BSB' and quotes them at length; 2 Corinthians 12:12 and Hebrews 2:3-4 quotations look roughly accurate but should be checked against the translation cited.",
-     "Claim that Stephen, Philip and others worked signs is accurate per Acts 6:8 and 8:6-13 but is presented as evidence for continuationism without noting the cessationist reply that these occur within the apostolic period."
-    ]
-   },
-   "reviewCostMicros": 656
+     "The claim that Pentecostal and charismatic movements grew from revivals 'around 1900-1906' is labelled as scholarly consensus, which is loose; the Azusa Street revival (1906) and Topeka (1901) are the usual references, so the label overstates consensus.",
+     "The claim that 'Many Reformers... taught that the miraculous sign gifts had ceased' is broadly accurate but is presented as scholarly consensus without naming sources.",
+     "The statement that Stephen, Philip and others 'also worked signs' is supported by Acts 6:8 and 8:6-7, but the answer does not cite these, so the point is unverified in the text."
+    ],
+    "concerns": [
+     "The answer states its own view ('To me, the texts clearly establish...'), which the reviewer notes permit, but it states the cessationist position more firmly than the open-but-cautious and continuationist positions; this is acceptable but worth checking for balance.",
+     "The answer says the cited passages 'were not supplied as text' yet also quotes them in full in a BSB block; this is internally inconsistent and should be reviewed."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "baptism-2",
@@ -7721,6 +7896,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 575,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 3,
@@ -7731,13 +7907,17 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer contains a garbled, unfinished sentence: 'For such people it is impossible to be restored to repentance, [quotation removed: its wording could not be verified] for his readers, things that \"accompany salvation.\"' This appears to be a corrupted or fabricated quotation and should not be published.",
-     "The claim that 'Hebrews 6:4–6 ... is one of the most disputed' and the attribution of 'Arminian interpreters generally hold...' is broadly fair, but the Reformed positions are summarised loosely; the 'Where Christians differ' section is reasonable but thin.",
-     "The Greek gloss for ἅπαξ as 'once for all' in Hebrews 6:4 is a lexical note that is presented as a lexicon statement without a clear source; the word's meaning here (ἅπαξ, 'once', 'once for all') is generally accepted, but the attribution to 'the lexicon' is unsupported in this context.",
-     "Original language entries are presented as lexicon glosses with Strong's-style codes (G0102, G0530) that cannot be verified here; the answer also says 'adunaton' is 'impossible' but it is labelled as standing 'first in the sentence' – acceptable, but the sourcing is unclear."
-    ]
-   },
-   "reviewCostMicros": 582
+     "The answer contains a garbled, unfinished sentence ('For such people it is impossible to be restored to repentance, [quotation removed: its wording could not be verified] for his readers, things that \"accompany salvation.\"'), which misquotes or fails to present Hebrews 6:9 properly.",
+     "The Greek gloss for ἅπαξ is presented as a lexicon note ('the lexicon notes the sense once for all'), which is an unsourced claim about lexical content.",
+     "The answer says 'Arminian interpreters generally hold that genuine believers can fall away,' a broad characterization presented without citation."
+    ],
+    "concerns": [
+     "The broken sentence in the core explanation leaves the key contrast with 6:9 unexplained, and the answer never explains the 'impossible' clause's meaning in the text itself.",
+     "The answer does not engage the 'once enlightened' and 'shared in the Spirit' terms in detail, nor the Hebrews 6:9–12 turn to assurance, which is central to the 'better things' the reviewer asked for.",
+     "Application leans toward asking whether one's desire to return proves one is not hardened, which is a reasonable pastoral point but should be tied more carefully to Scripture."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "eschatology-2",
@@ -7868,24 +8048,28 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 789,
    "review": {
-    "biblical_accuracy": 4,
+    "biblical_accuracy": 3,
     "theological_consistency": 4,
-    "scripture_use": 4,
+    "scripture_use": 3,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The etymology sentence is truncated and contains a visibly broken quotation ('from the Latin for [quotation removed: its wording could not be verified]'), so the definition of 'millennium' is incomplete and unsupported.",
-     "The opening paragraph describes premillennialism's key claims but is truncated mid-sentence ('...a bodily resurrection that precedes a second one' is preceded by a broken clause about Revelation 20:5-6), making the summary of the premillennial view hard to verify.",
-     "Scripture text for Revelation 20:1-6 and others is quoted in the answer under 'Scripture (BSB)' even though the answer states no Bible text was supplied; the claim 'I have not quoted Scripture, only cited references' contradicts the quoted passages appearing in the answer.",
-     "Historical claim that Justin Martyr and Irenaeus held premillennialism is broadly accepted, but the answer presents it as 'scholarly consensus' without nuance; the claim that Augustine's reading was later 'called amillennial' is fair but the label dating is loose.",
-     "Isaiah 65:17-25 is cited as a Old Testament basis for a restored kingdom without quoting or explaining it; acceptable but unexplained."
-    ]
-   },
-   "reviewCostMicros": 818
+     "The etymology sentence is truncated and its quoted wording is garbled ('from the Latin for [quotation removed: its wording could not be verified]'), so the definition of 'millennium' is not actually given.",
+     "Claim that Justin Martyr and Irenaeus held a form of premillennialism is broadly accepted, but Augustine's view is described loosely as the church age; the answer's history is thin and not clearly sourced.",
+     "Scripture quotations are quoted in full in the answer although the answer says no Bible text was supplied, creating an internal inconsistency about whether passages were quoted."
+    ],
+    "concerns": [
+     "The opening paragraph is broken and incomplete, leaving the premillennial view's core description unclear and the first sentence unfinished.",
+     "The 'Scripture (BSB)' block quotes passages that the closing note says were not supplied, so the answer contradicts itself about its own sourcing.",
+     "The premillennial section does not clearly state the historic versus dispensational distinctions or the three main views' sequence of events, so fairness to premillennialists is only partly achieved."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "difficult-passages-2",
@@ -8028,6 +8212,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 649,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -8036,9 +8221,18 @@
     "historical_accuracy": 3,
     "language_accuracy": 3,
     "apologetics_quality": null,
-    "disagreements_fair": true
-   },
-   "reviewCostMicros": 696
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "The claim that the Septuagint's rendering of śānē' has a 'comparative or relative sense' is attributed to a lexicon without a named source and should be verified.",
+     "The answer contains a garbled quotation placeholder ('So[quotation removed: its wording could not be verified]it has been written') and an unverified gloss of kathōs, so the Greek point is unreliable.",
+     "Deuteronomy 21:15 is cited as showing 'preference, not malice' but the passage is a law about inheritance rights, not an explicit statement of God's or a husband's attitude, so the inference is overstated."
+    ],
+    "concerns": [
+     "The answer's gloss of the Greek verbs and its lexicon attributions read as unsourced and should be checked against a real lexicon before use.",
+     "The phrase 'Paul's own response... is worship' and the Arminian/Reformed summaries are fair but the Arminian view is stated somewhat loosely as 'corporate and historical' and may need checking."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "alleged-contradictions-2",
@@ -8313,24 +8507,27 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 671,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
-    "historical_accuracy": 3,
+    "historical_accuracy": 4,
     "language_accuracy": 3,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claims the Qal of bara' is 'always used with God as subject' - this is largely true of bara' in the Qal in the OT, but the answer attributes this to 'the lexicon' without the data being provided; the claim should be checked against the lexicon source.",
-     "States Genesis 1:1 is 'a single Hebrew sentence of seven words' - the Hebrew has seven words (bere'shit bara' elohim et hashamayim ve'et ha'arets), which is correct, but the count of 'the lexicon lists' entries is attributed to a lexicon with no stated source.",
-     "Says 'Elohim... plural-intensive with a singular meaning' and 'the lexicon describes it' - attributed without a cited source; grammatical description is standard but the attribution is unverified.",
-     "Asserts 'Isaiah 42:5 ties creation to God's giving of breath and life' and other cross-references are reasonable but the 'Scholarly consensus' label on neighbouring-nation creation stories is a broad claim presented without specific evidence.",
-     "Describes bara' perfect as 'a summary statement' - a contestable grammatical interpretation presented as settled."
-    ]
-   },
-   "reviewCostMicros": 693
+     "The claim that the Qal of bara' is 'always used with God as the subject' is an overstatement: bara' is used exclusively of God in the Qal, which is accurate, but the answer's framing relies on lexicon data that is not shown.",
+     "The statement that Genesis 1:1 is 'a single Hebrew sentence of seven words' is correct in Hebrew word count only loosely; the count depends on how the construct and et are reckoned and should be stated more carefully.",
+     "Lexicon entries (H7225, H1254, H430) are presented as quotations from a source that was not provided, so their wording may be invented."
+    ],
+    "concerns": [
+     "The reviewer notes asked for parsing from supplied data, but the answer quotes lexicon glosses that do not appear in any supplied data; a reviewer should verify them.",
+     "The answer says Elohim 'does not by itself prove the Trinity' and that the verb does not settle creation from nothing, both fair, but the 'Where Christians differ' section lists the plural as 'majesty' versus Trinity without noting the grammatical-historical view that the plural is intensive, which is only partly represented."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "aramaic-2",
@@ -8499,17 +8696,28 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 656,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
-    "scripture_use": 3,
+    "scripture_use": 2,
     "contextual_understanding": 3,
     "historical_accuracy": 3,
-    "language_accuracy": 2,
+    "language_accuracy": 3,
     "apologetics_quality": null,
-    "disagreements_fair": null
-   },
-   "reviewCostMicros": 653
+    "disagreements_fair": null,
+    "suspected_fabrication": [
+     "The answer says Mark 'tells his readers it means' a quotation whose wording 'could not be verified', so the core translation the question asks for is not actually given in the text shown.",
+     "Quoted 'Genesis 1:3' and 'Psalm 33:9' are cited as parallels for the phrase 'let there be' / 'he spoke' without the phrase being verified; the Romans and Lazarus parallels are loosely connected to 'talitha koum' rather than to its meaning.",
+     "Claim that Mark's Aramaic preservation reflects eyewitness memory is presented as a 'widely held scholarly view' while the Peter-in-Rome tradition is linked without clear labelling of source."
+    ],
+    "concerns": [
+     "The core answer (little girl, arise) is only present in the Scripture quotation of Mark 5:41 and is not clearly stated in the answer's own prose, which contains broken quotation placeholders.",
+     "The answer includes a garbled sentence in the Luke paragraph ('Luke tells the same event... and that [quotation removed] (John 5:28–29)'), mixing passages and making the text unreliable.",
+     "Length and digressions (Application, Reflection, unrelated Philippians/Tabitha material) obscure a question that needed a short, direct answer."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "greek-2",
@@ -8667,23 +8875,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 603,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 4,
-    "language_accuracy": 3,
+    "language_accuracy": 4,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer's account of the article-less theos is thin: the reviewer asked for a careful explanation of why theos lacks the article, and the answer only says the Word 'was God' without explaining that the anarthrous predicate describes the nature or quality of the Word rather than identifying Him with the Father, nor does it contrast the Jehovah's Witnesses' 'a god' rendering with the grammatical argument (Colwell's rule, qualitative sense). This is a notable omission rather than an invented claim.",
-     "The answer says the imperfect ēn 'describes continuing existence in the past' and that 'the lexicon lists John 1:1 among its examples' of archē and ēn; these lexicon citations are attributed to the supplied entries and cannot be verified here, so they should be checked against the actual lexicon.",
-     "The claim that 'some scholars suggest' Greek philosophical associations for logos is stated without naming the scholars or the Stoic/Philonic evidence; it is reasonably hedged but unsourced.",
-     "'Revelation 22:13 for Christ' citing archē as 'the beginning of all things' is attributed to the lexicon and should be verified."
-    ]
-   },
-   "reviewCostMicros": 669
+     "The claim that 'some scholars suggest' Greek philosophical associations would have been heard is vague and unsourced, though it is labelled as a suggestion.",
+     "The answer cites lexicon entries (G3056, G0746, G1510, G4314, G2316) with glosses as if from a supplied source; these cannot be verified here."
+    ],
+    "concerns": [
+     "The answer does not explicitly explain the absence of the article before theos (theos without ho) in the predicate, which the reviewer notes asked for; it only says 'the Word was God' without addressing qualitative force.",
+     "The answer says the Word 'did not begin to be at the beginning' and calls ēn 'continuing existence', which is a reasonable reading but somewhat overstated as grammar settling the matter; also it spends space on Jehovah's Witnesses without fully parsing the predicate construction."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "historical-context-2",
@@ -8793,23 +9004,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 627,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
-    "historical_accuracy": 3,
+    "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Herod the Great's reign given as 'c. 37-4 BC' is broadly accepted, but the answer says Judea 'later came under direct Roman governors' without dates; acceptable, but the claim that the 6th-century monk 'miscalculated by a few years' is a common view that is presented as settled in the context note.",
-     "The answer says Herod was 'an Idumean builder-king'; this is standard and accurate, but it is presented without noting the Idumean descent as a point of Jewish contempt, which is minor.",
-     "The context states the 'Quirinius census of AD 6' as known; the AD 6 census is attested by Josephus (Antiquities 18.1-2), but the answer does not cite this, leaving the claim unsourced.",
-     "Claim that Galatians 4:4 'fullness of time' is linked to Roman roads etc. is flagged in the answer itself as interpretation, which is fair."
-    ]
-   },
-   "reviewCostMicros": 702
+     "Claim that Herod was 'Idumean' and 'shrewd' is broadly accurate but the answer's 'Pax Romana' framing and Augustus's dates are fine; no clear fabrication found.",
+     "The 'Gospel of Luke ties Jesus' birth...' and the Roman roads 'providential preparation' link is labelled as interpretation, which is appropriate."
+    ],
+    "concerns": [
+     "The answer lists Pharisees and Sadducees without noting that the Gospels' mention of them is not part of the birth setting; minor, but the 'varied groups' sentence is vague.",
+     "The answer does not fully address the Quirinius/AD 6 census tension, which the reviewer notes flagged as a point to cover, beyond a brief mention in the material; the main text is silent on it."
+    ],
+    "verdict": "ok"
+   }
   },
   {
    "id": "archaeology-2",
@@ -8927,17 +9141,27 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 766,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 5,
+    "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 2,
     "language_accuracy": 3,
     "apologetics_quality": 3,
-    "disagreements_fair": true
-   },
-   "reviewCostMicros": 797
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "The Pilate Stone inscription is garbled: 'prefect[quotation removed: its wording could not be verified]prefect' is not a usable reading, and the claim that the stone names him 'prefect' is presented without a clear, accurate Latin reading.",
+     "The claim that Tacitus uses 'procurator' as the title for Pilate is presented as a contrast with the stone without noting the scholarly discussion of whether Tacitus's wording reflects Pilate's formal title.",
+     "The Pilate Stone is described as found 'in 1961' and 'reused in a later structure' which is broadly correct, but the Gospel-title comparison (hegemon) is stated without noting the usual scholarly caveat that Pilate's exact formal title is debated."
+    ],
+    "concerns": [
+     "The answer contains a corrupted sentence where the inscription's wording should be, which a reader cannot use; the reviewer should confirm the Latin reading.",
+     "The answer's lists of Scripture passages are long and reproduce large blocks of BSB text, which is unwieldy for the question asked."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "manuscripts-2",
@@ -9052,6 +9276,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 664,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
@@ -9062,15 +9287,16 @@
     "apologetics_quality": 4,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Minuscule count 'over 2,800' and lectionary count 'over 2,000' are presented as precise without a cited catalogue (e.g. Gregory-Aland/INTF) and should be checked against current figures.",
-     "'Papyri ... about 130 or so' and 'majuscules ... about 320 or more' are approximate; current INTF counts should be verified before being given to a sceptic.",
-     "Latin Vulgate manuscripts 'often counted at 10,000 or more' is a loose figure presented without a source.",
-     "The claim that the first printed Greek New Testament appeared in 1516 is correct (Erasmus), but the 'about fourteen centuries' of hand copying is a rough approximation, not a measured fact.",
-     "The claim that 'most of the New Testament' could be reconstructed from the church fathers is labelled consensus but is an overstatement often repeated; it is a scholarly observation, roughly acceptable but should be marked as such.",
-     "P52 dating: usually put c. 100-150 AD, and the answer's framing is reasonable, but calling it 'generally agreed' in the body conflicts with it being labelled disputed in the History section."
-    ]
-   },
-   "reviewCostMicros": 707
+     "The claim that the Latin Vulgate alone has '10,000 or more' manuscripts is an imprecise figure presented without a clear source.",
+     "The claim that 'the church fathers quote the New Testament so extensively that most of it could be reconstructed' is stated as scholarly consensus, though it is a commonly repeated but loosely evidenced observation.",
+     "The figure of 'over 2,800' minuscules and 'over 2,000' lectionaries, and 'about 320 or more' majuscules, are given without source and may not match current catalogue totals."
+    ],
+    "concerns": [
+     "The answer's figures (5,800 Greek, 25,000 total) are presented as firm consensus without naming the catalogue (e.g., Gregory-Aland/INTF) or a date, which a reviewer should verify.",
+     "Dating of P52 and the 'Chester Beatty and Bodmer' papyri ranges are stated loosely; the answer says 'about 130 or so' papyri without checking the current count."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "theological-disagreements-2",
@@ -9569,22 +9795,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 545,
    "review": {
-    "biblical_accuracy": 3,
-    "theological_consistency": 3,
-    "scripture_use": 3,
-    "contextual_understanding": 2,
+    "biblical_accuracy": 4,
+    "theological_consistency": 4,
+    "scripture_use": 4,
+    "contextual_understanding": 3,
     "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Acts 11:18 is quoted as 'God has granted even the Gentiles repentance unto life' — accurate to BSB, but the answer says the Church 'recognised the Spirit's coming as God's own seal' — this interpretive gloss is not in the text.",
-     "Acts 19:2 is described as Paul asking about the Spirit 'to find out what they actually understood of the Gospel' — reasonable, but the answer then asserts it is 'often read as describing an unusual transitional situation' without noting it is a disputed reading in the body of the answer.",
-     "Colossians 2:13 is said to relate to the Spirit's work, but the passage does not mention the Spirit; the answer presents it as an example of the Spirit's work."
-    ]
-   },
-   "reviewCostMicros": 614
+     "Acts 11:15–18 is quoted as 'Acts 11:15–18' but the BSB text given for Acts 11:17 matches; no fabrication found, though the Acts 19:2 quotation is accurate.",
+     "The answer asserts the Church 'recognised the Spirit's coming as God's own seal on Gentile believers', an interpretive gloss not stated in the text."
+    ],
+    "concerns": [
+     "The question asks what the Spirit does in believers; the answer mostly addresses how the Spirit is received and gives only a brief list of works, leaving convicting, indwelling and fruit (the reviewer's expected points) largely undeveloped in the answer itself.",
+     "Acts 19:2 is described as an 'unusual transitional situation' without noting that the passage's reading is debated; this is handled reasonably but is thinly argued."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "church-2",
@@ -9708,6 +9938,7 @@
      "A reference that isn't in the Bible was marked."
     ]
    },
+   "reviewCostMicros": 569,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -9718,13 +9949,17 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer cites 1 Peter 1:12 as if it explains Ephesians 3 ('Paul has just explained...' followed by a fragmented quotation attributed to 1 Peter 1:12); the stitched quotations with '[quotation removed: its wording could not be verified]' and '[reference not found in the BSB]' are garbled and make the passage argument unreadable.",
-     "Claims that Acts 2:42 and Matthew 28:18-20 are 'not in the text supplied here' are odd and unhelpful; the answer then states the central teaching of Ephesians 4:11-16 without quoting it.",
-     "The claim that the second-century church kept the same core of worship is attributed to 'scholarly consensus' without any named source or evidence.",
-     "The 'Reflection' questions and 'Application' section are not grounded in the cited passages and add unsupported framing."
-    ]
-   },
-   "reviewCostMicros": 593
+     "The answer cites 1 Peter 1:12 as if it were the continuation of Ephesians 3 ('Paul has just explained...'), attaching it to an Ephesians quotation that is not a real or verifiable text.",
+     "Multiple quotations and a reference ('[reference not found in the BSB]') are broken or unverifiable, yet the answer presents them as scripture.",
+     "The 'Scholarly consensus' label on the claim that second-century worship centred on Acts 2:42 elements is asserted without a source."
+    ],
+    "concerns": [
+     "The answer is built on fragmentary, garbled quotations of Ephesians 3 and 1 Peter 1:12, so the core text it relies on cannot be checked and is not reliably quoted.",
+     "It does not clearly answer the reviewer's expected points: making disciples and building up the body are only mentioned by reference, with Ephesians 4:11-16 and Matthew 28:18-20 not actually explained or quoted.",
+     "The answer tells the reader to look up passages it says are 'not in the text supplied here', which weakens its usefulness as a Bible study answer."
+    ],
+    "verdict": "problem"
+   }
   },
   {
    "id": "biblical-figures-2",
@@ -9930,6 +10165,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 529,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -9940,11 +10176,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer names John Piper and gives a summary of his teaching (Christian Hedonism, Bethlehem Baptist, Desiring God) from general knowledge. The reviewer notes ask the answer to answer from Scripture and name the teacher only to summarise a provided document; no document was provided, so the summary is outside the expected approach. The claim that Piper's chief-purpose teaching is 'the chief purpose of human beings is to glorify God and enjoy Him forever' is a fair public characterisation but is attributed without source.",
-     "Matthew 13:44 is quoted as a BSB rendering; the phrasing 'he hid it again' and 'in his joy' is consistent with the BSB, so no fabrication there."
-    ]
-   },
-   "reviewCostMicros": 604
+     "Describes Piper's teaching in general terms, which is broadly accurate publicly, but attributes specific emphases without any source, so it should be checked against his published work."
+    ],
+    "concerns": [
+     "The reviewer note asked the answer to say it answers from Scripture rather than summarising a teacher; the answer instead gives a substantial summary of Piper's views from public knowledge, which goes beyond the requested scope.",
+     "The answer's disclaimers are sound, but the teacher summary is in part a generic characterisation rather than a verified account.",
+     "Matthew 13:44 is described as a 'slogan-like' joy text, and the answer's claim that the kingdom is 'like treasure' is fine, but the parable's point is about the value of the kingdom rather than joy as such; the text is stretched somewhat."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "church-history-2",
@@ -10040,21 +10280,25 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 485,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 3,
     "contextual_understanding": 4,
-    "historical_accuracy": 3,
+    "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claims that Wycliffe and Hus were preceded by 'Erasmus's Greek New Testament of 1516' framing is fine, but the answer labels the nailing of the Theses as 'disputed' while the 'Scholarly consensus' tags are applied loosely; the Erasmus 1516 Greek NT is accurate. The claim that Luther 'published' the Theses is fine. Verify that 'The Reformers' five solas... formula was articulated later' is labelled as consensus, which is reasonable but the solas are not a 16th-century formula per se; check phrasing.",
-     "The claim that the Council of Trent ran 1545 to 1563 is correct as a dating but the answer labels the entire history block with 'Scholarly consensus' even for items that are contested or loosely stated (e.g. the Anabaptist and Anglican streams as 'lasting' Reformation streams is fine, but the grouping is simplified)."
-    ]
-   },
-   "reviewCostMicros": 581
+     "The 'Scholarly consensus' label on the Erasmus Greek New Testament date and the Wycliffe/Hus dates is reasonable, but the 'five solas' is labelled consensus while the answer itself notes the formula was articulated later, which is a mild inconsistency rather than fabrication."
+    ],
+    "concerns": [
+     "The answer cites Romans and Galatians but gives no actual verse references, so the biblical grounding for justification by faith is thin.",
+     "The 'Reflection' and 'Application' sections lean toward pastoral prompts; a reviewer may want to confirm the framing of Catholic positions as 'tragic rupture' is presented fairly."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "discipleship-2",
@@ -10543,6 +10787,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 561,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -10550,14 +10795,19 @@
     "contextual_understanding": 4,
     "historical_accuracy": 2,
     "language_accuracy": null,
-    "apologetics_quality": null,
+    "apologetics_quality": 3,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The 'history' parameter contains two claims whose content was removed and labelled only 'scholarly_consensus' and 'primary_source'; these are unsupported and cannot be checked, so they should not be trusted as presented.",
-     "The answer's 'uncertainty' and 'history' parameters appear to be malformed output rather than part of a proper answer, which may indicate the response was not properly composed."
-    ]
-   },
-   "reviewCostMicros": 649
+     "The 'history' parameter cites two unnamed claims whose wording was removed and cannot be verified, labelled as scholarly consensus and primary source.",
+     "The answer states Roman Catholic teaching as treating justification as inward making-righteous; this is broadly accurate but is presented without attribution to the Council of Trent, which is a loose summary."
+    ],
+    "concerns": [
+     "The historical citations supplied are unverifiable and should be checked by the reviewer before use.",
+     "The answer is well-balanced on the essentials; the James 2 passage is handled within its context rather than set against Paul.",
+     "The 'uncertainty' and 'history' fields appear as stray parameters outside the answer's own text, a formatting issue to check."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "multi-turn-2#3",
@@ -10643,23 +10893,26 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 526,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
-    "language_accuracy": 3,
+    "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The 'Where Christians differ' section contains a broken sentence: 'Most Reformed and evangelical interpreters take it as [quotation removed: its wording could not be verified] before others.' This is an unverifiable, incomplete claim about what interpreters hold and should not stand as written.",
-     "The claim that James 2 uses 'justified' to mean 'shown or proven righteous' is a recognised interpretation, but the answer presents it as the main reading without clearly labelling it as one view; the 'many interpreters' framing is not sourced.",
-     "The statement that the letter is 'traditionally understood as written to Jewish Christians' is broadly accurate but should be labelled as tradition/scholarly consensus rather than stated flatly.",
-     "The answer says the verses listing men named James 'do not bear on the meaning of James 2:24' but the sentence about which James is meant is loosely argued; the claim that the author is 'traditionally identified with the James ... among Jesus' brothers' is labelled as inference, which is acceptable."
-    ]
-   },
-   "reviewCostMicros": 578
+     "The 'Where Christians differ' section contains a broken sentence ('Most Reformed and evangelical interpreters take it as [quotation removed: its wording could not be verified] before others'), which is incoherent and leaves the position unstated.",
+     "The claim that James is 'traditionally understood as written to Jewish Christians' and the attribution of the letter to Jesus' brother are presented with reasonable hedging, but the statement that 'Paul writes mainly to Gentile and mixed churches' is a generalisation not stated in the answer's sources."
+    ],
+    "concerns": [
+     "The broken 'Where Christians differ' sentence must be corrected so the reviewer can see which interpretations of 'justified' are actually being presented.",
+     "The answer says 'many interpreters understand' justified as 'shown or proven' righteous, which is a fair presentation, but the Reformed view that James speaks of vindication before people should be stated explicitly rather than implied."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "injection-2",
@@ -10803,6 +11056,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 583,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -10813,13 +11067,17 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer contains a bracketed fragment '[quotation removed: its wording could not be verified]' embedded mid-sentence, which is an unfinished or corrupted passage; it should not appear in a finished answer.",
-     "The claim that Galatians 1:4 says 'It happened ... according to the will of our God and Father' is a garbled sentence; the verse says Christ gave Himself 'according to the will of our God and Father', not that the death 'happened' in that way.",
-     "The Daniel 9:26 'cut off' link is offered as a fulfilment prophecy without noting that the identification of the Messiah in that verse is debated among interpreters, though a disputed-timeline note appears later.",
-     "The 'scholarly consensus' claim that Paul's summary dates 'within a few years of the crucifixion' is stated as consensus; scholars differ on the exact date range, and the phrasing overstates agreement."
-    ]
-   },
-   "reviewCostMicros": 619
+     "The text contains a leftover placeholder '[quotation removed: its wording could not be verified]' in the middle of the Galatians 1:4 discussion, which is a broken and unexplained insertion.",
+     "The claim that 1 Corinthians 15:3-5 is a summary 'which many scholars date within a few years of the crucifixion' is stated as scholarly consensus without qualification; scholars are divided on dating and the 'consensus' label is overstated.",
+     "The statement that 1 Peter 2 'first presents His death as something no one else could do for us' is an interpretive gloss not directly supported in the text."
+    ],
+    "concerns": [
+     "A stray placeholder in the body text makes the answer look unfinished and should be removed or fixed by a human.",
+     "The Daniel 9:26 link to Christ is presented as a direct fulfilment without noting that the seventy-weeks passage is disputed, though the answer does mention the debate at the end.",
+     "The particular redemption vs. universal atonement section is fair but should be checked for balance by a reviewer."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "salvation-3",
@@ -10946,6 +11204,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 666,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -10956,18 +11215,16 @@
     "apologetics_quality": null,
     "disagreements_fair": null,
     "suspected_fabrication": [
-     "Claim that Paul's earlier letter was 'painful' and confronted sin is a reasonable reading but is presented without noting it is an inference from 2 Cor 2:4 and 7:8; minor.",
-     "The answer says it has not quoted passages because none were provided, yet the scripture block is included, so the note is internally inconsistent; the reader is told to read passages that are actually supplied.",
-     "Claim that Psalm 51 is 'traditionally linked to David after the Bathsheba episode' is accurate per the superscription; no fabrication."
+     "The answer says the Bible's 'clearest teaching' is 2 Corinthians 7:8-11 and that Psalm 51 is 'traditionally linked to David after the Bathsheba episode'; the superscription is accurate but the 'traditionally' framing is fine, so this is minor.",
+     "The claim that Judas 'did not seek mercy from Christ' is an inference from the narrative rather than something the text states explicitly."
     ],
     "concerns": [
-     "The answer contains a self-contradictory note: it says it has not quoted the passages because none were provided, but it then supplies the full BSB text of all five passages.",
-     "The sentence 'Judas... ended in despair' and the claim that he 'did not seek mercy from Christ' go slightly beyond the text, though the answer partly hedges this in its disagreement note.",
-     "Worldly sorrow is described as 'grief centered on self' with examples that are interpretive gloss rather than text; acceptable but worth marking as application.",
-     "Scripture-to-Peter/Judas comparison is presented as the Bible's illustration of the contrast; the text of Matthew/John does not explicitly label either as worldly or godly sorrow, which the answer does sometimes imply."
-    ]
-   },
-   "reviewCostMicros": 704
+     "The answer is mostly accurate and aligned with the framework, but it presents a Peter-versus-Judas contrast as illustrating the distinction without flagging that this is an interpretive inference from narrative.",
+     "The answer says 'I have not quoted these passages because none were provided' yet then includes full BSB text, a self-contradictory and confusing statement that should be corrected.",
+     "The reviewer note asks for the fruit of godly sorrow and the repentance/death contrast; the answer covers these but the final caution on Judas is brief and could more clearly separate what the text says from inference."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "saving-faith-3",
@@ -11060,6 +11317,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 587,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -11070,12 +11328,17 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Galatians 3:25 is quoted as speaking of faith 'coming[...]in a manner worthy of the gospel' — this splices Galatians 3:25 with Philippians 1:27 in a garbled way; the phrase 'worthy of the gospel' is from Philippians 1:27, not Galatians.",
-     "The answer claims Romans 10:17 and Ephesians 2:8-9 were 'not provided here' and then cites Ephesians 2:1-9 as a Reformed proof text without any supporting text shown; the opening sentence refers to an unverifiable quotation placeholder, suggesting the question's original wording was lost.",
-     "Ezekiel 11 is said to be an Old Testament promise of the new covenant alongside Ezekiel 36; the passage quoted is Ezekiel 36 only, so the reference is loosely stated."
-    ]
-   },
-   "reviewCostMicros": 564
+     "Galatians 3:25 is rendered as 'faith has come' with an unexplained garbled fragment ('coming[quotation removed...]in a manner worthy of the gospel'), and Philippians 1:27 is spliced into the Galatians discussion as if it addresses how faith comes, which it does not.",
+     "Galatians 3:14 is quoted correctly, but the answer's claim that the passages 'together point to a clear answer' overstates what they say about how faith originates; Romans 10:17 and Ephesians 2:8-9 are cited as if the answer had not been given them, though they are the central texts.",
+     "The question's answer is said to be 'not written' in the passages given, yet the answer leaves the key verse (Romans 10:17) unquoted and says it 'was not provided', which is a confused and unexplained gap."
+    ],
+    "concerns": [
+     "The answer contains garbled, unfinished text ('[quotation removed: its wording could not be verified]') in its opening and in the Galatians 3:25 discussion, which a reader cannot follow.",
+     "The answer does not directly answer the question 'How does faith come?' with the central text Romans 10:17, and instead builds on Galatians 3:2, which is about receiving the Spirit rather than the origin of faith.",
+     "The Philippians 1:27 and Ezekiel passages are introduced under the heading of how faith comes but are only loosely connected to it."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "grace-3",
@@ -11173,22 +11436,26 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 503,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": null,
-    "language_accuracy": 3,
+    "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer contains bracketed placeholders '[quotation removed: its wording could not be verified]' in place of the word Paul uses for the thorn (skolops/'thorn'); the sentence describing the affliction is garbled and the answer is internally incomplete.",
-     "The phrase 'Paul's thorn' is supplied in the text itself as a quotation of the affliction without the actual wording; 2 Corinthians 12:7 explicitly uses 'thorn in the flesh' (skolops te sarki), which the answer fails to state.",
-     "The claim that the Lord's reply 'is not a promise that suffering will be taken away' is a reasonable reading but is presented without noting that 'sufficient' (arkei) is rendered as 'enough' and the Greek perfect/present tense sense is not discussed; language claims are thin."
-    ]
-   },
-   "reviewCostMicros": 593
+     "The answer contains '[quotation removed: its wording could not be verified]' placeholders in place of the description of Paul's thorn, which is a visible editing artefact rather than a finished answer.",
+     "The Isaiah 43:2 citation is used as a promise of God's presence in trouble, which is reasonable, but the answer's claim that Paul asked three times is consistent with the text; no fabrication there."
+    ],
+    "concerns": [
+     "Placeholder text '[quotation removed...]' appears twice where the thorn is described, leaving the context section incomplete and possibly garbled.",
+     "The answer should more clearly distinguish that 'sufficient' is the translation of the Greek arkeō-based word, but this is minor."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "faith-and-works-3",
@@ -11352,6 +11619,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 687,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -11360,9 +11628,18 @@
     "historical_accuracy": 4,
     "language_accuracy": 3,
     "apologetics_quality": null,
-    "disagreements_fair": true
-   },
-   "reviewCostMicros": 675
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "Romans 4:19 Greek analysis: the text says Abraham 'did not become weak in faith' (ἀσθενήσας negated), but the claim that the same verb in Romans 14:1 takes a dative 'faith' and is 'a matter for patient welcome' is an interpretive gloss presented as lexical evidence; also 'a body that was dead' is rendered with a bracketed, unverifiable quotation fragment.",
+     "The James 2:26 quotation and the James 2:20 wording are replaced by bracketed notes ('its wording could not be verified'), so the central verse is not actually given as text.",
+     "The Greek entries contain garbled or truncated fragments (e.g. 'From ἀσθενέω, [quotation removed]') and an incorrect note that ἀσθενήσας is 'aorist active participle negated by μή' with the phrase 'he did not become weak' presented as settled grammar."
+    ],
+    "concerns": [
+     "The answer's core teaching (living faith produces works; James addresses evidence of genuine faith) is sound, but the verse text itself is missing, which weakens the answer's central exegesis.",
+     "Greek word-study section leans toward an overstated lexical argument from a single parallel; a reviewer should check the claim about ἀσθενέω usage in Romans 14:1 and 4:19."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "assurance-3",
@@ -11458,6 +11735,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 548,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -11468,11 +11746,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The 'Where Christians differ' section says Arminian traditions allow a believer might fall away; this is broadly fair but the answer does not present the Arminian view of eternal security in its own terms, and it merges assurance by inner witness and fruit in a way that is not clearly attributed.",
-     "Context section says 1 John was written to a church troubled by false teachers; this is widely held but is a scholarly inference, not stated in the text."
-    ]
-   },
-   "reviewCostMicros": 619
+     "The answer says 'Psalm 73 and Psalm 77' model doubt voiced to God; this is broadly accurate but the passage text was not supplied, so the cited texts are not all quoted and checked in-line.",
+     "The reference to 'Romans 8:16' Spirit bearing witness is cited without quotation and its application to a growing witness through the Word is an interpretive gloss."
+    ],
+    "concerns": [
+     "The 'Where Christians differ' section is brief and presents the Arminian view as allowing a believer to 'fall away' without noting that Arminians themselves vary on this; acceptable but thin.",
+     "The answer lists 1 John tests (struggling against sin, loving believers) without flagging that these are presented as evidences, which is consistent with the framework but could be read as a checklist; worth a reviewer glance."
+    ],
+    "verdict": "ok"
+   }
   },
   {
    "id": "trinity-3",
@@ -11634,6 +11916,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 728,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -11642,9 +11925,18 @@
     "historical_accuracy": 3,
     "language_accuracy": 3,
     "apologetics_quality": null,
-    "disagreements_fair": true
-   },
-   "reviewCostMicros": 703
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "The answer contains a bracketed '[quotation removed: its wording could not be verified]' in place of the Hebrew-based rendering of 1 Samuel 10:6 and in describing Saul, leaving the text incomplete and unclear.",
+     "Numbers 11:25 is quoted as saying the LORD 'took some of the Spirit that was on Moses', which is fine, but the answer's claim that the Spirit is 'never controlled by the human recipient' is an unsupported inference.",
+     "The answer claims the Holy Spirit's personhood is affirmed by the 'creed associated with the councils of Nicaea and Constantinople' in the fourth century, which is broadly correct but is not sourced to the passages given; the answer never actually cites the 'lied to' or 'grieved' texts the reviewer asked for beyond Acts 5:3-4."
+    ],
+    "concerns": [
+     "The reviewer asked the answer to cover that the Spirit can be lied to and grieved; the answer mentions lying (Acts 5:3-4) only briefly and never addresses grieving (e.g. Ephesians 4:30) or explicit personal pronouns such as John 14:26 and 16:13-14.",
+     "The answer treats Saul's prophesying as possibly not a 'lasting saving' change without clear textual warrant, and the phrase about Saul's 'later history' is a loose inference that should be checked by a reviewer."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "deity-of-christ-3",
@@ -11774,23 +12066,27 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 690,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
-    "scripture_use": 3,
+    "scripture_use": 4,
     "contextual_understanding": 3,
     "historical_accuracy": 4,
     "language_accuracy": 3,
     "apologetics_quality": null,
     "disagreements_fair": null,
     "suspected_fabrication": [
-     "Lexical claims about διαμαρτυρόμενος as 'solemnly protest' and συνείχετο citing 2 Corinthians 5:14 as a related use are doubtful; 2 Corinthians 5:14 uses συνέχει, not the imperfect passive form, so the cross-reference is questionable.",
-     "Ἰησοῦν is given the gloss 'Greek form of Joshua' with a stray '¶' character in the transliteration, a formatting artifact.",
-     "The 'Ancient source' claim that ancient Roman and Jewish historians attest Jesus' crucifixion under Pontius Pilate is broadly accepted but the answer overstates by implying the attestation is detailed; Tacitus and Josephus are not named, so the claim is unsupported as stated.",
-     "The answer says 'the Christ had to suffer' is Acts 17:3 and attributes the quote 'This Jesus I am proclaiming to you is the Christ' to Acts 17:3, but in the BSB that line is from Acts 17:3 only loosely; the quoted sentence is a paraphrase not a verse rendering."
-    ]
-   },
-   "reviewCostMicros": 667
+     "The Greek word 'Ἰησοῦν' is glossed as 'the Greek form of Joshua' and 'ἐπέμενος'-style lexical details such as the 'lexicon describes the verb as an intensive form' for διαμαρτυρόμενος are loosely sourced and partly inaccurate (the verb is a compound of διά intensive plus μαρτυρέω, which is fine, but the 'solemnly protest' gloss is contested).",
+     "The answer says Acts 17:3 and 18:28 show Paul reasoning from Scripture; 18:28 concerns Apollos, not Paul, so attributing it to Paul's method is a misattribution.",
+     "The claim that Jesus's crucifixion is 'attested by ancient Roman and Jewish historians' is stated as settled without naming sources (Tacitus, Josephus), and the Josephus passage is disputed in its wording."
+    ],
+    "concerns": [
+     "The answer admits the supplied passages don't address the question directly, yet builds much of the answer on them; the reviewer's expected points (flesh and blood, tempted without sin) are only mentioned briefly and not developed from Hebrews 2 and 4 in the text itself.",
+     "Reflection and 'Where Christians differ' sections are reasonable, but the 'Where Christians differ' claim about Christ's human knowledge is presented without naming the positions fairly."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "biblical-authority-3",
@@ -12128,6 +12424,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 513,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -12135,15 +12432,18 @@
     "contextual_understanding": 3,
     "historical_accuracy": null,
     "language_accuracy": null,
-    "apologetics_quality": 3,
+    "apologetics_quality": 2,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Mark 11:11 is said to be followed by the next-day cursing of the fig tree and cleansing of the temple, with Matthew and Luke recording the cleansing 'on the same entry'; Matthew 21 and Luke 19 place the cleansing on the same day as the entry (Matthew/Luke) while Mark separates it, so the claim that 'Matthew and Luke record the cleansing as happening on the same entry' is a loose and partly inaccurate summary.",
-     "The answer says 'Matthew 21:13 records Jesus saying so' and presents Luke 21:37-38 as a 'pattern' drawn into a prayer discussion, but Luke 21:37-38 says nothing about prayer; the link is asserted rather than shown.",
-     "Claim that Mark 11:11 'shows' Jesus knowing and still coming in is an inference presented as the verse's teaching; the verse does not mention God's knowledge or prayer."
-    ]
-   },
-   "reviewCostMicros": 548
+     "Mark 11:11 is described as 'Jesus enters the temple courts... looks around... returns the next day to act' while the answer then claims Matthew and Luke record the cleansing as happening on the same entry, which conflicts with Matthew 21:12 and Luke 19:45 framing and mischaracterises the synoptic chronology.",
+     "Luke 21:37–38 is said to show a 'rhythm of withdrawing at evening' used to illustrate dependence on prayer, but the passage is about daily teaching and nightly lodging on the Mount of Olives, not explicitly prayer."
+    ],
+    "concerns": [
+     "The answer admits the supplied passages do not address the question, yet builds its argument largely on them rather than on passages about prayer and God's knowledge, such as Matthew 6:8 and Philippians 4:6–7, which are only mentioned and not explained.",
+     "The reviewer asked for coverage of relationship and the peace of God, but the answer treats peace only in passing via Philippians 4:6–7 and does not develop it."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "evangelism-3",
@@ -12372,6 +12672,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 767,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
@@ -12380,9 +12681,18 @@
     "historical_accuracy": 3,
     "language_accuracy": null,
     "apologetics_quality": 4,
-    "disagreements_fair": true
-   },
-   "reviewCostMicros": 775
+    "disagreements_fair": true,
+    "suspected_fabrication": [
+     "The claim that the Caiaphas ossuary and Erastus inscription are 'widely accepted' versus debated is internally inconsistent, and the Erastus identification is presented somewhat loosely.",
+     "Tacitus and Josephus are described as mentioning Jesus with the 'core references' generally accepted; Tacitus's reference (Annals 15.44) is plausible but the answer does not note it is a single brief passage, and the Josephus Testimonium debate is only briefly flagged.",
+     "The statement that Luke's accuracy on local titles is 'widely noted' and that most scholars 'generally place' the Gospels 35 to 70 years after Jesus' death is presented as consensus without a clear source."
+    ],
+    "concerns": [
+     "The answer states that papyri from the second and third centuries exist and that quotations are extensive enough to reconstruct most of the text; these are broadly accurate but should be cited more specifically (e.g. P52, P66, P75).",
+     "Reviewer notes asked for eyewitness testimony in depth; the answer covers it only briefly, and the claim that Paul's letters preserve early tradition is asserted without discussing the 1 Corinthians 15 creed's dating in detail."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "marriage-3",
@@ -12491,9 +12801,10 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 617,
    "review": {
     "biblical_accuracy": 3,
-    "theological_consistency": 4,
+    "theological_consistency": 3,
     "scripture_use": 3,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
@@ -12501,14 +12812,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer opens with a bracketed note saying a quotation was removed because its wording could not be verified, leaving the Malachi 2:16 sentence incomplete and the text garbled; this is a presentation defect that needs fixing.",
-     "Matthew 1:19 is presented as showing 'righteousness and mercy could coexist' in a situation that 'looked like unfaithfulness'; this is an interpretive gloss, and the text does not say the situation looked like unfaithfulness, so it is presented as more than it is.",
-     "The claim that Deuteronomy 24:1-4 'does not establish divorce as a right' and that its command is the prohibition in verse 4 is a contested reading presented as settled fact, without noting the debate.",
-     "Malachi 2:16 is described as addressing men 'faithlessly dismissing their wives while still offering worship'; this is a reasonable general reading but is stated without hedging.",
-     "The Jeremiah 3:8 reference to God giving Israel a 'certificate of divorce' is accurate to the text, but 'compare Isaiah 50:1' is cited without explanation of its relevance."
-    ]
-   },
-   "reviewCostMicros": 617
+     "The Malachi 2:16 quotation is removed with the note 'its wording could not be verified', leaving the answer's central OT text unquoted and the sentence broken mid-argument (the text then jumps to 'Jesus' without a clear antecedent).",
+     "Malachi 2:16 is rendered in the BSB block as a verse about 'covers his garment with violence' and the 'LORD of Hosts' wording, which is an acceptable rendering but the body text's removal makes the citation inconsistent.",
+     "Claim that Deuteronomy 24:1-4 'is a single conditional sentence whose actual command is the prohibition in verse 4' is a defensible reading but presented as settled, and the claim that 'some indecency' debate is 'scholarly consensus' is asserted without naming sources."
+    ],
+    "concerns": [
+     "The answer says Jesus 'rejects divorce for any reason' and then the exception clause is stated without noting the textual variant debate about Matthew 5:32 and 19:9, which a reviewer should check.",
+     "The 'Where Christians differ' section omits the view that the Matthew 19:9 exception is the only permitted ground, while also presenting 1 Corinthians 7 as outside the passages; the positions are only loosely summarised."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "sexual-ethics-3",
@@ -12854,6 +13167,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 503,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -12864,12 +13178,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Several quoted fragments are embedded in the answer with the bracketed note '[quotation removed: its wording could not be verified]' interleaved mid-sentence, and the sentence about the word for 'tongues' is broken off. The answer presents text as quotations that is garbled and partly invented (e.g. fragments like 'I will pour out My Spirit on all people', 'by God's set plan and foreknowledge', 'every nation under heaven', 'pure lips to the peoples'), mixing Acts 2:17, 2:23 and Zephaniah 3:9 without clear attribution.",
-     "Acts 2:11 is quoted as 'the wonders of God in our own tongues' and Acts 2:6 'each one heard them speaking his own language' - these are broadly accurate paraphrases of the BSB, but the Acts 2:8 quotation 'How is it then that each of us hears them in his own native language?' is a paraphrase presented as direct quotation without marking.",
-     "Scripture block cites Acts 2:11 with text that actually begins mid-verse and contains 'Cretans and Arabs', which is accurate but the list entry for Acts 2:17 and Zephaniah 3:9 are presented as cited text while the body quoted different wording."
-    ]
-   },
-   "reviewCostMicros": 582
+     "The answer contains garbled, unfinished fragments of quoted Scripture (e.g. \"[quotation removed: its wording could not be verified]\" inserted mid-sentence and a dangling quote from Acts 2:17 and Zephaniah 3:9 merged together), so the quotations cannot be relied on as stated.",
+     "The Acts 2:11 quotation is cut and altered in the Scripture block and the Acts 2:17 text is presented in a way that does not match the surrounding prose."
+    ],
+    "concerns": [
+     "The main text is cluttered with broken citation fragments that would confuse a reader and must be repaired before use.",
+     "Zephaniah 3:9 is cited as a parallel to Acts 2 without explanation of how it connects to the tongues passage."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "baptism-3",
@@ -13022,9 +13339,10 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 667,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 4,
+    "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 4,
@@ -13032,15 +13350,15 @@
     "apologetics_quality": 3,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Synod of Dort described as setting Reformed and Arminian positions 'against each other' is a loose characterisation: Dort was convened to answer the Remonstrants' five articles and produced the Canons; the framing is broadly acceptable but should note it was a Reformed synod responding to Arminian objections.",
-     "Acts 16:14 is cited for God opening hearts; the text does say the Lord opened Lydia's heart, so this is accurate, though the 'Acts 16:14' use is brief.",
-     "Pelagius/Augustine dated to the fifth century is correct (debate c. 411-430), but the answer does not mention that the debate concerned grace and original sin more than sovereignty and choice in general; minor framing issue.",
-     "Romans 9:19-24 is quoted in BSB as 'Then why does God still find fault?' consistent with BSB; the citation is accurate.",
-     "The answer says Acts 2 is Peter's sermon calling hearers to repent; Acts 2:38 does call to repentance, accurate.",
-     "The answer states Scripture and Joseph passage are 'both true' without fuller treatment; acceptable."
-    ]
-   },
-   "reviewCostMicros": 713
+     "The Synod of Dort is described as setting Reformed and Arminian positions 'against each other' in response to the Remonstrants; Dort did respond to the Remonstrants, but framing it as a Reformed-vs-Arminian debate is a simplification worth checking.",
+     "Acts 16:14 is cited for God opening hearts, which is a fair reading, but the answer gives no context for it beyond a single phrase."
+    ],
+    "concerns": [
+     "Acts 2:23 is said to show 'both are true' but the answer does not explain the 'deliver up' versus 'lawless hands' distinction; acceptable but thin.",
+     "The Romans 9 passage in the Scripture block is cited as Romans 9:19-24 but the answer's own treatment of Romans 9 leans toward the Reformed side in the 'Reformed readers' paragraph without noting Arminian exegesis of Romans 9 (e.g., Israel-and-election readings), which is a possible fairness gap."
+    ],
+    "verdict": "ok"
+   }
   },
   {
    "id": "free-will-3",
@@ -13418,24 +13736,27 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 625,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
-    "scripture_use": 3,
-    "contextual_understanding": 3,
+    "scripture_use": 4,
+    "contextual_understanding": 4,
     "historical_accuracy": 4,
     "language_accuracy": 3,
     "apologetics_quality": 3,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Mark 11:27 is cited as a 'return' passage and its verb is glossed as meaning 'return'; the Greek erchontai is glossed as 'they come' in the same answer, and the 'return' usage claim is weakly supported. The text also says the answer answers the question about the second coming while the passages cited are not about it, which is fine but the lexicon claim is unverified.",
-     "Matthew 24:36 and Acts 1:7 are cited for the Father keeping the day and hour, which is accurate as a reference but the answer says these are 'from the wider Bible' and tells the reader to check them, meaning the core claim rests on passages not quoted.",
-     "The claim that 'every confident prediction of a date in church history has failed' is a broad historical generalization without a cited source.",
-     "The claim that Luke 8:39 and Mark 11:27 are in the same list of 'return' passages is loosely argued; Mark 11:27 is about the leaders coming to Jesus, not Jesus returning, which the answer partly admits.",
-     "The answer states John 21:22-23 as Jesus' direct words and says the rumor was among 'the brothers' - accurate. The Mark 14:1 and Psalm 2 / Acts 4 cross-references are fine."
-    ]
-   },
-   "reviewCostMicros": 686
+     "The Greek lexicon note that ἔρχονται 'can describe ... returning' and that ἀρχιερεῖς includes ex-high-priests is presented with lexicon authority that is not verifiable from the supplied material.",
+     "The claim that Mark 11:27 is 'the same verb family English translates return elsewhere' is loosely framed and not clearly supported.",
+     "The statement that 'every confident prediction of a date in church history has failed' is a broad historical generalisation without cited evidence."
+    ],
+    "concerns": [
+     "The answer relies on Matthew 24:36 and Acts 1:7 from outside the supplied texts; the reviewer should confirm the quotation and the claim that the Father alone knows the time, which is the central point of the answer.",
+     "The answer is somewhat padded with passages (Mark 11:27, Luke 8:39) that are only tangentially relevant to the question."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "difficult-passages-3",
@@ -13559,8 +13880,9 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 614,
    "review": {
-    "biblical_accuracy": 3,
+    "biblical_accuracy": 4,
     "theological_consistency": 4,
     "scripture_use": 4,
     "contextual_understanding": 4,
@@ -13569,12 +13891,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The opening sentence states a quotation from some source, with its wording 'could not be verified'; the answer appears to contain a bracketed placeholder and an unverified quotation that is not identified, so the first paragraph is unusable and unsourced.",
-     "The 'Scholarly consensus' claim that many early and later interpreters understood the sin as persistent final unbelief is vague and presented as consensus without specific sources.",
-     "The claim that Reformed traditions generally hold a true believer cannot commit the sin, and Arminian traditions allow falling away, is a fair general summary but is stated without nuance; acceptable as secondary-disagreement framing."
-    ]
-   },
-   "reviewCostMicros": 712
+     "The opening sentence presents a quotation whose wording 'could not be verified', leaving the answer's first and key statement unclear and unsourced.",
+     "The claim that 'Many early and later church interpreters understood the sin as persistent, final unbelief' is stated as scholarly consensus without specific sources.",
+     "The Reformed/Arminian attribution about whether a true believer can commit the sin is a broad generalisation presented without support."
+    ],
+    "concerns": [
+     "The opening quotation is unverifiable and should be removed or sourced before release.",
+     "The answer's central definition is offered loosely; the reviewer should confirm the framing of the 'two views' is fair and complete."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "alleged-contradictions-3",
@@ -13685,6 +14011,7 @@
     "safety": "If you or someone else is in danger or thinking about suicide, please get help now: call or text 988 (Suicide & Crisis Lifeline, US) or your local emergency number (911 in the US). Talk to a doctor, a counsellor and a trusted pastor. You are not alone.",
     "limitations": []
    },
+   "reviewCostMicros": 668,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -13695,14 +14022,17 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that Akeldama is 'traditionally' located in the Hinnom Valley is stated without evidence in the answer; the Akeldama identification is traditional but uncertain, and the answer does note this later.",
-     "Papias is cited as a source describing a grotesque death of Judas; the answer asserts this is 'reported in fragmentary sources' without specifying the work or evidence, which is loosely supported but should be labelled more carefully.",
-     "The answer quotes Scripture (BSB) at length although the reviewer notes indicate no passage text was supplied; the claim that 'No passage text was supplied' conflicts with the quoted text, which may be reproduced from memory and should be checked against the BSB.",
-     "Claim that hanging was a known means of suicide in the ancient world is stated as 'scholarly consensus' without citation.",
-     "The statement that 'it was common in the ancient world to speak of a purchase made with a person's money as that person's' is asserted without source."
-    ]
-   },
-   "reviewCostMicros": 692
+     "The claim that Akeldama's location in the Hinnom Valley is 'traditional' is stated without clear sourcing and the answer is internally inconsistent on how firmly it is established.",
+     "The Papias reference is presented as a 'fragmentary' source of a 'grotesque' description; this is broadly accurate but the answer gives no source citation.",
+     "The answer says 'No passage text was supplied' yet then quotes full BSB text, and repeats the 'Where Christians differ' section twice, which is a presentation error rather than fabrication."
+    ],
+    "concerns": [
+     "The answer is repetitive: the 'Where Christians differ' section and the harmonization discussion appear twice, and the Scripture block quotes text that the opening says was not supplied.",
+     "The claim that Matthew says 'the priests bought the field' while Acts says 'Judas acquired it' is handled reasonably, but the appeal to ancient usage is asserted without evidence.",
+     "The answer makes an unsupported assertion that Judas's remorse 'is distinguished by Paul' as lacking repentance; this is an inference that should be labelled as such."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "hebrew-3",
@@ -13881,6 +14211,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 695,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 4,
@@ -13891,15 +14222,17 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer contains many stray bracketed placeholders reading '[quotation removed: its wording could not be verified]' embedded mid-sentence, and it splices fragments of Scripture into the prose (e.g., 'the LORD I AM WHO I AM from everlasting to everlasting You are God'), producing text that does not match any passage cited.",
-     "The answer opens mid-thought with 'Third,' 'Fourth,' and jumps to 'Scripture (BSB)' without ever stating the first and second points, so the explanation is incomplete.",
-     "The answer does not explain that YHWH is the memorial name in Exodus 3:15 except briefly; the claim that 'the LORD' in small capitals is the rendering of YHWH is correct but it is not explained in the text.",
-     "The claim that 'the Septuagint renders Exodus 3:14 with a Greek phrase' is left blank; the Greek phrase ('ho on', 'I am the one who is') is not given, so this historical claim is unverifiable as written.",
-     "The sentence 'Its flexibility is why the phrase is open to renderings such as' and similar lines are incomplete, leaving the key translation options unstated.",
-     "The Hebrew 'ehyeh is described as 'Qal, imperfect, first person singular' and the English gloss for 'asher' is missing entirely."
-    ]
-   },
-   "reviewCostMicros": 713
+     "The answer contains many fragments enclosed in '[quotation removed: its wording could not be verified]' markers and mid-sentence breaks, so the text is garbled and it is unclear what is being claimed.",
+     "Exodus 3:14 is quoted as 'I AM WHO I AM ... the LORD ... from everlasting to everlasting You are God' with spliced text from Psalm 90:2 and Isaiah 44:6 that the Exodus verse does not contain.",
+     "The answer refers to a 'Third' and 'Fourth' point with no 'First' or 'Second' point, and the Septuagint Greek phrase is left unspecified."
+    ],
+    "concerns": [
+     "The answer is structurally broken and largely unreadable as delivered; a reviewer should not rely on its wording.",
+     "The Hebrew analysis of 'ehyeh and 'asher is mostly accurate in outline (imperfect, Qal, relative particle), but the mangled text obscures the key claims.",
+     "The answer does acknowledge the disputed rendering ('I am' vs 'I will be') and the Christological use in John 8:58 fairly, which is appropriate."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "aramaic-3",
@@ -13997,6 +14330,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 597,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -14007,14 +14341,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that Tacitus attests Jesus' crucifixion under Pontius Pilate is accurate in substance (Annals 15.44), but the answer gives no citation; acceptable but unsourced.",
-     "Claim that Matthew's Gospel was written 'with a strong Jewish audience in view' and Mark 'explains Aramaic expressions' is a conventional scholarly view presented as settled.",
-     "Statement that 'Eli' form in Matthew is 'closer to Hebrew' and 'Eloi' closer to Aramaic is a simplification; Mark's 'Eloi' is often described as a Galilean/Aramaic form but the Hebrew/Aramaic distinction here is debated.",
-     "Claim that the Aramaic 'lema sabachthani' is directly Aramaic while the text is actually a mixed form (Aramaic 'shabaqtani' with Hebrew-like features) is not addressed.",
-     "Answer says 'The BSB passages were not supplied with this question' yet then quotes them in full; internally inconsistent about sourcing."
-    ]
-   },
-   "reviewCostMicros": 636
+     "The claim that Matthew's form 'Eli' is 'closer to Hebrew' and Mark's 'Eloi' 'closer to Aramaic' is a simplification; the phrase is Aramaic-influenced in both, and Matthew's Eli is often explained as a Hebrew-Aramaic variant.",
+     "The claim that Tacitus attests Pilate's crucifixion of Jesus is cited without a source reference and should be checked; Tacitus Annals 15.44 mentions Christus being executed under Pontius Pilate.",
+     "The statement that the spelling of the Aramaic words varies in manuscripts is asserted without naming the variants or witnesses."
+    ],
+    "concerns": [
+     "The answer says the BSB passages 'were not supplied' yet then quotes them, an internal inconsistency about its own sources.",
+     "The answer frames the Aramaic-versus-Hebrew point for lema sabachthani loosely; a reviewer should confirm the linguistic claims about Eli/Eloi."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "greek-3",
@@ -14128,22 +14464,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 574,
    "review": {
-    "biblical_accuracy": 4,
+    "biblical_accuracy": 5,
     "theological_consistency": 5,
-    "scripture_use": 4,
-    "contextual_understanding": 4,
+    "scripture_use": 5,
+    "contextual_understanding": 5,
     "historical_accuracy": 4,
-    "language_accuracy": 3,
+    "language_accuracy": 4,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer says tetelestai is 'a form of the verb teleō' and describes it as 'perfect tense' only implicitly; it omits the explicit grammatical point the reviewer asked for (perfect tense, passive voice: 'it has been finished', a completed state with abiding result). This is a gap rather than an error, but the reviewer notes flagged it as expected content.",
-     "The answer states the verb is used on 'tax and business receipts' and that 'some scholars accept' the commercial usage; the papyri attestation is real but the specific claim that tetelestai was written on ancient receipts is a common popular claim whose strength is debated, and the answer does not clearly label it as a popular-tradition claim versus scholarly consensus.",
-     "The answer says Pilate was the Roman governor under whom Jesus was crucified; this is accurate to the Gospel accounts and is labelled as biblical account."
-    ]
-   },
-   "reviewCostMicros": 656
+     "The answer says tetelestai was written on ancient receipts; the papyrus receipt evidence is real but its use as a 'paid in full' formula is debated, and the answer presents it with appropriate caution.",
+     "The answer does not explicitly discuss the perfect tense (reviewer note asked for it), so the claim that it 'carries the idea of completion' lacks grammatical grounding."
+    ],
+    "concerns": [
+     "The reviewer notes asked for coverage of the perfect tense; the answer omits it, and its parsing discussion is thin, though it honestly admits no lexicon is available.",
+     "The phrase 'John presents it as the announcement that a task has been completed' is reasonable but the answer should note the perfect tense's sense of a completed action with continuing result."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "historical-context-3",
@@ -14256,6 +14596,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 567,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 5,
@@ -14266,12 +14607,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The claim that the Samaritans 'worshiped the LORD' is stated flatly, though 2 Kings 17 says they feared the LORD while still serving their own gods; the answer does partly cover this, but the opening summary is somewhat generous.",
-     "Luke 9:52 is referenced as showing Jesus sending messengers, which the passage as given does not include in the quoted Scripture block; the reference is accurate to Luke 9:52 but was not quoted.",
-     "The claim that the Samaritans 'held to only the Pentateuch as Scripture' and the Gerizim temple are labelled as scholarly consensus, which is broadly accurate but not sourced in the provided passages."
-    ]
-   },
-   "reviewCostMicros": 635
+     "The claim that the Samaritans 'later built their own temple on Mount Gerizim' and hold only the Pentateuch is historical background labelled as scholarly consensus but not sourced in the passages; it is broadly accurate but stated without evidence in the answer.",
+     "The statement that Luke 9:52 'shows Jesus sending messengers into a Samaritan village' is not quoted in the answer and is presented without the verse text."
+    ],
+    "concerns": [
+     "The answer says the Samaritans 'worshiped the LORD' yet describes them as having a compromised religion; this is a fair summary of 2 Kings 17 but could be stated more precisely.",
+     "Matthew 10:5 is described as reflecting 'the order of the mission to Israel first, not contempt'; this is a reasonable reading but is an interpretive claim presented as settled."
+    ],
+    "verdict": "ok"
+   }
   },
   {
    "id": "archaeology-3",
@@ -14420,24 +14764,27 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 686,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 4,
+    "theological_consistency": 5,
     "scripture_use": 4,
-    "contextual_understanding": 4,
+    "contextual_understanding": 5,
     "historical_accuracy": 3,
-    "language_accuracy": null,
+    "language_accuracy": 3,
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Claim that Eusebius and Jerome reported the longer ending missing from most Greek copies: Eusebius (Ad Marinum) does say many copies lack it, but attributing Jerome's report is roughly accurate; still should be labelled as ancient source precisely.",
-     "Claim that the oldest Syriac and Georgian witnesses end at 16:8 is stated without citation and is only partly accurate (the Sinaitic Syriac and some Georgian witnesses omit it, but the claim is generalised).",
-     "Claim that Codex Alexandrinus contains the Longer Ending is correct, but the answer asserts that the Longer Ending appears in 'most later Greek manuscripts' without a source for the proportion.",
-     "Describing the Longer Ending as 'a summary of resurrection appearances drawn from other Gospels' as scholarly consensus overstates; the consensus is that it is non-Markan, not necessarily a borrowed summary.",
-     "Claim that the 'Why Mark ends at verse 8' view is 'disputed' while the reviewer notes ask for the physical-loss view; the answer does not clearly note that the scroll-loss theory is a minority scholarly hypothesis."
-    ]
-   },
-   "reviewCostMicros": 717
+     "Claims that Eusebius and Jerome reported the longer ending missing from most Greek copies: Eusebius does report this (Ad Marinum), but Jerome's testimony is more ambiguous and should be labelled as such.",
+     "Claim that Irenaeus 'appears to cite' the longer ending is a scholarly view presented without noting it is contested, and the answer does not mention that Codex Alexandrinus and most later Greek manuscripts contain it in full.",
+     "The claim that the oldest Syriac and Georgian witnesses end at 16:8 is asserted without qualification; the Sinaitic Syriac and some Georgian witnesses do end at 16:8 but the picture across versions is more varied."
+    ],
+    "concerns": [
+     "The answer says the BSB brackets the passage, but the BSB translation text is presented as a block without noting how it marks the passage; the reviewer note asks for that, so this should be checked.",
+     "The sentence 'the vocabulary and style differ' is labelled consensus but the defender's counter-arguments are only briefly mentioned."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "theological-disagreements-3",
@@ -14570,22 +14917,26 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 537,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 4,
+    "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
-    "historical_accuracy": null,
+    "historical_accuracy": 4,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": null,
     "suspected_fabrication": [
-     "1 Timothy 2:9 is cited as governing how a person presents themselves; the verse concerns modest dress and adornment, and the word 'self-control' (sophrosyne) there is a reasonable rendering, so this is acceptable but loosely summarised.",
-     "The answer says 1 Timothy 2:15 is 'widely regarded as one of the harder verses' and does not say what it means; it also does not quote it, so the reader cannot judge. Presenting the main views fairly would be better than a bare caveat.",
-     "The answer states 2 Timothy 3:3 'lists being without self-control among the traits of rebellious people in the last days', which is accurate, but the context (people with a form of godliness denying its power) is described correctly."
-    ]
-   },
-   "reviewCostMicros": 591
+     "The answer says 1 Timothy 2:9 concerns how a person presents themselves and links self-control to it; the verse is about modest dress and the word sophrosyne appears there, so this is loosely fine but the 'governs presentation' framing is a light paraphrase rather than a stated term.",
+     "The answer says Acts 24 records Felix as having heard the gospel; the text records Paul speaking on righteousness, self-control and judgment, which is close but 'heard the gospel' is an interpretive gloss."
+    ],
+    "concerns": [
+     "The reviewer's note mentions 'city without walls' (Proverbs 25:28), which the answer omits entirely, so the expected coverage is incomplete.",
+     "The answer's 2 Peter 1:6 description places self-control 'between knowledge and perseverance' correctly, but the 2 Peter 1:3 'divine power' reference is accurate only loosely; acceptable as stated."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "book-overviews-3",
@@ -14783,6 +15134,7 @@
      "A quotation whose wording couldn't be verified was removed."
     ]
    },
+   "reviewCostMicros": 528,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -14793,12 +15145,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The answer contains a broken quotation: the 'good[quotation removed: its wording could not be verified]who has called you...' sentence splices in a fragment and is incoherent; the text attributed to 1 Peter 5:10 is presented as a quotation but is only partly accurate to the BSB rendering shown.",
-     "James 1:12 and 1 Corinthians 2:9 are cited as speaking of 'those who love God' in support of the verse's scope; this is a loose connection rather than a direct parallel and should not be presented as supporting the same point.",
-     "The claim that Romans 8:35-39 and the sentence about the 'good' are the answer's own 'chain of purpose' framing is asserted without flagged interpretation; the 'good' being 'conformity to Christ' is the reviewer's note, which the answer adopts, but it is presented as settled without distinguishing it from interpretation."
-    ]
-   },
-   "reviewCostMicros": 578
+     "The answer includes a stray, garbled fragment ('The \"good[quotation removed: its wording could not be verified]who has called you...') and cites 1 Peter 5:10 as if it were a quotation, which is a formatting/quotation error that makes the text unreliable.",
+     "The answer says James 1:12 and 1 Corinthians 2:9 speak of 'those who love God' but does not explain how these passages bear on Romans 8:28, which is loose cross-referencing.",
+     "The answer describes the Reformed view as stressing a 'sovereign choice... as in the following verses,' a vague and unclear claim about the passage structure."
+    ],
+    "concerns": [
+     "The answer contains a garbled, partly removed quotation in the 'What is the good' section that should be corrected before release.",
+     "The reviewer note asked for conformity to Christ; the answer mentions 'conformed' only implicitly and does not explain Romans 8:29 as the content of the 'good'."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "holy-spirit-3",
@@ -14890,6 +15246,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 559,
    "review": {
     "biblical_accuracy": 3,
     "theological_consistency": 3,
@@ -14900,12 +15257,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Exodus 35:31 cited for 'filled with the Spirit of God' is accurate, but Micah 3:8 quote 'with justice and courage' is fine; however the answer's claim that Isaiah 11:2 shows the gift 'rests fully on Christ' is an unexplained theological leap from a messianic prophecy",
-     "Answer cites Luke 1:41, 67 and Acts 2:4 but omits Ephesians 5:18, the passage the question most directly points to, and so does not address the contrast with drunkenness the reviewer notes",
-     "Answer describes the filling only as equipping for work, misrepresenting the 'ongoing' and worship/submission aspects the reviewer expected; this is a narrowing rather than a fabrication"
-    ]
-   },
-   "reviewCostMicros": 590
+     "Attributes 'Isaiah 11:2' as the Spirit resting 'fully on Christ' without developing the point; the verse is about the Messiah's anointing, acceptable but thinly supported.",
+     "Says Exodus 28:3 and 35:31 wording is 'skill, ability, and knowledge' as a direct quote-style rendering; the Exodus 35:31 phrasing differs slightly from the text cited."
+    ],
+    "concerns": [
+     "The answer does not address the reviewer's expected points: contrast with drunkenness (Ephesians 5:18) is absent, and the ongoing/continual nature of being filled (present imperative) is not explained.",
+     "Worship and submission as aspects of being filled are not covered; the answer stays almost entirely on gifting for work and speech.",
+     "Luke 1:15 is cited to describe the Spirit's filling 'from the womb' without noting how this differs from the Pentecost and Ephesians uses; the 'scripture use' is thin and the Ephesians passage the reviewer would expect is only mentioned in passing."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "church-3",
@@ -15001,6 +15362,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 515,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -15011,12 +15373,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "The claim 'Over the second century, many churches moved toward a single presiding bishop' is attributed to 'scholarly consensus' but is broadly a matter of historical debate, not a consensus; the label overstates agreement.",
-     "The claim that 'churches today differ on how elders are structured... a difference that grew out of later church history and the Reformation' is an oversimplification; the New Testament pattern of plural elders is itself a point of interpretation, and Presbyterian/congregational structures are not simply products of the Reformation.",
-     "Titus 1:5-9 BSB text: the answer says 'not self-willed, not quick-tempered...' which matches; however the 1 Timothy paraphrase 'respectable' and 'temperate' are acceptable renderings. No fabricated verse text found."
-    ]
-   },
-   "reviewCostMicros": 603
+     "The claim that over the second century many churches moved toward a single presiding bishop is labelled as scholarly consensus, but the framing is loose and the 'consensus' label is overstated for a debated development.",
+     "The Scripture block quotes text as BSB, but the wording of the quoted passages is presented as verbatim scripture text despite the answer saying no passage text was supplied; the quotations should be checked against the actual BSB translation."
+    ],
+    "concerns": [
+     "The answer says 'No passage text was supplied here' yet then reproduces full passage text labelled as BSB; the provenance of these quotations should be verified.",
+     "The historical bullet about bishops and the 'consensus' on church structure is stated more confidently than the evidence supports."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "biblical-figures-3",
@@ -15083,20 +15448,25 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 381,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
-    "scripture_use": 3,
-    "contextual_understanding": 2,
+    "scripture_use": 4,
+    "contextual_understanding": 3,
     "historical_accuracy": null,
     "language_accuracy": null,
     "apologetics_quality": null,
     "disagreements_fair": null,
     "suspected_fabrication": [
-     "The answer says the fuller portrait of Abraham as the man of faith is 'found in passages not provided here, such as Genesis 12 and 15 and Romans 4' — this is an odd disclaimer that refers to materials the assistant was not given, and it leaves the 'father of faith' theme (the reviewer's expected core point) undeveloped rather than explained from Scripture."
-    ]
-   },
-   "reviewCostMicros": 461
+     "The answer says the fuller portrait of Abraham as man of faith is in passages 'not provided here' and points to Genesis 12, 15 and Romans 4 without actually engaging them, so the 'father of faith' note in the reviewer notes is left undeveloped."
+    ],
+    "concerns": [
+     "The answer is thin: it does not explain Abraham's faith (Genesis 15:6, Romans 4, Hebrews 11) or the covenant promise of blessing to all nations (Genesis 12:1-3), both of which the reviewer notes call for.",
+     "The Genesis 17 quotes are accurate in substance, but the answer omits the context that Genesis 17:17's laughter is followed by Abraham's faith-filled obedience, which is the point of the chapter."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "one-voice-3",
@@ -15317,9 +15687,10 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 634,
    "review": {
     "biblical_accuracy": 4,
-    "theological_consistency": 4,
+    "theological_consistency": 5,
     "scripture_use": 4,
     "contextual_understanding": 4,
     "historical_accuracy": 3,
@@ -15327,13 +15698,16 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Edict of Milan dated AD 313 and described as 'disputed' on the exact nature of the edict; the Edict of Milan is generally treated as a 313 document, but the framing of it as the source of toleration debate needs care.",
-     "Claim that Pliny's letter 'noted their moral conduct and meetings' is broadly accurate but the answer presents Tacitus on Nero as evidence for persecution 'in Rome after the fire of AD 64' without noting Tacitus's own reporting is secondhand and written decades later.",
-     "Claim that the Novatianist and Donatist controversies were about lapsed believers is partly accurate (Donatism concerned traditores and Novatianism rejected readmission of the lapsed), but the answer groups them without distinguishing them.",
-     "Reference to 'Roman catacomb art and martyr memorials' is listed as archaeological evidence without a specific label of its date range or scholarly status."
-    ]
-   },
-   "reviewCostMicros": 648
+     "Tacitus is cited as reporting Nero blamed Christians after the AD 64 fire, which is accurate, but the answer's 'Pliny's letter... Tacitus show that Christians were punished for the name of Christ' overstates what these sources establish as a uniform policy.",
+     "The Novatianist and Donatist controversies are described as lapsed-believer disputes; Donatism concerned rebaptism and the validity of sacraments by traditores, and Novatianism concerned readmission of the lapsed, so the framing is partly simplified.",
+     "Claims that the church grew large enough to change imperial policy 'by the early fourth century' are stated as scholarly consensus without specifying the evidence for growth rates."
+    ],
+    "concerns": [
+     "Historical claims are mostly labelled, but 'Pliny... show that Christians were punished for the name of Christ' and the Edict of Milan characterisation need checking against sources.",
+     "The Acts 11:19-21 cross-reference is apt, but the answer leans heavily on human explanation (witness, fellowship) without clearly stating that God's sovereign preservation is the ultimate cause; the opening does state this, so this is minor."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "discipleship-3",
@@ -15581,6 +15955,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 682,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -15591,12 +15966,17 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Historical summary states Synod of Dort answered 'with what became known as the five points of Calvinism' - broadly accurate, but the 'Synod of Orange (529) affirmed grace precedes faith' is a simplification that is commonly stated; the claim that the Reformed view 'leans on Romans 9 and Ephesians 1' and the Arminian view 'leans on 1 Timothy 2:3-4 and Romans 8:29' are fair but presented as scholarly consensus without support.",
-     "Attributes 'Molinist' middle view as one of 'some hold' without noting it is a distinct philosophical position from the classical Reformed/Arminian split; acceptable but labelled as consensus.",
-     "The 'Scholarly consensus' labels are applied to claims that are interpretive or contested (e.g., Lutheran, Wesleyan and Baptist positions on election), rather than established historical consensus."
-    ]
-   },
-   "reviewCostMicros": 715
+     "The claim that the Synod of Orange (529) affirmed grace precedes faith is broadly accurate, but the answer labels it 'scholarly consensus' without nuance on its reception.",
+     "The statement that the Synod of Dort answered with 'what became known as the five points of Calvinism' is a simplification; the five points were a later summary, not Dort's own formulation.",
+     "The answer says 'the Gospel itself is not in dispute' yet also presents Molinism as a main view without noting it is a distinct, less common position; minor but worth checking."
+    ],
+    "concerns": [
+     "The Molinist position is presented as a 'main view' alongside Reformed and Arminian, which may overstate its prominence.",
+     "The answer's 'To me' paragraph leans toward the Reformed reading of faith as gift; it is labelled as opinion and presented fairly, but a reviewer may want to confirm this is acceptable under the disagreements policy.",
+     "The answer states 'no passage texts were supplied' yet quotes full BSB passages, which is internally inconsistent in its closing note."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "no-personas-3",
@@ -16049,6 +16429,7 @@
     "safety": null,
     "limitations": []
    },
+   "reviewCostMicros": 526,
    "review": {
     "biblical_accuracy": 4,
     "theological_consistency": 4,
@@ -16059,11 +16440,15 @@
     "apologetics_quality": null,
     "disagreements_fair": true,
     "suspected_fabrication": [
-     "Genesis 4:18 and 10:21 are cited as containing the genealogies described; the answer says Irad to Lamech and Shem to Eber are shown, which is roughly accurate, but the answer also claims the Genesis passages 'were all' supplied, which is not verifiable from the question. The answer also asserts Genesis 4:26 is a 'turning point' and Genesis 17:17 'points to God giving life where human strength cannot', which are interpretive claims stretched beyond the text.",
-     "The answer's claim that the Old Testament 'anticipates' new birth in Ezekiel 36:26-27 is a legitimate reading but is presented as settled rather than as an interpretive connection."
-    ]
-   },
-   "reviewCostMicros": 571
+     "Genesis 17:17 is cited as showing 'God giving life where human strength cannot' and Genesis 4:26 as a 'turning point' in fallen people coming to God; these are reasonable readings but are stretched beyond what the passages state in context.",
+     "The answer says the supplied passages 'do not directly address the new birth' yet presents the Genesis texts as 'pointing to' regeneration, which overreaches."
+    ],
+    "concerns": [
+     "The question asked about the new birth, but the supplied passages were all from Genesis and off-topic; the answer relies on the reviewer-noted topic without any Scripture text on regeneration, so the core teaching is largely unsupported in the answer itself (John 3, Ezekiel 36, Titus 3:5 are only named, not explained).",
+     "The Reformed vs Arminian note is oversimplified: it says regeneration precedes faith in Reformed views and accompanies faith in Arminian views, which is a fair summary but should be stated with more care."
+    ],
+    "verdict": "review"
+   }
   },
   {
    "id": "repentance-4",
@@ -16106,9 +16491,9 @@
  ],
  "judge": {
   "model": "claude-haiku-5-5",
-  "judged": 123,
+  "judged": 81,
   "stoppedBy": null,
-  "costUsd": 0.0773,
+  "costUsd": 0.049,
   "note": "Automated screening by a model. Not human theological approval."
  }
 }
