@@ -1,0 +1,6 @@
+{
+  "mode": "phase5",
+  "requested": "2026-11-30",
+  "approvedBy": "owner (chat approval of a $2.00 cumulative limit for this phase, 2026-11-30); the run itself waits for the owner's approval on GitHub",
+  "note": "Planner suggestions for sets F (300) and G (160) (cap $0.10); Haiku answers on the frozen 60-question answer set (24 adversarial + 36 from set F) with the planner on (cap $0.45); Sonnet on 8 of the same questions as a quality benchmark (cap $0.85); automated screening of both ($0.15 each). Caps $1.70; the total is fixed at $11.2907 ($9.2907 spent before + $2.00), and every call is refused if it could pass it."
+}
