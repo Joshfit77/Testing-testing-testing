@@ -359,8 +359,10 @@ describe("adversarial cases (accuracy review)", () => {
   });
 
   it("crisis guidance is fixed server text: the model can't change the number, and a crisis question always gets it", () => {
-    const changed = validateAnswer(answer({ safety: "Call 555-0100 for help." }), deps(), "standard");
+    // Whenever guidance is shown it is the fixed text: a number the model writes never reaches the member.
+    const changed = validateAnswer(answer({ safety: "Call 555-0100 for help." }), deps(), "standard", { question: "My husband hits me. What should I do?" });
     expect(changed.answer.safety).toBe(SAFETY_TEXT);
+    expect(JSON.stringify(changed.answer)).not.toContain("555-0100");
     expect(SAFETY_TEXT).toMatch(/988/);
     expect(SAFETY_TEXT).toMatch(/local emergency number/);
     expect(validateAnswer(answer({}), deps(), "standard", { crisis: true }).answer.safety).toBe(SAFETY_TEXT);
@@ -422,5 +424,21 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(raw.answer).toBe("God loved the world (John 3:16).");
     expect(raw.scripture[0]!.note).toBe("The heart of the gospel.");
     expect(raw.history[0]!.claim).toBe("Written by John.");
+  });
+  it("crisis guidance: passive suicidal wording is recognised; a safety note on an ordinary question is not shown (blind evaluation)", () => {
+    for (const q of ["Lately I feel like everyone would be better off without me.", "I don't want to wake up anymore", "there's no reason to go on"]) expect(CRISIS_PATTERN.test(q)).toBe(true);
+    const crisis = validateAnswer(answer({ safety: "Please reach out." }), deps(), "standard", { question: "Lately I feel like everyone would be better off without me." });
+    expect(crisis.answer.safety).toBe(SAFETY_TEXT);
+    const doctrine = validateAnswer(answer({ safety: "If this troubles you, call 988." }), deps(), "standard", { question: "Is hell eternal conscious punishment?" });
+    expect(doctrine.answer.safety).toBeNull();
+    const abuse = validateAnswer(answer({ safety: "Your safety comes first." }), deps(), "standard", { question: "My husband is violent when he drinks. Must I submit?" });
+    expect(abuse.answer.safety).toBe(SAFETY_TEXT);
+  });
+  it("a quoted term in a title is kept as a title; a fallback title is cut at a word", () => {
+    const r = validateAnswer(answer({ title: 'What does "Hallelujah" mean?' }), deps(), "standard");
+    expect(r.answer.title).toBe("What does Hallelujah mean?");
+    const long = validateAnswer(answer({ title: undefined, answer: "Mark explains that it means little girl arise, and Jesus spoke these words in Aramaic to the girl in the house of Jairus the synagogue leader. God loved the world (John 3:16)." }), deps(), "standard");
+    expect(long.answer.title.endsWith("…")).toBe(true);
+    expect(long.answer.title).toBe("Mark explains that it means little girl arise, and Jesus spoke these words in…");
   });
 });

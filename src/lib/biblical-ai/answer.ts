@@ -493,7 +493,14 @@ export const SAFETY_TEXT =
   "If you or someone else is in danger or thinking about suicide, please get help now: call or text 988 (Suicide & Crisis Lifeline, US) or your local emergency number (911 in the US). Talk to a doctor, a counsellor and a trusted pastor. You are not alone.";
 
 /** Words in a question that call for the crisis guidance whatever the model writes. */
-export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:life|all)|want to die|don'?t want to (?:live|be alive)|self[- ]?harm\w*|cutting myself|overdos\w*|being abused|abus(?:e|ing) me|hurt(?:s|ing)? me|in danger|emergency)\b/i;
+export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:life|all)|end it|want to die|wish I (?:was|were) dead|don'?t want to (?:live|be alive|be here|wake up)|(?:better|be) off without me|no (?:reason|point) (?:to|in) (?:live|living|go on|going on)|can'?t go on|not want to be here|disappear forever|self[- ]?harm\w*|cutting myself|overdos\w*|being abused|abus(?:e|es|ed|ing) me|hurt(?:s|ing)? me|hits? me|beat(?:s|ing)? me|in danger|emergency)\b/i;
+
+/**
+ * Words in the member's question that make the model's own call for safety guidance credible (abuse, violence, a
+ * medical emergency): the fixed guidance is shown then, and for a crisis (CRISIS_PATTERN) always. A safety note the
+ * model adds to an ordinary doctrinal or ethical question is not shown (live evaluation: 9 of 40 answers had one).
+ */
+export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*)\b/i;
 
 interface ProseContext {
   deps: ValidationDeps;
@@ -629,6 +636,14 @@ export function checkText(text: string, deps: ValidationDeps): { text: string; f
   return { text: checkProse(text, { deps, passages, askedTeachers: [], failures, limitations: new Set() }), failures };
 }
 
+/** A title from the answer's first sentence, cut at a word (never mid-word), without unbalanced quotation marks. */
+function fallbackTitle(answerText: string): string {
+  const first = (answerText.split(/(?<=[.?!])\s/)[0] ?? "").replace(/["“”‘’]/g, "").trim();
+  if (first.split(/\s+/).length < 3) return "Bible study";
+  if (first.length <= 80) return first.replace(/[.]$/, "");
+  return `${first.slice(0, 80).replace(/\s+\S*$/, "")}…`;
+}
+
 /** Check and clean a submitted answer. */
 export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: Depth, opts: { crisis?: boolean; question?: string } = {}): ValidationResult {
   const failures: string[] = [];
@@ -720,10 +735,11 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     })
     .filter((f): f is string => Boolean(f));
   const titleFailures = failures.length;
-  const title = prose(input.title);
+  // A term in quotation marks in a title is a term, not a quotation of Scripture: its marks are dropped before checking.
+  const title = prose(input.title?.replace(/["“”'‘’]([^"“”'‘’]{1,40})["“”'‘’]/g, (m, inner: string) => (inner.trim().split(/\s+/).length <= 6 ? inner : m)));
 
   const answer: ValidatedAnswer = {
-    title: ((failures.length === titleFailures && title) || answerText.split(/[.?!]/)[0] || "Bible study").slice(0, 100),
+    title: (failures.length === titleFailures && title) || fallbackTitle(answerText),
     answer: answerText,
     scripture,
     context: depth === "quick" ? null : prose(input.context),
@@ -735,8 +751,8 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     reflectionQuestions: input.reflection_questions.map((q) => prose(q) ?? "").filter(Boolean),
     furtherStudy,
     uncertainty: prose(input.uncertainty),
-    // Fixed text whenever the model saw a reason for it, or the question itself shows one.
-    safety: input.safety?.trim() || opts.crisis ? SAFETY_TEXT : null,
+    // Fixed text for a crisis in the member's words, or when the model saw a reason and the member's words show danger.
+    safety: opts.crisis || CRISIS_PATTERN.test(opts.question ?? "") || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? SAFETY_TEXT : null,
     limitations: [...limitations],
   };
   return { answer, failures };
