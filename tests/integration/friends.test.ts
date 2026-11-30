@@ -34,6 +34,7 @@ describe.skipIf(!available)("friends", () => {
   let d: TestUser;
   let admin: TestUser;
   let flagBefore: boolean;
+  const seededStarts: Date[] = [];
 
   const actions = () => import("@/server/actions/friends");
   const as = async (u: TestUser) => {
@@ -57,10 +58,12 @@ describe.skipIf(!available)("friends", () => {
     // An administrator with their authenticator verified (admin rights need it since migration 085).
     await makeAdmin(admin);
     await svc.from("profiles").update({ display_name: "Bea Private-Name" }).eq("id", b.id);
-    // B trained today and yesterday.
+    // B trained twice, on consecutive days (each started an hour before it ended, the later one ending now).
     const now = Date.now();
     for (const [i, offset] of [0, 86_400_000].entries()) {
-      const { error } = await svc.from("workout_sessions").insert({ user_id: b.id, client_id: crypto.randomUUID(), name: `fr-${i}`, status: "completed", started_at: new Date(now - offset - 3_600_000).toISOString(), ended_at: new Date(now - offset).toISOString() });
+      const started = new Date(now - offset - 3_600_000);
+      seededStarts.push(started);
+      const { error } = await svc.from("workout_sessions").insert({ user_id: b.id, client_id: crypto.randomUUID(), name: `fr-${i}`, status: "completed", started_at: started.toISOString(), ended_at: new Date(now - offset).toISOString() });
       if (error) throw error;
     }
     await setFlag(false);
@@ -169,8 +172,14 @@ describe.skipIf(!available)("friends", () => {
   it("a friend sees the name and the training numbers the other shares, and nothing else", async () => {
     // B switches workouts on (off by default).
     expect((await (await as(b)).updatePrivacyAction({ key: "show_workouts", value: true })).ok).toBe(true);
-    // B trained today and yesterday (UTC). On a Monday, yesterday falls in the previous week: a two-week streak.
-    const weeksExpected = new Date().getUTCDay() === 1 ? 2 : 1;
+    // Streaks count each workout's start date (UTC for B) in Monday-based weeks: two weeks when the two consecutive
+    // start days straddle a Monday, one otherwise. Worked out from the seeded start times, not the clock, so the test
+    // holds in the hour after midnight (when the later workout started the previous day) and on Mondays alike.
+    const mondayOf = (d: Date) => {
+      const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      return day - ((d.getUTCDay() + 6) % 7) * 86_400_000;
+    };
+    const weeksExpected = mondayOf(seededStarts[0]!) === mondayOf(seededStarts[1]!) ? 1 : 2;
     const p = await profileOf(a, b);
     expect(p).toMatchObject({ user_id: b.id, username: uname("b"), display_name: "Bea Private-Name", profile_visible: true, workouts_last_7_days: 2, streak_days: 2, streak_weeks: weeksExpected });
     expect(Object.keys(p!).sort()).toEqual(["display_name", "profile_visible", "since", "streak_days", "streak_weeks", "user_id", "username", "workouts_last_7_days"]);

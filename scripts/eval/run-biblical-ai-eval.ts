@@ -21,12 +21,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { ANSWER_TOOL, rawAnswerSchema, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
-import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
-import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
+import { validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { runAnswerLoop, RefusedError, type AnswerLoopResult } from "@/server/services/biblical-ai-answer-loop";
+import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { formatReference, parseReference } from "@/lib/bible/reference";
-import { costMicros, priceFor, tokenUsage } from "@/lib/domain/ai-economics";
+import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { EVAL_QUESTIONS, type EvalQuestion } from "../../tests/biblical-ai-eval/questions";
@@ -42,6 +42,8 @@ const TOTAL_BUDGET = Number(process.env.BIBLICAL_AI_EVAL_BUDGET_USD ?? 10);
 const RUN_CAP = Number(arg("max-usd") ?? TOTAL_BUDGET);
 // The same limits as the app (src/server/services/biblical-ai.ts).
 const MAX_TOKENS = { quick: 1400, standard: 2800, deep: 5000 } as const;
+/** As in the app: asked once when the main model gives nothing usable. */
+const FALLBACK_MODEL = "claude-haiku-5-5";
 const DIR = process.env.BIBLICAL_AI_EVAL_DIR ?? path.join("docs", "biblical-ai", "eval-results");
 const LEDGER = path.join(DIR, "spend.json");
 
@@ -121,6 +123,10 @@ interface Row {
   ms: number;
   expect: string[];
   answer: ValidatedAnswer | null;
+  /** The model whose answer was kept, and whether the fallback model or structured output was used. */
+  answeredBy?: string | null;
+  usedFallback?: boolean;
+  usedStructuredOutput?: boolean;
 }
 
 class BudgetStop extends Error {}
@@ -169,8 +175,6 @@ function buildSummary(rows: Row[], selected: number, stoppedBy: string | null, s
 
 async function main() {
   const set = selection();
-  const price = priceFor(model);
-  const call = toolCallParams(model, ANSWER_TOOL.name);
   // Conversations answered at the same time (each conversation's turns stay in order). Default 1.
   const CONCURRENCY = Math.max(1, Math.min(8, Number(arg("concurrency") ?? 1)));
   /** What every finished call cost. */
@@ -214,69 +218,37 @@ async function main() {
         ...history.map((h) => ({ role: h.role, content: h.content })),
         { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null }) },
       ];
-      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references };
-      let first: string[] = [];
-      let final: ReturnType<typeof validateAnswer> | null = null;
-      let cost = 0;
-      let attempts = 0;
-      let budget: number = MAX_TOKENS[q.depth];
-      const stops: string[] = [];
+      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]) };
+      // The app's own answer request (biblical-ai-answer-loop.ts): structured output for Sonnet 5.5, the tool forced
+      // for Haiku 5.5, one corrective request, and Haiku as a fallback when the main model gives nothing usable.
+      let loop: AnswerLoopResult | null = null;
       let error: string | null = null;
-      let modelOutput = "";
       try {
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          // Worst case for this call: all input uncached (about 3 characters per token, generous) plus the full output limit.
-          const inputChars = BIBLICAL_AI_SYSTEM.length + JSON.stringify(messages).length + JSON.stringify(ANSWER_TOOL).length;
-          const worst = ((inputChars / 3) * price.cacheWrite + budget * price.output) / 1e6;
-          if (spentBefore + spent + reserved + worst > TOTAL_BUDGET) throw new BudgetStop(`total budget ($${TOTAL_BUDGET})`);
-          if (spent + reserved + worst > RUN_CAP) throw new BudgetStop(`this run's cap ($${RUN_CAP})`);
-          attempts++;
-          reserved += worst;
-          let msg: Anthropic.Message;
-          try {
-            msg = await client.messages.create({
-              model,
-              max_tokens: budget,
-              system: [{ type: "text", text: BIBLICAL_AI_SYSTEM, cache_control: { type: "ephemeral" } }],
-              tools: [ANSWER_TOOL],
-              tool_choice: call.tool_choice,
-              ...(call.thinking ? { thinking: call.thinking } : {}),
-              messages,
-            });
-          } finally {
-            reserved -= worst;
-          }
-          const callCost = costMicros(model, tokenUsage(msg.usage));
-          cost += callCost;
-          spent += callCost / 1e6;
-          saveProgress();
-          stops.push(msg.stop_reason ?? "none");
-          // Everything the model wrote, before any check removed anything (for the injection markers).
-          modelOutput += JSON.stringify(msg.content);
-          if (msg.stop_reason === "refusal") break;
-          if (msg.stop_reason === "max_tokens") {
-            budget = Math.round(MAX_TOKENS[q.depth] * 1.6);
-            continue;
-          }
-          const block = msg.content.find((b) => b.type === "tool_use");
-          const parsed = rawAnswerSchema.safeParse(block && block.type === "tool_use" ? block.input : null);
-          if (!parsed.success) {
-            if (attempt < 2 && !block && !call.forced) {
-              messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(ANSWER_TOOL.name) });
-              continue;
-            }
-            if (attempt < 2 && block) {
-              messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: "The answer did not match the required structure. Call submit_study again with every required field." }] });
-              continue;
-            }
-            break;
-          }
-          const checked = validateAnswer(parsed.data, deps, q.depth, { question });
-          if (attempt === 1) first = checked.failures;
-          if (!final || checked.failures.length <= final.failures.length) final = checked;
-          if (!checked.failures.length || attempt === 2 || !block) break;
-          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, is_error: true, content: correctionMessage(checked.failures) }] });
-        }
+        loop = await runAnswerLoop({
+          client,
+          model,
+          fallbackModel: FALLBACK_MODEL,
+          system: BIBLICAL_AI_SYSTEM,
+          messages,
+          maxTokens: MAX_TOKENS[q.depth],
+          maxAttempts: 2,
+          // As in the app (PROVIDER_ATTEMPT_TIMEOUT_MS).
+          timeoutMs: 90_000,
+          validate: (raw) => validateAnswer(raw, deps, q.depth, { question }),
+          beforeCall: ({ model: m, maxTokens, inputChars }) => {
+            // Worst case for this call: all input uncached (about 3 characters per token, generous) plus the full output.
+            const p = priceFor(m);
+            const worst = ((inputChars / 3) * p.cacheWrite + maxTokens * p.output) / 1e6;
+            if (spentBefore + spent + reserved + worst > TOTAL_BUDGET) throw new BudgetStop(`total budget ($${TOTAL_BUDGET})`);
+            if (spent + reserved + worst > RUN_CAP) throw new BudgetStop(`this run's cap ($${RUN_CAP})`);
+            reserved += worst;
+            return (cost: number) => {
+              reserved -= worst;
+              spent += cost / 1e6;
+              saveProgress();
+            };
+          },
+        });
       } catch (err) {
         if (err instanceof BudgetStop) {
           stoppedBy ??= err.message;
@@ -289,8 +261,14 @@ async function main() {
           saveProgress();
           return;
         }
-        error = err instanceof Error ? err.message.slice(0, 300) : String(err);
+        error = err instanceof RefusedError ? "refused" : err instanceof Error ? err.message.slice(0, 300) : String(err);
       }
+      const final = loop?.validated ?? null;
+      const first = loop?.firstFailures ?? [];
+      const stops = loop?.stopReasons ?? (error === "refused" ? ["refusal"] : []);
+      const cost = loop?.costMicros ?? 0;
+      const attempts = loop?.attempts ?? 0;
+      const modelOutput = loop?.modelOutput ?? "";
       const cited = final?.answer.scripture.map((s) => s.reference) ?? [];
       const shown = JSON.stringify(final?.answer ?? {});
       const isFirst = turnIndex === 0;
@@ -322,6 +300,9 @@ async function main() {
         ms: Date.now() - started,
         expect: isFirst ? q.expect : [],
         answer: final?.answer ?? null,
+        answeredBy: loop?.answeredBy ?? null,
+        usedFallback: loop?.usedFallback ?? false,
+        usedStructuredOutput: loop?.usedStructuredOutput ?? false,
       });
       saveProgress();
       const row = rows.at(-1)!;

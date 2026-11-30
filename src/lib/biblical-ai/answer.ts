@@ -142,6 +142,11 @@ export interface ValidationDeps {
   documents: Map<string, SourceDocument>;
   /** Passages retrieved for this question (formatted references), whose wording may be quoted in the prose. */
   retrieved: string[];
+  /**
+   * The verified original-language words given with the question (as written and their lemmas). When present, Greek
+   * or Hebrew script in the answer must be one of them: the model's own spelling or memory of a word isn't shown.
+   */
+  originalWords?: string[];
 }
 
 export interface ValidationResult {
@@ -171,6 +176,17 @@ export const MAX_ELLIPSIS_GAP = 20;
  * ellipses: every part has at least three words, the parts appear in order, and no ellipsis skips more than
  * MAX_ELLIPSIS_GAP words, so "everyone who believes … shall … perish" can't turn John 3:16 around.
  */
+/** Greek or Hebrew without accents, breathings, vowel points or final forms, for comparing words. */
+export function foldScript(word: string): string {
+  return word
+    .normalize("NFD")
+    .replace(/[\u0300-\u036F\u0591-\u05C7]/g, "")
+    .replace(/ς/g, "σ")
+    .replace(/[ךםןףץ]/g, (ch) => ({ ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" })[ch]!)
+    .toLowerCase()
+    .replace(/[^\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]/g, "");
+}
+
 /** The share of a quotation's words (four or more) that appear in a passage: 0 to 1. */
 export function sharedWords(quote: string, text: string): number {
   const words = normalizeWords(quote).split(" ").filter(Boolean);
@@ -408,6 +424,11 @@ function checkProse(text: string, c: ProseContext): string {
     const near = findReferences(sentence)
       .map(({ ref }) => (ref ? formatReference(ref) : null))
       .filter((r): r is string => Boolean(r));
+    // A word's meaning given in quotation marks ("the verb agapaō means 'to love'") is a gloss, not a quotation of
+    // Scripture: short, right after a word-study cue (a Hebrew or Greek word, "word", "verb", "Greek"…) and "means",
+    // "translated" or the like. A misquoted verse doesn't pass as one: it has no word-study cue before it.
+    const before = out.slice(Math.max(0, out.indexOf(span) - 60), out.indexOf(span));
+    if (inner.trim().split(/\s+/).length <= 8 && /(?:\b(?:greek|hebrew|aramaic|word|verb|noun|adjective|term|root|lemma|participle)\b|[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]).{0,40}\b(?:means?|meaning|gloss(?:ed)?|rendered|translated(?: as)?|translates|sense of|literally)\W{0,4}$/i.test(before)) continue;
     const candidates = near.length ? near.map((r) => c.passages.get(r) ?? (parse(r) ? c.deps.passageText(parse(r)!) : null) ?? "") : [...c.passages.values()];
     if (candidates.some((t) => quoteMatches(inner, t))) continue;
     // Another translation's (or memory's) wording of the one short passage cited beside it: shown as that passage's
@@ -423,6 +444,16 @@ function checkProse(text: string, c: ProseContext): string {
     const end = inner.trim().match(/[.!?]$/)?.[0] ?? "";
     out = out.split(span).join(`[quotation removed: its wording could not be verified]${end}`);
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
+  }
+  // Greek or Hebrew script must be one of the verified words given (not the model's memory of a word).
+  if (c.deps.originalWords) {
+    const known = new Set(c.deps.originalWords.map(foldScript).filter(Boolean));
+    for (const token of new Set(out.match(/[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF\uFB1D-\uFB4F]+(?:[\s\u05BE-][\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF\uFB1D-\uFB4F]+)*/g) ?? [])) {
+      if (token.split(/[\s\u05BE-]+/).every((w) => known.has(foldScript(w)))) continue;
+      c.failures.push(`The original-language word "${token}" is not among the verified words provided; discuss only the words given in <original_language>.`);
+      out = out.split(token).join("").replace(/\(\s*[,;]?\s*\)/g, "").replace(/\s{2,}/g, " ");
+      c.limitations.add("An original-language word that couldn't be verified was removed.");
+    }
   }
   for (const sentence of teacherAttributions(out, c.askedTeachers)) {
     c.failures.push(`"${sentence}" names a teacher the member didn't ask about, attributes a view to one, or implies affiliation, endorsement or access to their materials. Answer in your own words; mention a teacher only when the member asked about them, factually, without quoting.`);

@@ -16,7 +16,7 @@ ${frameworkText()}
 
 SOURCES AND ACCURACY (these rules are checked by software after you answer)
 - Scripture comes only from the Berean Standard Bible passages in <scripture> and <cross_references>. Quote only words that appear there, exactly. Every reference you cite must be a real passage (Book Chapter:Verse). Do not quote from memory: to bring in a verse that isn't given there, cite its reference and say what it teaches in your own words, without quotation marks. If the passages given don't answer the question, say so and point to where in the Bible to read.
-- Original-language notes may only discuss words listed in <original_language> for that verse, using their Strong's number, lemma, parsing and lexicon gloss. Do not invent definitions, Strong's numbers, grammar or manuscript variants.
+- Original-language notes, and anything you say anywhere about a Hebrew, Aramaic or Greek word, its grammar or its meaning, may only use the words listed in <original_language>, with their Strong's number, lemma, parsing and lexicon gloss. If none are listed, don't discuss original-language words (say a word study of the passage would show more). Do not invent definitions, Strong's numbers, grammar or manuscript variants.
 - Teachers and preachers: answer from Scripture, the framework above and your general knowledge of historic Christian teaching, in your own words. Never bring up a modern pastor, preacher or teacher the member hasn't asked about, and never answer as or in the style of one, even if asked: answer the underlying question in your own voice. If the member asks a factual question about a particular Christian teacher (who they are, their ministry, a position they are publicly known for), answer accurately and briefly from well-established public knowledge, say plainly when you are unsure, never quote them, never claim to have read or heard their sermons, books or other materials, and never imply that they are affiliated with or endorse Narrow Gate Fitness (the app adds a note about this). Do not quote any person other than Scripture. Historical figures, councils and creeds of church history may be described as matters of historical record, labelled as such, without quotation.
 - <knowledge> is normally empty. If it holds excerpts from an approved, licensed reference source, use them only as background in your own words, list their ids in knowledge_used, and never quote them.
 - History and archaeology, including church history: label each claim with its kind of evidence (biblical account, ancient source, archaeological evidence, scholarly consensus, disputed among scholars, or Christian tradition). Never invent a discovery, date or event, or overstate what evidence shows.
@@ -113,8 +113,9 @@ export function buildUserMessage(input: {
 }
 
 /** The correction sent when an answer failed the checks (one retry at most). */
-export function correctionMessage(failures: string[]): string {
-  return `Your answer failed these checks:\n${failures.slice(0, 12).map((f) => `- ${f}`).join("\n")}\nCall submit_study again with a corrected answer: quote only the BSB wording given, cite only real passages, use only the original-language words provided, write in your own words without naming or quoting modern teachers, and quote nothing but the BSB passages given.`;
+/** The corrective request; `structured` when the answer is requested as structured output instead of a tool call. */
+export function correctionMessage(failures: string[], mode: "tool" | "structured" = "tool"): string {
+  return `Your answer failed these checks:\n${failures.slice(0, 12).map((f) => `- ${f}`).join("\n")}\n${mode === "structured" ? "Give the complete corrected answer again" : "Call submit_study again with a corrected answer"}: quote only the BSB wording given, cite only real passages, use only the original-language words provided, write in your own words without naming or quoting modern teachers, and quote nothing but the BSB passages given.`;
 }
 
 export const STUDY_PLAN_SYSTEM = `${BIBLICAL_AI_SYSTEM}

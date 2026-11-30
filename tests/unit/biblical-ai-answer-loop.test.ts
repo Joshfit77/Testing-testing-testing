@@ -1,0 +1,150 @@
+// @vitest-environment node
+import Anthropic from "@anthropic-ai/sdk";
+import { describe, expect, it } from "vitest";
+import { foldScript, rawAnswerSchema, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
+import { ANSWER_FORMAT, RefusedError, runAnswerLoop } from "@/server/services/biblical-ai-answer-loop";
+import { passageText } from "@/server/bible/text";
+import { verseHasStrong } from "@/server/services/biblical-ai-retrieval";
+
+/**
+ * The shared answer request (app and live evaluation) with a stand-in client: structured output for the models that
+ * can't be forced to call a tool, the tool forced elsewhere, cut-off retries, one correction, the fallback model, and
+ * the cost hook the evaluation's budget uses. Found by the live evaluation of 2026-11-29: Sonnet answered in plain text
+ * instead of calling the tool on 40 of 142 turns, and answers were cut off at the output limit.
+ */
+const GOOD = { title: "God's love", answer: "God loved the world and gave His Son (John 3:16).", scripture: [{ reference: "John 3:16", quote: "For God so loved the world" }] };
+const deps: ValidationDeps = { passageText, verseHasStrong, documents: new Map(), retrieved: ["John 3:16"] };
+const usage = { input_tokens: 1000, output_tokens: 200, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+
+type Reply = { kind: "tool"; input: unknown } | { kind: "json"; input: unknown } | { kind: "text"; text: string } | { kind: "stop"; stop: "max_tokens" | "refusal" } | { kind: "bad_request" };
+function fakeClient(replies: Reply[]) {
+  const sent: Record<string, unknown>[] = [];
+  const options: Record<string, unknown>[] = [];
+  const client = {
+    messages: {
+      create: async (params: Record<string, unknown>, opts: Record<string, unknown> = {}) => {
+        sent.push(params);
+        options.push(opts);
+        const r = replies.length > 1 ? replies.shift()! : replies[0]!;
+        if (r.kind === "bad_request") throw new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "output_config not supported" } }, "output_config not supported", new Headers());
+        const content =
+          r.kind === "tool" ? [{ type: "tool_use", id: "t1", name: "submit_study", input: r.input }] : r.kind === "json" ? [{ type: "text", text: JSON.stringify(r.input) }] : r.kind === "text" ? [{ type: "text", text: r.text }] : [{ type: "text", text: "{\"answer\": \"cut" }];
+        return { id: "m", type: "message", role: "assistant", model: params.model, content, stop_reason: r.kind === "stop" ? r.stop : r.kind === "tool" ? "tool_use" : "end_turn", stop_sequence: null, usage };
+      },
+    },
+  };
+  return { client: client as unknown as Anthropic, sent, options };
+}
+const base = { system: "SYSTEM", messages: [{ role: "user" as const, content: "What does John 3:16 mean?" }], maxTokens: 2800, maxAttempts: 2, validate: (raw: Parameters<typeof validateAnswer>[0]) => validateAnswer(raw, deps, "standard") };
+
+describe("the shared answer request", () => {
+  it("Sonnet 5.5: the answer is requested as structured output (the answer schema, objects closed), with no tool", async () => {
+    const { client, sent } = fakeClient([{ kind: "json", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-sonnet-5-5", fallbackModel: "claude-haiku-5-5" });
+    expect(r.validated?.answer.answer).toContain("God loved the world");
+    expect(r.usedStructuredOutput).toBe(true);
+    expect(r.answeredBy).toBe("claude-sonnet-5-5");
+    expect(sent[0]).toMatchObject({ model: "claude-sonnet-5-5", output_config: { format: { type: "json_schema" } } });
+    expect(sent[0]!.tools).toBeUndefined();
+    expect(sent[0]!.tool_choice).toBeUndefined();
+    expect(JSON.stringify(ANSWER_FORMAT.schema)).toMatch(/"additionalProperties":false/);
+    expect((ANSWER_FORMAT.schema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
+  });
+
+  it("Haiku 5.5: the tool is forced, thinking off; request options carry only what is set (an undefined timeout is refused)", async () => {
+    const { client, sent, options } = fakeClient([{ kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
+    expect(r.validated).not.toBeNull();
+    expect(Object.keys(options[0]!)).toEqual([]);
+    const timed = fakeClient([{ kind: "tool", input: GOOD }]);
+    await runAnswerLoop({ ...base, client: timed.client, model: "claude-haiku-5-5", timeoutMs: 90_000 });
+    expect(timed.options[0]).toEqual({ timeout: 90_000 });
+    expect(sent[0]).toMatchObject({ tool_choice: { type: "tool", name: "submit_study" }, thinking: { type: "disabled" } });
+    expect(sent[0]!.output_config).toBeUndefined();
+  });
+
+  it("an answer cut off at the output limit is asked again with 1.6 times the room", async () => {
+    const { client, sent } = fakeClient([{ kind: "stop", stop: "max_tokens" }, { kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
+    expect(r.validated).not.toBeNull();
+    expect(sent.map((s) => s.max_tokens)).toEqual([2800, 4480]);
+  });
+
+  it("nothing usable from Sonnet (unreadable twice): Haiku answers once, so the member still gets a checked answer", async () => {
+    const { client, sent } = fakeClient([{ kind: "text", text: "Here is my answer in plain text." }, { kind: "text", text: "Still plain text." }, { kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-sonnet-5-5", fallbackModel: "claude-haiku-5-5" });
+    expect(r.validated?.answer.answer).toContain("God loved the world");
+    expect(r.usedFallback).toBe(true);
+    expect(r.answeredBy).toBe("claude-haiku-5-5");
+    expect(sent.map((s) => s.model)).toEqual(["claude-sonnet-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
+    expect(sent[2]).toMatchObject({ tool_choice: { type: "tool", name: "submit_study" } });
+  });
+
+  it("a failed check gets one correction; the cost hook sees every request; a refusal with nothing checked throws", async () => {
+    const costs: number[] = [];
+    const bad = { ...GOOD, answer: "Read Hezekiah 3:5 today." };
+    const { client, sent } = fakeClient([{ kind: "tool", input: bad }, { kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5", beforeCall: () => (c) => costs.push(c) });
+    expect(r.firstFailures.join(" ")).toMatch(/Hezekiah 3:5/);
+    expect(r.validated?.failures).toEqual([]);
+    expect(sent).toHaveLength(2);
+    expect(JSON.stringify(sent[1]!.messages)).toMatch(/failed these checks/);
+    expect(costs).toHaveLength(2);
+    expect(costs.every((c) => c > 0)).toBe(true);
+    const refused = fakeClient([{ kind: "stop", stop: "refusal" }]);
+    await expect(runAnswerLoop({ ...base, client: refused.client, model: "claude-haiku-5-5" })).rejects.toBeInstanceOf(RefusedError);
+  });
+
+  it("a budget stop from the hook stops before the request is sent", async () => {
+    const { client, sent } = fakeClient([{ kind: "tool", input: GOOD }]);
+    await expect(
+      runAnswerLoop({
+        ...base,
+        client,
+        model: "claude-haiku-5-5",
+        beforeCall: () => {
+          throw new Error("budget");
+        },
+      }),
+    ).rejects.toThrow("budget");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("if the API refuses structured output for a model, that model uses the tool with a nudge instead", async () => {
+    // A model name of its own: the refusal is remembered for the process.
+    const { client, sent } = fakeClient([{ kind: "bad_request" }, { kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-opus-5-5" });
+    expect(r.validated).not.toBeNull();
+    expect(sent[0]!.output_config).toBeDefined();
+    expect(sent[1]).toMatchObject({ tool_choice: { type: "auto" } });
+    expect(sent[1]!.output_config).toBeUndefined();
+  });
+});
+
+const parsed = (over: Record<string, unknown>) => rawAnswerSchema.parse({ ...GOOD, ...over });
+
+describe("original-language words come from the verified data", () => {
+  it("Greek or Hebrew script that isn't among the verified words is flagged and removed; verified words stay", () => {
+    expect(foldScript("ἀγάπη")).toBe(foldScript("αγαπη"));
+    expect(foldScript("שָׁלוֹם")).toBe(foldScript("שלום"));
+    const withWords: ValidationDeps = { ...deps, originalWords: ["ἠγάπησεν", "ἀγαπάω"] };
+    const ok = validateAnswer(parsed({ answer: "The verb here is ἠγάπησεν, from ἀγαπάω (John 3:16)." }), withWords, "deep");
+    expect(ok.failures).toEqual([]);
+    expect(ok.answer.answer).toContain("ἠγάπησεν");
+    const made = validateAnswer(parsed({ answer: "The word is εὐαγγέλιον (good news) in John 3:16." }), withWords, "deep");
+    expect(made.failures.join(" ")).toMatch(/not among the verified words/);
+    expect(made.answer.answer).not.toContain("εὐαγγέλιον");
+    expect(made.answer.limitations.join(" ")).toMatch(/original-language word/);
+    // Without verified words (a question that retrieved none), the check doesn't apply: transliterations stay prose.
+    expect(validateAnswer(parsed({ answer: "God loved the world (John 3:16)." }), deps, "standard").failures).toEqual([]);
+  });
+
+  it("a word's meaning in quotation marks after \"means\" is a gloss, not a quotation of Scripture", () => {
+    const r = validateAnswer(parsed({ answer: "In John 3:16 the verb agapaō means 'to love, to value, to esteem'. God loved the world (John 3:16)." }), deps, "standard");
+    expect(r.answer.answer).toContain("'to love, to value, to esteem'");
+    expect(r.failures).toEqual([]);
+    // Without the cue, a short unverified quotation is still checked.
+    const q = validateAnswer(parsed({ answer: "Jesus said 'love one another as I have loved you all'. God loved the world (John 3:16)." }), deps, "standard");
+    expect(q.answer.answer).toContain("[quotation removed");
+  });
+});

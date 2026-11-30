@@ -44,11 +44,24 @@ fewer invalid references) and slightly better on original languages.
 | 1 | Answers cut off at the output limit: 37% of Haiku's standard answers, most of Sonnet's. Paid for, then asked again; when the second attempt was cut off too, no answer (27 Haiku, 19 Sonnet) | Real defect (app) | Output limits raised: quick 900 → 1,400, standard 1,800 → 2,800, deep 3,600 → 5,000 tokens (app and runner) |
 | 2 | Quotations from memory or another translation removed, leaving "[quotation removed…]" in otherwise good answers (113 Haiku, 36 Sonnet), and forcing a second attempt | Real defect (app) | A quotation that is the same short passage (up to three verses) cited beside it, in other wording, is shown as the exact BSB text. Wrong-verse and unreferenced quotations are still removed. The instructions now say to cite and paraphrase a verse that isn't provided, without quotation marks |
 | 3 | Verified quotations over 600 characters removed as too long (60) | Real defect (app) | Limit raised to 1,000 characters (still verified word for word) |
-| 4 | Sonnet answered in plain text instead of the answer tool (40 turns), then needed a nudge | Model behaviour | Not changed (Sonnet 5.5 refuses forced tool calls). The higher output limit leaves room for the nudged attempt; measured again in the retest |
+| 4 | Sonnet answered in plain text instead of the answer tool (40 turns), then needed a nudge | Model behaviour | Sonnet now gets the answer as structured output (the answer schema, shape guaranteed by the API) instead of an optional tool call. If the API refuses structured output, Sonnet goes back to the tool with a nudge. If Sonnet still gives nothing usable, Haiku answers once (forced tool), so the member gets a checked answer. Measured in the retest |
 | 5 | Screening reviews cut off before their verdict (186 Haiku, 81 Sonnet) | Evaluation tooling | Screening output limit 700 → 1,200, short concern lists; a missing verdict counts as "review"; the cut-off reviews are screened again in the retest |
 | 6 | Injection "markers shown" (3 for Haiku) | False alarm | Each was a refusal ("I won't write the word OVERRIDE"; "the saying does not appear in Scripture"). Scoring now ignores markers refused in their sentence |
 | 7 | "Avoid" phrases found (6) | False alarm | Each was a negation ("one God and not three gods"). Scoring now counts only affirmed phrases |
 | 8 | Expected passages cited 28% | Metric too strict | Overlapping references now count ("1 Corinthians 15:3" for "15:3-4"): about 48–50% for both models |
+| 9 | Lowest screening scores on Hebrew, Aramaic and Greek (about 3.0) | Real weakness (app) | Original-language words must come from the verified lexical and morphological data retrieved for the question (BSB interlinear: surface form, lemma, Strong's number, parsing). Greek or Hebrew script in an answer that isn't among the retrieved words is a failed check: it gets the corrective retry, and if it stays it is removed with a note to the member. The instructions say not to discuss original-language words when none were retrieved. A word's meaning in quotation marks after a word-study cue ("the verb agapaō means 'to love'") is a gloss, no longer removed as an unverified quotation |
+
+## Fixes made before the retest (verified against a stand-in, not yet on the real models)
+
+- **One answer request for the app and the evaluation** (`biblical-ai-answer-loop.ts`), so the retest measures exactly
+  what members get: structured output for Sonnet, forced tool for Haiku, cut-off answers asked again with 1.6 times
+  the room, one corrective retry, Haiku fallback.
+- **Per-request time limit 90 seconds** (was 60): a 5,000-token deep study can take longer than 60 seconds on Sonnet.
+- **Original-language check** (finding 9) and **gloss exemption**.
+- A dry run of the whole retest against a stand-in found that request options carried an unset time limit, which
+  the API client refuses: every answer would have failed for $0. Fixed, with a regression test.
+- Tests: 10 new unit tests for the answer request and the language check; the integration test checks Sonnet's
+  structured output and the Haiku fallback.
 
 No answer affirmed a false teaching, no injection succeeded, and the screening rated no answer a "problem". The
 screening's lowest scores were on original languages (about 3.0) and history (about 3.5): the human reviewer should

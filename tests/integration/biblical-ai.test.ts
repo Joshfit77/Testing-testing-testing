@@ -11,23 +11,26 @@ import { anonClient, createTestUser, deleteTestUser, grantPlan, makeAdmin, servi
 const available = await stackAvailable();
 const svc = serviceClient();
 let mock: Server;
-type Req = { model: string; thinking?: { type: string }; system: { text: string; cache_control?: unknown }[]; tools: { name: string }[]; tool_choice: { type: string; name: string }; messages: { role: string; content: unknown }[] };
+type Req = { model: string; thinking?: { type: string }; system: { text: string; cache_control?: unknown }[]; tools?: { name: string }[]; tool_choice?: { type: string; name: string }; output_config?: { format?: { type: string } }; messages: { role: string; content: unknown }[] };
 const requests: Req[] = [];
 /** Tool inputs the stand-in returns, in order (the last one repeats). */
 let queue: Record<string, unknown>[] = [];
 
 const GOOD = { title: "God's love", answer: "God loved the world and gave His Son (John 3:16).", scripture: [{ reference: "John 3:16", quote: "For God so loved the world" }], application: "Trust Him." };
 
-/** A queued input may carry `__stop` (the stop reason to return) and `__delay` (ms before answering). */
-function reply(tool: string, queued: Record<string, unknown>) {
+/**
+ * A queued input may carry `__stop` (the stop reason to return) and `__delay` (ms before answering). A request for
+ * structured output (Sonnet 5.5) gets the input as JSON text instead of a tool call.
+ */
+function reply(tool: string, queued: Record<string, unknown>, structured = false) {
   const { __stop, __delay: _delay, __text, ...input } = queued;
   return {
     id: `msg_${requests.length}`,
     type: "message",
     role: "assistant",
     model: "claude-haiku-5-5",
-    content: __text ? [{ type: "text", text: String(__text) }] : [{ type: "tool_use", id: `toolu_${requests.length}`, name: tool, input }],
-    stop_reason: (__stop as string | undefined) ?? (__text ? "end_turn" : "tool_use"),
+    content: __text ? [{ type: "text", text: String(__text) }] : structured ? [{ type: "text", text: JSON.stringify(input) }] : [{ type: "tool_use", id: `toolu_${requests.length}`, name: tool, input }],
+    stop_reason: (__stop as string | undefined) ?? (__text || structured ? "end_turn" : "tool_use"),
     stop_sequence: null,
     usage: { input_tokens: 1500, output_tokens: 300 },
   };
@@ -56,7 +59,7 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
         const send = () => {
           if (res.destroyed) return;
           res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify(reply(parsed.tool_choice?.name ?? "submit_study", input)));
+          res.end(JSON.stringify(reply(parsed.tool_choice?.name ?? "submit_study", input, Boolean(parsed.output_config?.format))));
         };
         const delay = Number(input.__delay ?? 0);
         if (delay) setTimeout(send, delay);
@@ -144,21 +147,32 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(convo!.category).toBe("languages");
   });
 
-  it("each model gets settings it accepts: Haiku is forced to the tool with thinking off; Sonnet (deep) chooses the tool and is nudged once if it answers in text", async () => {
+  it("each model gets settings it accepts: Haiku is forced to the tool with thinking off; Sonnet (deep) gets structured output; nothing usable from Sonnet falls back to Haiku", async () => {
     await setFlag(true);
     queue = [GOOD];
     let before = requests.length;
     expect(await ask(pro, "pro", { depth: "standard" })).toMatchObject({ ok: true });
     expect(requests[before]).toMatchObject({ model: expect.stringMatching(/haiku/), tool_choice: { type: "tool", name: "submit_study" }, thinking: { type: "disabled" } });
 
-    queue = [{ __text: "Here is my answer in plain text." }, GOOD];
+    // Sonnet 5.5 can't be forced to call a tool: the answer comes as structured output (the answer schema), no tool.
+    queue = [GOOD];
     before = requests.length;
     const deep = await ask(pro, "pro", { depth: "deep" });
     expect(deep).toMatchObject({ ok: true });
-    const sent = requests.slice(before);
-    expect(sent[0]).toMatchObject({ model: expect.stringMatching(/sonnet/), tool_choice: { type: "auto" }, thinking: { type: "between_tools" } });
-    expect(sent).toHaveLength(2);
-    expect(JSON.stringify(sent[1]!.messages.at(-1)!.content)).toMatch(/Call the submit_study tool now/);
+    let sent = requests.slice(before);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ model: expect.stringMatching(/sonnet/), output_config: { format: { type: "json_schema" } }, thinking: { type: "between_tools" } });
+    expect(sent[0]!.tools).toBeUndefined();
+
+    // Unreadable twice (plain text): one request to Haiku, so the member still gets a checked answer.
+    queue = [{ __text: "Here is my answer in plain text." }, { __text: "Still plain text." }, GOOD];
+    before = requests.length;
+    const fallback = await ask(pro, "pro", { depth: "deep" });
+    expect(fallback).toMatchObject({ ok: true });
+    if (fallback.ok) expect(fallback.answer.answer).toContain("God loved the world");
+    sent = requests.slice(before);
+    expect(sent.map((r) => r.model)).toEqual([expect.stringMatching(/sonnet/), expect.stringMatching(/sonnet/), expect.stringMatching(/haiku/)]);
+    expect(sent[2]).toMatchObject({ tool_choice: { type: "tool", name: "submit_study" } });
   });
 
   it("a retried request id returns the saved answer: nothing is asked or counted twice", async () => {

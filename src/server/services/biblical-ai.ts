@@ -1,7 +1,8 @@
 import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
-import { ANSWER_TOOL, CRISIS_PATTERN, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, rawAnswerSchema, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answer-loop";
+import { CRISIS_PATTERN, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -14,7 +15,7 @@ import {
   type Limits,
   type StudyDuration,
 } from "@/lib/biblical-ai/config";
-import { BIBLICAL_AI_SYSTEM, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
+import { BIBLICAL_AI_SYSTEM, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { isStudyDuration, rawPlanSchema, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
 import type { Plan } from "@/lib/domain/types";
 import type { TextPart } from "@/lib/bible/red-letter";
@@ -29,6 +30,7 @@ import { AiError, withAiRequest, type AllowanceOverride } from "@/server/service
 import { bibleAiBlocked } from "@/server/services/bible-ai";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
+import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 
 /*
@@ -51,11 +53,12 @@ export const MAX_ATTEMPTS = 2;
 const MAX_TOKENS: Record<Depth, number> = { quick: 1400, standard: 2800, deep: 5000 };
 const HISTORY_TURNS = 4;
 /**
- * Time budgets, nested so each layer gives up after the one inside it: one provider attempt (60 s) < the whole
+ * Time budgets, nested so each layer gives up after the one inside it: one provider attempt (90 s: a deep answer of
+ * up to 5,000 tokens from the larger model can pass 60 s) < the whole
  * question with its one retry (BIBLICAL_AI_TIMEOUT_MS, 140 s) < the route's maxDuration (180 s) < the screen's own
  * timer (170 s, it shows Try again). A question that runs out of time is given back and can be retried.
  */
-export const PROVIDER_ATTEMPT_TIMEOUT_MS = 60_000;
+export const PROVIDER_ATTEMPT_TIMEOUT_MS = 90_000;
 export const BIBLICAL_AI_TIMEOUT_MS = 140_000;
 
 export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
@@ -354,69 +357,35 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         usageId = await reserveQuestion(input.userId, limits);
         input.onStatus?.("answering");
         const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content: userMessage }];
-        let inputTokens = 0;
-        let outputTokens = 0;
-        let cost = 0;
-        let validated: ReturnType<typeof validateAnswer> | null = null;
-        let budget = MAX_TOKENS[input.depth];
-        const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references };
-        // Sonnet 5.5 can't be forced to call the tool; Haiku 5.5 runs without thinking (model-params.ts).
-        const call = toolCallParams(model, ANSWER_TOOL.name);
-        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-          const msg = await client.messages.create(
-            {
-              model,
-              max_tokens: budget,
-              system: [{ type: "text", text: BIBLICAL_AI_SYSTEM, cache_control: { type: "ephemeral" } }],
-              tools: [ANSWER_TOOL],
-              tool_choice: call.tool_choice,
-              ...(call.thinking ? { thinking: call.thinking } : {}),
-              messages,
-            },
-            { signal: input.signal, timeout: PROVIDER_ATTEMPT_TIMEOUT_MS },
-          );
-          inputTokens += msg.usage.input_tokens;
-          outputTokens += msg.usage.output_tokens;
-          cost += costMicros(model, tokenUsage(msg.usage));
-          // A refusal on the corrective attempt keeps the first attempt's checked answer.
-          if (msg.stop_reason === "refusal") {
-            if (validated) break;
-            throw new AiError("provider", "refused", undefined, cost);
-          }
-          // Cut off at the output limit: the tool input is incomplete, so ask again from the start with more room.
-          if (msg.stop_reason === "max_tokens") {
-            validationFailures++;
-            budget = Math.round(MAX_TOKENS[input.depth] * 1.6);
-            continue;
-          }
-          input.onStatus?.("checking");
-          const raw = rawAnswerSchema.safeParse(toolInput(msg, ANSWER_TOOL.name));
-          const toolUse = msg.content.find((b) => b.type === "tool_use");
-          if (!raw.success) {
-            validationFailures++;
-            if (attempt < MAX_ATTEMPTS && toolUse) {
-              messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: "The answer did not match the required structure. Call submit_study again with every required field." }] });
-              continue;
-            }
-            // Answered in text instead of calling the tool (possible where the call can't be forced): ask once more.
-            if (attempt < MAX_ATTEMPTS && !toolUse && !call.forced) {
-              messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(ANSWER_TOOL.name) });
-              continue;
-            }
-            break;
-          }
-          const checked = validateAnswer(raw.data, deps, input.depth, { crisis, question });
-          // The corrective attempt replaces the first only if it is at least as good.
-          if (!validated || checked.failures.length <= validated.failures.length) validated = checked;
-          if (!validated.failures.length || attempt === MAX_ATTEMPTS || !toolUse) break;
-          validationFailures += checked.failures.length;
-          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: correctionMessage(checked.failures) }] });
+        const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references, originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]) };
+        // Shared with the live evaluation (biblical-ai-answer-loop.ts): structured output where the tool can't be
+        // forced (Sonnet 5.5), the tool forced elsewhere (Haiku 5.5), one corrective request, and Haiku as a fallback
+        // when the main model gives nothing usable.
+        let loop: Awaited<ReturnType<typeof runAnswerLoop>>;
+        try {
+          loop = await runAnswerLoop({
+            client,
+            model,
+            fallbackModel: coachModelIds(process.env).fast,
+            system: BIBLICAL_AI_SYSTEM,
+            messages,
+            maxTokens: MAX_TOKENS[input.depth],
+            maxAttempts: MAX_ATTEMPTS,
+            validate: (raw) => validateAnswer(raw, deps, input.depth, { crisis, question }),
+            signal: input.signal,
+            timeoutMs: PROVIDER_ATTEMPT_TIMEOUT_MS,
+            onStatus: (st) => input.onStatus?.(st),
+          });
+        } catch (err) {
+          if (err instanceof RefusedError) throw new AiError("provider", "refused", undefined, err.costMicros);
+          throw err;
         }
-        if (validated?.failures.length) validationFailures += validated.failures.length;
+        validationFailures += loop.validationFailures;
+        if (loop.answeredBy) modelUsed = loop.answeredBy;
         // Cancelled (or out of time) while the answer was being checked: nothing is saved or counted for the member;
         // what the provider billed still goes into the app's spend figures.
-        if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, cost);
-        return { value: validated?.answer ?? null, inputTokens, outputTokens, costMicros: cost };
+        if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, loop.costMicros);
+        return { value: loop.validated?.answer ?? null, inputTokens: loop.inputTokens, outputTokens: loop.outputTokens, costMicros: loop.costMicros };
       },
     );
 
