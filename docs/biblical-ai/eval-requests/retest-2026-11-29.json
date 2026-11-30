@@ -1,0 +1,6 @@
+{
+  "mode": "retest",
+  "requested": "2026-11-29",
+  "approvedBy": "owner (chat approval of the $2.45 retest, 2026-11-29); the run itself waits for the owner's approval on GitHub",
+  "note": "Retest of the fixes: Haiku on 120 questions (cap $0.50), Sonnet on 30 (cap $1.30), screening of both ($0.20 each), and re-screening of the 267 reviews cut off in the full run ($0.125 each). Caps $2.45; every call refused if it could take the total past $10 (spent before: $7.4976)."
+}
