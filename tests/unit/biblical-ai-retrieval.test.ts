@@ -122,3 +122,20 @@ describe("budget", () => {
     }
   });
 });
+
+describe("routing with the app's data", () => {
+  it("adds the area a clearly named topic needs, and languages for a named original-language word", async () => {
+    const { routeWithData } = await import("@/server/services/biblical-ai-routing");
+    expect(routeWithData("What does the Bible say about anger?").areas).toContain("personal");
+    expect(routeWithData("wat does hallelujah mean").areas).toContain("languages");
+    expect(routeWithData("What does 'ezer kenegdo' mean in Genesis 2?").areas).toContain("languages");
+    // Names and English words that collide with a transliteration don't add languages.
+    expect(routeWithData("Who was Antipas in Revelation 2?").areas).not.toContain("languages");
+    expect(routeWithData("I spend too long on my phone. What does the Bible say about self-control?").areas).not.toContain("languages");
+    // It only adds: the learned router's areas are kept.
+    const { routeQuestion } = await import("@/lib/biblical-ai/routing");
+    for (const q of ["Is the Bible legit?", "Explain Romans 8:28", "Who were the Pharisees?"]) {
+      for (const a of routeQuestion(q).areas) expect(routeWithData(q).areas).toContain(a);
+    }
+  });
+});

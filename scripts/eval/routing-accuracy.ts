@@ -9,6 +9,7 @@
  * half (used while improving the router) and a held-out test half (reported, never tuned on).
  */
 import { routeQuestion } from "@/lib/biblical-ai/routing";
+import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { ROUTING_CASES } from "../../tests/biblical-ai-eval/routing-cases";
 import { UNSEEN_CASES, unseenSplit } from "../../tests/biblical-ai-eval/routing-unseen";
 import { UNSEEN_CASES_2 } from "../../tests/biblical-ai-eval/routing-unseen-2";
@@ -19,6 +20,8 @@ const arg = (n: string) => {
 };
 const set = arg("set") ?? "all";
 const showMisses = process.argv.includes("--misses");
+// --with-data: the app's routing (routeWithData: the learned router plus topic and original-language signals).
+const withData = process.argv.includes("--with-data");
 
 interface C {
   id: string;
@@ -36,7 +39,7 @@ function measure(name: string, cases: C[]) {
   let extraLanguages = 0;
   const byKind: Record<string, [number, number]> = {};
   for (const c of cases) {
-    const r = routeQuestion(c.question, { previous: c.previous });
+    const r = (withData ? routeWithData : routeQuestion)(c.question, { previous: c.previous });
     const ok = c.must.every((m) => r.areas.includes(m as never));
     const k = (byKind[c.kind] ??= [0, 0]);
     k[1]++;

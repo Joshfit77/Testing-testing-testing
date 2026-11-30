@@ -24,7 +24,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { runAnswerLoop, RefusedError, type AnswerLoopResult } from "@/server/services/biblical-ai-answer-loop";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
-import { routeQuestion } from "@/lib/biblical-ai/routing";
+import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { formatReference, parseReference } from "@/lib/bible/reference";
 import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
@@ -214,7 +214,7 @@ async function main() {
     for (const [turnIndex, question] of turns.entries()) {
       if (stoppedBy) return;
       const started = Date.now();
-      const areas = routeQuestion(question, { previous: asked }).areas;
+      const areas = routeWithData(question, { previous: asked }).areas;
       const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked });
       const messages: Anthropic.MessageParam[] = [
         ...history.map((h) => ({ role: h.role, content: h.content })),

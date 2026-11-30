@@ -29,9 +29,9 @@ import { logError, logInfo } from "@/server/log";
 import { AiError, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
-import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
+import { routeWithData } from "@/server/services/biblical-ai-routing";
 
 /*
  * Narrow Gate Biblical AI (behind the strict flag `biblical_ai`). One question:
@@ -324,7 +324,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   // The knowledge areas come from the question itself (often several, combined in one answer); never a menu choice.
   // Earlier questions in the conversation let a follow-up ("And in Greek?") keep its subject.
   const previous = history.filter((h) => h.role === "user").map((h) => h.content);
-  const route = routeQuestion(question, { passage: passageFocus, hint: input.category ?? null, previous });
+  const route = routeWithData(question, { passage: passageFocus, hint: input.category ?? null, previous });
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
   input.onStatus?.("retrieving");

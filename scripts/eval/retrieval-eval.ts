@@ -20,6 +20,7 @@
 import { parseReference } from "@/lib/bible/reference";
 import type { CategoryId, Depth } from "@/lib/biblical-ai/config";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
+import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { getPassage } from "@/server/bible/text";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
@@ -82,7 +83,7 @@ const misses: string[] = [];
 
 for (const c of cases) {
   const t0 = performance.now();
-  const route = routeQuestion(c.question, { previous: c.previous ?? [] });
+  const route = (arg("--learned-router-only") ? routeQuestion : routeWithData)(c.question, { previous: c.previous ?? [] });
   const r = retrieveScripture(c.question, { depth: c.depth, areas: route.areas, previous: c.previous ?? [], useTopics: !arg("--no-topics") });
   times.push(performance.now() - t0);
   const given = r.references;

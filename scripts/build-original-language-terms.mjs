@@ -61,6 +61,8 @@ for (const file of readdirSync(path.join(DIR, "books"))) {
           const parts = translit.split("/");
           main = base(lemmaOrMain);
           if (i >= 0 && parts[i]) form = parts[i];
+          // The whole word with its prefixes too ("ke./neg.Do" → "kenegdo", "be./re.Shit" → "bereshit").
+          if (parts.length > 1) add(fold(parts.join("")), main);
         }
         if (!/^[GH]\d{4}$/.test(main)) continue;
         counts.set(main, (counts.get(main) ?? 0) + 1);

@@ -55,7 +55,12 @@ function editDistance(a: string, b: string, max: number): number {
  * English loanwords from the original languages that are spelled closer to another word's forms than to their own
  * headword ("paraclete" is the noun paraklētos, not the verb parakaleō). Lexical, not theological.
  */
-const LOANWORDS: Record<string, string> = { paraclete: "G3875", paraklete: "G3875", kenosis: "G2758", koinonia: "G2842" };
+const LOANWORDS: Record<string, string> = { paraclete: "G3875", paraklete: "G3875", kenosis: "G2758", koinonia: "G2842", hallelujah: "G0239", alleluia: "G0239" };
+
+/** Whether a word is one of the known loanwords (looked up whatever its frequency in the BSB's English). */
+export function isLoanword(word: string): boolean {
+  return word.toLowerCase() in LOANWORDS;
+}
 
 /**
  * Lexical entries for a typed word: an exact (folded) form first; otherwise, for words of six letters or more, a form
@@ -85,6 +90,14 @@ export function entriesForWord(word: string): { strong: string; count: number }[
     if (d <= 2 && (!best || d < best.d)) best = { key: sortedForms[i]!, d };
   }
   return best ? t.forms[best.key]!.map(([strong, count]) => ({ strong, count })) : [];
+}
+
+/** Lexical entries for a word typed exactly as a known transliteration (folded), with no near-spelling guess. */
+export function exactEntriesForWord(word: string): { strong: string; count: number }[] {
+  const loan = LOANWORDS[word.toLowerCase()];
+  if (loan) return [{ strong: loan, count: 0 }];
+  const e = load().forms[foldTransliteration(word)];
+  return e ? e.map(([strong, count]) => ({ strong, count })) : [];
 }
 
 /** Lexical entries whose short English gloss contains the word ("repentance" → G3341), most frequent first. */
