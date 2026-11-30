@@ -234,3 +234,35 @@ describe("original-language retrieval, third round", () => {
     expect(r.words.some((w) => w.strong.startsWith("G3056"))).toBe(true);
   });
 });
+
+describe("original-language retrieval, fourth round: English words, word families, words in a named verse", () => {
+  it("maps an English word to the entries it translates, from the BSB and the tagged text", async () => {
+    const { entriesForEnglish } = await import("@/server/bible/original-terms");
+    expect(entriesForEnglish("repent", "G")[0]).toBe("G3340");
+    expect(entriesForEnglish("atonement", "H")[0]).toBe("H3722");
+    expect(entriesForEnglish("covenant", "H")[0]).toBe("H1285");
+    const r = retrieveScripture("Which Hebrew word is translated 'atonement' in Leviticus?", { depth: "standard", areas: ["languages"] });
+    expect(r.words.some((w) => w.strong.startsWith("H3722"))).toBe(true);
+  });
+  it("finds a word's family in the lexicons: the Greek root and its derivatives, Hebrew origins the lexicon cites, same Hebrew consonants", async () => {
+    const { wordFamily } = await import("@/server/bible/original-languages");
+    expect(wordFamily("G3341")).toContain("G3340"); // metanoia → metanoeō
+    expect(wordFamily("G2435")).toEqual(expect.arrayContaining(["G2433", "G2434"])); // hilastērios → hilaskomai, hilasmos
+    expect(wordFamily("G0239")).toEqual(expect.arrayContaining(["H1984", "H3050"])); // hallelujah → halal, Yah
+    expect(wordFamily("H5828")).toContain("H5826"); // ezer → azar
+    // A personal name that happens to share the spelling of a cited Hebrew word is not given as an origin.
+    expect(wordFamily("G5614")).not.toContain("H1954");
+    const r = retrieveScripture("Where does the word hallelujah come from?", { depth: "standard", areas: ["languages"] });
+    expect(r.words.some((w) => w.strong.startsWith("H1984"))).toBe(true);
+  });
+  it("a word or phrase quoted from a named passage comes with its parsing, and a book name is never looked up as a word", () => {
+    const r = retrieveScripture("In Daniel 7, what is the Aramaic behind 'son of man'?", { depth: "deep", areas: ["languages"] });
+    expect(r.words.some((w) => /^H(?:1247|0606)/.test(w.strong) && w.reference.startsWith("Daniel 7:13"))).toBe(true);
+    const g = retrieveScripture("What's the Greek behind 'propitiation' in Romans 3:25?", { depth: "deep", areas: ["languages"] });
+    expect(g.words.some((w) => w.strong.startsWith("G2435"))).toBe(true);
+    expect(g.words.some((w) => w.strong.startsWith("G4514"))).toBe(false); // "Roman", from the book's name
+    const t = retrieveScripture("What tense is 'was' in John 1:1?", { depth: "standard", areas: ["languages"] });
+    expect(t.words[0]?.reference).toBe("John 1:1");
+    expect(t.words[0]?.parsing).toMatch(/imperfect/i);
+  });
+});

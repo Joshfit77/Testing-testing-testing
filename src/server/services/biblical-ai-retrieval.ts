@@ -1,4 +1,5 @@
 import "server-only";
+import { findBook } from "@/lib/bible/books";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { parseCompactReference, strongsIn } from "@/lib/bible/original-languages";
 import type { CategoryId, Depth } from "@/lib/biblical-ai/config";
@@ -12,8 +13,8 @@ import { centrality, spread } from "@/server/bible/cross-reference-graph";
 import { annotatedPassages } from "@/server/bible/annotated-passages";
 import { correctSpelling } from "@/server/bible/spelling";
 import { getPassage, passageText } from "@/server/bible/text";
-import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse } from "@/server/bible/original-languages";
-import { entriesForGloss, entriesForWord, keptInEnglish } from "@/server/bible/original-terms";
+import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse, wordFamily } from "@/server/bible/original-languages";
+import { entriesForEnglish, entriesForGloss, entriesForWord, foldTransliteration, isLoanword, keptInEnglish } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
@@ -193,14 +194,32 @@ function buildQuery(question: string, previous: string | null): { query: Map<str
 
 // ── Original-language words named in the question ──────────────────────────────────────────────────────────────────
 
-function namedLexicalEntries(question: string, languages: boolean): string[] {
+/** Words the question quotes ("what tense is 'was' (en)?"): quoted words and single words in brackets. */
+function quotedWords(question: string, maxWords = 3): string[] {
+  const out: string[] = [];
+  for (const m of question.matchAll(/["“'‘]([^"”'’]{2,30})["”'’]|\(([A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿]{2,20})\)/g)) {
+    const t = (m[1] ?? m[2] ?? "").trim();
+    if (t && t.split(/\s+/).length <= maxWords) out.push(t);
+  }
+  return out;
+}
+
+/** Entries an English word translates (from the BSB and the tagged text), names of people and places left out. */
+function englishEntries(word: string, lang: "" | "H" | "G", max: number): string[] {
+  return entriesForEnglish(word, lang)
+    .filter((s) => !isPersonOrPlaceName(s) && !/^(?:G2316|G2424|G5547|G1722|H0430)$/.test(s))
+    .slice(0, max);
+}
+
+function namedLexicalEntries(question: string, languages: boolean, depth: Depth = "standard"): string[] {
   const cue = languages || LANGUAGE_CUE.test(question);
   if (!cue) return [];
   const found: string[] = [];
   const asksName = /\bname\b/i.test(question);
   // "LORD" in capitals is the divine name (the BSB's rendering of YHWH).
   if (/\bLORD\b/.test(question)) found.push("H3068");
-  const raw = question.replace(/[“”"‘’']/g, " ").split(/[^A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿.-]+/).filter(Boolean);
+  // Book names in references ("Romans 3:25") are not words to look up.
+  const raw = withoutReferences(question).replace(/[“”"‘’']/g, " ").split(/[^A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿.-]+/).filter(Boolean);
   for (const w of raw) {
     const lower = w.toLowerCase().replace(/[.-]/g, "");
     if (lower.length < 3 || STOP_WORDS.has(lower)) continue;
@@ -208,7 +227,7 @@ function namedLexicalEntries(question: string, languages: boolean): string[] {
     // ("logos", "shalom", "abba") may be either and is looked up.
     // The BSB's own transliterations ("Sheol", "Selah", "Hades") are looked up however common they are.
     const df = documentFrequency(stem(lower));
-    if (df > 25 && !/[Ͱ-Ͽἀ-῿֐-׿]/.test(w) && !keptInEnglish(lower)) continue;
+    if (df > 25 && !/[Ͱ-Ͽἀ-῿֐-׿]/.test(w) && !keptInEnglish(lower) && !isLoanword(lower)) continue;
     // Names of people and places ("Jushab-hesed") only when the question asks about a name.
     const entries = entriesForWord(w).filter((e) => asksName || !isPersonOrPlaceName(e.strong));
     for (const e of entries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
@@ -217,7 +236,7 @@ function namedLexicalEntries(question: string, languages: boolean): string[] {
   // A few words may come between ("What Aramaic word did Jesus use for father?").
   const gloss = question.match(/\b(?:greek|hebrew|aramaic)\b(?:\s+[a-z']+){0,5}?\s+(?:for|behind|translated(?: as)?)\s+["“']?([a-z]+)/i) ?? question.match(/\b([a-z]{4,})["”']?\s+(?:in|from the)\s+(?:greek|hebrew|aramaic)\b/i);
   const w = gloss?.[1]?.toLowerCase() ?? "";
-  if (w && !STOP_WORDS.has(w) && !/^(?:mean|means|meaning|word|words)$/.test(w)) {
+  if (w && !STOP_WORDS.has(w) && !findBook(w) && !/^(?:mean|means|meaning|word|words)$/.test(w)) {
     // Entries in the language the question names ("Greek word for repentance" → Greek entries only).
     const lang = /\bgreek\b/i.test(question) ? "G" : /\bhebrew\b/i.test(question) ? "H" : "";
     // Aramaic: entries tagged Aramaic, and New Testament Aramaic words whose definition gives the English word.
@@ -226,9 +245,25 @@ function namedLexicalEntries(question: string, languages: boolean): string[] {
           .filter((e) => new RegExp(`\\b${w}\\b`).test(e.definition))
           .map((e) => ({ strong: e.strong.replace(/[A-Za-z]$/, ""), count: 0 }))
       : [...entriesForGloss(w), ...entriesForGloss(stem(w))].filter((e) => !lang || e.strong.startsWith(lang));
-    for (const e of glossEntries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
+    // Also the entries the BSB's own English word translates in the tagged text ("grace" in the Old Testament → chen).
+    const english = /\baramaic\b/i.test(question) ? [] : englishEntries(w, lang as "" | "H" | "G", 2);
+    const merged: string[] = [];
+    for (let i = 0; i < 2; i++) for (const s of [glossEntries[i]?.strong, english[i]]) if (s && !merged.includes(s)) merged.push(s);
+    for (const s of merged.slice(0, 3)) if (!found.includes(s)) found.push(s);
   }
-  return found.slice(0, 4);
+  // Quoted English words in a language question ("is the Hebrew for 'helper' demeaning?"): what they translate.
+  const lang = /\bgreek\b/i.test(question) ? "G" : /\bhebrew\b/i.test(question) ? "H" : "";
+  for (const q of quotedWords(question)) {
+    const t = q.toLowerCase();
+    if (t.split(/\s+/).length > 1 || t.length < 4 || STOP_WORDS.has(t) || entriesForWord(t).length || documentFrequency(stem(t)) <= 25) continue;
+    for (const s of englishEntries(t, lang, lang ? 1 : 2)) if (!found.includes(s)) found.push(s);
+  }
+  // Related words (the same root or the same Hebrew consonants) when the question asks about roots or relationships,
+  // or in a deep study of a word.
+  if (found.length && (depth === "deep" || /\b(?:root|roots|related|family|cognate|derived?|same word|connected|origin|comes? from|etymology)\b/i.test(question))) {
+    for (const s of found.slice(0, 2)) for (const f of wordFamily(s, 2)) if (!found.includes(f)) found.push(f);
+  }
+  return found.slice(0, 5);
 }
 
 const sameStrong = (a: string, b: string) => strongsIn(a).some((x) => strongsIn(b).includes(x));
@@ -313,8 +348,8 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
 
   // 4. Original-language words named in the question: verses where they occur (in a named or found passage first).
   // A short follow-up ("is it used anywhere else?") keeps the words the earlier question asked about.
-  const own = namedLexicalEntries(question, languages);
-  const entries = own.length || !isShortFollowUp || !lastPrevious ? own : namedLexicalEntries(lastPrevious, languages);
+  const own = namedLexicalEntries(question, languages, opts.depth);
+  const entries = own.length || !isShortFollowUp || !lastPrevious ? own : namedLexicalEntries(lastPrevious, languages, opts.depth);
   const entryVerses: { bookId: string; chapter: number; verse: number }[] = [];
   /** The lexical entry each entry verse was chosen for. */
   const entryOf = new Map<string, string>();
@@ -461,6 +496,31 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     const targets: { bookId: string; chapter: number; verse: number }[] = [...entryVerses];
     const focusRefs = chosen.filter((c) => c.source === "named" || c.source === "follow-up").map((c) => c.ref);
     for (const ref of focusRefs.length ? focusRefs : chosen.slice(0, 1).map((c) => c.ref)) targets.push(...firstVerses(ref, languages ? lim.wordVerses : Math.min(2, lim.wordVerses)));
+    // A word the question quotes from a passage it names ("what tense is 'was' (en) in John 1:1?"): that word's
+    // parsing in the verse comes first.
+    // A quoted phrase ("one like a son of man") is found where all its content words occur in one verse.
+    const asked = quotedWords(question, 6).map((t) => t.toLowerCase());
+    const contentOf = (t: string) => t.split(/\s+/).filter((x) => x.length >= 2 && !STOP_WORDS.has(x));
+    const glossHas = (gloss: string, word: string) => new RegExp(`(^|[^a-z])${word.replace(/[^a-z]/g, "")}([^a-z]|$)`, "i").test(gloss);
+    if (asked.length && focusRefs.length) {
+      for (const ref of focusRefs) {
+        for (const v of firstVerses(ref, 40)) {
+          const ov = originalVerse(v.bookId, v.chapter, v.verse);
+          if (!ov) continue;
+          const reference = formatReference({ bookId: v.bookId, chapter: v.chapter, verseStart: v.verse });
+          const inVerse = asked.filter((t) => {
+            const c = contentOf(t);
+            return c.length > 1 ? c.every((x) => ov.words.some((w) => glossHas(w.gloss, x))) : true;
+          });
+          if (!inVerse.length) continue;
+          for (const w of ov.words) {
+            const hit = inVerse.some((t) => foldTransliteration(w.transliteration) === foldTransliteration(t) || (contentOf(t).length ? contentOf(t) : [t]).some((x) => glossHas(w.gloss, x)));
+            if (!hit || words.length >= lim.words || words.some((x) => x.reference === reference && x.surface === w.surface)) continue;
+            words.push({ reference, surface: w.surface, transliteration: w.transliteration, strong: w.strong, lemma: w.lemma, parsing: w.parsing, gloss: w.gloss, definition: w.lexicon?.definition ?? "", language: w.language });
+          }
+        }
+      }
+    }
     // The word the question asks about, in each verse chosen for it, comes first (never cut by the word limit).
     for (const v of entryVerses) {
       const strong = entryOf.get(`${v.bookId} ${v.chapter}:${v.verse}`);

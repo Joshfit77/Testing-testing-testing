@@ -167,6 +167,77 @@ export function isPersonOrPlaceName(strong: string): boolean {
   return !e.partOfSpeech.startsWith("N:N--T") && !/^[a-z][a-z ]*: /.test(e.gloss);
 }
 
+let families: { root: Map<string, string>; children: Map<string, string[]>; skeleton: Map<string, string[]>; hebrewOrigin: Map<string, string[]> } | null = null;
+const plainGreek = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ").replace(/[^α-ω]/g, "");
+const hebrewSkeleton = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0591-\u05C7]/g, "")
+    .replace(/[^\u05D0-\u05EA]/g, "")
+    .replace(/ך/g, "כ")
+    .replace(/ם/g, "מ")
+    .replace(/ן/g, "נ")
+    .replace(/ף/g, "פ")
+    .replace(/ץ/g, "צ");
+
+/**
+ * Words of the same family as an entry, from the lexicons themselves: in Greek, the root the lexicon names after the
+ * headword ("μετάνοια … (μετανοέω)", "ἱλαστήριος … (ἱλάσκομαι)"), the words derived from this one and those sharing its
+ * root, and the Hebrew words the lexicon cites as its origin (hallelujah: הָלַל יָהּ); in Hebrew, entries spelled
+ * with exactly the same consonants (a verb and its noun). Hebrew origins first, then most frequent first. Lexical relationships only; whether they bear on a passage's meaning is for the answer to judge.
+ */
+export function wordFamily(strong: string, max = 3): string[] {
+  if (!families) {
+    families = { root: new Map(), children: new Map(), skeleton: new Map(), hebrewOrigin: new Map() };
+    const byLemma = new Map<string, string>();
+    for (const [k, e] of Object.entries(lexicon("greek"))) if (!/[A-Za-z]$/.test(k.slice(5)) && !byLemma.has(plainGreek(e[0]))) byLemma.set(plainGreek(e[0]), k);
+    for (const [k, e] of Object.entries(lexicon("greek"))) {
+      if (/[A-Za-z]$/.test(k.slice(5))) continue;
+      // The root is the first word inside the first brackets, when the brackets begin with it ("(μετανοέω)").
+      const m = /^[^(]{0,60}\(([\u0370-\u03FF\u1F00-\u1FFF][^)]{0,59})\)/.exec(e[3]);
+      const word = m?.[1]?.split(/[,;\s]+/)[0];
+      const root = word ? byLemma.get(plainGreek(word)) : undefined;
+      if (!root || root === k) continue;
+      families.root.set(k, root);
+      families.children.set(root, [...(families.children.get(root) ?? []), k]);
+    }
+    // Greek words the lexicon says come from Hebrew, citing the Hebrew words ("Heb. הָלַל יָהּ"): those exact entries.
+    const hebrewLemma = new Map<string, string>();
+    // Names of people and places are left out (הוֹשֵׁעַ is also the name Hoshea); titles such as Yah, "LORD", stay.
+    const personOrPlace = (e: LexEntry) => e[4].startsWith("N:") && !e[4].startsWith("N:N--T") && e[2] !== e[2].toUpperCase();
+    for (const [k, e] of Object.entries(lexicon("hebrew"))) if (!/[A-Za-z]$/.test(k.slice(5)) && !personOrPlace(e) && !hebrewLemma.has(e[0].normalize("NFC"))) hebrewLemma.set(e[0].normalize("NFC"), k);
+    for (const [k, e] of Object.entries(lexicon("greek"))) {
+      const m = /\(([^)]*\bHeb\b[^)]*)\)/.exec(e[3].slice(0, 200));
+      if (!m) continue;
+      for (const t of m[1]!.match(/[\u05D0-\u05EA\u0591-\u05C7]+/g) ?? []) {
+        const h = hebrewLemma.get(t.normalize("NFC"));
+        if (h) families.hebrewOrigin.set(k, [...(families.hebrewOrigin.get(k) ?? []), h]);
+      }
+    }
+    for (const [k, e] of Object.entries(lexicon("hebrew"))) {
+      if (/[A-Za-z]$/.test(k.slice(5)) || e[4].startsWith("N:")) continue;
+      const sk = hebrewSkeleton(e[0]);
+      if (sk.length < 2) continue;
+      families.skeleton.set(sk, [...(families.skeleton.get(sk) ?? []), k]);
+    }
+  }
+  const s = strong.replace(/^([GH])(\d{1,4})([A-Za-z]?)$/, (_m, l: string, n: string) => `${l}${n.padStart(4, "0")}`);
+  const out = new Set<string>();
+  if (s.startsWith("G")) {
+    for (const h of families.hebrewOrigin.get(s) ?? []) out.add(h);
+    const root = families.root.get(s);
+    if (root) out.add(root);
+    for (const c of families.children.get(s) ?? []) out.add(c);
+    if (root) for (const c of families.children.get(root) ?? []) out.add(c);
+  } else {
+    const e = lexicon("hebrew")[s];
+    for (const k of e ? (families.skeleton.get(hebrewSkeleton(e[0])) ?? []) : []) out.add(k);
+  }
+  out.delete(s);
+  const origin = new Set(families.hebrewOrigin.get(s) ?? []);
+  return [...out].sort((a, b) => Number(origin.has(b)) - Number(origin.has(a)) || occurrencesOfBase(b).total - occurrencesOfBase(a).total).slice(0, max);
+}
+
 let xrefs: Record<string, string[]> | null = null;
 /** OpenBible.info cross references for one verse (most relevant first), each already checked against the BSB. */
 export function crossReferences(bookId: string, chapter: number, verse: number): string[] {

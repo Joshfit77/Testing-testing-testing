@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
+import { stem } from "@/lib/biblical-ai/retrieval-text";
 import { entriesForGlossName, lexiconEntry } from "./original-languages";
 
 /**
@@ -136,4 +137,17 @@ export function keptInEnglish(word: string): boolean {
 export function entriesForGloss(word: string): { strong: string; count: number }[] {
   const g = load().gloss[word.toLowerCase()];
   return g ? g.map(([strong, count]) => ({ strong, count })) : [];
+}
+
+let englishMap: Record<string, [string, number][]> | null = null;
+/**
+ * The original-language entries that occur most consistently in the verses where the BSB uses an English word
+ * (data/original-languages/english-map.json.gz, built from the BSB and the tagged original text by
+ * scripts/build-english-original-map.ts): "repent" → metanoeō, "atonement" → kaphar. Optionally one language ("H"/"G").
+ */
+export function entriesForEnglish(word: string, lang: "" | "H" | "G" = ""): string[] {
+  englishMap ??= JSON.parse(gunzipSync(readFileSync(path.join(process.cwd(), "data", "original-languages", "english-map.json.gz"))).toString("utf8")) as Record<string, [string, number][]>;
+  const w = word.toLowerCase();
+  const list = englishMap[stem(w)] ?? englishMap[w] ?? [];
+  return list.filter(([s]) => !lang || s.startsWith(lang)).map(([s]) => s);
 }
