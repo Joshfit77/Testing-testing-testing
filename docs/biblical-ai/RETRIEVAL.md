@@ -112,6 +112,20 @@ answer (low), at measured prices.
 
 Pricing unchanged (Free $0; Pro $24.99 a month or $149.99 a year). The caps already in the app bound the worst case.
 
+## Test results (final code, 2026-11-30)
+
+| Suite | Result |
+|---|---|
+| Typecheck, lint (whole project) | Passed |
+| Unit | 5,109 passed, 1 skipped (313 files), including every chapter of all 66 books as direct references, follow-ups, topic-index validity, structure repair, verse-level BSB recovery |
+| Integration (local database; includes Free and Pro limits, shared AI spending caps, access, data protection) | 710 passed, 1 skipped |
+| Production build | Passed |
+| Biblical AI browser tests (chat, accessibility, devices; mocked AI) | 3 of 3 passed |
+| Evaluation pipeline dry run against a local stand-in (no API, temporary ledger) | 40 of 40 answered, no errors; the real spending ledger untouched |
+| Adversarial inputs (1,200-character questions stuffed with references, script, repetition) | All under one second |
+
+No paid API request was made in this round; $9.18 of $10 spent, $0.82 left.
+
 ## What needs live testing or human approval
 
 - **Live AI testing (paid; owner approval needed):** whether answers improve (key passages quoted, fewer removed
