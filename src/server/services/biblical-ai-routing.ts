@@ -6,7 +6,8 @@ import type { TopicGroup } from "@/lib/biblical-ai/topic-index";
 import { matchTopics } from "@/lib/biblical-ai/topic-match";
 import { lexiconEntry } from "@/server/bible/original-languages";
 import { exactEntriesForWord, isLoanword } from "@/server/bible/original-terms";
-import { termWeight } from "@/server/bible/question-vocabulary";
+import { termWeight, usedAsEnglish } from "@/server/bible/question-vocabulary";
+import { correctSpelling } from "@/server/bible/spelling";
 import { documentFrequency } from "@/server/bible/verse-index";
 
 /**
@@ -55,23 +56,33 @@ const ABOUT_A_WORD = /\b(?:mean|means|meaning|meant|word|words|translat\w*|prono
  * word must be typed exactly as a known transliteration (no near-spelling guess, so "phone" alone isn't phōnē).
  */
 function namesOriginalWord(question: string): boolean {
+  // The divine name ("Why is LORD in capitals?", "Yahweh", "the tetragrammaton") is a Hebrew question.
+  if (/\bLORD\b/.test(question) || /\b(?:divine name|tetragrammaton|yhwh|yahweh|jehovah)\b/i.test(question)) return true;
   const aboutAWord = ABOUT_A_WORD.test(question) || question.trim().split(/\s+/).length <= 4;
-  if (!aboutAWord) return false;
   for (const w of question.replace(/[“”"‘’']/g, " ").split(/[^A-Za-z\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF-]+/)) {
     const lower = w.toLowerCase();
     if (/[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]/.test(w)) return true;
     if (isLoanword(lower)) return true;
     if (lower.length < 4 || STOP_WORDS.has(lower)) continue;
-    // Transliterations the BSB keeps (Abba, Hosanna, Hallelujah, Talitha) are rare in its English; common words aren't.
-    if (documentFrequency(stem(lower)) > 10) continue;
-    // Any entry for the word that isn't a proper name ("ezer" is both a name and "help").
-    if (exactEntriesForWord(lower).some((e) => !(lexiconEntry(e.strong)?.partOfSpeech ?? "N:").startsWith("N:"))) return true;
+    const entries = exactEntriesForWord(lower).filter((e) => !(lexiconEntry(e.strong)?.partOfSpeech ?? "N:").startsWith("N:"));
+    if (!entries.length) continue;
+    const df = documentFrequency(stem(lower));
+    // A known transliteration the BSB's English never or hardly uses ("hevel", "hilasterion", "sabachthani") is a
+    // language question on its own, cue word or not.
+    // ("phone" is English: members use it in questions that have nothing to do with Greek.)
+    if (df <= 3 && !usedAsEnglish(lower)) return true;
+    // A transliteration the BSB keeps in its English ("Selah", "Hosanna"): its own lexicon gloss is the word itself.
+    if (entries.some((e) => (lexiconEntry(e.strong)?.gloss ?? "").toLowerCase() === lower)) return true;
+    // Otherwise a rare word counts when the question asks about a word ("What does 'ezer' mean?").
+    if (aboutAWord && df <= 10) return true;
   }
   return false;
 }
 
-export function routeWithData(question: string, opts: Parameters<typeof routeQuestion>[1] = {}): Route {
-  const route = routeQuestion(question, opts);
+export function routeWithData(asked: string, opts: Parameters<typeof routeQuestion>[1] = {}): Route {
+  // Misspellings corrected for routing only ("trinty" → "trinity").
+  const question = correctSpelling(asked);
+  const route = routeQuestion(question, { ...opts, previous: (opts.previous ?? []).map(correctSpelling) });
   const areas = [...route.areas];
   const add = (a: CategoryId) => {
     if (!areas.includes(a)) areas.push(a);

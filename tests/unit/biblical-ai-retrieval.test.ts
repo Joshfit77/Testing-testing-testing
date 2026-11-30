@@ -186,3 +186,23 @@ describe("original-language retrieval, second round", () => {
     expect(retrieveScripture("What does the Bible say about forgiveness?", { depth: "quick", areas: ["doctrine"] }).words).toEqual([]);
   });
 });
+
+describe("spelling and transliterations", () => {
+  it("corrects clear misspellings for retrieval only, and leaves real words, book abbreviations and original-language words alone", async () => {
+    const { correctSpelling } = await import("@/server/bible/spelling");
+    expect(correctSpelling("is the trinty actually real")).toBe("is the trinity actually real");
+    expect(correctSpelling("Is devorce ever allowed?")).toBe("Is divorce ever allowed?");
+    expect(correctSpelling("Pharoah hardened his heart")).toBe("Pharaoh hardened his heart");
+    expect(correctSpelling("I have anxeity")).toBe("I have anxiety");
+    for (const keep of ["explain the beatitudes", "what does agape mean", "Read 1 Thess 4:13", "what does hesed mean", "Explain Romans 8 please"]) expect(correctSpelling(keep)).toBe(keep);
+    // The misspelled question still retrieves its passages.
+    expect(retrieveScripture("is the trinty in the bible", { depth: "standard", areas: ["doctrine"] }).references.some((r) => r.startsWith("Matthew 28"))).toBe(true);
+  });
+  it("routes known transliterations to languages without a cue word, and the divine name; English words that collide do not", async () => {
+    const { routeWithData } = await import("@/server/services/biblical-ai-routing");
+    expect(routeWithData("hevel in ecclesiastes - vanity or vapor?").areas).toContain("languages");
+    expect(routeWithData("Why is LORD in capitals in my Bible?").areas).toContain("languages");
+    expect(routeWithData("Is Selah meant to be read aloud?").areas).toContain("languages");
+    expect(routeWithData("I spend too long on my phone. What does the Bible say about self-control?").areas).not.toContain("languages");
+  });
+});

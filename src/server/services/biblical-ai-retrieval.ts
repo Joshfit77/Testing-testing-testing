@@ -10,6 +10,7 @@ import { contentStems, expandStem, normalizeText, stem, STOP_WORDS } from "@/lib
 import { matchTopics, rankTopics } from "@/lib/biblical-ai/topic-match";
 import { centrality, spread } from "@/server/bible/cross-reference-graph";
 import { annotatedPassages } from "@/server/bible/annotated-passages";
+import { correctSpelling } from "@/server/bible/spelling";
 import { getPassage, passageText } from "@/server/bible/text";
 import { aramaicEntries, crossReferences, lexiconEntry, occurrencesOfBase, originalVerse } from "@/server/bible/original-languages";
 import { entriesForGloss, entriesForWord } from "@/server/bible/original-terms";
@@ -237,10 +238,12 @@ function verseHasEntry(bookId: string, chapter: number, verse: number, strong: s
 // ── Retrieval ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Retrieval without knowledge documents (those need the database; see biblical-ai.ts). Pure over the app's data. */
-export function retrieveScripture(question: string, opts: RetrieveOptions): Omit<Retrieved, "documents"> {
+export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Retrieved, "documents"> {
+  // Misspellings corrected for retrieval only ("trinty" → "trinity"); the model always sees the member's own words.
+  const question = correctSpelling(asked);
   const lim = RETRIEVAL_LIMITS[opts.depth];
   const languages = opts.areas.includes("languages") || LANGUAGE_CUE.test(question);
-  const previous = (opts.previous ?? []).filter(Boolean);
+  const previous = (opts.previous ?? []).filter(Boolean).map(correctSpelling);
   const lastPrevious = previous.at(-1) ?? null;
   const candidates: Candidate[] = [];
   const push = (ref: ScriptureRef | null, priority: number, source: Source) => {
