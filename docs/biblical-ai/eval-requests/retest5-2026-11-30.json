@@ -1,0 +1,6 @@
+{
+  "mode": "retest5",
+  "requested": "2026-11-30",
+  "approvedBy": "owner (chat approval of a $2.00 cumulative limit for this phase, which includes retesting after fixes); the run itself waits for the owner's approval on GitHub",
+  "note": "Haiku re-answers, with the planner on, the 27 phase-5 questions whose answers had check failures, markers, tool-call fragments or a cut-off, after the fixes (cap $0.20), then screening (cap $0.05). Phase spending before: $1.0563; total fixed at $11.2907."
+}
