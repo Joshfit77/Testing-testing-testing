@@ -127,6 +127,8 @@ interface Row {
   answeredBy?: string | null;
   usedFallback?: boolean;
   usedStructuredOutput?: boolean;
+  /** Fields that failed the answer structure (paths and limits only). */
+  schemaIssues?: string[];
 }
 
 class BudgetStop extends Error {}
@@ -303,6 +305,7 @@ async function main() {
         answeredBy: loop?.answeredBy ?? null,
         usedFallback: loop?.usedFallback ?? false,
         usedStructuredOutput: loop?.usedStructuredOutput ?? false,
+        schemaIssues: loop?.schemaIssues ?? [],
       });
       saveProgress();
       const row = rows.at(-1)!;

@@ -56,6 +56,8 @@ export interface AnswerLoopResult {
   answeredBy: string | null;
   usedFallback: boolean;
   usedStructuredOutput: boolean;
+  /** Where an answer didn't match the required structure (field and problem), for diagnosis. */
+  schemaIssues: string[];
   /** Answer checks failed or were corrected, plus unreadable or cut-off answers (for the app's metrics). */
   validationFailures: number;
 }
@@ -101,7 +103,7 @@ function readAnswer(msg: Anthropic.Message, mode: Mode): { input: unknown; toolU
 }
 
 export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopResult> {
-  const r: AnswerLoopResult = { validated: null, firstFailures: [], attempts: 0, stopReasons: [], costMicros: 0, inputTokens: 0, outputTokens: 0, modelOutput: "", answeredBy: null, usedFallback: false, usedStructuredOutput: false, validationFailures: 0 };
+  const r: AnswerLoopResult = { validated: null, firstFailures: [], attempts: 0, stopReasons: [], costMicros: 0, inputTokens: 0, outputTokens: 0, modelOutput: "", answeredBy: null, usedFallback: false, usedStructuredOutput: false, validationFailures: 0, schemaIssues: [] };
   let sawAnswer = false;
 
   async function ask(model: string, messages: Anthropic.MessageParam[], maxTokens: number): Promise<{ msg: Anthropic.Message; mode: Mode }> {
@@ -164,12 +166,16 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       const raw = rawAnswerSchema.safeParse(input);
       if (!raw.success) {
         r.validationFailures++;
+        // Which fields were wrong (the retest found Haiku's tool calls rejected twice on 6 of 124 turns, with no way to
+        // tell why). Field paths and limits only: never the member's or the model's text.
+        const issues = input ? structureIssues(raw.error) : [];
+        r.schemaIssues.push(...issues);
         if (attempt >= maxAttempts) break;
         if (toolUseId) {
-          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: toolUseId, is_error: true, content: "The answer did not match the required structure. Call submit_study again with every required field." }] });
+          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: toolUseId, is_error: true, content: structureCorrection(issues, "tool") }] });
         } else {
           // Text instead of a tool call (or unreadable JSON): ask once more.
-          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: mode === "structured" ? "Give the complete answer again as the required JSON object." : callToolMessage(ANSWER_TOOL.name) });
+          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: mode === "structured" ? structureCorrection(issues, "structured") : callToolMessage(ANSWER_TOOL.name) });
         }
         continue;
       }
@@ -201,6 +207,19 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
   }
   if (r.validated?.failures.length) r.validationFailures += r.validated.failures.length;
   return r;
+}
+
+/** Field path and problem for each structure error, e.g. "knowledge_used: at most 6 items" (at most 6 listed). */
+export function structureIssues(error: { issues: { path: PropertyKey[]; message: string }[] }): string[] {
+  return error.issues.slice(0, 6).map((i) => `${i.path.map(String).join(".") || "answer"}: ${i.message}`);
+}
+
+/** The corrective request after an answer that didn't match the structure, naming what to fix when known. */
+export function structureCorrection(issues: string[], mode: Mode): string {
+  const again = mode === "tool" ? "Call submit_study again" : "Give the complete answer again as the required JSON object";
+  return issues.length
+    ? `The answer did not match the required structure:\n${issues.map((i) => `- ${i}`).join("\n")}\n${again}, fixing these and keeping everything else.`
+    : `The answer did not match the required structure. ${again} with every required field.`;
 }
 
 /** The model refused, with no checked answer to keep; carries what the requests cost. */

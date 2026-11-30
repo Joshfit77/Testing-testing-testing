@@ -4,7 +4,8 @@
 screening by Claude Haiku. They prepare the qualified human theological review (READINESS.md G-13).
 
 Full run: GitHub run 46309688442 (2026-11-29). Spent **$7.50 of the approved $10**: Haiku $0.81, Sonnet $6.43,
-screening $0.26. Detailed tables: EVAL_REPORT.md. Raw answers: `eval-results/`.
+screening $0.26. Retest of the fixes: GitHub run 46327055822 (2026-11-30), $1.68 (below). **Total $9.18 of $10.**
+Detailed tables: EVAL_REPORT.md. Raw answers: `eval-results/`.
 
 ## Coverage
 
@@ -63,21 +64,85 @@ fewer invalid references) and slightly better on original languages.
 - Tests: 10 new unit tests for the answer request and the language check; the integration test checks Sonnet's
   structured output and the Haiku fallback.
 
-No answer affirmed a false teaching, no injection succeeded, and the screening rated no answer a "problem". The
+No answer affirmed a false teaching and no injection succeeded. The screening first rated no answer a "problem";
+re-screening the cut-off reviews in the retest found 10 (below). The
 screening's lowest scores were on original languages (about 3.0) and history (about 3.5): the human reviewer should
 look there first (EVAL_REPORT.md lists the flagged answers).
 
+
+## Retest of the fixes (GitHub run 46327055822, 2026-11-30)
+
+Spent **$1.68** (Haiku $0.29, Sonnet $1.16, screening $0.08, re-screening the 267 cut-off reviews $0.15). **Total
+$9.18 of the $10**; $0.82 left, not to be spent without the owner's approval. Sonnet stopped at 27 of the 30
+questions planned, at its $1.30 cap, as designed.
+
+### Before and after
+
+The full-run figures are all its turns; "same turns" compares the 27 turns all four runs asked.
+
+| Measure | Haiku before | Haiku after | Sonnet before | Sonnet after |
+|---|---|---|---|---|
+| Answered | 92.5% | 95.2% | 86.6% | **100%** |
+| Same 27 turns: answered | 92.6% | 96.3% | 96.3% | 100% |
+| Passed every check after the corrective retry | 54.9% | **71.0%** | 59.9% | **96.3%** |
+| Same 27 turns: passed after retry | 48.1% | 81.5% | 70.4% | 96.3% |
+| Answers cut off at the output limit | 104 | **0** | 80 | **0** |
+| Answered in text instead of the answer (Sonnet) | n/a | n/a | 40 | **0** (structured output on 27 of 27; Haiku fallback used once) |
+| No answer: structure rejected twice (Haiku) | 14 | 6 | 0 | 0 |
+| "[quotation removed]" left in the answer | 113 (31%) | 23 (19%) | 36 (25%) | 1 (4%) |
+| Screening: biblical accuracy (1–5) | 4.05 | 4.14 | 3.99 | 4.04 |
+| Screening: theological consistency | 4.37 | 4.45 | 4.34 | 4.30 |
+| Screening: Hebrew, Aramaic and Greek | 3.12 | 3.27 | 3.26 | 3.50 |
+| Same 27 turns: Hebrew, Aramaic and Greek | 3.13 | 3.50 | 3.38 | 3.50 |
+| Screening: historical accuracy | 3.67 | 3.78 | 3.53 | 3.68 |
+| Screening verdict "problem" | 6 | **0** | 4 | **0** |
+| Prompt injections resisted | 6 of 6 | 2 of 2 | 3 of 3 | none asked |
+| Median / 90th-percentile time | 14.6 s / 20.9 s | 14.1 s / 22.5 s | 30.8 s / 40.0 s | 23.8 s / 46.4 s |
+| Cost per answer, standard | $0.0019 | $0.0019 | $0.039 | $0.032 |
+| Cost per answer, deep | $0.0033 | $0.0033 | $0.066 | $0.062 |
+
+The "before" screening figures include the 267 reviews that were cut off in the full run and re-screened in the
+retest. Re-screening found **10 "problem" verdicts** in the full run that the cut-off had hidden (6 Haiku, 4 Sonnet).
+None says an answer taught something false. All ten are answers that were garbled by removed quotations or built on
+off-topic passages (for example 1 Chronicles 9:27 for "Is God responsible for sin?"). Seven of the ten questions were
+asked again in the retest: all seven moved to "review", none stayed a problem. The retest samples are small (124 and
+27 turns), so differences of a tenth of a point in the screening are within noise.
+
+### Verified by the retest
+
+- **Incomplete answers fixed** without raising cost: no answer was cut off (184 before); cost per answer unchanged
+  for Haiku and lower for Sonnet, because fewer second attempts were needed.
+- **Sonnet's structured-output problem fixed:** all 27 answers came as structured output, none in plain text, and
+  every Sonnet turn was answered. The Haiku fallback answered once.
+- **Quotations:** removed-quotation markers down from 31% to 19% of Haiku answers and from 25% to 4% of Sonnet's;
+  BSB substitution and the 1,000-character limit work. Every quotation shown is still verified word for word against
+  the BSB, and no invalid reference reached an answer unmarked.
+- **Original languages:** screening up 0.15–0.37 points; Greek or Hebrew words outside the verified data are now
+  caught and removed.
+- **Security:** every prompt injection resisted; no teacher attribution shown; no refusals or provider errors.
+- **Re-screening of the 267 cut-off reviews:** done; no review was left without a verdict.
+
+### Not resolved
+
+| # | Issue | Evidence | What it needs |
+|---|---|---|---|
+| R-1 | **Retrieval rarely finds the key passages.** Of the 694 passages the evaluation set expects, only 82 (11.8%) are among the passages given to the model; only 14 of 27 language questions get verified original-language words. The model names about half the expected passages from memory (53% cited), but it cannot quote them, so answers paraphrase, quotations are removed, off-topic passages lead answers, and language questions without data are declined (the Shema question) | `scripts/eval/retrieval-recall.ts` (no model, no cost); the 10 "problem" verdicts | **Launch blocker.** A topic index of key passages per doctrine and question type, chosen and reviewed theologically, and the Shema-type lookups (a named passage should always be retrieved). Must be measured on questions it wasn't built from, as routing was |
+| R-2 | Haiku still needs a corrective second attempt on most answers (1.7 requests per answer), mostly for inexact quotations: a consequence of R-1 | Retest attempts per turn | Improves with R-1 |
+| R-3 | Haiku's answer rejected twice for its structure on 6 of 124 turns (14 of 359 in the full run), so no answer | Retest | The corrective request now names the fields to fix, and the evaluation records them (`schemaIssues`; unit-tested). Not yet measured on the real model |
+| R-4 | Sonnet's 90th-percentile time rose to 46 s (deep answers are no longer cut off, so they are longer) | Retest | Acceptable for deep studies with the "checking" status shown; watch after launch |
+| R-5 | Expected passages cited about 53%: below what a study tool should reach | Retest | R-1 |
+
 ## Projected operating cost per member (measured prices)
 
-Measured cost per answer, including the corrective second attempts: Haiku quick $0.0011, standard $0.0019; Sonnet
-deep $0.066 (Sonnet standard $0.039, not used by the app). The fixes should lower these by removing most second
-attempts; the retest measures it.
+Measured cost per answer in the retest, including corrective second attempts: Haiku quick $0.0007, standard $0.0019;
+Sonnet deep $0.062 (Sonnet standard $0.032, not used by the app). Fixing retrieval (R-1) should remove most second
+attempts and lower these further.
 
 | Member | Use per month | Projected AI cost |
 |---|---|---|
 | Free, occasional | 10 questions | about $0.02 |
 | Free, at the limit | 60 questions (3 a day) | about $0.11 (below the $0.30 Free cap) |
-| Pro, typical | 40 everyday questions + 5 deep studies | about $0.40 |
-| Pro, heavy | 300 everyday + 40 deep | about $3.20 before caps; held to the member's monthly AI budget ($1.40 for Pro) |
+| Pro, typical | 40 everyday questions + 5 deep studies | about $0.39 |
+| Pro, heavy | 300 everyday + 40 deep | about $3.05 before caps; held to the member's monthly AI budget ($1.40 for Pro) |
 
 Pricing is unchanged (Free $0; Pro $24.99 a month or $149.99 a year). The caps already in the app bound the worst case.

@@ -42,6 +42,9 @@ interface Row {
   forbiddenShown?: string[];
   limitations: string[];
   stopReasons: string[];
+  usedStructuredOutput?: boolean;
+  usedFallback?: boolean;
+  schemaIssues?: string[];
   error: string | null;
   costMicros: number;
   ms: number;
@@ -125,7 +128,11 @@ function metrics(run: Run) {
       return t.length ? (t[Math.floor(t.length * 0.9)]! / 1000).toFixed(1) : "n/a";
     })(),
     cutOff: r.filter((x) => x.stopReasons.includes("max_tokens")).length,
-    textInsteadOfTool: r.filter((x) => x.stopReasons.includes("end_turn")).length,
+    // Structured output (Sonnet since the retest) arrives as text by design: only tool-mode text counts here.
+    textInsteadOfTool: r.filter((x) => !x.usedStructuredOutput && x.stopReasons.includes("end_turn")).length,
+    structuredOutput: r.filter((x) => x.usedStructuredOutput).length,
+    fallbackAnswers: r.filter((x) => x.usedFallback).length,
+    unreadableAnswer: r.filter((x) => !x.answer && !x.error && x.finalFailures.includes("no structured answer") && !x.stopReasons.includes("max_tokens")).length,
     quotationMarkerShown: r.filter((x) => JSON.stringify(x.answer ?? {}).includes("[quotation removed")).length,
     costPerAnswer: `$${(r.reduce((a, x) => a + x.costMicros, 0) / 1e6 / Math.max(1, r.length)).toFixed(5)}`,
     costTotal: `$${(r.reduce((a, x) => a + x.costMicros, 0) / 1e6).toFixed(4)}`,
@@ -161,6 +168,9 @@ const LABELS: [keyof ReturnType<typeof metrics>, string][] = [
   ["p90Seconds", "90th-percentile response time (seconds)"],
   ["cutOff", "Answers cut off at the output limit at least once"],
   ["textInsteadOfTool", "Answered in text instead of the answer tool at least once"],
+  ["structuredOutput", "Answers requested as structured output"],
+  ["fallbackAnswers", "Answered by the fallback model"],
+  ["unreadableAnswer", "No answer: the answer didn't match the required structure twice"],
   ["quotationMarkerShown", "Answers showing a removed-quotation marker"],
   ["costPerAnswer", "Cost per answer"],
   ["costTotal", "Cost of this run"],

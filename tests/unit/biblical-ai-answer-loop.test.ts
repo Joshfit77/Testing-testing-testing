@@ -95,6 +95,20 @@ describe("the shared answer request", () => {
     await expect(runAnswerLoop({ ...base, client: refused.client, model: "claude-haiku-5-5" })).rejects.toBeInstanceOf(RefusedError);
   });
 
+  it("an answer that doesn't match the structure is asked again naming the fields to fix, and the fields are kept", async () => {
+    const tooMany = { ...GOOD, knowledge_used: ["a", "b", "c", "d", "e", "f", "g"] };
+    const { client, sent } = fakeClient([{ kind: "tool", input: tooMany }, { kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
+    expect(r.validated).not.toBeNull();
+    expect(r.schemaIssues).toHaveLength(1);
+    expect(r.schemaIssues[0]).toMatch(/^knowledge_used: /);
+    const correction = JSON.stringify(sent[1]!.messages);
+    expect(correction).toMatch(/knowledge_used: /);
+    expect(correction).toMatch(/Call submit_study again, fixing these/);
+    // The model's text never goes into the issues: paths and limits only.
+    expect(r.schemaIssues.join(" ")).not.toMatch(/God loved/);
+  });
+
   it("a budget stop from the hook stops before the request is sent", async () => {
     const { client, sent } = fakeClient([{ kind: "tool", input: GOOD }]);
     await expect(

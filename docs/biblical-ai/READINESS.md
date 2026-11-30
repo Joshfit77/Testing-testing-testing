@@ -1,15 +1,16 @@
 # Biblical AI: release gates and readiness
 
-**Status: not ready to turn on for members.** The engineering work is complete and tested with the flag off. What
-remains needs the owner: the approved live evaluation (in GitHub's cloud after a one-time setup; RUN_LIVE_EVAL.md), a qualified
-theological review, legal review of the privacy and Terms text, physical-device testing, the founder decisions, and
-the production migration. Question routing measured **93.2%** on an independent test set: below the 95% target set
+**Status: not ready to turn on for members.** The live evaluation and its retest are done ($9.18 of $10). One
+engineering blocker remains: retrieval rarely gives the model the key passages for a question (G-26), which is the
+main cause of the weaker answers the evaluation found. The rest needs the owner: a qualified theological review,
+legal review of the privacy and Terms text, physical-device testing, the founder decisions, and the production
+migration. Question routing measured **93.2%** on an independent test set: below the 95% target set
 before any paid evaluation (G-24). The owner decides whether to proceed at that level.
 
 The `biblical_ai` flag is **off**. Nothing of Biblical AI is visible or reachable while it is off; every page
 answers "not found" and the route answers "unavailable". Nothing was deployed, merged or published, no production
 database was touched, and pricing and billing are unchanged. Paid AI calls: only the approved live evaluation
-($7.50 of the $10 so far; EVAL_FINDINGS.md).
+and its retest ($9.18 of the $10; EVAL_FINDINGS.md).
 
 Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347ea48ada4531625`.
 
@@ -30,7 +31,7 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 | G-19 | One voice (D-13): no teacher profiles, personas, menus or modes; a teacher is never brought up unasked; asked about, factual statements only, never quotation, affiliation, endorsement or access claims | **Passed** | Teacher names only in a server-only guardrail list, never sent to the AI; checks per sentence, with every kind of quotation mark; fixed notice; guard tests; no teacher names in the browser bundle |
 | G-20 | One conversational assistant: no categories to choose; history, saved studies, suggestions, depth and studies in the chat | **Passed** | Routing unit tests; integration test (question without a category); browser test of the whole chat flow, including Back after following a reference |
 | G-21 | Original theological framework covering doctrine, salvation, apologetics, evangelism, church history, original languages, discipleship and Christian living; disagreements kept apart | **Passed (automated); human review pending (G-13)** | `src/lib/biblical-ai/framework.ts`, FRAMEWORK.md (kept identical by a test) |
-| G-22 | Requests accepted by each model | **Passed live (full run); structured output for Sonnet to confirm in the retest** | The full run confirmed both models accept their requests. Sonnet 5.5 rejects forced tool calls and answered in plain text on 40 of 142 turns, so it now gets structured output (answer schema), with the tool and a nudge if refused, then one Haiku answer if nothing usable came back. Haiku: forced tool, thinking disabled. Unit and integration tests check the exact request per model |
+| G-22 | Requests accepted by each model | **Passed live (full run and retest)** | The full run confirmed both models accept their requests. Sonnet 5.5 rejects forced tool calls and answered in plain text on 40 of 142 turns, so it now gets structured output (answer schema), with the tool and a nudge if refused, then one Haiku answer if nothing usable came back. Haiku: forced tool, thinking disabled. Retest: Sonnet structured output on 27 of 27 answers, none in plain text, fallback used once. Unit and integration tests check the exact request per model |
 | G-23 | Accessibility and layout of every Biblical AI screen | **Passed (automated)** | axe-core WCAG 2.0/2.1 A and AA rules on every screen (`e2e/biblical-ai-a11y.spec.ts`); every screen at 320, 375, 393, 440 and 768 pt and at the largest text size (`e2e/biblical-ai-devices.spec.ts`). Screen readers on a device are part of G-16 |
 | G-25 | Secure evaluation method within $10, with nothing run on the owner's Mac | **Ready; key and models verified** | GitHub workflow `biblical-ai-eval.yml`: the key is an encrypted secret of the `biblical-ai-eval` environment, given only to the evaluation step; every run waits for the owner's approval (confirmed: runs stopped at "waiting"). Free check run 46308562883 (2026-11-29): key accepted, Haiku 5.5 and Sonnet 5.5 available, $0 spent. Spending recorded after every call; parallel calls reserve their worst case; tested against a stand-in: a $0.30 cap stopped at $0.20 and the $10 total at $9.9986. The branch restriction couldn't be read from the session (GitHub's settings API is blocked there): owner to confirm |
 | G-11 | GitHub workflows green on the branch, nothing published | **Passed** | On `4d1ef50c` (manual runs, publishing off): CI run 46279278468 (security scan, typecheck, lint, unit, build, integration); iOS checks run 46279281285 (Simulator app test, WebKit tests, device archive, offline compile, Swift tests; TestFlight skipped); Android APK run 46279284005 (native tests and APK build; publish job skipped). Pushing this branch starts no workflow |
@@ -41,7 +42,8 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 | # | Gate | Status | What is needed |
 |---|---|---|---|
 | G-24 | Question routing at 95% or better before the paid evaluation | **Not met: 93.2% on independent data** | See "Question routing" below. Owner decision: proceed at 93%, or ask for another round (more independent training data and a third independent test set) |
-| G-12 | Live evaluation on the real models (352 questions; Haiku and Sonnet compared) | **Full run done; retest of the fixes approved, waiting for GitHub approval** | Full run 46309688442: Haiku all 352 questions, Sonnet 142 turns before its cap; $7.50 spent (EVAL_FINDINGS.md, EVAL_REPORT.md). Retest (Haiku 120, Sonnet 30, screening, re-screening of the 267 cut-off reviews) capped at $2.45, within the $10 total |
+| G-12 | Live evaluation on the real models (352 questions; Haiku and Sonnet compared) | **Done: full run and retest; quality not yet at launch level (G-26)** | Full run 46309688442 (Haiku all 352 questions, Sonnet 142 turns) and retest 46327055822 (Haiku 124 turns, Sonnet 27); $9.18 of $10 spent. Fixed and verified: no cut-off answers, Sonnet structured output, fewer removed quotations, no "problem" verdicts in the retest, every injection resisted (EVAL_FINDINGS.md) |
+| G-26 | Retrieval gives the model the key passages for the question | **Not met: launch blocker** | Only 11.8% of the passages the evaluation set expects are retrieved (`scripts/eval/retrieval-recall.ts`, no cost); half the language questions get no verified words. Needs a theologically reviewed topic index of key passages, measured on independent questions (EVAL_FINDINGS.md R-1) |
 | G-13 | Theological review of the live answers and of FRAMEWORK.md by a qualified reviewer | **Not done: owner** | The automated screening prepares it (EVAL_REPORT.md); it is not approval |
 | G-15 | Privacy policy and Terms mention Biblical AI | **Drafted: needs founder and legal review** | Sections added to the counsel drafts in docs/legal (privacy 16A, terms 12.1); the versioned pages members accept are unchanged. Facts, sources and six questions for counsel in LEGAL_UPDATES.md |
 | G-16 | Physical device testing (iPhone, Android) | **Not done: owner** | PHYSICAL_DEVICE_CHECKLIST.md. Nothing has been tested on a physical device |

@@ -24,7 +24,10 @@
 | Median response time (seconds) | 14.6 | 30.8 | 14.1 | 23.8 |
 | 90th-percentile response time (seconds) | 20.9 | 40.0 | 22.5 | 46.4 |
 | Answers cut off at the output limit at least once | 104 | 80 | 0 | 0 |
-| Answered in text instead of the answer tool at least once | 0 | 40 | 0 | 27 |
+| Answered in text instead of the answer tool at least once | 0 | 40 | 0 | 0 |
+| Answers requested as structured output | 0 | 0 | 0 | 27 |
+| Answered by the fallback model | 0 | 0 | 0 | 1 |
+| No answer: the answer didn't match the required structure twice | 14 | 0 | 6 | 0 |
 | Answers showing a removed-quotation marker | 113 | 36 | 23 | 1 |
 | Cost per answer | $0.00225 | $0.04527 | $0.00230 | $0.04309 |
 | Cost of this run | $0.8069 | $6.4284 | $0.2851 | $1.1635 |
@@ -64,7 +67,10 @@ Every run limited to the turns all runs asked, so the comparison is like for lik
 | Median response time (seconds) | 17.5 | 31.4 | 14.2 | 23.8 |
 | 90th-percentile response time (seconds) | 22.3 | 39.6 | 22.7 | 46.4 |
 | Answers cut off at the output limit at least once | 11 | 15 | 0 | 0 |
-| Answered in text instead of the answer tool at least once | 0 | 5 | 0 | 27 |
+| Answered in text instead of the answer tool at least once | 0 | 5 | 0 | 0 |
+| Answers requested as structured output | 0 | 0 | 0 | 27 |
+| Answered by the fallback model | 0 | 0 | 0 | 1 |
+| No answer: the answer didn't match the required structure twice | 0 | 0 | 1 | 0 |
 | Answers showing a removed-quotation marker | 10 | 7 | 2 | 1 |
 | Cost per answer | $0.00241 | $0.04863 | $0.00230 | $0.04309 |
 | Cost of this run | $0.0651 | $1.3130 | $0.0622 | $1.1635 |
