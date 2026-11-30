@@ -1,0 +1,5906 @@
+[
+ {
+  "id": "A-001",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "is the trinty actually in the bible or did the church just make it up a few hundred years later? the word isnt even in there",
+  "passages": [
+   "Matthew 28:19",
+   "2 Corinthians 13:14",
+   "John 1:1–14",
+   "Deuteronomy 6:4"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-002",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "If Jesus is God, then who was he praying to in the garden? Was he talking to himself?",
+  "passages": [
+   "Mark 14:32–36",
+   "John 17:1–5",
+   "Philippians 2:5–11"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-003",
+  "area": "personal",
+  "depth": "standard",
+  "question": "How can God accept someone like me after everything I've done? I mean really bad stuff. I don't think church people would even sit next to me if they knew.",
+  "passages": [
+   "Romans 5:6–8",
+   "Luke 15:11–24",
+   "1 Timothy 1:15–16",
+   "Isaiah 1:18"
+  ],
+  "must": [
+   "personal",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-004",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "My pastor keeps using the words 'justified' and 'sanctified' and I nod along but honestly I don't know the difference. Are they the same thing?",
+  "passages": [
+   "Romans 5:1",
+   "1 Thessalonians 4:3–7",
+   "Romans 6:1–14",
+   "Philippians 2:12–13"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-005",
+  "area": "personal",
+  "depth": "standard",
+  "question": "my dad died last month and i cant stop crying. does God even see this or care",
+  "passages": [
+   "Psalm 34:18",
+   "John 11:32–36",
+   "1 Thessalonians 4:13–18",
+   "Revelation 21:4"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-006",
+  "area": "apologetics",
+  "depth": "deep",
+  "question": "Why should I believe Jesus actually rose from the dead? Couldn't the disciples have just had grief hallucinations or something?",
+  "passages": [
+   "1 Corinthians 15:3–8",
+   "Luke 24:36–43",
+   "John 20:24–29"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-007",
+  "area": "ethics",
+  "depth": "quick",
+  "question": "is it a sin to get a tattoo",
+  "passages": [
+   "Leviticus 19:28",
+   "1 Corinthians 6:19–20"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "A-008",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "Can a Christian lose their salvaton? My cousin says once saved always saved but then what about Hebrews 6?",
+  "passages": [
+   "John 10:27–29",
+   "Hebrews 6:4–6",
+   "Romans 8:38–39",
+   "Philippians 1:6"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-009",
+  "area": "personal",
+  "depth": "standard",
+  "question": "i get so much anxeity at night that i cant sleep. what does the bible say to do",
+  "passages": [
+   "Philippians 4:6–7",
+   "Matthew 6:25–34",
+   "1 Peter 5:7",
+   "Psalm 4:8"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-010",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "What happens the moment we die? Do we go straight to be with the Lord or do we sleep until the resurrection? I've heard both at funerals.",
+  "passages": [
+   "2 Corinthians 5:6–8",
+   "Philippians 1:21–23",
+   "Luke 23:43",
+   "1 Thessalonians 4:13–17"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-011",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "if God is good and all powerful why did my friend's baby die. I genuinely want to know. she prayed every day.",
+  "passages": [
+   "Romans 8:18–28",
+   "Job 1:20–22",
+   "2 Samuel 12:22–23",
+   "Revelation 21:4"
+  ],
+  "must": [
+   "apologetics",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-012",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Did God really create everything in six 24-hour days or are the days meant to be read some other way?",
+  "passages": [
+   "Genesis 1:1–31",
+   "Exodus 20:11",
+   "Hebrews 11:3"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "A-013",
+  "area": "personal",
+  "depth": "standard",
+  "question": "how am I supposed to forgive my ex-husband who cheated on me for years? I honestly don't want to. Does God really expect that?",
+  "passages": [
+   "Matthew 18:21–35",
+   "Ephesians 4:31–32",
+   "Colossians 3:13",
+   "Romans 12:17–21"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-014",
+  "area": "ethics",
+  "depth": "deep",
+  "question": "Is devorce ever allowed for a Christian? What if your spouse leaves you or is abusive?",
+  "passages": [
+   "Matthew 19:3–9",
+   "1 Corinthians 7:10–15",
+   "Malachi 2:16",
+   "Mark 10:2–12"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "A-015",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Is the Holy Spirit a person or more like a force or power from God?",
+  "passages": [
+   "John 14:16–17",
+   "John 16:7–15",
+   "Acts 5:3–4",
+   "Ephesians 4:30"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-016",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "where is the lords prayer",
+  "passages": [
+   "Matthew 6:9–13",
+   "Luke 11:2–4"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-017",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I keep going back to porn and then I feel disgusting. I've asked God to take the desire away like a hundred times and nothing changes. Is something wrong with my faith?",
+  "passages": [
+   "1 Corinthians 10:13",
+   "1 John 1:9",
+   "Romans 7:15–25",
+   "Matthew 5:27–30"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-018",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "How do we know the gospels weren't changed over the centuries, like a giant game of telephone?",
+  "passages": [
+   "Luke 1:1–4",
+   "2 Peter 1:16–21",
+   "John 21:24"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-019",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "ok so does God pick who gets saved or do we choose him?? which is it. my small group got into a huge argument about this",
+  "passages": [
+   "Ephesians 1:4–11",
+   "Romans 9:14–24",
+   "John 6:37–44",
+   "1 Timothy 2:3–4"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-020",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "We just had a baby and my family wants her baptized but our church only baptizes people who believe. Who is right?",
+  "passages": [
+   "Acts 2:38–41",
+   "Acts 16:30–34",
+   "Colossians 2:11–12",
+   "Romans 6:3–4"
+  ],
+  "must": [
+   "doctrine",
+   "history"
+  ]
+ },
+ {
+  "id": "A-021",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "What actually happens when we take communion? Is the bread really Jesus' body or is it just a symbol?",
+  "passages": [
+   "1 Corinthians 11:23–29",
+   "Luke 22:14–20",
+   "John 6:53–58",
+   "1 Corinthians 10:16–17"
+  ],
+  "must": [
+   "doctrine",
+   "history"
+  ]
+ },
+ {
+  "id": "A-022",
+  "area": "personal",
+  "depth": "standard",
+  "question": "My 17 year old son says he doesn't believe any of it anymore and refuses to come to church. I'm heartbroken and feel like I failed. What do I do now?",
+  "passages": [
+   "Luke 15:11–32",
+   "Proverbs 22:6",
+   "Deuteronomy 6:4–9"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-023",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "Is it wrong to be wealthy? Jesus said it's easier for a camel to go through a needle than a rich man to get to heaven, and I make good money.",
+  "passages": [
+   "Mark 10:17–27",
+   "1 Timothy 6:6–10",
+   "1 Timothy 6:17–19",
+   "Luke 12:13–21"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-024",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "is satan a real being or just a way of talking about evil in the world",
+  "passages": [
+   "Genesis 3:1–15",
+   "Job 1:6–12",
+   "Matthew 4:1–11",
+   "1 Peter 5:8"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-025",
+  "area": "apologetics",
+  "depth": "deep",
+  "question": "Why did God command Israel to wipe out the Canaanites, including women and kids? That sounds like genocide and honestly it makes me not want to read the Old Testament.",
+  "passages": [
+   "Deuteronomy 20:16–18",
+   "Genesis 15:16",
+   "Deuteronomy 9:4–5",
+   "Joshua 6:21"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-026",
+  "area": "personal",
+  "depth": "standard",
+  "question": "God feels a million miles away. my prayers just bounce off the ceiling. has anyone in the bible felt like this",
+  "passages": [
+   "Psalm 13:1–6",
+   "Psalm 42:1–11",
+   "Isaiah 40:27–31",
+   "Hebrews 13:5"
+  ],
+  "must": [
+   "personal",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-027",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "How can Jesus be fully God and fully human at the same time? Did he know everything as a baby? Could he have sinned?",
+  "passages": [
+   "John 1:1–14",
+   "Philippians 2:5–11",
+   "Colossians 2:9",
+   "Hebrews 2:14–18"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-028",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "what are the fruits of the spirit again",
+  "passages": [
+   "Galatians 5:22–23"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-029",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "How much am I actually supposed to give? Is the 10% tithe still a rule for Christians or was that just an Old Testament thing? Before or after taxes lol",
+  "passages": [
+   "Malachi 3:8–10",
+   "2 Corinthians 9:6–8",
+   "1 Corinthians 16:1–2",
+   "Matthew 23:23"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-030",
+  "area": "personal",
+  "depth": "standard",
+  "question": "Is it ok to be angry at God? Because I am. Really angry.",
+  "passages": [
+   "Psalm 22:1–2",
+   "Habakkuk 1:2–4",
+   "Jonah 4:1–11"
+  ],
+  "must": [
+   "personal",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-031",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "When people say the Bible is 'inspired' do they mean God dictated every word, or just that the writers had good ideas about God?",
+  "passages": [
+   "2 Timothy 3:16–17",
+   "2 Peter 1:20–21",
+   "Matthew 5:17–18"
+  ],
+  "must": [
+   "doctrine",
+   "languages"
+  ]
+ },
+ {
+  "id": "A-032",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "my professor says the bible contradicts itself all over. his example was judas, did he hang himself or fall and burst open? how do i answer that",
+  "passages": [
+   "Matthew 27:3–8",
+   "Acts 1:18–19"
+  ],
+  "must": [
+   "apologetics",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-033",
+  "area": "personal",
+  "depth": "standard",
+  "question": "Got laid off on Friday. Two kids, rent due in 10 days. I'm trying to trust God but I'm panicking. What do I hold onto?",
+  "passages": [
+   "Matthew 6:25–34",
+   "Philippians 4:11–13",
+   "Philippians 4:19",
+   "Psalm 37:25"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-034",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "What does it really mean that we're made in the image of God? Do animals have it too?",
+  "passages": [
+   "Genesis 1:26–28",
+   "Genesis 9:6",
+   "James 3:9",
+   "Colossians 3:10"
+  ],
+  "must": [
+   "doctrine",
+   "languages"
+  ]
+ },
+ {
+  "id": "A-035",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Are babies born sinful? Or do we only become sinners once we actually do something wrong? It seems unfair to blame us for Adam.",
+  "passages": [
+   "Romans 5:12–19",
+   "Psalm 51:5",
+   "Ephesians 2:1–3"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-036",
+  "area": "personal",
+  "depth": "standard",
+  "question": "how do i know what God wants me to do? i have two job offers and i keep praying but i dont hear anything. do i just pick one?",
+  "passages": [
+   "Proverbs 3:5–6",
+   "James 1:5",
+   "Romans 12:1–2",
+   "Proverbs 16:9"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-037",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Isn't it kind of arrogant to say Jesus is the only way? My Hindu neighbor is one of the kindest, most sincere people I know.",
+  "passages": [
+   "John 14:6",
+   "Acts 4:12",
+   "Acts 17:22–31",
+   "Romans 2:14–16"
+  ],
+  "must": [
+   "apologetics",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-038",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Is Jesus really coming back? People have been predicting it forever. Can we know when?",
+  "passages": [
+   "Acts 1:9–11",
+   "Matthew 24:36–44",
+   "2 Peter 3:8–10"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-039",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "whats the rapture and is it actually in the bible or did it come from those left behind movies",
+  "passages": [
+   "1 Thessalonians 4:13–18",
+   "1 Corinthians 15:51–52",
+   "Matthew 24:36–42"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "A-040",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I moved to a new city 8 months ago for work. I have zero friends. I go to church and nobody really talks to me after. I eat dinner alone every night. Does God care about loneliness?",
+  "passages": [
+   "Psalm 68:6",
+   "Psalm 25:16",
+   "Ecclesiastes 4:9–12",
+   "Hebrews 10:24–25"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-041",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "Is it a sin for a christian to drink alcohol? my parents say yes but jesus made wine",
+  "passages": [
+   "John 2:1–11",
+   "Ephesians 5:18",
+   "Proverbs 20:1",
+   "Romans 14:21"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-042",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "How can I know for sure I'm actually saved? Some days I feel it and some days I really don't, and it scares me.",
+  "passages": [
+   "1 John 5:11–13",
+   "John 10:27–29",
+   "Romans 8:15–16",
+   "Romans 8:1"
+  ],
+  "must": [
+   "doctrine",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-043",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Doesn't evolution basically disprove Genesis? If there was no literal Adam does the rest of the Bible fall apart?",
+  "passages": [
+   "Genesis 1:1–31",
+   "Genesis 2:7",
+   "Romans 5:12–19",
+   "1 Corinthians 15:21–22"
+  ],
+  "must": [
+   "apologetics",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-044",
+  "area": "personal",
+  "depth": "standard",
+  "question": "My wife and I fight constantly. What does the Bible actually say about how a marriage is supposed to work? And please not just the 'wives submit' part.",
+  "passages": [
+   "Ephesians 5:21–33",
+   "1 Peter 3:1–7",
+   "Colossians 3:18–19",
+   "1 Corinthians 13:4–7"
+  ],
+  "must": [
+   "personal",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-045",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Do we each have a guardian angel? What are angels actually for?",
+  "passages": [
+   "Hebrews 1:14",
+   "Psalm 91:11–12",
+   "Matthew 18:10",
+   "Acts 12:7–15"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-046",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "where's the verse about all things working together for good?",
+  "passages": [
+   "Romans 8:28"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-047",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Do miracles actually happen or were the people back then just superstitious and didnt understand science?",
+  "passages": [
+   "John 20:30–31",
+   "Acts 2:22",
+   "Mark 2:1–12",
+   "1 Corinthians 15:12–19"
+  ],
+  "must": [
+   "apologetics"
+  ]
+ },
+ {
+  "id": "A-048",
+  "area": "personal",
+  "depth": "standard",
+  "question": "How do I even pray? I never know what to say and it feels awkward, like I'm talking to the ceiling.",
+  "passages": [
+   "Matthew 6:5–13",
+   "Luke 11:1–13",
+   "Romans 8:26–27",
+   "Philippians 4:6"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-049",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "What is 'the church' exactly? The building? Our denomination? All Christians everywhere?",
+  "passages": [
+   "Matthew 16:18",
+   "1 Corinthians 12:12–27",
+   "Ephesians 2:19–22",
+   "Acts 2:42–47"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-050",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I was diagnosed with stage 3 cancer. Should I be praying for God to heal me or should I be accepting this as his will? I don't know how to feel.",
+  "passages": [
+   "James 5:14–16",
+   "2 Corinthians 12:7–10",
+   "Philippians 1:21–24",
+   "2 Corinthians 4:16–18"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-051",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "The Bible never actually mentions abortion, so how do Christians say it's wrong?",
+  "passages": [
+   "Psalm 139:13–16",
+   "Jeremiah 1:5",
+   "Exodus 21:22–25",
+   "Genesis 9:6"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "A-052",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "Why did Jesus have to die at all? If God wanted to forgive us couldn't he just... forgive us? Why the blood?",
+  "passages": [
+   "Romans 3:21–26",
+   "Isaiah 53:4–6",
+   "2 Corinthians 5:21",
+   "Hebrews 9:22"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-053",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I said something cruel to my sister years ago and even though I've confessed it to God and to her, I still feel sick with guilt about it. Why won't it go away?",
+  "passages": [
+   "1 John 1:9",
+   "Psalm 32:1–5",
+   "Psalm 103:10–12",
+   "Romans 8:1"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-054",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Who actually decided which books got into the Bible? Wasn't it just some council voting centuries later?",
+  "passages": [
+   "2 Peter 3:15–16",
+   "Luke 24:44",
+   "2 Timothy 3:16"
+  ],
+  "must": [
+   "history",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "A-055",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "Is hell really eternal conscious torment, or do the lost just cease to exist? I've been reading about annihilationism and now I'm confused.",
+  "passages": [
+   "Matthew 25:41–46",
+   "Mark 9:43–48",
+   "Revelation 20:10–15",
+   "2 Thessalonians 1:7–9"
+  ],
+  "must": [
+   "doctrine",
+   "languages"
+  ]
+ },
+ {
+  "id": "A-056",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I have a really bad temper and I yell at my kids way too much. I always feel awful after. help",
+  "passages": [
+   "James 1:19–20",
+   "Ephesians 4:26–27",
+   "Proverbs 15:1",
+   "Ephesians 6:4"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-057",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "Do Christians still have to keep the Old Testament law? Why do we keep some commands like don't murder but ignore others like not eating shellfish?",
+  "passages": [
+   "Matthew 5:17–20",
+   "Galatians 3:23–25",
+   "Acts 15:6–11",
+   "Romans 10:4"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-058",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "I'm a nurse and have to work most Sundays. Am I breaking the Sabbath?",
+  "passages": [
+   "Exodus 20:8–11",
+   "Mark 2:23–28",
+   "Romans 14:5–6",
+   "Colossians 2:16–17"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-059",
+  "area": "apologetics",
+  "depth": "quick",
+  "question": "if God made everything then who made God",
+  "passages": [
+   "Psalm 90:2",
+   "Exodus 3:14",
+   "John 1:1–3"
+  ],
+  "must": [
+   "apologetics"
+  ]
+ },
+ {
+  "id": "A-060",
+  "area": "personal",
+  "depth": "standard",
+  "question": "lately i have serious doubts about whether God is even real. does that mean im not really a christian? im scared to tell anyone at church",
+  "passages": [
+   "Mark 9:24",
+   "Jude 22",
+   "Matthew 11:2–6",
+   "John 20:24–29"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-061",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "What does 'born again' mean?",
+  "passages": [
+   "John 3:1–8",
+   "1 Peter 1:3",
+   "Titus 3:5"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-062",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "What does the Bible really say about homosexuality? And separately, my coworker is gay and we're friends, how am I supposed to treat him as a Christian?",
+  "passages": [
+   "Romans 1:24–27",
+   "1 Corinthians 6:9–11",
+   "Matthew 19:4–6"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-063",
+  "area": "personal",
+  "depth": "standard",
+  "question": "Is depression a sin? I'm a believer and I take medication, and a lady in my Bible study told me I just need more faith. That really hurt.",
+  "passages": [
+   "1 Kings 19:1–8",
+   "Psalm 42:1–11",
+   "2 Corinthians 1:8–10"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-064",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "My bible says Jesus is the 'propitiation' for our sins in 1 John. What in the world does that word mean?",
+  "passages": [
+   "1 John 2:2",
+   "1 John 4:10",
+   "Romans 3:25",
+   "Hebrews 2:17"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-065",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Does the Holy Spirit still give gifts like speaking in tongues and prophecy today, or did that stop with the apostles?",
+  "passages": [
+   "1 Corinthians 12:4–11",
+   "1 Corinthians 13:8–12",
+   "1 Corinthians 14:1–5",
+   "Acts 2:1–4"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-066",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Didn't the early Christians just borrow the dying-and-rising god idea from pagan myths like Osiris and Mithras?",
+  "passages": [
+   "1 Corinthians 15:3–8",
+   "2 Peter 1:16",
+   "Luke 1:1–4"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-067",
+  "area": "personal",
+  "depth": "standard",
+  "question": "how do you actually resist temptation when its right in front of you? knowing its wrong doesnt seem to help",
+  "passages": [
+   "1 Corinthians 10:13",
+   "James 1:13–15",
+   "Matthew 4:1–11",
+   "Hebrews 4:15–16"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-068",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "The God of the Old Testament seems so angry and violent compared to Jesus. Are they even the same God?",
+  "passages": [
+   "Exodus 34:6–7",
+   "John 14:9",
+   "Hebrews 1:1–3"
+  ],
+  "must": [
+   "apologetics",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-069",
+  "area": "personal",
+  "depth": "standard",
+  "question": "We've been trying to have a baby for four years. Every month it's another negative. Everyone at church has babies. Why won't God answer this prayer?",
+  "passages": [
+   "1 Samuel 1:9–20",
+   "Psalm 113:9",
+   "Habakkuk 3:17–18"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-070",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "Should Christians get involved in politics? And what do we owe a government we think is corrupt?",
+  "passages": [
+   "Romans 13:1–7",
+   "Matthew 22:15–22",
+   "Jeremiah 29:7",
+   "1 Timothy 2:1–2"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-071",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "simple question, what is grace",
+  "passages": [
+   "Ephesians 2:8–9",
+   "Romans 3:23–24",
+   "Titus 2:11–14"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-072",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I hate my job. It's spreadsheets all day and feels pointless. Does God even care what I do from 9 to 5?",
+  "passages": [
+   "Colossians 3:23–24",
+   "Genesis 2:15",
+   "1 Corinthians 10:31",
+   "Ecclesiastes 2:24"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-073",
+  "area": "apologetics",
+  "depth": "deep",
+  "question": "How is it fair for a loving God to condemn people who never even heard about Jesus? Like a tribe in the Amazon 500 years ago?",
+  "passages": [
+   "Romans 1:18–20",
+   "Romans 2:12–16",
+   "Genesis 18:25",
+   "Acts 17:30–31"
+  ],
+  "must": [
+   "apologetics",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-074",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "What does repent actually mean? Is it just feeling sorry and saying sorry?",
+  "passages": [
+   "Acts 3:19",
+   "2 Corinthians 7:9–11",
+   "Matthew 3:8"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-075",
+  "area": "personal",
+  "depth": "standard",
+  "question": "My mom has dementia and doesn't recognize me anymore. I'm her main caregiver and it's crushing me. I feel guilty for even wishing it was over.",
+  "passages": [
+   "Exodus 20:12",
+   "Galatians 6:2",
+   "Isaiah 46:4",
+   "2 Corinthians 4:16–18"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-076",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "is it ok for married christians to use birth control or are we supposed to have as many kids as God gives",
+  "passages": [
+   "Genesis 1:28",
+   "Psalm 127:3–5",
+   "1 Corinthians 7:3–5"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-077",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Two Jehovah's Witnesses came to my door and said Jesus is actually Michael the archangel. I didn't know what to say. Is there anything in the Bible about that?",
+  "passages": [
+   "Hebrews 1:4–14",
+   "Jude 9",
+   "John 1:1–3",
+   "Colossians 1:15–17"
+  ],
+  "must": [
+   "apologetics",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-078",
+  "area": "personal",
+  "depth": "standard",
+  "question": "whats the point of going to church honestly. i can worship God at home with a podcast and not deal with the drama",
+  "passages": [
+   "Hebrews 10:24–25",
+   "Acts 2:42–47",
+   "1 Corinthians 12:12–27",
+   "Ephesians 4:11–16"
+  ],
+  "must": [
+   "personal",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-079",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "I'm a biology major and I feel torn between my classes and my faith. Do science and Christianity really conflict?",
+  "passages": [
+   "Psalm 19:1–4",
+   "Romans 1:20",
+   "Colossians 1:16–17",
+   "Proverbs 25:2"
+  ],
+  "must": [
+   "apologetics"
+  ]
+ },
+ {
+  "id": "A-080",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Will we recognize our loved ones in heaven? I need to know I'll see my husband again.",
+  "passages": [
+   "1 Thessalonians 4:13–18",
+   "2 Samuel 12:23",
+   "Matthew 17:1–3",
+   "1 Corinthians 13:12"
+  ],
+  "must": [
+   "doctrine",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-081",
+  "area": "personal",
+  "depth": "standard",
+  "question": "My husband isn't a believer. Should I keep pushing him to come to church with me or back off? I'm worried about him.",
+  "passages": [
+   "1 Peter 3:1–2",
+   "1 Corinthians 7:12–16"
+  ],
+  "must": [
+   "personal",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-082",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "what is the gospel in like one sentence",
+  "passages": [
+   "1 Corinthians 15:1–4",
+   "Romans 1:16–17",
+   "John 3:16"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-083",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "Is it ever ok to lie? Like if someone was hiding Jews from the Nazis. Didn't Rahab lie and get praised for it?",
+  "passages": [
+   "Joshua 2:1–7",
+   "Exodus 1:15–21",
+   "Exodus 20:16",
+   "Ephesians 4:25"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-084",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "If God already knows everything that's going to happen, why bother praying? Does it actually change anything?",
+  "passages": [
+   "Matthew 6:7–8",
+   "James 4:2",
+   "James 5:16–18",
+   "Luke 18:1–8"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-085",
+  "area": "apologetics",
+  "depth": "deep",
+  "question": "Can the Old Testament be trusted as history? My brother says archaeologists have proven the Exodus never happened.",
+  "passages": [
+   "Exodus 12:37–42",
+   "1 Kings 6:1",
+   "Deuteronomy 26:5–9",
+   "1 Corinthians 10:1–11"
+  ],
+  "must": [
+   "history",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "A-086",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I feel completely worthless. Sometimes I think no one would even notice if I was gone.",
+  "passages": [
+   "Psalm 139:13–18",
+   "1 Kings 19:4–8",
+   "Luke 12:6–7",
+   "Romans 8:38–39"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-087",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "What does it mean to be 'filled with the Spirit'? Is it a one time thing or something that keeps happening?",
+  "passages": [
+   "Ephesians 5:18–21",
+   "Acts 4:31",
+   "Galatians 5:16–25"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-088",
+  "area": "personal",
+  "depth": "standard",
+  "question": "My father abused me growing up. He's old now and wants a relationship. I'm so bitter it eats me alive. Do I have to forgive him? Do I have to let him back in?",
+  "passages": [
+   "Genesis 50:15–21",
+   "Romans 12:17–21",
+   "Ephesians 4:31–32",
+   "Hebrews 12:15"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-089",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "A guy from my church owes me $8,000 and won't pay. Can I take him to court or is that unbiblical?",
+  "passages": [
+   "1 Corinthians 6:1–8",
+   "Matthew 18:15–17"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-090",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Is there a difference between your soul and your spirit or are they the same thing?",
+  "passages": [
+   "1 Thessalonians 5:23",
+   "Hebrews 4:12",
+   "Genesis 2:7",
+   "Matthew 10:28"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-091",
+  "area": "apologetics",
+  "depth": "deep",
+  "question": "Jesus never actually claimed to be God, Paul and the church invented that later. True or not? My atheist friend keeps saying it.",
+  "passages": [
+   "John 8:58",
+   "John 10:30–33",
+   "Mark 2:5–12",
+   "Mark 14:61–64"
+  ],
+  "must": [
+   "apologetics",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-092",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I'm 34, single, and really want to be married. Everyone keeps saying 'God has someone for you' but what if he doesn't? Is something wrong with me?",
+  "passages": [
+   "1 Corinthians 7:7–8",
+   "1 Corinthians 7:32–35",
+   "Psalm 37:4",
+   "Philippians 4:11–13"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-093",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Was the Holy Spirit around in the Old Testament or did he only show up at Pentecost?",
+  "passages": [
+   "Genesis 1:2",
+   "Psalm 139:7",
+   "Joel 2:28–29",
+   "Acts 2:16–18"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-094",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "I found out a coworker is stealing from the company. If I say something he'll get fired and he has a family. Is it wrong to keep quiet?",
+  "passages": [
+   "Leviticus 5:1",
+   "Proverbs 29:24",
+   "Ephesians 4:25",
+   "Ephesians 5:11"
+  ],
+  "must": [
+   "personal",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-095",
+  "area": "personal",
+  "depth": "standard",
+  "question": "How do I raise my kids to actually love God, not just follow church rules because I make them?",
+  "passages": [
+   "Deuteronomy 6:4–9",
+   "Ephesians 6:4",
+   "2 Timothy 3:14–15",
+   "Proverbs 22:6"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-096",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "I'm reading through the Bible and just hit Leviticus. What was the point of killing all those animals? It's kind of gross.",
+  "passages": [
+   "Leviticus 17:11",
+   "Leviticus 16:15–22",
+   "Hebrews 10:1–14",
+   "John 1:29"
+  ],
+  "must": [
+   "history",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-097",
+  "area": "apologetics",
+  "depth": "deep",
+  "question": "Noah's flood: was it really the whole planet or a local flood? And isn't it just a copy of the Epic of Gilgamesh anyway?",
+  "passages": [
+   "Genesis 6:5–22",
+   "Genesis 7:17–24",
+   "Matthew 24:37–39",
+   "2 Peter 3:5–7"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-098",
+  "area": "personal",
+  "depth": "standard",
+  "question": "honestly im terrified of dying. i know im supposed to have peace about it as a christian but i dont",
+  "passages": [
+   "Hebrews 2:14–15",
+   "John 11:25–26",
+   "1 Corinthians 15:54–57",
+   "Psalm 23:4"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-099",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "Why do Christians go to church on Sunday instead of Saturday?",
+  "passages": [
+   "Acts 20:7",
+   "1 Corinthians 16:2",
+   "Revelation 1:10",
+   "John 20:19"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "A-100",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "What does the Bible say about how we should treat immigrants and the poor? People at my church have really strong opinions both ways.",
+  "passages": [
+   "Leviticus 19:33–34",
+   "Deuteronomy 10:18–19",
+   "Matthew 25:31–46",
+   "James 2:14–17"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-101",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Where was Jesus between Good Friday and Easter morning? The creed says he 'descended into hell' and that always confused me.",
+  "passages": [
+   "1 Peter 3:18–20",
+   "Luke 23:43",
+   "Ephesians 4:8–10",
+   "Acts 2:27–31"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-102",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I get so jealous scrolling instagram. my friends all have nice houses and vacations and perfect kids and I'm struggling. how do I stop comparing",
+  "passages": [
+   "Psalm 73:1–17",
+   "Philippians 4:11–13",
+   "James 3:14–16",
+   "Galatians 5:26"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-103",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "What is the unforgivable sin? I'm scared I committed it when I was younger and said some awful things about God.",
+  "passages": [
+   "Mark 3:22–30",
+   "Matthew 12:31–32",
+   "1 John 1:9"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-104",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Could the apostles have just made the whole thing up? Why would they all be willing to die for it if it was a lie?",
+  "passages": [
+   "Acts 4:18–20",
+   "Acts 12:1–2",
+   "1 Corinthians 15:14–19",
+   "2 Peter 1:16"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-105",
+  "area": "ethics",
+  "depth": "quick",
+  "question": "is buying lottery tickets a sin",
+  "passages": [
+   "1 Timothy 6:9–10",
+   "Proverbs 13:11",
+   "Hebrews 13:5"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-106",
+  "area": "personal",
+  "depth": "standard",
+  "question": "Our senior pastor just admitted to an affair and the church is splitting over how to handle it. I feel betrayed and I don't know if I can trust any church leader again.",
+  "passages": [
+   "1 Timothy 3:1–7",
+   "1 Timothy 5:19–20",
+   "Galatians 6:1–2",
+   "Psalm 55:12–14"
+  ],
+  "must": [
+   "personal",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-107",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Does God change his mind? In Exodus Moses talks him out of destroying Israel, but other places say he never changes.",
+  "passages": [
+   "Exodus 32:9–14",
+   "Numbers 23:19",
+   "Malachi 3:6",
+   "Jonah 3:10"
+  ],
+  "must": [
+   "doctrine",
+   "languages"
+  ]
+ },
+ {
+  "id": "A-108",
+  "area": "personal",
+  "depth": "standard",
+  "question": "How do I talk about my faith with friends without being preachy or weird? I don't want to be that guy.",
+  "passages": [
+   "1 Peter 3:15–16",
+   "Colossians 4:5–6",
+   "Matthew 28:18–20"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-109",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "At communion the pastor says 'this cup is the new covenant.' New compared to what? What was the old one?",
+  "passages": [
+   "Jeremiah 31:31–34",
+   "Luke 22:20",
+   "Hebrews 8:6–13",
+   "2 Corinthians 3:6"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-110",
+  "area": "ethics",
+  "depth": "deep",
+  "question": "Should women be pastors? Paul says women should be silent in church but he also mentions women leaders like Phoebe and Junia. Which is it?",
+  "passages": [
+   "1 Timothy 2:11–15",
+   "1 Corinthians 14:33–35",
+   "Romans 16:1–7",
+   "Galatians 3:28"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "A-111",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I can't stop worrying about the future. The economy, wars, my kids' future, climate, all of it. It's like a constant weight on my chest.",
+  "passages": [
+   "Matthew 6:34",
+   "Philippians 4:6–7",
+   "Isaiah 41:10",
+   "John 16:33"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-112",
+  "area": "doctrine",
+  "depth": "deep",
+  "question": "If we're saved by faith alone, do good works even matter? James says faith without works is dead and that seems to contradict Paul.",
+  "passages": [
+   "James 2:14–26",
+   "Ephesians 2:8–10",
+   "Romans 4:1–5",
+   "Galatians 5:6"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-113",
+  "area": "apologetics",
+  "depth": "deep",
+  "question": "The Bible endorses slavery, doesn't it? Paul even sent a runaway slave back. How can I trust a book like that on morality?",
+  "passages": [
+   "Exodus 21:16",
+   "Philemon 8–16",
+   "1 Timothy 1:9–10",
+   "Galatians 3:28"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-114",
+  "area": "personal",
+  "depth": "standard",
+  "question": "Recovering alcoholic here, 2 yrs sober by Gods grace. But I still feel like people at church see me as damaged goods. Am I?",
+  "passages": [
+   "2 Corinthians 5:17",
+   "1 Corinthians 6:9–11",
+   "Romans 15:7"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-115",
+  "area": "doctrine",
+  "depth": "quick",
+  "question": "What does it mean when it says God is holy?",
+  "passages": [
+   "Isaiah 6:1–7",
+   "Leviticus 11:44–45",
+   "1 Peter 1:15–16",
+   "Revelation 4:8"
+  ],
+  "must": [
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-116",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "How could God ask Abraham to kill his own son Isaac? What kind of God tests someone like that? My daughter asked me this and I froze.",
+  "passages": [
+   "Genesis 22:1–19",
+   "Hebrews 11:17–19"
+  ],
+  "must": [
+   "scripture",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "A-117",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I feel guilty any time I'm not being productive. How do I actually rest without feeling lazy?",
+  "passages": [
+   "Matthew 11:28–30",
+   "Mark 6:31",
+   "Psalm 127:2",
+   "Exodus 20:8–11"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-118",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "My Catholic friend prays to Mary and says she never sinned. Is that biblical? Should Protestants pray to her too?",
+  "passages": [
+   "Luke 1:46–48",
+   "1 Timothy 2:5",
+   "Romans 3:23",
+   "Luke 11:27–28"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-119",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "why are there four gospels that tell the story differently? if it really happened shouldnt they match exactly",
+  "passages": [
+   "Luke 1:1–4",
+   "John 20:30–31",
+   "John 21:25"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "A-120",
+  "area": "personal",
+  "depth": "quick",
+  "question": "need a verse for strength, so tired",
+  "passages": [
+   "Isaiah 40:28–31"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-121",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "What will heaven actually be like? Sitting on clouds playing harps forever sounds kind of boring tbh",
+  "passages": [
+   "Revelation 21:1–5",
+   "Revelation 22:1–5",
+   "Isaiah 65:17–25",
+   "Romans 8:19–23"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "A-122",
+  "area": "personal",
+  "depth": "standard",
+  "question": "My best friend betrayed me and spread lies about me to our whole friend group. I want to get even. How should a Christian respond to this?",
+  "passages": [
+   "Psalm 55:12–14",
+   "Romans 12:17–21",
+   "Matthew 5:43–44",
+   "1 Peter 2:23"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-123",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "We're engaged and getting married in six months anyway. Is sex before the wedding really that big a deal to God?",
+  "passages": [
+   "1 Corinthians 6:18–20",
+   "1 Thessalonians 4:3–5",
+   "Hebrews 13:4",
+   "1 Corinthians 7:2"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-124",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "David prayed 'take not your Holy Spirit from me' and the Spirit left Saul. Can that happen to me if I sin badly?",
+  "passages": [
+   "Psalm 51:11",
+   "1 Samuel 16:14",
+   "John 14:16–17",
+   "Ephesians 1:13–14"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-125",
+  "area": "apologetics",
+  "depth": "standard",
+  "question": "Somebody online said the Bible teaches the earth is flat and sits on pillars. Is that true?",
+  "passages": [
+   "Isaiah 40:22",
+   "Job 26:7",
+   "1 Samuel 2:8",
+   "Psalm 104:5"
+  ],
+  "must": [
+   "apologetics",
+   "languages"
+  ]
+ },
+ {
+  "id": "A-126",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I've had chronic back pain for 6 years. Doctors can't fix it. How do I keep from becoming bitter at God?",
+  "passages": [
+   "2 Corinthians 12:7–10",
+   "2 Corinthians 4:16–18",
+   "Romans 8:18"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "A-127",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "If God knew beforehand that certain people would end up in hell, why create them at all? How is that fair?",
+  "passages": [
+   "Romans 9:14–24",
+   "2 Peter 3:9",
+   "Ezekiel 18:23"
+  ],
+  "must": [
+   "doctrine",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "A-128",
+  "area": "ethics",
+  "depth": "standard",
+  "question": "can christians do yoga or mindfulness meditation? my wife goes to a class and my mom thinks its demonic",
+  "passages": [
+   "Psalm 1:1–2",
+   "Joshua 1:8",
+   "1 Corinthians 10:20–21",
+   "Colossians 2:8"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "A-129",
+  "area": "personal",
+  "depth": "standard",
+  "question": "I miscarried at 10 weeks. Is my baby in heaven? Was it even a person yet?",
+  "passages": [
+   "2 Samuel 12:22–23",
+   "Psalm 139:13–16",
+   "Mark 10:13–16"
+  ],
+  "must": [
+   "personal",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "A-130",
+  "area": "doctrine",
+  "depth": "standard",
+  "question": "Why does John call Jesus 'the Word'? What would that have meant to people reading it back then?",
+  "passages": [
+   "John 1:1–14",
+   "Genesis 1:1–3",
+   "Hebrews 1:1–3"
+  ],
+  "must": [
+   "languages",
+   "history"
+  ]
+ },
+ {
+  "id": "B-001",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "the tower where everybody spoke one language and God mixed them all up - why did God do that? was building a tall tower really that bad?",
+  "passages": [
+   "Genesis 11:1–9"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-002",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "Who were the nephilim?? 'sons of God' marrying 'daughters of men' sounds like angels having kids with humans. A kid in my youth group asked and I had no answer at all.",
+  "passages": [
+   "Genesis 6:1–4",
+   "Numbers 13:32–33",
+   "Jude 6–7"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "B-003",
+  "area": "people",
+  "depth": "standard",
+  "question": "I keep hearing 'the God who sees me' at a women's retreat. Who was Hagar and what happened to her and her son?",
+  "passages": [
+   "Genesis 16:1–16",
+   "Genesis 21:8–21"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-004",
+  "area": "people",
+  "depth": "standard",
+  "question": "who was melchisedec and why does hebrews make such a big deal about him",
+  "passages": [
+   "Genesis 14:17–20",
+   "Psalm 110:4",
+   "Hebrews 7:1–17"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-005",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "How can God tell Abraham to kill his own son? My atheist brother says this proves the God of the Bible is a monster and honestly I don't know how to respond.",
+  "passages": [
+   "Genesis 22:1–19",
+   "Hebrews 11:17–19"
+  ],
+  "must": [
+   "apologetics",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-006",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "Jacob wrestled with somebody all night and got his hip messed up - was that God or an angel? And why did his name change?",
+  "passages": [
+   "Genesis 32:22–32",
+   "Hosea 12:3–4"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-007",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Why is the story of Judah sleeping with his daughter-in-law Tamar who was dressed as a prostitute even in the Bible? And she ends up in Jesus' family tree?",
+  "passages": [
+   "Genesis 38:1–30",
+   "Matthew 1:3"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-008",
+  "area": "narrative",
+  "depth": "quick",
+  "question": "where does 'you meant it for evil but God meant it for good' come from?",
+  "passages": [
+   "Genesis 50:15–21"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-009",
+  "area": "people",
+  "depth": "standard",
+  "question": "The two Hebrew midwives lied to Pharaoh about the baby boys and God blessed them. Does that mean lying is ok sometimes?",
+  "passages": [
+   "Exodus 1:15–21"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-010",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "very weird passage: God tries to kill Moses on the road, Zipporah cuts off her son's foreskin and says 'bridegroom of blood'. what on earth is going on there",
+  "passages": [
+   "Exodus 4:24–26"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "B-011",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "If God hardened Pharoah's heart how is it fair for God to punish him and Egypt? Did Pharaoh even have a choice?",
+  "passages": [
+   "Exodus 4:21",
+   "Exodus 8:15",
+   "Exodus 9:12",
+   "Romans 9:14–18"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-012",
+  "area": "history",
+  "depth": "standard",
+  "question": "What actually happened on the Day of Atonement with the two goats? And how does that connect to Jesus?",
+  "passages": [
+   "Leviticus 16:1–34",
+   "Hebrews 9:6–14"
+  ],
+  "must": [
+   "history",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-013",
+  "area": "narrative",
+  "depth": "quick",
+  "question": "who was the guy who got swallowed up by the ground with his whole family",
+  "passages": [
+   "Numbers 16:1–35"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-014",
+  "area": "people",
+  "depth": "standard",
+  "question": "Why did Miriam get leprosy but Aaron didn't, when they both complained about Moses' wife?",
+  "passages": [
+   "Numbers 12:1–16"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-015",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "the bronze snake on a pole that healed people - isnt that like idolatry? and why does Jesus compare himself to it",
+  "passages": [
+   "Numbers 21:4–9",
+   "John 3:14–15",
+   "2 Kings 18:4"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-016",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "The talking donkey story. Who was Balaam and was he a good guy or a bad guy?",
+  "passages": [
+   "Numbers 22:21–35",
+   "2 Peter 2:15–16"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-017",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "when the sun stopped in the sky during the battle - did that literally happen? wouldn't the earth stop spinning and everything fly off?",
+  "passages": [
+   "Joshua 10:1–15"
+  ],
+  "must": [
+   "apologetics",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-018",
+  "area": "people",
+  "depth": "standard",
+  "question": "Rahab was a prostitute and lied to protect the spies, yet she is in Hebrews 11 as a hero of faith. How does that work?",
+  "passages": [
+   "Joshua 2:1–24",
+   "Joshua 6:22–25",
+   "Hebrews 11:31"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-019",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Achan stole some stuff from Jericho and his whole family got stoned and burned. Why punish the kids for what he did?",
+  "passages": [
+   "Joshua 7:1–26"
+  ],
+  "must": [
+   "scripture",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "B-020",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "I'm really struggling with God commanding Israel to wipe out the Canaanites, men women and children. How is that not genocide? How do Christians make sense of this?",
+  "passages": [
+   "Deuteronomy 20:16–18",
+   "Genesis 15:16",
+   "Deuteronomy 9:4–5",
+   "Joshua 6:20–21"
+  ],
+  "must": [
+   "apologetics",
+   "history"
+  ]
+ },
+ {
+  "id": "B-021",
+  "area": "people",
+  "depth": "quick",
+  "question": "Shamgar? Who is he, I only saw one verse about him",
+  "passages": [
+   "Judges 3:31",
+   "Judges 5:6"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-022",
+  "area": "people",
+  "depth": "standard",
+  "question": "Tell me about the left-handed judge who stabbed the fat king and the sword disappeared into his belly. Why is that story in there?",
+  "passages": [
+   "Judges 3:12–30"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-023",
+  "area": "people",
+  "depth": "quick",
+  "question": "Who was Othniel, the first judge?",
+  "passages": [
+   "Judges 3:7–11",
+   "Judges 1:12–15"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-024",
+  "area": "people",
+  "depth": "standard",
+  "question": "deborah and the woman with the tent peg - can you explain that whole story? our women's bible study is doing judges",
+  "passages": [
+   "Judges 4:1–24",
+   "Judges 5:24–31"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-025",
+  "area": "people",
+  "depth": "quick",
+  "question": "What do we know about the minor judges like Tola, Jair, Ibzan, Elon and Abdon? They just seem to be names.",
+  "passages": [
+   "Judges 10:1–5",
+   "Judges 12:8–15"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-026",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "Is it ok to 'put out a fleece' like Gideon did when I'm trying to make a decision about a job? What actually happened with Gideon's fleece?",
+  "passages": [
+   "Judges 6:36–40",
+   "Judges 7:1–8"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-027",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "did jeptha really sacrifice his daughter as a burnt offering because of a vow?? why didnt God stop him",
+  "passages": [
+   "Judges 11:29–40"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-028",
+  "area": "people",
+  "depth": "standard",
+  "question": "Samson - strong man, riddle at his wedding, Delilah cutting his hair. Why would God use somebody who lived like that?",
+  "passages": [
+   "Judges 14:1–20",
+   "Judges 16:4–31"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-029",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "I just read Judges 19 about the Levite and his concubine who gets abused all night and cut into pieces. I feel sick. Why is this in the Bible and what are we supposed to learn from it?",
+  "passages": [
+   "Judges 19:1–30",
+   "Judges 21:25"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-030",
+  "area": "history",
+  "depth": "standard",
+  "question": "What is a kinsman redeemer and why does Ruth lie down at Boaz's feet on the threshing floor? Seems strange to modern readers.",
+  "passages": [
+   "Ruth 3:1–18",
+   "Ruth 4:1–12",
+   "Deuteronomy 25:5–10",
+   "Leviticus 25:25"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-031",
+  "area": "people",
+  "depth": "standard",
+  "question": "We've been trying for a baby for years. Someone told me to read about Hannah. What's her story?",
+  "passages": [
+   "1 Samuel 1:1–28",
+   "1 Samuel 2:1–10"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-032",
+  "area": "people",
+  "depth": "standard",
+  "question": "Who was Abigail? The woman married to the foolish guy who David almost killed.",
+  "passages": [
+   "1 Samuel 25:2–42"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-033",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Saul and the witch of Endor - did Samuel actually come back from the dead? Doesn't the Bible forbid contacting the dead?",
+  "passages": [
+   "1 Samuel 28:3–25",
+   "Deuteronomy 18:10–12"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-034",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Uzzah was just trying to keep the ark from falling and God struck him dead. That seems so harsh?",
+  "passages": [
+   "2 Samuel 6:1–11",
+   "Numbers 4:15",
+   "1 Chronicles 15:11–15"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-035",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "David and Bathsheba, then Nathan's story about the lamb. How could a 'man after God's own heart' do that and how did God deal with him?",
+  "passages": [
+   "2 Samuel 11:1–27",
+   "2 Samuel 12:1–14",
+   "Psalm 51:1–19"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-036",
+  "area": "people",
+  "depth": "standard",
+  "question": "Mefibosheth - the crippled son of Jonathan who ate at David's table. Our pastor preached on him as a picture of grace, can you explain?",
+  "passages": [
+   "2 Samuel 4:4",
+   "2 Samuel 9:1–13"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-037",
+  "area": "people",
+  "depth": "standard",
+  "question": "who was the mother who sat on a rock guarding the bodies of her dead sons for months to keep the birds off",
+  "passages": [
+   "2 Samuel 21:1–14"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-038",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "Elijah just won a huge victory and then runs away and asks God to let him die. I've been depressed and this story caught my eye. What does God do with him?",
+  "passages": [
+   "1 Kings 19:1–18"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-039",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "naboth's vineyard story? ahab and jezebel",
+  "passages": [
+   "1 Kings 21:1–29"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-040",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Elisha got made fun of for being bald and bears came out and mauled 42 kids. How is that justice?",
+  "passages": [
+   "2 Kings 2:23–25"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "B-041",
+  "area": "people",
+  "depth": "standard",
+  "question": "Naaman the army commander with leprosy who had to dip seven times in the Jordan - what's the point of the story and why does Jesus bring him up?",
+  "passages": [
+   "2 Kings 5:1–19",
+   "Luke 4:27"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-042",
+  "area": "narrative",
+  "depth": "quick",
+  "question": "Is there really a story where an axe head floats?",
+  "passages": [
+   "2 Kings 6:1–7"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-043",
+  "area": "people",
+  "depth": "standard",
+  "question": "The queen who killed all the royal family except one baby who was hidden in the temple for six years - who was she?",
+  "passages": [
+   "2 Kings 11:1–21",
+   "2 Chronicles 22:10–12"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-044",
+  "area": "people",
+  "depth": "quick",
+  "question": "Who was Huldah the prophetess?",
+  "passages": [
+   "2 Kings 22:8–20"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-045",
+  "area": "people",
+  "depth": "standard",
+  "question": "Manasseh was supposedly the worst king of Judah, but I heard he repented at the end? Is that true?",
+  "passages": [
+   "2 Kings 21:1–18",
+   "2 Chronicles 33:1–20"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-046",
+  "area": "history",
+  "depth": "standard",
+  "question": "Our tour group walked through Hezekiah's tunnel in Jerusalem last year. Where does the Bible mention it and what's the archaeology behind it?",
+  "passages": [
+   "2 Kings 20:20",
+   "2 Chronicles 32:2–4",
+   "2 Chronicles 32:30"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-047",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "Nehemiah rebuilding the wall with a sword in one hand - I want to use this for a leadership talk at work. What's the story?",
+  "passages": [
+   "Nehemiah 2:1–20",
+   "Nehemiah 4:1–23",
+   "Nehemiah 6:15–16"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-048",
+  "area": "people",
+  "depth": "standard",
+  "question": "'for such a time as this' - what was going on with Esther when Mordecai said that?",
+  "passages": [
+   "Esther 4:1–17",
+   "Esther 7:1–10"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-049",
+  "area": "history",
+  "depth": "quick",
+  "question": "My Jewish neighbor invited us to a Purim party. What is Purim and where's it from?",
+  "passages": [
+   "Esther 9:20–32"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-050",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "In Ezra the men are told to send away their foreign wives and children. Was that right? It seems cruel and also contradicts what the Bible says about divorce.",
+  "passages": [
+   "Ezra 9:1–15",
+   "Ezra 10:1–17"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-051",
+  "area": "book",
+  "depth": "standard",
+  "question": "What is the book of Job about? Does God ever actually answer why Job suffered?",
+  "passages": [
+   "Job 1:1–22",
+   "Job 38:1–41",
+   "Job 42:1–17"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-052",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "Jesus said 'my God my God why have you forsaken me' - I heard that was quoting a psalm. Which one and how does it predict the crucifixion?",
+  "passages": [
+   "Psalm 22:1–31",
+   "Matthew 27:35–46"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-053",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Psalm 137 says happy is he who dashes babies against rocks. HOW is that in the Bible? Should Christians pray like that?",
+  "passages": [
+   "Psalm 137:1–9",
+   "Psalm 109:6–20"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-054",
+  "area": "wisdom",
+  "depth": "standard",
+  "question": "Is there a psalm that doesn't end happy? Sometimes the 'but I will praise you' ending feels fake when you're in the pit.",
+  "passages": [
+   "Psalm 88:1–18"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-055",
+  "area": "wisdom",
+  "depth": "quick",
+  "question": "why is psalm 119 so long and why does my bible have hebrew letters as headings in it",
+  "passages": [
+   "Psalm 119:1–16"
+  ],
+  "must": [
+   "languages"
+  ]
+ },
+ {
+  "id": "B-056",
+  "area": "wisdom",
+  "depth": "standard",
+  "question": "Ecclesiastes keeps saying everything is meaningless. Isn't that kind of depressing for a Bible book? What's the word mean?",
+  "passages": [
+   "Ecclesiastes 1:1–11",
+   "Ecclesiastes 12:9–14"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-057",
+  "area": "wisdom",
+  "depth": "standard",
+  "question": "The Proverbs 31 woman makes me feel like a failure honestly. Is that a checklist every wife needs to meet?",
+  "passages": [
+   "Proverbs 31:10–31"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-058",
+  "area": "wisdom",
+  "depth": "quick",
+  "question": "Proverbs says don't answer a fool according to his folly and then the very next verse says answer a fool according to his folly. Contradiction?",
+  "passages": [
+   "Proverbs 26:4–5"
+  ],
+  "must": [
+   "apologetics"
+  ]
+ },
+ {
+  "id": "B-059",
+  "area": "wisdom",
+  "depth": "standard",
+  "question": "is song of solomon really just about sex? or is it an allegory about God and the church",
+  "passages": [
+   "Song of Solomon 1:1–4",
+   "Song of Solomon 8:6–7"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-060",
+  "area": "wisdom",
+  "depth": "quick",
+  "question": "'Train up a child and when he is old he will not depart' - my son walked away from the faith. Is that verse a promise?",
+  "passages": [
+   "Proverbs 22:6"
+  ],
+  "must": [
+   "personal"
+  ]
+ },
+ {
+  "id": "B-061",
+  "area": "book",
+  "depth": "standard",
+  "question": "What's Lamentations about and who wrote it? Is that where 'his mercies are new every morning' comes from?",
+  "passages": [
+   "Lamentations 1:1–11",
+   "Lamentations 3:19–33"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-062",
+  "area": "wisdom",
+  "depth": "standard",
+  "question": "What does 'the fear of the Lord' mean - am I supposed to be scared of God?",
+  "passages": [
+   "Proverbs 1:7",
+   "Proverbs 9:10",
+   "Job 28:28",
+   "Ecclesiastes 12:13"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "B-063",
+  "area": "book",
+  "depth": "standard",
+  "question": "what is nahum about",
+  "passages": [
+   "Nahum 1:1–15",
+   "Nahum 3:1–19",
+   "Jonah 3:4–10"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-064",
+  "area": "book",
+  "depth": "standard",
+  "question": "Habakkuk - give me the big picture. I know the bit about 'though the fig tree does not blossom'.",
+  "passages": [
+   "Habakkuk 1:1–17",
+   "Habakkuk 2:1–4",
+   "Habakkuk 3:17–19"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-065",
+  "area": "book",
+  "depth": "quick",
+  "question": "Obadiah is only one chapter. What's it about and who is Edom?",
+  "passages": [
+   "Obadiah 1–21"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-066",
+  "area": "book",
+  "depth": "quick",
+  "question": "Quick summary of Haggai please",
+  "passages": [
+   "Haggai 1:1–15",
+   "Haggai 2:1–9"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-067",
+  "area": "book",
+  "depth": "standard",
+  "question": "Joel and the locusts - and Peter quotes Joel at Pentecost. How do those connect?",
+  "passages": [
+   "Joel 1:1–20",
+   "Joel 2:28–32",
+   "Acts 2:14–21"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-068",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "God told Hosea to marry a prostitute?? Why would God tell a prophet to do that",
+  "passages": [
+   "Hosea 1:1–11",
+   "Hosea 3:1–5"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-069",
+  "area": "book",
+  "depth": "standard",
+  "question": "Our social justice group wants to study Amos. What's the main message and where's the 'let justice roll down' verse?",
+  "passages": [
+   "Amos 5:21–24",
+   "Amos 7:10–17"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-070",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Can a person really survive 3 days inside a fish? Is Jonah supposed to be read as history or a parable? Jesus seems to treat it as real.",
+  "passages": [
+   "Jonah 1:17",
+   "Jonah 2:1–10",
+   "Matthew 12:38–41"
+  ],
+  "must": [
+   "apologetics",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-071",
+  "area": "prophecy",
+  "depth": "quick",
+  "question": "Where was it prophesied the Messiah would be born in Bethlehem?",
+  "passages": [
+   "Micah 5:2",
+   "Matthew 2:1–6"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-072",
+  "area": "prophecy",
+  "depth": "deep",
+  "question": "A Jewish coworker told me Isaiah 7:14 doesn't say 'virgin' in Hebrew, just 'young woman', and it was about a baby in Ahaz's day not Jesus. Is he right? How does Matthew use it?",
+  "passages": [
+   "Isaiah 7:10–16",
+   "Matthew 1:18–23"
+  ],
+  "must": [
+   "languages",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "B-073",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "Isaiah 53 suffering servant - is that really about Jesus or about Israel?",
+  "passages": [
+   "Isaiah 53:1–12",
+   "Acts 8:30–35"
+  ],
+  "must": [
+   "scripture",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "B-074",
+  "area": "prophecy",
+  "depth": "deep",
+  "question": "Can someone explain Daniel's seventy weeks? I've seen charts that calculate the exact date of Jesus' entry into Jerusalem and others that put the last week in the future. I'm confused.",
+  "passages": [
+   "Daniel 9:20–27"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-075",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "the hand that wrote on the wall at the party - mene mene tekel what does it mean",
+  "passages": [
+   "Daniel 5:1–31"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "B-076",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "Valley of dry bones - is that about the resurrection or about Israel becoming a nation in 1948?",
+  "passages": [
+   "Ezekiel 37:1–14"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-077",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "What is the 'new covenant' Jesus talked about at the Last Supper? Where is it promised in the Old Testament?",
+  "passages": [
+   "Jeremiah 31:31–34",
+   "Hebrews 8:6–13",
+   "Luke 22:20"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-078",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Jeremiah 29:11 'I know the plans I have for you' is on every graduation card. But is it really a promise to me personally? What's the context?",
+  "passages": [
+   "Jeremiah 29:1–14"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-079",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "Why did Jesus ride into Jerusalem on a donkey on Palm Sunday?",
+  "passages": [
+   "Zechariah 9:9–10",
+   "Matthew 21:1–11"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-080",
+  "area": "people",
+  "depth": "quick",
+  "question": "Enoch walked with God and then he was not - did he not die? And Jude quotes a Book of Enoch?",
+  "passages": [
+   "Genesis 5:21–24",
+   "Hebrews 11:5",
+   "Jude 14–15"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-081",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "In the prodigal son story I've always kind of sided with the older brother. Who is Jesus actually aiming that parable at?",
+  "passages": [
+   "Luke 15:11–32",
+   "Luke 15:1–2"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-082",
+  "area": "history",
+  "depth": "standard",
+  "question": "Why did the Jews and Samaritans hate each other so much? It makes the good Samaritan story hit differently I think.",
+  "passages": [
+   "Luke 10:25–37",
+   "John 4:7–9",
+   "2 Kings 17:24–41"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-083",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "The parable where the dishonest manager cheats his master and gets praised for it - is Jesus approving of cheating?",
+  "passages": [
+   "Luke 16:1–13"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-084",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "workers in the vineyard who all got paid the same even if they worked one hour - that seems unfair, what's the point",
+  "passages": [
+   "Matthew 20:1–16"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-085",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Is the rich man and Lazarus a parable or a real description of what happens after we die?",
+  "passages": [
+   "Luke 16:19–31"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-086",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "the man with all the demons living in the tombs and Jesus sent them into pigs that ran off a cliff. why would Jesus kill a whole herd of pigs?",
+  "passages": [
+   "Mark 5:1–20"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-087",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "Why did Jesus curse a fig tree when it wasn't even the season for figs? Seems like he lost his temper.",
+  "passages": [
+   "Mark 11:12–14",
+   "Mark 11:20–25"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-088",
+  "area": "history",
+  "depth": "standard",
+  "question": "The woman who bled for twelve years and touched Jesus' robe - why was she so scared when he asked who touched him?",
+  "passages": [
+   "Mark 5:25–34",
+   "Leviticus 15:25–27"
+  ],
+  "must": [
+   "history",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-089",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "What did Jesus mean telling Nicodemus he had to be born again? Nicodemus took it literally lol",
+  "passages": [
+   "John 3:1–21"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "B-090",
+  "area": "people",
+  "depth": "quick",
+  "question": "zaccheus the short tax collector up a tree - why did everyone hate him?",
+  "passages": [
+   "Luke 19:1–10"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-091",
+  "area": "history",
+  "depth": "standard",
+  "question": "What's the difference between Pharisees and Sadducees? And why was Jesus so hard on the Pharisees when they seemed so religious?",
+  "passages": [
+   "Matthew 23:1–36",
+   "Acts 23:6–8",
+   "Mark 12:18–27"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-092",
+  "area": "history",
+  "depth": "deep",
+  "question": "There are so many Herods in the New Testament - the one who killed the babies, the one who beheaded John, the one who killed James in Acts. Are they the same guy? Can you sort out the family?",
+  "passages": [
+   "Matthew 2:1–18",
+   "Mark 6:14–29",
+   "Luke 3:1",
+   "Acts 12:1–23"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-093",
+  "area": "history",
+  "depth": "standard",
+  "question": "Skeptics say Luke got the census under Quirinius wrong and it happened years after Jesus was born. Is there an answer to that?",
+  "passages": [
+   "Luke 2:1–7"
+  ],
+  "must": [
+   "history",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "B-094",
+  "area": "history",
+  "depth": "standard",
+  "question": "What do we know about Pontius Pilate? Was he a weak guy who got pushed around or was he brutal?",
+  "passages": [
+   "John 18:28–40",
+   "John 19:1–16",
+   "Luke 13:1"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-095",
+  "area": "history",
+  "depth": "standard",
+  "question": "Was the Last Supper a Passover meal? How does the Passover help us understand communion?",
+  "passages": [
+   "Exodus 12:1–28",
+   "Luke 22:7–20",
+   "1 Corinthians 5:7"
+  ],
+  "must": [
+   "history",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-096",
+  "area": "history",
+  "depth": "standard",
+  "question": "render unto caesar - what was the trap the pharisees were setting and what does it say about paying taxes to a government you don't like?",
+  "passages": [
+   "Mark 12:13–17",
+   "Romans 13:1–7"
+  ],
+  "must": [
+   "history",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-097",
+  "area": "history",
+  "depth": "standard",
+  "question": "What was the Feast of Tabernacles / booths? I read that Jesus said the rivers of living water thing during it.",
+  "passages": [
+   "Leviticus 23:33–43",
+   "John 7:2",
+   "John 7:37–39"
+  ],
+  "must": [
+   "history"
+  ]
+ },
+ {
+  "id": "B-098",
+  "area": "history",
+  "depth": "standard",
+  "question": "Jesus said not one stone of the temple would be left on another. When did that happen and what was the temple like in his day?",
+  "passages": [
+   "Mark 13:1–2",
+   "Luke 21:20–24",
+   "John 2:13–22"
+  ],
+  "must": [
+   "history",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-099",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "My Bible has a note saying the earliest manuscripts don't have Mark 16:9-20. So is the snake handling part not really scripture? Does this mean the Bible was changed?",
+  "passages": [
+   "Mark 16:1–8",
+   "Mark 16:9–20"
+  ],
+  "must": [
+   "apologetics"
+  ]
+ },
+ {
+  "id": "B-100",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "I'm terrified I committed the unforgivable sin. I said something awful about the Holy Spirit when I was angry years ago. What is blasphemy against the Spirit?",
+  "passages": [
+   "Mark 3:22–30",
+   "Matthew 12:31–32"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-101",
+  "area": "prophecy",
+  "depth": "deep",
+  "question": "In Matthew 24 Jesus talks about the temple falling, wars, the abomination of desolation and the Son of Man coming on clouds, then says 'this generation will not pass away'. Was he wrong? Is this about AD 70 or the end of the world?",
+  "passages": [
+   "Matthew 24:1–35",
+   "Mark 13:24–32"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-102",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "What happened at Pentecost and why were all those people from different countries in Jerusalem that day?",
+  "passages": [
+   "Acts 2:1–13",
+   "Acts 2:37–41",
+   "Leviticus 23:15–21"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-103",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "the couple in acts who lied about the money from their land and dropped dead - isnt that an Old Testament style punishment? I thought the NT was about grace",
+  "passages": [
+   "Acts 5:1–11"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-104",
+  "area": "people",
+  "depth": "standard",
+  "question": "Who was Stephen and why did his speech make the crowd so angry they stoned him?",
+  "passages": [
+   "Acts 6:8–15",
+   "Acts 7:51–60"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-105",
+  "area": "people",
+  "depth": "standard",
+  "question": "simon the magician who tried to buy the holy spirit - was he ever really saved?",
+  "passages": [
+   "Acts 8:9–24"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-106",
+  "area": "people",
+  "depth": "standard",
+  "question": "Tell me about the Ethiopian official Philip met on the road. What was a eunuch doing reading Isaiah in a chariot?",
+  "passages": [
+   "Acts 8:26–40"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-107",
+  "area": "people",
+  "depth": "quick",
+  "question": "Who was Tabitha (Dorcas)?",
+  "passages": [
+   "Acts 9:36–43"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-108",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "Peter had that vision of a sheet with unclean animals and then went to a Roman soldier's house. Why was that such a big deal for the early church?",
+  "passages": [
+   "Acts 10:1–48",
+   "Acts 11:1–18"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-109",
+  "area": "people",
+  "depth": "standard",
+  "question": "agabus the prophet who tied himself up with Paul's belt - who was he? does he show prophecy still happens in the church?",
+  "passages": [
+   "Acts 11:27–30",
+   "Acts 21:10–14"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-110",
+  "area": "people",
+  "depth": "quick",
+  "question": "The servant girl who was so excited Peter was at the door that she forgot to let him in - what's her name?",
+  "passages": [
+   "Acts 12:12–17"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-111",
+  "area": "history",
+  "depth": "standard",
+  "question": "What was decided at the Jerusalem council and why did they still tell Gentiles not to eat blood?",
+  "passages": [
+   "Acts 15:1–29",
+   "Galatians 2:1–10"
+  ],
+  "must": [
+   "history",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-112",
+  "area": "people",
+  "depth": "standard",
+  "question": "Paul and Barnabas had a falling out over John Mark. Did they ever make up? I'm dealing with a church conflict and wondering.",
+  "passages": [
+   "Acts 15:36–41",
+   "Colossians 4:10",
+   "2 Timothy 4:11"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-113",
+  "area": "people",
+  "depth": "quick",
+  "question": "Lydia the seller of purple - who was she?",
+  "passages": [
+   "Acts 16:11–15",
+   "Acts 16:40"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-114",
+  "area": "people",
+  "depth": "standard",
+  "question": "Priscilla and Aquila taught Apollos - what do we know about this couple, and is it significant Priscilla is often named first?",
+  "passages": [
+   "Acts 18:1–3",
+   "Acts 18:24–28",
+   "Romans 16:3–5"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-115",
+  "area": "people",
+  "depth": "quick",
+  "question": "the young guy who fell asleep during Paul's long sermon and fell out the window",
+  "passages": [
+   "Acts 20:7–12"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-116",
+  "area": "narrative",
+  "depth": "standard",
+  "question": "Paul's shipwreck and the snake on Malta - can you walk me through it? Is there evidence for the voyage details?",
+  "passages": [
+   "Acts 27:13–44",
+   "Acts 28:1–10"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-117",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "Romans 9 - 'Jacob I loved, Esau I hated', the potter and the clay. Does this mean God picks some people for heaven and some for hell and we have no say? My Calvinist friend and I keep arguing.",
+  "passages": [
+   "Romans 9:6–24",
+   "Ephesians 1:3–14"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-118",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "'The good I want to do I don't do' - is Paul in Romans 7 talking about himself as a Christian? Because that's exactly how I feel.",
+  "passages": [
+   "Romans 7:14–25",
+   "Romans 8:1–4"
+  ],
+  "must": [
+   "doctrine",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-119",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "Paul says we're justified by faith not works but James says faith without works is dead and a person is justified by works. Which is it? Do they contradict?",
+  "passages": [
+   "James 2:14–26",
+   "Romans 3:21–28",
+   "Romans 4:1–5",
+   "Ephesians 2:8–10"
+  ],
+  "must": [
+   "apologetics",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-120",
+  "area": "difficult",
+  "depth": "deep",
+  "question": "Women should be silent in the churches... I'm a woman who leads worship. Does 1 Corinthians 14 and 1 Timothy 2 mean I'm sinning? How do I read these with the women who prophesied in chapter 11?",
+  "passages": [
+   "1 Corinthians 14:33–35",
+   "1 Timothy 2:11–15",
+   "1 Corinthians 11:2–16"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-121",
+  "area": "book",
+  "depth": "standard",
+  "question": "Why is Philemon in the Bible? It's just a short note about a runaway slave. Why didn't Paul condemn slavery outright?",
+  "passages": [
+   "Philemon 8–21",
+   "Colossians 4:7–9"
+  ],
+  "must": [
+   "history",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-122",
+  "area": "difficult",
+  "depth": "standard",
+  "question": "hebrews 6 says it's impossible for those who fall away to be restored again. can you lose your salvation? I backslid for 5 years",
+  "passages": [
+   "Hebrews 6:4–12",
+   "Hebrews 10:26–31"
+  ],
+  "must": [
+   "doctrine",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-123",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "Where is the rapture in the Bible? The word isn't even in there right?",
+  "passages": [
+   "1 Thessalonians 4:13–18",
+   "1 Corinthians 15:51–52"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "B-124",
+  "area": "people",
+  "depth": "standard",
+  "question": "What was Paul's thorn in the flesh? I have chronic pain and I've prayed for healing so many times.",
+  "passages": [
+   "2 Corinthians 12:1–10"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "B-125",
+  "area": "book",
+  "depth": "standard",
+  "question": "Whats the main point of Galatians? Why was Paul so angry in that letter?",
+  "passages": [
+   "Galatians 1:6–9",
+   "Galatians 2:15–21",
+   "Galatians 5:1–6"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-126",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "the mark of the beast 666 - is it a microchip? vaccine? Who is the beast?",
+  "passages": [
+   "Revelation 13:11–18"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "B-127",
+  "area": "book",
+  "depth": "standard",
+  "question": "The seven letters to the churches in Revelation - were those real churches? What was going on in Laodicea with the lukewarm thing?",
+  "passages": [
+   "Revelation 1:9–20",
+   "Revelation 2:1–7",
+   "Revelation 3:14–22"
+  ],
+  "must": [
+   "history",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-128",
+  "area": "prophecy",
+  "depth": "deep",
+  "question": "Premillennial, postmillennial, amillennial - what do these mean and which one fits Revelation 20's thousand years best?",
+  "passages": [
+   "Revelation 20:1–15"
+  ],
+  "must": [
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "B-129",
+  "area": "prophecy",
+  "depth": "standard",
+  "question": "Will heaven be floating on clouds forever? What does the Bible say about the new heaven and new earth?",
+  "passages": [
+   "Revelation 21:1–8",
+   "Revelation 22:1–5",
+   "Isaiah 65:17–25"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "B-130",
+  "area": "book",
+  "depth": "standard",
+  "question": "honestly Revelation scares me and I've never read it. what is it even about and how should a normal person read it?",
+  "passages": [
+   "Revelation 1:1–8",
+   "Revelation 4:1–11",
+   "Revelation 21:1–5"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "C-001",
+  "area": "language",
+  "depth": "deep",
+  "question": "What does agape mean in 1 Corinthians 13?",
+  "passages": [
+   "1 Corinthians 13:4–8",
+   "1 Corinthians 13:13"
+  ],
+  "strongs": [
+   "G0026"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-002",
+  "area": "language",
+  "depth": "deep",
+  "question": "agapé vs phileo in John 21 - is Jesus actually making a distinction when he asks Peter 'do you love me' three times?",
+  "passages": [
+   "John 21:15–17"
+  ],
+  "strongs": [
+   "G0025",
+   "G5368"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-003",
+  "area": "language",
+  "depth": "deep",
+  "question": "what does hesed mean? my bible keeps translating it lovingkindness and sometimes steadfast love",
+  "passages": [
+   "Exodus 34:6–7",
+   "Psalm 136:1",
+   "Lamentations 3:22–23"
+  ],
+  "strongs": [
+   "H2617"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-004",
+  "area": "language",
+  "depth": "deep",
+  "question": "How is chesed used in the book of Ruth?",
+  "passages": [
+   "Ruth 1:8",
+   "Ruth 2:20",
+   "Ruth 3:10"
+  ],
+  "strongs": [
+   "H2617"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-005",
+  "area": "language",
+  "depth": "deep",
+  "question": "Shalom - is it more than just 'peace'? I heard it means wholeness",
+  "passages": [
+   "Numbers 6:24–26",
+   "Isaiah 26:3",
+   "Jeremiah 29:7"
+  ],
+  "strongs": [
+   "H7965"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-006",
+  "area": "language",
+  "depth": "deep",
+  "question": "What is the Logos in John 1 and where did John get that term from?",
+  "passages": [
+   "John 1:1–3",
+   "John 1:14"
+  ],
+  "strongs": [
+   "G3056"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-007",
+  "area": "language",
+  "depth": "deep",
+  "question": "ruach in Genesis 1:2 - is it 'wind from God' or 'Spirit of God'?",
+  "passages": [
+   "Genesis 1:2"
+  ],
+  "strongs": [
+   "H7307"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-008",
+  "area": "language",
+  "depth": "deep",
+  "question": "In Ezekiel's valley of dry bones the same word gets translated breath, wind and spirit. what's the hebrew word and why?",
+  "passages": [
+   "Ezekiel 37:5–10",
+   "Ezekiel 37:14"
+  ],
+  "strongs": [
+   "H7307"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-009",
+  "area": "language",
+  "depth": "deep",
+  "question": "What does Paul mean by sarx (the flesh) in Romans 7 and 8? Is it just the body?",
+  "passages": [
+   "Romans 7:18",
+   "Romans 8:3–9",
+   "Galatians 5:16–17"
+  ],
+  "strongs": [
+   "G4561"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-010",
+  "area": "language",
+  "depth": "deep",
+  "question": "does ekklesia really mean 'called out ones'? whats the actual meaning of the greek word for church",
+  "passages": [
+   "Matthew 16:18",
+   "Acts 19:32–41",
+   "Acts 7:38"
+  ],
+  "strongs": [
+   "G1577"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-011",
+  "area": "language",
+  "depth": "deep",
+  "question": "parakletos in John 14:16 - comforter, advocate, counselor or helper? which is best",
+  "passages": [
+   "John 14:16–17",
+   "John 14:26",
+   "1 John 2:1"
+  ],
+  "strongs": [
+   "G3875"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-012",
+  "area": "language",
+  "depth": "deep",
+  "question": "Does nephesh mean soul or living being? Genesis 2:7 says man became a living soul",
+  "passages": [
+   "Genesis 2:7",
+   "Genesis 1:20–21",
+   "Leviticus 17:11"
+  ],
+  "strongs": [
+   "H5315"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-013",
+  "area": "language",
+  "depth": "deep",
+  "question": "why is Elohim plural if there's only one God?",
+  "passages": [
+   "Genesis 1:1",
+   "Genesis 1:26",
+   "Deuteronomy 6:4"
+  ],
+  "strongs": [
+   "H0430",
+   "H0259"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-014",
+  "area": "language",
+  "depth": "deep",
+  "question": "What is YHWH, how was it pronounced, and why do English Bibles print LORD in small caps?",
+  "passages": [
+   "Exodus 3:13–15",
+   "Exodus 6:2–3"
+  ],
+  "strongs": [
+   "H3068",
+   "H1961"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-015",
+  "area": "language",
+  "depth": "deep",
+  "question": "kenosis - what does 'emptied himself' in Philippians 2:7 actually mean? did Jesus give up being God?",
+  "passages": [
+   "Philippians 2:5–8"
+  ],
+  "strongs": [
+   "G2758",
+   "G3444"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-016",
+  "area": "language",
+  "depth": "deep",
+  "question": "propitiation vs expiation - what's the greek behind Romans 3:25 and 1 John 2:2?",
+  "passages": [
+   "Romans 3:25",
+   "1 John 2:2",
+   "Hebrews 9:5",
+   "1 John 4:10"
+  ],
+  "strongs": [
+   "G2435",
+   "G2434"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-017",
+  "area": "language",
+  "depth": "deep",
+  "question": "Does the Greek word for justify (dikaioo) mean 'make righteous' or 'declare righteous'?",
+  "passages": [
+   "Romans 3:24–26",
+   "Romans 4:2–5",
+   "Romans 5:1"
+  ],
+  "strongs": [
+   "G1344",
+   "G1343"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-018",
+  "area": "language",
+  "depth": "deep",
+  "question": "metanoia - does repentance in the NT just mean a change of mind?",
+  "passages": [
+   "Mark 1:15",
+   "Acts 3:19",
+   "2 Corinthians 7:9–10"
+  ],
+  "strongs": [
+   "G3341",
+   "G3340"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-019",
+  "area": "language",
+  "depth": "deep",
+  "question": "whats the hebrew word for glory, someone told me kavod means heavy?",
+  "passages": [
+   "Exodus 33:18–22",
+   "Isaiah 6:3",
+   "Psalm 19:1"
+  ],
+  "strongs": [
+   "H3519"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-020",
+  "area": "language",
+  "depth": "deep",
+  "question": "What does 'holy' (qadosh) mean in Isaiah 6:3 where the seraphim say it three times?",
+  "passages": [
+   "Isaiah 6:1–5",
+   "Leviticus 19:2"
+  ],
+  "strongs": [
+   "H6918"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-021",
+  "area": "language",
+  "depth": "deep",
+  "question": "Is the word 'saints' the same Greek root as 'holy' and 'sanctify'?",
+  "passages": [
+   "1 Corinthians 1:2",
+   "Ephesians 1:1",
+   "1 Peter 1:15–16"
+  ],
+  "strongs": [
+   "G0040",
+   "G0037"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-022",
+  "area": "language",
+  "depth": "deep",
+  "question": "Hebrews 11:1 - what are the greek words for faith, substance/assurance, and evidence/conviction?",
+  "passages": [
+   "Hebrews 11:1",
+   "Hebrews 11:6"
+  ],
+  "strongs": [
+   "G4102",
+   "G5287",
+   "G1650"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-023",
+  "area": "language",
+  "depth": "deep",
+  "question": "Is the 'faith' in Habakkuk 2:4 really faithfulness? what's the hebrew word emunah",
+  "passages": [
+   "Habakkuk 2:4",
+   "Romans 1:17"
+  ],
+  "strongs": [
+   "H0530"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-024",
+  "area": "language",
+  "depth": "deep",
+  "question": "What is the Hebrew word for 'grace' in the Old Testament?",
+  "passages": [
+   "Genesis 6:8",
+   "Exodus 33:12–17",
+   "Exodus 34:6"
+  ],
+  "strongs": [
+   "H2580",
+   "H2617"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-025",
+  "area": "language",
+  "depth": "standard",
+  "question": "meaning of charis in eph 2:8",
+  "passages": [
+   "Ephesians 2:8–9",
+   "Romans 3:24"
+  ],
+  "strongs": [
+   "G5485"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-026",
+  "area": "language",
+  "depth": "deep",
+  "question": "psuche vs pneuma - what's the difference between soul and spirit in Hebrews 4:12 and 1 Thess 5:23?",
+  "passages": [
+   "Hebrews 4:12",
+   "1 Thessalonians 5:23"
+  ],
+  "strongs": [
+   "G5590",
+   "G4151"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-027",
+  "area": "language",
+  "depth": "standard",
+  "question": "greek word for mercy in 'God who is rich in mercy'?",
+  "passages": [
+   "Ephesians 2:4–5",
+   "Titus 3:5"
+  ],
+  "strongs": [
+   "G1656"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-028",
+  "area": "language",
+  "depth": "deep",
+  "question": "Abba Father - does Abba really mean 'daddy'?",
+  "passages": [
+   "Mark 14:36",
+   "Romans 8:15",
+   "Galatians 4:6"
+  ],
+  "strongs": [
+   "G0005"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-029",
+  "area": "language",
+  "depth": "standard",
+  "question": "talitha koum or talitha cumi? what language is it and what does it mean",
+  "passages": [
+   "Mark 5:41"
+  ],
+  "strongs": [
+   "G5008",
+   "G2891"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-030",
+  "area": "language",
+  "depth": "deep",
+  "question": "maranatha meaning 1 cor 16 22 - is it 'our Lord has come' or 'come Lord'?",
+  "passages": [
+   "1 Corinthians 16:22",
+   "Revelation 22:20"
+  ],
+  "strongs": [
+   "G3134"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-031",
+  "area": "language",
+  "depth": "standard",
+  "question": "where does the word halleluyah come from?",
+  "passages": [
+   "Psalm 150:1–6",
+   "Revelation 19:1–6"
+  ],
+  "strongs": [
+   "H1984",
+   "H3050",
+   "G0239"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-032",
+  "area": "language",
+  "depth": "deep",
+  "question": "Jesus is called 'the Amen' in Revelation 3:14. What does amen mean in Hebrew and Greek?",
+  "passages": [
+   "Revelation 3:14",
+   "2 Corinthians 1:20",
+   "Isaiah 65:16"
+  ],
+  "strongs": [
+   "G0281",
+   "H0543"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-033",
+  "area": "language",
+  "depth": "standard",
+  "question": "what does hosanna mean? the crowds yelled it on palm sunday",
+  "passages": [
+   "Matthew 21:9",
+   "Psalm 118:25–26"
+  ],
+  "strongs": [
+   "G5614",
+   "H3467",
+   "H4994"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-034",
+  "area": "language",
+  "depth": "standard",
+  "question": "What does Selah mean in the Psalms?",
+  "passages": [
+   "Psalm 3:2–4",
+   "Psalm 46:7–11",
+   "Habakkuk 3:3"
+  ],
+  "strongs": [
+   "H5542"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-035",
+  "area": "language",
+  "depth": "deep",
+  "question": "tetelestai - 'it is finished' - what tense is it and does it really mean 'paid in full'?",
+  "passages": [
+   "John 19:28–30"
+  ],
+  "strongs": [
+   "G5055"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-036",
+  "area": "language",
+  "depth": "deep",
+  "question": "What tense is 'you have been saved' in Ephesians 2:8?",
+  "passages": [
+   "Ephesians 2:5",
+   "Ephesians 2:8"
+  ],
+  "strongs": [
+   "G4982"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-037",
+  "area": "language",
+  "depth": "deep",
+  "question": "In John 1:1 what tense is 'was' (en) and why does it matter compared to 'became' in verse 14?",
+  "passages": [
+   "John 1:1–2",
+   "John 1:14"
+  ],
+  "strongs": [
+   "G2258",
+   "G3056"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-038",
+  "area": "language",
+  "depth": "deep",
+  "question": "Jehovah's Witnesses say John 1:1 should be 'the Word was a god' because there's no article before theos. is that right grammatically?",
+  "passages": [
+   "John 1:1",
+   "John 20:28"
+  ],
+  "strongs": [
+   "G2316"
+  ],
+  "must": [
+   "languages",
+   "apologetics",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-039",
+  "area": "language",
+  "depth": "deep",
+  "question": "Matthew 28:19 - is 'go' a command in greek or is 'make disciples' the only imperative?",
+  "passages": [
+   "Matthew 28:18–20"
+  ],
+  "strongs": [
+   "G4198",
+   "G3100"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-040",
+  "area": "language",
+  "depth": "deep",
+  "question": "eph 5:18 'be filled with the Spirit' - is that a present imperative, keep on being filled?",
+  "passages": [
+   "Ephesians 5:18–21"
+  ],
+  "strongs": [
+   "G4137"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-041",
+  "area": "language",
+  "depth": "deep",
+  "question": "born again or born from above? anothen in John 3:3",
+  "passages": [
+   "John 3:3–8"
+  ],
+  "strongs": [
+   "G0509"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-042",
+  "area": "language",
+  "depth": "deep",
+  "question": "monogenes - 'only begotten' or 'one and only'? why did newer translations change John 3:16",
+  "passages": [
+   "John 1:14",
+   "John 1:18",
+   "John 3:16",
+   "Hebrews 11:17"
+  ],
+  "strongs": [
+   "G3439"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-043",
+  "area": "language",
+  "depth": "deep",
+  "question": "theopneustos in 2 Tim 3:16 - what does God-breathed mean for inspiration?",
+  "passages": [
+   "2 Timothy 3:16–17",
+   "2 Peter 1:20–21"
+  ],
+  "strongs": [
+   "G2315"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-044",
+  "area": "language",
+  "depth": "deep",
+  "question": "Isaiah 7:14 almah - virgin or young woman? skeptic friend says Matthew mistranslated",
+  "passages": [
+   "Isaiah 7:14",
+   "Matthew 1:22–23"
+  ],
+  "strongs": [
+   "H5959",
+   "G3933"
+  ],
+  "must": [
+   "languages",
+   "apologetics",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-045",
+  "area": "language",
+  "depth": "deep",
+  "question": "does bara in Genesis 1 mean create out of nothing?",
+  "passages": [
+   "Genesis 1:1",
+   "Genesis 1:21",
+   "Genesis 1:27"
+  ],
+  "strongs": [
+   "H1254"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-046",
+  "area": "language",
+  "depth": "deep",
+  "question": "tohu va bohu - formless and void - what do those words mean and where else do they show up together?",
+  "passages": [
+   "Genesis 1:2",
+   "Jeremiah 4:23"
+  ],
+  "strongs": [
+   "H8414",
+   "H0922"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-047",
+  "area": "language",
+  "depth": "deep",
+  "question": "The Shema says the LORD is echad. does echad mean a compound unity?",
+  "passages": [
+   "Deuteronomy 6:4–5",
+   "Genesis 2:24",
+   "Mark 12:29–30"
+  ],
+  "strongs": [
+   "H8085",
+   "H0259"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-048",
+  "area": "language",
+  "depth": "deep",
+  "question": "ezer kenegdo in Gen 2:18 - does 'helper' make the woman inferior?",
+  "passages": [
+   "Genesis 2:18",
+   "Genesis 2:20",
+   "Psalm 121:1–2"
+  ],
+  "strongs": [
+   "H5828",
+   "H5048"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-049",
+  "area": "language",
+  "depth": "deep",
+  "question": "hevel in Ecclesiastes - vanity, meaningless, or vapor/breath?",
+  "passages": [
+   "Ecclesiastes 1:2",
+   "Ecclesiastes 12:8"
+  ],
+  "strongs": [
+   "H1892"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-050",
+  "area": "language",
+  "depth": "deep",
+  "question": "What is a goel / kinsman redeemer?",
+  "passages": [
+   "Ruth 3:9–12",
+   "Ruth 4:4–6",
+   "Job 19:25"
+  ],
+  "strongs": [
+   "H1350"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-051",
+  "area": "language",
+  "depth": "deep",
+  "question": "sheol, hades, gehenna - are they all 'hell'? is hell even in the hebrew bible",
+  "passages": [
+   "Psalm 16:10",
+   "Acts 2:27",
+   "Matthew 10:28",
+   "Luke 16:23"
+  ],
+  "strongs": [
+   "H7585",
+   "G0086",
+   "G1067"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-052",
+  "area": "language",
+  "depth": "deep",
+  "question": "mene mene tekel upharsin - what do the words on the wall mean?",
+  "passages": [
+   "Daniel 5:25–28"
+  ],
+  "strongs": [
+   "H4484",
+   "H8625",
+   "H6537"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-053",
+  "area": "language",
+  "depth": "deep",
+  "question": "'one like a son of man' in Daniel 7 - what's the Aramaic and how does Jesus use it?",
+  "passages": [
+   "Daniel 7:13–14",
+   "Mark 14:61–62"
+  ],
+  "strongs": [
+   "H1247",
+   "H0606"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-054",
+  "area": "language",
+  "depth": "deep",
+  "question": "Eloi Eloi lama sabachthani - is that Hebrew or Aramaic? Matthew spells it Eli",
+  "passages": [
+   "Mark 15:34",
+   "Matthew 27:46",
+   "Psalm 22:1"
+  ],
+  "strongs": [
+   "G1682",
+   "G2982",
+   "G4518"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-055",
+  "area": "language",
+  "depth": "deep",
+  "question": "what does ego eimi mean in John 8:58 'before Abraham was, I am'?",
+  "passages": [
+   "John 8:58",
+   "Exodus 3:14",
+   "John 18:5–6"
+  ],
+  "strongs": [
+   "G1473",
+   "G1510"
+  ],
+  "must": [
+   "languages",
+   "apologetics",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-056",
+  "area": "language",
+  "depth": "deep",
+  "question": "is the word rapture in the greek? harpazo 1 thess 4",
+  "passages": [
+   "1 Thessalonians 4:16–17"
+  ],
+  "strongs": [
+   "G0726"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-057",
+  "area": "language",
+  "depth": "deep",
+  "question": "What does kipper (atonement) mean in Leviticus, and is kapporet the mercy seat?",
+  "passages": [
+   "Leviticus 16:14–16",
+   "Leviticus 17:11",
+   "Exodus 25:17–22"
+  ],
+  "strongs": [
+   "H3722",
+   "H3727"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-058",
+  "area": "language",
+  "depth": "deep",
+  "question": "Romans 10:4 'Christ is the end of the law' - does telos mean end or goal?",
+  "passages": [
+   "Romans 10:4"
+  ],
+  "strongs": [
+   "G5056"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-059",
+  "area": "language",
+  "depth": "deep",
+  "question": "Rom 12:2 'be transformed' and 'conformed' - what are the greek verbs and tenses?",
+  "passages": [
+   "Romans 12:1–2",
+   "2 Corinthians 3:18"
+  ],
+  "strongs": [
+   "G3339",
+   "G4964"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-060",
+  "area": "language",
+  "depth": "deep",
+  "question": "Petros and petra in Matthew 16:18 - is Peter the rock?",
+  "passages": [
+   "Matthew 16:18",
+   "John 1:42"
+  ],
+  "strongs": [
+   "G4074",
+   "G4073"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-061",
+  "area": "language",
+  "depth": "deep",
+  "question": "logizomai in Romans 4 - credited, counted, reckoned, imputed?",
+  "passages": [
+   "Romans 4:3–8",
+   "Genesis 15:6"
+  ],
+  "strongs": [
+   "G3049",
+   "H2803"
+  ],
+  "must": [
+   "languages",
+   "doctrine",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-062",
+  "area": "language",
+  "depth": "deep",
+  "question": "epiousios - what does 'daily' bread really mean in the Lord's prayer?",
+  "passages": [
+   "Matthew 6:11",
+   "Luke 11:3"
+  ],
+  "strongs": [
+   "G1967"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-063",
+  "area": "language",
+  "depth": "standard",
+  "question": "splagchnizomai = moved with compassion, gut feeling? where is it used",
+  "passages": [
+   "Luke 15:20",
+   "Matthew 9:36",
+   "Luke 10:33"
+  ],
+  "strongs": [
+   "G4697"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-064",
+  "area": "language",
+  "depth": "deep",
+  "question": "tsedaqah and mishpat - righteousness and justice in Amos and Micah, what's the difference?",
+  "passages": [
+   "Amos 5:24",
+   "Micah 6:8",
+   "Jeremiah 22:3"
+  ],
+  "strongs": [
+   "H6666",
+   "H4941"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-065",
+  "area": "language",
+  "depth": "standard",
+  "question": "What does 'gospel' (euangelion) literally mean?",
+  "passages": [
+   "Mark 1:1",
+   "Mark 1:14–15",
+   "1 Corinthians 15:1–4"
+  ],
+  "strongs": [
+   "G2098"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-066",
+  "area": "language",
+  "depth": "standard",
+  "question": "koinonia meaning - is fellowship more than coffee after church?",
+  "passages": [
+   "Acts 2:42",
+   "1 John 1:3–7",
+   "Philippians 1:5"
+  ],
+  "strongs": [
+   "G2842"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-067",
+  "area": "language",
+  "depth": "deep",
+  "question": "Does baptizo always mean immerse?",
+  "passages": [
+   "Mark 1:9–10",
+   "Romans 6:3–4",
+   "Mark 7:4"
+  ],
+  "strongs": [
+   "G0907"
+  ],
+  "must": [
+   "languages",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-068",
+  "area": "language",
+  "depth": "standard",
+  "question": "is christ jesus' last name? what does messiah / mashiach mean",
+  "passages": [
+   "Psalm 2:2",
+   "John 1:41",
+   "Daniel 9:25–26"
+  ],
+  "strongs": [
+   "H4899",
+   "G5547"
+  ],
+  "must": [
+   "languages",
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-069",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what about verse 29?",
+  "previous": [
+   "What does Romans 8:28 mean?"
+  ],
+  "passages": [
+   "Romans 8:29–30"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-070",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what happened next after he said here am I send me",
+  "previous": [
+   "Tell me about the call of Isaiah in Isaiah 6"
+  ],
+  "passages": [
+   "Isaiah 6:9–13"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-071",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "how about in 1 John 4:8?",
+  "previous": [
+   "What does the word love mean in John 3:16?"
+  ],
+  "passages": [
+   "1 John 4:7–10"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "C-072",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "where else does he say that?",
+  "previous": [
+   "Where does Paul say we're saved by grace through faith and not by works?"
+  ],
+  "passages": [
+   "Titus 3:4–7",
+   "Romans 3:21–24",
+   "Galatians 2:16"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-073",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "and in Hebrew?",
+  "previous": [
+   "What's the Greek word for peace in John 14:27?"
+  ],
+  "passages": [
+   "Numbers 6:24–26",
+   "Isaiah 9:6–7"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-074",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "where does the NT talk about him?",
+  "previous": [
+   "Who was Melchizedek in Genesis 14?"
+  ],
+  "passages": [
+   "Hebrews 7:1–17",
+   "Hebrews 5:6–10",
+   "Psalm 110:4"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-075",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what about the older brother part",
+  "previous": [
+   "Explain the parable of the prodigal son"
+  ],
+  "passages": [
+   "Luke 15:25–32"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-076",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what did Peter actually preach?",
+  "previous": [
+   "What's going on in Acts 2 at Pentecost?"
+  ],
+  "passages": [
+   "Acts 2:14–21",
+   "Acts 2:22–36",
+   "Acts 2:37–41"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-077",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "is there a version in Luke too?",
+  "previous": [
+   "What did Jesus say in the Beatitudes?"
+  ],
+  "passages": [
+   "Luke 6:20–26"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-078",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what happened after he killed him",
+  "previous": [
+   "Tell me the story of David and Goliath"
+  ],
+  "passages": [
+   "1 Samuel 17:51–58",
+   "1 Samuel 18:1–9"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-079",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "ok so what does the belt of truth mean",
+  "previous": [
+   "What is the armor of God?"
+  ],
+  "passages": [
+   "Ephesians 6:13–14",
+   "Isaiah 11:5"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-080",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "who was it originally written to?",
+  "previous": [
+   "What does Jeremiah 29:11 mean?"
+  ],
+  "passages": [
+   "Jeremiah 29:1–7",
+   "Jeremiah 29:10–14"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-081",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what does thy rod and thy staff mean",
+  "previous": [
+   "Can you explain Psalm 23?"
+  ],
+  "passages": [
+   "Psalm 23:4"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-082",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "does he show up again later?",
+  "previous": [
+   "Who was Nicodemus?"
+  ],
+  "passages": [
+   "John 7:50–52",
+   "John 19:38–40"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-083",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "why was he angry at the end",
+  "previous": [
+   "Summarize the story of Jonah"
+  ],
+  "passages": [
+   "Jonah 4:1–11"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-084",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "is there a version in Acts?",
+  "previous": [
+   "What is the Great Commission?"
+  ],
+  "passages": [
+   "Acts 1:6–8"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-085",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "and the part about what kind of body we'll have?",
+  "previous": [
+   "What does 1 Corinthians 15 say about the resurrection?"
+  ],
+  "passages": [
+   "1 Corinthians 15:35–49",
+   "1 Corinthians 15:51–54"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-086",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "how does James 2 fit with that?",
+  "previous": [
+   "What does justification by faith mean in Romans?"
+  ],
+  "passages": [
+   "James 2:14–26",
+   "Romans 4:1–5"
+  ],
+  "must": [
+   "scripture",
+   "doctrine",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-087",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what does Hebrews say about it",
+  "previous": [
+   "Tell me about Abraham almost sacrificing Isaac"
+  ],
+  "passages": [
+   "Hebrews 11:17–19"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-088",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "is it used anywhere else?",
+  "previous": [
+   "What's the Hebrew word for 'create' in Genesis 1:1?"
+  ],
+  "passages": [
+   "Psalm 51:10",
+   "Isaiah 43:1",
+   "Isaiah 65:17"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-089",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "is the version in Deuteronomy different?",
+  "previous": [
+   "What are the ten commandments in Exodus 20?"
+  ],
+  "passages": [
+   "Deuteronomy 5:6–21",
+   "Exodus 20:8–11"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-090",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "how is she related to king David?",
+  "previous": [
+   "Who was Ruth?"
+  ],
+  "passages": [
+   "Ruth 4:13–22",
+   "Matthew 1:5–6"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-091",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "whats the verse right after it say",
+  "previous": [
+   "what does john 3:16 mean"
+  ],
+  "passages": [
+   "John 3:17–18"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-092",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "and 'keeps no record of wrongs'?",
+  "previous": [
+   "What does Paul say about love in 1 Corinthians 13?",
+   "What does 'love is patient' mean?"
+  ],
+  "passages": [
+   "1 Corinthians 13:5"
+  ],
+  "must": [
+   "scripture",
+   "languages"
+  ]
+ },
+ {
+  "id": "C-093",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what excuses did Moses give",
+  "previous": [
+   "What happened at the burning bush?"
+  ],
+  "passages": [
+   "Exodus 3:11–14",
+   "Exodus 4:1",
+   "Exodus 4:10–17"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-094",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "Peter mentions it later right? where",
+  "previous": [
+   "What was the transfiguration?"
+  ],
+  "passages": [
+   "2 Peter 1:16–18"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-095",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "where does Paul quote that?",
+  "previous": [
+   "What does Habakkuk 2:4 mean by 'the righteous shall live by faith'?"
+  ],
+  "passages": [
+   "Romans 1:17",
+   "Galatians 3:11"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-096",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what did the other criminal say",
+  "previous": [
+   "What did Jesus say to the thief on the cross?"
+  ],
+  "passages": [
+   "Luke 23:39–43"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-097",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "what about El Shaddai?",
+  "previous": [
+   "What does Elohim mean?"
+  ],
+  "passages": [
+   "Genesis 17:1",
+   "Exodus 6:3"
+  ],
+  "must": [
+   "languages",
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-098",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "so how does Paul resolve it?",
+  "previous": [
+   "Explain Romans 7:15-20, about doing the thing I hate"
+  ],
+  "passages": [
+   "Romans 7:24–25",
+   "Romans 8:1–4"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-099",
+  "area": "follow-up",
+  "depth": "standard",
+  "question": "whats the context, the verses before it?",
+  "previous": [
+   "What does Philippians 4:13 mean?"
+  ],
+  "passages": [
+   "Philippians 4:10–13"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-100",
+  "area": "reference",
+  "depth": "standard",
+  "question": "what does Ps 103 say about forgiveness",
+  "passages": [
+   "Psalm 103:2–4",
+   "Psalm 103:8–12"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-101",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Rom 8:1, Rom 8:28 and Rom 8:38-39 - how do they connect?",
+  "passages": [
+   "Romans 8:1",
+   "Romans 8:28",
+   "Romans 8:38–39"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-102",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Can you explain 1st John chapter 1 verse 9?",
+  "passages": [
+   "1 John 1:8–10"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-103",
+  "area": "reference",
+  "depth": "standard",
+  "question": "jn 14:6 meaning",
+  "passages": [
+   "John 14:6"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-104",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Gen 1 26-27 what is the image of god",
+  "passages": [
+   "Genesis 1:26–27"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-105",
+  "area": "reference",
+  "depth": "standard",
+  "question": "whats the deal with Matt 5 17-20 and the law, do christians still keep it?",
+  "passages": [
+   "Matthew 5:17–20"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-106",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Isaiah fifty-three, verses four through six",
+  "passages": [
+   "Isaiah 53:4–6"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-107",
+  "area": "reference",
+  "depth": "standard",
+  "question": "eph 2:8-10 vs james 2:14-26 - isn't that a contradiction?",
+  "passages": [
+   "Ephesians 2:8–10",
+   "James 2:14–26"
+  ],
+  "must": [
+   "scripture",
+   "doctrine",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-108",
+  "area": "reference",
+  "depth": "standard",
+  "question": "explain prov 3 5 6",
+  "passages": [
+   "Proverbs 3:5–6"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-109",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Second Timothy three sixteen",
+  "passages": [
+   "2 Timothy 3:16–17"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-110",
+  "area": "reference",
+  "depth": "standard",
+  "question": "the 2nd chapter of Philippians, verses 5 to 11 - is this an early hymn?",
+  "passages": [
+   "Philippians 2:5–11"
+  ],
+  "must": [
+   "scripture",
+   "doctrine",
+   "history"
+  ]
+ },
+ {
+  "id": "C-111",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Rev 21:1-4 new heaven and new earth, literal?",
+  "passages": [
+   "Revelation 21:1–4"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-112",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Micah 6 8 and Amos 5 24 on justice",
+  "passages": [
+   "Micah 6:8",
+   "Amos 5:21–24"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-113",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Deut 31:6 'he will never leave you nor forsake you' - is that promise for me too? Hebrews quotes it",
+  "passages": [
+   "Deuteronomy 31:6–8",
+   "Hebrews 13:5–6"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "C-114",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Psalm 139 verses 13 to 16, what does it say about life in the womb",
+  "passages": [
+   "Psalm 139:13–16"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-115",
+  "area": "reference",
+  "depth": "standard",
+  "question": "jer 17 9 the heart is deceitful above all things",
+  "passages": [
+   "Jeremiah 17:9–10"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-116",
+  "area": "reference",
+  "depth": "standard",
+  "question": "1 Cor 10:13 - im really struggling with temptation right now, what does this verse promise",
+  "passages": [
+   "1 Corinthians 10:13"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "C-117",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Mt 11:28-30 come to me all who are weary",
+  "passages": [
+   "Matthew 11:28–30"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "C-118",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Gal 2:20 crucified with christ - what does that mean practically",
+  "passages": [
+   "Galatians 2:20"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-119",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Lk 2:1-14 - was there really a census under Quirinius?",
+  "passages": [
+   "Luke 2:1–7",
+   "Acts 5:37"
+  ],
+  "must": [
+   "scripture",
+   "history",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-120",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Acts 15 jerusalem council what did they decide",
+  "passages": [
+   "Acts 15:6–11",
+   "Acts 15:19–29"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-121",
+  "area": "reference",
+  "depth": "standard",
+  "question": "compare Mt 6:9-13 with Lk 11:2-4",
+  "passages": [
+   "Matthew 6:9–13",
+   "Luke 11:2–4"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-122",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Romans chapter 13 verses 1 thru 7, do we have to obey the government",
+  "passages": [
+   "Romans 13:1–7",
+   "Acts 5:29"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-123",
+  "area": "reference",
+  "depth": "standard",
+  "question": "phil 4 6-7 for anxiety",
+  "passages": [
+   "Philippians 4:6–7"
+  ],
+  "must": [
+   "scripture",
+   "personal"
+  ]
+ },
+ {
+  "id": "C-124",
+  "area": "reference",
+  "depth": "standard",
+  "question": "What does Ecc 3:1-8 mean, a time for everything",
+  "passages": [
+   "Ecclesiastes 3:1–8"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-125",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Isa 40:31 they shall mount up with wings as eagles",
+  "passages": [
+   "Isaiah 40:28–31"
+  ],
+  "must": [
+   "scripture"
+  ]
+ },
+ {
+  "id": "C-126",
+  "area": "reference",
+  "depth": "standard",
+  "question": "1 Pet 3:15 and Jude 3 on defending the faith",
+  "passages": [
+   "1 Peter 3:15",
+   "Jude 3"
+  ],
+  "must": [
+   "scripture",
+   "apologetics"
+  ]
+ },
+ {
+  "id": "C-127",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Gen 3:15 - is this really the first gospel promise?",
+  "passages": [
+   "Genesis 3:15",
+   "Romans 16:20",
+   "Galatians 4:4"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-128",
+  "area": "reference",
+  "depth": "standard",
+  "question": "dan 9 24-27 seventy weeks, how do people calculate it",
+  "passages": [
+   "Daniel 9:24–27"
+  ],
+  "must": [
+   "scripture",
+   "history"
+  ]
+ },
+ {
+  "id": "C-129",
+  "area": "reference",
+  "depth": "standard",
+  "question": "1 Thess 4:13-18 and 1 Cor 15:51-52 - same event?",
+  "passages": [
+   "1 Thessalonians 4:13–18",
+   "1 Corinthians 15:51–52"
+  ],
+  "must": [
+   "scripture",
+   "doctrine"
+  ]
+ },
+ {
+  "id": "C-130",
+  "area": "reference",
+  "depth": "standard",
+  "question": "Jn 11 vs 25 & 35 - why did Jesus weep if he knew he'd raise Lazarus?",
+  "passages": [
+   "John 11:25–26",
+   "John 11:33–36"
+  ],
+  "must": [
+   "scripture"
+  ]
+ }
+]
