@@ -10,14 +10,27 @@ cd "$(dirname "$0")/../.."
 mkdir -p .preview
 
 # In a codespace, take the latest version of this branch first, so updating the preview is just stopping the codespace
-# and opening it again. Only when nothing was edited there, and never anywhere else. The script then starts again from
-# the updated copy (the whole block is read before any of it runs).
-if [ -n "${CODESPACE_NAME:-}" ] && [ -z "${PREVIEW_UPDATED:-}" ]; then
+# and opening it again. Never anywhere else (PREVIEW_SELF_UPDATE=1 is for the check that tests this). Nothing edited
+# in the codespace is ever overwritten or moved: git only fast-forwards, and refuses by itself when an edited file
+# stands in the way; that refusal is kept in .preview/update-problem and shown on the test guide and in the report.
+# The script then starts again from the updated copy (the whole block is read before any of it runs).
+if { [ -n "${CODESPACE_NAME:-}" ] || [ -n "${PREVIEW_SELF_UPDATE:-}" ]; } && [ -z "${PREVIEW_UPDATED:-}" ]; then
   {
-    if [ -z "$(git status --porcelain 2>/dev/null)" ]; then git pull --ff-only >> .preview/update.log 2>&1 || true; fi
+    echo "--- $(date -u +%FT%TZ) at $(git rev-parse --short HEAD 2>/dev/null)" >> .preview/update.log
+    rm -f .preview/update-problem
+    updated=""
+    for attempt in 1 2 3; do
+      if git pull --ff-only >> .preview/update.log 2>&1; then updated=1; break; fi
+      sleep 5
+    done
+    [ -n "$updated" ] || echo "This codespace could not take the latest version (see the end of the update log)." > .preview/update-problem
     PREVIEW_UPDATED=1 exec bash "$0" "$@"
   }
 fi
+
+# What is running, shown on the waiting page and at the foot of the test guide, so it can be read out if needed.
+export PREVIEW_VERSION="$(TZ=UTC git log -1 --format='%h, %cd' --date=format-local:'%-d %b %Y %H:%M UTC' 2>/dev/null || echo unknown)"
+[ -f .preview/update-problem ] && PREVIEW_VERSION="${PREVIEW_VERSION} (could not check for a newer version)"
 
 PORT=3000
 APP_PORT=3001
@@ -28,6 +41,19 @@ else
 fi
 export PREVIEW_PUBLIC_ORIGIN="$ORIGIN" PREVIEW_PORT="$PORT" PREVIEW_APP_PORT="$APP_PORT" PREVIEW_STATUS_FILE=".preview/status.json"
 . scripts/preview/lib.sh
+
+# A start that fails is tried again from the top, twice, before the waiting page reports it: most failures here are
+# a service that wasn't ready yet (Docker after the machine woke, a download cut short).
+ATTEMPT="${PREVIEW_ATTEMPT:-1}"
+fail() {
+  if [ "$ATTEMPT" -lt 3 ]; then
+    say "$1" "$2; trying again in a moment (attempt $((ATTEMPT + 1)) of 3)"
+    sleep 20
+    PREVIEW_UPDATED=1 PREVIEW_ATTEMPT=$((ATTEMPT + 1)) exec bash "$0"
+  fi
+  say "$1" "$2" false true
+  exit 1
+}
 
 # One start at a time: a second one (the codespace starting twice, or the watchdog) waits for the first.
 exec 9> .preview/start.lock
@@ -41,12 +67,7 @@ stop_pid .preview/front-door.pid
 say "Starting the test database" "waiting for Docker"
 start_front_door
 
-wait_for_docker 90 || {
-  # Docker didn't come up with the codespace: ask the codespace's own Docker starter to start it, and wait again.
-  say "Starting the test database" "starting Docker"
-  start_docker
-  wait_for_docker 120 || fail "Starting the test database" "Docker did not start"
-}
+docker_ready || fail "Starting the test database" "Docker did not start"
 # The app's packages: installed when missing, and again when an update changed the list of them.
 LOCK="$(sha256sum package-lock.json | cut -d' ' -f1)"
 if [ ! -d node_modules ] || { [ -f .preview/packages ] && [ "$(cat .preview/packages)" != "$LOCK" ]; }; then

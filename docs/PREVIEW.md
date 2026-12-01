@@ -14,7 +14,9 @@ here touches production, payments or an AI provider.
    it), click the address printed after **Open the app:** in the panel at the bottom of the page, or use the
    **Ports** tab there, where the row **Narrow Gate Fitness (3000)** has a globe icon.
 4. The app opens on **Home**, already signed in as the sample member (Jordan, with about two months of history).
-   Nothing has to be typed: no registration, email or password.
+   Nothing has to be typed: no registration, email or password. This holds whichever of the preview's addresses is
+   opened (a saved or restored tab on Create account or sign-in included) and whatever an earlier visit left in the
+   browser: everything that isn't a deliberate sign-out leads to the sample member.
 5. Tap **Test guide** in the bar at the top of any screen: it lists every area of the app with a link to each
    screen, and says what is simulated, what needs the iPhone app and what isn't released yet.
 
@@ -30,11 +32,17 @@ Only your GitHub account can open it.
 
 ## If something stops
 
-The preview repairs itself. When the codespace wakes, the test database's old containers are cleared and started
-again; if the sample member can't sign in, the sample data is loaded again; if the database can't be used at all, it
-is rebuilt and loaded (what was logged in the preview is lost in that one case). While it runs, a watchdog restarts
-the app or the database if either stops, and the waiting page shows what is happening. If the waiting page ever says
-the preview couldn't start, stop the codespace and open it again.
+The preview repairs itself. When the codespace wakes, Docker's leftover lock files are cleared and Docker is started
+if it didn't start by itself, the test database's old containers are cleared and started again; if the sample member
+can't sign in, the sample data is loaded again; if the database can't be used at all, it is rebuilt and loaded (what
+was logged in the preview is lost in that one case). A start that fails is tried again from the top, twice. While it
+runs, a watchdog restarts the front door, the app or the database if one stops, and the waiting page shows what is
+happening.
+
+If the waiting page says the preview couldn't start, it also shows a box of details (the failing step, the version,
+the end of the start-up logs, with every key and password removed). Stop the codespace and open it again; if the
+page comes back, select everything in that box and send it to Claude. The same details are at
+`<the preview's address>/_preview/report` at any time.
 
 ## Update it after a fix
 
@@ -42,11 +50,15 @@ The preview takes the latest version of the branch by itself every time the code
 
 1. Open <https://github.com/codespaces>, find the codespace, open its **…** menu and choose **Stop codespace**.
 2. Click the codespace's name to open it again. The waiting page shows while the app is rebuilt (about 5 minutes),
-   then the app opens. What you logged before is still there.
+   then the app opens on Home. What you logged before is still there.
 
-(A codespace created before 1 December 2026 needs one extra click the first time, because its copy can't update
-itself yet: in the codespace's page, click the circular-arrows button at the far left of the blue bar at the bottom,
-next to the branch name, and choose **OK**. Then do the two steps above.)
+The version that is running is shown at the bottom of the waiting page and of the **Test guide**. Nothing you edited
+in the codespace is ever overwritten: if an edited file stands in the way of an update, the update is skipped and the
+version line says so.
+
+The very first copy of the preview (a codespace created on 1 December 2026 before 03:00 UTC) can't update itself.
+The dependable fix is a fresh codespace from the link above: it starts on the latest version, and the old one can be
+deleted (it holds only throwaway sample data).
 
 ## What is real and what is simulated
 

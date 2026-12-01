@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { DEMO_FLOWS_COOKIE } from "@/lib/demo/mode";
 import { getServerSupabase, getServiceSupabase } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { actionError, actionInvalid, actionOk, type ActionState } from "@/lib/action-state";
@@ -199,6 +201,9 @@ export async function resendConfirmationAction(_prev: ActionState, formData: For
 export async function signOutAction(): Promise<void> {
   const supabase = await getServerSupabase();
   await supabase.auth.signOut();
+  // In the demo, signing out is how the sign-in screen's separate flows are reached; the private preview's front
+  // door would otherwise send a signed-out visitor straight back to the sample member's Home.
+  if (isDemoMode()) (await cookies()).set(DEMO_FLOWS_COOKIE, "1", { path: "/", maxAge: 6 * 60 * 60, sameSite: "lax", httpOnly: true });
   redirect("/login");
 }
 

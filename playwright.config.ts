@@ -34,6 +34,8 @@ export default defineConfig({
     // WebKit (Safari's engine) at iPhone size, used by the iOS workflow; needs `npx playwright install webkit`. Drawn at
     // 1x: on a CI machine without a GPU, WebKit at the iPhone's 3x can't keep up with the opening's animations (they
     // stay pending). The checks measure CSS pixels, so the pixel density doesn't change what they test.
+    // A laptop-sized window, for the private preview's check of the wide layout (opt-in: E2E_DESKTOP=1).
+    ...(process.env.E2E_DESKTOP ? [{ name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }] : []),
     ...(process.env.E2E_WEBKIT ? [{
           name: "iphone-webkit",
           // A CI machine without a GPU can go over a second without drawing a frame, which ends the opening's move

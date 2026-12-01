@@ -26,3 +26,10 @@ export function demoModeRefused(env: Record<string, string | undefined> = proces
 export function demoPassword(random: string): string {
   return `${random}aZ9`;
 }
+
+/**
+ * Set when a demo visitor signs out: they are at the sign-in screen on purpose (to try "Start as a new member" or
+ * Create account). The private preview's front door otherwise sends every signed-out arrival straight to the sample
+ * member's Home; the demo entry clears it. scripts/preview/front-door.mjs uses the same name.
+ */
+export const DEMO_FLOWS_COOKIE = "ngf_preview_flows";

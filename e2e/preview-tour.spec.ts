@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { GUIDE } from "../src/lib/demo/guide";
 import { STATIC, detailPages, isCancelledPrefetch, visit, watch } from "./screen-checks";
 
@@ -19,14 +19,21 @@ const MORE = [
   "/legal/terms", "/legal/privacy", "/legal/notices", "/legal/delete-account",
 ];
 
+// The test database allows 30 sign-ins in five minutes from one address, and every fresh browser that opens the
+// preview is one. So once the preview has let the sample member in, later tests start with that session (opening the
+// address then finds them already signed in), and only the tests about arriving signed out arrive signed out.
+let session: Awaited<ReturnType<BrowserContext["cookies"]>> | undefined;
+
 /** Opening the preview's address: signed in as the sample member, on Home, nothing typed. */
 async function open(page: Page) {
+  if (session && !(await page.context().cookies()).length) await page.context().addCookies(session);
   await page.goto("/");
   await page.waitForURL(/\/home/, { timeout: 30_000 });
   // The address redirects twice on its way to Home; WebKit can report the address before the last load has settled,
   // and a navigation started then would be interrupted.
   await page.waitForLoadState("load");
   await expect(page.getByTestId("demo-bar")).toBeVisible();
+  session = (await page.context().cookies()).filter((c) => /^sb-.*-auth-token/.test(c.name));
 }
 
 async function setPlan(page: Page, plan: "free" | "pro") {
@@ -206,6 +213,75 @@ test("Free and Pro: the switch changes what the member has, at once", async ({ p
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
 });
 
+/**
+ * Found in the owner's second and third use (2026-12-01): the preview opened on Create account with no way on to
+ * Home. Every way of arriving that isn't a deliberate sign-out has to end on the sample member's Home.
+ */
+const JORDAN = /^Good (morning|afternoon|evening), Jordan/;
+async function onJordansHome(page: Page) {
+  await page.waitForURL(/\/home/, { timeout: 30_000 });
+  await page.waitForLoadState("load");
+  await expect(page.getByRole("heading", { level: 1, name: JORDAN })).toBeVisible();
+}
+
+test("a saved or restored address (Create account, sign-in, onboarding, a screen inside the app) opens as the sample member", async ({ browser, baseURL }) => {
+  for (const address of ["/signup", "/onboarding"]) {
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
+    await page.goto(address);
+    await onJordansHome(page);
+    await context.close();
+  }
+  // A screen inside the app, opened cold, opens as that screen.
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.goto("/train");
+  await page.waitForURL(/\/train$/, { timeout: 30_000 });
+  await expect(page.getByTestId("demo-bar")).toBeVisible();
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  await context.close();
+});
+
+test("whatever an earlier visit left in the browser (a half-made account, a session the database no longer knows), the preview opens as the sample member", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  // An earlier visit: signed out, started as a new member, and left in the middle of onboarding.
+  await open(page);
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+  session = undefined; // signing out ends that session everywhere
+  await page.waitForURL(/\/login/);
+  await page.getByRole("button", { name: "Start as a new member" }).click();
+  await page.waitForURL(/\/onboarding/);
+  // While they are at it, the half-made account is theirs: its screens stay put.
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/\/onboarding/);
+  // Coming back later: the sign-out's marker has run out, and the half-made session is still in the browser.
+  const host = new URL(baseURL!).hostname;
+  const halfMade = (await context.cookies()).filter((c) => c.name !== "ngf_preview_flows" && c.name !== "ngf_preview_entering");
+  for (const address of ["/onboarding", "/"]) {
+    await context.clearCookies();
+    await context.addCookies(halfMade);
+    await page.goto(address);
+    await onJordansHome(page);
+  }
+  // A session cookie the test database doesn't know (the database was rebuilt since the last visit).
+  const leftover = (await context.cookies()).find((c) => /^sb-.*-auth-token/.test(c.name));
+  expect(leftover, "the app's session cookie").toBeTruthy();
+  await context.clearCookies();
+  await context.addCookies([{ name: leftover!.name, value: "base64-eyJhY2Nlc3NfdG9rZW4iOiJnb25lIiwicmVmcmVzaF90b2tlbiI6ImdvbmUifQ", domain: host, path: "/" }]);
+  for (const address of ["/signup", "/nutrition"]) {
+    await page.goto(address);
+    if (address === "/nutrition") {
+      await page.waitForURL(/\/nutrition$/, { timeout: 30_000 });
+      await expect(page.getByTestId("demo-bar")).toBeVisible();
+    } else await onJordansHome(page);
+    await context.clearCookies();
+    await context.addCookies([{ name: leftover!.name, value: "base64-eyJhY2Nlc3NfdG9rZW4iOiJnb25lIiwicmVmcmVzaF90b2tlbiI6ImdvbmUifQ", domain: host, path: "/" }]);
+  }
+  await context.close();
+});
+
 test("signing out shows the sign-in screen with the separate flows; the preview's address opens Home again", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => {
@@ -214,6 +290,7 @@ test("signing out shows the sign-in screen with the separate flows; the preview'
   await open(page);
   await page.goto("/profile");
   await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+  session = undefined; // signing out ends that session everywhere
   await page.waitForURL(/\/login/);
   await expect(page.getByRole("button", { name: "Explore with sample data" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start as a new member" })).toBeVisible();

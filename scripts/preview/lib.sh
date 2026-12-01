@@ -18,11 +18,37 @@ wait_for_docker() { # seconds
   return 1
 }
 
-# A codespace starts Docker itself (the docker-in-docker feature's starter); this runs that starter again if it didn't.
+# A codespace starts Docker itself (the docker-in-docker feature's starter). When Docker isn't answering, this clears
+# what a stopped machine can leave behind (a lock file naming a process that no longer exists stops Docker from
+# starting at all) and starts it: with the codespace's own starter where there is one, directly otherwise.
 start_docker() {
-  local starter=/usr/local/share/docker-init.sh
-  [ -x "$starter" ] || return 0
-  (sudo -n true 2>/dev/null && sudo -n "$starter" || "$starter") >> .preview/docker.log 2>&1 9>&- &
+  local as_root="" starter=/usr/local/share/docker-init.sh pid
+  [ "$(id -u)" = "0" ] || { sudo -n true 2>/dev/null && as_root="sudo -n"; }
+  [ "$(id -u)" = "0" ] || [ -n "$as_root" ] || { echo "[preview] cannot start Docker: no administrator rights here" >> .preview/docker.log; return 0; }
+  for pid in /var/run/docker.pid /run/docker.pid /var/run/docker/containerd/containerd.pid /run/docker/containerd/containerd.pid; do
+    [ -f "$pid" ] || continue
+    if ! kill -0 "$($as_root cat "$pid" 2>/dev/null)" 2>/dev/null || ! $as_root grep -qE 'dockerd|containerd' "/proc/$($as_root cat "$pid" 2>/dev/null)/cmdline" 2>/dev/null; then
+      echo "[preview] removing a lock file left by a Docker that is no longer running: $pid" >> .preview/docker.log
+      $as_root rm -f "$pid"
+    fi
+  done
+  if [ -x "$starter" ]; then
+    ($as_root "$starter") >> .preview/docker.log 2>&1 9>&- &
+  elif command -v dockerd >/dev/null 2>&1; then
+    ($as_root nohup dockerd) >> .preview/docker.log 2>&1 9>&- &
+  fi
+}
+
+# Docker is answering: waits for the codespace's own start first, then starts it (twice if needed).
+docker_ready() {
+  wait_for_docker 60 && return 0
+  local try
+  for try in 1 2; do
+    say "Starting the test database" "starting Docker"
+    start_docker
+    wait_for_docker 120 && return 0
+  done
+  return 1
 }
 
 start_front_door() {
@@ -99,6 +125,7 @@ write_app_env() {
       # Empty (not unset), so nothing from a local .env file is loaded either: no payments, no AI provider.
       for k in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET REVENUECAT_SECRET_API_KEY REVENUECAT_WEBHOOK_AUTH REVENUECAT_PUBLIC_KEY_IOS REVENUECAT_PUBLIC_KEY_ANDROID ANTHROPIC_API_KEY; do echo "${k}="; done
       [ -n "${AUTH_RATE_LIMIT_SCALE:-}" ] && echo "AUTH_RATE_LIMIT_SCALE=${AUTH_RATE_LIMIT_SCALE}"
+      [ -n "${PREVIEW_VERSION:-}" ] && echo "PREVIEW_VERSION=\"${PREVIEW_VERSION}\""
     } > .preview/app.env
   )
 }

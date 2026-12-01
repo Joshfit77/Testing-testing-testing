@@ -67,6 +67,11 @@ export default function PreviewGuidePage() {
           ))}
         </ul>
       </section>
+      {process.env.PREVIEW_VERSION && (
+        <p className="text-center text-xs text-muted-foreground" data-testid="preview-version">
+          Preview version {process.env.PREVIEW_VERSION}
+        </p>
+      )}
     </div>
   );
 }

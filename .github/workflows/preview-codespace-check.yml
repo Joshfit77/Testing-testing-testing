@@ -1,0 +1,158 @@
+name: Preview in the codespace container
+
+# The private preview, started the way a GitHub Codespace starts it and nothing else: the container is built from
+# .devcontainer/devcontainer.json (same image, Docker inside it), which installs the packages and starts the preview
+# by itself. Then, inside that container:
+#   1. a fresh codespace: wait for the app, tour it at phone size (Chromium and WebKit) and laptop size;
+#   2. an existing codespace: the container is killed and started again (as when a codespace is stopped and reopened),
+#      and the app must come back by itself with its data and without a rebuild;
+#   3. an older copy: the preview as it was sent on 1 December 2026 must take the latest version by itself and start.
+# No secrets, no deployment, no paid service.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/narrow-gate-biblical-ai"]
+    paths:
+      - "scripts/preview/**"
+      - ".devcontainer/**"
+      - ".github/workflows/preview-codespace-check.yml"
+      - "e2e/preview-tour.spec.ts"
+      - "src/lib/demo/**"
+      - "src/app/demo/**"
+      - "src/components/demo/**"
+      - "src/server/actions/demo.ts"
+      - "src/server/actions/auth.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-codespace-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVCONTAINER: npx --yes @devcontainers/cli@0.91.0
+  # The first copy of the preview that could update itself (the one with the Create account fix).
+  OLDER_COPY: ad4f26d4
+
+jobs:
+  codespace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: "1. A fresh codespace: build the container; it installs the packages and starts the preview by itself"
+        run: |
+          $DEVCONTAINER up --workspace-folder .
+      - name: Wait for the app (nothing is typed or started by hand)
+        run: |
+          for i in $(seq 1 270); do
+            if grep -q '"ready":true' .preview/status.json 2>/dev/null; then echo "The app was ready about $((i * 10)) s after the container was created"; exit 0; fi
+            if grep -q '"failed":true' .preview/status.json 2>/dev/null; then break; fi
+            [ $((i % 6)) -eq 0 ] && cat .preview/status.json 2>/dev/null
+            sleep 10
+          done
+          echo "::error::The preview did not start in a fresh container"
+          $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
+          exit 1
+      - name: The report and the addresses a signed-out visitor might open
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          x curl -s http://localhost:3000/_preview/report | head -n 6
+          for p in / /signup /login /onboarding /home; do
+            x curl -s -o /dev/null -H "accept: text/html" -w "$p -> %{http_code} %{redirect_url}\n" "http://localhost:3000$p" | tee -a "$RUNNER_TEMP/entry.txt"
+          done
+          [ "$(grep -c '/demo/enter' "$RUNNER_TEMP/entry.txt")" = "5" ] || { echo "::error::A signed-out address did not lead to the sample member"; exit 1; }
+      - name: Browsers for the tour (inside the container)
+        run: $DEVCONTAINER exec --workspace-folder . npx playwright install --with-deps chromium webkit
+      - name: Tour every screen and the main journeys at phone size (Chromium and WebKit)
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_WEBKIT=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=mobile --project=iphone-webkit --trace off
+      - name: Tour every screen and the main journeys at laptop size
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_DESKTOP=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=desktop --trace off
+      - name: Pictures of every main area, phone and laptop, Pro and Free
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_SCREENS=1 --remote-env E2E_DESKTOP=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-screens.spec.ts --project=mobile --project=desktop --trace off
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-pictures
+          path: test-results/preview-screens
+          if-no-files-found: error
+      - name: "2. An existing codespace: the container is killed and started again; the app comes back by itself"
+        run: |
+          id="$(docker ps -q --filter "label=devcontainer.local_folder=$PWD")"
+          [ -n "$id" ] || { echo "::error::The container was not found"; exit 1; }
+          built="$(cat .preview/built-for)"
+          docker kill "$id" > /dev/null   # everything inside stops at once; Docker's lock files are left behind
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          $DEVCONTAINER up --workspace-folder .
+          for i in $(seq 1 90); do
+            if grep -q '"ready":true' .preview/status.json; then echo "Back about $((i * 10)) s after the restart"; break; fi
+            if grep -q '"failed":true' .preview/status.json || [ "$i" = "90" ]; then
+              echo "::error::The preview did not come back after a restart"
+              $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
+              exit 1
+            fi
+            sleep 10
+          done
+          [ "$(cat .preview/built-for)" = "$built" ] || { echo "::error::The app was rebuilt after a plain restart"; exit 1; }
+          cat .preview/docker.log 2>/dev/null | grep -i "lock file" || true
+      - name: After the restart the sample member's data is still there and the app can be used
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=mobile --trace off -g "opens Home as the sample member|tab bar|live workout|Free and Pro"
+      - name: "3. An older copy of the preview takes the latest version by itself and starts"
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          latest="$(git rev-parse HEAD)"
+          branch="${GITHUB_REF_NAME}"
+          x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'
+          # The codespace as it was: on the same branch, at the older commit, following the branch on GitHub.
+          x git checkout -q -B "$branch" "$OLDER_COPY"
+          x git branch -q --set-upstream-to="origin/$branch" "$branch"
+          x git status --short | head -n 20
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          # Started the way that older copy's codespace starts it (its own start script, in a codespace).
+          x env CODESPACE_NAME=older-copy bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-older.log 2>&1 &) ; sleep 2'
+          for i in $(seq 1 150); do
+            if grep -q '"ready":true' .preview/status.json; then echo "Ready about $((i * 10)) s after the older copy started"; break; fi
+            if grep -q '"failed":true' .preview/status.json || [ "$i" = "150" ]; then
+              echo "::error::The older copy did not update and start"
+              x cat /tmp/narrow-gate-preview-older.log | tail -n 30 || true
+              cat .preview/update.log || true
+              exit 1
+            fi
+            sleep 10
+          done
+          now="$(x git rev-parse HEAD | tr -d '\r\n')"
+          [ "$now" = "$latest" ] || { echo "::error::The older copy is still at $now, not the latest $latest"; cat .preview/update.log; exit 1; }
+          x curl -s http://localhost:3000/_preview/report | head -n 5
+          # With the latest version running, a saved Create account address leads to the sample member.
+          x curl -s -o /dev/null -H "accept: text/html" -w "/signup -> %{http_code} %{redirect_url}\n" http://localhost:3000/signup | tee "$RUNNER_TEMP/older.txt"
+          grep -q "https://older-copy-3000.app.github.dev/demo/enter" "$RUNNER_TEMP/older.txt" || { echo "::error::The updated copy did not send a signed-out visitor to the sample member"; exit 1; }
+          x curl -s -o /dev/null -D - http://localhost:3000/demo/enter | grep -iE "^(HTTP|location)" | tee "$RUNNER_TEMP/older-enter.txt"
+          grep -qi "location: https://older-copy-3000.app.github.dev/home" "$RUNNER_TEMP/older-enter.txt" || { echo "::error::The demo entry did not end on Home"; exit 1; }
+      - name: What the start-up logs say
+        if: always()
+        run: |
+          $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
+          tail -n 40 .preview/front-door.log || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: preview-codespace-check-results
+          path: |
+            test-results
+            .preview/*.log
+          if-no-files-found: ignore
