@@ -34,7 +34,7 @@ export const FAITH_SECTION_LABELS: Record<FaithSection, string> = {
   journal: "Prayer journal",
   themes: "Scripture by theme",
   devotionals: "Devotionals",
-  reflection: "Verse of the day in full",
+  reflection: "Reflection on the verse of the day",
 };
 
 /** The Train hub's sections after today's workout (which always stays). */

@@ -40,7 +40,8 @@ test.describe("Bible reader", () => {
     await completeOnboarding(page);
 
     await page.goto("/faith");
-    await page.getByRole("navigation", { name: "Bible tools" }).getByRole("link", { name: "Bible", exact: true }).click();
+    // Each destination shows where the member stands under its name ("Bible", then the last chapter read).
+    await page.getByRole("navigation", { name: "Bible tools" }).getByRole("link", { name: /^Bible/ }).click();
     await page.waitForURL(/\/faith\/bible$/);
     await expect(page.getByRole("heading", { name: "Bible", exact: true })).toBeVisible();
     await expect(page.getByText(/66 books, 1,189 chapters/)).toBeVisible();

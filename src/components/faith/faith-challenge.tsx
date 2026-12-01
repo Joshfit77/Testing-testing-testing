@@ -116,91 +116,92 @@ export function FaithChallenge({ today, rotatingDay, enrollment, currentDay, che
         )}
       </section>
 
-      {/* Challenge (enrolled members) */}
+      {/* Challenge (enrolled members): where the member stands, in one compact card. The 40 squares, and restarting or
+          leaving, are one tap away; "Read today's devotional" above already opens today. */}
       {enrollment && currentDay && (
-        <section id="challenge" className="bg-card-gradient rounded-2xl border border-border p-5 md:p-6" aria-labelledby="challenge-title">
-          <p className="text-sm font-semibold text-gold">Faith &amp; fitness challenge</p>
-          <h2 id="challenge-title" className="mt-2 font-display text-2xl font-bold uppercase leading-tight">
-            {CHALLENGE_NAME}
-          </h2>
-
-          <div className="mt-4 space-y-4">
-            <div>
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                <span className="font-semibold">
-                  Day {currentDay} of {CHALLENGE_DAYS}
-                </span>
-                <span className="text-muted-foreground">
-                  {doneCount} of {CHALLENGE_DAYS} days complete
-                </span>
-              </div>
-              <ProgressBar value={(doneCount / CHALLENGE_DAYS) * 100} label="Challenge progress" />
-            </div>
-
-            <ol className="grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-10" aria-label="Challenge days">
-              {days.map((d) => {
-                const label = `Day ${d.day}, ${STATUS_LABEL[d.status]}${d.partial ? ", partly checked off" : ""}`;
-                const cls = cn(
-                  "relative flex min-h-11 items-center justify-center rounded-xl border text-sm font-semibold transition-colors",
-                  d.status === "done" && "border-gold bg-gold-gradient text-primary-foreground",
-                  d.status === "today" && "border-2 border-gold-highlight bg-gold/10 text-gold-highlight",
-                  d.status === "missed" && "border-dashed border-gold-muted/70 text-muted-foreground hover:border-gold-highlight hover:text-foreground",
-                  d.status === "upcoming" && "border-border bg-elevated/40 text-muted-foreground/60",
-                );
-                return (
-                  <li key={d.day}>
-                    {d.status === "upcoming" ? (
-                      <span className={cls} title={label}>
-                        <span className="sr-only">{label}</span>
-                        <span aria-hidden>{d.day}</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={cn(cls, "w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight")}
-                        aria-label={label}
-                        title={label}
-                        aria-current={d.status === "today" ? "date" : undefined}
-                        onClick={() => setDialog({ kind: "day", day: d.day })}
-                      >
-                        {d.status === "done" ? <Check className="size-4" aria-hidden /> : d.day}
-                        {d.partial && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-gold" aria-hidden />}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
-              <li className="flex items-center gap-1.5">
-                <span className="size-3 rounded bg-gold" aria-hidden /> Done
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span className="size-3 rounded border-2 border-gold-highlight" aria-hidden /> Today
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span className="size-3 rounded border border-dashed border-gold-muted" aria-hidden /> Catch up
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span className="size-3 rounded bg-elevated" aria-hidden /> Upcoming
-              </li>
-            </ul>
-
-            {currentDay === CHALLENGE_DAYS && doneCount < CHALLENGE_DAYS && (
-              <p className="text-sm text-muted-foreground">You&apos;ve reached day 40. Catch up on any open days to finish the challenge.</p>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setDialog({ kind: "day", day: currentDay })}>Open day {currentDay}</Button>
-              <Button variant="ghost" onClick={() => setDialog({ kind: "restart" })}>
-                <RotateCcw aria-hidden /> Restart
-              </Button>
-              <Button variant="ghost" onClick={() => setDialog({ kind: "leave" })}>
-                <Flag aria-hidden /> Leave challenge
-              </Button>
-            </div>
+        <section id="challenge" className="rounded-2xl border border-border bg-card p-4 md:p-5" aria-labelledby="challenge-title">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 id="challenge-title" className="font-display text-lg font-bold leading-tight">
+              {CHALLENGE_NAME}
+            </h2>
+            <span className="text-sm font-semibold text-gold-highlight">
+              Day {currentDay} of {CHALLENGE_DAYS}
+            </span>
           </div>
+          <ProgressBar className="mt-3" value={(doneCount / CHALLENGE_DAYS) * 100} label="Challenge progress" />
+          <p className="mt-2 text-sm text-muted-foreground">
+            {doneCount} of {CHALLENGE_DAYS} days complete
+          </p>
+          {currentDay === CHALLENGE_DAYS && doneCount < CHALLENGE_DAYS && (
+            <p className="mt-2 text-sm text-muted-foreground">You&apos;ve reached day 40. Catch up on any open days to finish the challenge.</p>
+          )}
+
+          <details className="mt-3 rounded-xl border border-border bg-elevated/40" data-testid="challenge-days">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              All 40 days
+              <ChevronRight className="size-4 shrink-0 text-gold transition-transform [details[open]_&]:rotate-90" aria-hidden />
+            </summary>
+            <div className="space-y-4 px-3 pb-3">
+              <ol className="grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-10" aria-label="Challenge days">
+                {days.map((d) => {
+                  const label = `Day ${d.day}, ${STATUS_LABEL[d.status]}${d.partial ? ", partly checked off" : ""}`;
+                  const cls = cn(
+                    "relative flex min-h-11 items-center justify-center rounded-xl border text-sm font-semibold transition-colors",
+                    d.status === "done" && "border-gold bg-gold-gradient text-primary-foreground",
+                    d.status === "today" && "border-2 border-gold-highlight bg-gold/10 text-gold-highlight",
+                    d.status === "missed" && "border-dashed border-gold-muted/70 text-muted-foreground hover:border-gold-highlight hover:text-foreground",
+                    d.status === "upcoming" && "border-border bg-elevated/40 text-muted-foreground/60",
+                  );
+                  return (
+                    <li key={d.day}>
+                      {d.status === "upcoming" ? (
+                        <span className={cls} title={label}>
+                          <span className="sr-only">{label}</span>
+                          <span aria-hidden>{d.day}</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={cn(cls, "w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight")}
+                          aria-label={label}
+                          title={label}
+                          aria-current={d.status === "today" ? "date" : undefined}
+                          onClick={() => setDialog({ kind: "day", day: d.day })}
+                        >
+                          {d.status === "done" ? <Check className="size-4" aria-hidden /> : d.day}
+                          {d.partial && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-gold" aria-hidden />}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
+                <li className="flex items-center gap-1.5">
+                  <span className="size-3 rounded bg-gold" aria-hidden /> Done
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <span className="size-3 rounded border-2 border-gold-highlight" aria-hidden /> Today
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <span className="size-3 rounded border border-dashed border-gold-muted" aria-hidden /> Catch up
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <span className="size-3 rounded bg-elevated" aria-hidden /> Upcoming
+                </li>
+              </ul>
+
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" onClick={() => setDialog({ kind: "restart" })}>
+                  <RotateCcw aria-hidden /> Restart
+                </Button>
+                <Button variant="ghost" onClick={() => setDialog({ kind: "leave" })}>
+                  <Flag aria-hidden /> Leave challenge
+                </Button>
+              </div>
+            </div>
+          </details>
         </section>
       )}
 

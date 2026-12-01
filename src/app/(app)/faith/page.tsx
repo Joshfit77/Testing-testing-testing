@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BellRing, BookMarked, BookOpen, Brain, ChevronRight, Flame, GraduationCap, MessageCircleQuestion, NotebookPen, Route, Search, Sparkles, SlidersHorizontal } from "lucide-react";
+import { BellRing, BookMarked, BookOpen, Brain, ChevronRight, Flame, GraduationCap, History, MessageCircleQuestion, NotebookPen, Route, Search, Sparkles, SlidersHorizontal } from "lucide-react";
 import { MainHeader } from "@/components/shell/main-header";
 import { EmptyState } from "@/components/common/states";
 import { FaithChallenge } from "@/components/faith/faith-challenge";
@@ -78,18 +78,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     biblicalAiFlagOn(),
     supabase.from("biblical_ai_conversations").select("id").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  // Biblical AI (when switched on) replaces the "Ask" shortcut, so there aren't two ways to the same thing.
   const lastStudy = biblicalAi ? (lastConversation.data?.id as string | undefined) : undefined;
-  const tools = [
-    { href: "/faith/bible", label: "Bible", icon: BookOpen },
-    { href: "/faith/bible/search", label: "Search", icon: Search },
-    { href: "/faith/bible/saved", label: "Saved", icon: BookMarked },
-    { href: "/faith/journal", label: "Journal", icon: NotebookPen },
-    { href: "/faith/journey", label: "Journey", icon: Route },
-    { href: "/faith/memory", label: "Memorize", icon: Brain },
-    { href: "/faith/studies", label: "Studies", icon: GraduationCap },
-    biblicalAi ? { href: "/faith/biblical-ai", label: "Biblical AI", icon: MessageCircleQuestion } : { href: "/faith/ask", label: "Ask", icon: MessageCircleQuestion },
-  ];
   const journal = (journalRes.data ?? []) as unknown as JournalRow[];
   const journalCount = journalCountRes.count ?? journal.length;
   const remindersOn = reminders.filter((r) => r.enabled);
@@ -97,13 +86,73 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
   const read = todayReadingLink(journey, reading);
   // Only the member's own day in the 40-day challenge; the shared calendar rotation is nobody's progress.
   const devotionalDay = challengeDayLabel(challenge.active ? challenge.currentDay : null);
+  const verseShown = verseExcerpt(verse.text);
   const verseRef = parseReference(verse.reference);
   const verseChapterHref = verseRef ? chapterHref(verseRef.bookId, verseRef.chapter, verseRef.verseStart) : "/faith/bible";
   const quickAction = `${card} flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-center text-sm font-semibold leading-tight hover:border-gold-muted`;
 
+  // Every part of Faith, one tap away, each with where the member stands. Asking a question is the Biblical AI card
+  // above (shown once); its saved studies are here, and when it is switched off the older "Ask" helper is instead.
+  const practiceCount = practiceData.practices.length;
+  const destinations = [
+    { href: "/faith/bible", label: "Bible", detail: reading ? `${reading.book.name} ${reading.chapter}` : "All 66 books", icon: BookOpen },
+    { href: "/faith/journey", label: "Reading plan", detail: journey ? (journey.day ? `Day ${journey.day} of ${journey.durationDays}` : "Starts soon") : "Choose a plan", icon: Route },
+    { href: "/faith/journal", label: "Prayer journal", detail: journalCount ? `${journalCount} ${journalCount === 1 ? "entry" : "entries"}` : "Private to you", icon: NotebookPen },
+    { href: "/faith/practices", label: "Practice history", detail: practiceCount ? `${practiceCount} chosen` : "Daily disciplines", icon: Sparkles },
+    { href: "/faith/bible/history", label: "Reading history", detail: "Chapters opened", icon: History },
+    { href: "/faith/bible/saved", label: "My Bible", detail: "Bookmarks, notes", icon: BookMarked },
+    { href: "/faith/bible/search", label: "Search", detail: "Find a verse", icon: Search },
+    { href: "/faith/memory", label: "Memorize", detail: "Scripture memory", icon: Brain },
+    { href: "/faith/studies", label: "Guided studies", detail: "At your own pace", icon: GraduationCap },
+    biblicalAi
+      ? { href: "/faith/biblical-ai/saved", label: "Saved studies", detail: "From Biblical AI", icon: MessageCircleQuestion }
+      : { href: "/faith/ask", label: "Ask", detail: "About a passage", icon: MessageCircleQuestion },
+  ];
   return (
     <div className="space-y-4">
       <MainHeader title="Faith" />
+
+      {/* Daily Scripture first, and only once: the verse, the chapter it comes from and, folded, a reflection on it. */}
+      <SceneHero className="rounded-2xl border border-gold-muted/40" art="/illustrations/cross-dusk.svg" overlay="to-left" minHeight="min-h-[13rem]">
+        <section className="flex min-h-[13rem] flex-col justify-end p-4 md:p-6" aria-labelledby="verse-title" data-testid="daily-scripture">
+          <h2 id="verse-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne/90">
+            Verse of the day
+          </h2>
+          <p className="mt-1 max-w-[20rem] font-serif text-[1.375rem] italic leading-snug text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.6)] md:max-w-xl">
+            <ScriptureText parts={scriptureParts(verse.reference, verseShown)} />
+          </p>
+          <p className="mt-1.5 text-sm text-white/85">
+            {verse.reference} ({TRANSLATION.code})
+          </p>
+          <Link href={verseChapterHref} className="mt-3 inline-flex h-11 w-fit items-center gap-2 rounded-full bg-gold-gradient px-5 text-sm font-semibold text-black shadow-bronze hover:brightness-110" data-testid="read-chapter">
+            <BookOpen className="size-4" aria-hidden /> Read chapter
+          </Link>
+          {show("reflection") && (
+            <details className="mt-3 rounded-xl border border-white/15 bg-black/55 backdrop-blur-sm" data-testid="verse-reflection">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2">
+                  <Flame className="size-4 text-gold" aria-hidden /> Reflect on this verse
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-gold transition-transform [details[open]_&]:rotate-90" aria-hidden />
+              </summary>
+              <div className="space-y-2 px-3 pb-3 text-sm text-white/90">
+                {verseShown !== verse.text.trim() && (
+                  <blockquote className="font-serif text-base leading-relaxed">
+                    &ldquo;
+                    <ScriptureText parts={scriptureParts(verse.reference, verse.text)} />
+                    &rdquo;
+                  </blockquote>
+                )}
+                <p>{verse.reflection}</p>
+                <p className="text-white/70">{motivation}</p>
+                <p className="text-xs text-white/60">
+                  {TRANSLATION.name} ({TRANSLATION.license})
+                </p>
+              </div>
+            </details>
+          )}
+        </section>
+      </SceneHero>
 
       {/* The three things members open Faith for, on the first screen: read, today's devotional, pray. */}
       <nav aria-label="Faith quick actions" className="grid grid-cols-3 gap-2">
@@ -131,8 +180,6 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
         </Link>
       </nav>
 
-      {show("today") && <TodayCard userId={user.id} journey={journey} goals={goals} />}
-
       {biblicalAi && (
         <section aria-labelledby="biblical-ai-title" className="rounded-2xl border border-gold-muted bg-[radial-gradient(120%_120%_at_100%_0%,rgba(212,175,55,0.2),transparent_60%)] bg-black p-4" data-testid="biblical-ai-card">
           <div className="flex items-start gap-3">
@@ -159,29 +206,20 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
         </section>
       )}
 
-      <nav aria-label="Bible tools" className="grid grid-cols-4 gap-2">
-        {tools.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={`${card} flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-semibold hover:border-gold-muted`}>
-            <Icon className="size-5 text-gold" aria-hidden />
-            {label}
+      {/* Every part of Faith one tap away. The accessible name stays "Bible tools". */}
+      <nav aria-label="Bible tools" className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5" data-testid="faith-destinations">
+        {destinations.map(({ href, label, detail, icon: Icon }) => (
+          <Link key={href} href={href} className={`${card} flex min-h-14 items-center gap-2.5 px-3 py-2 hover:border-gold-muted`}>
+            <Icon className="size-5 shrink-0 text-gold" aria-hidden />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{label}</span>
+              <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+            </span>
           </Link>
         ))}
       </nav>
 
-      <SceneHero className="rounded-2xl border border-gold-muted/40" art="/illustrations/cross-dusk.svg" overlay="to-left" minHeight="min-h-[15rem]">
-        <section className="flex min-h-[15rem] flex-col justify-end p-4 md:p-6" aria-labelledby="verse-title">
-          <h2 id="verse-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne/90">
-            Verse of the day
-          </h2>
-          <p className="mt-1 max-w-[20rem] font-serif text-[1.375rem] italic leading-snug text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.6)]" aria-hidden>
-            <ScriptureText parts={scriptureParts(verse.reference, verseExcerpt(verse.text))} />
-          </p>
-          <p className="mt-1.5 text-sm text-white/85">{verse.reference} ({TRANSLATION.code})</p>
-          <Link href={verseChapterHref} className="mt-3 inline-flex h-11 w-fit items-center gap-2 rounded-full bg-gold-gradient px-5 text-sm font-semibold text-black shadow-bronze hover:brightness-110" data-testid="read-chapter">
-            <BookOpen className="size-4" aria-hidden /> Read chapter
-          </Link>
-        </section>
-      </SceneHero>
+      {show("today") && <TodayCard userId={user.id} journey={journey} goals={goals} />}
 
       {show("challenge") && (
         <FaithChallenge
@@ -196,25 +234,23 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
         />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {show("practices") && (
-          <details className={`min-w-0 ${card}`} data-testid="faith-practices">
-            <summary className={summary}>
-              <span className="flex items-center gap-2">
-                <Sparkles className="size-5 text-gold" aria-hidden /> Daily practices
-              </span>
-              <span className="text-sm font-normal text-muted-foreground">{practiceData.practices.length ? `${practiceData.practices.length} chosen` : "Choose a few"}</span>
-            </summary>
-            <section className="px-4 pb-4" aria-labelledby="practices-title">
-              <h2 id="practices-title" className="sr-only">
-                Daily practices
-              </h2>
-              <p className="mb-3 text-sm text-muted-foreground">Small, faithful habits. Check them off as you go; nothing here is graded.</p>
-              <PracticesPanel practices={practiceData.practices} checkins={practiceData.checkins} today={today} />
-            </section>
-          </details>
-        )}
-      </div>
+      {show("practices") && (
+        <details className={`min-w-0 ${card}`} data-testid="faith-practices">
+          <summary className={summary}>
+            <span className="flex items-center gap-2">
+              <Sparkles className="size-5 text-gold" aria-hidden /> Daily practices
+            </span>
+            <span className="text-sm font-normal text-muted-foreground">{practiceData.practices.length ? `${practiceData.practices.length} chosen` : "Choose a few"}</span>
+          </summary>
+          <section className="px-4 pb-4" aria-labelledby="practices-title">
+            <h2 id="practices-title" className="sr-only">
+              Daily practices
+            </h2>
+            <p className="mb-3 text-sm text-muted-foreground">Small, faithful habits. Check them off as you go; nothing here is graded.</p>
+            <PracticesPanel practices={practiceData.practices} checkins={practiceData.checkins} today={today} />
+          </section>
+        </details>
+      )}
 
       {show("journal") && journal.length > 0 && (
         <section aria-labelledby="entries-title">
@@ -248,33 +284,6 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
       </Link>
 
       {/* More to read, folded so the daily things above stay on the first screens. Each opens with one tap. */}
-      {show("reflection") && (
-        <details className={card} aria-label="Today's verse in full">
-          <summary className={summary}>
-            <span className="flex items-center gap-2">
-              <Flame className="size-5 text-gold" aria-hidden /> Today&apos;s verse, reflection and motivation
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-gold transition-transform [details[open]_&]:rotate-90" aria-hidden />
-          </summary>
-          <div className="space-y-3 px-4 pb-4 text-body">
-            <blockquote className="font-serif text-lg leading-relaxed">
-              &ldquo;
-              <ScriptureText parts={scriptureParts(verse.reference, verse.text)} />
-              &rdquo;
-            </blockquote>
-            <p className="text-sm text-muted-foreground">
-              {verse.reference} · {TRANSLATION.name} ({TRANSLATION.license})
-            </p>
-            <p>
-              <strong className="text-gold-highlight">Reflect:</strong> {verse.reflection}
-            </p>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Flame className="size-4 shrink-0 text-gold" aria-hidden /> {motivation}
-            </p>
-          </div>
-        </details>
-      )}
-
       {show("themes") && (
         <details className={card} open={Boolean(theme)}>
           <summary className={summary} id="scripture-title">

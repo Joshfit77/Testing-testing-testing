@@ -25,6 +25,38 @@ test.describe("Faith first-time UX", () => {
     await expect(page.getByTestId("faith-journal")).toHaveCount(0);
     await expect(page.getByText(/Faith is always here in its own tab/)).toHaveCount(0);
 
+    // Daily Scripture opens the screen and the verse is shown once (its reflection folds inside the same card).
+    await expect(page.getByTestId("daily-scripture")).toBeInViewport();
+    await expect(page.getByText("Verse of the day", { exact: true })).toHaveCount(1);
+    await expect(page.getByText(/Today's verse, reflection and motivation/)).toHaveCount(0);
+    await page.getByTestId("verse-reflection").locator("summary").click();
+    await expect(page.getByTestId("verse-reflection")).toContainText("Berean Standard Bible");
+
+    // Every part of Faith is one tap from here, each named once, with where the member stands under the name.
+    const tools = page.getByRole("navigation", { name: "Bible tools" });
+    const places = [
+      ["Bible", "/faith/bible"],
+      ["Reading plan", "/faith/journey"],
+      ["Prayer journal", "/faith/journal"],
+      ["Practice history", "/faith/practices"],
+      ["Reading history", "/faith/bible/history"],
+      ["My Bible", "/faith/bible/saved"],
+      ["Search", "/faith/bible/search"],
+      ["Memorize", "/faith/memory"],
+      ["Guided studies", "/faith/studies"],
+    ] as const;
+    for (const [name, href] of places) await expect(tools.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
+    // The tenth is Biblical AI's saved studies where it is switched on, and the older "Ask" helper where it is not.
+    await expect(tools.getByRole("link")).toHaveCount(10);
+    await expect(tools.getByRole("link", { name: /^Reading plan/ })).toContainText(/Day \d+ of \d+/);
+    await expect(page.getByRole("link", { name: "Ask a Biblical Question" })).toHaveCount(await page.getByTestId("biblical-ai-card").count());
+
+    // The challenge is one compact card: the 40 squares open with a tap.
+    await expect(page.locator("#challenge")).toContainText(/\d+ of 40 days complete/);
+    await expect(page.getByRole("list", { name: "Challenge days" })).toBeHidden();
+    await page.getByTestId("challenge-days").locator("summary").click();
+    await expect(page.getByRole("list", { name: "Challenge days" })).toBeVisible();
+
     // F2: the quick action shows the same day as the member's devotional card, never the shared rotation.
     const cardLabel = await page.locator("#todays-devotional").getByText(/^Today's devotional · Day \d+ of 40$/).textContent();
     const day = cardLabel!.match(/Day (\d+) of 40/)![1];

@@ -37,6 +37,9 @@ test.describe("40 Days Through the Narrow Gate", () => {
     await page.keyboard.press("Escape");
 
     await expect(page.getByText("1 of 40 days complete")).toBeVisible();
+    // The 40 squares are folded under the progress bar: one tap opens them.
+    await expect(page.getByRole("button", { name: /^Day 1, done/ })).toBeHidden();
+    await page.getByTestId("challenge-days").locator("summary").click();
     await expect(page.getByRole("button", { name: /^Day 1, done/ })).toBeVisible();
     await expect(page.getByText("Day 2, upcoming", { exact: true })).toHaveCount(1);
 
