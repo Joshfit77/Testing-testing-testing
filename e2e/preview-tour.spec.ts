@@ -259,25 +259,28 @@ test("whatever an earlier visit left in the browser (a half-made account, a sess
   // Coming back later: the sign-out's marker has run out, and the half-made session is still in the browser.
   const host = new URL(baseURL!).hostname;
   const halfMade = (await context.cookies()).filter((c) => c.name !== "ngf_preview_flows" && c.name !== "ngf_preview_entering");
-  for (const address of ["/onboarding", "/"]) {
+  // The browser's cookies are swapped with no page of the app open: an open page keeps making its own requests, and
+  // one sent with the swapped-in cookies would be answered by clearing them, whichever session is current by then.
+  const arriveWith = async (cookies: typeof halfMade, address: string) => {
+    await page.goto("about:blank");
     await context.clearCookies();
-    await context.addCookies(halfMade);
+    await context.addCookies(cookies);
     await page.goto(address);
+  };
+  for (const address of ["/onboarding", "/"]) {
+    await arriveWith(halfMade, address);
     await onJordansHome(page);
   }
   // A session cookie the test database doesn't know (the database was rebuilt since the last visit).
-  const leftover = (await context.cookies()).find((c) => /^sb-.*-auth-token/.test(c.name));
+  const leftover = halfMade.find((c) => /^sb-.*-auth-token/.test(c.name));
   expect(leftover, "the app's session cookie").toBeTruthy();
-  await context.clearCookies();
-  await context.addCookies([{ name: leftover!.name, value: "base64-eyJhY2Nlc3NfdG9rZW4iOiJnb25lIiwicmVmcmVzaF90b2tlbiI6ImdvbmUifQ", domain: host, path: "/" }]);
+  const unknown = [{ name: leftover!.name, value: "base64-eyJhY2Nlc3NfdG9rZW4iOiJnb25lIiwicmVmcmVzaF90b2tlbiI6ImdvbmUifQ", domain: host, path: "/" }] as typeof halfMade;
   for (const address of ["/signup", "/nutrition"]) {
-    await page.goto(address);
+    await arriveWith(unknown, address);
     if (address === "/nutrition") {
       await page.waitForURL(/\/nutrition$/, { timeout: 30_000 });
       await expect(page.getByTestId("demo-bar")).toBeVisible();
     } else await onJordansHome(page);
-    await context.clearCookies();
-    await context.addCookies([{ name: leftover!.name, value: "base64-eyJhY2Nlc3NfdG9rZW4iOiJnb25lIiwicmVmcmVzaF90b2tlbiI6ImdvbmUifQ", domain: host, path: "/" }]);
   }
   await context.close();
 });
