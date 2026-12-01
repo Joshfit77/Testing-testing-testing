@@ -56,9 +56,12 @@ The version that is running is shown at the bottom of the waiting page and of th
 in the codespace is ever overwritten: if an edited file stands in the way of an update, the update is skipped and the
 version line says so.
 
-The very first copy of the preview (a codespace created on 1 December 2026 before 03:00 UTC) can't update itself.
-The dependable fix is a fresh codespace from the link above: it starts on the latest version, and the old one can be
-deleted (it holds only throwaway sample data).
+**A codespace created on 1 December 2026 may never update itself.** The copies sent that day only updated from a
+folder nothing had touched, and the codespace tools put a file of their own there, so such a codespace keeps running
+the old version (it opens on the sign-in screen instead of Home). The fix is a new codespace: open the link at the
+top of this page and choose **Create new codespace**. It starts on the latest version, updates itself from then on
+whatever is in its folder, and the old one can be deleted at <https://github.com/codespaces> (it holds only throwaway
+sample data).
 
 ## What is real and what is simulated
 
