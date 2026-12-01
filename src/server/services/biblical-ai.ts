@@ -23,6 +23,7 @@ import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { getPassage, passageParts, passageText } from "@/server/bible/text";
 import { isDemoMode } from "@/server/demo";
+import { SIMULATED_STUDY_NOTICE } from "@/lib/demo/simulated-biblical-ai";
 import { isAiConfigured } from "@/server/env";
 import { isFlagOn } from "@/server/flags";
 import { logError, logInfo } from "@/server/log";
@@ -101,7 +102,8 @@ export function biblicalAiLimits(plan: Plan): Limits & { tier: "free" | "pro" } 
 
 /** Whether Biblical AI is switched on for everyone (strict flag) and can run on this server. */
 export async function biblicalAiEnabled(): Promise<boolean> {
-  return (await isFlagOn(BIBLICAL_AI_FLAG)) && isAiConfigured() && !isDemoMode();
+  // In the demo the answers come from the scripted stand-in (labelled as simulated); nothing is sent to a provider.
+  return (await isFlagOn(BIBLICAL_AI_FLAG)) && isAiConfigured();
 }
 
 /** The flag alone (screens use it to decide whether to show Biblical AI at all). */
@@ -484,6 +486,8 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
             limitations: ["The answer didn't pass the accuracy checks, so only the passages are shown."],
           };
 
+    // The demo's answers are a script's sample prose over the passages really retrieved: said on every answer.
+    if (isDemoMode()) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
     // Told plainly, not silently: this month's larger-model studies are used, so this one came from the everyday model.
     if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, `This month's most detailed deep studies are used up, so this study was prepared in the standard way. They come back on ${nextMonthStarts()}.`];
 

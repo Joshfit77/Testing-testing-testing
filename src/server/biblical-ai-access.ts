@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { isFlagEnabled } from "@/server/flags";
 import { isAiConfigured } from "@/server/env";
-import { isDemoMode } from "@/server/demo";
 import { biblicalAiFlagOn, biblicalAiRemaining } from "@/server/services/biblical-ai";
 
 /**
@@ -25,7 +24,7 @@ export async function loadBiblicalAiAccess() {
     monthUsedUp: remaining.month <= 0,
     renewsOn: remaining.renewsOn,
     /** The AI kill switch is on and the server can call the provider (reading and word studies work regardless). */
-    canAsk: aiOn && isAiConfigured() && !isDemoMode(),
+    canAsk: aiOn && isAiConfigured(),
     consented: Boolean(profile.ai_data_consent_at),
   };
 }

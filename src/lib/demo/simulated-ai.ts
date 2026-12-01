@@ -6,12 +6,15 @@
  * server and no AI provider is ever called.
  */
 
+import { simulatedBiblicalAi } from "./simulated-biblical-ai";
+
 export const SIMULATED_LABEL = "Simulated demo reply — written by a script, not an AI model.";
 
 export type SimBlock = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> };
 type Content = string | { type: string; [k: string]: unknown }[];
 export interface SimRequest {
   model: string;
+  tools?: { name: string }[];
   system?: string | { type: string; text: string }[];
   messages: { role: string; content: Content }[];
   stream?: boolean;
@@ -224,6 +227,16 @@ export function simulatedResponse(body: SimRequest): Response {
   if (!Array.isArray(body?.messages) || body.messages.length === 0) return errorResponse(400, "invalid_request_error", "messages required");
   const model = String(body.model ?? "demo");
   if (!body.stream) {
+    // Biblical AI (a study or a study plan): sample prose over the passages the app really retrieved.
+    const lastUser = [...body.messages].reverse().find((m) => m.role === "user" && textOf(m.content));
+    const study = simulatedBiblicalAi({ system: systemText(body), tools: (body.tools ?? []).map((t) => t.name), userMessage: textOf(body.messages[0]?.content) || textOf(lastUser?.content) });
+    if (study) {
+      const content = "tool" in study ? [{ type: "tool_use", id: id("toolu"), name: study.tool, input: study.input }] : [{ type: "text", text: JSON.stringify(study.json) }];
+      return new Response(
+        JSON.stringify({ id: id("msg"), type: "message", role: "assistant", model, content, stop_reason: "tool" in study ? "tool_use" : "end_turn", stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 } }),
+        { headers: { "Content-Type": "application/json" } },
+      );
+    }
     const structured = simulatedStructured(body);
     const content = structured ? [{ type: "text", text: JSON.stringify(structured) }] : simulatedChat(body).blocks;
     return new Response(

@@ -126,6 +126,13 @@ async function main() {
     `# Demo sign-in for the sample account (local file, never commit it). Created ${new Date().toISOString()}\nDEMO_ACCOUNT_EMAIL=${EMAIL}\nDEMO_ACCOUNT_PASSWORD=${password}\n`,
     { mode: 0o600 },
   );
+  // The private preview shows Biblical AI with simulated answers (demo mode never calls an AI provider). Only when the
+  // preview asks for it, and only in this demo database: the flag stays off everywhere else.
+  if (process.env.DEMO_BIBLICAL_AI === "on") {
+    const { error } = await db.from("feature_flags").update({ enabled: true }).eq("key", "biblical_ai");
+    if (error) fail(`turning Biblical AI on in the demo database: ${error.message}`);
+    console.log("seed-demo: Biblical AI is on in this demo database (simulated answers).");
+  }
   console.log(`seed-demo: sample account ready (${sessions} workouts, 30 days of food, 8 runs, 28 nights of sleep, faith history).`);
   console.log(`seed-demo: ${discipleship}.`);
   console.log(`seed-demo: sign-in written to ${CREDENTIALS_FILE}`);
