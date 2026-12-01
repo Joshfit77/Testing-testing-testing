@@ -36,10 +36,26 @@ start_docker() { # "direct" or "starter"
     echo "[preview] removing a lock file left by a Docker that is no longer running: $pid" >> .preview/docker.log
     $as_root rm -f "$pid"
   done
-  if [ "$1" = "starter" ] && [ -x "$starter" ]; then
+  # Docker sets up its networking through the machine's firewall, and there are two ways of talking to it ("legacy"
+  # and "nft"). The codespace image is fixed to "legacy"; a machine that only offers "nft" then makes Docker stop
+  # at once ("can't initialize iptables table nat: Table does not exist"). Use whichever one this machine accepts.
+  local flags="" way chosen=""
+  for way in "" -legacy -nft; do
+    command -v "iptables${way}" >/dev/null 2>&1 || continue
+    if $as_root "iptables${way}" -t nat -L -n >/dev/null 2>&1; then chosen="iptables${way}"; break; fi
+  done
+  if [ -z "$chosen" ]; then
+    echo "[preview] this machine accepts neither firewall interface: starting Docker without firewall rules" >> .preview/docker.log
+    flags="--iptables=false --ip6tables=false"
+  elif [ "$chosen" != "iptables" ]; then
+    echo "[preview] the firewall interface the image is set to isn't available here: switching to ${chosen}" >> .preview/docker.log
+    $as_root update-alternatives --set iptables "$(command -v "$chosen")" >> .preview/docker.log 2>&1 || true
+    command -v "ip6tables${chosen#iptables}" >/dev/null 2>&1 && $as_root update-alternatives --set ip6tables "$(command -v "ip6tables${chosen#iptables}")" >> .preview/docker.log 2>&1 || true
+  fi
+  if [ "$1" = "starter" ] && [ -x "$starter" ] && [ -z "$flags" ]; then
     ($as_root "$starter") >> .preview/docker.log 2>&1 9>&- < /dev/null &
   elif command -v dockerd >/dev/null 2>&1; then
-    ($as_root sh -c 'exec dockerd >> /tmp/dockerd.log 2>&1') >> .preview/docker.log 2>&1 9>&- < /dev/null &
+    ($as_root sh -c "exec dockerd ${flags} >> /tmp/dockerd.log 2>&1") >> .preview/docker.log 2>&1 9>&- < /dev/null &
   fi
 }
 
