@@ -1,4 +1,3 @@
-import { CheckCircle2, Lock } from "lucide-react";
 import { BadgeMedallion, TIER_LABEL } from "@/components/achievements/badge-icon";
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorState } from "@/components/common/states";
@@ -7,16 +6,17 @@ import { BADGE_CATEGORIES, badgePercent, badgeRemaining, computeAchievements, ty
 import { isoDateInTz } from "@/lib/domain/dates";
 import type { UnitSystem } from "@/lib/domain/types";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
-import { cn } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { logError } from "@/server/log";
 import { getAchievementStats } from "@/server/services/achievements";
 import { RankBoard } from "@/components/badges/rank-board";
+import { BadgeArt } from "@/components/badges/badge-art";
+import { AchievementCollection, type AchievementItem } from "@/components/achievements/achievement-collection";
 import { ACTIVE_TRANSLATION, BSB_PASSAGES } from "@/data/scripture";
 import { scriptureParts } from "@/server/bible/text";
 import { hasRedLetter } from "@/lib/bible/red-letter";
-import { RANKS, allRankProgress, type CategoryProgress, type RankCategory } from "@/lib/domain/ranks";
+import { RANKS, RANK_CATEGORIES, allRankProgress, type CategoryProgress, type RankCategory } from "@/lib/domain/ranks";
 
 export const metadata = { title: "Badges" };
 
@@ -40,42 +40,6 @@ function formatRemaining(b: BadgeState, units: UnitSystem): string {
 
 function formatDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
-}
-
-function BadgeCard({ badge, units }: { badge: BadgeState; units: UnitSystem }) {
-  return (
-    <li
-      className={cn(
-        "flex items-start gap-4 rounded-2xl border bg-card p-4",
-        badge.earned ? "border-gold-muted shadow-[0_8px_24px_-16px_rgba(201,165,76,0.6)]" : "border-border",
-      )}
-    >
-      <BadgeMedallion icon={badge.icon} tier={badge.tier} earned={badge.earned} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="font-semibold">{badge.name}</p>
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{TIER_LABEL[badge.tier]}</span>
-        </div>
-        <p className="text-sm text-muted-foreground">{badge.description}</p>
-        {badge.earned ? (
-          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-gold-highlight" data-testid="badge-unlocked">
-            <CheckCircle2 className="size-3.5" aria-hidden /> Unlocked{badge.earnedAt ? ` · ${formatDate(badge.earnedAt)}` : ""}
-          </p>
-        ) : (
-          <div className="mt-2 space-y-1" data-testid="badge-progress">
-            <ProgressBar value={badgePercent(badge)} label={`${badge.name} progress`} />
-            <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-              <span className="flex items-center gap-1">
-                <Lock className="size-3" aria-hidden /> {formatProgress(badge, units)}
-              </span>
-              <span className="font-semibold text-gold-highlight">{Math.floor(badgePercent(badge))}%</span>
-            </p>
-            <p className="text-xs font-medium text-foreground">{formatRemaining(badge, units)}</p>
-          </div>
-        )}
-      </div>
-    </li>
-  );
 }
 
 export default async function BadgesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -110,6 +74,50 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
   const categories = BADGE_CATEGORIES;
   const visible = badges.filter((b) => categories.some((c) => c.id === b.category));
   const earned = visible.filter((b) => b.earned).length;
+  // Each category's badges: earned first (newest first), then the locked ones closest to being earned.
+  const items: AchievementItem[] = categories.flatMap((cat) =>
+    visible
+      .filter((b) => b.category === cat.id)
+      .sort((a, b) => Number(b.earned) - Number(a.earned) || (a.earned && b.earned ? (b.earnedAt ?? "").localeCompare(a.earnedAt ?? "") : badgePercent(b) - badgePercent(a)))
+      .map((b) => ({
+        id: b.id,
+        name: b.name,
+        requirement: b.description,
+        icon: b.icon,
+        tier: b.tier,
+        tierLabel: TIER_LABEL[b.tier],
+        category: b.category,
+        earned: b.earned,
+        earnedOn: b.earnedAt ? formatDate(b.earnedAt) : null,
+        percent: badgePercent(b),
+        progressText: formatProgress(b, units),
+        remainingText: formatRemaining(b, units),
+      })),
+  );
+
+  // What was earned most recently, and what is closest, across ranks and achievements.
+  type Highlight = { key: string; name: string; detail: string; art: { rank: [RankCategory, number] } | { icon: BadgeState["icon"]; tier: BadgeState["tier"] }; percent?: number };
+  const earnedRanks = ranks.flatMap((p) => p.ranks.filter((r) => r.earned && r.earnedAt));
+  const recent: (Highlight & { at: string })[] = [
+    ...earnedRanks.map((r) => ({ key: `rank-${r.category}-${r.level}`, name: r.name, detail: formatDate(r.earnedAt!), at: r.earnedAt!, art: { rank: [r.category, r.level] as [RankCategory, number] } })),
+    ...visible.filter((b) => b.earned && b.earnedAt).map((b) => ({ key: b.id, name: b.name, detail: formatDate(b.earnedAt!), at: b.earnedAt!, art: { icon: b.icon, tier: b.tier } })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 3);
+  const next: Highlight[] = [
+    ...ranks
+      .filter((p) => p.next)
+      .map((p) => {
+        const info = RANK_CATEGORIES.find((c) => c.id === p.category)!;
+        const left = p.next!.threshold - p.count;
+        return { key: `rank-${p.category}-${p.next!.level}`, name: p.next!.name, detail: `${left.toLocaleString("en-US")} ${left === 1 ? info.unit[0] : info.unit[1]} to go`, art: { rank: [p.category, p.next!.level] as [RankCategory, number] }, percent: p.percentToNext };
+      }),
+    ...visible.filter((b) => !b.earned).map((b) => ({ key: b.id, name: b.name, detail: formatRemaining(b, units), art: { icon: b.icon, tier: b.tier }, percent: badgePercent(b) })),
+  ]
+    .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))
+    .slice(0, 3);
+  const HighlightArt = ({ h, lit }: { h: Highlight; lit: boolean }) =>
+    "rank" in h.art ? <BadgeArt category={h.art.rank[0]} level={h.art.rank[1]} size={44} locked={!lit} /> : <BadgeMedallion icon={h.art.icon} tier={h.art.tier} earned={lit} className="size-11 [&_svg]:size-5" />;
 
   return (
     <div className="space-y-6">
@@ -119,6 +127,35 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
         title="Badges"
         description="Earned from the training, eating and faithful habits you already log. Faithful in the small things."
       />
+
+      {(recent.length > 0 || next.length > 0) && (
+        <section aria-label="Recently earned and next milestones" className="grid gap-3 md:grid-cols-2" data-testid="badge-highlights">
+          {(
+            [
+              ["Recently earned", recent, true, "badges-recent"],
+              ["Next up", next, false, "badges-next"],
+            ] as const
+          ).map(([title, list, lit, testId]) =>
+            list.length ? (
+              <div key={title} className="rounded-2xl border border-border bg-card p-3" data-testid={testId}>
+                <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{title}</h2>
+                <ul className="space-y-2">
+                  {list.map((h) => (
+                    <li key={h.key} className="flex items-center gap-3">
+                      <HighlightArt h={h} lit={lit} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{h.name}</p>
+                        <p className="truncate text-xs text-muted-foreground tabular-nums">{h.detail}</p>
+                        {!lit && h.percent != null && <ProgressBar className="mt-1" value={h.percent} label={`${h.name} progress`} />}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+        </section>
+      )}
 
       <RankBoard
         progress={ranks}
@@ -131,41 +168,18 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
         today={today}
       />
 
-      <h2 className="pt-2 font-display text-xl font-bold">More achievements</h2>
-
-      <section className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5" aria-label="Achievement summary">
-        <div className="flex-1">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Earned</p>
-          <p className="font-display text-3xl font-bold">
-            {earned} <span className="text-lg text-muted-foreground">/ {visible.length}</span>
+      <section aria-labelledby="more-achievements" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="more-achievements" className="font-display text-xl font-bold">
+            More achievements
+          </h2>
+          <p className="text-sm tabular-nums text-muted-foreground" aria-label="Achievement summary">
+            <span className="font-display text-xl font-bold text-foreground">{earned}</span> of {visible.length} earned
           </p>
         </div>
-        <ProgressBar className="max-w-48 flex-1" value={(earned / Math.max(1, visible.length)) * 100} label="Badges earned" />
+        <ProgressBar value={(earned / Math.max(1, visible.length)) * 100} label="Badges earned" />
+        <AchievementCollection items={items} categories={categories.map((c) => ({ id: c.id, label: c.label }))} />
       </section>
-
-      {categories.map((cat) => {
-        const list = visible
-          .filter((b) => b.category === cat.id)
-          // Earned first (newest first), then the locked badges closest to being earned.
-          .sort(
-            (a, b) =>
-              Number(b.earned) - Number(a.earned) ||
-              (a.earned && b.earned ? (b.earnedAt ?? "").localeCompare(a.earnedAt ?? "") : badgePercent(b) - badgePercent(a)),
-          );
-        if (!list.length) return null;
-        return (
-          <section key={cat.id} aria-labelledby={`cat-${cat.id}`}>
-            <h3 id={`cat-${cat.id}`} className="mb-3 font-display text-lg font-bold">
-              {cat.label}
-            </h3>
-            <ul className="grid gap-3 md:grid-cols-2">
-              {list.map((b) => (
-                <BadgeCard key={b.id} badge={b} units={units} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
     </div>
   );
 }

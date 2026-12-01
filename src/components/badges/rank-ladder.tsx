@@ -5,15 +5,6 @@ import { BADGE_IMAGE_OVERRIDES } from "@/components/badges/badge-art";
 import { badgeSrcSet, getBadgeArtwork } from "@/components/badges/badge-artwork";
 import { RANK_CATEGORIES, type CategoryProgress, type RankCategory, type RankState } from "@/lib/domain/ranks";
 import { cn } from "@/lib/utils";
-import { ScriptureText } from "@/components/bible/scripture-text";
-import type { TextPart } from "@/lib/bible/red-letter";
-
-/**
- * The nine ranks of one category laid out like the owner's badge design: an ornate gold frame, the category
- * crest and title, then numbered rows with the painted artwork, the rank name in engraved gold capitals,
- * its Scripture reference and theme line. Every badge stays in full colour; locked ranks are dimmed a little
- * and carry a small lock, earned ranks a gold check and their verse in full, and the current rank glows.
- */
 
 const CREST: Record<RankCategory, typeof Dumbbell> = { fitness: Dumbbell, food: Flame, faith: Sprout };
 
@@ -22,21 +13,17 @@ export function rowArt(category: RankCategory, level: number): string | undefine
   return BADGE_IMAGE_OVERRIDES[`${category}-${level}`];
 }
 
-export function RankLadder({
-  progress,
-  onOpen,
-  verses,
-  verseParts,
-  translation,
-}: {
-  progress: CategoryProgress;
-  onOpen: (r: RankState) => void;
-  /** BSB text by reference; an earned rank shows its verse in full. */
-  verses: Record<string, string>;
-  /** Red-letter parts of verses containing words of Jesus, by reference. */
-  verseParts?: Record<string, TextPart[]>;
-  translation: string;
-}) {
+/** "12 Nov 2026" from an ISO date. */
+function shortDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+}
+
+/**
+ * The nine ranks of one category as a collection: a compact grid of the painted badges inside the category's frame.
+ * An earned badge is in full colour with the date it was earned; the next one shows how far there is to go; the rest
+ * are dimmed with a lock. Selecting any badge opens its detail (artwork, verse, what unlocks it, progress).
+ */
+export function RankGrid({ progress, onOpen }: { progress: CategoryProgress; onOpen: (r: RankState) => void }) {
   const info = RANK_CATEGORIES.find((c) => c.id === progress.category)!;
   const Crest = CREST[progress.category];
   const unit = (n: number) => (n === 1 ? info.unit[0] : info.unit[1]);
@@ -53,78 +40,60 @@ export function RankLadder({
         </p>
         <p className="rank-subtitle">{info.subtitle}</p>
       </header>
-      <ol className="rank-rows" aria-label={`${info.label} ranks`}>
+      <ol className="grid grid-cols-3 gap-2 sm:gap-3" aria-label={`${info.label} ranks`} data-testid="rank-grid">
         {progress.ranks.map((r) => {
           const current = progress.current?.level === r.level;
+          const next = progress.next?.level === r.level;
           const art = rowArt(r.category, r.level);
+          const meta = getBadgeArtwork(r.category, r.level);
+          const left = Math.max(0, r.threshold - progress.count);
           return (
             <li key={r.level}>
               <button
                 type="button"
                 onClick={() => onOpen(r)}
-                className={cn("rank-row", r.earned ? "is-earned" : "is-locked", current && "is-current")}
+                aria-label={`${r.name}, ${r.reference}, rank ${r.level} of 9, ${r.earned ? "earned" : "locked"}`}
+                className={cn(
+                  "group flex h-full w-full flex-col items-center gap-1 rounded-xl border p-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight",
+                  current ? "border-gold bg-gold/10 shadow-[0_0_24px_-10px_rgba(201,165,76,0.9)]" : r.earned ? "border-gold-muted/60 bg-card" : "border-border bg-card/60",
+                )}
               >
-                <span className="rank-num">
-                  <span>{r.level}</span>
-                </span>
-                <span className="rank-art">
+                <span className="relative block w-full overflow-hidden rounded-lg">
                   {art ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={art}
-                      srcSet={badgeSrcSet(getBadgeArtwork(r.category, r.level))}
-                      sizes="160px"
+                      srcSet={badgeSrcSet(meta)}
+                      sizes="(min-width: 640px) 160px, 30vw"
                       alt=""
-                      width={getBadgeArtwork(r.category, r.level)?.width}
-                      height={getBadgeArtwork(r.category, r.level)?.height}
+                      width={meta?.width}
+                      height={meta?.height}
                       draggable={false}
                       decoding="async"
+                      loading="lazy"
+                      className={cn("h-auto w-full", !r.earned && "opacity-45 saturate-50")}
                     />
                   ) : null}
-                  {r.earned ? null : (
-                    <span className="rank-lock">
-                      <Lock aria-hidden />
+                  {r.earned ? (
+                    <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-gold text-black">
+                      <Check className="size-3.5" aria-hidden />
+                    </span>
+                  ) : (
+                    <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-black/70 text-muted-foreground">
+                      <Lock className="size-3" aria-hidden />
                     </span>
                   )}
                 </span>
-                <span className="rank-text">
-                  <span className="rank-name">{r.name}</span>
-                  <span className="rank-ref">{r.reference}</span>
-                  <span className="rank-theme">{r.theme}</span>
-                  {r.earned ? (
-                    <>
-                      <span className="rank-state is-done">
-                        <Check aria-hidden /> Earned
-                      </span>
-                      <span className="rank-bar is-full" aria-hidden>
-                        <span style={{ width: "100%" }} />
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="rank-state">
-                        {Math.min(progress.count, r.threshold).toLocaleString("en-US")} / {r.threshold.toLocaleString("en-US")} {unit(r.threshold)}
-                      </span>
-                      <span className="rank-bar" aria-hidden>
-                        <span style={{ width: `${Math.min(100, Math.round((progress.count / r.threshold) * 100))}%` }} />
-                      </span>
-                    </>
-                  )}
-                  <span className="sr-only">
-                    , rank {r.level} of 9, {r.earned ? "earned" : "locked"}
-                  </span>
+                <span className={cn("text-xs font-semibold leading-tight", r.earned ? "text-foreground" : "text-muted-foreground")}>{r.name}</span>
+                <span className="text-[0.6875rem] leading-tight text-muted-foreground tabular-nums">
+                  {r.earned ? (r.earnedAt ? shortDate(r.earnedAt) : "Earned") : next ? `${left.toLocaleString("en-US")} ${unit(left)} to go` : `${r.threshold.toLocaleString("en-US")} ${unit(r.threshold)}`}
                 </span>
+                {next && (
+                  <span className="mt-0.5 block h-1 w-full overflow-hidden rounded-full bg-elevated" aria-hidden>
+                    <span className="block h-full rounded-full bg-gold-gradient" style={{ width: `${progress.percentToNext}%` }} />
+                  </span>
+                )}
               </button>
-              {r.earned && verses[r.reference] ? (
-                <figure className={cn("rank-verse", current && "is-current")}>
-                  <blockquote className="rank-verse-text">
-                    <ScriptureText text={verses[r.reference]} parts={verseParts?.[r.reference]} />
-                  </blockquote>
-                  <figcaption className="rank-verse-ref">
-                    {r.reference} ({translation})
-                  </figcaption>
-                </figure>
-              ) : null}
             </li>
           );
         })}

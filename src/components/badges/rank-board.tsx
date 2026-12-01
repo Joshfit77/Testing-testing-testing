@@ -3,7 +3,7 @@
 import { Lock } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BadgeArt } from "@/components/badges/badge-art";
-import { RankLadder } from "@/components/badges/rank-ladder";
+import { RankGrid } from "@/components/badges/rank-ladder";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { RANK_CATEGORIES, type CategoryProgress, type RankCategory, type RankState } from "@/lib/domain/ranks";
@@ -148,7 +148,7 @@ export function RankBoard({
         </button>
         <p className="text-xs text-muted-foreground">{info.counts}</p>
 
-        <RankLadder progress={current} onOpen={setOpen} verses={verses} verseParts={verseParts} translation={translation} />
+        <RankGrid progress={current} onOpen={setOpen} />
       </div>
 
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
@@ -185,7 +185,8 @@ function VerseBlock({ reference, verse, parts, translation }: { reference: strin
 
 function RankDetail({ rank, progress, verse, parts, translation }: { rank: RankState; progress: CategoryProgress; verse: string | undefined; parts?: TextPart[]; translation: string }) {
   const info = RANK_CATEGORIES.find((c) => c.id === rank.category)!;
-  const pct = rank.earned ? 100 : Math.min(100, Math.round((progress.count / rank.threshold) * 100));
+  // The next rank is measured from the current one, as on the card and the grid; ranks further off, from zero.
+  const pct = rank.earned ? 100 : progress.next?.level === rank.level ? progress.percentToNext : Math.min(100, Math.round((progress.count / rank.threshold) * 100));
   return (
     <div className="space-y-4">
       <div className="flex flex-col items-center text-center">
@@ -213,13 +214,14 @@ function RankDetail({ rank, progress, verse, parts, translation }: { rank: RankS
           <>
             <ProgressBar value={pct} label={`${rank.name} progress`} />
             <p className="text-xs text-muted-foreground">
-              {Math.min(progress.count, rank.threshold).toLocaleString("en-US")} / {rank.threshold.toLocaleString("en-US")} {rank.threshold === 1 ? info.unit[0] : info.unit[1]}
+              {Math.min(progress.count, rank.threshold).toLocaleString("en-US")} / {rank.threshold.toLocaleString("en-US")} {rank.threshold === 1 ? info.unit[0] : info.unit[1]} ·{" "}
+              {(rank.threshold - Math.min(progress.count, rank.threshold)).toLocaleString("en-US")} to go
             </p>
           </>
         )}
       </div>
       {rank.category === "faith" ? (
-        <p className="text-xs text-muted-foreground">Faith ranks celebrate showing up. They don&apos;t measure your faith or your worth to God.</p>
+        <p className="text-xs text-muted-foreground">Faith ranks celebrate showing up. They don&apos;t measure your faith, your holiness or your worth to God, and nothing here earns His favor.</p>
       ) : null}
     </div>
   );

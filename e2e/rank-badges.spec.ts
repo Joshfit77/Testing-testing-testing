@@ -44,11 +44,10 @@ test.describe("rank badges (Fitness, Food, Faith)", () => {
     await reveal.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("button", { name: /Seed.*rank 1 of 9, earned/ })).toBeVisible();
     await expect(page.getByRole("tab", { name: /Faith/ })).toContainText("Rank 1 of 9");
-    // An earned rank shows its verse on the badge list; locked ranks don't yet.
+    // The collection shows the earned badge with the day it was earned; its verse is in the badge's own view (below).
     const faithRanks = page.getByRole("list", { name: "Faith ranks" });
-    await expect(faithRanks.getByText("Mark 4:26 (BSB)")).toBeVisible();
-    await expect(faithRanks.getByText(/The kingdom of God is like a man who scatters seed/)).toBeVisible();
-    await expect(faithRanks.getByText("1 Peter 2:2 (BSB)")).toHaveCount(0);
+    await expect(faithRanks.getByRole("button", { name: /Seed.*rank 1 of 9, earned/ })).toContainText(/\w{3} \d{1,2}, \d{4}/);
+    await expect(faithRanks.getByRole("button", { name: /Sprout.*rank 2 of 9, locked/ })).toContainText("to go");
 
     // After a reload it is still earned, and the reveal doesn't repeat.
     await page.reload();
@@ -71,16 +70,17 @@ test.describe("rank badges (Fitness, Food, Faith)", () => {
       await page.setViewportSize({ width, height: 844 });
       for (const tab of ["fitness", "food", "faith"]) {
         await page.goto(`/progress/badges?tab=${tab}`);
-        const rows = page.locator(".rank-row");
-        await expect(rows).toHaveCount(9);
+        const cells = page.getByTestId("rank-grid").getByRole("button");
+        await expect(cells).toHaveCount(9);
         // Wait until every badge image has loaded and been laid out.
         await expect
-          .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".rank-art img")].filter((i) => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 0).length))
+          .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('[data-testid="rank-grid"] img')].filter((i) => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 0).length))
           .toBe(9);
         const report = await page.evaluate(async () => {
-          const imgs = [...document.querySelectorAll<HTMLImageElement>(".rank-art img")];
+          const imgs = [...document.querySelectorAll<HTMLImageElement>('[data-testid="rank-grid"] img')];
           await Promise.all(imgs.map((img) => img.decode().catch(() => undefined)));
           const box = (el: Element) => el.getBoundingClientRect();
+          const cells = [...document.querySelectorAll<HTMLElement>('[data-testid="rank-grid"] button')];
           return {
             overflow: document.documentElement.scrollWidth - window.innerWidth,
             images: imgs.map((img) => ({
@@ -91,16 +91,15 @@ test.describe("rank badges (Fitness, Food, Faith)", () => {
               // How much the screen enlarges the file (above 1 means drawing past its own detail).
               upscale: (box(img).width * window.devicePixelRatio) / img.naturalWidth,
             })),
-            // Rank number, art and text share a vertical centre line.
-            centres: [...document.querySelectorAll(".rank-row")].map((row) =>
-              [".rank-num", ".rank-art", ".rank-text"].map((s) => { const b = box(row.querySelector(s)!); return b.top + b.height / 2; }),
-            ),
-            clippedNames: [...document.querySelectorAll<HTMLElement>(".rank-name")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
+            // Three badges to a row, each row's cells the same height, nothing spilling out of its cell.
+            tops: cells.map((c) => Math.round(box(c).top)),
+            heights: cells.map((c) => Math.round(box(c).height)),
+            spilling: cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.getAttribute("aria-label")),
           };
         });
         const where = `${tab} at ${width}px`;
         expect(report.overflow, where).toBeLessThanOrEqual(0);
-        expect(report.clippedNames, where).toEqual([]);
+        expect(report.spilling, where).toEqual([]);
         for (const img of report.images) {
           expect(img.loaded, where).toBe(true);
           expect(Math.abs(img.natural - 2), where).toBeLessThan(0.01); // every file is 2 : 1 ...
@@ -108,9 +107,9 @@ test.describe("rank badges (Fitness, Food, Faith)", () => {
           expect(img.w, where).toBeCloseTo(report.images[0]!.w, 0); // all nine the same size
           expect(img.upscale, where).toBeLessThanOrEqual(1.1); // never stretched past the file's own detail
         }
-        for (const [num, art, text] of report.centres) {
-          expect(Math.abs(num! - art!), where).toBeLessThanOrEqual(2);
-          expect(Math.abs(text! - art!), where).toBeLessThanOrEqual(2);
+        for (const row of [0, 3, 6]) {
+          expect(new Set(report.tops.slice(row, row + 3)).size, where).toBe(1);
+          expect(new Set(report.heights.slice(row, row + 3)).size, where).toBe(1);
         }
       }
     }

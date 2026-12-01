@@ -52,8 +52,8 @@ test.describe("a new member's first look", () => {
     // Badges: every rank not started, the first one a single workout away.
     await page.goto("/progress/badges");
     await expect(page.getByText("Not started")).toHaveCount(3);
-    // Exact text: the badge-progress work adds its own "0 / 1 workouts" progress line to this page.
-    await expect(page.getByText("0 / 1 workout", { exact: true })).toBeVisible();
+    // The first Fitness badge says exactly how far away it is.
+    await expect(page.getByRole("button", { name: /Foundation.*rank 1 of 9, locked/ })).toContainText("1 workout to go");
     await noBrokenValues(page);
 
     // Overview: zero workouts and an empty chart, not a trend drawn from nothing. The only bodyweight is the one

@@ -105,10 +105,18 @@ for (const size of sizes) {
       await expect(page.getByTestId("badge-unlocked").first()).toBeVisible();
       const locked = page.getByTestId("badge-progress");
       expect(await locked.count()).toBeGreaterThan(0);
-      const first = locked.first();
-      await expect(first.getByRole("progressbar")).toBeVisible();
-      await expect(first.getByText(/^\d+%$/)).toBeVisible();
-      await expect(first.getByText(/(remaining|to go|in a row|more days?)$/)).toBeVisible();
+      // The collection is a grid; each badge opens its own view with the progress, the percentage and what remains.
+      await locked.first().click();
+      const detail = page.getByRole("dialog");
+      await expect(detail.getByRole("progressbar")).toBeVisible();
+      await expect(detail.getByText(/^\d+%$/)).toBeVisible();
+      await expect(detail.getByText(/(remaining|to go|in a row|more days?)$/)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await page.getByTestId("badge-unlocked").first().click();
+      await expect(page.getByRole("dialog").getByText(/^Earned /)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("badges-recent")).toBeVisible();
+      await expect(page.getByTestId("badges-next")).toBeVisible();
       await fitsWidth(page);
     });
   });
