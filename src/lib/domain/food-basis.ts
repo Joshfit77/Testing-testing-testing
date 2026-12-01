@@ -24,6 +24,8 @@ export interface FoodBasis {
    * incomplete ("at least …") rather than treated as a real zero (SPEC §8).
    */
   missing?: MacroKey[];
+  /** The member replaced the source's values with their own for this entry (shown as "Corrected by you"). */
+  corrected?: boolean;
 }
 
 export type MacroKey = "protein_g" | "carbs_g" | "fat_g";
@@ -188,6 +190,7 @@ export function sanitizeBasis(raw: unknown): FoodBasis | null {
       fiber_g: n(p.fiber_g, 10_000),
       sugar_g: n(p.sugar_g, 10_000),
       sodium_mg: n(p.sodium_mg, 1_000_000),
+      ...(n(p.saturated_fat_g, 10_000) == null ? {} : { saturated_fat_g: n(p.saturated_fat_g, 10_000) }),
     },
     ...(b.servingOnly === true ? { servingOnly: true } : {}),
     ...(servingGrams && servingGrams > 0 ? { servingGrams } : {}),
@@ -195,6 +198,59 @@ export function sanitizeBasis(raw: unknown): FoodBasis | null {
     ...(b.liquid === true ? { liquid: true } : {}),
     ...(portions?.length ? { portions } : {}),
     ...(missing.length ? { missing } : {}),
+    ...(b.corrected === true ? { corrected: true } : {}),
+  };
+}
+
+/**
+ * The basis of an entry the member typed by hand (Quick add, manual entry). It exists only when a macro was left
+ * blank, to mark that macro as not listed: a blank is unknown, not zero.
+ */
+export function typedEntryBasis(item: { calories: number; protein_g: number; carbs_g: number; fat_g: number; missing?: MacroKey[] }): FoodBasis | null {
+  const missing = MACRO_KEYS.filter((k) => item.missing?.includes(k));
+  if (!missing.length) return null;
+  const known = (k: MacroKey, v: number) => (missing.includes(k) ? 0 : v);
+  return {
+    per100: { calories: Math.round(item.calories), protein_g: known("protein_g", item.protein_g), carbs_g: known("carbs_g", item.carbs_g), fat_g: known("fat_g", item.fat_g) },
+    servingOnly: true,
+    missing,
+  };
+}
+
+/**
+ * A logged entry whose values the member corrected (for the amount logged). Their numbers replace the source's for
+ * this one entry: the stored columns become exactly what they typed, and the basis is rebuilt so a later change of
+ * amount scales from the corrected values (per 100 g or ml when the entry's weight is known, per serving otherwise).
+ * A macro left blank becomes "not listed". Fibre, sugar, sodium and saturated fat from the old source are dropped
+ * rather than kept beside numbers they no longer belong to.
+ */
+export function correctedEntry(
+  existing: FoodBasis,
+  logged: { grams: number | null; servings: number; quantity: number | null },
+  values: { calories: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null },
+): { basis: FoodBasis; columns: { calories: number; protein_g: number; carbs_g: number; fat_g: number } } {
+  const missing = MACRO_KEYS.filter((k) => values[k] == null);
+  const grams = logged.grams ?? 0;
+  const byWeight = !existing.servingOnly && grams > 0;
+  const servings = Math.max(0.01, (existing.servingOnly ? (logged.quantity ?? logged.servings) : logged.servings) || 1);
+  // Kept to three decimals so the amount logged gives back the corrected numbers after rounding.
+  const per = (v: number | null) => Math.round((v ?? 0) * (byWeight ? 100 / grams : 1 / servings) * 1000) / 1000;
+  const basis: FoodBasis = {
+    per100: { calories: per(values.calories), protein_g: per(values.protein_g), carbs_g: per(values.carbs_g), fat_g: per(values.fat_g) },
+    ...(byWeight
+      ? {
+          ...(existing.servingGrams ? { servingGrams: existing.servingGrams } : {}),
+          ...(existing.servingLabel ? { servingLabel: existing.servingLabel } : {}),
+          ...(existing.liquid ? { liquid: true } : {}),
+          ...(existing.portions?.length ? { portions: existing.portions } : {}),
+        }
+      : { servingOnly: true, ...(existing.servingLabel ? { servingLabel: existing.servingLabel } : {}) }),
+    ...(missing.length ? { missing } : {}),
+    corrected: true,
+  };
+  return {
+    basis,
+    columns: { calories: Math.round(values.calories), protein_g: round1(values.protein_g ?? 0), carbs_g: round1(values.carbs_g ?? 0), fat_g: round1(values.fat_g ?? 0) },
   };
 }
 

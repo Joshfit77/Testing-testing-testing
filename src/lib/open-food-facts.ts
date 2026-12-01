@@ -19,6 +19,7 @@ export const OFF_FIELDS = [
   "serving_size",
   "serving_quantity",
   "serving_quantity_unit",
+  "categories_tags",
   "nutriments",
 ] as const;
 
@@ -31,6 +32,7 @@ export interface NutritionValues {
   sugar_g?: number | null;
   /** Milligrams (OFF reports sodium in grams). */
   sodium_mg?: number | null;
+  saturated_fat_g?: number | null;
 }
 
 export interface BarcodeProduct {
@@ -47,7 +49,7 @@ export interface BarcodeProduct {
   unit: "g" | "ml";
   per100: NutritionValues | null;
   perServing: NutritionValues | null;
-  /** Nutrients that were absent and are shown as 0. */
+  /** Macros the product doesn't list. They count 0 toward totals, which are then shown as a minimum, and are shown as "—". */
   missing: ("protein" | "carbs" | "fat")[];
 }
 
@@ -71,6 +73,7 @@ export interface OffProductResponse {
     serving_size?: string;
     serving_quantity?: number | string;
     serving_quantity_unit?: string;
+    categories_tags?: unknown;
     nutriments?: Record<string, number | string | undefined>;
   };
 }
@@ -104,6 +107,7 @@ function readBasis(n: Record<string, unknown>, basis: "100g" | "serving", perHun
   // Labels in many countries list salt instead of sodium; sodium = salt ÷ 2.5.
   const salt = num(n[`salt_${basis}`], 100 * cap);
   const sodiumG = num(n[`sodium_${basis}`], 100 * cap) ?? (salt == null ? null : salt / 2.5);
+  const saturated = num(n[`saturated-fat_${basis}`], 100 * cap);
   const missing: BarcodeProduct["missing"] = [];
   if (protein == null) missing.push("protein");
   if (carbs == null) missing.push("carbs");
@@ -112,6 +116,7 @@ function readBasis(n: Record<string, unknown>, basis: "100g" | "serving", perHun
     values: { calories: round1(calories), protein_g: round1(protein ?? 0), carbs_g: round1(carbs ?? 0), fat_g: round1(fat ?? 0), fiber_g: fiber == null ? null : round1(fiber),
       ...(sugar == null ? {} : { sugar_g: round1(sugar) }),
       ...(sodiumG == null ? {} : { sodium_mg: Math.round(sodiumG * 1000) }),
+      ...(saturated == null ? {} : { saturated_fat_g: round1(saturated) }),
     },
     missing,
   };
@@ -127,7 +132,19 @@ export function scaleNutrition(v: NutritionValues, factor: number): NutritionVal
     fiber_g: v.fiber_g == null ? null : round1(v.fiber_g * factor),
     ...(v.sugar_g == null ? {} : { sugar_g: round1(v.sugar_g * factor) }),
     ...(v.sodium_mg == null ? {} : { sodium_mg: Math.round(v.sodium_mg * factor) }),
+    ...(v.saturated_fat_g == null ? {} : { saturated_fat_g: round1(v.saturated_fat_g * factor) }),
   };
+}
+
+/**
+ * Whether a product's values are per 100 ml (a drink) or per 100 g. Its category decides when it has one: ice cream
+ * sold as "500 ml", soy sauce or syrup are foods, not drinks. Only a product without any category falls back to how
+ * its serving or pack size is written. The diary lookup and the product page both use this, so the same drink is
+ * never per 100 g in one place and per 100 ml in the other.
+ */
+export function quantityUnit(categories: string[], servingUnit: unknown, quantity: string | null): "g" | "ml" {
+  if (categories.length) return categories.includes("en:beverages") ? "ml" : "g";
+  return String(servingUnit ?? "").toLowerCase() === "ml" || /\b\d+(?:[.,]\d+)?\s*(ml|cl|l)\b/i.test(quantity ?? "") ? "ml" : "g";
 }
 
 /**
@@ -142,7 +159,8 @@ export function normalizeOffProduct(json: OffProductResponse | null | undefined,
   const name = text(p.product_name, 160) ?? text(p.product_name_en, 160) ?? text(p.generic_name, 160) ?? (brand ? `${brand} product` : `Product ${code}`);
   const nutriments = (p.nutriments ?? {}) as Record<string, unknown>;
 
-  const unit: "g" | "ml" = p.serving_quantity_unit?.toLowerCase() === "ml" ? "ml" : "g";
+  const categories = Array.isArray(p.categories_tags) ? p.categories_tags.filter((t): t is string => typeof t === "string").slice(0, 40) : [];
+  const unit = quantityUnit(categories, p.serving_quantity_unit, text(p.quantity, 60));
   const servingQuantity = num(p.serving_quantity, 5000);
   const serving = servingQuantity && servingQuantity > 0 ? round1(servingQuantity) : null;
 

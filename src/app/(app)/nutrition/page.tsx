@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { NotificationTodaySync } from "@/components/notifications/notification-sync";
-import { BarChart3, BookMarked, Camera, ScanBarcode, CalendarClock, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Coffee, Cookie, Moon, Pill, Salad, Scale, ShoppingCart, Sun, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
+import { BarChart3, BookMarked, Camera, ScanBarcode, CalendarClock, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Coffee, Cookie, Moon, Pill, Salad, Scale, ShoppingCart, Sun, Trash2, TrendingUp, type LucideIcon, Star, ChefHat, ShieldCheck } from "lucide-react";
 import { ProTag } from "@/components/nutrition/pro-tag";
 import { BarSeriesChart } from "@/components/charts/charts";
 import { MainHeader } from "@/components/shell/main-header";
@@ -126,9 +126,18 @@ function editableItem(i: MealRow["meal_items"][number], mealType: string, favori
       ? null
       : i.source === "custom"
         ? "Entered by hand, so it scales by servings of the values you entered."
-        : "Logged before amounts were saved, so it scales by servings of what you logged.",
+        : i.source === "photo"
+          ? "Estimated from a photo, so it scales by servings of the estimate you confirmed."
+          : "Logged before amounts were saved, so it scales by servings of what you logged.",
     sourceKey: isFavoritableKey(i.source) ? i.source : null,
     source: i.source,
+    corrected: Boolean(stored?.corrected),
+    values: {
+      calories: Number(i.calories),
+      protein_g: missing.has("protein_g") ? null : Number(i.protein_g),
+      carbs_g: missing.has("carbs_g") ? null : Number(i.carbs_g),
+      fat_g: missing.has("fat_g") ? null : Number(i.fat_g),
+    },
     favorite: Boolean(i.source && favoriteKeys.has(i.source)),
     summary: `${amount ? `${amount} · ` : ""}${Math.round(Number(i.calories))} kcal · P ${macro("protein_g", Number(i.protein_g))} · C ${macro("carbs_g", Number(i.carbs_g))} · F ${macro("fat_g", Number(i.fat_g))}`,
   };
@@ -679,7 +688,108 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         </Button>
       </nav>
 
-      {/* Logging first: the three ways to add food, on the first screen, each a full-height button. */}
+      {/* The day at a glance comes first: calories eaten, the goal and what is left, the three macros and water.
+          Logging sits directly beneath it, then the meals. */}
+      <section id="totals" className="rounded-2xl border border-border bg-card p-4" aria-labelledby="totals-title" data-testid="nutrition-summary">
+        <h2 id="totals-title" className="sr-only">
+          Daily totals
+        </h2>
+        <div className="flex items-center gap-4">
+          <ProgressRing
+            size={132}
+            stroke={11}
+            ariaLabel="Calories eaten of daily goal"
+            value={progressPct(totals.calories, goals?.calories ?? 0)}
+            label={
+              <span className={`font-display text-[1.75rem] font-bold leading-none tabular-nums ${remaining != null && remaining < 0 ? "text-destructive-foreground" : ""}`} data-testid="summary-ring-value">
+                {(remaining != null ? Math.abs(remaining) : food).toLocaleString()}
+              </span>
+            }
+            sublabel={<span className="mt-1 block text-xs text-foreground/90">{remaining == null ? "kcal eaten" : remaining < 0 ? "kcal over" : "kcal left"}</span>}
+          />
+          <dl className="min-w-0 flex-1 divide-y divide-border text-body" data-testid="summary-calories">
+            <div className="flex items-baseline justify-between gap-2 pb-2">
+              <dt className="text-muted-foreground">Eaten</dt>
+              <dd className="font-display text-xl font-bold tabular-nums" data-testid="summary-eaten">
+                {food.toLocaleString()} <span className="text-xs font-medium text-muted-foreground">kcal</span>
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 py-2">
+              <dt className="text-muted-foreground">Goal</dt>
+              <dd className="font-display text-xl font-bold tabular-nums" data-testid="summary-goal">
+                {goals ? goals.calories.toLocaleString() : "—"} {goals && <span className="text-xs font-medium text-muted-foreground">kcal</span>}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 pt-2">
+              <dt className="text-muted-foreground">{exercise ? "Exercise (est.)" : "Remaining"}</dt>
+              <dd className={`font-display text-xl font-bold tabular-nums ${exercise ? "" : remaining != null && remaining < 0 ? "text-destructive-foreground" : "text-gold-highlight"}`} data-testid="summary-third">
+                {exercise ? `+${exercise.toLocaleString()}` : remaining != null ? remaining.toLocaleString() : "—"}{" "}
+                {(exercise || remaining != null) && <span className="text-xs font-medium text-muted-foreground">kcal</span>}
+              </dd>
+            </div>
+          </dl>
+        </div>
+        {goals && remaining != null && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {exercise ? (
+              <>
+                <span className={`font-semibold tabular-nums ${remaining < 0 ? "text-destructive-foreground" : "text-gold-highlight"}`}>{Math.abs(remaining).toLocaleString()}</span> kcal{" "}
+                {remaining < 0 ? "over" : "left"} after {exercise.toLocaleString()} from exercise.{" "}
+              </>
+            ) : null}
+            <a href="#budget" className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-gold">
+              How this is worked out
+            </a>
+          </p>
+        )}
+        <dl className="mt-4 grid grid-cols-3 gap-3" data-testid="summary-macros">
+          {(
+            [
+              ["Protein", totals.protein_g, goals?.protein_g, "protein_g", "bg-[#5aa9ff]"],
+              ["Carbs", totals.carbs_g, goals?.carbs_g, "carbs_g", "bg-gold-gradient"],
+              ["Fat", totals.fat_g, goals?.fat_g, "fat_g", "bg-[#b48cff]"],
+            ] as const
+          ).map(([l, v, g, key, bar]) => (
+            <div key={l} className="min-w-0">
+              <dt className="text-sm font-semibold">{l}</dt>
+              <dd className="mt-0.5 text-sm tabular-nums text-muted-foreground" data-incomplete={incomplete.includes(key) ? "true" : undefined}>
+                {incomplete.includes(key) ? <span title="At least: some entries don't list this macro">≥ </span> : null}
+                <span className="font-semibold text-foreground">{Math.round(v)}</span>
+                {g ? ` / ${g}` : ""} g
+              </dd>
+              <dd className="mt-1.5">
+                <ProgressBar value={g ? progressPct(v, g) : 0} label={`${l} progress`} barClassName={bar} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {anyEstimate && <p className="mt-3 text-sm text-muted-foreground">Includes estimated entries (marked “estimate”).</p>}
+        {incomplete.length > 0 && (
+          <p className="mt-2 text-sm text-muted-foreground" data-testid="incomplete-macros">
+            {incomplete.map((k) => ({ protein_g: "Protein", carbs_g: "Carbs", fat_g: "Fat" })[k]).join(", ")} {incomplete.length === 1 ? "is" : "are"} a minimum: some entries don&apos;t list{" "}
+            {incomplete.length === 1 ? "it" : "them"} (shown as “—”).
+          </p>
+        )}
+        {!goals && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            No daily target set: log food without counting, or set one under{" "}
+            <a href="#targets" className="font-semibold text-gold-highlight underline">
+              Targets &amp; calorie budget
+            </a>
+            .
+          </p>
+        )}
+        {nutritionSections.includes("water") && (
+          <div className="mt-4 border-t border-border pt-4" aria-labelledby="water-title" role="group">
+            <h3 id="water-title" className="sr-only">
+              Water
+            </h3>
+            <WaterCard date={date} totalMl={water} goalMl={goals?.water_ml ?? null} />
+          </div>
+        )}
+      </section>
+
+      {/* Logging: the three ways to add food, each a full-height button, directly under the day's summary. */}
       <div className="grid grid-cols-3 gap-3" data-testid="log-actions">
         {/* Add food, and Scan barcode (the same sheet, on its Scan tab: logging, not the Nutrition Score analyser,
             which stays under More tools). */}
@@ -707,79 +817,32 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         </Button>
       </div>
 
+
+      {/* The places members go next, one tap from the dashboard instead of inside a folded group. */}
+      <nav aria-label="Nutrition shortcuts" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" data-testid="nutrition-shortcuts">
+        {(
+          [
+            [`/nutrition?date=${date}&add=1&tab=favorites`, "Favorites", Star, false],
+            ["/nutrition/recipes", "Recipes", ChefHat, false],
+            ["/nutrition/planner", "Meal planner", CalendarDays, !planningIncluded],
+            ["/nutrition/saved-meals", "Saved meals", BookMarked, false],
+            ["/nutrition/scanner", "Food quality", ShieldCheck, false],
+            ["/nutrition/grocery", "Grocery list", ShoppingCart, !planningIncluded],
+          ] as const
+        ).map(([href, text, Icon, pro]) => (
+          <Link
+            key={href}
+            href={href}
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:border-gold-muted"
+          >
+            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            {text}
+            {pro && <ProTag />}
+          </Link>
+        ))}
+      </nav>
+
       {nutritionSections.includes("relog") && <QuickRelog date={date} recent={recent} frequent={frequent} max={4} />}
-
-      <section id="totals" className="rounded-2xl border border-border bg-card p-4" aria-labelledby="totals-title">
-        <h2 id="totals-title" className="sr-only">
-          Daily totals
-        </h2>
-        <div className="flex items-center gap-4">
-          <ProgressRing
-            size={136}
-            stroke={11}
-            ariaLabel="Calories eaten of daily goal"
-            value={progressPct(totals.calories, goals?.calories ?? 0)}
-            label={<span className="font-display text-[1.625rem] font-bold leading-none tabular-nums">{Math.round(totals.calories).toLocaleString()}</span>}
-            sublabel={
-              <>
-                {goals ? <span className="mt-1 block text-xs text-foreground/90">of {goals.calories.toLocaleString()} cal</span> : <span className="mt-1 block text-xs text-foreground/90">calories</span>}
-              </>
-            }
-          />
-          <dl className="min-w-0 flex-1 space-y-3">
-            {(
-              [
-                ["Protein", totals.protein_g, goals?.protein_g, "protein_g", "bg-[#5aa9ff]"],
-                ["Carbs", totals.carbs_g, goals?.carbs_g, "carbs_g", "bg-gold-gradient"],
-                ["Fat", totals.fat_g, goals?.fat_g, "fat_g", "bg-[#b48cff]"],
-              ] as const
-            ).map(([l, v, g, key, bar]) => (
-              <div key={l} className="flex flex-wrap items-baseline justify-between gap-x-2 text-body">
-                <dt className="font-semibold">{l}</dt>
-                <dd className="tabular-nums text-muted-foreground" data-incomplete={incomplete.includes(key) ? "true" : undefined}>
-                  {incomplete.includes(key) ? <span title="At least: some entries don't list this macro">≥ </span> : null}
-                  {Math.round(v)}
-                  {g ? ` / ${g}` : ""} g
-                </dd>
-                <dd className="mt-1 basis-full">
-                  <ProgressBar value={g ? progressPct(v, g) : 0} label={`${l} progress`} barClassName={bar} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        {goals && remaining != null && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            <span className={`font-semibold tabular-nums ${remaining < 0 ? "text-destructive-foreground" : "text-gold-highlight"}`}>{remaining}</span> kcal remaining today
-            {exercise ? ` (after ${exercise} from exercise)` : ""}.
-          </p>
-        )}
-        {anyEstimate && <p className="mt-2 text-sm text-gold">Includes estimated entries (marked “estimate”).</p>}
-        {incomplete.length > 0 && (
-          <p className="mt-2 text-sm text-gold" data-testid="incomplete-macros">
-            {incomplete.map((k) => ({ protein_g: "Protein", carbs_g: "Carbs", fat_g: "Fat" })[k]).join(", ")} {incomplete.length === 1 ? "is" : "are"} a minimum: some entries don&apos;t list{" "}
-            {incomplete.length === 1 ? "it" : "them"} (shown as “—”).
-          </p>
-        )}
-        {!goals && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            No daily target set: log food without counting, or set one under{" "}
-            <a href="#targets" className="font-semibold text-gold-highlight underline">
-              Targets &amp; calorie budget
-            </a>
-            .
-          </p>
-        )}
-      </section>
-
-      {nutritionSections.includes("water") && (
-        <section className="rounded-2xl border border-border bg-card p-4" aria-labelledby="water-title">
-          <h2 id="water-title" className={`mb-2 ${h2}`}>
-            Water
-          </h2>
-          <WaterCard date={date} totalMl={water} goalMl={goals?.water_ml ?? 2500} />
-        </section>
-      )}
 
       <section aria-labelledby="meals-title" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

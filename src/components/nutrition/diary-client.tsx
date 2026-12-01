@@ -72,6 +72,8 @@ export function QuickAddDialog({
             carbs_g: Number(values.carbs_g || 0),
             fat_g: Number(values.fat_g || 0),
             isEstimate: false,
+            // A macro left blank is unknown, not zero: the day's total for it is then shown as a minimum.
+            missing: (["protein_g", "carbs_g", "fat_g"] as const).filter((k) => String(values[k] ?? "").trim() === ""),
           },
         });
         setResult(res.ok ? { ...res, message: `Added ${Math.round(Number(values.calories))} kcal to ${mealName}.` } : res);

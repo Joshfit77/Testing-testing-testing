@@ -15,6 +15,8 @@ export interface Per100 {
   fiber_g?: number | null;
   sugar_g?: number | null;
   sodium_mg?: number | null;
+  /** Listed by packaged-food sources; shown with the amount, not stored in its own diary column. */
+  saturated_fat_g?: number | null;
 }
 
 export interface FoodUnit {
@@ -71,6 +73,7 @@ export function nutritionForGrams(per100: Per100, grams: number) {
     fiber_g: opt(per100.fiber_g),
     sugar_g: opt(per100.sugar_g),
     sodium_mg: per100.sodium_mg == null ? null : Math.round(per100.sodium_mg * k),
+    ...(per100.saturated_fat_g == null ? {} : { saturated_fat_g: round1(per100.saturated_fat_g * k) }),
   };
 }
 

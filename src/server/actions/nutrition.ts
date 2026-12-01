@@ -9,7 +9,7 @@ import { rateTowardGoal, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
 import { budgetSettingsSchema, customFoodSchema, mealTypeSchema, nutritionGoalsSchema, savedMealSchema, waterSchema } from "@/lib/validation/schemas";
 import { assertFeature, EntitlementError, requireUser } from "@/server/auth";
 import { OffUnavailableError } from "@/server/services/open-food-facts";
-import { basisFromLegacyItem, sanitizeBasis } from "@/lib/domain/food-basis";
+import { basisFromLegacyItem, correctedEntry, sanitizeBasis, typedEntryBasis } from "@/lib/domain/food-basis";
 import { amountFields, pickedFoodSchema, resolvePickedFood } from "@/server/services/food-resolve";
 import { amountColumns, derivedClientId, findOrCreateMeal, ITEM_COLUMNS, LIMITS_ERROR, scaleItem, withinLimits, type MealItemRow } from "@/server/services/diary-write";
 import { isRepeatOf } from "@/server/services/idempotency";
@@ -52,6 +52,8 @@ const logFoodInput = z.union([
     carbs_g: z.number().min(0).max(2000),
     fat_g: z.number().min(0).max(1000),
     isEstimate: z.boolean(),
+    /** Macros the member left blank: stored as "not listed" so totals say "at least", never as a real zero. */
+    missing: z.array(z.enum(["protein_g", "carbs_g", "fat_g"])).max(3).optional(),
   }),
 ]);
 
@@ -95,7 +97,7 @@ export async function logFoodAction(input: unknown): Promise<LogResult> {
         unit_label: null,
         amount_label: null,
         source: "custom",
-        basis: null,
+        basis: typedEntryBasis(item),
       };
     } else {
       // Nutrition values are always re-read server-side — never trusted from the client.
@@ -126,6 +128,44 @@ export async function logFoodAction(input: unknown): Promise<LogResult> {
     return { ...actionOk(message), itemIds: inserted ? [inserted.id as string] : [] };
   } catch (err) {
     return guard(err, "nutrition.log");
+  }
+}
+
+/**
+ * Correct a logged entry's values (for the amount logged) when the source is wrong: a mislabelled product, a
+ * database entry that doesn't match the pack. The member's numbers replace the source's for this one entry, which
+ * is then marked "Corrected by you"; later changes to its amount scale from the corrected values. A macro left
+ * blank becomes "not listed". Fibre, sugar and sodium from the old source are dropped rather than kept beside
+ * numbers they no longer belong to.
+ */
+export async function correctMealItemAction(input: unknown): Promise<ActionState> {
+  try {
+    const { user, supabase } = await nutritionCtx();
+    const macro = z.number().min(0).max(9_999).nullable();
+    const parsed = z.object({ id: uuid, calories: z.number().min(0).max(99_999), protein_g: macro, carbs_g: macro, fat_g: macro }).safeParse(input);
+    if (!parsed.success) return actionError("Enter calories, and macros as numbers of grams or left blank.");
+    const { id, calories, ...macros } = parsed.data;
+    const { data: item } = await supabase
+      .from("meal_items")
+      .select("id, name, servings, quantity, grams, calories, protein_g, carbs_g, fat_g, basis, meal:meals!inner(is_template)")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!item) return actionError("That entry couldn't be found. It may have been deleted.");
+    if ((item.meal as unknown as { is_template: boolean }).is_template) return actionError("Saved meals can't be edited here.");
+    const existing = sanitizeBasis(item.basis) ?? basisFromLegacyItem(item as unknown as Parameters<typeof basisFromLegacyItem>[0]);
+    const corrected = correctedEntry(existing, { grams: item.grams == null ? null : Number(item.grams), servings: Number(item.servings), quantity: item.quantity == null ? null : Number(item.quantity) }, { calories, ...macros });
+    const { error } = await supabase
+      .from("meal_items")
+      .update({ ...corrected.columns, fiber_g: null, sugar_g: null, sodium_mg: null, is_estimate: false, basis: corrected.basis })
+      .eq("id", id)
+      .eq("user_id", user.id);
+    if (error) throw error;
+    revalidatePath("/nutrition");
+    revalidatePath("/home");
+    return actionOk(`Corrected ${item.name as string}.`);
+  } catch (err) {
+    return guard(err, "nutrition.correct_item");
   }
 }
 

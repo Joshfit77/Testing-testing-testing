@@ -15,6 +15,10 @@
  * OFF field names follow its API v2 product format. OFF data is crowd-sourced and unverified: always check the label.
  */
 
+import { quantityUnit } from "@/lib/open-food-facts";
+
+export { quantityUnit };
+
 export const OFF_QUALITY_FIELDS = [
   "code",
   "product_name",
@@ -181,16 +185,6 @@ export interface OffQualityResponse {
   status?: number;
   code?: string;
   product?: Record<string, unknown>;
-}
-
-/**
- * Whether a product's values are per 100 ml (a drink) or per 100 g. Its category decides when it has one: ice cream
- * sold as "500 ml", soy sauce or syrup are foods, not drinks. Only a product without any category falls back to how
- * its pack size is written.
- */
-export function quantityUnit(categories: string[], servingUnit: unknown, quantity: string | null): "g" | "ml" {
-  if (categories.length) return categories.includes("en:beverages") ? "ml" : "g";
-  return String(servingUnit ?? "").toLowerCase() === "ml" || /\b\d+(?:[.,]\d+)?\s*(ml|cl|l)\b/i.test(quantity ?? "") ? "ml" : "g";
 }
 
 /** Normalise an OFF v2 product response. Null when the product isn't in OFF. */

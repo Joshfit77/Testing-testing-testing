@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mealForTime } from "@/lib/domain/meal-time";
 import { BarcodeScanner } from "@/components/nutrition/barcode-scanner";
-import { AmountPicker, basisSummary } from "@/components/nutrition/food-amount";
+import { AmountPicker, basisPer, macroSummary } from "@/components/nutrition/food-amount";
 import { FavoriteStar } from "@/components/nutrition/favorite-star";
 import { SourceBadge } from "@/components/nutrition/source-badge";
 import { DraftRestoredNotice } from "@/components/drafts/draft-notice";
@@ -126,7 +126,13 @@ export function ChoiceRow({
           {badge}
         </span>
         {food.detail && <span className="block text-xs text-muted-foreground">{food.detail}</span>}
-        <span className="block text-xs text-muted-foreground">{basisSummary(food.basis)}</span>
+        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground" data-testid="choice-values">
+          <span className="text-sm font-semibold tabular-nums text-foreground">
+            {Math.round(food.basis.per100.calories)} kcal
+          </span>
+          <span>{basisPer(food.basis)}</span>
+          <span className="tabular-nums">{macroSummary(food.basis)}</span>
+        </span>
       </button>
       {favorite !== undefined && <FavoriteStar food={food} initial={favorite} onChange={(on) => onFavorite?.(food, on)} className="mr-1" />}
     </li>
@@ -748,6 +754,7 @@ export function AddFoodDialog({
                           carbs_g: Number(manual.carbs_g || 0),
                           fat_g: Number(manual.fat_g || 0),
                           isEstimate: manual.isEstimate,
+                          missing: (["protein_g", "carbs_g", "fat_g"] as const).filter((k) => String(manual[k] ?? "").trim() === ""),
                         },
                         manualDraft.clear,
                       );
@@ -855,21 +862,25 @@ export function CustomFoodForm() {
   );
 }
 
-export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: number; goalMl: number }) {
+export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: number; goalMl: number | null }) {
   const { state, add } = useAddWater(date);
   const pct = goalMl ? Math.min(100, Math.round((totalMl / goalMl) * 100)) : 0;
-  const water = waterLitres(totalMl, goalMl);
+  // With no water goal set, the amount stands on its own: no invented target and no progress toward one.
+  const water = waterLitres(totalMl, goalMl ?? 0);
   return (
     <div className="space-y-3">
-      <div className="flex items-end justify-between">
-        <p className="font-display text-3xl font-bold tabular-nums" data-testid="water-total">
-          {water.total} <span className="text-base text-muted-foreground">of {water.goal} L</span>
-        </p>
-        <Droplets className="size-6 text-[#4A86C0]" aria-hidden />
-      </div>
-      <div role="progressbar" aria-label="Water intake" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-elevated">
-        <div className="h-full rounded-full bg-[#4A86C0] transition-[width]" style={{ width: `${pct}%` }} />
-      </div>
+      <p className="flex items-baseline gap-2 text-body">
+        <Droplets className="size-5 shrink-0 self-center text-[#4A86C0]" aria-hidden />
+        <span className="font-semibold">Water</span>
+        <span className="ml-auto font-display text-xl font-bold tabular-nums" data-testid="water-total">
+          {water.total} <span className="text-sm font-medium text-muted-foreground">{goalMl ? `of ${water.goal} L` : "L"}</span>
+        </span>
+      </p>
+      {goalMl ? (
+        <div role="progressbar" aria-label="Water intake" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-elevated">
+          <div className="h-full rounded-full bg-[#4A86C0] transition-[width]" style={{ width: `${pct}%` }} />
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {[250, 500, 750].map((ml) => (
           <form key={ml} action={() => add(ml)}>

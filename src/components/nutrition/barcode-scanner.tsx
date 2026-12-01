@@ -10,6 +10,7 @@ import { barcodeInputError, barcodeLookupCandidates, cleanBarcodeInput, type Ret
 import type { FoodChoice } from "@/lib/domain/food-basis";
 import { hapticSuccess, isNativeApp, nativeBarcodeScannerAvailable, scanBarcodeNative } from "@/lib/native";
 import { basisFromOffProduct, OFF_ATTRIBUTION, type BarcodeLookup, type BarcodeProduct } from "@/lib/open-food-facts";
+import { basisPer, macroSummary } from "./food-amount";
 
 type CameraState =
   | { kind: "idle" }
@@ -45,7 +46,7 @@ const FORMAT_MAP: Record<string, RetailBarcodeFormat> = { EAN_13: "ean13", UPC_A
 
 /** The amount-step choice for a found product: label serving first, then g/oz (or ml/fl oz). */
 export function offChoice(product: BarcodeProduct, format?: RetailBarcodeFormat): FoodChoice {
-  const missing = product.missing.length ? ` Not listed on this product: ${product.missing.join(", ")} (counted as 0).` : "";
+  const missing = product.missing.length ? ` Not listed for this product: ${product.missing.join(", ")}.` : "";
   return {
     key: `off:${product.code}`,
     kind: "off",
@@ -56,6 +57,31 @@ export function offChoice(product: BarcodeProduct, format?: RetailBarcodeFormat)
     basis: basisFromOffProduct(product),
     note: `${OFF_ATTRIBUTION}.${missing}`,
   };
+}
+
+/** What a found product provides, calories first: per label serving when it has one, and per 100 g or ml. */
+function FoundValues({ product }: { product: BarcodeProduct }) {
+  const basis = basisFromOffProduct(product);
+  const rows: [label: string, kcal: number][] = [];
+  if (product.perServing) rows.push([`Per serving${product.servingLabel ? ` (${product.servingLabel})` : ""}`, product.perServing.calories]);
+  if (product.per100) rows.push([`Per 100 ${product.unit}`, product.per100.calories]);
+  return (
+    <div className="rounded-xl bg-card/60 p-3">
+      <dl className="space-y-1.5">
+        {rows.map(([label, kcal], i) => (
+          <div key={label} className="flex items-baseline justify-between gap-3">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className={i === 0 ? "font-display text-2xl font-bold tabular-nums" : "text-sm font-semibold tabular-nums"}>
+              {Math.round(kcal)} <span className="text-xs font-medium text-muted-foreground">kcal</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs tabular-nums text-muted-foreground">
+        {macroSummary(basis)} {basisPer(basis)}
+      </p>
+    </div>
+  );
 }
 
 export function BarcodeScanner({
@@ -397,10 +423,12 @@ export function BarcodeScanner({
       )}
 
       {product && lookup.kind === "done" && (
-        <div className="space-y-2 rounded-xl border border-border bg-elevated/50 p-3">
-          <p className="text-sm">
-            Found <span className="font-semibold">{product.name}</span>.
-          </p>
+        <div className="space-y-3 rounded-xl border border-border bg-elevated/50 p-3" data-testid="barcode-found">
+          <div>
+            <p className="font-semibold leading-snug">{product.name}</p>
+            <p className="text-xs text-muted-foreground">{[product.brand, product.quantity].filter(Boolean).join(" · ") || `Barcode ${product.code}`}</p>
+          </div>
+          <FoundValues product={product} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" onClick={() => onFound(offChoice(product, lookup.format))}>
               Choose amount

@@ -25,11 +25,15 @@ test.describe("Narrow Gate Food IQ", () => {
     await signUpAndConfirm(page, uniqueEmail("quality-free"));
     await completeOnboarding(page);
     await page.goto("/nutrition");
-    // Scanning to log is on the first screen of Nutrition (the Add food sheet's Scan tab); the Nutrition Score
-    // analyser is one row in "More tools", honest about what it reads.
+    // The day's calories, macros and water come first; scanning to log (the Add food sheet's Scan tab) sits directly
+    // beneath them, still on the first screen. The Nutrition Score analyser is one tap away ("Food quality") and
+    // also a row in "More tools", honest about what it reads.
     const scanBox = (await page.getByRole("button", { name: "Scan barcode" }).boundingBox())!;
     const totalsBox = (await page.locator("section[aria-labelledby='totals-title']").boundingBox())!;
-    expect(scanBox.y).toBeLessThan(totalsBox.y);
+    expect(totalsBox.y).toBeLessThan(scanBox.y);
+    await expect(page.getByTestId("summary-calories")).toContainText("Eaten");
+    await expect(page.getByTestId("summary-calories")).toContainText("Goal");
+    await expect(page.getByRole("navigation", { name: "Nutrition shortcuts" }).getByRole("link", { name: "Food quality" })).toHaveAttribute("href", "/nutrition/scanner");
     await page.locator("main details", { hasText: "More tools" }).locator("summary").click();
     await expect(page.getByTestId("food-iq-cta")).toContainText("Nutrition Score");
     await expect(page.getByTestId("food-iq-cta")).toContainText("Check a packaged food's label and ingredients.");
