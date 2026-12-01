@@ -10,6 +10,7 @@ import { requireUser } from "@/server/auth";
 import { isRevenueCatConfigured, isServiceRoleConfigured } from "@/server/env";
 import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
+import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 import { rateLimit } from "@/server/rate-limit";
 import { deleteUserAccount, deletionFailureMessage } from "@/server/services/account-deletion";
 import { cancelStripeSubscriptionsForUser, deleteStripeCustomer, isStripeConfigured } from "@/server/services/billing";
@@ -134,6 +135,7 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
 async function verifyPassword(email: string, password: string): Promise<"ok" | "wrong" | "error"> {
   if (!email) return "error";
   const client = createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
+    global: serverSupabaseGlobal(),
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const { data, error } = await client.auth.signInWithPassword({ email, password });

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
+import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { OPENING_LAUNCH_COOKIE, OPENING_LAUNCH_COOKIE_MAX_AGE, RETURNING_COOKIE } from "@/lib/opening";
@@ -49,6 +50,7 @@ export async function updateSession(request: NextRequest) {
   const httpsOnly = request.nextUrl.protocol === "https:";
 
   const supabase = createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
+    global: serverSupabaseGlobal(),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {

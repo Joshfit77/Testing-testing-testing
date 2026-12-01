@@ -2,6 +2,7 @@ import "server-only";
 import type { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
+import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 
 type CookieToSet = { name: string; value: string; options?: Parameters<NextResponse["cookies"]["set"]>[2] };
 
@@ -15,6 +16,7 @@ type CookieToSet = { name: string; value: string; options?: Parameters<NextRespo
 export function linkClient(request: NextRequest) {
   const held: CookieToSet[] = [];
   const client = createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
+    global: serverSupabaseGlobal(),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {

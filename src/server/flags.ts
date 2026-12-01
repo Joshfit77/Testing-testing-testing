@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
+import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 
 export interface FlagState {
   flags: Record<string, boolean>;
@@ -22,7 +23,7 @@ export function flagStateFrom(result: { data: { key: unknown; enabled: unknown }
  */
 export const getFlagState = cache(async (): Promise<FlagState> => {
   try {
-    const supabase = createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const supabase = createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, { global: serverSupabaseGlobal(), auth: { persistSession: false, autoRefreshToken: false } });
     return flagStateFrom(await supabase.from("feature_flags").select("key, enabled"));
   } catch {
     return { flags: {}, readable: false };

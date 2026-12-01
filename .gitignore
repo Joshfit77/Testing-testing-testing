@@ -55,3 +55,6 @@ ai-eval-results/
 # UX measurement tooling: local sign-in for the seeded occasional member, and run output
 scripts/ux/occasional.env
 scripts/ux/out/
+
+# The private preview's local state (scripts/preview): build marker, generated keys, logs
+.preview/

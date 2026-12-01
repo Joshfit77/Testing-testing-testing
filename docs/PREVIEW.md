@@ -1,0 +1,56 @@
+# Private preview in GitHub Codespaces
+
+The real Narrow Gate Fitness app, running in a private computer that GitHub starts for you, with its own throwaway
+test database and sample data. Nothing is installed on your Mac or iPhone, nothing is deployed anywhere, and nothing
+here touches production, payments or an AI provider.
+
+## Open it
+
+1. Sign in to GitHub and open
+   <https://codespaces.new/Joshfit77/Testing-testing-testing/tree/claude/narrow-gate-biblical-ai?quickstart=1>.
+2. Choose **Create codespace** (or **Resume this codespace** on later visits) and wait. The first start takes about
+   10 to 15 minutes; later starts about 2.
+3. A new browser tab opens with a waiting page that turns into the app by itself. If no tab opens (Safari may block
+   it), click the address printed after **Open the app:** in the panel at the bottom of the page, or use the
+   **Ports** tab there, where the row **Narrow Gate Fitness (3000)** has a globe icon.
+4. On the welcome screen choose **Explore with sample data** (a member with about two months of history) or **Start
+   as a new member** (an empty account that walks through onboarding).
+
+**On your iPhone:** while the codespace is running, open the same address as that tab in Safari and sign in to
+GitHub when asked. The address looks like `https://<name>-3000.app.github.dev`; send it to yourself from the Mac.
+Only your GitHub account can open it.
+
+## What is real and what is simulated
+
+| | |
+|---|---|
+| Screens, navigation, animations, the opening, exercise demonstrations, Bible reader, Faith section | The real app's code |
+| Workouts, food, water, runs, sleep, prayer journal, progress, settings | Real: saved in the preview's own test database |
+| Free and Pro | The demo bar at the top of every screen switches the member between Free and Pro All Access |
+| Purchases | Off. Nothing can be bought or charged |
+| AI Coach replies | Simulated by a script, and every reply says so |
+| Biblical AI | The search of the Berean Standard Bible, the checks, the limits and the screens are real. The wording of each answer and study is a fixed sample written by a script, and a notice on every answer says so. No AI model is called. Biblical AI is switched on only inside this preview's test database |
+| Sign-in | Real accounts in the test database. No real member's data exists in it |
+| Apple Health, background GPS, App Store purchases, push notifications | Not in a browser preview; these need the iPhone app on a device |
+
+**Reset demo** in the demo bar puts the sample member back to its starting state.
+
+## Cost and housekeeping
+
+- GitHub includes 120 core-hours and 15 GB of Codespaces storage a month with a free personal account. This preview
+  uses a 4-core machine, so that is about 30 hours of use a month. Without a payment method on your GitHub account,
+  a codespace stops when the allowance is used; it is not billed.
+- The codespace sleeps after about 30 minutes without use (while its own page is open, the preview keeps it awake
+  for up to three hours so it doesn't sleep while you are using the app in another tab). Wake it at <https://github.com/codespaces>; the app comes
+  back by itself in about 2 minutes, with what you logged still there.
+- When you have finished reviewing, delete the codespace at <https://github.com/codespaces> (the **…** menu) so it
+  stops using storage. Deleting it removes the test database and everything in it.
+
+## How it works (for engineers)
+
+`.devcontainer/devcontainer.json` starts `scripts/preview/start.sh` whenever the codespace starts. That script starts
+the local Supabase stack in Docker, loads the sample member once (`scripts/demo/seed-demo.ts`), builds the app in demo
+mode and serves it on an internal port. `scripts/preview/front-door.mjs` listens on port 3000, the only forwarded
+port: it shows the waiting page, passes `/_sb/…` to the test database's API and everything else to the app, telling
+the app its public address. The app's server reaches the database directly (`SUPABASE_INTERNAL_URL`,
+`src/lib/supabase/internal.ts`). Port 3000 keeps Codespaces' default private visibility. Logs are in `.preview/`.

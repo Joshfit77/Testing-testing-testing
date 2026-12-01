@@ -1,0 +1,24 @@
+{
+  // The owner's private preview of the real app (docs/PREVIEW.md): open this branch in a GitHub Codespace and the app
+  // starts by itself, with its own throwaway database, behind an address only the codespace's owner can open.
+  "name": "Narrow Gate Fitness preview",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": true }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postCreateCommand": "npm ci",
+  "postStartCommand": "(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview.log 2>&1 &) ; sleep 2",
+  "postAttachCommand": "bash scripts/preview/attach.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Narrow Gate Fitness", "onAutoForward": "openBrowser", "protocol": "http" },
+    "3001": { "label": "App (internal)", "onAutoForward": "ignore" },
+    "54320-54330": { "label": "Test database (internal)", "onAutoForward": "ignore" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "customizations": {
+    "vscode": { "settings": { "workbench.startupEditor": "readme", "git.autofetch": false } },
+    "codespaces": { "openFiles": ["docs/PREVIEW.md"] }
+  }
+}
