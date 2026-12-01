@@ -58,3 +58,5 @@ scripts/ux/out/
 
 # The private preview's local state (scripts/preview): build marker, generated keys, logs
 .preview/
+# Written into a codespace by its tools; not part of the project.
+.devcontainer/devcontainer-lock.json

@@ -6,7 +6,9 @@ name: Preview in the codespace container
 #   1. a fresh codespace: wait for the app, tour it at phone size (Chromium and WebKit) and laptop size;
 #   2. an existing codespace: the container is killed and started again (as when a codespace is stopped and reopened),
 #      and the app must come back by itself with its data and without a rebuild;
-#   3. an older copy: the preview as it was sent on 1 December 2026 must take the latest version by itself and start.
+#   3. a codespace that is behind: it must take the latest version by itself and start, leaving a file of the owner's
+#      and an edited file exactly as they were;
+#   4. the copy sent on 1 December 2026: it updates itself only from an untouched folder, and must then start.
 # No secrets, no deployment, no paid service.
 on:
   workflow_dispatch:
@@ -117,33 +119,67 @@ jobs:
         run: |
           $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
             npx playwright test e2e/preview-tour.spec.ts --project=mobile --trace off -g "opens Home as the sample member|tab bar|live workout|Free and Pro"
-      - name: "3. An older copy of the preview takes the latest version by itself and starts"
+      - name: "3. A codespace that is behind takes the latest version by itself, and nothing edited in it is touched"
         run: |
           x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
           latest="$(git rev-parse HEAD)"
           branch="${GITHUB_REF_NAME}"
           x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'
-          # The codespace as it was: on the same branch, at the older commit, following the branch on GitHub.
+          # The codespace one version behind, with a file of its own and an edited file in it (as the codespace tools
+          # and its owner can leave): on the same branch, following the branch on GitHub.
+          x git checkout -q -B "$branch" "$latest~1"
+          x git branch -q --set-upstream-to="origin/$branch" "$branch"
+          echo "a note the owner left in the codespace" > owners-note.txt
+          echo "<!-- edited in the codespace -->" >> README.md
+          edited="$(git status --short | tee /dev/stderr | wc -l)"
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          x env PREVIEW_SELF_UPDATE=1 bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-behind.log 2>&1 < /dev/null &) ; sleep 2'
+          for i in $(seq 1 150); do
+            if grep -q '"ready":true' .preview/status.json; then echo "Ready about $((i * 10)) s after the codespace that was behind started"; break; fi
+            if grep -q '"failed":true' .preview/status.json || [ "$i" = "150" ]; then
+              echo "::error::The codespace that was behind did not update and start"
+              x curl -s http://localhost:3000/_preview/report || true
+              exit 1
+            fi
+            sleep 10
+          done
+          now="$(git rev-parse HEAD)"
+          [ "$now" = "$latest" ] || { echo "::error::Still at $now, not the latest $latest"; cat .preview/update.log; exit 1; }
+          [ "$(cat owners-note.txt)" = "a note the owner left in the codespace" ] || { echo "::error::The owner's file was touched"; exit 1; }
+          [ "$(git status --short | wc -l)" = "$edited" ] || { echo "::error::The edited files changed"; git status --short; exit 1; }
+          tail -n 1 README.md | grep -q "edited in the codespace" || { echo "::error::The owner's edit was lost"; exit 1; }
+          x curl -s http://localhost:3000/_preview/report | head -n 5
+          x curl -s -o /dev/null -H "accept: text/html" -w "/signup -> %{http_code} %{redirect_url}\n" http://localhost:3000/signup | tee "$RUNNER_TEMP/behind.txt"
+          grep -q "/demo/enter" "$RUNNER_TEMP/behind.txt" || { echo "::error::After the update a signed-out visitor was not sent to the sample member"; exit 1; }
+          rm -f owners-note.txt && git checkout -q -- . 
+      - name: "4. The copy sent on 1 December: updates itself only from an untouched folder (why an old codespace can stay old)"
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          latest="$(git rev-parse HEAD)"
+          branch="${GITHUB_REF_NAME}"
+          x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'
           x git checkout -q -B "$branch" "$OLDER_COPY"
           x git branch -q --set-upstream-to="origin/$branch" "$branch"
-          x git status --short | head -n 20
+          # That copy skips its update when anything at all is in the folder that git doesn't know, which is what kept
+          # an old codespace old. With the folder untouched it must update and start (in a codespace, as it was).
+          git status --short
+          git clean -fdq -- .devcontainer
+          [ -z "$(git status --porcelain)" ] || { echo "::error::The folder is not untouched"; git status --short; exit 1; }
           echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
-          # Started the way that older copy's codespace starts it (its own start script, in a codespace).
-          x env CODESPACE_NAME=older-copy bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-older.log 2>&1 &) ; sleep 2'
+          x env CODESPACE_NAME=older-copy bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-older.log 2>&1 < /dev/null &) ; sleep 2'
           for i in $(seq 1 150); do
             if grep -q '"ready":true' .preview/status.json; then echo "Ready about $((i * 10)) s after the older copy started"; break; fi
             if grep -q '"failed":true' .preview/status.json || [ "$i" = "150" ]; then
               echo "::error::The older copy did not update and start"
-              x cat /tmp/narrow-gate-preview-older.log | tail -n 30 || true
+              x bash -c 'tail -n 30 /tmp/narrow-gate-preview-older.log' || true
               cat .preview/update.log || true
               exit 1
             fi
             sleep 10
           done
-          now="$(x git rev-parse HEAD | tr -d '\r\n')"
+          now="$(git rev-parse HEAD)"
           [ "$now" = "$latest" ] || { echo "::error::The older copy is still at $now, not the latest $latest"; cat .preview/update.log; exit 1; }
           x curl -s http://localhost:3000/_preview/report | head -n 5
-          # With the latest version running, a saved Create account address leads to the sample member.
           x curl -s -o /dev/null -H "accept: text/html" -w "/signup -> %{http_code} %{redirect_url}\n" http://localhost:3000/signup | tee "$RUNNER_TEMP/older.txt"
           grep -q "https://older-copy-3000.app.github.dev/demo/enter" "$RUNNER_TEMP/older.txt" || { echo "::error::The updated copy did not send a signed-out visitor to the sample member"; exit 1; }
           x curl -s -o /dev/null -D - http://localhost:3000/demo/enter | grep -iE "^(HTTP|location)" | tee "$RUNNER_TEMP/older-enter.txt"
