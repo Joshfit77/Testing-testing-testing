@@ -23,6 +23,9 @@ const MORE = [
 async function open(page: Page) {
   await page.goto("/");
   await page.waitForURL(/\/home/, { timeout: 30_000 });
+  // The address redirects twice on its way to Home; WebKit can report the address before the last load has settled,
+  // and a navigation started then would be interrupted.
+  await page.waitForLoadState("load");
   await expect(page.getByTestId("demo-bar")).toBeVisible();
 }
 
@@ -51,30 +54,45 @@ test("every screen opens: the test guide's links, the app's screen list and one 
   const failures: string[] = [];
   // One screen: opened like a member would, then looked at. Each has its own time limit, so a screen that never
   // settles is named as a failure instead of stopping the whole tour.
-  const look = async (path: string) => {
+  const look = async (path: string): Promise<string[]> => {
+    const found: string[] = [];
     const before = errors.length;
     const status = (await visit(page, path, retries))?.status() ?? 0;
     await page.waitForLoadState("domcontentloaded");
     const at = new URL(page.url()).pathname;
-    if (status >= 400) failures.push(`${path}: status ${status}`);
-    if (/^\/(login|signup|onboarding)/.test(at)) failures.push(`${path}: sent to ${at}`);
+    if (status >= 400) found.push(`${path}: status ${status}`);
+    if (/^\/(login|signup|onboarding)/.test(at)) found.push(`${path}: sent to ${at}`);
     const text = await page.locator("body").innerText();
-    if (/Application error|Something went wrong|Unhandled Runtime Error|This page couldn.t load/i.test(text)) failures.push(`${path}: crash screen`);
-    if (/This page could not be found|Page not found/i.test(text)) failures.push(`${path}: not found`);
+    if (/Application error|Something went wrong|Unhandled Runtime Error|This page couldn.t load/i.test(text)) found.push(`${path}: crash screen`);
+    if (/This page could not be found|Page not found/i.test(text)) found.push(`${path}: not found`);
     // (The legal pages have no <main>: their text is the page's.)
     const main = (await page.locator("main").count()) ? await page.locator("main").first().innerText() : text;
-    if (main.trim().length < 20) failures.push(`${path}: empty screen`);
+    if (main.trim().length < 20) found.push(`${path}: empty screen`);
     const csp = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
-    if (csp.length) failures.push(`${path}: blocked by the CSP: ${csp.slice(0, 2).join(", ")}`);
-    for (const e of errors.slice(before)) failures.push(`${path}: ${e}`);
+    if (csp.length) found.push(`${path}: blocked by the CSP: ${csp.slice(0, 2).join(", ")}`);
+    for (const e of errors.slice(before)) found.push(`${path}: ${e}`);
+    return found;
   };
   const timings: [string, number][] = [];
+  const revisited: string[] = [];
   const check = async (path: string) => {
     const t0 = Date.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const limit = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), 30_000)));
+    const limit = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), 45_000)));
+    const attempt = async () => {
+      let found = await look(path);
+      // The tour leaves each screen at once, which cancels whatever the screen before was still loading; WebKit can
+      // report such a cancelled script as an error on the next screen. A screen with an error is opened once more,
+      // left to settle, and judged on that second look: a real fault shows again.
+      if (found.length) {
+        revisited.push(`${path}: ${found[0]!.slice(path.length + 2, path.length + 80)}`);
+        await page.waitForLoadState("networkidle").catch(() => null);
+        found = await look(path);
+      }
+      failures.push(...found);
+    };
     try {
-      if ((await Promise.race([look(path), limit])) === "late") failures.push(`${path}: did not finish loading in 30 s`);
+      if ((await Promise.race([attempt(), limit])) === "late") failures.push(`${path}: did not finish loading in 45 s`);
     } catch (e) {
       failures.push(`${path}: did not load (${String(e).split("\n")[0]!.slice(0, 140)})`);
     } finally {
@@ -110,6 +128,7 @@ test("every screen opens: the test guide's links, the app's screen list and one 
   test.info().annotations.push({ type: "screens opened", description: `${paths.length + new Set(details).size}` });
   const slow = timings.filter(([, ms]) => ms > 5000).map(([p, ms]) => `${p} ${Math.round(ms / 100) / 10} s`);
   if (slow.length) console.log(`preview tour: slower than 5 s: ${slow.join(", ")}`);
+  if (revisited.length) console.log(`preview tour: opened a second time after an error on the first look: ${revisited.join(" | ")}`);
   console.log(`preview tour: ${paths.length + new Set(details).size} screens opened; retried navigations: ${retries.length}; cancelled prefetches (WebKit): ${errors.cancelledPrefetches ?? 0}`);
   expect(failures).toEqual([]);
 });

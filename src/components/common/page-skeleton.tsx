@@ -1,5 +1,10 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
+/**
+ * Not used at the moment. Route-level `loading.tsx` files rendered this, and were removed because on Next 15.5 a
+ * screen with a loading placeholder never applies a later in-place refresh (IMPLEMENTATION_STATUS.md, limitation 2).
+ * Kept so the skeletons can come back once the app is on a Next release without that defect.
+ */
 export function PageSkeleton({ variant = "dashboard" }: { variant?: "dashboard" | "list" | "detail" }) {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading">

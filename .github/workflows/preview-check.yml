@@ -17,6 +17,8 @@ on:
       - "e2e/preview-tour.spec.ts"
       - "src/lib/demo/**"
       - "src/app/demo/**"
+      - "src/components/demo/**"
+      - "src/server/actions/demo.ts"
       - "src/server/actions/auth.ts"
 
 permissions:

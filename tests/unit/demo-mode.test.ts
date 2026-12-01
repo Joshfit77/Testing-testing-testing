@@ -133,6 +133,15 @@ describe("setDemoPlanAction (the demo's Free/Pro switch)", () => {
     await setDemoPlanAction(form("free"));
     expect(upsert).toHaveBeenLastCalledWith({ user_id: "demo-user", plan: "free", source: "default", valid_until: null }, { onConflict: "user_id" });
   });
+
+  it("leaves the screen refresh to the switch itself (revalidating left the old plan showing on screens with a loading placeholder)", async () => {
+    vi.stubEnv("DEMO_MODE", "true");
+    requireUser.mockResolvedValue(demoUser);
+    const { setDemoPlanAction } = await import("@/server/actions/demo");
+    await setDemoPlanAction(form("pro"));
+    expect(upsert).toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
 });
 
 describe("demo sign-in actions", () => {

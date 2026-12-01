@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { TodaysRemindersSection } from "@/components/notifications/todays-reminders-section";
 import { BarChart3, BookOpen, Bot, CalendarDays, ChevronRight, FileText, Footprints, HandHeart, HeartPulse, Moon, ScanBarcode, SlidersHorizontal, Sparkles, Utensils, Wand2 } from "lucide-react";
 import { DailyHero, DailyTheme } from "@/components/home/daily-hero";
@@ -405,9 +404,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
       {layout.map((m) => modules[m])}
 
-      <Suspense fallback={null}>
-        <TodaysRemindersSection supabase={supabase} userId={user.id} profile={profile} />
-      </Suspense>
+      {/* Rendered with the rest of the page, not in its own <Suspense>: on Next 15.5 a section that arrives after the
+          page frame leaves every later in-place refresh of the screen unapplied (IMPLEMENTATION_STATUS.md, limitation 2). */}
+      <TodaysRemindersSection supabase={supabase} userId={user.id} profile={profile} />
 
       <p className="text-center">
         <Link href="/profile/customize" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">

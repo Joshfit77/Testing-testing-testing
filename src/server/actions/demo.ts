@@ -58,7 +58,12 @@ export async function startFreshDemoAction(_prev: ActionState): Promise<ActionSt
   redirect("/onboarding");
 }
 
-/** Switch the signed-in demo account between Free and Pro All Access (a server-held test entitlement). */
+/**
+ * Switch the signed-in demo account between Free and Pro All Access (a server-held test entitlement).
+ *
+ * No `revalidatePath` here, like the app's other one-tap changes: the switch refreshes the screen itself once this has
+ * returned (IMPLEMENTATION_STATUS.md, limitation 2).
+ */
 export async function setDemoPlanAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const plan = formData.get("plan");
@@ -67,7 +72,6 @@ export async function setDemoPlanAction(formData: FormData): Promise<void> {
     .from("user_entitlements")
     .upsert({ user_id: user.id, plan, source: plan === "pro" ? "admin" : "default", valid_until: null }, { onConflict: "user_id" });
   if (error) logError("demo.plan", error);
-  revalidatePath("/", "layout");
 }
 
 /**

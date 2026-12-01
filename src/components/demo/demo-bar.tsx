@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { FlaskConical } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { resetDemoAction, setDemoPlanAction } from "@/server/actions/demo";
+import { resetDemoAction } from "@/server/actions/demo";
 import { ActionButton } from "@/components/common/action-button";
+import { DemoPlanSwitch } from "@/components/demo/demo-plan-switch";
 import { PresenterPanel } from "@/components/demo/presenter-panel";
 
 /**
@@ -22,27 +22,7 @@ export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated }: { pl
           <span className="font-semibold text-foreground">Demo</span> · sample data · purchases off, nothing is charged{aiSimulated && " · AI replies simulated"}
         </span>
       </p>
-      {canSwitch && (
-        <form action={setDemoPlanAction} className="flex items-center gap-1" aria-label="Demo membership">
-          <span className="mr-1">View as</span>
-          {(["free", "pro"] as const).map((p) => (
-            <button
-              key={p}
-              type="submit"
-              name="plan"
-              value={p}
-              aria-pressed={plan === p}
-              data-testid={`demo-plan-${p}`}
-              className={cn(
-                "rounded-full border px-2.5 py-1 font-semibold transition-colors",
-                plan === p ? "border-gold bg-gold text-black" : "border-border text-foreground hover:border-gold-muted",
-              )}
-            >
-              {p === "free" ? "Free" : "Pro"}
-            </button>
-          ))}
-        </form>
-      )}
+      {canSwitch && <DemoPlanSwitch plan={plan} />}
       {canReset && (
         <ActionButton
           action={resetDemoAction}
