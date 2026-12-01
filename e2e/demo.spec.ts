@@ -2,6 +2,7 @@ import { EXERCISES } from "../src/data/exercises";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { PRESENTER_STEPS } from "../src/lib/demo/presenter";
 import { PASSWORD, answerOnboarding, uniqueEmail } from "./helpers";
+import { isCancelledPrefetch } from "./screen-checks";
 
 /**
  * The interactive demo, end to end, at iPhone and desktop sizes. Runs only against a demo server
@@ -279,8 +280,12 @@ test.describe("demo flows", () => {
     test.setTimeout(180_000);
     // The owner's own first steps in the private preview (2026-12-01): fill in Create account and submit. On a demo
     // server no email is delivered, so the account is confirmed at once and the form leads straight into onboarding.
+    // Any script error fails the test, except the one WebKit raises for a route prefetch cancelled by leaving the page
+    // (e2e/screen-checks.ts): that is the browser reporting its own cancelled request, not a fault.
     const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => {
+      if (!isCancelledPrefetch(e.message, new URL(page.url()).origin)) errors.push(e.message);
+    });
     const email = uniqueEmail("create-account");
     await page.goto("/signup");
     await page.getByLabel("Name").fill("Josiah");

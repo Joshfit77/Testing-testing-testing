@@ -39,6 +39,9 @@ jobs:
       - name: Start the preview behind a stand-in for the Codespaces forwarding
         env:
           PREVIEW_PUBLIC_ORIGIN: http://localhost:3500
+          # The walkthrough registers accounts from one machine, twice per browser and again on a retry: raise (never
+          # lower) the app's sign-up rate limit of five per ten minutes, as the other browser test jobs do.
+          AUTH_RATE_LIMIT_SCALE: "50"
         run: |
           nohup node scripts/preview/test-forwarding.mjs > test-forwarding.log 2>&1 &
           bash scripts/preview/start.sh
