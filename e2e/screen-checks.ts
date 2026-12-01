@@ -22,17 +22,19 @@ export const STATIC = [
 ];
 
 /**
- * WebKit reports a cancelled fetch as an error: leaving a page cancels the app's own route prefetches (Next.js
- * `?_rsc=` requests), and WebKit raises "… due to access control checks" for each. Chromium doesn't. Those are
- * counted (watch().cancelledPrefetches), not treated as defects; any other message, or one for another origin, is.
+ * WebKit reports a cancelled fetch as an error: leaving a page cancels the app's own background loads, and WebKit
+ * raises "… due to access control checks" for each. Chromium doesn't. Two loads are cancelled this way: Next.js route
+ * prefetches (`?_rsc=` requests), and the service worker script (`/sw.js`, fetched on every page load) when the next
+ * navigation starts before it has arrived, as when the sign-in screen is left at once. Those are counted
+ * (watch().cancelledPrefetches), not treated as defects; any other message, or one for another origin, is.
  */
 export function isCancelledPrefetch(message: string, origin: string): boolean {
   // As Playwright reports it from WebKit: "[Fetch API cannot load ][http:]/localhost:3000/faith?_rsc=… due to access
   // control checks." (the scheme can be cut off), so the host is compared rather than the full origin.
   const m = /(\S+?)\.? due to access control checks/i.exec(message);
-  const target = m && /^(?:https?:)?\/*([^/?#\s]+)[^?#\s]*\?(\S*)$/.exec(m[1]!);
-  if (!target) return false;
-  return target[1] === new URL(origin).host && new URLSearchParams(target[2]).has("_rsc");
+  const target = m && /^(?:https?:)?\/*([^/?#\s]+)([^?#\s]*)(?:\?(\S*))?$/.exec(m[1]!);
+  if (!target || target[1] !== new URL(origin).host) return false;
+  return target[2] === "/sw.js" || new URLSearchParams(target[3] ?? "").has("_rsc");
 }
 
 export async function watch(page: Page, origin?: string) {

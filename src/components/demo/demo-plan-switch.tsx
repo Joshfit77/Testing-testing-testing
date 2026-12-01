@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSafeTransition } from "@/lib/use-safe-transition";
 import { cn } from "@/lib/utils";
 import { setDemoPlanAction } from "@/server/actions/demo";
 
@@ -11,7 +12,7 @@ import { setDemoPlanAction } from "@/server/actions/demo";
  */
 export function DemoPlanSwitch({ plan }: { plan: "free" | "pro" | "plus" }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useSafeTransition();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const choose = (p: "free" | "pro") =>
