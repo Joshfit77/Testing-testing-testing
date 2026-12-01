@@ -54,6 +54,9 @@ function Section({ title, children, open = false, testId }: { title: string; chi
   );
 }
 
+/** An answer action: an icon on a phone (44 px across, named for screen readers), icon and word from a tablet up. */
+const ACTION = "min-w-11 px-2 text-muted-foreground sm:min-w-0";
+
 /** Only https links from approved source documents are ever shown. */
 function safeExternal(url: string): string | null {
   try {
@@ -68,6 +71,8 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
   // From the server (whether a saved copy exists), so it stays right after a refresh or a reload.
   const [saved, setSaved] = useState(initiallySaved);
   const [report, setReport] = useState(false);
+  const [bookmarked, setBookmarked] = useState(false);
+  const [allScripture, setAllScripture] = useState(false);
   const [pending, start] = useSafeTransition();
   const byRef = new Map(passages.map((p) => [p.reference, p]));
 
@@ -100,6 +105,12 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
     await copy();
   }
 
+  const notices = answer.notices ?? [];
+  const sources = answer.sources ?? [];
+  // More than a handful of references: the first few are shown, the rest one tap away.
+  const FIRST = 3;
+  const shownScripture = allScripture ? answer.scripture : answer.scripture.slice(0, FIRST);
+
   return (
     <article className="space-y-3" aria-label={answer.title} data-testid="biblical-ai-answer">
       {answer.safety && (
@@ -108,42 +119,90 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
           <span>{answer.safety}</span>
         </p>
       )}
-      {(answer.notices ?? []).map((n) => (
-        <p key={n} className="flex items-start gap-2 rounded-xl border border-border bg-elevated/50 p-3 text-sm text-muted-foreground" data-testid="biblical-ai-notice">
-          <Info className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+
+      {/* The answer itself comes first: what was asked, answered directly. Everything else supports it. */}
+      <div data-testid="answer-direct">
+        <LinkedText text={answer.answer} back={back} />
+      </div>
+
+      {notices.map((n) => (
+        <p key={n} className="flex items-start gap-1.5 text-xs text-muted-foreground" data-testid="biblical-ai-notice">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>{n}</span>
         </p>
       ))}
-      <LinkedText text={answer.answer} back={back} />
+
+      {messageId && (
+        <div className="-mx-1 flex flex-wrap items-center gap-x-0.5" role="group" aria-label="Answer actions" data-testid="answer-actions">
+          <Button type="button" variant="ghost" size="sm" className={ACTION} aria-label="Copy" onClick={() => void copy()}>
+            <Copy aria-hidden /> <span className="hidden sm:inline">Copy</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={ACTION}
+            aria-label={saved ? "Saved" : "Save"}
+            disabled={pending || saved}
+            onClick={() =>
+              start(async () => {
+                const r = await saveAnswerAction(messageId);
+                if (!r.ok) return toast.error(r.error);
+                setSaved(true);
+                toast.success("Saved to your studies");
+              })
+            }
+          >
+            {saved ? <Check aria-hidden /> : <Save aria-hidden />} <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={ACTION}
+            aria-label={bookmarked ? "Bookmarked" : "Bookmark"}
+            disabled={pending || bookmarked}
+            onClick={() =>
+              start(async () => {
+                const r = await saveAnswerAction(messageId, true);
+                if (!r.ok) return toast.error(r.error);
+                setSaved(true);
+                setBookmarked(true);
+                toast.success("Bookmarked");
+              })
+            }
+          >
+            <Bookmark aria-hidden className={bookmarked ? "fill-current" : undefined} /> <span className="hidden sm:inline">{bookmarked ? "Bookmarked" : "Bookmark"}</span>
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className={ACTION} aria-label="Share" onClick={() => void share()}>
+            <Share2 aria-hidden /> <span className="hidden sm:inline">Share</span>
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className={ACTION} aria-label="Report" onClick={() => setReport(true)}>
+            <Flag aria-hidden /> <span className="hidden sm:inline">Report</span>
+          </Button>
+        </div>
+      )}
 
       {answer.scripture.length > 0 && (
-        <section aria-label="Scripture" className="space-y-2 rounded-xl border border-gold-muted/50 bg-gold/5 p-3" data-testid="biblical-ai-scripture">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Scripture · Berean Standard Bible</p>
-          {answer.scripture.map((s) => {
-            const p = byRef.get(s.reference);
-            const href = referenceHref(s.reference, back);
-            return (
-              <div key={s.reference} className="space-y-1">
-                {href ? (
-                  <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight hover:underline">
-                    <BookOpen className="size-3.5" aria-hidden /> {s.reference}
-                  </Link>
-                ) : (
-                  <span className="text-sm font-semibold">{s.reference}</span>
-                )}
-                {p && (
-                  <blockquote className="font-serif text-[0.95rem] leading-relaxed text-foreground/90">
-                    <ScriptureText text={p.text} parts={p.parts} />
-                    {p.truncated && <span className="block pt-1 font-sans text-xs text-muted-foreground">The first verses are shown. Open the passage to read all of it.</span>}
-                  </blockquote>
-                )}
-                {s.note && <p className="text-sm text-muted-foreground">{s.note}</p>}
-              </div>
-            );
-          })}
+        <section aria-label="Scripture" className="space-y-2 rounded-xl border border-border bg-background/40 p-3" data-testid="biblical-ai-scripture">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Scripture · Berean Standard Bible</p>
+          {shownScripture.map((s, i) => (
+            <Passage key={s.reference} item={s} passage={byRef.get(s.reference)} back={back} lead={i === 0} />
+          ))}
+          {!allScripture && answer.scripture.length > FIRST && (
+            <Button type="button" variant="ghost" size="sm" className="px-2" onClick={() => setAllScripture(true)} data-testid="answer-more-scripture">
+              Show {answer.scripture.length - FIRST} more passage{answer.scripture.length - FIRST === 1 ? "" : "s"}
+            </Button>
+          )}
         </section>
       )}
 
+      {/* Supporting material appears only when the answer has it, each part folded until it is wanted. */}
+      {answer.application && (
+        <Section title="Practical application" testId="section-application">
+          <LinkedText text={answer.application} back={back} className="text-sm" />
+        </Section>
+      )}
       {answer.context && (
         <Section title="Literary and historical context" testId="section-context">
           <LinkedText text={answer.context} back={back} className="text-sm" />
@@ -183,36 +242,16 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
           <ul className="space-y-2">
             {answer.history.map((h, i) => (
               <li key={i} className="text-sm">
-                <span className="mr-2 inline-block rounded-full border border-gold-muted px-2 py-0.5 text-xs font-semibold text-gold-highlight">{EVIDENCE_LABEL[h.evidence]}</span>
+                <span className="mr-2 inline-block rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">{EVIDENCE_LABEL[h.evidence]}</span>
                 <LinkedText text={h.claim} back={back} className="inline text-sm" />
               </li>
             ))}
           </ul>
         </Section>
       )}
-      {(answer.sources ?? []).length > 0 && (
-        <div className="space-y-1 text-xs text-muted-foreground" data-testid="answer-sources">
-          {answer.sources.map((c) => {
-            const url = c.url ? safeExternal(c.url) : null;
-            return (
-              <p key={c.attribution}>
-                {c.attribution}
-                {url && (
-                  <>
-                    {" "}
-                    <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center gap-1 font-semibold text-gold-highlight hover:underline">
-                      Source <ExternalLink className="size-3" aria-hidden />
-                    </a>
-                  </>
-                )}
-              </p>
-            );
-          })}
-        </div>
-      )}
-      {answer.application && (
-        <Section title="Practical application" open testId="section-application">
-          <LinkedText text={answer.application} back={back} className="text-sm" />
+      {answer.uncertainty && (
+        <Section title="Where Christians differ, or the evidence is limited" testId="section-uncertainty">
+          <LinkedText text={answer.uncertainty} back={back} className="text-sm" />
         </Section>
       )}
       {answer.reflectionQuestions.length > 0 && (
@@ -226,11 +265,6 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
           </ol>
         </Section>
       )}
-      {answer.uncertainty && (
-        <Section title="Where Christians differ, or the evidence is limited" testId="section-uncertainty">
-          <LinkedText text={answer.uncertainty} back={back} className="text-sm" />
-        </Section>
-      )}
       {answer.furtherStudy.length > 0 && (
         <Section title="Further study" testId="section-further">
           <ul className="space-y-1 text-sm">
@@ -241,59 +275,82 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
           </ul>
         </Section>
       )}
+      {sources.length > 0 && (
+        <Section title={`Sources (${sources.length})`} testId="answer-sources">
+          <div className="space-y-1 text-xs text-muted-foreground">
+            {sources.map((c) => {
+              const url = c.url ? safeExternal(c.url) : null;
+              return (
+                <p key={c.attribution}>
+                  {c.attribution}
+                  {url && (
+                    <>
+                      {" "}
+                      <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center gap-1 font-semibold text-gold-highlight hover:underline">
+                        Source <ExternalLink className="size-3" aria-hidden />
+                      </a>
+                    </>
+                  )}
+                </p>
+              );
+            })}
+          </div>
+        </Section>
+      )}
       {answer.limitations.length > 0 && (
-        <p className="rounded-lg border border-border bg-elevated/60 p-2 text-xs text-muted-foreground" data-testid="biblical-ai-limitations">
+        <p className="text-xs text-muted-foreground" data-testid="biblical-ai-limitations">
           Checked against the Berean Standard Bible: {answer.limitations.join(" ")}
         </p>
       )}
-
-      {messageId && (
-        <div className="flex flex-wrap gap-1 border-t border-border pt-2" role="group" aria-label="Answer actions">
-          <Button type="button" variant="ghost" size="sm" onClick={() => void copy()}>
-            <Copy aria-hidden /> Copy
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={pending || saved}
-            onClick={() =>
-              start(async () => {
-                const r = await saveAnswerAction(messageId);
-                if (!r.ok) return toast.error(r.error);
-                setSaved(true);
-                toast.success("Saved to your studies");
-              })
-            }
-          >
-            {saved ? <Check aria-hidden /> : <Save aria-hidden />} {saved ? "Saved" : "Save"}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await saveAnswerAction(messageId, true);
-                if (!r.ok) return toast.error(r.error);
-                setSaved(true);
-                toast.success("Bookmarked");
-              })
-            }
-          >
-            <Bookmark aria-hidden /> Bookmark
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => void share()}>
-            <Share2 aria-hidden /> Share
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setReport(true)}>
-            <Flag aria-hidden /> Report
-          </Button>
-        </div>
-      )}
       {messageId && <ReportDialog open={report} onClose={() => setReport(false)} messageId={messageId} />}
     </article>
+  );
+}
+
+/** A passage longer than a few verses is folded; so is every passage after the first, so the answer stays short. */
+const LONG_PASSAGE = 320;
+
+/**
+ * One cited passage: the reference (a link into the Bible reader, with the way back), its Berean Standard Bible text,
+ * and the answer's note on it. The first passage is shown whole unless it is long; the rest show their first lines.
+ * Any of them opens in place, or in the reader by its reference.
+ */
+function Passage({ item, passage, back, lead }: { item: ValidatedAnswer["scripture"][number]; passage?: ShownPassage; back: string; lead: boolean }) {
+  const length = passage?.text.length ?? 0;
+  // What is folded: a long passage anywhere, and anything but a one-line verse after the first passage.
+  const folds = length > LONG_PASSAGE || (!lead && length > 110);
+  const [open, setOpen] = useState(false);
+  const href = referenceHref(item.reference, back);
+  return (
+    <div className="border-t border-border/60 pt-1 first:border-0 first:pt-0" data-testid="answer-passage" data-folded={folds && !open ? "true" : undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        {href ? (
+          <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight hover:underline">
+            <BookOpen className="size-3.5" aria-hidden /> {item.reference}
+          </Link>
+        ) : (
+          <span className="text-sm font-semibold">{item.reference}</span>
+        )}
+        {folds && (
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center rounded-md px-1 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"
+            aria-expanded={open}
+            aria-label={`${open ? "Show less of" : "Show all of"} ${item.reference}`}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? "Show less" : "Show all"}
+          </button>
+        )}
+      </div>
+      {passage && (
+        <blockquote className={cn("font-serif text-[0.95rem] leading-relaxed text-foreground/90", folds && !open && (lead ? "line-clamp-3" : "line-clamp-2"))}>
+          <ScriptureText text={passage.text} parts={passage.parts} />
+          {passage.truncated && <span className="block pt-1 font-sans text-xs text-muted-foreground">The first verses are shown. Open the passage to read all of it.</span>}
+        </blockquote>
+      )}
+      {item.note && (!folds || open || lead) && <p className="mt-1 text-sm text-muted-foreground">{item.note}</p>}
+    </div>
   );
 }
 

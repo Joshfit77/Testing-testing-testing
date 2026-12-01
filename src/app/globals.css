@@ -1329,3 +1329,17 @@ html[data-motion="reduce"] .milestone-card::before { display: none; }
    left each box about 12px wide). At normal text two columns fit from 320px up. */
 /* Weight and reps side by side when each row (48px −, number, 48px +) fits; stacked on narrow phones. */
 .set-steppers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+
+/* Biblical AI's question box sits above the phone's tab bar; with the keyboard open the tab bar is hidden, so it sits
+   just above the keyboard instead. */
+.biblical-ai-composer {
+  bottom: calc(5rem + env(safe-area-inset-bottom) + 0.5rem);
+}
+@media (min-width: 48rem) {
+  .biblical-ai-composer {
+    bottom: 1rem;
+  }
+}
+html[data-keyboard="open"] .biblical-ai-composer {
+  bottom: 0.5rem;
+}

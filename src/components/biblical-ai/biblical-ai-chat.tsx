@@ -46,6 +46,9 @@ type Failed = { question: string; requestId: string; error: string; retryable: b
  * personalized study ("Create a 30-day study on prayer") opens a confirmation card in the conversation instead of
  * being sent as a question.
  */
+/** Ways to go on after an answer: they fill the question box for the member to send or change. */
+const FOLLOW_UPS = ["Explain that more simply.", "How do I live this out this week?", "What does the original language add here?", "Which passages should I read next?"];
+
 export function BiblicalAiChat(props: {
   conversationId: string | null;
   initialMessages: ChatMessage[];
@@ -283,19 +286,32 @@ export function BiblicalAiChat(props: {
   }
 
   const empty = messages.length === 0 && !pending && !studyOffer;
+  // After an answer, a few ways to go on, offered as text for the composer (never sent by themselves). They are the
+  // same for every answer: this is a prompt for the member, not something the model wrote.
+  const last = messages[messages.length - 1];
+  const followUps = !pending && !studyOffer && last?.role === "assistant" && last.answer && left > 0 ? FOLLOW_UPS.filter((f) => !last.answer!.originalLanguage.length || !/original/i.test(f)) : [];
+  // The question box grows with what is typed, up to a few lines, and shrinks back when it is sent.
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [question]);
 
   return (
     <div className="space-y-4">
-      <nav aria-label="Biblical AI" className="flex flex-wrap gap-2" data-testid="biblical-ai-toolbar">
-        <Button type="button" size="sm" variant="secondary" onClick={newConversation} data-testid="biblical-ai-new">
-          <Plus aria-hidden /> New conversation
+      <nav aria-label="Biblical AI" className="-mx-1 flex items-center gap-1 overflow-x-auto px-1" data-testid="biblical-ai-toolbar">
+        <Button type="button" size="sm" variant="secondary" className="shrink-0" onClick={newConversation} aria-label="New conversation" data-testid="biblical-ai-new">
+          <Plus aria-hidden /> New
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setHistoryOpen(true)} aria-haspopup="dialog" data-testid="biblical-ai-history">
+        <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => setHistoryOpen(true)} aria-haspopup="dialog" data-testid="biblical-ai-history">
           <History aria-hidden /> History
         </Button>
-        <Link href="/faith/biblical-ai/saved" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-gold-highlight hover:bg-gold/10">
-          <BookMarked className="size-4" aria-hidden /> Saved studies
-        </Link>
+        <Button asChild size="sm" variant="ghost" className="shrink-0">
+          <Link href="/faith/biblical-ai/saved">
+            <BookMarked aria-hidden /> Saved studies
+          </Link>
+        </Button>
       </nav>
       <HistoryPanel open={historyOpen} onOpenChange={setHistoryOpen} currentId={conversationId} />
 
@@ -339,7 +355,7 @@ export function BiblicalAiChat(props: {
               tabIndex={i === messages.length - 1 && m.role === "assistant" ? -1 : undefined}
               className={m.role === "user" ? "ml-8 rounded-2xl bg-gold/10 p-3" : "rounded-2xl border border-border bg-card p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"}
             >
-              <p className="mb-1 text-xs font-semibold text-muted-foreground">{m.role === "user" ? "You" : "Narrow Gate Biblical AI"}</p>
+              <p className={m.role === "user" ? "sr-only" : "mb-1 text-xs font-semibold text-muted-foreground"}>{m.role === "user" ? "You asked" : "Narrow Gate Biblical AI"}</p>
               {m.role === "assistant" && m.study ? (
                 <CreatedStudyCard study={m.study} />
               ) : m.role === "assistant" && m.answer ? (
@@ -439,12 +455,33 @@ export function BiblicalAiChat(props: {
       {/* The fixed bottom navigation covers the last 5rem (plus the safe area): keep scrolled-to content above it. */}
       <div ref={bottom} className="scroll-mb-28" />
 
+      {followUps.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Follow-up questions" data-testid="biblical-ai-followups">
+          {followUps.map((f) => (
+            <li key={f}>
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-border bg-card px-3 py-1.5 text-left text-sm hover:border-gold-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"
+                onClick={() => {
+                  setQuestion(f);
+                  requestAnimationFrame(() => input.current?.focus());
+                }}
+              >
+                {f}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* The composer stays within reach while a long answer is read: pinned above the tab bar on a phone (above the
+          keyboard when it is open), at the bottom of the window on a laptop. */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
-        className="space-y-2 rounded-2xl border border-gold-muted/60 bg-card p-3"
+        className="biblical-ai-composer sticky z-30 space-y-2 rounded-2xl border border-border bg-card/95 p-2 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.8)] backdrop-blur"
         data-testid="biblical-ai-form"
       >
         {shared && (
@@ -459,35 +496,49 @@ export function BiblicalAiChat(props: {
             <p className="text-xs text-muted-foreground">This text is sent to our AI provider with your question only because you chose to share it. Remove it to ask without it.</p>
           </div>
         )}
-        <label htmlFor="biblical-ai-question" className="sr-only">
-          Your question
-        </label>
-        <Textarea
-          ref={input}
-          id="biblical-ai-question"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          maxLength={MAX_QUESTION}
-          placeholder={props.passage ? `Ask about ${props.passage}…` : "Ask anything about the Bible…"}
-          className="min-h-24"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
-          }}
-        />
-        <fieldset className="flex flex-wrap gap-1" aria-label="Study depth">
-          <legend className="sr-only">Study depth</legend>
-          {DEPTHS.map((d) => {
-            const allowed = props.allowedDepths.includes(d.id);
-            return (
-              <label key={d.id} className={cn("inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-highlight", depth === d.id ? "border-gold bg-gold/15 text-gold-highlight" : "border-border text-muted-foreground", !allowed && "cursor-not-allowed opacity-50")} title={allowed ? d.description : "Included with Pro All Access"}>
-                <input type="radio" name="depth" value={d.id} checked={depth === d.id} disabled={!allowed} onChange={() => setDepth(d.id)} className="sr-only" />
-                {d.label}
-                {!allowed && " · Pro"}
-              </label>
-            );
-          })}
-        </fieldset>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-end gap-2">
+          <label htmlFor="biblical-ai-question" className="sr-only">
+            Your question
+          </label>
+          <Textarea
+            ref={input}
+            id="biblical-ai-question"
+            rows={1}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            maxLength={MAX_QUESTION}
+            placeholder={props.passage ? `Ask about ${props.passage}…` : messages.length ? "Ask a follow-up…" : "Ask anything about the Bible…"}
+            className="max-h-40 min-h-11 flex-1 resize-none py-2.5"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+            }}
+          />
+          <Button type="submit" size="icon" className="shrink-0" aria-label="Ask" disabled={Boolean(pending) || Boolean(studyOffer) || question.trim().length < 3 || (left === 0 && !parseStudyRequest(question))}>
+            <Send aria-hidden />
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <fieldset className="flex flex-wrap gap-1" aria-label="Study depth">
+            <legend className="sr-only">Study depth</legend>
+            {DEPTHS.map((d) => {
+              const allowed = props.allowedDepths.includes(d.id);
+              return (
+                <label
+                  key={d.id}
+                  className={cn(
+                    "relative inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold after:absolute after:-inset-1 after:content-[''] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-highlight",
+                    depth === d.id ? "border-gold bg-gold/15 text-gold-highlight" : "border-border text-muted-foreground",
+                    !allowed && "cursor-not-allowed opacity-50",
+                  )}
+                  title={allowed ? d.description : "Included with Pro All Access"}
+                >
+                  <input type="radio" name="depth" value={d.id} checked={depth === d.id} disabled={!allowed} onChange={() => setDepth(d.id)} className="sr-only" />
+                  {d.label}
+                  {!allowed && " · Pro"}
+                </label>
+              );
+            })}
+          </fieldset>
           <span className="text-xs text-muted-foreground" data-testid="biblical-ai-remaining">
             {left > 0 ? (
               `${left} question${left === 1 ? "" : "s"} left today`
@@ -506,11 +557,6 @@ export function BiblicalAiChat(props: {
               </>
             )}
           </span>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={Boolean(pending) || Boolean(studyOffer) || question.trim().length < 3 || (left === 0 && !parseStudyRequest(question))}>
-              <Send aria-hidden /> Ask
-            </Button>
-          </div>
         </div>
       </form>
     </div>
