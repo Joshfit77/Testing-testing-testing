@@ -11,6 +11,7 @@ const APP = { host: "127.0.0.1", port: Number(process.env.PREVIEW_APP_PORT ?? 30
 const DB = { host: "127.0.0.1", port: Number(process.env.PREVIEW_DB_PORT ?? 54321) };
 const PUBLIC = new URL(process.env.PREVIEW_PUBLIC_ORIGIN ?? `http://localhost:${PORT}`);
 const STATUS_FILE = process.env.PREVIEW_STATUS_FILE ?? ".preview/status.json";
+const AUTO_ENTER = process.env.PREVIEW_AUTO_ENTER !== "off";
 
 const status = () => {
   try {
@@ -111,6 +112,13 @@ http
       }
       res.writeHead(503, { "content-type": "text/plain", "retry-after": "5", "cache-control": "no-store" });
       return res.end("The preview is starting. Try again in a moment.");
+    }
+    // Opening the preview's address goes straight to the sample member's Home: a page load of "/" without a session
+    // is sent to the app's demo entry, which signs in and lands on Home. Signing out leads to the sign-in screen,
+    // where "Start as a new member" and Create account stay available as their own flows.
+    if (AUTO_ENTER && req.method === "GET" && url.split("?")[0] === "/" && (req.headers.accept ?? "").includes("text/html") && !/(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(req.headers.cookie ?? "")) {
+      res.writeHead(302, { location: `${PUBLIC.origin}/demo/enter`, "cache-control": "no-store" });
+      return res.end();
     }
     // The app is told the address the person's browser uses, whatever the forwarding in between put in these headers.
     note(req);

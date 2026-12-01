@@ -1,0 +1,204 @@
+import { expect, test, type Page } from "@playwright/test";
+import { GUIDE } from "../src/lib/demo/guide";
+import { STATIC, detailPages, isCancelledPrefetch, visit, watch } from "./screen-checks";
+
+/**
+ * The private preview, toured as its owner would use it (scripts/preview, docs/PREVIEW.md): the preview's address
+ * opens Home without signing in, every screen in the test guide and in the app's screen list opens without a crash,
+ * a sign-in screen or a "not found", and the main things a member does can be done. Runs only against the preview
+ * (E2E_PREVIEW=1 E2E_DEMO=1 E2E_BASE_URL=<its address>), in Chromium and in WebKit.
+ */
+test.skip(!process.env.E2E_PREVIEW, "needs the private preview (E2E_PREVIEW=1)");
+test.describe.configure({ mode: "serial" });
+
+/** Screens that are neither in the guide nor in the shared list: every other signed-in address without a parameter. */
+const MORE = [
+  "/preview-guide", "/search?q=bench", "/coach/usage", "/faith/reminders", "/faith/journey/schedule", "/faith/biblical-ai/saved", "/faith/biblical-ai/studies/new",
+  "/friends", "/friends/privacy", "/profile/accountability", "/profile/customize", "/nutrition/compare", "/nutrition/label", "/nutrition/photo", "/nutrition/scanner",
+  "/nutrition/planner/prep", "/progress/reports", "/progress/sleep/method", "/progress/sleep/settings", "/progress/sleep/training", "/train/habits", "/train/workout",
+  "/legal/terms", "/legal/privacy", "/legal/notices", "/legal/delete-account",
+];
+
+/** Opening the preview's address: signed in as the sample member, on Home, nothing typed. */
+async function open(page: Page) {
+  await page.goto("/");
+  await page.waitForURL(/\/home/, { timeout: 30_000 });
+  await expect(page.getByTestId("demo-bar")).toBeVisible();
+}
+
+async function setPlan(page: Page, plan: "free" | "pro") {
+  await page.getByTestId(`demo-plan-${plan}`).click();
+  await expect(page.getByTestId(`demo-plan-${plan}`)).toHaveAttribute("aria-pressed", "true");
+}
+
+test("the preview's address opens Home as the sample member, with no sign-in", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Jordan/ })).toBeVisible();
+  // The test guide is one tap from every screen.
+  await page.getByTestId("demo-guide-link").click();
+  await page.waitForURL(/\/preview-guide/);
+  await expect(page.getByTestId("guide-link").first()).toBeVisible();
+  expect(await page.getByTestId("guide-link").count()).toBe(GUIDE.reduce((n, s) => n + s.items.length, 0));
+});
+
+test("every screen opens: the test guide's links, the app's screen list and one of each detail screen", async ({ page }) => {
+  test.setTimeout(20 * 60_000);
+  await open(page);
+  await setPlan(page, "pro");
+  const origin = new URL(page.url()).origin;
+  const errors = await watch(page, origin);
+  const retries: string[] = [];
+  const failures: string[] = [];
+  // One screen: opened like a member would, then looked at. Each has its own time limit, so a screen that never
+  // settles is named as a failure instead of stopping the whole tour.
+  const look = async (path: string) => {
+    const before = errors.length;
+    const status = (await visit(page, path, retries))?.status() ?? 0;
+    await page.waitForLoadState("domcontentloaded");
+    const at = new URL(page.url()).pathname;
+    if (status >= 400) failures.push(`${path}: status ${status}`);
+    if (/^\/(login|signup|onboarding)/.test(at)) failures.push(`${path}: sent to ${at}`);
+    const text = await page.locator("body").innerText();
+    if (/Application error|Something went wrong|Unhandled Runtime Error|This page couldn.t load/i.test(text)) failures.push(`${path}: crash screen`);
+    if (/This page could not be found|Page not found/i.test(text)) failures.push(`${path}: not found`);
+    // (The legal pages have no <main>: their text is the page's.)
+    const main = (await page.locator("main").count()) ? await page.locator("main").first().innerText() : text;
+    if (main.trim().length < 20) failures.push(`${path}: empty screen`);
+    const csp = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
+    if (csp.length) failures.push(`${path}: blocked by the CSP: ${csp.slice(0, 2).join(", ")}`);
+    for (const e of errors.slice(before)) failures.push(`${path}: ${e}`);
+  };
+  const timings: [string, number][] = [];
+  const check = async (path: string) => {
+    const t0 = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), 30_000)));
+    try {
+      if ((await Promise.race([look(path), limit])) === "late") failures.push(`${path}: did not finish loading in 30 s`);
+    } catch (e) {
+      failures.push(`${path}: did not load (${String(e).split("\n")[0]!.slice(0, 140)})`);
+    } finally {
+      clearTimeout(timer);
+    }
+    timings.push([path, Date.now() - t0]);
+  };
+  const paths = [...new Set([...GUIDE.flatMap((s) => s.items.map((i) => i.href)), ...STATIC, ...MORE])];
+  for (const path of paths) await check(path);
+  // Detail screens, found the way a member would find them: the first link of each kind on its list screen.
+  const details = await detailPages(page, retries);
+  const firstLink = async (list: string, prefix: string, not?: RegExp) => {
+    await visit(page, list, retries);
+    const hrefs = await page.locator(`main a[href^="${prefix}"]`).evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+    return hrefs.find((h) => h.length > prefix.length && !(not && not.test(h)));
+  };
+  for (const [list, prefix, not] of [
+    ["/train/history", "/train/history/", undefined],
+    ["/train/templates", "/train/templates/", /\/new$/],
+    ["/train/habits", "/train/habits/", undefined],
+    ["/run?tab=log", "/run/activities/", undefined],
+    ["/faith/journal", "/faith/journal/", /\/new/],
+    ["/faith/memory", "/faith/memory/", undefined],
+    ["/faith/studies/gospel", "/faith/studies/gospel/", undefined],
+    ["/progress/reports", "/progress/reports/", undefined],
+    ["/progress/sleep/history", "/progress/sleep/night/", undefined],
+  ] as const) {
+    const href = await firstLink(list, prefix, not);
+    if (href) details.push(href);
+    else test.info().annotations.push({ type: "no detail link", description: `${list} has no link starting ${prefix} for the sample member` });
+  }
+  for (const path of [...new Set(details)]) await check(path);
+  test.info().annotations.push({ type: "screens opened", description: `${paths.length + new Set(details).size}` });
+  const slow = timings.filter(([, ms]) => ms > 5000).map(([p, ms]) => `${p} ${Math.round(ms / 100) / 10} s`);
+  if (slow.length) console.log(`preview tour: slower than 5 s: ${slow.join(", ")}`);
+  console.log(`preview tour: ${paths.length + new Set(details).size} screens opened; retried navigations: ${retries.length}; cancelled prefetches (WebKit): ${errors.cancelledPrefetches ?? 0}`);
+  expect(failures).toEqual([]);
+});
+
+test("the tab bar reaches every main area by tapping", async ({ page }) => {
+  await open(page);
+  for (const [name, url] of [["Train", /\/train/], ["Nutrition", /\/nutrition/], ["Faith", /\/faith/], ["You", /\/profile/], ["Home", /\/home/]] as const) {
+    await page.getByRole("navigation").getByRole("link", { name, exact: true }).last().click();
+    await page.waitForURL(url);
+    await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  }
+});
+
+test("a live workout: log a set, the rest timer runs, swap an exercise, finish and save", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  await page.goto("/train");
+  await page.locator("main").getByRole("link", { name: /Start workout|Start today's workout|Start/ }).first().click();
+  await page.waitForURL(/\/train\/workout/);
+  await page.getByLabel(/set 1 weight in lb/).first().fill("135");
+  await page.getByLabel(/set 1 reps/).first().fill("8");
+  await page.getByRole("button", { name: /Mark .* set 1 complete/ }).first().click();
+  await expect(page.getByRole("timer", { name: "Rest timer" }).first()).toBeVisible();
+  // Swap: the substitute sheet lists alternatives; picking one replaces the exercise.
+  const swap = page.getByTestId("current-swap").first();
+  if (await swap.count()) {
+    const before = await page.getByTestId("current-exercise").first().innerText();
+    await swap.click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button").filter({ hasNotText: /close|cancel|keep/i }).first().click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByTestId("current-exercise").first()).not.toHaveText(before);
+  }
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByRole("button", { name: "Finish & save" }).click();
+  await expect(page.getByRole("heading", { name: "Workout complete" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("nutrition: quick-add a meal and log water", async ({ page }) => {
+  await open(page);
+  await page.goto("/nutrition");
+  await page.getByRole("button", { name: "Quick add calories to breakfast" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Calories").fill("320");
+  await dialog.getByRole("button", { name: "Add to breakfast" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(/^Added 320 kcal to breakfast\.$/i);
+  await page.keyboard.press("Escape");
+  const total = page.getByTestId("water-total");
+  const before = await total.innerText();
+  await page.getByRole("button", { name: "+500 ml" }).click();
+  await expect(total).not.toHaveText(before);
+});
+
+test("faith: read a chapter, write a prayer, and find it in the journal", async ({ page }) => {
+  await open(page);
+  await page.goto("/faith/bible/john/3");
+  await expect(page.locator("main")).toContainText("For God so loved the world");
+  await page.goto("/faith/journal/new");
+  const words = `Thank You for this day (${Date.now()}).`;
+  await page.getByRole("textbox", { name: "Prayer", exact: true }).fill(words);
+  await page.getByRole("button", { name: "Save entry" }).click();
+  await page.waitForURL(/\/faith\/journal$/);
+  await expect(page.locator("main")).toContainText(words.slice(0, 22));
+});
+
+test("Free and Pro: the switch changes what the member has, at once", async ({ page }) => {
+  await open(page);
+  await setPlan(page, "free");
+  await page.goto("/faith/biblical-ai/studies/new");
+  await expect(page.locator("main")).toContainText(/Pro All Access/);
+  await setPlan(page, "pro");
+  await page.goto("/profile/billing");
+  await expect(page.locator("main")).toContainText(/Pro All Access/);
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+});
+
+test("signing out shows the sign-in screen with the separate flows; the preview's address opens Home again", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => {
+    if (!isCancelledPrefetch(e.message, new URL(page.url()).origin)) errors.push(e.message);
+  });
+  await open(page);
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+  await page.waitForURL(/\/login/);
+  await expect(page.getByRole("button", { name: "Explore with sample data" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start as a new member" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Create (an |your )?account|Sign up/i }).first()).toBeVisible();
+  await open(page);
+  expect(errors).toEqual([]);
+});

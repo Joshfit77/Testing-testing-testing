@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { FlaskConical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { resetDemoAction, setDemoPlanAction } from "@/server/actions/demo";
@@ -56,6 +57,9 @@ export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated }: { pl
           Reset demo
         </ActionButton>
       )}
+      <Link href="/preview-guide" className="inline-flex min-h-8 items-center rounded-full border border-gold-muted px-2.5 font-semibold text-gold-highlight hover:border-gold" data-testid="demo-guide-link">
+        Test guide
+      </Link>
       <PresenterPanel />
     </div>
   );

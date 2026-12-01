@@ -13,12 +13,28 @@ here touches production, payments or an AI provider.
 3. A new browser tab opens with a waiting page that turns into the app by itself. If no tab opens (Safari may block
    it), click the address printed after **Open the app:** in the panel at the bottom of the page, or use the
    **Ports** tab there, where the row **Narrow Gate Fitness (3000)** has a globe icon.
-4. On the welcome screen choose **Explore with sample data** (a member with about two months of history) or **Start
-   as a new member** (an empty account that walks through onboarding).
+4. The app opens on **Home**, already signed in as the sample member (Jordan, with about two months of history).
+   Nothing has to be typed: no registration, email or password.
+5. Tap **Test guide** in the bar at the top of any screen: it lists every area of the app with a link to each
+   screen, and says what is simulated, what needs the iPhone app and what isn't released yet.
+
+**Free and Pro:** the **Free / Pro** buttons in the same bar switch the member's plan at once.
+
+**Onboarding and Create account** are separate, optional flows: go to **You › Sign out**, then choose **Start as a
+new member** or **Create account** on the sign-in screen. Opening the preview's address again returns to the sample
+member's Home.
 
 **On your iPhone:** while the codespace is running, open the same address as that tab in Safari and sign in to
 GitHub when asked. The address looks like `https://<name>-3000.app.github.dev`; send it to yourself from the Mac.
 Only your GitHub account can open it.
+
+## If something stops
+
+The preview repairs itself. When the codespace wakes, the test database's old containers are cleared and started
+again; if the sample member can't sign in, the sample data is loaded again; if the database can't be used at all, it
+is rebuilt and loaded (what was logged in the preview is lost in that one case). While it runs, a watchdog restarts
+the app or the database if either stops, and the waiting page shows what is happening. If the waiting page ever says
+the preview couldn't start, stop the codespace and open it again.
 
 ## Update it after a fix
 
@@ -42,6 +58,7 @@ next to the branch name, and choose **OK**. Then do the two steps above.)
 | Purchases | Off. Nothing can be bought or charged |
 | AI Coach replies | Simulated by a script, and every reply says so |
 | Biblical AI | The search of the Berean Standard Bible, the checks, the limits and the screens are real. The wording of each answer and study is a fixed sample written by a script, and a notice on every answer says so. No AI model is called. Biblical AI is switched on only inside this preview's test database |
+| Friends, accountability partners, coach feedback | Built but not yet released: switched on in this preview's test database only |
 | Sign-in and Create account | Real accounts in the test database. Create account works with any email address: no confirmation email is sent (a demo server delivers none), the account is created at once and goes straight into onboarding. No real member's data exists in the database |
 | Apple Health, background GPS, App Store purchases, push notifications | Not in a browser preview; these need the iPhone app on a device |
 
@@ -62,7 +79,10 @@ next to the branch name, and choose **OK**. Then do the two steps above.)
 
 `.devcontainer/devcontainer.json` starts `scripts/preview/start.sh` whenever the codespace starts. That script starts
 the local Supabase stack in Docker, loads the sample member once (`scripts/demo/seed-demo.ts`), builds the app in demo
-mode and serves it on an internal port. `scripts/preview/front-door.mjs` listens on port 3000, the only forwarded
+mode and serves it on an internal port; `scripts/preview/lib.sh` holds its recovery steps and
+`scripts/preview/watchdog.sh` keeps the three parts running. A page load of the preview's address without a session
+is sent to `/demo/enter`, which signs in the sample member (demo servers only). `/preview-guide` is the in-app test
+guide (`src/lib/demo/guide.ts`); `e2e/preview-tour.spec.ts` opens every link in it and every other screen. `scripts/preview/front-door.mjs` listens on port 3000, the only forwarded
 port: it shows the waiting page, passes `/_sb/…` to the test database's API and everything else to the app, telling
 the app its public address. The app's server reaches the database directly (`SUPABASE_INTERNAL_URL`,
 `src/lib/supabase/internal.ts`). Port 3000 keeps Codespaces' default private visibility. Logs are in `.preview/`.
