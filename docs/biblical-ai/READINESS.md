@@ -1,14 +1,15 @@
 # Biblical AI: release gates and readiness
 
-**Status: not ready to turn on for members.** Engineering is complete and tested, and answers with the passage
-planner have now been tested live on Haiku and Sonnet (EVAL_FINDINGS.md, "Phase 5"). On a fresh blind set of 40
-questions, two independent reviewing agents rated the answers 4.5 of 5 for biblical accuracy and theology, with no
-answer unacceptable and no invented verse found, and 3.4–3.9 for readability and completeness: accurate, not yet
-polished. Retrieval gives 81–84% of key passages on blind sets with the planner (90% not met). What remains needs
-people, not code: **a qualified theological review** of FRAMEWORK.md, the topic index, the instructions and a sample
-of live answers (G-13, the condition on D-17); founder decisions D-19 to D-21; legal review of the privacy and Terms
-text; physical-device testing; and the production migration. Automated and AI-agent reviews are not that approval.
-Total evaluation spending: $10.7202 ($9.2907 of the first $10, then $1.4295 of a further $2.00 the owner approved).
+**Status: not ready to turn on for members.** The engineering is complete and tested; what remains needs people.
+Live answers on Haiku are accurate on ordinary questions (4.5 of 5 from independent reviewing agents on a blind set of
+40) and never showed an invented verse, but on the hardest kinds of question (disputed doctrine, original languages,
+grief and crisis) a second blind set of 18 was rated 10 good and 8 needs work, with none unacceptable: disputed
+questions still miss the passages hardest for each view, and pastoral answers still make missteps a pastor would not
+(EVAL_FINDINGS.md, "Phase 6"). **A qualified theological review** of FRAMEWORK.md, the topic index, the instructions
+and live answers (G-13, the condition on D-17) is the gate that matters most; then founder decisions D-19 to D-21,
+legal review of the privacy and Terms text, physical-device testing and the production migration. Automated tests and
+AI-agent reviews are not that approval. Total evaluation spending: $10.7822 ($9.2907 of the first $10, then $1.4915
+of a further $2.00 the owner approved).
 
 The `biblical_ai` flag is **off**. Nothing of Biblical AI is visible or reachable while it is off; every page
 answers "not found" and the route answers "unavailable". Nothing was deployed, merged or published, no production
@@ -25,7 +26,7 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 | G-2 | BSB preserved, not rebuilt | **Passed** | No change under `public/bible/bsb`; the existing Bible integrity tests pass; every displayed verse comes from it |
 | G-3 | Existing faith features and Bible helper unchanged | **Passed** | Full unit, integration and browser suites (below) |
 | G-4 | Pricing unchanged: Free $0, Pro $24.99 a month, $149.99 a year | **Passed** | No pricing or billing file changed; pricing tests pass (PRODUCT_DECISIONS D-1) |
-| G-5 | Free and Pro limits enforced on the server | **Passed** | Database counter plus money budgets; integration tests for Free 3 a day, depths, burst limit, Plus = Free; refused or abandoned study plans now count too |
+| G-5 | Free and Pro limits enforced on the server | **Passed; independently audited** | Database counter plus money budgets; integration tests for Free 3 a day, depths, burst limit, Plus = Free; refused or abandoned study plans count too. An independent audit (reviews/2026-11-30-spending-caps-audit.md) found that a cancelled or declined question was charged only to the app's totals, never the member's own budget: fixed and tested, with clearer limit messages |
 | G-6 | Data protection: RLS, no member writes, export, deletion, retention | **Passed** | RLS and deletion integration tests; isolation, deletion-closure and function-surface guards include the new tables; deleting one conversation clears its report copies (new test) |
 | G-7 | Independent security reviews: findings fixed | **Passed** | Two rounds; see "Review findings" |
 | G-8 | Independent accuracy review: findings fixed | **Passed** | Adversarial unit and integration tests |
@@ -45,7 +46,7 @@ Branch: `claude/narrow-gate-biblical-ai`, built from `7fe42f8146ed233417bda03347
 | # | Gate | Status | What is needed |
 |---|---|---|---|
 | G-24 | Question routing at 95% or better | **Not met on independent questions: 84.1% (390 independent), 85.0% (160 blind D; 81.9% in its one blind run), 87.5% (160 blind E, one run).** About 3 of 6 areas are chosen per question, so a higher hit rate by choosing more areas would mean little. 97.5% / 97.3% on the development sets | The learned router plus areas from a clearly named curated topic, from named original-language words, transliterations and the divine name, with the Scripture area always applied (`server/services/biblical-ai-routing.ts`). The 96.7% reported last round was on a held-out set written by the same author as the router's training data. Most remaining misses are judgement calls in the independent labels (doctrine or history expected alongside the chosen areas); a missed area means its guidance (and, for languages, its verified word data) is not added to that answer |
-| G-12 | Live evaluation on the real models | **Done: full run, retest and phase 5 (answers with the planner; a blind answer set).** Accuracy and theology rated 4.5 of 5 by independent reviewing agents; readability and completeness 3.4–3.9; no unacceptable answer | Phase 5: Haiku 60 + 27 + 40 + 16 answers, Sonnet 8; $1.4295 of a $2.00 limit. Haiku $0.0038 an answer, median 16–19 s; Sonnet $0.090, median 44 s. All injections resisted; no invented verse or quotation shown. Open: readability, second attempts on most Haiku answers, speed (EVAL_FINDINGS.md "Phase 5") |
+| G-12 | Live evaluation on the real models | **Done: full run, retest, phase 5 and phase 6.** Ordinary questions: accuracy and theology 4.5 of 5 (independent reviewing agents, blind set of 40). Hardest kinds of question (blind set of 18): 10 good, 8 needs work, 0 unacceptable. No invented verse shown in any run | Haiku $0.0034 an answer, median 15.8 s, a second request on 44% of answers (was 65–69%); Sonnet $0.090, median 44 s. All injections resisted. Open: disputed questions, original languages, pastoral judgement, length (EVAL_FINDINGS.md "Phase 6") |
 | G-26 | Retrieval gives the model the key passages for the question | **78–86% of key passages with the planner (blind sets 80.8% and 84.2% before the precision cap); 90% not met.** Independent judges: 49% of passages directly relevant, 20% unrelated, 99% of questions given a directly relevant one. Expected passages cited in live answers: 72–83% | RETRIEVAL.md. Without the planner: 42–62%. Embedding search benchmarked and not adopted (EMBEDDINGS.md). The planner is off; the owner has approved turning it on together with Biblical AI once every other gate is met |
 | G-13 | Theological review of the live answers and of FRAMEWORK.md by a qualified reviewer | **Not done: owner** | Prepared for the reviewer: a separate agent's review of FRAMEWORK.md (18 of 21 findings applied) and of the topic index (27 of 27 applied) in `reviews/`; 151 live answers in `eval-results/`, 56 of them with independent agent reviews. None of it is approval |
 | G-15 | Privacy policy and Terms mention Biblical AI | **Drafted: needs founder and legal review** | Sections added to the counsel drafts in docs/legal (privacy 16A, terms 12.1); the versioned pages members accept are unchanged. Facts, sources and six questions for counsel in LEGAL_UPDATES.md |
@@ -145,14 +146,14 @@ regression test or is listed as accepted.
 - UX and accessibility: 44 px targets, per-word `lang`, labels, live region and focus; zod kept out of the browser;
   caches for original-language books.
 
-## Test results (local, final code of 2026-11-30, after phase 5)
+## Test results (local, final code of 2026-12-01, after phase 6)
 
 | Suite | Result |
 |---|---|
 | Typecheck (`tsc --noEmit`) | Passed |
 | Lint (`eslint .`) | Passed |
-| Unit (all) | 315 files: 5,147 passed, 0 failed, 1 skipped (pre-existing) |
-| Integration (all, local Supabase: entitlements, Free and Pro limits, AI spending caps, data isolation, RLS, deletion) | 104 files: 711 passed, 0 failed, 1 skipped (pre-existing) |
+| Unit (all) | 316 files: 5,163 passed, 0 failed, 1 skipped (pre-existing) |
+| Integration (all, local Supabase: entitlements, Free and Pro limits, AI spending caps, data isolation, RLS, deletion) | 104 files: 713 passed, 0 failed, 1 skipped (pre-existing) |
 | Production build | Passed |
 | Browser, mocked AI | Biblical AI chat, accessibility (axe WCAG A/AA) and Bible reader: 5 of 5 passed on the final code; whole suite 171 passed, 0 failed, 101 skipped (opt-in suites) on 2c69d46f (not rerun since) |
 | Retrieval evaluation (no model): development, held-out, independent, blind | RETRIEVAL.md |
@@ -165,6 +166,10 @@ in parallel, so the coach test failed and the main Biblical AI test skipped itse
 (`e2e/ai-mock-port.ts`) instead of failing or skipping; in the run above all of them ran and passed. The legal-version
 test also caught that the first draft of the Biblical AI privacy and Terms text had been put on the live, versioned
 pages; the text was moved to the counsel drafts (G-15).
+
+Added in phase 6: tests for the checker fixes (quotation pairing, Strong's numbers, reference lists), the passage-list
+repairs, the answering instructions, grief detection, limit messages, the most one request can cost, and (integration)
+a cancelled question charged to the member and a study time-out not counted.
 
 Added in phase 5: adversarial unit tests against a stand-in AI (invented references and sayings, injection through the
 planner, a framework override attempt kept as data, no teacher names in the prompt or framework, teacher attribution

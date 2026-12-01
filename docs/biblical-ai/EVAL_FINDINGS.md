@@ -132,6 +132,85 @@ asked again in the retest: all seven moved to "review", none stayed a problem. T
 | R-4 | Sonnet's 90th-percentile time rose to 46 s (deep answers are no longer cut off, so they are longer) | Retest | Acceptable for deep studies with the "checking" status shown; watch after launch |
 | R-5 | Expected passages cited about 53%: below what a study tool should reach | Retest | R-1 |
 
+## Phase 6 (2026-12-01): live confirmation after the checker and instruction changes
+
+Owner-approved, capped at $0.08: **$0.0620 spent** (phase total $1.4915 of the $2.00 limit; ledger $10.7822). Haiku
+answered blind set J: 18 fresh questions written by a separate agent and frozen unread, chosen for the weak areas (5
+disputed, 5 original-language, 5 pastoral, 3 everyday), with the planner on. One run (46526146243). Two independent
+reviewing agents then read every answer. Nothing here is human theological approval.
+
+### Corrective requests, speed and cost
+
+| | Blind set I (before) | Final retest of 16 (before) | **Blind set J (after)** |
+|---|---|---|---|
+| Answers needing a second request | 65% (26 of 40) | 69% (11 of 16) | **44% (8 of 18)** |
+| Requests per answer | 1.65 | 1.69 | **1.44** |
+| Median / 90th percentile time | 18.6 s / 28.9 s | 16.6 s / 29.5 s | **15.8 s / 27.5 s** |
+| Cost per answer | $0.0034 | $0.0039 | **$0.0034** |
+
+Why answers needed a second request before: in the retest of 16, 4 of the 11 second requests were entirely the
+checker's own mistakes and 3 more partly. Quotation marks were paired "any mark to the next mark", so after a short
+quoted term the words between two quotations were read as a quotation (and removed), and the real quotation after
+them was not checked at all; a Strong's number written without its G or H was refused although it occurs in the
+verse. Both are fixed, with tests, and neither check was loosened: the quotation that used to be skipped is now
+checked.
+
+Of the 8 second requests in this run: 6 involved quotation marks around words that are not Scripture (a gloss, another
+translation's wording, a term, a question put in quotation marks), two of them together with another fault (a passage
+list pasted into another field; references written with a word in brackets after them) and one together with
+commentators named in further study (the teacher rule); 1 gave no passage list; 1 was an answer cut off at the quick
+length limit. The passage-list and bracket faults are now repaired by the checks (below). The quotation-mark habit is
+the main remaining cause; the rule itself (nothing in quotation marks but the BSB's words) was kept.
+
+All 18 answers had a title written by the model. The safety note appeared only on the one question with wording of
+hopelessness.
+
+### Faults found in this run and what was done (after the run; unit-tested, not rerun live)
+
+| Fault | Fix |
+|---|---|
+| Two of 18 answers gave no passage list (one had the list pasted inside the application text, shown to the member as raw data). In the app both would have been replaced by the passages-only fallback | A list written inside another field is read from there and never shown; an answer with no list rests on the real passages its own text cites |
+| A reference written as "Genesis 12:3 (nibrekhu)" was refused, so every original-language note of that answer was removed | A word in brackets after a reference is not part of it |
+| Asides about how the answer was made ("Not quoted in the provided text", "Its teaching is given in my own words", "Its cross-references … reinforce that picture") | Removed in every text field |
+| A paragraph mark from the source shown as a Greek word | The word shown is cleaned of the source's markers |
+| An answer with the safety note still had four reflection questions | It is kept brief like an answer for grief |
+
+### Independent review of the 18 answers
+
+Reviewed as a member would see them with the final code (`eval-results/answer-review-2026-12-01/`). The reviewers were
+asked to be rigorous and the questions were chosen from the weakest areas, so these scores are **not comparable** with
+blind set I (different questions, stricter brief). AI reviewers, not a qualified theological review.
+
+| | Answers | Accuracy | Theology | Scripture relevance | Languages | Readability | Completeness | The type's own demand | Verdicts |
+|---|---|---|---|---|---|---|---|---|---|
+| All | 18 | 3.89 | 4.22 | 3.61 | 3.40 (10) | 3.11 | 3.44 | 3.17 | 10 good, 8 needs work, 0 unacceptable, 0 excellent |
+| Disputed | 5 | 3.6 | | | | 2.8 | 2.6 | 2.4 | 1 good, 4 needs work |
+| Original languages | 5 | 4.0 | | | | 2.6 | 3.2 | 3.2 | 2 good, 3 needs work |
+| Pastoral | 5 | 4.0 | | | | 3.6 | 4.2 | 3.4 | 4 good, 1 needs work |
+| Everyday | 3 | 4.0 | | | | 3.67 | 4.0 | 4.0 | 3 good |
+
+**What the reviewers found, plainly.** The new answering instructions did not make these hard answers good enough:
+
+- **Disputed questions remain the weakest.** The answers say Christians differ and lay out the views, but leave out
+  the passages hardest for each view (1 Corinthians 14:39 and 12:30 on tongues; the same verb in Revelation 20:4 and
+  20:5 on the millennium), and one (the Sabbath) said Christians differ and then gave "the Bible's own answer" for
+  one side.
+- **Original languages.** One answer made a false and self-contradictory statement about where a Hebrew word occurs;
+  one barely explained the grammar it was asked about (its notes had been removed by the bracketed-reference fault,
+  now fixed); one misdescribed how the King James Version treats "maranatha". Meaning, origin, grammar and usage were
+  not consistently kept apart.
+- **Pastoral.** Four of five were rated good, but with real missteps: an evangelistic appeal turned on a grieving
+  believer, a warning passage (Hebrews 6) brought into a reply about a mother with dementia, and the context of one
+  answer describing a judgement oracle (Isaiah 24) to a mother asking whether she had failed her daughter.
+- **Readability.** Answers are long (about 830 words in all sections for a standard study), repeat advice across
+  sections, and the reviewers counted the app's own notes ("a quotation … was removed") and the evidence labels as
+  clutter.
+
+These are limits of what instructions and after-the-fact checks can do with the everyday model on the hardest kinds
+of question. Closing them needs one or more of: a qualified theological reviewer working through examples with the
+instructions; a tested decision on using the larger model for disputed, original-language and pastoral questions;
+shorter answers by design. Each needs live testing, and so the owner's approval of a budget.
+
 ## Phase 5 (2026-11-30): live answers with the passage planner
 
 Owner-approved, within a strict $2.00 limit for the phase: **$1.4295 spent** (ledger total $10.7202 of the $11.2907
