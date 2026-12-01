@@ -1,7 +1,7 @@
 import { EXERCISES } from "../src/data/exercises";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { PRESENTER_STEPS } from "../src/lib/demo/presenter";
-import { answerOnboarding } from "./helpers";
+import { PASSWORD, answerOnboarding, uniqueEmail } from "./helpers";
 
 /**
  * The interactive demo, end to end, at iPhone and desktop sizes. Runs only against a demo server
@@ -273,6 +273,62 @@ test.describe("demo flows", () => {
     await page.getByRole("button", { name: "Explore with sample data" }).click();
     await page.waitForURL(/\/home/);
     await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Jordan/ })).toBeVisible();
+  });
+
+  test("Create account: the form registers a member, onboarding runs, and Home opens with their name", async ({ page }) => {
+    test.setTimeout(180_000);
+    // The owner's own first steps in the private preview (2026-12-01): fill in Create account and submit. On a demo
+    // server no email is delivered, so the account is confirmed at once and the form leads straight into onboarding.
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const email = uniqueEmail("create-account");
+    await page.goto("/signup");
+    await page.getByLabel("Name").fill("Josiah");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    for (const box of await page.locator('form input[type="checkbox"]').all()) await box.check();
+    await page.getByRole("button", { name: /create (my )?account|sign up/i }).click();
+    await page.waitForURL(/\/onboarding/);
+    await expect(page.getByText("Something went wrong")).toHaveCount(0);
+    await answerOnboarding(page);
+    await page.goto("/home");
+    await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Josiah/ })).toBeVisible();
+    await expect(page.getByTestId("demo-bar")).toBeVisible();
+    // The account is a real one in the demo database: signing out and in again with the chosen password works, and
+    // the same email can't be registered twice.
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+    await page.waitForURL(/\/login/);
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(/\/home/);
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+    await page.waitForURL(/\/login/);
+    await page.goto("/signup");
+    await page.getByLabel("Name").fill("Josiah");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    for (const box of await page.locator('form input[type="checkbox"]').all()) await box.check();
+    await page.getByRole("button", { name: /create (my )?account|sign up/i }).click();
+    await expect(page.getByText(/already has an account with that email/)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("Biblical AI in the preview: a question gets a simulated answer that says so, over real passages", async ({ page }) => {
+    // Only where the preview turned Biblical AI on in its own test database (scripts/preview/start.sh).
+    test.skip(!process.env.E2E_PREVIEW, "needs the private preview (E2E_PREVIEW=1)");
+    test.setTimeout(120_000);
+    await enterDemo(page);
+    await page.goto("/faith/biblical-ai");
+    const allow = page.getByRole("button", { name: /^Allow/ });
+    if (await allow.count()) await allow.first().click();
+    await page.getByTestId("biblical-ai-form").locator("textarea").fill("What does John 3:16 mean?");
+    await page.getByTestId("biblical-ai-form").getByRole("button", { name: /ask/i }).click();
+    await expect(page.getByTestId("biblical-ai-answer").first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("biblical-ai-notice").first()).toContainText("Simulated answer for this preview");
+    await expect(page.getByTestId("biblical-ai-scripture").first()).toContainText("John 3");
   });
 
   test("demo accounts can't reach admin pages", async ({ page }) => {

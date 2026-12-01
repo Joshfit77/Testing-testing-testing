@@ -46,6 +46,38 @@ function publicLocation(location) {
   return from ? `${PUBLIC.origin}${location.slice(from.length) || "/"}` : location;
 }
 
+// The forwarding in front of this (GitHub Codespaces) can rewrite a request's Origin to the local address
+// ("http://localhost:3000") while the browser is on the public one. The app compares Origin with its own address on
+// every form submission and API call and refuses a mismatch as a cross-site request ("Invalid Server Actions
+// request", shown as "Something went wrong"). A request the browser itself marks as same-origin gets the public
+// Origin back; one it marks as cross-site is left alone, so the app still refuses it.
+const LOCAL_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`, `localhost:${APP.port}`, `127.0.0.1:${APP.port}`, PUBLIC.host]);
+function publicOrigin(headers) {
+  const origin = headers.origin;
+  if (typeof origin !== "string" || origin === PUBLIC.origin) return origin;
+  const site = headers["sec-fetch-site"];
+  // The browser's own word that the request comes from this site (a page can't set or change this header): the
+  // public Origin, however the forwarding rewrote it. Its word that it comes from another site: left alone.
+  if (site === "same-origin") return PUBLIC.origin;
+  if (site && site !== "none") return origin;
+  // An older browser that doesn't say: only the local addresses a forwarding writes are put right.
+  try {
+    return LOCAL_HOSTS.has(new URL(origin).host) ? PUBLIC.origin : origin;
+  } catch {
+    return origin;
+  }
+}
+
+// The shape of the first requests (never cookies, tokens or bodies), so a problem with the forwarding can be read
+// from .preview/front-door.log.
+let noted = 0;
+function note(req) {
+  if (noted >= 12 || !(req.method !== "GET" || noted < 3)) return;
+  noted++;
+  const h = req.headers;
+  console.log(JSON.stringify({ at: new Date().toISOString(), method: req.method, path: (req.url ?? "").split("?")[0], host: h.host, origin: h.origin ?? null, forwardedHost: h["x-forwarded-host"] ?? null, forwardedProto: h["x-forwarded-proto"] ?? null, fetchSite: h["sec-fetch-site"] ?? null, public: PUBLIC.origin }));
+}
+
 function forward(req, res, target, path, headers) {
   const out = http.request({ host: target.host, port: target.port, method: req.method, path, headers }, (r) => {
     if (target === APP && r.headers.location) r.headers.location = publicLocation(r.headers.location);
@@ -81,6 +113,8 @@ http
       return res.end("The preview is starting. Try again in a moment.");
     }
     // The app is told the address the person's browser uses, whatever the forwarding in between put in these headers.
-    forward(req, res, APP, url, { ...req.headers, host: PUBLIC.host, "x-forwarded-host": PUBLIC.host, "x-forwarded-proto": PUBLIC.protocol.replace(":", ""), "x-forwarded-port": PUBLIC.port || (PUBLIC.protocol === "https:" ? "443" : "80") });
+    note(req);
+    const origin = publicOrigin(req.headers);
+    forward(req, res, APP, url, { ...req.headers, ...(origin ? { origin } : {}), host: PUBLIC.host, "x-forwarded-host": PUBLIC.host, "x-forwarded-proto": PUBLIC.protocol.replace(":", ""), "x-forwarded-port": PUBLIC.port || (PUBLIC.protocol === "https:" ? "443" : "80") });
   })
   .listen(PORT, "0.0.0.0", () => console.log(`preview front door on :${PORT} for ${PUBLIC.origin}`));

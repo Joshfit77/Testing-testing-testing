@@ -20,6 +20,18 @@ here touches production, payments or an AI provider.
 GitHub when asked. The address looks like `https://<name>-3000.app.github.dev`; send it to yourself from the Mac.
 Only your GitHub account can open it.
 
+## Update it after a fix
+
+The preview takes the latest version of the branch by itself every time the codespace starts:
+
+1. Open <https://github.com/codespaces>, find the codespace, open its **…** menu and choose **Stop codespace**.
+2. Click the codespace's name to open it again. The waiting page shows while the app is rebuilt (about 5 minutes),
+   then the app opens. What you logged before is still there.
+
+(A codespace created before 1 December 2026 needs one extra click the first time, because its copy can't update
+itself yet: in the codespace's page, click the circular-arrows button at the far left of the blue bar at the bottom,
+next to the branch name, and choose **OK**. Then do the two steps above.)
+
 ## What is real and what is simulated
 
 | | |
@@ -30,7 +42,7 @@ Only your GitHub account can open it.
 | Purchases | Off. Nothing can be bought or charged |
 | AI Coach replies | Simulated by a script, and every reply says so |
 | Biblical AI | The search of the Berean Standard Bible, the checks, the limits and the screens are real. The wording of each answer and study is a fixed sample written by a script, and a notice on every answer says so. No AI model is called. Biblical AI is switched on only inside this preview's test database |
-| Sign-in | Real accounts in the test database. No real member's data exists in it |
+| Sign-in and Create account | Real accounts in the test database. Create account works with any email address: no confirmation email is sent (a demo server delivers none), the account is created at once and goes straight into onboarding. No real member's data exists in the database |
 | Apple Health, background GPS, App Store purchases, push notifications | Not in a browser preview; these need the iPhone app on a device |
 
 **Reset demo** in the demo bar puts the sample member back to its starting state.
@@ -54,3 +66,9 @@ mode and serves it on an internal port. `scripts/preview/front-door.mjs` listens
 port: it shows the waiting page, passes `/_sb/…` to the test database's API and everything else to the app, telling
 the app its public address. The app's server reaches the database directly (`SUPABASE_INTERNAL_URL`,
 `src/lib/supabase/internal.ts`). Port 3000 keeps Codespaces' default private visibility. Logs are in `.preview/`.
+
+The front door also undoes what the forwarding does to requests: Codespaces can rewrite a request's `Origin` to the
+local address, and the app refuses a form submission whose `Origin` isn't its own address ("Invalid Server Actions
+request", shown as "Something went wrong"). `.preview/front-door.log` records the shape of the first requests.
+`.github/workflows/preview-check.yml` starts the preview the same way behind a stand-in for that forwarding
+(`scripts/preview/test-forwarding.mjs`) and walks through it in Chromium and WebKit.

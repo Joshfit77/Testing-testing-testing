@@ -7,6 +7,16 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p .preview
+
+# In a codespace, take the latest version of this branch first, so updating the preview is just stopping the codespace
+# and opening it again. Only when nothing was edited there, and never anywhere else. The script then starts again from
+# the updated copy (the whole block is read before any of it runs).
+if [ -n "${CODESPACE_NAME:-}" ] && [ -z "${PREVIEW_UPDATED:-}" ]; then
+  {
+    if [ -z "$(git status --porcelain 2>/dev/null)" ]; then git pull --ff-only >> .preview/update.log 2>&1 || true; fi
+    PREVIEW_UPDATED=1 exec bash "$0" "$@"
+  }
+fi
 PORT=3000
 APP_PORT=3001
 if [ -n "${CODESPACE_NAME:-}" ]; then
@@ -35,7 +45,13 @@ echo $! > .preview/front-door.pid
 
 for _ in $(seq 1 90); do docker info >/dev/null 2>&1 && break; sleep 2; done
 docker info >/dev/null 2>&1 || fail "Starting the test database" "Docker did not start"
-[ -d node_modules ] || { say "Starting the test database" "installing the app's packages"; npm ci >> .preview/install.log 2>&1 || fail "Starting the test database" "the packages could not be installed"; }
+# The app's packages: installed when missing, and again when an update changed the list of them.
+LOCK="$(sha256sum package-lock.json | cut -d' ' -f1)"
+if [ ! -d node_modules ] || { [ -f .preview/packages ] && [ "$(cat .preview/packages)" != "$LOCK" ]; }; then
+  say "Starting the test database" "installing the app's packages"
+  npm ci >> .preview/install.log 2>&1 || fail "Starting the test database" "the packages could not be installed"
+fi
+echo "$LOCK" > .preview/packages
 
 say "Starting the test database" "downloading and starting it (the longest step the first time)"
 npx supabase start >> .preview/database.log 2>&1 || npx supabase start >> .preview/database.log 2>&1 || fail "Starting the test database" "the database did not start"

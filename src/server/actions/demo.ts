@@ -12,6 +12,7 @@ import { demoAccount, isDemoMode, isDemoUser } from "@/server/demo";
 import { resetSampleAccount } from "@/server/demo-seed";
 import { logError } from "@/server/log";
 import { hashKey, rateLimit } from "@/server/rate-limit";
+import { demoPassword } from "@/lib/demo/mode";
 
 /** Enter the seeded demo account (sample data, Pro switched on). Demo deployments only. */
 export async function enterDemoAction(_prev: ActionState): Promise<ActionState> {
@@ -35,7 +36,7 @@ export async function startFreshDemoAction(_prev: ActionState): Promise<ActionSt
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!(await rateLimit(`demo-fresh:${hashKey(ip)}`, 10, 60 * 60_000)).ok) return actionError("Too many new demo accounts from here. Please try again later.");
   const email = `new-member-${randomUUID().slice(0, 8)}@demo.narrowgatefitness.invalid`;
-  const password = randomBytes(24).toString("base64url");
+  const password = demoPassword(randomBytes(24).toString("base64url"));
   const admin = getServiceSupabase();
   const { error: createErr } = await admin.auth.admin.createUser({
     email,

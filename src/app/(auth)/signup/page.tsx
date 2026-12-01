@@ -23,11 +23,8 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       <p className="mt-2 text-sm text-muted-foreground">Free plan. No card required. Next, we&apos;ll ask your weight, age, sex and height to set up your plan.</p>
       {isDemoMode() && (
         <Notice tone="info" className="mt-4">
-          This is a demo server, so confirmation emails aren&apos;t delivered. To walk through sign-up and onboarding, use{" "}
-          <Link href="/login" className="font-semibold text-gold-highlight hover:underline">
-            Start as a new member
-          </Link>{" "}
-          on the sign-in screen. The form below still shows exactly what members agree to.
+          This is a demo server: your account is created straight away, with no confirmation email, and exists only in
+          the demo&apos;s test database. Any email address works; nothing is sent to it.
         </Notice>
       )}
       <div className="mt-6 rounded-2xl border border-border bg-card p-5">

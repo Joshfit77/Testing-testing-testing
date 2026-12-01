@@ -17,3 +17,12 @@ export function demoModeOn(env: Record<string, string | undefined> = process.env
 export function demoModeRefused(env: Record<string, string | undefined> = process.env): boolean {
   return env.DEMO_MODE === "true" && !demoModeOn(env);
 }
+
+/**
+ * A password for an account the demo creates itself ("Start as a new member"). The suffix keeps every one inside the
+ * sign-in policy (a lower-case letter, an upper-case letter and a digit each): a random string alone has no digit about
+ * once in two hundred times, and the account then couldn't be created ("Couldn't start a new demo account").
+ */
+export function demoPassword(random: string): string {
+  return `${random}aZ9`;
+}

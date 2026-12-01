@@ -1,13 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getServerSupabase } from "@/lib/supabase/server";
+import { getServerSupabase, getServiceSupabase } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { actionError, actionInvalid, actionOk, type ActionState } from "@/lib/action-state";
 import { isValidTimeZone } from "@/lib/domain/dates";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { emailSchema, newPasswordSchema, resetRequestSchema, signInSchema, signUpSchema } from "@/lib/validation/schemas";
 import { signupAcceptances } from "@/lib/legal/versions";
+import { isDemoMode } from "@/server/demo";
 import { isFlagEnabled } from "@/server/flags";
 import { registerLegalVersions } from "@/server/legal";
 import { sessionOpenedByRecentEmailLink } from "@/server/auth";
@@ -85,6 +86,10 @@ export async function signUpAction(_prev: ActionState, formData: FormData): Prom
 
   // The database records only listed document versions; make sure this server's are listed (never blocks sign-up).
   await registerLegalVersions().catch((err) => logError("legal.register", err));
+  // A demo server delivers no email, so "confirm your address" would be a dead end. There the account is created
+  // already confirmed, marked as a demo account (like "Start as a new member") and signed in, and the form leads
+  // straight into onboarding as it does for a member who has confirmed. Demo databases only (src/server/demo.ts).
+  if (isDemoMode()) return demoSignUp(parsed.data);
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
@@ -108,6 +113,30 @@ export async function signUpAction(_prev: ActionState, formData: FormData): Prom
   }
   if (data.session) redirect("/onboarding");
   return actionOk(SIGNUP_SENT);
+}
+
+async function demoSignUp(input: { email: string; password: string; displayName: string }): Promise<ActionState> {
+  const { error: createError } = await getServiceSupabase().auth.admin.createUser({
+    email: input.email,
+    password: input.password,
+    email_confirm: true,
+    app_metadata: { demo: true },
+    user_metadata: { display_name: input.displayName, legal_acceptances: signupAcceptances() },
+  });
+  if (createError) {
+    if (createError.code === "email_exists" || createError.code === "user_already_exists" || /already (been )?registered/i.test(createError.message)) {
+      return actionError("This demo already has an account with that email. Sign in instead, or use another address.", { email: "Already used in this demo." });
+    }
+    if (/password/i.test(createError.message)) return actionError(createError.message, { password: createError.message });
+    logError("auth.demo_signup", createError);
+    return actionError("We couldn't create your account. Please try again.");
+  }
+  const { error } = await (await getServerSupabase()).auth.signInWithPassword({ email: input.email, password: input.password });
+  if (error) {
+    logError("auth.demo_signup_signin", error);
+    return actionError("Your account was created, but signing in failed. Sign in with the email and password you chose.");
+  }
+  redirect("/onboarding");
 }
 
 const SIGNUP_SENT = "Check your inbox to confirm your email address, then sign in. Already have an account? Sign in instead.";
