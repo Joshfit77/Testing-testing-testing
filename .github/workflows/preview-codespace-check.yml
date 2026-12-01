@@ -50,7 +50,11 @@ jobs:
           package-manager-cache: false
       - name: "1. A fresh codespace: build the container; it installs the packages and starts the preview by itself"
         run: |
-          $DEVCONTAINER up --workspace-folder .
+          $DEVCONTAINER up --workspace-folder . --skip-post-attach
+      - name: Docker inside the container, half a minute after it was created
+        run: |
+          sleep 30
+          $DEVCONTAINER exec --workspace-folder . bash -c 'if docker info > /dev/null 2>&1; then echo "Docker is answering"; else echo "Docker is not answering yet. Its own log:"; sudo tail -n 40 /tmp/dockerd.log; ps -eo pid,etime,args | grep -E "dockerd|containerd|docker-init" | grep -v grep; fi' || true
       - name: Wait for the app (nothing is typed or started by hand)
         run: |
           for i in $(seq 1 270); do
@@ -61,6 +65,7 @@ jobs:
           done
           echo "::error::The preview did not start in a fresh container"
           $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
+          $DEVCONTAINER exec --workspace-folder . bash -c 'echo "--- Docker own log ---"; sudo tail -n 60 /tmp/dockerd.log' || true
           exit 1
       - name: The report and the addresses a signed-out visitor might open
         run: |
@@ -96,7 +101,7 @@ jobs:
           built="$(cat .preview/built-for)"
           docker kill "$id" > /dev/null   # everything inside stops at once; Docker's lock files are left behind
           echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
-          $DEVCONTAINER up --workspace-folder .
+          $DEVCONTAINER up --workspace-folder . --skip-post-attach
           for i in $(seq 1 90); do
             if grep -q '"ready":true' .preview/status.json; then echo "Back about $((i * 10)) s after the restart"; break; fi
             if grep -q '"failed":true' .preview/status.json || [ "$i" = "90" ]; then

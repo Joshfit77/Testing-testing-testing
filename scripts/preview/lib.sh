@@ -18,35 +18,40 @@ wait_for_docker() { # seconds
   return 1
 }
 
-# A codespace starts Docker itself (the docker-in-docker feature's starter). When Docker isn't answering, this clears
-# what a stopped machine can leave behind (a lock file naming a process that no longer exists stops Docker from
-# starting at all) and starts it: with the codespace's own starter where there is one, directly otherwise.
-start_docker() {
+# Docker inside the codespace. The codespace starts it itself (the docker-in-docker feature's starter), but that
+# starter gives Docker five seconds to answer, stops it and tries again, five times, and then gives up for good: on a
+# machine that is busy starting up, Docker never gets its five seconds. So when Docker isn't answering, the preview
+# starts it itself and waits properly: first directly, then with the codespace's starter. Before either, it clears
+# what a stopped machine leaves behind (a lock file naming a process that no longer exists stops Docker from starting
+# at all) and makes sure no half-started Docker is in the way.
+start_docker() { # "direct" or "starter"
   local as_root="" starter=/usr/local/share/docker-init.sh pid
   [ "$(id -u)" = "0" ] || { sudo -n true 2>/dev/null && as_root="sudo -n"; }
   [ "$(id -u)" = "0" ] || [ -n "$as_root" ] || { echo "[preview] cannot start Docker: no administrator rights here" >> .preview/docker.log; return 0; }
+  echo "[preview] $(date -u +%FT%TZ) Docker is not answering: starting it ($1)" >> .preview/docker.log
+  $as_root pkill -x dockerd 2>/dev/null && sleep 3
+  $as_root pkill -x containerd 2>/dev/null && sleep 2
   for pid in /var/run/docker.pid /run/docker.pid /var/run/docker/containerd/containerd.pid /run/docker/containerd/containerd.pid; do
-    [ -f "$pid" ] || continue
-    if ! kill -0 "$($as_root cat "$pid" 2>/dev/null)" 2>/dev/null || ! $as_root grep -qE 'dockerd|containerd' "/proc/$($as_root cat "$pid" 2>/dev/null)/cmdline" 2>/dev/null; then
-      echo "[preview] removing a lock file left by a Docker that is no longer running: $pid" >> .preview/docker.log
-      $as_root rm -f "$pid"
-    fi
+    $as_root test -f "$pid" || continue
+    echo "[preview] removing a lock file left by a Docker that is no longer running: $pid" >> .preview/docker.log
+    $as_root rm -f "$pid"
   done
-  if [ -x "$starter" ]; then
-    ($as_root "$starter") >> .preview/docker.log 2>&1 9>&- &
+  if [ "$1" = "starter" ] && [ -x "$starter" ]; then
+    ($as_root "$starter") >> .preview/docker.log 2>&1 9>&- < /dev/null &
   elif command -v dockerd >/dev/null 2>&1; then
-    ($as_root nohup dockerd) >> .preview/docker.log 2>&1 9>&- &
+    ($as_root sh -c 'exec dockerd >> /tmp/dockerd.log 2>&1') >> .preview/docker.log 2>&1 9>&- < /dev/null &
   fi
 }
 
-# Docker is answering: waits for the codespace's own start first, then starts it (twice if needed).
+# Docker is answering: waits for the codespace's own start first, then starts it (directly, then with the starter).
 docker_ready() {
-  wait_for_docker 60 && return 0
-  local try
-  for try in 1 2; do
+  wait_for_docker 45 && return 0
+  local how
+  for how in direct starter direct; do
     say "Starting the test database" "starting Docker"
-    start_docker
-    wait_for_docker 120 && return 0
+    start_docker "$how"
+    wait_for_docker 150 && return 0
+    { echo "[preview] Docker did not answer after 150 s ($how). The end of its own log:"; (sudo -n tail -n 15 /tmp/dockerd.log 2>/dev/null || tail -n 15 /tmp/dockerd.log 2>/dev/null); } >> .preview/docker.log
   done
   return 1
 }

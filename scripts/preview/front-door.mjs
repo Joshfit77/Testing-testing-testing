@@ -30,7 +30,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // start fails, and /_preview/report gives the same as plain text at any time. Keys, tokens and passwords are removed
 // first (the logs are local test logs, but the report is meant to be pasted into a message).
 const DIR = path.dirname(STATUS_FILE);
-const LOGS = ["update.log", "docker.log", "install.log", "database.log", "seed.log", "build.log", "app.log", "watchdog.log"];
+// /tmp/dockerd.log is Docker's own log inside a codespace (written by its docker-in-docker starter).
+const LOGS = ["update.log", "docker.log", "/tmp/dockerd.log", "install.log", "database.log", "seed.log", "build.log", "app.log", "watchdog.log"];
 const redact = (line) =>
   line
     .replace(/\u001b\[[0-9;]*[A-Za-z]/g, "")
@@ -40,7 +41,7 @@ const redact = (line) =>
     .replace(/(postgres(?:ql)?:\/\/[^:\s]+:)[^@\s]+@/g, "$1[removed]@");
 function tail(file, lines) {
   try {
-    return readFileSync(path.join(DIR, file), "utf8").split("\n").filter((l) => l.trim()).slice(-lines).map((l) => redact(l).slice(0, 300));
+    return readFileSync(path.isAbsolute(file) ? file : path.join(DIR, file), "utf8").split("\n").filter((l) => l.trim()).slice(-lines).map((l) => redact(l).slice(0, 300));
   } catch {
     return [];
   }
