@@ -593,7 +593,12 @@ export function verseHasStrong(ref: ScriptureRef, strong: string): boolean {
 export function wordFor(ref: ScriptureRef, strong: string): string | null {
   for (const v of firstVerses(ref, 20)) {
     const w = originalVerse(v.bookId, v.chapter, v.verse)?.words.find((x) => strongsIn(x.strongs).includes(strong) || strongsIn(x.strong).includes(strong));
-    if (w) return `${w.surface.replace(/\//g, "")} (${w.transliteration.replace(/\//g, "")})`;
+    // Without the source's markers: the slash between a word's parts, the paragraph mark and closing punctuation.
+    if (w) {
+      const surface = w.surface.replace(/[/¶]/g, "").replace(/[.,;·:]+$/u, "").trim();
+      const translit = w.transliteration.replace(/[/¶]/g, "").trim();
+      return surface ? `${surface} (${translit})` : translit || null;
+    }
   }
   return null;
 }

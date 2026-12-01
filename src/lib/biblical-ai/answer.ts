@@ -63,6 +63,13 @@ const INTERNAL_WORDING: [RegExp, string][] = [
   // "(2 Peter 3:16, not in the passages supplied, so cited by reference only)" -> "(2 Peter 3:16)": the aside is about how
   // the answer was made, not about the verse. Only inside brackets, after a comma, so no sentence loses its verb.
   [/, (?:which (?:is|are) )?not (?:in|among) (?:the|these) (?:passages|verses|readings)(?: (?:provided|supplied|given|retrieved|shown))?(?: here)?(?:, so [^()]{0,80})?\)/gi, ")"],
+  // Asides about how the answer was put together, found in the live run of 2026-12-01.
+  [/(?<=\d) in (?:the|these) (?:passages|verses|readings)(?: (?:provided|supplied|given|here))?(?=\s*[:,)])/gi, ""],
+  [/(?:(?<=[.!?]\s)|^)[^.!?]*\bin my own words\b[^.!?]*[.!?]\s*/gi, ""],
+  [/(?:(?<=[.!?]\s)|^)[^.!?]*\b(?:its|their) cross-references\b[^.!?]*[.!?]\s*/gi, ""],
+  [/\bNot quoted (?:here|in the (?:provided|supplied|given) (?:text|passages|verses))[;.,]\s*/gi, ""],
+  [/,? as provided(?=[.;,)]|$)/gi, ""],
+  [/\bthe (?:provided|supplied) (?:text|passages|verses|readings)\b/gi, "these passages"],
   [/[;,] (?:referenced|mentioned|named|stated|found) in the framework(?:, not in [^.;()]{0,60})?/gi, ""],
   [/\b(?:the )?reading you were given\b/gi, "this reading"],
   [/\b(?:the )?passage you were given\b/gi, "this passage"],
@@ -78,6 +85,8 @@ export function stripStructure(v: unknown): unknown {
   if (typeof v !== "string") return v;
   let t = v;
   for (const [re, by] of INTERNAL_WORDING) t = t.replace(re, (m) => (/^[A-Z]/.test(m) ? by.charAt(0).toUpperCase() + by.slice(1) : by));
+  // A removal at the start of the text leaves the next sentence to begin it, with a capital.
+  if (t !== v && /^\p{Lu}/u.test(v.trimStart())) t = t.trim().replace(/^\p{Ll}/u, (c) => c.toUpperCase());
   return t
     .replace(new RegExp(`</?(?:${FIELD_TAGS}|antml:[a-z_]+)\\b[^>]*>`, "gi"), " ")
     .replace(/\bparameter name="[a-z_]+">?/gi, " ")
@@ -86,9 +95,42 @@ export function stripStructure(v: unknown): unknown {
     .trim();
 }
 
+/** A JSON list cut out of a text field: whole, or up to its last complete item. */
+function parseEmbeddedList(tail: string): Record<string, unknown>[] | null {
+  for (const text of [tail, `${tail.slice(0, tail.lastIndexOf("}") + 1)}]`]) {
+    try {
+      const v: unknown = JSON.parse(text);
+      if (Array.isArray(v)) return v.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === "object" && !Array.isArray(x)));
+    } catch {
+      // try the next form
+    }
+  }
+  return null;
+}
+
+/** "Genesis 12:3 (nibrekhu)" → "Genesis 12:3": a word or comment in brackets after a reference is not part of it. */
+const bareReference = (x: unknown): unknown => {
+  if (!x || typeof x !== "object") return x;
+  const o = x as Record<string, unknown>;
+  return typeof o.reference === "string" ? { ...o, reference: o.reference.replace(/\s*\([^()]*\)\s*$/, "").trim() } : x;
+};
+
 export function normalizeRawAnswer(input: unknown): unknown {
   if (!input || typeof input !== "object" || Array.isArray(input)) return input;
   const a = { ...(input as Record<string, unknown>) };
+  // A list the model wrote inside a text field instead of in its own field ('…buys a place. [{"reference":"Matthew
+  // 20:13","quote":…'; live run of 2026-12-01): it is never shown there, and if the list's own field is empty it is read
+  // from it (and then checked like any other).
+  for (const k of ["answer", "context", "application", "uncertainty", "safety"]) {
+    const v = a[k];
+    const at = typeof v === "string" ? v.search(/\[\s*\{\s*"(?:reference|claim|strong|quote|note|evidence)"\s*:/) : -1;
+    if (typeof v !== "string" || at < 0) continue;
+    a[k] = v.slice(0, at).trimEnd();
+    const items = parseEmbeddedList(v.slice(at));
+    if (!items?.length) continue;
+    const target = items.some((x) => "strong" in x) ? "original_language" : items.some((x) => "claim" in x) ? "history" : items.some((x) => "reference" in x) ? "scripture" : null;
+    if (target && !(Array.isArray(a[target]) && (a[target] as unknown[]).length)) a[target] = items;
+  }
   const list = (v: unknown): unknown[] | undefined => (v === undefined || v === null ? undefined : Array.isArray(v) ? v : [v]);
   const cap = (k: string, n: number, fix: (x: unknown) => unknown = (x) => x, keep: (x: unknown) => boolean = () => true) => {
     const l = list(a[k]);
@@ -99,7 +141,7 @@ export function normalizeRawAnswer(input: unknown): unknown {
     a[k] = l.map(fix).filter(keep).slice(0, n);
   };
   const str = (x: unknown) => typeof x === "string";
-  cap("scripture", 20, (x) => (typeof x === "string" ? { reference: x } : x), (x) => Boolean(x && typeof x === "object" && typeof (x as { reference?: unknown }).reference === "string"));
+  cap("scripture", 20, (x) => bareReference(typeof x === "string" ? { reference: x } : x), (x) => Boolean(x && typeof x === "object" && typeof (x as { reference?: unknown }).reference === "string"));
   cap(
     "original_language",
     10,
@@ -108,7 +150,7 @@ export function normalizeRawAnswer(input: unknown): unknown {
       const o = { ...(x as Record<string, unknown>) };
       const m = typeof o.strong === "string" ? o.strong.match(/[GH]\d{1,5}[A-Za-z]?/) : null;
       if (m) o.strong = m[0];
-      return o;
+      return bareReference(o);
     },
     (x) => Boolean(x && typeof x === "object"),
   );
@@ -625,7 +667,7 @@ function checkProse(text: string, c: ProseContext): string {
     // Scripture: short, right after a word-study cue (a Hebrew or Greek word, "word", "verb", "Greek"…) and "means",
     // "translated" or the like. A misquoted verse doesn't pass as one: it has no word-study cue before it.
     const before = out.slice(Math.max(0, out.indexOf(span) - 60), out.indexOf(span));
-    if (inner.trim().split(/\s+/).length <= 8 && /(?:\b(?:greek|hebrew|aramaic|word|verb|noun|adjective|term|root|lemma|participle)\b|[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]).{0,40}\b(?:means?|meaning|gloss(?:ed)?|rendered|translated(?: as)?|translates|sense of|literally)\W{0,4}$/i.test(before)) continue;
+    if (inner.trim().split(/\s+/).length <= 8 && /(?:\b(?:greek|hebrew|aramaic|word|verb|noun|adjective|term|root|lemma|participle)\b|[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]).{0,40}\b(?:means?|meaning|gloss(?:ed)?(?: as)?|rendered(?: as)?|translated(?: as)?|translates(?: as)?|sense of|literally)\W{0,4}$/i.test(before)) continue;
     // A word's verified lexicon gloss or definition, quoted as its meaning.
     if ((c.deps.originalGlosses ?? []).some((g) => g && quoteMatches(inner, g))) continue;
     const candidates = near.length ? near.map((r) => c.passages.get(r) ?? (parse(r) ? c.deps.passageText(parse(r)!) : null) ?? "") : [...c.passages.values()];
@@ -830,9 +872,21 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   const answerText = prose(input.answer) ?? "";
   ctx.mainAnswer = false;
   if (!answerText) failures.push("The answer is empty.");
+  // No list of passages, but the answer itself cites real ones: those are the passages it rests on (each is shown from
+  // the BSB). Without this, a sound answer was replaced by the passages-only fallback (2 of 18 in the live run of
+  // 2026-12-01).
+  if (!scripture.length) {
+    for (const { ref } of findReferences(answerText)) {
+      if (!ref || !exists(deps, ref)) continue;
+      const reference = formatReference(ref);
+      if (!scripture.some((x) => x.reference === reference)) scripture.push({ reference, quote: null, note: null });
+      if (scripture.length >= 8) break;
+    }
+  }
   if (!scripture.length) failures.push("No valid Scripture passage was given.");
 
-  const tender = GRIEF_PATTERN.test(opts.question ?? "") || CRISIS_PATTERN.test(opts.question ?? "") || Boolean(opts.crisis);
+  // Grief, crisis, or danger in the member's words that the model also saw (the same test that shows the safety note).
+  const tender = GRIEF_PATTERN.test(opts.question ?? "") || CRISIS_PATTERN.test(opts.question ?? "") || Boolean(opts.crisis) || Boolean(input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? ""));
   const history = tender ? [] : input.history.map((h) => ({ claim: prose(h.claim) ?? "", evidence: h.evidence })).filter((h) => h.claim);
   const furtherStudy = input.further_study
     .map((f) => {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ANSWER_TOOL, CRISIS_PATTERN, GRIEF_PATTERN, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, checkText, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, teacherAttributions, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, CRISIS_PATTERN, GRIEF_PATTERN, normalizeRawAnswer, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, checkText, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, teacherAttributions, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
 import { CATEGORIES, DEFAULT_LIMITS, PASSAGE_ACTIONS, tierOf } from "@/lib/biblical-ai/config";
 import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
@@ -110,9 +110,15 @@ describe("validateAnswer", () => {
   });
 
   it("an answer with no valid passage fails, so the server retries or falls back to verified passages", () => {
-    const r = validateAnswer(answer({ scripture: [{ reference: "Opinions 1:1" }] }), deps(), "quick");
+    // (An answer whose own text cites a real passage rests on that passage: see "gave no list" below. The invented
+    // reference is refused either way.)
+    const r = validateAnswer(answer({ answer: "God is good, and His mercy endures for ever.", scripture: [{ reference: "Opinions 1:1" }] }), deps(), "quick");
     expect(r.answer.scripture).toEqual([]);
     expect(r.failures).toContain("No valid Scripture passage was given.");
+    expect(r.failures.join(" ")).toMatch(/"Opinions 1:1" is not a passage/);
+    const cited = validateAnswer(answer({ scripture: [{ reference: "Opinions 1:1" }] }), deps(), "quick");
+    expect(cited.answer.scripture.map((x) => x.reference)).toEqual(["John 3:16"]);
+    expect(cited.failures.join(" ")).toMatch(/"Opinions 1:1" is not a passage/);
   });
 
   it("further study keeps only real references", () => {
@@ -464,6 +470,11 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(stripStructure("(Genesis 18:25, in the reading you were given, Genesis 18:20-33)")).toBe("(Genesis 18:25, in this reading, Genesis 18:20-33)");
     expect(stripStructure("Christ as the only way to the Father; referenced in the framework, not in the supplied passages.")).toBe("Christ as the only way to the Father.");
     expect(stripStructure("Some read the days as a literary framework.")).toBe("Some read the days as a literary framework.");
+    expect(stripStructure("He cries out (Psalm 88:14–15 in these passages: why do You reject me).")).toBe("He cries out (Psalm 88:14–15: why do You reject me).");
+    expect(stripStructure("Not quoted in the provided text; the book's conclusion appears in Ecclesiastes 12:9–14 as provided.")).toBe("The book's conclusion appears in Ecclesiastes 12:9–14.");
+    expect(stripStructure("The Lord will come again. Its teaching is given in my own words.")).toBe("The Lord will come again.");
+    expect(stripStructure("Isaiah 24 is an oracle. Its cross-references (Isaiah 2:19, Nahum 2:10) reinforce that picture. It speaks of the whole earth.")).toBe("Isaiah 24 is an oracle. It speaks of the whole earth.");
+    expect(stripStructure("Paul put it in his own words to the Corinthians.")).toBe("Paul put it in his own words to the Corinthians.");
     // Outside brackets the sentence keeps its verb.
     expect(stripStructure("Those texts are not among the passages provided here, so this answer names them in general terms."))
       .toBe("Those texts are not among these passages, so this answer names them in general terms.");
@@ -553,5 +564,57 @@ describe("the checks don't fail a correct answer", () => {
     const plain = validateAnswer(answer(raw), deps(), "standard", { question: "What happened after Jesus died on the cross?" });
     expect(plain.answer.history.length).toBe(1);
     expect(plain.answer.reflectionQuestions.length).toBe(2);
+  });
+
+  it("a passage list written inside another field is read from there and never shown; a list that can't be read is still removed", () => {
+    const raw = normalizeRawAnswer({
+      answer: "The owner is generous, not unfair (Matthew 20:13–15).",
+      application: 'Rejoice when others receive grace. [{"reference":"Matthew 20:13","quote":"Friend, I am not being unfair to you","note":"The owner\'s reply."},{"reference":"Matthew 20:15 (generosity)","note":"The real issue."},{"reference":"Romans 4:4',
+    }) as Record<string, unknown>;
+    expect(raw.application).toBe("Rejoice when others receive grace.");
+    expect((raw.scripture as { reference: string }[]).map((x) => x.reference)).toEqual(["Matthew 20:13", "Matthew 20:15"]);
+    const r = validateAnswer(rawAnswerSchema.parse(raw), deps(), "standard");
+    expect(r.failures).toEqual([]);
+    expect(r.answer.scripture.map((x) => x.reference)).toEqual(["Matthew 20:13", "Matthew 20:15"]);
+    expect(r.answer.scripture[0]!.quote).toBe("Friend, I am not being unfair to you");
+    expect(r.answer.application).toBe("Rejoice when others receive grace.");
+    // The model's own list wins when it gave one; unreadable text is cut, not shown.
+    const kept = normalizeRawAnswer({ answer: "God loved the world (John 3:16).", scripture: [{ reference: "John 3:16" }], context: 'Context. [{"reference": broken' }) as Record<string, unknown>;
+    expect(kept.context).toBe("Context.");
+    expect(kept.scripture).toEqual([{ reference: "John 3:16" }]);
+    // An invented passage in such a list is refused like any other.
+    const bad = validateAnswer(rawAnswerSchema.parse(normalizeRawAnswer({ answer: "See below.", application: 'Trust God. [{"reference":"Hezekiah 3:5"}]' })), deps(), "standard");
+    expect(bad.answer.scripture).toEqual([]);
+    expect(bad.failures.join(" ")).toMatch(/"Hezekiah 3:5" is not a passage/);
+  });
+
+  it("an answer that cites real passages but gave no list rests on those passages; one that cites none still fails", () => {
+    const r = validateAnswer(answer({ answer: "Lament is welcome before God (Psalm 13:1), and the father ran to his son (Luke 15:11–32). See also Hezekiah 3:5.", scripture: [] }), deps(), "standard");
+    expect(r.answer.scripture.map((x) => x.reference)).toEqual(["Psalm 13:1", "Luke 15:11–32"]);
+    expect(r.failures.join(" ")).not.toMatch(/No valid Scripture passage/);
+    expect(r.failures.join(" ")).toMatch(/Hezekiah 3:5/);
+    const none = validateAnswer(answer({ answer: "God is good and His mercy endures for ever.", scripture: [] }), deps(), "standard");
+    expect(none.answer.scripture).toEqual([]);
+    expect(none.failures.join(" ")).toMatch(/No valid Scripture passage was given/);
+  });
+
+  it("a word in brackets after a reference is not part of the reference", () => {
+    const r = validateAnswer(rawAnswerSchema.parse(normalizeRawAnswer({ answer: "God promised blessing (Genesis 12:3).", scripture: [{ reference: "Genesis 12:3 (the promise)" }], original_language: [{ reference: "Genesis 12:3 (nibrekhu)", strong: "H1288", explanation: "The verb to bless." }] })), deps(), "deep");
+    expect(r.failures).toEqual([]);
+    expect(r.answer.scripture.map((x) => x.reference)).toEqual(["Genesis 12:3"]);
+    expect(r.answer.originalLanguage.map((o) => o.strong)).toEqual(["H1288"]);
+  });
+
+  it("an answer that carries the safety note is brief like one for grief: no history notes, one reflection question", () => {
+    const raw = { safety: "Please reach out for help.", history: [{ claim: "Written by David.", evidence: "tradition" }], reflection_questions: ["One?", "Two?", "Three?"] };
+    const r = validateAnswer(answer(raw), deps(), "standard", { question: "I feel hopeless and worthless lately. Has God forgotten me?" });
+    expect(r.answer.safety).toBe(SAFETY_TEXT);
+    expect(r.answer.history).toEqual([]);
+    expect(r.answer.reflectionQuestions).toEqual(["One?"]);
+    // The model's safety field alone, on an ordinary question, changes nothing.
+    const plain = validateAnswer(answer(raw), deps(), "standard", { question: "Who wrote Psalm 23?" });
+    expect(plain.answer.safety).toBeNull();
+    expect(plain.answer.history.length).toBe(1);
+    expect(plain.answer.reflectionQuestions.length).toBe(3);
   });
 });
