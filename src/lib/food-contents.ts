@@ -22,12 +22,16 @@ export type ContentGroupId =
   | "emulsifiers"
   | "stabilisers"
   | "flavour_enhancers"
-  | "other_additives"
   | "added_sugars"
   | "sugar_alcohols"
-  | "caffeine";
+  | "caffeine"
+  | "other_additives";
 
-/** The groups in the order they are shown; what each class does is its definition, not a judgement. */
+/**
+ * The groups in the order they are shown: the classes members ask about first, then every other additive the data
+ * lists (acids, antioxidants, raising agents), so a closed block never hides caffeine behind a list of acids. What
+ * each class does is its definition, not a judgement.
+ */
 export const CONTENT_GROUPS: { id: ContentGroupId; title: string; what: string }[] = [
   { id: "colours", title: "Colours", what: "Add or restore colour." },
   { id: "sweeteners", title: "Sweeteners", what: "Sweeten without sugar." },
@@ -35,10 +39,10 @@ export const CONTENT_GROUPS: { id: ContentGroupId; title: string; what: string }
   { id: "emulsifiers", title: "Emulsifiers", what: "Keep oil and water mixed." },
   { id: "stabilisers", title: "Stabilisers and thickeners", what: "Give or hold texture." },
   { id: "flavour_enhancers", title: "Flavour enhancers", what: "Strengthen a food's existing taste." },
-  { id: "other_additives", title: "Other additives", what: "Acids, antioxidants, raising agents and others." },
   { id: "added_sugars", title: "Added sugars", what: "Sugars named as ingredients." },
   { id: "sugar_alcohols", title: "Sugar alcohols", what: "Sweeteners of the polyol family, such as sorbitol or xylitol." },
   { id: "caffeine", title: "Caffeine", what: "Listed as an ingredient or in the nutrition data." },
+  { id: "other_additives", title: "Other additives", what: "Acids, antioxidants, raising agents and others." },
 ];
 
 export interface ContentItem {
@@ -77,6 +81,8 @@ export interface ProductContents {
   };
   /** Added sugars per 100 g or ml as printed on the label, when the source lists the figure. */
   addedSugarsPer100: number | null;
+  /** What "per 100" is measured in for this product. */
+  unit: "g" | "ml";
   /** Plain caveats about how complete this reading can be. */
   notes: string[];
   /** Everything listed across the groups (allergens not counted). */
@@ -230,6 +236,7 @@ export function productContents(p: ContentsInput, source = "Open Food Facts"): P
       status: contains.length || mayContain.length ? "declared" : hasNoAllergenData(p) ? "no_data" : "none_declared",
     },
     addedSugarsPer100: p.per100.added_sugars_g,
+    unit: p.unit,
     notes,
     count: groups.reduce((n, g) => n + g.items.length, 0),
   };

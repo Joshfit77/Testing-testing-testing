@@ -19,6 +19,7 @@ import { logItemFor } from "@/lib/domain/food-favorites";
 import { useDraft } from "@/lib/use-draft";
 import { useSessionState } from "@/lib/nav-memory";
 import { basisFromFoodRow, defaultUnit, type FoodChoice } from "@/lib/domain/food-basis";
+import { saveAmountResume, takeAmountResume } from "@/lib/food-resume";
 import { prepareEntry, rankFoods } from "@/lib/domain/food-search";
 import { initialActionState } from "@/lib/action-state";
 import { MEAL_TYPES } from "@/lib/domain/meals";
@@ -203,9 +204,14 @@ export function AddFoodDialog({
     if (initialTab && (TAB_IDS as readonly string[]).includes(initialTab)) setForcedTab(initialTab);
   }, [autoOpen, initialTab]);
   const [mealType, setMealType] = useState("breakfast");
+  // An amount step the member left to read a scanned product's own page: reopened as it was (see the effect below).
+  const resumeMeal = useRef<string | null>(null);
+  const [resumed, setResumed] = useState<{ quantity: number; unitId: string } | null>(null);
   // Each time the food search opens, start on the meal for the time of day (on this device's clock).
   useEffect(() => {
-    if (open) setMealType(mealForTime(new Date()));
+    if (!open) return;
+    setMealType(resumeMeal.current ?? mealForTime(new Date()));
+    resumeMeal.current = null;
   }, [open]);
   const [status, setStatus] = useState("logged");
   const [result, setResult] = useState<LogResult | null>(null);
@@ -221,6 +227,17 @@ export function AddFoodDialog({
     setChosenTab(t);
   };
   const [picked, setPicked] = useState<FoodChoice | null>(null);
+  // Back from a product's page (its Back link, the browser's, or the Nutrition tab): the sheet reopens on the food,
+  // amount, unit and meal that were being entered for this day. Once: the saved step is removed as it is read.
+  useEffect(() => {
+    const r = takeAmountResume(date);
+    if (!r) return;
+    resumeMeal.current = r.mealType;
+    setStatus(r.status);
+    setResumed({ quantity: r.quantity, unitId: r.unitId });
+    setPicked(r.food);
+    setOpen(true);
+  }, [date]);
   // Favorites: server list plus optimistic stars/un-stars made in this dialog.
   const [favOverrides, setFavOverrides] = useState<Record<string, FoodChoice | null>>({});
   useEffect(() => setFavOverrides({}), [favorites]);
@@ -343,6 +360,7 @@ export function AddFoodDialog({
 
   const pick = (f: FoodChoice) => {
     setResult(null);
+    setResumed(null);
     setPicked(f);
   };
 
@@ -456,8 +474,10 @@ export function AddFoodDialog({
               <AmountPicker
                 key={picked.key}
                 food={picked}
-                initialQuantity={defaultUnit(picked.basis).quantity}
-                initialUnitId={defaultUnit(picked.basis).unitId}
+                initialQuantity={resumed?.quantity ?? defaultUnit(picked.basis).quantity}
+                initialUnitId={resumed?.unitId ?? defaultUnit(picked.basis).unitId}
+                productHref={picked.kind === "off" ? `/nutrition/product/${encodeURIComponent(picked.ref)}?from=diary&date=${date}${picked.format ? `&format=${picked.format}` : ""}` : undefined}
+                onLeaveForProduct={(quantity, unitId) => saveAmountResume({ food: picked, quantity, unitId, mealType, status, date })}
                 mealType={mealType}
                 onMealType={setMealType}
                 pending={pending}

@@ -83,8 +83,9 @@ describe("what a product's data lists, grouped", () => {
     expect(group(c, "added_sugars")).toEqual(["Sugar"]);
     expect(group(c, "caffeine")).toEqual(["Caffeine (9.6 mg per 100 ml)"]);
     expect(c.addedSugarsPer100).toBe(10.6);
-    expect(c.groups.map((g) => g.id)).toEqual(["colours", "other_additives", "added_sugars", "caffeine"]);
-    expect(contentsSummary(c)).toBe("1 colour · 1 other additive · 1 added sugar · caffeine");
+    // The classes members ask about come before the acids and antioxidants.
+    expect(c.groups.map((g) => g.id)).toEqual(["colours", "added_sugars", "caffeine", "other_additives"]);
+    expect(contentsSummary(c)).toBe("1 colour · 1 added sugar · caffeine · 1 other additive");
   });
 
   it("an energy drink as Open Food Facts returns it: a variant and its parent are one additive, and an undescribed E number is shown bare", () => {
