@@ -5,12 +5,18 @@ import type { Page } from "@playwright/test";
  * matrix (e2e/device-matrix.spec.ts: every iPhone and Android model in Playwright's device list).
  */
 
-/** Every signed-in screen a member can reach without data of their own (detail screens: see detailPages). */
+/**
+ * Every signed-in screen a member can reach without data of their own (detail screens: see detailPages).
+ * Not here: screens behind a feature flag that is off by default, which don't exist on a fresh database (Biblical AI,
+ * Friends, and Meal photo at /nutrition/photo since migration 102). Meal photo's layout is checked at these phone
+ * widths by its own journey in e2e/coach.spec.ts, which switches the flag on, and the preview tour opens it
+ * (e2e/preview-tour.spec.ts) where the preview has it on.
+ */
 export const STATIC = [
   "/home", "/plan", "/calendar",
   "/train", "/train/programs", "/train/exercises", "/train/history", "/train/templates", "/train/templates/new", "/train/build", "/train/recovery", "/train/review",
   "/run", "/run?tab=log", "/run/record",
-  "/nutrition", "/nutrition/diets", "/nutrition/recipes", "/nutrition/recipes/new", "/nutrition/planner", "/nutrition/grocery", "/nutrition/insights", "/nutrition/saved-meals", "/nutrition/supplements", "/nutrition/compare", "/nutrition/photo", "/nutrition/scanner",
+  "/nutrition", "/nutrition/diets", "/nutrition/recipes", "/nutrition/recipes/new", "/nutrition/planner", "/nutrition/grocery", "/nutrition/insights", "/nutrition/saved-meals", "/nutrition/supplements", "/nutrition/compare", "/nutrition/scanner",
   "/faith", "/faith/journal", "/faith/practices", "/profile/notifications",
   "/faith/bible", "/faith/bible/john", "/faith/bible/john/3", "/faith/bible/psalms/119", "/faith/bible/search?q=peace", "/faith/bible/saved", "/faith/bible/history",
   "/faith/journey", "/faith/journey/new", "/faith/journey/new?kind=book", "/faith/journey/new?kind=full_bible", "/faith/journey/new?kind=gospels&days=90",

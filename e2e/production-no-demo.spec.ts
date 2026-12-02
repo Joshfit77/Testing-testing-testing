@@ -80,7 +80,9 @@ test.describe("production: nothing of the demo", () => {
       });
       expect(r.ok).toBe(true);
     }
-    for (const p of ["/home", "/run/record", "/coach", "/progress/sleep", "/progress/body-scan", "/nutrition/photo", "/nutrition/label", "/faith/ask", "/profile/billing"]) {
+    // (Meal photo, which also carries a demo note, is behind a flag that is off by default: its journey in
+    // e2e/coach.spec.ts switches the flag on and checks there that a normal server shows no demo markup on it.)
+    for (const p of ["/home", "/run/record", "/coach", "/progress/sleep", "/progress/body-scan", "/nutrition/label", "/faith/ask", "/profile/billing"]) {
       await page.goto(p);
       await expect(page.locator("main").first()).toBeVisible();
       await expect(page.getByTestId("demo-bar"), p).toHaveCount(0);

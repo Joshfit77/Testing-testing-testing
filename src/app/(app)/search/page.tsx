@@ -16,10 +16,12 @@ import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { searchPersonal, type PersonalResults } from "@/server/services/personal-search";
 import { searchBible } from "@/server/bible/text";
 import { bookById, chapterHref } from "@/lib/bible/books";
+import { mealPhotoFlagOn } from "@/server/meal-photo";
 
 export const metadata = { title: "Search" };
 
 /** Screens and settings a member might look for by name (the search covers the app, not only its content). */
+const MEAL_PHOTO_HREF = "/nutrition/photo";
 const SCREENS: { name: string; href: string; hint: string }[] = [
   { name: "Notifications", href: "/profile/notifications", hint: "Reminders for Faith, workouts, food, water and recovery; quiet hours" },
   { name: "Plans & billing", href: "/profile/billing", hint: "Membership, subscription, cancel or change plan" },
@@ -41,7 +43,7 @@ const SCREENS: { name: string; href: string; hint: string }[] = [
   { name: "Recovery", href: "/train/recovery", hint: "Readiness and recovery check-ins" },
   { name: "Training review", href: "/train/review", hint: "How your training is going" },
   { name: "Barcode scanner / Nutrition Score", href: "/nutrition/scanner", hint: "Scan a packaged food" },
-  { name: "Meal photo", href: "/nutrition/photo", hint: "Log a meal from a photo" },
+  { name: "Meal photo", href: MEAL_PHOTO_HREF, hint: "Log a meal from a photo" },
   { name: "Recipes", href: "/nutrition/recipes", hint: "Recipes with servings and macros" },
   { name: "Meal planner", href: "/nutrition/planner", hint: "Plan meals for the week" },
   { name: "Grocery list", href: "/nutrition/grocery", hint: "From your planned meals" },
@@ -124,7 +126,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       body: `${f.calories} kcal · P ${f.protein_g} g per ${f.servingSize} ${f.servingUnit} · opens Add food`,
     }));
     recipes = rankFoods(APP_RECIPES, query, (r) => prepareEntry(r.name), 4).map((r) => ({ href: `/nutrition/recipes/app/${r.slug}`, title: r.name }));
-    screens = rankFoods(SCREENS, query, (s) => prepareEntry(`${s.name} ${s.hint}`), 6).map((s) => ({ href: s.href, title: s.name, body: s.hint }));
+    // Meal photo is listed only while its feature flag is on (src/server/meal-photo.ts): a hidden screen isn't a search result.
+    const mealPhoto = await mealPhotoFlagOn();
+    screens = rankFoods(SCREENS.filter((s) => mealPhoto || s.href !== MEAL_PHOTO_HREF), query, (s) => prepareEntry(`${s.name} ${s.hint}`), 6).map((s) => ({ href: s.href, title: s.name, body: s.hint }));
     const hits = searchBible(query, { limit: 5 });
     bible = {
       total: hits.total,

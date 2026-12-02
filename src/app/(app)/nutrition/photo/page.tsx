@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/page-header";
@@ -17,6 +18,8 @@ import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { Notice } from "@/components/common/states";
 import { isAiConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
+import { isDemoMode } from "@/server/demo";
+import { mealPhotoFlagOn } from "@/server/meal-photo";
 import { AiError, getAiUsage } from "@/server/services/ai-coach";
 import { getLocalFood } from "@/server/services/usda-local";
 
@@ -24,6 +27,19 @@ export const metadata = { title: "Meal photo" };
 
 export default async function FoodPhotoPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const { user, profile } = await requireOnboardedUser();
+  // Behind the strict `meal_photo` flag: while it is off this screen doesn't exist for anyone (src/server/meal-photo.ts).
+  if (!(await mealPhotoFlagOn())) {
+    if (!isDemoMode()) notFound();
+    // A demo server's guided tour has a stop here. With the flag off it says so, rather than ending the tour on "Not
+    // found": nothing of the feature is shown or reachable, and the analysis route and save action still refuse.
+    return (
+      <div className="mx-auto max-w-2xl space-y-5" data-testid="meal-photo-off">
+        <BackLink href="/nutrition">Food</BackLink>
+        <PageHeader eyebrow="Food" title="Meal photo" />
+        <Notice>Meal photo is built but not released yet, and it is switched off on this server. Food can be logged by search or barcode from the Nutrition tab.</Notice>
+      </div>
+    );
+  }
   const supabase = await getServerSupabase();
   const [plan, sp, flag] = await Promise.all([getUserPlan(user.id), searchParams, isFlagEnabled("ai_coach")]);
   const header = (

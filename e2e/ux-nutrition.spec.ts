@@ -7,7 +7,8 @@ import { devices, expect, test, type Page } from "@playwright/test";
  * - the diary's Scan barcode tile opens Add food on its Scan tab (logging), not the product analyser;
  * - saved meals are a tab inside Add food; recent foods show the amount they log;
  * - Add food opens on Popular foods with the food groups behind "Browse by type", and the search box has a label;
- * - Free members see "Pro" on Meal photo, and its lock screen offers "Add food instead".
+ * - Free members see "Pro" on Meal photo, and its lock screen offers "Add food instead" (in the private preview,
+ *   where the meal_photo flag is on).
  */
 test.skip(!process.env.E2E_DEMO, "needs a demo server (npm run demo) and E2E_DEMO=1");
 
@@ -138,6 +139,9 @@ test.describe("food diary, first-time fixes", () => {
   });
 
   test("Free: Meal photo is tagged Pro and its lock offers Add food instead", async ({ page }) => {
+    // Meal photo is behind the `meal_photo` flag, off by default (migration 102): its tile exists only where the
+    // private preview switched the flag on in its own test database (scripts/preview/lib.sh).
+    test.skip(!process.env.E2E_PREVIEW, "needs the private preview (E2E_PREVIEW=1), where meal photo is switched on");
     await enterDemo(page);
     await setPlan(page, "free");
     await page.goto("/nutrition");

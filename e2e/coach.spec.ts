@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { expect, test } from "@playwright/test";
-import { completeOnboarding, grantPlan, serviceRest, signUpAndConfirm, uniqueEmail, userIdFor } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { completeOnboarding, grantPlan, mealPhotoFlag, serviceRest, setMealPhotoFlag, signUpAndConfirm, uniqueEmail, userIdFor } from "./helpers";
+import { problems } from "./screen-checks";
 import { listenWhenFree } from "./ai-mock-port";
 
 /**
@@ -24,6 +25,78 @@ interface MockRequest {
 }
 
 const requests: MockRequest[] = [];
+
+/**
+ * The meal-photo journey from the capture screen (plan and both consents already in place): a photo, the estimate,
+ * the member's corrections, an added food, and the confirmed meal in the diary.
+ */
+async function mealPhotoReview(page: Page) {
+  await page.getByLabel("Choose a meal photo").setInputFiles("public/icons/icon-512.png");
+  await expect(page.getByTestId("food-photo-preview")).toBeVisible();
+  await page.getByLabel("Meal", { exact: true }).selectOption("lunch");
+  await page.getByLabel(/Anything the photo can't show/).fill("no dressing");
+  await page.getByTestId("food-photo-analyze").click();
+  await expect(page.getByTestId("food-photo-estimate-note")).toContainText("Estimated from a photo, not measured", { timeout: 30_000 });
+
+  // What went to the (mock) AI: one image, on the fast model, with the member's note.
+  const sent = requests.filter((r) => r.system.some((b) => b.text.includes("You estimate the nutrition of a meal from one photo"))).at(-1)!;
+  expect(sent.model).toBe("claude-haiku-5-5");
+  const content = sent.messages[0]!.content as { type: string; source?: { type: string; media_type: string; data: string }; text?: string }[];
+  expect(content[0]!).toMatchObject({ type: "image", source: { type: "base64", media_type: "image/jpeg" } });
+  expect(content[0]!.source!.data.length).toBeGreaterThan(1000);
+  expect(content[1]!.text).toContain("no dressing");
+
+  // A dark photo is called out, with a way to try another.
+  await expect(page.getByTestId("food-photo-quality")).toContainText("looks dark");
+
+  // Questions about what a photo can't show, including oil and portions the app always adds.
+  const questions = page.getByTestId("food-photo-questions");
+  await expect(questions).toContainText("Was there any sauce on the chicken?");
+  await expect(questions).toContainText("cooked in oil or butter");
+  await expect(questions).toContainText("hard to judge");
+
+  const items = page.getByTestId("food-photo-item");
+  await expect(items).toHaveCount(3);
+  // Matched on the server to the app's USDA foods at the photo's estimated weight (database values, estimated amount).
+  const chicken = items.nth(0);
+  await expect(chicken).toContainText("Chicken breast, cooked (roasted)");
+  await expect(chicken).toContainText("150 g");
+  await expect(chicken).toContainText("Amount estimated from the photo");
+  await expect(items.nth(1)).toContainText("White rice, cooked");
+  // Back to the photo estimate, then halve the weight: calories and macros follow.
+  await chicken.getByRole("button", { name: "Back to the photo estimate for Grilled chicken breast" }).click();
+  await expect(chicken.getByLabel("kcal")).toHaveValue("248");
+  await chicken.getByLabel("Grams").fill("75");
+  await expect(chicken.getByLabel("kcal")).toHaveValue("124");
+  await expect(chicken.getByLabel("Protein g")).toHaveValue("23");
+
+  // No weight for the broccoli: it stays an estimate, with the database food offered.
+  const broccoli = items.nth(2);
+  await expect(broccoli).toContainText("Low confidence");
+  await expect(broccoli.getByTestId("food-photo-suggestion")).toContainText("Broccoli, cooked");
+  await expect(broccoli.getByRole("note")).toContainText("don't match the macros");
+  await broccoli.getByLabel("kcal").fill("35");
+  await expect(broccoli.getByRole("note")).toHaveCount(0);
+
+  // Add the oil it was cooked in, from the food database.
+  await questions.getByRole("button", { name: "Olive oil, 1 tbsp" }).click();
+  await expect(items).toHaveCount(4);
+  await expect(items.nth(3)).toContainText("Database values");
+  await expect(items.nth(3)).toContainText("119 kcal");
+
+  // The meal can still be changed on the review screen.
+  await page.getByLabel("Add to").selectOption("dinner");
+  await page.getByTestId("food-photo-confirm").click();
+  await expect(page.getByTestId("food-photo-done")).toContainText("Added 4 items to dinner.");
+  await page.getByRole("link", { name: "Go to my diary" }).click();
+  // Photo estimates are marked as estimates; matched foods keep their database values but say the amount was estimated.
+  await expect(page.getByRole("button", { name: "Edit Grilled chicken breast" })).toContainText("a palm-sized fillet (estimated from a photo) · 124 kcal");
+  await expect(page.getByRole("button", { name: "Edit Broccoli" })).toContainText("35 kcal");
+  await expect(page.getByRole("button", { name: "Edit Olive oil" })).toContainText("13.5 g · 119 kcal");
+  await expect(page.getByRole("button", { name: /^Edit White rice/ })).toContainText("160 g (amount estimated from a photo)");
+  await expect(page.getByText("Includes estimated entries")).toBeVisible();
+}
+
 /** While set, messages containing "flaky" get this HTTP error from the mock API (429 rate limit / 500). */
 let failMode: 429 | 500 | null = null;
 let mock: Server | null = null;
@@ -772,93 +845,67 @@ test.describe("AI coach", () => {
     await expect(page.getByTestId("plan-meal").first().getByTestId("plan-meal-name")).not.toHaveText(before);
     await expect(page.getByTestId("plan-meal").first()).toContainText("Your recipe");
   });
-  test("meal photos: Pro only, separate consent, an estimate to correct and confirm, then the diary", async ({ page }) => {
+  // Meal photo is behind the strict `meal_photo` flag, off by default (migration 102). Both tests below switch it on
+  // for as long as they run and put back what was there; they are in this one file so they never overlap.
+  test("meal photos: hidden while the flag is off; with it on, Pro only, separate consent, an estimate to correct and confirm, then the diary", async ({ page }) => {
     test.skip(!MOCK_PORT, "set E2E_ANTHROPIC_MOCK_PORT and start the app with ANTHROPIC_BASE_URL pointing at it");
-    test.setTimeout(150_000);
+    test.setTimeout(180_000);
     const email = uniqueEmail("meal-photo");
     await signUpAndConfirm(page, email);
     await completeOnboarding(page);
-    await grantPlan(email, "plus");
-    await page.goto("/nutrition");
-    await page.getByRole("link", { name: "Meal photo" }).first().click();
-    await expect(page.getByText("Included with Pro")).toBeVisible();
-
     await grantPlan(email, "pro");
-    await page.reload();
-    // The general AI consent first, then a separate one for photos.
-    await page.getByRole("button", { name: "Allow and continue" }).click();
-    const consent = page.getByTestId("food-photo-consent");
-    await expect(consent).toContainText("doesn't store the photo");
-    await expect(consent.getByRole("button", { name: "Agree and continue" })).toBeDisabled();
-    await consent.getByRole("checkbox").check();
-    await consent.getByRole("button", { name: "Agree and continue" }).click();
+    const flagBefore = await mealPhotoFlag();
+    try {
+      // Off: nothing leads to it (not the logging tiles, More tools or Search), its screen doesn't exist, and its route
+      // refuses a Pro member before reading the upload.
+      await setMealPhotoFlag(false);
+      await page.goto("/nutrition");
+      const tiles = page.getByTestId("log-actions");
+      await expect(tiles.getByRole("button", { name: "Add food" })).toBeVisible();
+      await expect(tiles.getByRole("button", { name: "Scan barcode" })).toBeVisible();
+      await expect(page.locator('a[href^="/nutrition/photo"]')).toHaveCount(0);
+      await expect(page.getByTestId("group-tools")).not.toContainText(/meal photo/i);
+      expect((await page.goto("/nutrition/photo"))?.status()).toBe(404);
+      const refused = await page.request.post("/api/ai/food-photo", { multipart: { photo: { name: "meal.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) } } });
+      expect(refused.status()).toBe(404);
+      expect(await refused.json()).toEqual({ error: "not_available", message: "Meal photo isn't available." });
+      await page.goto("/search?q=meal+photo");
+      await expect(page.locator('a[href^="/nutrition/photo"]')).toHaveCount(0);
 
-    await page.getByLabel("Choose a meal photo").setInputFiles("public/icons/icon-512.png");
-    await expect(page.getByTestId("food-photo-preview")).toBeVisible();
-    await page.getByLabel("Meal", { exact: true }).selectOption("lunch");
-    await page.getByLabel(/Anything the photo can't show/).fill("no dressing");
-    await page.getByTestId("food-photo-analyze").click();
-    await expect(page.getByTestId("food-photo-estimate-note")).toContainText("Estimated from a photo, not measured", { timeout: 30_000 });
+      // On: as before, starting with the plan.
+      await setMealPhotoFlag(true);
+      await grantPlan(email, "plus");
+      await page.goto("/nutrition");
+      await expect(page.getByTestId("log-actions").getByTestId("meal-photo-tile")).toBeVisible();
+      await page.getByRole("link", { name: "Meal photo" }).first().click();
+      await expect(page.getByText("Included with Pro")).toBeVisible();
 
-    // What went to the (mock) AI: one image, on the fast model, with the member's note.
-    const sent = requests.filter((r) => r.system.some((b) => b.text.includes("You estimate the nutrition of a meal from one photo"))).at(-1)!;
-    expect(sent.model).toBe("claude-haiku-5-5");
-    const content = sent.messages[0]!.content as { type: string; source?: { type: string; media_type: string; data: string }; text?: string }[];
-    expect(content[0]!).toMatchObject({ type: "image", source: { type: "base64", media_type: "image/jpeg" } });
-    expect(content[0]!.source!.data.length).toBeGreaterThan(1000);
-    expect(content[1]!.text).toContain("no dressing");
-
-    // A dark photo is called out, with a way to try another.
-    await expect(page.getByTestId("food-photo-quality")).toContainText("looks dark");
-
-    // Questions about what a photo can't show, including oil and portions the app always adds.
-    const questions = page.getByTestId("food-photo-questions");
-    await expect(questions).toContainText("Was there any sauce on the chicken?");
-    await expect(questions).toContainText("cooked in oil or butter");
-    await expect(questions).toContainText("hard to judge");
-
-    const items = page.getByTestId("food-photo-item");
-    await expect(items).toHaveCount(3);
-    // Matched on the server to the app's USDA foods at the photo's estimated weight (database values, estimated amount).
-    const chicken = items.nth(0);
-    await expect(chicken).toContainText("Chicken breast, cooked (roasted)");
-    await expect(chicken).toContainText("150 g");
-    await expect(chicken).toContainText("Amount estimated from the photo");
-    await expect(items.nth(1)).toContainText("White rice, cooked");
-    // Back to the photo estimate, then halve the weight: calories and macros follow.
-    await chicken.getByRole("button", { name: "Back to the photo estimate for Grilled chicken breast" }).click();
-    await expect(chicken.getByLabel("kcal")).toHaveValue("248");
-    await chicken.getByLabel("Grams").fill("75");
-    await expect(chicken.getByLabel("kcal")).toHaveValue("124");
-    await expect(chicken.getByLabel("Protein g")).toHaveValue("23");
-
-    // No weight for the broccoli: it stays an estimate, with the database food offered.
-    const broccoli = items.nth(2);
-    await expect(broccoli).toContainText("Low confidence");
-    await expect(broccoli.getByTestId("food-photo-suggestion")).toContainText("Broccoli, cooked");
-    await expect(broccoli.getByRole("note")).toContainText("don't match the macros");
-    await broccoli.getByLabel("kcal").fill("35");
-    await expect(broccoli.getByRole("note")).toHaveCount(0);
-
-    // Add the oil it was cooked in, from the food database.
-    await questions.getByRole("button", { name: "Olive oil, 1 tbsp" }).click();
-    await expect(items).toHaveCount(4);
-    await expect(items.nth(3)).toContainText("Database values");
-    await expect(items.nth(3)).toContainText("119 kcal");
-
-    // The meal can still be changed on the review screen.
-    await page.getByLabel("Add to").selectOption("dinner");
-    await page.getByTestId("food-photo-confirm").click();
-    await expect(page.getByTestId("food-photo-done")).toContainText("Added 4 items to dinner.");
-    await page.getByRole("link", { name: "Go to my diary" }).click();
-    // Photo estimates are marked as estimates; matched foods keep their database values but say the amount was estimated.
-    await expect(page.getByRole("button", { name: "Edit Grilled chicken breast" })).toContainText("a palm-sized fillet (estimated from a photo) · 124 kcal");
-    await expect(page.getByRole("button", { name: "Edit Broccoli" })).toContainText("35 kcal");
-    await expect(page.getByRole("button", { name: "Edit Olive oil" })).toContainText("13.5 g · 119 kcal");
-    await expect(page.getByRole("button", { name: /^Edit White rice/ })).toContainText("160 g (amount estimated from a photo)");
-    await expect(page.getByText("Includes estimated entries")).toBeVisible();
+      await grantPlan(email, "pro");
+      await page.reload();
+      // The general AI consent first, then a separate one for photos.
+      await page.getByRole("button", { name: "Allow and continue" }).click();
+      const consent = page.getByTestId("food-photo-consent");
+      await expect(consent).toContainText("doesn't store the photo");
+      await expect(consent.getByRole("button", { name: "Agree and continue" })).toBeDisabled();
+      await consent.getByRole("checkbox").check();
+      await consent.getByRole("button", { name: "Agree and continue" }).click();
+      await expect(page.getByLabel("Choose a meal photo")).toBeAttached();
+      // This screen left the shared screen sweeps when it went behind the flag (it doesn't exist while the flag is
+      // off), so its layout is checked here at the same phone widths, and that a normal server shows no demo markup.
+      const viewport = page.viewportSize()!;
+      for (const [width, height] of [[320, 568], [375, 667], [393, 852], [440, 956]] as const) {
+        await page.setViewportSize({ width, height });
+        expect(await problems(page, width), `meal photo at ${width} pt`).toEqual([]);
+      }
+      await page.setViewportSize(viewport);
+      await expect(page.locator('[data-testid^="demo-"]')).toHaveCount(0);
+      await mealPhotoReview(page);
+    } finally {
+      await setMealPhotoFlag(flagBefore);
+    }
   });
   test("label photo: Pro reads a label with the AI, the member corrects it, the app's own rules check it", async ({ page }) => {
+
     test.skip(!MOCK_PORT, "set E2E_ANTHROPIC_MOCK_PORT and start the app with ANTHROPIC_BASE_URL pointing at it");
     test.setTimeout(120_000);
     const email = uniqueEmail("label-photo");

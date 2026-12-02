@@ -59,6 +59,9 @@ vi.mock("@/server/services/ai-coach", async () => {
   };
 });
 vi.mock("@/server/services/food-photo", () => ({ analyzeFoodPhoto: (...args: unknown[]) => analyzeFoodPhoto(...args) }));
+// Meal photo is behind the strict `meal_photo` flag (src/server/meal-photo.ts): on for these tests unless one says otherwise.
+const mealPhotoFlag = { on: true };
+vi.mock("@/server/meal-photo", () => ({ MEAL_PHOTO_FLAG: "meal_photo", MEAL_PHOTO_OFF_MESSAGE: "Meal photo isn't available.", mealPhotoFlagOn: async () => mealPhotoFlag.on }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 
 const { POST: chat } = await import("@/app/api/ai/chat/route");
@@ -86,6 +89,7 @@ describe("AI routes read the plan through the authenticated session", () => {
     getServerSupabase.mockReset();
     coachTurn.mockReset();
     analyzeFoodPhoto.mockReset();
+    mealPhotoFlag.on = true;
     // The cookie client of a bearer request has no session: under RLS it sees no entitlement row at all.
     getServerSupabase.mockResolvedValue(stubClient({}));
     coachTurn.mockResolvedValue(turnResult);
@@ -162,6 +166,29 @@ describe("AI routes read the plan through the authenticated session", () => {
     expect(res.status).toBe(403);
     expect((await res.json()).error).toBe("not_entitled");
     expect(formData).not.toHaveBeenCalled();
+    expect(analyzeFoodPhoto).not.toHaveBeenCalled();
+  });
+
+  it("with the meal_photo flag off, refuses a Pro member before the plan is read, the upload parsed or the AI called", async () => {
+    mealPhotoFlag.on = false;
+    const session = stubClient({ user_entitlements: { plan: "pro", valid_until: null } });
+    const from = vi.spyOn(session, "from");
+    authenticateRequest.mockResolvedValue({ user: { id: "u-photo" }, supabase: session, via: "bearer" });
+    const request = photoRequest(PNG_1X1);
+    const formData = vi.spyOn(request, "formData");
+    const res = await foodPhoto(request);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_available", message: "Meal photo isn't available." });
+    expect(from).not.toHaveBeenCalled();
+    expect(formData).not.toHaveBeenCalled();
+    expect(analyzeFoodPhoto).not.toHaveBeenCalled();
+  });
+
+  it("with the flag off, a signed-out caller is still told to sign in (nothing about the feature is revealed)", async () => {
+    mealPhotoFlag.on = false;
+    authenticateRequest.mockResolvedValue({ error: "unauthorized" });
+    const res = await foodPhoto(photoRequest(PNG_1X1));
+    expect(res.status).toBe(401);
     expect(analyzeFoodPhoto).not.toHaveBeenCalled();
   });
 

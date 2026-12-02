@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { completeOnboarding, signUpAndConfirm, uniqueEmail } from "./helpers";
+import { completeOnboarding, signUpAndConfirm, uniqueEmail, mealPhotoFlag, setMealPhotoFlag } from "./helpers";
 
 /**
  * Audit tool (not part of the normal run): opens each main screen as a new member and taps every visible button, link
@@ -25,6 +25,14 @@ const PAGES = [
 const SKIP = /delete|remove|sign ?out|log ?out|cancel (my )?(subscription|membership|plan)|reset|discard|erase|clear (all|history)|disconnect|deactivate|start over|subscribe|upgrade|checkout|buy|purchase|restore purchases|manage (subscription|billing)|pay |yearly|monthly|export my data|download my data|finish/i;
 
 type Finding = { page: string; control: string; kind: string; detail: string };
+
+// Meal photo (/nutrition/photo) is behind a flag that is off by default: on for this audit (it runs alone), then put back.
+let mealPhotoBefore = false;
+test.beforeAll(async () => {
+  mealPhotoBefore = await mealPhotoFlag();
+  await setMealPhotoFlag(true);
+});
+test.afterAll(async () => setMealPhotoFlag(mealPhotoBefore));
 
 test("tap every safe control on every main screen", async ({ page, baseURL }) => {
   await signUpAndConfirm(page, uniqueEmail("sweep"));

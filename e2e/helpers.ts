@@ -238,3 +238,17 @@ export function totpCode(secretBase32: string, at: number = Date.now()): string 
   const offset = mac[mac.length - 1]! & 0x0f;
   return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
+
+/**
+ * Meal photo is behind the strict `meal_photo` feature flag, off by default (migration 102). The flag is global, so a
+ * spec that needs the feature switches it on for as long as it runs and puts back what was there; only
+ * e2e/coach.spec.ts does (one file, so two tests never hold the flag at once in the same run).
+ */
+export async function mealPhotoFlag(): Promise<boolean> {
+  const rows = await serviceRest<{ enabled: boolean }[]>("feature_flags?select=enabled&key=eq.meal_photo");
+  return rows[0]?.enabled === true;
+}
+
+export async function setMealPhotoFlag(enabled: boolean): Promise<void> {
+  await serviceRest("feature_flags?key=eq.meal_photo", { method: "PATCH", body: { enabled } });
+}

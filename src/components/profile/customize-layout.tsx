@@ -167,7 +167,7 @@ export function CustomizeLayout({ defaultOrder, prefs }: { defaultOrder: HomeMod
       <div>
         <p className="text-body font-semibold">Nutrition</p>
         <p className="mb-2 text-sm text-muted-foreground">
-          The sections of the Nutrition tab. Add food, Scan, Meal photo, the daily totals and the meals always stay; Recent foods and Water keep their place above the meals, the rest follow your order under More.
+          The sections of the Nutrition tab. The logging buttons, the daily totals and the meals always stay; Recent foods and Water keep their place above the meals, the rest follow your order under More.
         </p>
         <SectionList order={nutrition.order} hidden={nutrition.hidden} labels={NUTRITION_SECTION_LABELS} place="Nutrition" onMove={moveNutrition} onToggle={toggleNutrition} />
       </div>

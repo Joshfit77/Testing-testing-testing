@@ -38,7 +38,8 @@ describe("the demo's test guide", () => {
     const tagged = (href: string) => items.find((i) => i.href === href)?.tags ?? [];
     expect(tagged("/coach")).toContain("simulated");
     expect(tagged("/faith/biblical-ai")).toEqual(expect.arrayContaining(["simulated", "unreleased"]));
-    expect(tagged("/nutrition/photo")).toContain("simulated");
+    // Meal photo is behind its own flag (off by default): simulated here, and not released.
+    expect(tagged("/nutrition/photo")).toEqual(expect.arrayContaining(["simulated", "unreleased"]));
     expect(tagged("/nutrition/scanner")).toContain("iphone");
     expect(tagged("/run/record")).toContain("iphone");
     expect(tagged("/friends")).toContain("unreleased");

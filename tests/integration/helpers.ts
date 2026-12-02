@@ -71,6 +71,23 @@ export async function grantPlan(user: TestUser, plan: "plus" | "pro"): Promise<v
 }
 
 /**
+ * Switch a feature flag for a suite, and return a function that puts back what was there (removing the row if there
+ * was none). Flags are global, so a suite that needs one in a known state sets it and restores it; integration files
+ * run one at a time, so two suites never hold the same flag at once.
+ */
+export async function setFeatureFlag(key: string, enabled: boolean): Promise<() => Promise<void>> {
+  const svc = serviceClient();
+  const { data: before, error: readError } = await svc.from("feature_flags").select("enabled").eq("key", key).maybeSingle();
+  if (readError) throw readError;
+  const { error } = await svc.from("feature_flags").upsert({ key, enabled, ...(before ? {} : { description: `${key} (integration test)` }) }, { onConflict: "key" });
+  if (error) throw error;
+  return async () => {
+    const restore = before ? await svc.from("feature_flags").update({ enabled: before.enabled }).eq("key", key) : await svc.from("feature_flags").delete().eq("key", key);
+    if (restore.error) throw restore.error;
+  };
+}
+
+/**
  * Snapshot today's and this month's global AI budget rows and alerts (migrations 066 and 081) and return a function that
  * puts them back. Suites that move global spend use it so they don't leave holds or spend behind for later suites.
  */

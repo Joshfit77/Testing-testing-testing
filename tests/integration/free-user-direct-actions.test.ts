@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createTestUser, deleteTestUser, exerciseIds, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, exerciseIds, grantPlan, serviceClient, setFeatureFlag, stackAvailable, type TestUser } from "./helpers";
 
 /**
  * Every server action that opens a Pro feature, called directly (as a script with a Free member's own session would)
@@ -33,13 +33,21 @@ describe.skipIf(!available)("a Free member calling Pro server actions directly i
   let free: TestUser;
   const svc = serviceClient();
 
+  let restoreFlag: () => Promise<void>;
+
   beforeAll(async () => {
+    // Meal photo is behind its own flag, off by default (migration 102): on here, so its save action is refused for the
+    // plan, which is what this suite checks (the flag's own refusal is in meal-photo-flag.test.ts).
+    restoreFlag = await setFeatureFlag("meal_photo", true);
     free = await createTestUser("direct-free");
     current = free.client;
     const now = new Date().toISOString();
     await svc.from("profiles").update({ onboarding_completed_at: now, ai_data_consent_at: now, timezone: "UTC" }).eq("id", free.id);
   });
-  afterAll(async () => deleteTestUser(free));
+  afterAll(async () => {
+    await deleteTestUser(free);
+    await restoreFlag?.();
+  });
 
   it("meal planner, recipes, grocery lists and AI meal plans", async () => {
     const mealPlan = await import("@/server/actions/meal-plan");

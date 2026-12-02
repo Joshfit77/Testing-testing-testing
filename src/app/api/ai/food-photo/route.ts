@@ -5,6 +5,7 @@ import { AI_ERROR_STATUS, AiError } from "@/server/services/ai-coach";
 import { analyzeFoodPhoto } from "@/server/services/food-photo";
 import { prepareImageForAi, UnreadableImageError } from "@/server/services/image-prep";
 import { refusePhotoUpload } from "@/server/services/ai-photo-guard";
+import { MEAL_PHOTO_OFF_MESSAGE, mealPhotoFlagOn } from "@/server/meal-photo";
 import type { Plan } from "@/lib/domain/types";
 import { logError } from "@/server/log";
 
@@ -16,10 +17,14 @@ export const maxDuration = 60;
  * Returns the AI's estimate for the member to correct and confirm. The photo is read into memory, re-encoded on the
  * server (upright, at most 1,024 px, every bit of metadata such as location removed), sent to the AI provider once and
  * discarded: it is never stored. Entitlement, consent and usage limits are checked on the server.
+ *
+ * The whole feature is behind the strict `meal_photo` flag (off by default): with it off this route answers 404 to
+ * every signed-in caller, before the plan is read or a byte of the upload is parsed.
  */
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.error === "unauthorized" ? 401 : 403 });
+  if (!(await mealPhotoFlagOn())) return NextResponse.json({ error: "not_available", message: MEAL_PHOTO_OFF_MESSAGE }, { status: 404 });
   const lengthHeader = request.headers.get("content-length");
   if (!lengthHeader || !/^\d+$/.test(lengthHeader)) return NextResponse.json({ error: "invalid_request", message: "Send the photo as a form upload." }, { status: 411 });
   const declared = Number(lengthHeader);

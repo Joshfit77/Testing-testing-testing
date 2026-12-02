@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser, setFeatureFlag } from "./helpers";
 
 /**
  * The AI endpoints over HTTP, as a native client calls them: `Authorization: Bearer <access token>`, no cookies.
@@ -35,7 +35,11 @@ describe.skipIf(!available)("AI routes: plan and monthly limits are enforced ser
   };
   const usageCount = async (u: TestUser) => (await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", u.id)).count ?? 0;
 
+  let restoreFlag: () => Promise<void>;
+
   beforeAll(async () => {
+    // Meal photo is behind its own flag, off by default (migration 102): on here, so its endpoint reaches the allowance check.
+    restoreFlag = await setFeatureFlag("meal_photo", true);
     [pro, free] = await Promise.all([createTestUser("ai-route-pro"), createTestUser("ai-route-free")]);
     await grantPlan(pro, "pro");
     const now = new Date().toISOString();
@@ -46,7 +50,10 @@ describe.skipIf(!available)("AI routes: plan and monthly limits are enforced ser
     const { error } = await svc.from("ai_usage_events").insert(Array.from({ length: 150 }, () => ({ user_id: pro.id, kind: "chat", model_tier: "fast", created_at: earlier })));
     if (error) throw error;
   });
-  afterAll(async () => Promise.all([deleteTestUser(pro), deleteTestUser(free)]));
+  afterAll(async () => {
+    await Promise.all([deleteTestUser(pro), deleteTestUser(free)]);
+    await restoreFlag?.();
+  });
 
   it("refuses requests without a valid token", async () => {
     const { POST } = await import("@/app/api/ai/chat/route");

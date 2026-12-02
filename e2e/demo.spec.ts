@@ -203,15 +203,38 @@ test.describe("demo flows", () => {
     await context.close();
   });
 
-  test("simulated AI screens say so: meal photo, label photo, Bible questions", async ({ page }) => {
+  test("meal photo in the preview: the simulated estimate says so", async ({ page }) => {
+    // Meal photo is behind the `meal_photo` flag, off by default: only where the preview switched it on in its own test
+    // database (scripts/preview/lib.sh). On any other demo server its stop says it is switched off (next test).
+    test.skip(!process.env.E2E_PREVIEW, "needs the private preview (E2E_PREVIEW=1)");
     test.setTimeout(120_000);
     await enterDemo(page);
+    await page.goto("/nutrition");
+    await expect(page.getByTestId("log-actions").getByTestId("meal-photo-tile")).toBeVisible();
     await page.goto("/nutrition/photo");
     await expect(page.getByTestId("demo-note-mealPhoto")).toBeVisible();
     await page.getByLabel("Choose a meal photo").setInputFiles("public/icons/icon-192.png");
     await page.getByRole("button", { name: "Estimate nutrition" }).click();
     await expect(page.getByText(/Simulated demo reply/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("food-photo-estimate-note")).toContainText("Estimated from a photo, not measured");
+  });
 
+  test("meal photo outside the preview: its stop says it is switched off, and nothing of it is offered", async ({ page }) => {
+    test.skip(Boolean(process.env.E2E_PREVIEW), "the private preview has meal photo switched on");
+    await enterDemo(page);
+    await page.goto("/nutrition/photo");
+    // On, if this demo database has it switched on by hand: then this test has nothing to check.
+    test.skip((await page.getByTestId("meal-photo-off").count()) === 0, "meal photo is switched on in this demo database");
+    await expect(page.getByTestId("meal-photo-off")).toContainText("built but not released yet");
+    await expect(page.getByTestId("demo-bar")).toBeVisible();
+    await expect(page.getByLabel("Choose a meal photo")).toHaveCount(0);
+    await page.goto("/nutrition");
+    await expect(page.locator('main a[href^="/nutrition/photo"]')).toHaveCount(0);
+  });
+
+  test("simulated AI screens say so: label photo, Bible questions", async ({ page }) => {
+    test.setTimeout(120_000);
+    await enterDemo(page);
     await page.goto("/nutrition/label");
     await expect(page.getByTestId("demo-note-labelPhoto")).toBeVisible();
     await page.getByLabel("Choose a label photo").setInputFiles("public/icons/icon-192.png");
