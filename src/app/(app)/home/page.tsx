@@ -39,6 +39,7 @@ import { todayReadingLink } from "@/lib/faith/today-reading";
 import { latestDuePeriod } from "@/lib/domain/weekly-report";
 import { programProgress } from "@/lib/domain/program-progress";
 import { achievementHighlights } from "@/lib/domain/achievement-highlights";
+import { LatinCross } from "@/components/icons/latin-cross";
 import { computeAchievements } from "@/lib/domain/achievements";
 import { allRankProgress } from "@/lib/domain/ranks";
 import { distanceUnitFor, formatDistance } from "@/lib/domain/activities";
@@ -283,7 +284,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     faith: (
       <section key="faith" className={`${card} p-4`} aria-labelledby="home-faith" data-testid="home-faith-card">
         <h2 id="home-faith" className="t-label flex items-center gap-2">
-          <BookOpen className="size-4 text-gold" aria-hidden /> Faith today
+          <LatinCross className="size-4 text-gold" aria-hidden /> Faith today
         </h2>
         <Link href={read.href} className="mt-2 flex min-h-14 items-center gap-3 rounded-xl hover:bg-elevated/50" data-testid="home-reading-link">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-gold">

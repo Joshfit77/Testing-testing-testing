@@ -1,4 +1,5 @@
-import { BicepsFlexed, Bot, Cross, Footprints, House, LineChart, Shield, UserRound, Utensils, type LucideIcon } from "lucide-react";
+import { BicepsFlexed, Bot, Footprints, House, LineChart, Shield, UserRound, Utensils, type LucideIcon } from "lucide-react";
+import { LatinCross } from "@/components/icons/latin-cross";
 
 export interface NavItem {
   href: string;
@@ -19,7 +20,7 @@ export const MAIN_TABS: NavItem[] = [
   { href: "/home", label: "Home", icon: House, alsoMatches: ["/calendar", "/plan"] },
   { href: "/train", label: "Train", icon: BicepsFlexed, alsoMatches: ["/run"] },
   { href: "/nutrition", label: "Nutrition", icon: Utensils },
-  { href: "/faith", label: "Faith", icon: Cross },
+  { href: "/faith", label: "Faith", icon: LatinCross },
   { href: "/profile", label: "You", icon: UserRound, alsoMatches: ["/progress", "/coach", "/friends"] },
 ];
 
