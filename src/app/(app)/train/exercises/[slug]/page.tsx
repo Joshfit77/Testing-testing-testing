@@ -14,6 +14,7 @@ import { exerciseMediaPublicUrl } from "@/lib/exercise-media";
 import { DemoVideo } from "@/components/train/demo-video";
 import { ExerciseDemo } from "@/components/train/exercise-demo";
 import { MuscleKey } from "@/components/train/muscle-key";
+import { musclesHeading } from "@/lib/exercise-muscles";
 import { shownDemoAsset } from "@/lib/exercise-demos";
 import { demoCaption, demoReadiness } from "@/lib/exercise-demo-readiness";
 import { requireOnboardedUser } from "@/server/auth";
@@ -48,7 +49,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
   const hasVideo = media.some((m) => m.media_type === "video");
   const demoMeta = { name: ex.name, pattern: ex.movement_pattern, category: ex.category, equipment: ex.equipment, timed: ex.is_timed };
   const demo = shownDemoAsset(ex.slug);
-  const muscles = { primary: ex.primary_muscles ?? [], secondary: ex.secondary_muscles ?? [] };
+  const muscles = { primary: ex.primary_muscles ?? [], secondary: ex.secondary_muscles ?? [], category: ex.category };
   const readiness = demoReadiness(ex.slug);
   const details = exerciseDetails(ex.slug);
   const mediaUrl = (m: (typeof media)[number]) =>
@@ -149,9 +150,9 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-5" aria-label="Muscles and equipment">
-          <h2 className="font-display text-lg font-semibold uppercase">Target muscles</h2>
+          <h2 className="font-display text-lg font-semibold uppercase">{musclesHeading(ex.category)}</h2>
           {/* Keyed to the athlete's glow when the 2D athlete is what the page shows (not a filmed or rendered clip). */}
-          <MuscleKey className="mt-3" primary={ex.primary_muscles} secondary={ex.secondary_muscles} showColours={!hasVideo && !demo && readiness !== "placeholder"} />
+          <MuscleKey className="mt-3" primary={ex.primary_muscles} secondary={ex.secondary_muscles} category={ex.category} showColours={!hasVideo && !demo && readiness !== "placeholder"} />
           <h2 className="mt-5 font-display text-lg font-semibold uppercase">Equipment</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             {ex.equipment.map((e) => (

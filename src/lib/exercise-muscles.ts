@@ -10,6 +10,14 @@
 /** Labels that name a body system or a training goal, not a muscle. Never shown or drawn as a muscle. */
 export const NON_MUSCLE_LABELS: ReadonlySet<string> = new Set(["cardiovascular system", "heart and lungs", "cardiovascular", "cardio", "heart", "lungs", "conditioning", "endurance"]);
 
+/**
+ * Labels that name a joint, a body region or a catch-all rather than a muscle ("hips", "spine", "full body"). The
+ * catalog no longer uses them: each was replaced on 2026-12-02 by the muscles that actually work or are stretched.
+ * They stay known to the drawing and filter maps only so that a database seeded from an older catalog still shows and
+ * highlights something sensible. A test keeps them out of the catalog.
+ */
+export const IMPRECISE_LABELS: ReadonlySet<string> = new Set(["hips", "ankles", "spine", "thoracic spine", "full body", "legs", "grip"]);
+
 /** The muscles among a list of catalog labels (systems and goals removed, order kept). */
 export function muscleLabels(labels: readonly string[] | null | undefined): string[] {
   return (labels ?? []).filter((name) => name.trim() !== "" && !NON_MUSCLE_LABELS.has(name.trim().toLowerCase()));
@@ -36,4 +44,17 @@ const FOCUS: Record<string, TrainingFocus> = {
 /** The training focus of an exercise, from its catalog category. */
 export function trainingFocus(exercise: { category?: string | null }): TrainingFocus | null {
   return FOCUS[exercise.category ?? ""] ?? null;
+}
+
+/**
+ * The heading over an exercise's muscle lists. A stretch or mobility drill lengthens and moves muscles rather than
+ * loading them, so calling its muscles "target muscles" (worked) would misdescribe it.
+ */
+export function musclesHeading(category: string | null | undefined): string {
+  return category === "mobility" ? "Muscles stretched and moved" : "Target muscles";
+}
+
+/** The two row labels to match: "Primary"/"Secondary" for loaded work, plainer words for a stretch. */
+export function muscleRowLabels(category: string | null | undefined): { primary: string; secondary: string } {
+  return category === "mobility" ? { primary: "Mainly", secondary: "Also" } : { primary: "Primary", secondary: "Secondary" };
 }

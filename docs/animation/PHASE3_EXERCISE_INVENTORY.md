@@ -26,6 +26,10 @@ floor contact, whether any part of the body leaves the picture, and which exerci
 stays over the middle of the foot, no joint jumps between frames. They cannot say whether a movement is good technique
 for a given person. That judgement belongs to a qualified coach.
 
+**Muscles.** The muscle lists were reviewed separately; every change, its source and what is still unverified are in
+`PHASE3_MUSCLE_REVIEW.md` beside this file. The script also checks every exercise's labels: none names a body system
+instead of a muscle, and every label is drawn on the athlete.
+
 **Reproducing it.** `node scripts/exercise-review/contact-sheets.mjs` draws the sheets;
 `node scripts/exercise-review/inventory.mjs` rewrites this file and the JSON from the catalog, the motions and
 `phase3-review.json` (the reviewer's findings).

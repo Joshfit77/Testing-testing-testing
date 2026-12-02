@@ -1566,5 +1566,5 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
 /** The current exercise's cues, mistakes and muscles from the library (null when the library has none of them). */
 function formOf(item: CatalogItem | undefined): CurrentExerciseForm | null {
   if (!item) return null;
-  return { steps: item.steps ?? [], cues: item.cues ?? [], mistakes: item.mistakes ?? [], primary: item.primary ?? [], secondary: item.secondary ?? [] };
+  return { steps: item.steps ?? [], cues: item.cues ?? [], mistakes: item.mistakes ?? [], primary: item.primary ?? [], secondary: item.secondary ?? [], category: item.category };
 }

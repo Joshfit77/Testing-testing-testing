@@ -284,8 +284,8 @@ export const BATCH_LEGS_MOBILITY: ExerciseSeed[] = [
   {
     slug: "wall-calf-stretch",
     name: "Wall Calf Stretch",
-    primary: ["calves"],
-    secondary: ["ankles"],
+    primary: ["calves (gastrocnemius)"],
+    secondary: ["calves (soleus)"],
     equipment: ["bodyweight"],
     category: "mobility",
     pattern: "mobility",

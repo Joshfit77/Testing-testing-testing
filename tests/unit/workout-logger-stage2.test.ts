@@ -223,8 +223,26 @@ describe("exercise library muscle groups", () => {
   it("puts every catalog exercise in at least one muscle group", async () => {
     const { EXERCISES } = await import("@/data/exercises");
     const { MUSCLE_GROUPS, inMuscleGroup } = await import("@/lib/domain/muscle-groups");
+    // By muscle alone (no category passed), so every exercise is found under a body area, not only a training type.
     for (const e of EXERCISES) expect(MUSCLE_GROUPS.some((g) => inMuscleGroup(e.primary, g.id)), e.slug).toBe(true);
     expect(inMuscleGroup(["lats", "biceps"], "back")).toBe(true);
     expect(inMuscleGroup(["quadriceps"], "back")).toBe(false);
+  });
+
+  it("finds cardio, conditioning and mobility work by category, not by a muscle label", async () => {
+    const { EXERCISES } = await import("@/data/exercises");
+    const { inMuscleGroup } = await import("@/lib/domain/muscle-groups");
+    const under = (id: "full-body" | "mobility") => EXERCISES.filter((e) => inMuscleGroup(e.primary, id, e.category)).map((e) => e.slug);
+    const cardio = under("full-body");
+    for (const e of EXERCISES.filter((x) => x.category === "cardio" || x.category === "conditioning")) expect(cardio, e.slug).toContain(e.slug);
+    expect(cardio).toEqual(expect.arrayContaining(["zone-2-run", "jump-rope", "burpee", "rowing-intervals"]));
+    expect(cardio).not.toContain("back-squat");
+    const mobility = under("mobility");
+    for (const e of EXERCISES.filter((x) => x.category === "mobility")) expect(mobility, e.slug).toContain(e.slug);
+    expect(mobility).toContain("neck-isometrics");
+    // A run is also found under the muscles that do the work.
+    expect(inMuscleGroup(EXERCISES.find((e) => e.slug === "zone-2-run")!.primary, "calves")).toBe(true);
+    // An older database's label still filters.
+    expect(inMuscleGroup(["cardiovascular system"], "full-body")).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { EXERCISES } from "@/data/exercises";
 import { highlightFor } from "@/lib/exercise-motion/athlete";
+import { IMPRECISE_LABELS, NON_MUSCLE_LABELS } from "@/lib/exercise-muscles";
 import { getDemoAsset, shownDemoAsset } from "@/lib/exercise-demos";
 import { demoCaption, demoReadiness, ownerApproved, readinessEntries, READINESS_REVIEW } from "@/lib/exercise-demo-readiness";
 
@@ -57,17 +58,18 @@ describe("2D exercise demonstrations", () => {
     expect(highlightFor(["core"], ["core"]).abs).toBe(1);
   });
 
-  it("knows every muscle named in the catalog (except whole-body systems)", () => {
-    const systems = new Set(["cardiovascular system", "heart and lungs", ""]);
+  it("knows every muscle named in the catalog, and the catalog names only muscles", () => {
     for (const e of EXERCISES) {
       for (const m of [...e.primary, ...e.secondary]) {
-        if (systems.has(m.trim().toLowerCase())) continue;
+        const name = m.trim().toLowerCase();
+        // The heart and lungs are a training aim, not a muscle; "hips" or "full body" is not a muscle either.
+        expect(NON_MUSCLE_LABELS.has(name), `${e.slug}: ${m} is not a muscle`).toBe(false);
+        expect(IMPRECISE_LABELS.has(name), `${e.slug}: ${m} is a joint or region, not a muscle`).toBe(false);
         expect(Object.keys(highlightFor([m])).length, `${e.slug}: ${m}`).toBeGreaterThan(0);
       }
-      // Every exercise lights something, so the trained muscles always show.
-      const any = Object.keys(highlightFor(e.primary, e.secondary)).length > 0;
-      const onlySystems = [...e.primary, ...e.secondary].every((m) => systems.has(m.trim().toLowerCase()));
-      expect(any || onlySystems, e.slug).toBe(true);
+      // Every exercise names at least one working muscle, so the athlete always shows where it works.
+      expect(e.primary.length, e.slug).toBeGreaterThan(0);
+      expect(Object.keys(highlightFor(e.primary, e.secondary)).length, e.slug).toBeGreaterThan(0);
     }
   });
 });

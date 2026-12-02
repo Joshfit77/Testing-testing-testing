@@ -12,7 +12,8 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { ExerciseThumb } from "@/components/train/exercise-demo";
 import { demoReadiness } from "@/lib/exercise-demo-readiness";
-import { MUSCLE_GROUPS, muscleGroup } from "@/lib/domain/muscle-groups";
+import { MUSCLE_GROUPS, inMuscleGroup, muscleGroup, type MuscleGroupId } from "@/lib/domain/muscle-groups";
+import { muscleLabels } from "@/lib/exercise-muscles";
 import { BackLink } from "@/components/platform/back-link";
 
 export const metadata = { title: "Exercise library" };
@@ -86,12 +87,13 @@ export default async function ExercisesPage({
   if (sp.equipment && (EQUIPMENT as readonly string[]).includes(sp.equipment))
     query = query.contains("equipment", [sp.equipment]);
   const group = muscleGroup(sp.muscle);
-  if (group) query = query.overlaps("primary_muscles", [...group.muscles]);
   if (sp.difficulty && (DIFFICULTIES as readonly string[]).includes(sp.difficulty)) query = query.eq("difficulty", sp.difficulty);
   const { data, error } = await query;
-  // Name, alternate-name and shorthand search, and home/gym availability, run on the ~220 rows in memory.
+  // Name, alternate-name and shorthand search, the body-area chip and home/gym availability run on the ~220 rows in
+  // memory. (The body-area chip matches on muscles or, for cardio and mobility, on the exercise's category.)
   const rows = (data ?? [])
     .map((e) => ({ ...e, slug: e.slug as string, name: e.name as string, primary: (e.primary_muscles as string[] | null) ?? [], aliases: exerciseDetails(e.slug as string)?.aliases ?? [] }))
+    .filter((e) => !group || inMuscleGroup(e.primary, group.id as MuscleGroupId, e.category as string))
     .filter((e) => !where || (where === "home" ? exerciseDetails(e.slug)?.home === true : exerciseDetails(e.slug)?.home !== true));
   const exercises = searchExercises(rows, q);
   const suggestions = q && exercises.length === 0 ? suggestExercises(rows, q, 4) : [];
@@ -125,7 +127,7 @@ export default async function ExercisesPage({
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{e.name as string}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {[(e.primary_muscles as string[]).map(titleCase).join(", "), titleCase(e.category as string), poses ? "Poses" : null].filter(Boolean).join(" · ")}
+                        {[muscleLabels(e.primary_muscles as string[] | null).map(titleCase).join(", "), titleCase(e.category as string), poses ? "Poses" : null].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                   </Link>
@@ -210,8 +212,8 @@ export default async function ExercisesPage({
         </details>
       </form>
 
-      {/* Muscle group: one tap, no submit (keeps the search and the other filters). */}
-      <nav aria-label="Muscles" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      {/* Body area (or, for cardio and mobility, training type): one tap, no submit (keeps the search and the other filters). */}
+      <nav aria-label="Muscles and training type" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         <Link href={libraryHref({ q, category, difficulty, equipment, pattern, where })} aria-current={!group ? "page" : undefined} className={chip(!group)}>
           All
         </Link>

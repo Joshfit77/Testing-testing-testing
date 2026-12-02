@@ -105,7 +105,7 @@ export function ExerciseInfoDialog({
             {tab === "muscles" ? (
               muscles && (
                 <div data-testid="info-muscles" role="tabpanel">
-                  <MuscleKey primary={muscles.primary} secondary={muscles.secondary ?? []} showColours={!asset && readiness !== "placeholder"} />
+                  <MuscleKey primary={muscles.primary} secondary={muscles.secondary ?? []} category={muscles.category} showColours={!asset && readiness !== "placeholder"} />
                 </div>
               )
             ) : (

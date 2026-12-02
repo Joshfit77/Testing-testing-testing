@@ -30,6 +30,8 @@ type Highlight = ReturnType<MotionModule["highlightFor"]>;
 export interface DemoMuscles {
   primary: readonly string[];
   secondary?: readonly string[];
+  /** The exercise's catalog category, when the caller has it: lets the muscle key name the training focus. */
+  category?: string | null;
 }
 
 // The motion library is loaded on demand so pages that never show a demo don't pay for it.
@@ -236,7 +238,7 @@ export function ExerciseDemoMini({
     let cancelled = false;
     void import("@/data/exercises").then(({ EXERCISES }) => {
       const e = EXERCISES.find((x) => x.slug === slug);
-      if (!cancelled && e) setCatalogMuscles({ primary: e.primary, secondary: e.secondary });
+      if (!cancelled && e) setCatalogMuscles({ primary: e.primary, secondary: e.secondary, category: e.category });
     });
     return () => {
       cancelled = true;
@@ -283,7 +285,7 @@ export function ExerciseDemoMini({
           ) : null}
           <p className="mt-2 text-xs text-muted-foreground">{demoCaption(readiness, Boolean(asset))}</p>
           {keyMuscles && keyMuscles.primary.length > 0 && (
-            <MuscleKey className="mt-3" primary={keyMuscles.primary} secondary={keyMuscles.secondary ?? []} showColours={!asset && readiness !== "placeholder"} />
+            <MuscleKey className="mt-3" primary={keyMuscles.primary} secondary={keyMuscles.secondary ?? []} category={keyMuscles.category} showColours={!asset && readiness !== "placeholder"} />
           )}
         </DialogContent>
       </Dialog>

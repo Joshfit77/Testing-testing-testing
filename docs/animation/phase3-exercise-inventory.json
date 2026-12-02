@@ -14,24 +14,8 @@
   "withSecondView": 6,
   "outsidePicture": [],
   "belowFloor": [],
-  "nonMuscleLabels": [
-   "jump-rope",
-   "rowing-intervals",
-   "bike-intervals",
-   "brisk-walk",
-   "shadowboxing",
-   "heavy-bag-rounds",
-   "battle-rope-waves",
-   "zone-2-run",
-   "run-walk-intervals",
-   "running-intervals",
-   "stair-climb",
-   "air-bike-sprint"
-  ],
-  "labelsNotDrawn": [
-   "cardiovascular system",
-   "heart and lungs"
-  ]
+  "nonMuscleLabels": [],
+  "labelsNotDrawn": []
  },
  "review": {
   "reviewed": "2026-12-02",
@@ -755,6 +739,7 @@
      "hamstrings"
     ],
     "secondary": [
+     "spinal erectors",
      "core",
      "upper back",
      "forearms"
@@ -769,6 +754,7 @@
      "hamstrings"
     ],
     "drawnSecondary": [
+     "lowerBack",
      "abs",
      "obliques",
      "upperBack",
@@ -1045,7 +1031,7 @@
      "calves"
     ],
     "secondary": [
-     "foot stabilizers"
+     "foot and ankle stabilizers"
     ],
     "focus": {
      "label": "Strength",
@@ -2926,6 +2912,7 @@
      "biceps"
     ],
     "secondary": [
+     "brachialis",
      "forearms"
     ],
     "focus": {
@@ -3348,7 +3335,7 @@
     ],
     "secondary": [
      "shoulders",
-     "hips"
+     "glutes"
     ],
     "focus": {
      "label": "Core strength and control",
@@ -3363,8 +3350,7 @@
      "frontDelts",
      "sideDelts",
      "rearDelts",
-     "glutes",
-     "hipFlexors"
+     "glutes"
     ],
     "notMuscles": [],
     "notDrawn": []
@@ -3526,7 +3512,7 @@
    "muscles": {
     "primary": [
      "obliques",
-     "hips"
+     "glutes"
     ],
     "secondary": [
      "shoulders",
@@ -3539,8 +3525,7 @@
     },
     "drawnPrimary": [
      "obliques",
-     "glutes",
-     "hipFlexors"
+     "glutes"
     ],
     "drawnSecondary": [
      "frontDelts",
@@ -3905,8 +3890,7 @@
    },
    "muscles": {
     "primary": [
-     "forearms",
-     "grip"
+     "forearms"
     ],
     "secondary": [
      "lats",
@@ -4217,12 +4201,15 @@
    },
    "muscles": {
     "primary": [
-     "full body"
+     "quadriceps",
+     "glutes",
+     "core"
     ],
     "secondary": [
+     "shoulders",
      "chest",
-     "quadriceps",
-     "core"
+     "hip flexors",
+     "calves"
     ],
     "focus": {
      "label": "Conditioning",
@@ -4231,15 +4218,17 @@
     },
     "drawnPrimary": [
      "quads",
-     "abs",
      "glutes",
-     "upperBack",
-     "lats",
-     "frontDelts"
+     "abs",
+     "obliques"
     ],
     "drawnSecondary": [
+     "frontDelts",
+     "sideDelts",
+     "rearDelts",
      "chest",
-     "obliques"
+     "hipFlexors",
+     "calves"
     ],
     "notMuscles": [],
     "notDrawn": []
@@ -4278,12 +4267,13 @@
    },
    "muscles": {
     "primary": [
-     "full body"
+     "quadriceps",
+     "glutes",
+     "core"
     ],
     "secondary": [
-     "quadriceps",
-     "core",
-     "shoulders"
+     "shoulders",
+     "hip flexors"
     ],
     "focus": {
      "label": "Conditioning",
@@ -4292,16 +4282,15 @@
     },
     "drawnPrimary": [
      "quads",
-     "abs",
-     "frontDelts",
      "glutes",
-     "upperBack",
-     "lats"
+     "abs",
+     "obliques"
     ],
     "drawnSecondary": [
-     "obliques",
+     "frontDelts",
      "sideDelts",
-     "rearDelts"
+     "rearDelts",
+     "hipFlexors"
     ],
     "notMuscles": [],
     "notDrawn": []
@@ -4341,10 +4330,12 @@
    },
    "muscles": {
     "primary": [
-     "hips",
-     "core"
+     "core",
+     "hip flexors"
     ],
     "secondary": [
+     "glutes",
+     "shoulders",
      "chest",
      "quadriceps"
     ],
@@ -4354,12 +4345,15 @@
      "cardiovascular": true
     },
     "drawnPrimary": [
-     "glutes",
-     "hipFlexors",
      "abs",
-     "obliques"
+     "obliques",
+     "hipFlexors"
     ],
     "drawnSecondary": [
+     "glutes",
+     "frontDelts",
+     "sideDelts",
+     "rearDelts",
      "chest",
      "quads"
     ],
@@ -4522,10 +4516,10 @@
    },
    "muscles": {
     "primary": [
-     "calves",
-     "cardiovascular system"
+     "calves"
     ],
     "secondary": [
+     "quadriceps",
      "shoulders",
      "forearms"
     ],
@@ -4538,17 +4532,14 @@
      "calves"
     ],
     "drawnSecondary": [
+     "quads",
      "frontDelts",
      "sideDelts",
      "rearDelts",
      "forearms"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -4586,14 +4577,16 @@
    },
    "muscles": {
     "primary": [
-     "cardiovascular system",
+     "quadriceps",
+     "glutes",
      "upper back",
-     "legs"
+     "lats"
     ],
     "secondary": [
-     "glutes",
-     "core",
-     "biceps"
+     "hamstrings",
+     "spinal erectors",
+     "biceps",
+     "core"
     ],
     "focus": {
      "label": "Cardiovascular endurance",
@@ -4601,24 +4594,21 @@
      "cardiovascular": true
     },
     "drawnPrimary": [
+     "quads",
+     "glutes",
      "upperBack",
      "traps",
-     "quads",
-     "hamstrings",
-     "calves"
+     "lats"
     ],
     "drawnSecondary": [
-     "glutes",
+     "hamstrings",
+     "lowerBack",
+     "biceps",
      "abs",
-     "obliques",
-     "biceps"
+     "obliques"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -4656,7 +4646,6 @@
    },
    "muscles": {
     "primary": [
-     "cardiovascular system",
      "quadriceps"
     ],
     "secondary": [
@@ -4675,12 +4664,8 @@
      "glutes",
      "hamstrings"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -4716,28 +4701,30 @@
    },
    "muscles": {
     "primary": [
-     "cardiovascular system"
+     "calves",
+     "glutes"
     ],
     "secondary": [
-     "glutes",
-     "calves"
+     "quadriceps",
+     "hamstrings",
+     "hip flexors"
     ],
     "focus": {
      "label": "Cardiovascular endurance",
      "detail": "Trains the heart and lungs: the muscles listed do the work, but the aim is aerobic fitness.",
      "cardiovascular": true
     },
-    "drawnPrimary": [],
+    "drawnPrimary": [
+     "calves",
+     "glutes"
+    ],
     "drawnSecondary": [
-     "glutes",
-     "calves"
+     "quads",
+     "hamstrings",
+     "hipFlexors"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -4773,11 +4760,11 @@
    },
    "muscles": {
     "primary": [
-     "shoulders",
-     "cardiovascular system"
+     "shoulders"
     ],
     "secondary": [
      "core",
+     "obliques",
      "calves"
     ],
     "focus": {
@@ -4795,12 +4782,8 @@
      "obliques",
      "calves"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -4839,13 +4822,13 @@
    "muscles": {
     "primary": [
      "shoulders",
-     "core",
-     "cardiovascular system"
+     "core"
     ],
     "secondary": [
      "chest",
      "triceps",
-     "hips"
+     "obliques",
+     "glutes"
     ],
     "focus": {
      "label": "Conditioning",
@@ -4853,24 +4836,19 @@
      "cardiovascular": true
     },
     "drawnPrimary": [
+     "obliques",
      "frontDelts",
      "sideDelts",
      "rearDelts",
-     "abs",
-     "obliques"
+     "abs"
     ],
     "drawnSecondary": [
      "chest",
      "triceps",
-     "glutes",
-     "hipFlexors"
+     "glutes"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -4908,13 +4886,13 @@
    },
    "muscles": {
     "primary": [
-     "shoulders",
-     "cardiovascular system"
+     "shoulders"
     ],
     "secondary": [
      "core",
      "forearms",
-     "legs"
+     "quadriceps",
+     "glutes"
     ],
     "focus": {
      "label": "Conditioning",
@@ -4931,15 +4909,10 @@
      "obliques",
      "forearms",
      "quads",
-     "hamstrings",
-     "calves"
+     "glutes"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -5037,11 +5010,11 @@
    "muscles": {
     "primary": [
      "core",
-     "hips"
+     "glutes"
     ],
     "secondary": [
      "obliques",
-     "glutes"
+     "hamstrings"
     ],
     "focus": {
      "label": "Conditioning",
@@ -5050,11 +5023,12 @@
     },
     "drawnPrimary": [
      "obliques",
-     "glutes",
      "abs",
-     "hipFlexors"
+     "glutes"
     ],
-    "drawnSecondary": [],
+    "drawnSecondary": [
+     "hamstrings"
+    ],
     "notMuscles": [],
     "notDrawn": []
    },
@@ -5094,10 +5068,11 @@
    },
    "muscles": {
     "primary": [
-     "spine"
+     "spinal erectors",
+     "abdominals"
     ],
     "secondary": [
-     "core",
+     "upper back",
      "neck"
     ],
     "focus": {
@@ -5106,11 +5081,12 @@
      "cardiovascular": false
     },
     "drawnPrimary": [
-     "lowerBack"
+     "lowerBack",
+     "abs"
     ],
     "drawnSecondary": [
-     "abs",
-     "obliques",
+     "upperBack",
+     "traps",
      "neck"
     ],
     "notMuscles": [],
@@ -5151,12 +5127,13 @@
    "muscles": {
     "primary": [
      "hip flexors",
-     "hamstrings",
-     "thoracic spine"
+     "hamstrings"
     ],
     "secondary": [
      "adductors",
-     "glutes"
+     "glutes",
+     "obliques",
+     "chest"
     ],
     "focus": {
      "label": "Mobility",
@@ -5165,12 +5142,13 @@
     },
     "drawnPrimary": [
      "hipFlexors",
-     "hamstrings",
-     "upperBack"
+     "hamstrings"
     ],
     "drawnSecondary": [
      "adductors",
-     "glutes"
+     "glutes",
+     "obliques",
+     "chest"
     ],
     "notMuscles": [],
     "notDrawn": []
@@ -5211,11 +5189,12 @@
    },
    "muscles": {
     "primary": [
-     "thoracic spine"
+     "chest",
+     "obliques"
     ],
     "secondary": [
-     "chest",
-     "shoulders"
+     "shoulders",
+     "upper back"
     ],
     "focus": {
      "label": "Mobility",
@@ -5223,13 +5202,15 @@
      "cardiovascular": false
     },
     "drawnPrimary": [
-     "upperBack"
+     "chest",
+     "obliques"
     ],
     "drawnSecondary": [
-     "chest",
      "frontDelts",
      "sideDelts",
-     "rearDelts"
+     "rearDelts",
+     "upperBack",
+     "traps"
     ],
     "notMuscles": [],
     "notDrawn": []
@@ -5385,7 +5366,7 @@
      "lats"
     ],
     "secondary": [
-     "hips",
+     "glutes",
      "shoulders"
     ],
     "focus": {
@@ -5399,7 +5380,6 @@
     ],
     "drawnSecondary": [
      "glutes",
-     "hipFlexors",
      "frontDelts",
      "sideDelts",
      "rearDelts"
@@ -5443,8 +5423,7 @@
    },
    "muscles": {
     "primary": [
-     "ankles",
-     "calves"
+     "calves (soleus)"
     ],
     "secondary": [],
     "focus": {
@@ -5453,8 +5432,7 @@
      "cardiovascular": false
     },
     "drawnPrimary": [
-     "calves",
-     "shins"
+     "calves"
     ],
     "drawnSecondary": [],
     "notMuscles": [],
@@ -5554,11 +5532,11 @@
    },
    "muscles": {
     "primary": [
-     "hips",
-     "ankles"
+     "adductors",
+     "glutes",
+     "calves (soleus)"
     ],
     "secondary": [
-     "adductors",
      "lower back"
     ],
     "focus": {
@@ -5567,13 +5545,11 @@
      "cardiovascular": false
     },
     "drawnPrimary": [
+     "adductors",
      "glutes",
-     "hipFlexors",
-     "calves",
-     "shins"
+     "calves"
     ],
     "drawnSecondary": [
-     "adductors",
      "lowerBack"
     ],
     "notMuscles": [],
@@ -5788,7 +5764,7 @@
      "triceps"
     ],
     "secondary": [
-     "front delts",
+     "front deltoids",
      "lats"
     ],
     "focus": {
@@ -5851,7 +5827,7 @@
      "chest"
     ],
     "secondary": [
-     "front delts"
+     "front deltoids"
     ],
     "focus": {
      "label": "Strength",
@@ -6031,11 +6007,11 @@
    },
    "muscles": {
     "primary": [
-     "glutes",
-     "hamstrings",
-     "quadriceps"
+     "quadriceps",
+     "glutes"
     ],
     "secondary": [
+     "hamstrings",
      "adductors",
      "spinal erectors"
     ],
@@ -6045,11 +6021,11 @@
      "cardiovascular": false
     },
     "drawnPrimary": [
-     "glutes",
-     "hamstrings",
-     "quads"
+     "quads",
+     "glutes"
     ],
     "drawnSecondary": [
+     "hamstrings",
      "adductors",
      "lowerBack"
     ],
@@ -6282,7 +6258,7 @@
    },
    "muscles": {
     "primary": [
-     "front delts",
+     "front deltoids",
      "triceps"
     ],
     "secondary": [
@@ -7212,30 +7188,30 @@
    },
    "muscles": {
     "primary": [
-     "cardiovascular system"
+     "calves",
+     "quadriceps"
     ],
     "secondary": [
-     "calves",
-     "quadriceps",
-     "glutes"
+     "glutes",
+     "hamstrings",
+     "hip flexors"
     ],
     "focus": {
      "label": "Cardiovascular endurance",
      "detail": "Trains the heart and lungs: the muscles listed do the work, but the aim is aerobic fitness.",
      "cardiovascular": true
     },
-    "drawnPrimary": [],
-    "drawnSecondary": [
+    "drawnPrimary": [
      "calves",
-     "quads",
-     "glutes"
+     "quads"
     ],
-    "notMuscles": [
-     "cardiovascular system"
+    "drawnSecondary": [
+     "glutes",
+     "hamstrings",
+     "hipFlexors"
     ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -7271,28 +7247,28 @@
    },
    "muscles": {
     "primary": [
-     "cardiovascular system"
-    ],
-    "secondary": [
      "calves",
      "quadriceps"
+    ],
+    "secondary": [
+     "glutes",
+     "hamstrings"
     ],
     "focus": {
      "label": "Cardiovascular endurance",
      "detail": "Trains the heart and lungs: the muscles listed do the work, but the aim is aerobic fitness.",
      "cardiovascular": true
     },
-    "drawnPrimary": [],
-    "drawnSecondary": [
+    "drawnPrimary": [
      "calves",
      "quads"
     ],
-    "notMuscles": [
-     "cardiovascular system"
+    "drawnSecondary": [
+     "glutes",
+     "hamstrings"
     ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -7328,30 +7304,30 @@
    },
    "muscles": {
     "primary": [
-     "cardiovascular system"
+     "calves",
+     "quadriceps"
     ],
     "secondary": [
+     "glutes",
      "hamstrings",
-     "calves",
-     "glutes"
+     "hip flexors"
     ],
     "focus": {
      "label": "Cardiovascular endurance",
      "detail": "Trains the heart and lungs: the muscles listed do the work, but the aim is aerobic fitness.",
      "cardiovascular": true
     },
-    "drawnPrimary": [],
-    "drawnSecondary": [
-     "hamstrings",
+    "drawnPrimary": [
      "calves",
-     "glutes"
+     "quads"
     ],
-    "notMuscles": [
-     "cardiovascular system"
+    "drawnSecondary": [
+     "glutes",
+     "hamstrings",
+     "hipFlexors"
     ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -7389,7 +7365,6 @@
    },
    "muscles": {
     "primary": [
-     "cardiovascular system",
      "glutes",
      "quadriceps"
     ],
@@ -7410,12 +7385,8 @@
      "calves",
      "hamstrings"
     ],
-    "notMuscles": [
-     "cardiovascular system"
-    ],
-    "notDrawn": [
-     "cardiovascular system"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -7458,7 +7429,7 @@
      "chest"
     ],
     "secondary": [
-     "front delts"
+     "front deltoids"
     ],
     "focus": {
      "label": "Strength",
@@ -7513,7 +7484,7 @@
    },
    "muscles": {
     "primary": [
-     "rear delts"
+     "rear deltoids"
     ],
     "secondary": [
      "rhomboids",
@@ -7626,7 +7597,7 @@
    },
    "muscles": {
     "primary": [
-     "front delts",
+     "front deltoids",
      "triceps"
     ],
     "secondary": [
@@ -7692,7 +7663,7 @@
    },
    "muscles": {
     "primary": [
-     "front delts",
+     "front deltoids",
      "triceps"
     ],
     "secondary": [
@@ -8271,8 +8242,7 @@
     ],
     "secondary": [
      "shoulders",
-     "core",
-     "heart and lungs"
+     "core"
     ],
     "focus": {
      "label": "Cardiovascular endurance",
@@ -8290,12 +8260,8 @@
      "abs",
      "obliques"
     ],
-    "notMuscles": [
-     "heart and lungs"
-    ],
-    "notDrawn": [
-     "heart and lungs"
-    ]
+    "notMuscles": [],
+    "notDrawn": []
    },
    "review": {
     "verdict": "accurate",
@@ -8450,7 +8416,7 @@
     ],
     "secondary": [
      "glutes",
-     "front delts"
+     "front deltoids"
     ],
     "focus": {
      "label": "Power",
@@ -8812,7 +8778,7 @@
      "rotator cuff"
     ],
     "secondary": [
-     "rear delts"
+     "rear deltoids"
     ],
     "focus": {
      "label": "Strength",
@@ -8922,7 +8888,7 @@
      "chest"
     ],
     "secondary": [
-     "front delts",
+     "front deltoids",
      "triceps"
     ],
     "focus": {
@@ -8983,7 +8949,7 @@
      "upper back"
     ],
     "secondary": [
-     "rear delts",
+     "rear deltoids",
      "biceps"
     ],
     "focus": {
@@ -9101,7 +9067,7 @@
    },
    "muscles": {
     "primary": [
-     "side delts"
+     "side deltoids"
     ],
     "secondary": [
      "upper traps"
@@ -9161,6 +9127,7 @@
      "biceps"
     ],
     "secondary": [
+     "brachialis",
      "forearms"
     ],
     "focus": {
@@ -9326,7 +9293,7 @@
    },
    "muscles": {
     "primary": [
-     "abs"
+     "abdominals"
     ],
     "secondary": [
      "obliques"
@@ -9379,12 +9346,15 @@
    },
    "muscles": {
     "primary": [
-     "full body"
-    ],
-    "secondary": [
-     "abs",
+     "abdominals",
      "quadriceps",
      "lats"
+    ],
+    "secondary": [
+     "shoulders",
+     "chest",
+     "glutes",
+     "calves"
     ],
     "focus": {
      "label": "Conditioning",
@@ -9394,12 +9364,16 @@
     "drawnPrimary": [
      "abs",
      "quads",
-     "lats",
-     "glutes",
-     "upperBack",
-     "frontDelts"
+     "lats"
     ],
-    "drawnSecondary": [],
+    "drawnSecondary": [
+     "frontDelts",
+     "sideDelts",
+     "rearDelts",
+     "chest",
+     "glutes",
+     "calves"
+    ],
     "notMuscles": [],
     "notDrawn": []
    },
@@ -13168,10 +13142,10 @@
    },
    "muscles": {
     "primary": [
-     "calves"
+     "calves (gastrocnemius)"
     ],
     "secondary": [
-     "ankles"
+     "calves (soleus)"
     ],
     "focus": {
      "label": "Mobility",
@@ -13181,9 +13155,7 @@
     "drawnPrimary": [
      "calves"
     ],
-    "drawnSecondary": [
-     "shins"
-    ],
+    "drawnSecondary": [],
     "notMuscles": [],
     "notDrawn": []
    },

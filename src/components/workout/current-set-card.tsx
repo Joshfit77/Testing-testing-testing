@@ -153,6 +153,8 @@ export interface CurrentExerciseForm {
   mistakes: readonly string[];
   primary: readonly string[];
   secondary: readonly string[];
+  /** The exercise's catalog category (names the training focus beside the muscles). */
+  category?: string | null;
 }
 
 export interface CurrentSetCardProps {
@@ -481,7 +483,7 @@ export function CurrentSetCard({
         onOpenChange={setInfoOpen}
         slug={exercise.slug}
         name={exercise.name}
-        muscles={form ? { primary: form.primary, secondary: form.secondary } : undefined}
+        muscles={form ? { primary: form.primary, secondary: form.secondary, category: form.category } : undefined}
         text={form ? { steps: form.steps, cues: form.cues, mistakes: form.mistakes } : null}
       />
 
