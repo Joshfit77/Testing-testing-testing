@@ -382,7 +382,7 @@ export function ProgramBuilder({
     setStepIndex((i) => Math.max(0, i - 1));
   };
 
-  const submit = () => {
+  const submit = (start = true) => {
     for (const id of steps) {
       const msg = validate(id);
       if (msg) {
@@ -398,7 +398,7 @@ export function ProgramBuilder({
     }
     setError(null);
     startTransition(async () => {
-      const res = await buildCustomProgramAction(p);
+      const res = await buildCustomProgramAction(p, start);
       // On success the action redirects; a returned state means it failed.
       if (res && !res.ok) {
         const firstField = res.fieldErrors ? Object.values(res.fieldErrors)[0] : undefined;
@@ -862,7 +862,10 @@ export function ProgramBuilder({
                   <p className="mt-3 text-xs text-muted-foreground">{preview.description}</p>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Building replaces your current active program (it stays in My programs, paused). A program you&apos;ve built stays yours on every plan.
+                  {current
+                    ? "Starting it replaces your current active program (it stays in My programs, paused). Or save it for later and keep training as you are."
+                    : "Start it now, or save it to My programs and start it when you are ready."}{" "}
+                  A program you&apos;ve built stays yours on every plan.
                 </p>
               </>
             ) : (
@@ -883,10 +886,15 @@ export function ProgramBuilder({
             Next <ArrowRight aria-hidden />
           </Button>
         ) : (
-          <Button type="button" onClick={submit} disabled={pending || !preview} aria-busy={pending}>
-            {pending && <Loader2 className="animate-spin" aria-hidden />}
-            {pending ? "Building your program…" : "Build & start program"}
-          </Button>
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => submit(false)} disabled={pending || !preview}>
+              Save for later
+            </Button>
+            <Button type="button" onClick={() => submit(true)} disabled={pending || !preview} aria-busy={pending}>
+              {pending && <Loader2 className="animate-spin" aria-hidden />}
+              {pending ? "Building your program…" : "Build & start program"}
+            </Button>
+          </span>
         )}
       </div>
     </div>

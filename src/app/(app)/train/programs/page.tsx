@@ -8,11 +8,13 @@ import { Input, NativeSelect } from "@/components/ui/input";
 import { ActionButton } from "@/components/common/action-button";
 import { BackLink } from "@/components/platform/back-link";
 import { isListedProgram } from "@/data/program-retirements";
+import { programDayMinutes } from "@/data/programs";
 import { compareLibraryPrograms } from "@/lib/domain/disciplines";
 import {
   activeFilterCount,
   catalogQuery,
   DAYS_FILTERS,
+  ENVIRONMENT_FILTERS,
   EQUIPMENT_FILTERS,
   EXPERIENCE_FILTERS,
   equipmentSummary,
@@ -21,6 +23,8 @@ import {
   MINUTES_FILTERS,
   WEEKS_FILTERS,
   parseCatalogFilters,
+  sessionLengthLabel,
+  sessionMinutesRange,
   SPEC_CATEGORIES,
   specCategoriesFor,
   type CatalogFilters,
@@ -94,11 +98,17 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
   const categorySlug = new Map(categories.map((c) => [c.id, c.slug]));
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   // Retired programs stay published (members who started one keep it) but aren't offered when browsing.
-  const all = ((programsRes.data ?? []) as ProgramCardRow[]).filter((p) => isListedProgram(p.slug)).map((p) => ({
+  const all = ((programsRes.data ?? []) as ProgramCardRow[]).filter((p) => isListedProgram(p.slug)).map((p) => {
+    // Each session's own length (shortest to longest), not the one stored figure, which understated the longer days.
+    const length = sessionMinutesRange(programDayMinutes(p.slug) ?? [], p.session_minutes);
+    return {
     ...p,
+    session_minutes_max: length.max,
+    sessionLength: sessionLengthLabel(length),
     category: p.category_id ? (categorySlug.get(p.category_id) ?? null) : null,
     categoryName: p.category_id ? (categoryName.get(p.category_id) ?? null) : null,
-  }));
+    };
+  });
   const results = filterCatalog(all, filters).sort((a, b) => compareLibraryPrograms(a, b));
   // Group by spec category: a filtered category shows one group; otherwise each program sits under its own.
   const groups = SPEC_CATEGORIES.map((c) => ({
@@ -139,19 +149,8 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <div>
         <BackLink href="/train">Train</BackLink>
-        <MainHeader title="Programs" subtitle="Search the library, filter it to your goal, schedule and equipment, or build your own." />
+        <MainHeader title="Programs" subtitle="Search the library, or filter it to your goal, experience, equipment, where you train and the time you have." />
       </div>
-
-      {/* Pro: the builder leads. Free: the free library comes first and the builder follows it. */}
-      {canBuild && builder}
-
-      <Link href="/train/habits" className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted" data-testid="habit-programs-link">
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Nutrition, faith & habit programs</span>
-          <span className="block text-sm text-muted-foreground">Daily and weekly habits: nutrition foundations, fat-loss and muscle-gain habits, meal prep, faith and fitness.</span>
-        </span>
-        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
-      </Link>
 
       {mine.length > 0 && (
         <section aria-labelledby="mine-title">
@@ -203,7 +202,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-semibold">
               <SlidersHorizontal className="size-4 text-gold" aria-hidden /> Filters{nFilters > 0 ? ` (${nFilters})` : ""}
             </summary>
-            <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3 lg:grid-cols-7">
               <label className="space-y-1 text-xs font-semibold text-muted-foreground">
                 Goal
                 <NativeSelect name="goal" defaultValue={filters.goal ?? ""} aria-label="Goal">
@@ -231,6 +230,17 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                 <NativeSelect name="equipment" defaultValue={filters.equipment ?? ""} aria-label="Equipment I have">
                   <option value="">Full gym / any</option>
                   {EQUIPMENT_FILTERS.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <label className="space-y-1 text-xs font-semibold text-muted-foreground">
+                Where I train
+                <NativeSelect name="environment" defaultValue={filters.environment ?? ""} aria-label="Where I train">
+                  <option value="">Anywhere</option>
+                  {ENVIRONMENT_FILTERS.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.label}
                     </option>
@@ -270,7 +280,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                   ))}
                 </NativeSelect>
               </label>
-              <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-6">
+              <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-7">
                 <Button type="submit" className="flex-1 sm:flex-none">
                   Apply filters
                 </Button>
@@ -339,7 +349,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                             </div>
                             <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.summary}</p>
                             <p className="mt-2 text-sm font-semibold text-gold-highlight">
-                              {titleCase(p.difficulty)} • {p.days_per_week} days/week • {p.duration_weeks} {p.duration_weeks === 1 ? "week" : "weeks"} • ~{p.session_minutes} min
+                              {titleCase(p.difficulty)} • {p.days_per_week} days/week • {p.duration_weeks} {p.duration_weeks === 1 ? "week" : "weeks"} • {p.sessionLength}
                             </p>
                             <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                               <Dumbbell className="size-3.5 shrink-0 text-gold" aria-label="Equipment" />
@@ -373,7 +383,21 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
         )}
       </section>
 
-      {!canBuild && builder}
+      {/* The library is this screen's subject; building your own and the habit programs have their own places (Train
+          has a tile for the builder) and are offered here after it. */}
+      <section aria-labelledby="more-ways-title" className="space-y-2">
+        <h2 id="more-ways-title" className="text-lg font-semibold">
+          More ways to train
+        </h2>
+        {builder}
+        <Link href="/train/habits" className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted" data-testid="habit-programs-link">
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Nutrition, faith & habit programs</span>
+            <span className="block text-sm text-muted-foreground">Daily and weekly habits: nutrition foundations, fat-loss and muscle-gain habits, meal prep, faith and fitness.</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+        </Link>
+      </section>
     </div>
   );
 }

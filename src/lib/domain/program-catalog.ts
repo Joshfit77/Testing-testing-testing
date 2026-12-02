@@ -76,6 +76,26 @@ export const EQUIPMENT_FILTERS = [
 ] as const satisfies readonly { id: string; label: string; items: readonly Equipment[] }[];
 export type EquipmentFilterId = (typeof EQUIPMENT_FILTERS)[number]["id"];
 
+/**
+ * "Where do you train?" A program belongs to the gym when it needs something a home doesn't usually have (a rack,
+ * cables, machines, a sled, a heavy bag...), to home when everything it needs fits there, and outdoors as well when
+ * its sessions are mostly running, sprinting or field drills (a treadmill or an indoor track works too).
+ */
+export const ENVIRONMENT_FILTERS = [
+  { id: "gym", label: "Gym" },
+  { id: "home", label: "Home" },
+  { id: "outdoor", label: "Outdoors (running, sprints, drills)" },
+] as const;
+export type EnvironmentId = (typeof ENVIRONMENT_FILTERS)[number]["id"];
+
+const OUTDOOR_CATEGORIES = new Set(["cardiovascular", "speed", "agility", "hybrid-training"]);
+
+export function environmentsFor(p: { category: string | null; equipment: string[] }): EnvironmentId[] {
+  const out: EnvironmentId[] = [p.equipment.some((e) => !HOME_EQUIPMENT.has(e as Equipment)) ? "gym" : "home"];
+  if (p.category && OUTDOOR_CATEGORIES.has(p.category)) out.push("outdoor");
+  return out;
+}
+
 export const EXPERIENCE_FILTERS = ["beginner", "intermediate", "advanced"] as const;
 /** "Up to N days a week." */
 export const DAYS_FILTERS = [2, 3, 4, 5, 6] as const;
@@ -91,6 +111,7 @@ export interface CatalogFilters {
   goal?: PrimaryGoal;
   experience?: (typeof EXPERIENCE_FILTERS)[number];
   equipment?: EquipmentFilterId;
+  environment?: EnvironmentId;
   days?: number;
   minutes?: number;
   weeks?: number;
@@ -103,6 +124,8 @@ export interface CatalogProgram {
   difficulty: string;
   days_per_week: number;
   session_minutes: number;
+  /** The longest session, when the days' own estimates are known; "sessions up to N minutes" is judged on it. */
+  session_minutes_max?: number;
   duration_weeks?: number;
   goals: string[];
   equipment: string[];
@@ -133,6 +156,8 @@ export function parseCatalogFilters(sp: Record<string, string | string[] | undef
   if (exp && (EXPERIENCE_FILTERS as readonly string[]).includes(exp)) out.experience = exp as CatalogFilters["experience"];
   const eq = one("equipment");
   if (eq && EQUIPMENT_FILTERS.some((f) => f.id === eq)) out.equipment = eq as EquipmentFilterId;
+  const env = one("environment");
+  if (env && ENVIRONMENT_FILTERS.some((f) => f.id === env)) out.environment = env as EnvironmentId;
   const days = num(one("days"), DAYS_FILTERS);
   if (days) out.days = days;
   const minutes = num(one("minutes"), MINUTES_FILTERS);
@@ -145,7 +170,7 @@ export function parseCatalogFilters(sp: Record<string, string | string[] | undef
 /** Back to a query string (stable order), e.g. for links that change one filter. */
 export function catalogQuery(f: CatalogFilters): string {
   const params = new URLSearchParams();
-  for (const k of ["q", "category", "goal", "experience", "equipment", "days", "minutes", "weeks"] as const) {
+  for (const k of ["q", "category", "goal", "experience", "equipment", "environment", "days", "minutes", "weeks"] as const) {
     const v = f[k];
     if (v !== undefined && v !== "") params.set(k, String(v));
   }
@@ -154,7 +179,7 @@ export function catalogQuery(f: CatalogFilters): string {
 }
 
 export function activeFilterCount(f: CatalogFilters): number {
-  return (["goal", "experience", "equipment", "days", "minutes", "weeks"] as const).filter((k) => f[k] !== undefined).length;
+  return (["goal", "experience", "equipment", "environment", "days", "minutes", "weeks"] as const).filter((k) => f[k] !== undefined).length;
 }
 
 const words = (s: string) =>
@@ -190,8 +215,9 @@ export function filterCatalog<T extends CatalogProgram>(programs: T[], f: Catalo
     if (f.goal && !p.goals.includes(f.goal)) return false;
     if (f.experience && p.difficulty !== f.experience) return false;
     if (equipment && !p.equipment.every((e) => equipment.has(e))) return false;
+    if (f.environment && !environmentsFor(p).includes(f.environment)) return false;
     if (f.days && p.days_per_week > f.days) return false;
-    if (f.minutes && p.session_minutes > f.minutes) return false;
+    if (f.minutes && (p.session_minutes_max ?? p.session_minutes) > f.minutes) return false;
     if (f.weeks && p.duration_weeks !== undefined && p.duration_weeks > f.weeks) return false;
     if (f.q && !matchesSearch(p, f.q)) return false;
     return true;
@@ -225,4 +251,21 @@ export function completionRequirement(p: { days_per_week: number; duration_weeks
   const { total, required } = requiredSessions(p.days_per_week, p.duration_weeks);
   if (p.duration_weeks <= 1) return `Complete all ${total} session${total === 1 ? "" : "s"}.`;
   return `Complete at least 80% of the ${total} sessions — ${required} or more — including the final week.`;
+}
+
+// --------------------------------------------------------------------------- Session length
+
+/**
+ * How long a program's sessions take, from each day's own estimate. One stored figure per program understated the
+ * longer days of many programs by more than a quarter, so cards and filters use the real range instead.
+ */
+export function sessionMinutesRange(dayMinutes: readonly number[], fallback: number): { min: number; max: number } {
+  const known = dayMinutes.filter((m) => Number.isFinite(m) && m > 0);
+  if (!known.length) return { min: fallback, max: fallback };
+  return { min: Math.min(...known), max: Math.max(...known) };
+}
+
+/** "~45 min" when every session is about the same length (within five minutes), otherwise "35–70 min". */
+export function sessionLengthLabel(r: { min: number; max: number }): string {
+  return r.max - r.min <= 5 ? `~${r.max} min` : `${r.min}–${r.max} min`;
 }

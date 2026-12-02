@@ -120,6 +120,21 @@ describe("program catalog: equipment listed matches the exercises used (listed p
     ).toEqual([]);
   });
 
+  /**
+   * Most exercises list alternatives (a goblet squat takes a dumbbell or a kettlebell), so one of them is enough. These
+   * need everything they list: a dumbbell bench press needs the bench, a landmine press needs the barbell in the landmine.
+   */
+  const NEEDS_ALL = ["dumbbell-bench-press", "landmine-press"];
+  it("lists every piece for the exercises that need all of their equipment", () => {
+    expect(
+      failing(listed, (p) =>
+        [...new Set(all(p).map((e) => e.ex))]
+          .filter((slug) => NEEDS_ALL.includes(slug))
+          .flatMap((slug) => bySlug.get(slug)!.equipment.filter((q) => !p.equipment.includes(q)).map((q) => `${slug} needs ${q}, which the program doesn't list`)),
+      ),
+    ).toEqual([]);
+  });
+
   it("lists no equipment that none of its exercises use", () => {
     expect(
       failing(listed, (p) => {

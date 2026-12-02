@@ -75,12 +75,16 @@ test.describe("navigation shell", () => {
     await page.getByRole("link", { name: /^Notifications/ }).click();
     await page.waitForURL(/\/profile\/notifications/);
 
-    // Train hub: Run & walk, Programs, Exercises and the calendar are on the first screen; the rest under More.
+    // Train hub: the active program has its own card, and each place in training its own tile (library, builder,
+    // exercises, history, records, running, calendar); the less-used tools are under More.
     await page.goto("/train");
-    await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link")).toHaveText([/Run & walk/, /Programs/, /Exercises/, /Training calendar/]);
+    await expect(page.getByTestId("active-program")).toContainText(/Week 1 of \d+ · Day 1 of \d+/);
+    await expect(page.getByTestId("program-percent")).toHaveText("0% complete");
+    await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link")).toHaveText([/Program library/, /Build my program/, /Exercise library/, /Workout history/, /Personal records/, /Run & walk/, /Training calendar/]);
+    await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link", { name: /Personal records/ })).toHaveAttribute("href", "/progress/overview#records");
     await page.getByTestId("train-tools").locator("summary").click();
-    await expect(page.getByRole("navigation", { name: "Training tools" }).getByRole("link", { name: "Workout history" })).toBeVisible();
-    await page.getByRole("navigation", { name: "Training sections" }).getByRole("link", { name: /Programs/ }).click();
+    await expect(page.getByRole("navigation", { name: "Training tools" }).getByRole("link", { name: "My workouts" })).toBeVisible();
+    await page.getByRole("navigation", { name: "Training sections" }).getByRole("link", { name: /Program library/ }).click();
     await page.waitForURL(/\/train\/programs/);
     await expect(page.getByRole("heading", { name: "Program library" })).toBeVisible();
 
@@ -111,7 +115,7 @@ test.describe("navigation shell", () => {
     await saved(page.getByRole("button", { name: "Move More tools up" }), "layout");
     await saved(page.getByRole("button", { name: "Hide Water on Nutrition" }), "layout");
     await page.goto("/train");
-    await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link")).toHaveText([/Programs/, /Exercises/, /Training calendar/]);
+    await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link")).toHaveText([/Program library/, /Build my program/, /Exercise library/, /Workout history/, /Personal records/, /Training calendar/]);
     await page.goto("/nutrition");
     await expect(page.getByRole("heading", { name: "Water", exact: true })).toHaveCount(0);
     // "More tools" moved up one place: it now comes before "Saved meals" under More.
@@ -123,7 +127,7 @@ test.describe("navigation shell", () => {
     await page.goto("/home");
     await expect(page.getByRole("link", { name: /^Verse of the day/ })).toBeVisible();
     await page.goto("/train");
-    await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link")).toHaveText([/Run & walk/, /Programs/, /Exercises/, /Training calendar/]);
+    await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link")).toHaveText([/Program library/, /Build my program/, /Exercise library/, /Workout history/, /Personal records/, /Run & walk/, /Training calendar/]);
     await page.goto("/nutrition");
     await expect(page.getByRole("heading", { name: "Water", exact: true })).toBeVisible();
     await page.goto("/profile");

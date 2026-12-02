@@ -145,6 +145,23 @@ export async function getActiveProgram(supabase: SupabaseClient, userId: string)
   };
 }
 
+/**
+ * How many of a program's sessions the member has actually finished (distinct program days with a completed workout).
+ * The program's position can also move when missed sessions are skipped, so this is counted from workout history.
+ */
+export async function completedProgramSessions(supabase: SupabaseClient, userId: string, userProgramId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("program_day_id")
+    .eq("user_id", userId)
+    .eq("user_program_id", userProgramId)
+    .eq("status", "completed")
+    .not("program_day_id", "is", null)
+    .limit(1000);
+  if (error) throw error;
+  return new Set((data ?? []).map((r) => r.program_day_id as string)).size;
+}
+
 /** Move a user's program pointer to the next session after completing a program day. */
 export async function advanceProgram(supabase: SupabaseClient, userId: string, userProgramId: string, completedDayId: string) {
   const { data: up } = await supabase

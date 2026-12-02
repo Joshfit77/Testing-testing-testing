@@ -6,9 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProgramActions } from "@/components/train/program-actions";
 import { canAccessTier } from "@/lib/domain/plans";
-import { completionRequirement, equipmentSummary, requiredSessions } from "@/lib/domain/program-catalog";
+import { completionRequirement, equipmentSummary, requiredSessions, sessionLengthLabel, sessionMinutesRange } from "@/lib/domain/program-catalog";
 import { EQUIPMENT_LABELS, type Equipment } from "@/lib/domain/types";
-import { getProgramSeed } from "@/data/programs";
+import { getProgramSeed, programDayMinutes } from "@/data/programs";
 import { programRetirement } from "@/data/program-retirements";
 import { formatDuration } from "@/lib/domain/units";
 import type { ProgramRow } from "@/lib/types/db";
@@ -62,10 +62,10 @@ export default async function ProgramDetailPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ week?: string }>;
+  searchParams: Promise<{ week?: string; saved?: string }>;
 }) {
   const { slug } = await params;
-  const { week: weekParam } = await searchParams;
+  const { week: weekParam, saved: savedParam } = await searchParams;
   const { user } = await requireOnboardedUser();
   const supabase = await getServerSupabase();
 
@@ -134,6 +134,10 @@ export default async function ProgramDetailPage({
     <div className="space-y-6">
       <BackLink href="/train/programs">Programs</BackLink>
 
+      {savedParam === "1" && (
+        <Notice tone="success">Saved to My programs. Your active program hasn&apos;t changed: start this one whenever you&apos;re ready.</Notice>
+      )}
+
       <header className="bg-card-gradient rounded-3xl border border-border p-5 md:p-8">
         <p className="text-sm font-semibold text-gold">
           {(categoryRes.data?.name as string) ?? (program.source === "ai" ? "AI-generated" : "Personal program")}
@@ -164,7 +168,7 @@ export default async function ProgramDetailPage({
           </Badge>
           <Badge variant="secondary">{program.days_per_week} sessions / week</Badge>
           <Badge variant="secondary">
-            <Clock className="size-3" aria-hidden /> ~{program.session_minutes} min
+            <Clock className="size-3" aria-hidden /> {sessionLengthLabel(sessionMinutesRange(programDayMinutes(program.slug) ?? [], program.session_minutes))}
           </Badge>
           {program.low_impact && <Badge variant="success">Low impact</Badge>}
           {goals.map((g) => (

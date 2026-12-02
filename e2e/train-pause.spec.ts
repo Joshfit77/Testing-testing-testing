@@ -10,8 +10,8 @@ test.describe("pausing and resuming a program", () => {
     const programLink = page.getByRole("link", { name: /Week 1 of \d+/ });
     await expect(programLink).toBeVisible();
     const programHref = (await programLink.getAttribute("href"))!;
-    await page.locator("details", { hasText: "exercises in this session" }).locator("summary").click();
-    await page.getByRole("button", { name: "Pause program" }).click();
+    // Pausing belongs to the active program's own card now (it was inside today's exercise list).
+    await page.getByTestId("active-program").getByRole("button", { name: "Pause program" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
 
     // Before the fix this page crashed for anyone without an active program.

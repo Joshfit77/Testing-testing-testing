@@ -73,6 +73,46 @@ describe.skipIf(!available)("custom program builder persistence", async () => {
     expect(seen).toEqual([]);
   });
 
+  it("can save a built program for later: it joins My programs and the active program is left alone", async () => {
+    const { buildAndActivateCustomProgram } = await import("@/server/services/custom-programs");
+    const { completedProgramSessions } = await import("@/server/services/training");
+    const before = await getActiveProgram(owner.client, owner.id);
+    expect(before).not.toBeNull();
+
+    const built = await buildAndActivateCustomProgram(
+      owner.client,
+      owner.id,
+      {
+        type: "bench",
+        goal: "increase_1rm",
+        experience: "intermediate",
+        daysPerWeek: 3,
+        sessionMinutes: 60,
+        weeks: 8,
+        units: "metric",
+        age: 30,
+        heightCm: 180,
+        bodyweightKg: 85,
+        maxesKg: { bench: 100 },
+        equipment: ["barbell", "rack", "bench", "dumbbell", "cable", "pull_up_bar"],
+      },
+      "custom",
+      { activate: false },
+    );
+
+    const { data: row } = await owner.client.from("user_programs").select("status, current_week").eq("user_id", owner.id).eq("program_id", built.programId).single();
+    expect(row!.status).toBe("saved");
+    // Still on the program they were on, at the same place.
+    const after = await getActiveProgram(owner.client, owner.id);
+    expect(after?.userProgramId).toBe(before!.userProgramId);
+    expect(after?.currentWeek).toBe(before!.currentWeek);
+    // Nothing has been logged in the active program yet.
+    expect(await completedProgramSessions(owner.client, owner.id, before!.userProgramId)).toBe(0);
+    // And it starts like any saved program.
+    await activateProgram(owner.client, owner.id, built.programId);
+    expect((await getActiveProgram(owner.client, owner.id))?.programId).toBe(built.programId);
+  });
+
   it("does not let users publish custom programs or create them for someone else", async () => {
     const base = { name: "Sneaky", difficulty: "beginner", duration_weeks: 1, days_per_week: 1, session_minutes: 30, source: "custom" };
     const published = await owner.client.from("training_programs").insert({ ...base, slug: `it-custom-pub-${Date.now()}`, owner_id: owner.id, is_published: true });

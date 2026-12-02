@@ -2270,7 +2270,7 @@ const BASE_PROGRAMS: ProgramSeed[] = [
     weeks: 6,
     sessionMinutes: 55,
     goals: ["build_strength", "athletic_performance"],
-    equipment: ["barbell", "rack", "sandbag", "sled", "dumbbell", "kettlebell", "cable", "pull_up_bar"],
+    equipment: ["barbell", "rack", "bench", "sandbag", "sled", "dumbbell", "kettlebell", "cable", "pull_up_bar"],
     tier: "pro",
     progression:
       "Moving events progress by load: when every run beats the target time with good posture, add weight next week. Pressing and pulling follow RPE " +
@@ -2689,7 +2689,7 @@ const BASE_PROGRAMS: ProgramSeed[] = [
     weeks: 8,
     sessionMinutes: 40,
     goals: ["combat_sports", "improve_conditioning", "athletic_performance"],
-    equipment: ["trap_bar", "dumbbell", "medicine_ball", "bike", "heavy_bag", "pull_up_bar", "box", "landmine", "band", "mat", "bench"],
+    equipment: ["trap_bar", "barbell", "dumbbell", "medicine_ball", "bike", "heavy_bag", "pull_up_bar", "box", "landmine", "band", "mat", "bench"],
     tier: "plus",
     needsSpecialistReview: true,
     progression:
@@ -2785,7 +2785,7 @@ const BASE_PROGRAMS: ProgramSeed[] = [
     weeks: 6,
     sessionMinutes: 40,
     goals: ["lose_fat", "general_health", "improve_conditioning"],
-    equipment: ["dumbbell", "bodyweight", "bike", "band"],
+    equipment: ["dumbbell", "bench", "bodyweight", "bike", "band"],
     tier: "plus",
     progression:
       "Steady cardio grows by 5 minutes every other week (30 → 40), intervals add a round a week (6 → 9), and the main lifts go from 3 to 4 sets in " +
@@ -3343,6 +3343,18 @@ const BASE_PROGRAMS: ProgramSeed[] = [
 
 /** The full library: the original programs plus the 2026-11 Pro catalog additions (src/data/program-catalog). */
 export const PROGRAMS: ProgramSeed[] = [...BASE_PROGRAMS.map((p) => (ADOPTED_CATALOG[p.slug] ? { ...p, ...ADOPTED_CATALOG[p.slug] } : p)), ...CATALOG_PROGRAMS];
+
+const SESSION_MINUTES = new Map<string, number[]>();
+/** Every session's own length estimate for a library program (all weeks when each week is prescribed), else null. */
+export function programDayMinutes(slug: string): number[] | null {
+  const cached = SESSION_MINUTES.get(slug);
+  if (cached) return cached;
+  const seed = getProgramSeed(slug);
+  if (!seed) return null;
+  const minutes = (seed.weekTemplates ? seed.weekTemplates.flatMap((w) => w.days) : seed.days).map((d) => d.minutes);
+  SESSION_MINUTES.set(slug, minutes);
+  return minutes;
+}
 
 export function getProgramSeed(slug: string): ProgramSeed | undefined {
   return PROGRAMS.find((p) => p.slug === slug);

@@ -18,10 +18,17 @@ export async function buildAndActivateCustomProgram(
   userId: string,
   input: CustomProgramInput,
   source: "custom" | "starter" = "custom",
+  options: { activate?: boolean } = {},
 ): Promise<{ programId: string; name: string }> {
   const catalog = toCatalog(await loadExercises(supabase));
   const seed = buildCustomProgram(input, catalog);
   const programId = await createPrivateProgram(source === "starter" ? getServiceSupabase() : supabase, userId, seed, source);
-  await activateProgram(supabase, userId, programId);
+  if (options.activate === false) {
+    // Kept in My programs without touching the active one; the member starts it when they choose.
+    const { error } = await supabase.from("user_programs").upsert({ user_id: userId, program_id: programId, status: "saved" }, { onConflict: "user_id,program_id", ignoreDuplicates: true });
+    if (error) throw error;
+  } else {
+    await activateProgram(supabase, userId, programId);
+  }
   return { programId, name: seed.name };
 }

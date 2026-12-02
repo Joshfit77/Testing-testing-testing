@@ -78,7 +78,16 @@ describe("ProgramBuilder", () => {
     expect(payload.lifts.bench.reps).toBe(5);
     expect(payload.lifts.bench.weightKg).toBeCloseTo(102.06, 1);
     expect(payload.lifts.squat).toBeUndefined();
+    // "Build & start" asks the server to make it the active program.
+    expect(buildAction.mock.calls[0]![1]).toBe(true);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Test stop"));
+
+    // "Save for later" builds the same program without starting it (the active program is left alone).
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save for later" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Save for later" }));
+    await waitFor(() => expect(buildAction).toHaveBeenCalledTimes(2));
+    expect(buildAction.mock.calls[1]![0]).toMatchObject({ type: "bench", daysPerWeek: 4, weeks: 8 });
+    expect(buildAction.mock.calls[1]![1]).toBe(false);
   });
 
   it("skips the numbers step for types that don't need it and requires a show division", () => {

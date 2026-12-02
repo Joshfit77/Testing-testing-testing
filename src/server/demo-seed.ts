@@ -152,7 +152,7 @@ interface DayPlan {
   exercises: { exerciseId: string; slug: string; sets: number; reps: string | null; seconds: number | null; bodyweight: boolean }[];
 }
 
-async function loadProgram(slug: string): Promise<{ programId: string; days: DayPlan[] }> {
+async function loadProgram(slug: string): Promise<{ programId: string; days: DayPlan[]; dayIds: Map<string, string> }> {
   const { data: program, error } = await db.from("training_programs").select("id").eq("slug", slug).single();
   if (error || !program) fail(`program ${slug} not found`);
   const { data: week } = await db
@@ -179,11 +179,17 @@ async function loadProgram(slug: string): Promise<{ programId: string; days: Day
           bodyweight: e.exercises.equipment.every((q) => q === "bodyweight" || q === "pull_up_bar"),
         })),
     }));
-  return { programId: program.id as string, days };
+  // Every week's own day ids ("week-day" → id), so a logged session points at the session of the week it was done in.
+  const { data: weeks } = await db.from("program_weeks").select("week_number, program_days(id, day_number)").eq("program_id", program.id);
+  const dayIds = new Map<string, string>();
+  for (const w of (weeks ?? []) as unknown as { week_number: number; program_days: { id: string; day_number: number }[] }[]) {
+    for (const d of w.program_days) dayIds.set(`${w.week_number}-${d.day_number}`, d.id);
+  }
+  return { programId: program.id as string, days, dayIds };
 }
 
 async function seedTraining(userId: string) {
-  const { programId, days } = await loadProgram("powerbuilding-4-day");
+  const { programId, days, dayIds } = await loadProgram("powerbuilding-4-day");
   const [up] = await insert("user_programs", {
     user_id: userId,
     program_id: programId,
@@ -220,7 +226,8 @@ async function seedTraining(userId: string) {
         user_id: userId,
         client_id: randomUUID(),
         user_program_id: inProgram ? up!.id : null,
-        program_day_id: inProgram ? day.id : null,
+        // Two weeks ago was the program's week 1, last week its week 2, this week its week 3.
+        program_day_id: inProgram ? (dayIds.get(`${3 - week}-${day.dayNumber}`) ?? day.id) : null,
         name: day.name,
         status: "completed",
         started_at: started.toISOString(),

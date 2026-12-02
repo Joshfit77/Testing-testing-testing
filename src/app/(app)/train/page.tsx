@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, BarChart3, BookmarkCheck, CalendarDays, ChevronDown, ChevronRight, Dumbbell, Footprints, HeartPulse, History, Pause, Plus, Wand2 } from "lucide-react";
+import { Activity, BarChart3, BookmarkCheck, CalendarDays, ChevronDown, ChevronRight, Dumbbell, Footprints, HeartPulse, History, Pause, Plus, Trophy, Wand2 } from "lucide-react";
 import { ActionButton } from "@/components/common/action-button";
 import { TodayWorkoutAction } from "@/components/home/today-workout-action";
 import { MainHeader } from "@/components/shell/main-header";
@@ -10,7 +10,11 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { hasFeature } from "@/lib/domain/plans";
 import { pauseActiveProgramAction } from "@/server/actions/programs";
-import { getActiveProgram } from "@/server/services/training";
+import { completedProgramSessions, getActiveProgram } from "@/server/services/training";
+import { programProgress } from "@/lib/domain/program-progress";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { logError } from "@/server/log";
+import { cn } from "@/lib/utils";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { loadProgramSchedule } from "@/server/services/schedule";
 import { isoDateInTz } from "@/lib/domain/dates";
@@ -19,12 +23,12 @@ import { parseLayoutPrefs, sectionLayout, TRAIN_SECTIONS, type TrainSection } fr
 export const metadata = { title: "Train" };
 
 const card = "rounded-2xl border border-border bg-card";
-const row = `${card} flex min-h-14 items-center gap-3 px-4 py-3 hover:border-gold-muted`;
 
 /**
- * Train: today's session with Start on the first screen, then running (GPS runs and walks live here now), the
- * program, the exercise library and the calendar. Builder, history, templates, recovery and the training review are
- * one tap further, under "More training tools" (nothing was removed).
+ * Train: today's session with Start on the first screen; then the active program on its own (where the member stands,
+ * what is next); then each place in training as its own tile: the program library, the builder, the exercise library,
+ * workout history, personal records, running and the calendar. Less-used tools stay one tap further under "More
+ * training tools" (nothing was removed).
  */
 export default async function TrainPage() {
   const { user, profile } = await requireOnboardedUser();
@@ -47,57 +51,35 @@ export default async function TrainPage() {
   const plannedLabel = plannedLater ? new Date(`${plannedLater.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }) : null;
   const startHref = today && active ? `/train/workout?day=${today.id}&up=${active.userProgramId}` : "/train/workout?blank=1";
 
+  // Sessions actually finished in this program, from workout history (the position alone also moves on a skip).
+  const sessionsDone = active
+    ? await completedProgramSessions(supabase, user.id, active.userProgramId).catch((err: unknown) => {
+        logError("train.program_sessions", err);
+        return null;
+      })
+    : null;
+  const progress = active ? programProgress(active, !today) : null;
+  // What follows the session in the card above (today's, or the one planned next).
+  const upNext = (schedule?.planned ?? []).filter((x) => x.dayId !== today?.id).slice(0, 3);
+  const dayLabel = (iso: string) => (iso === todayIso ? "Today" : new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }));
+
   const sections = sectionLayout(TRAIN_SECTIONS, parseLayoutPrefs(profile.layout_prefs).train);
   const tools = [
-    { href: "/train/build", icon: Wand2, label: canBuild ? "Program builder" : "Program builder (Pro)" },
-    { href: "/train/history", icon: History, label: "Workout history" },
     { href: "/train/templates", icon: BookmarkCheck, label: "My workouts" },
     { href: "/train/workout?blank=1", icon: Plus, label: "Empty workout" },
     { href: "/train/recovery", icon: HeartPulse, label: "Recovery" },
     { href: "/train/review", icon: Activity, label: canReview ? "Training review" : "Training review (Pro)" },
   ];
 
-  const rows: Record<Exclude<TrainSection, "tools">, React.ReactNode> = {
-    run: (
-        <Link key="/run" href="/run" className={row}>
-          <Footprints className="size-5 shrink-0 text-gold" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Run &amp; walk</span>
-            <span className="block truncate text-sm text-muted-foreground">GPS runs and walks, running plans, records</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
-        </Link>
-    ),
-    programs: (
-        <Link key="/train/programs" href="/train/programs" className={row}>
-          <BarChart3 className="size-5 shrink-0 text-gold" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Programs</span>
-            <span className="block truncate text-sm text-muted-foreground">{active ? `Active: ${active.programName}` : "Strength, muscle, conditioning, sport and running plans"}</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
-        </Link>
-    ),
-    exercises: (
-        <Link key="/train/exercises" href="/train/exercises" className={row}>
-          <Dumbbell className="size-5 shrink-0 text-gold" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Exercises</span>
-            <span className="block truncate text-sm text-muted-foreground">The library, with demonstrations and your history for each</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
-        </Link>
-    ),
-    calendar: (
-        <Link key="/calendar" href="/calendar" className={row}>
-          <CalendarDays className="size-5 shrink-0 text-gold" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Training calendar</span>
-            <span className="block truncate text-sm text-muted-foreground">Workouts, runs, walks, planned sessions and rest days</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
-        </Link>
-    ),
+  // One tile for each place in training, in the member's order (You → Customize).
+  const places: Record<Exclude<TrainSection, "tools">, { href: string; icon: typeof Dumbbell; label: string; detail: string }> = {
+    programs: { href: "/train/programs", icon: BarChart3, label: "Program library", detail: canBuild ? "Find a plan" : "Free starter and Pro plans" },
+    build: { href: "/train/build", icon: Wand2, label: "Build my program", detail: canBuild ? "Made around you" : "Pro" },
+    exercises: { href: "/train/exercises", icon: Dumbbell, label: "Exercise library", detail: "Demonstrations" },
+    history: { href: "/train/history", icon: History, label: "Workout history", detail: "Sessions you logged" },
+    records: { href: "/progress/overview#records", icon: Trophy, label: "Personal records", detail: "Your bests" },
+    run: { href: "/run", icon: Footprints, label: "Run & walk", detail: "GPS and manual" },
+    calendar: { href: "/calendar", icon: CalendarDays, label: "Training calendar", detail: "Plan the week" },
   };
 
   return (
@@ -122,16 +104,6 @@ export default async function TrainPage() {
           <h2 id="today-title" className="text-sm font-semibold text-muted-foreground">
             Today&apos;s workout
           </h2>
-          {active && (
-            <Link href={`/train/programs/${active.programSlug}`} className="mt-1 flex min-h-11 items-center gap-2 text-sm font-semibold text-gold-highlight hover:underline">
-              <span className="min-w-0 truncate">{active.programName}</span>
-              <span className="shrink-0 text-muted-foreground">
-                · Week {active.currentWeek} of {active.durationWeeks}
-                {active.isDeload ? " · Deload" : ""}
-              </span>
-              <ChevronRight className="size-4 shrink-0" aria-hidden />
-            </Link>
-          )}
         </div>
         {today ? (
           <>
@@ -181,11 +153,6 @@ export default async function TrainPage() {
                   </li>
                 ))}
               </ul>
-              <div className="p-3">
-                <ActionButton action={pauseActiveProgramAction} fields={{}} variant="ghost" className="w-full" confirmMessage="Pause this program? You can resume it from Programs.">
-                  <Pause aria-hidden /> Pause program
-                </ActionButton>
-              </div>
             </details>
           </>
         ) : (
@@ -209,10 +176,82 @@ export default async function TrainPage() {
         )}
       </section>
 
-      {/* The sections in the member's order (You → Customize); a hidden one is still one tap away in Search. */}
+      {/* The active program on its own: where the member stands and what comes next. */}
+      {active && progress && (
+        <section aria-labelledby="program-title" className={`${card} p-4`} data-testid="active-program">
+          <h2 id="program-title" className="text-sm font-semibold text-muted-foreground">
+            Active program
+          </h2>
+          <Link href={`/train/programs/${active.programSlug}`} className="mt-1 flex min-h-11 items-center gap-2 hover:underline">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-lg font-semibold">{active.programName}</span>
+              <span className="block text-sm text-muted-foreground">
+                {today ? `Week ${active.currentWeek} of ${active.durationWeeks} · Day ${active.currentDay} of ${active.daysPerWeek}` : `Week ${active.durationWeeks} of ${active.durationWeeks} · finished`}
+                {active.isDeload ? " · Deload" : ""}
+              </span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+          </Link>
+          <ProgressBar className="mt-2" value={progress.percent} label="Program progress" />
+          <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+            <span className="font-semibold tabular-nums" data-testid="program-percent">
+              {progress.percent}% complete
+            </span>
+            {sessionsDone !== null && (
+              <span className="text-muted-foreground" data-testid="program-sessions">
+                {sessionsDone} of {progress.sessionsTotal} sessions logged
+              </span>
+            )}
+          </p>
+          {upNext.length > 0 && (
+            <div className="mt-3 border-t border-border pt-3">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Up next</h3>
+              <ol className="mt-1" aria-label="Upcoming sessions">
+                {upNext.map((x) => (
+                  <li key={x.dayId} className="flex min-h-9 items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate font-medium">{x.name}</span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {dayLabel(x.date)}
+                      {x.moved ? " (moved)" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-x-2">
+            <Link href="/calendar" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-gold-highlight hover:underline">
+              <CalendarDays className="size-4" aria-hidden /> Calendar
+            </Link>
+            {today && (
+              <ActionButton action={pauseActiveProgramAction} fields={{}} variant="ghost" size="sm" className="ml-auto" confirmMessage="Pause this program? You can resume it from Programs.">
+                <Pause aria-hidden /> Pause program
+              </ActionButton>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Each place in training as its own tile, in the member's order (You → Customize); a hidden one is still one
+          tap away in Search. */}
       {sections.some((x) => x !== "tools") && (
-        <nav aria-label="Training sections" className="space-y-2">
-          {sections.filter((x): x is Exclude<TrainSection, "tools"> => x !== "tools").map((x) => rows[x])}
+        <nav aria-label="Training sections" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {sections
+            .filter((x): x is Exclude<TrainSection, "tools"> => x !== "tools")
+            .map((x, i, all) => {
+              const t = places[x];
+              // An odd tile out at the end takes the whole row on a phone rather than leaving a gap.
+              const wide = i === all.length - 1 && all.length % 2 === 1;
+              return (
+                <Link key={x} href={t.href} className={cn(card, "flex min-h-14 items-center gap-2.5 px-3 py-2 hover:border-gold-muted", wide && "col-span-2 lg:col-span-1")}>
+                  <t.icon className="size-5 shrink-0 text-gold" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">{t.label}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{t.detail}</span>
+                  </span>
+                </Link>
+              );
+            })}
         </nav>
       )}
       {sections.includes("tools") && (

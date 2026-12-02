@@ -20,7 +20,11 @@ const BUILDS_PER_HOUR = 10;
  * make it the active program. The builder is a Pro feature; a program already built stays its owner's on
  * every plan (the onboarding starter program and schedule changes use the service directly and stay free).
  */
-export async function buildCustomProgramAction(input: CustomProgramFormInput): Promise<ActionState> {
+/**
+ * Build the member's program. By default it becomes the active program (the one before it is paused, never deleted);
+ * with `start: false` it is saved to My programs and the active program is left alone.
+ */
+export async function buildCustomProgramAction(input: CustomProgramFormInput, start: boolean = true): Promise<ActionState> {
   const { user, profile } = await requireOnboardedUser();
   if (!hasFeature(await getUserPlan(user.id), "custom_program_builder")) return actionError("The program builder is included with Pro All Access.");
   const parsed = customProgramSchema.safeParse(input);
@@ -41,6 +45,7 @@ export async function buildCustomProgramAction(input: CustomProgramFormInput): P
   const maxesKg = resolveMaxes(v.type, v.lifts);
   const goalMaxesKg = resolveGoalMaxes(v.type, v.goalLifts, maxesKg);
 
+  let savedSlug: string | null = null;
   try {
     const { error: pErr } = await supabase
       .from("profiles")
@@ -54,7 +59,7 @@ export async function buildCustomProgramAction(input: CustomProgramFormInput): P
       .upsert({ user_id: user.id, recorded_on: today, weight_kg: v.weightKg }, { onConflict: "user_id,recorded_on" });
     if (wErr) throw wErr;
 
-    await buildAndActivateCustomProgram(
+    const built = await buildAndActivateCustomProgram(
       supabase,
       user.id,
       {
@@ -76,12 +81,18 @@ export async function buildCustomProgramAction(input: CustomProgramFormInput): P
         combine: v.combine ?? null,
       },
       "custom",
+      { activate: start !== false },
     );
+    if (start === false) {
+      const { data: row } = await supabase.from("training_programs").select("slug").eq("id", built.programId).maybeSingle();
+      savedSlug = (row?.slug as string | undefined) ?? null;
+    }
   } catch (err) {
     logError("custom-program.build", err, { type: v.type });
     return actionError("We couldn't build your program. Please try again.");
   }
 
   revalidatePath("/", "layout");
+  if (start === false) redirect(savedSlug ? `/train/programs/${savedSlug}?saved=1` : "/train/programs");
   redirect("/home?built=1");
 }

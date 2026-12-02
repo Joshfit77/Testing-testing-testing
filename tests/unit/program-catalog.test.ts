@@ -1,12 +1,16 @@
-import { PROGRAM_CATEGORIES, PROGRAMS } from "@/data/programs";
+import { PROGRAM_CATEGORIES, PROGRAMS, programDayMinutes } from "@/data/programs";
 import { programSimilarity } from "@/lib/domain/program-audit";
 import {
+  activeFilterCount,
   catalogQuery,
   completionRequirement,
+  environmentsFor,
   equipmentSummary,
   filterCatalog,
   parseCatalogFilters,
   requiredSessions,
+  sessionLengthLabel,
+  sessionMinutesRange,
   SPEC_CATEGORIES,
   specCategoriesFor,
   type CatalogProgram,
@@ -120,5 +124,77 @@ describe("no near-duplicate programs (SPEC §5)", () => {
     const flagged = PROGRAMS.filter((p) => p.needsSpecialistReview).map((p) => p.slug);
     for (const s of ["physique-show-prep", "powerlifting-peaking-12-week", "mma-fight-camp-3-day", "active-aging-strength-2-day", "seated-strength-mobility"]) expect(flagged).toContain(s);
     for (const p of PROGRAMS) expect(`${p.description} ${p.summary}`, p.slug).not.toMatch(/reviewed by a (qualified|certified)/i);
+  });
+});
+
+describe("where a program is trained (environment filter)", () => {
+  const env = (slug: string) => environmentsFor(catalog.find((p) => p.slug === slug)!);
+
+  it("puts a program in the gym when it needs gym equipment, otherwise at home", () => {
+    expect(env("powerbuilding-4-day")).toEqual(["gym"]);
+    expect(env("dumbbell-home-strength")).toEqual(["home"]);
+    expect(env("band-bodyweight-total-body")).toEqual(["home"]);
+  });
+
+  it("adds outdoors for running, sprint and field programs", () => {
+    expect(env("5k-training")).toEqual(["home", "outdoor"]);
+    expect(env("hybrid-strength-and-run")).toEqual(["gym", "outdoor"]);
+    expect(env("agility-footwork")).toContain("outdoor");
+    expect(env("push-pull-legs-6-day")).not.toContain("outdoor");
+  });
+
+  it("every listed program has exactly one of gym or home", () => {
+    for (const p of catalog) {
+      const e = environmentsFor(p);
+      expect(e.filter((x) => x === "gym" || x === "home"), p.slug).toHaveLength(1);
+    }
+  });
+
+  it("filters by it, reads it from the URL and writes it back", () => {
+    const home = filterCatalog(catalog, { environment: "home" });
+    expect(home.length).toBeGreaterThan(0);
+    for (const p of home) expect(environmentsFor(p)).toContain("home");
+    expect(slugs(filterCatalog(catalog, { environment: "outdoor" }))).toContain("10k-training");
+    expect(slugs(filterCatalog(catalog, { environment: "gym" }))).not.toContain("5k-training");
+    expect(parseCatalogFilters({ environment: "outdoor" })).toEqual({ environment: "outdoor" });
+    expect(parseCatalogFilters({ environment: "moon" })).toEqual({});
+    expect(catalogQuery({ environment: "home", days: 3 })).toBe("?environment=home&days=3");
+    expect(activeFilterCount({ environment: "gym" })).toBe(1);
+  });
+});
+
+describe("session length (each day's own estimate, not one figure per program)", () => {
+  it("gives the shortest and longest session, and the stored figure when no days are known", () => {
+    expect(sessionMinutesRange([35, 70, 50], 55)).toEqual({ min: 35, max: 70 });
+    expect(sessionMinutesRange([], 40)).toEqual({ min: 40, max: 40 });
+    expect(sessionMinutesRange([0, Number.NaN], 40)).toEqual({ min: 40, max: 40 });
+  });
+
+  it("words it as one figure when sessions are alike and as a range when they differ", () => {
+    expect(sessionLengthLabel({ min: 45, max: 45 })).toBe("~45 min");
+    expect(sessionLengthLabel({ min: 40, max: 45 })).toBe("~45 min");
+    expect(sessionLengthLabel({ min: 35, max: 70 })).toBe("35–70 min");
+  });
+
+  it("the library's own figures: no listed program's longest session is hidden behind a shorter claim", () => {
+    for (const p of PROGRAMS) {
+      const minutes = programDayMinutes(p.slug)!;
+      const r = sessionMinutesRange(minutes, p.sessionMinutes);
+      expect(r.max, p.slug).toBe(Math.max(...minutes));
+      expect(sessionLengthLabel(r)).toMatch(/min$/);
+    }
+    // Physique show prep declares 65 minutes; its sessions run from 45 to 100.
+    expect(sessionMinutesRange(programDayMinutes("physique-show-prep")!, 65)).toEqual({ min: 45, max: 100 });
+  });
+
+  it("'every session up to N minutes' is judged on the longest session", () => {
+    const withMax = catalog.map((p) => ({ ...p, session_minutes_max: sessionMinutesRange(programDayMinutes(p.slug)!, p.session_minutes).max }));
+    const res = filterCatalog(withMax, { minutes: 45 });
+    expect(res.length).toBeGreaterThan(0);
+    for (const p of res) expect(p.session_minutes_max, p.slug).toBeLessThanOrEqual(45);
+    // Declared 40, but its longest day is 55: no longer offered as "up to 45 minutes".
+    expect(slugs(res)).not.toContain("intermediate-weekly-undulating");
+    // The beginner run/walk plan still fits a 45-minute limit with no equipment, three days a week.
+    expect(slugs(filterCatalog(withMax, { equipment: "none", days: 3, minutes: 45 }))).toContain("beginner-run-walk-5k-10-week");
   });
 });

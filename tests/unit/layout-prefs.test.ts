@@ -90,7 +90,7 @@ describe("Train and Nutrition sections", () => {
   });
   it("orders a tab's sections the member's way, appends the rest in their default place, and drops hidden ones", () => {
     expect(sectionLayout(TRAIN_SECTIONS, undefined)).toEqual([...TRAIN_SECTIONS]);
-    expect(sectionLayout(TRAIN_SECTIONS, { order: ["tools", "exercises"], hidden: ["run"] })).toEqual(["tools", "exercises", "programs", "calendar"]);
+    expect(sectionLayout(TRAIN_SECTIONS, { order: ["tools", "exercises"], hidden: ["run"] })).toEqual(["tools", "exercises", "programs", "build", "history", "records", "calendar"]);
     expect(sectionLayout(NUTRITION_SECTIONS, { hidden: ["relog", "water", "tools"] })).toEqual(["budget", "nutrients", "week", "weight", "targets", "saved"]);
   });
   it("never hides a section the tab always shows", () => {

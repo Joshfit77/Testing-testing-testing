@@ -37,15 +37,18 @@ export const FAITH_SECTION_LABELS: Record<FaithSection, string> = {
   reflection: "Reflection on the verse of the day",
 };
 
-/** The Train hub's sections after today's workout (which always stays). */
-export const TRAIN_SECTIONS = ["run", "programs", "exercises", "calendar", "tools"] as const;
+/** The Train hub's sections after today's workout and the active program (which always stay). */
+export const TRAIN_SECTIONS = ["programs", "build", "exercises", "history", "records", "run", "calendar", "tools"] as const;
 export type TrainSection = (typeof TRAIN_SECTIONS)[number];
 export const TRAIN_SECTION_LABELS: Record<TrainSection, { title: string; body: string }> = {
+  programs: { title: "Program library", body: "Strength, muscle, conditioning, sport and running plans" },
+  build: { title: "Build my program", body: "A program around your goal, days and equipment" },
+  exercises: { title: "Exercise library", body: "Demonstrations and your history for each exercise" },
+  history: { title: "Workout history", body: "Every session you have logged" },
+  records: { title: "Personal records", body: "Your heaviest lifts, most reps and longest holds" },
   run: { title: "Run & walk", body: "GPS runs and walks, running plans, records" },
-  programs: { title: "Programs", body: "Your program and the library" },
-  exercises: { title: "Exercises", body: "The library, with demonstrations and your history" },
   calendar: { title: "Training calendar", body: "Planned sessions, runs and rest days" },
-  tools: { title: "More training tools", body: "Builder, history, My workouts, recovery, training review" },
+  tools: { title: "More training tools", body: "My workouts, an empty workout, recovery, training review" },
 };
 
 /** The Nutrition tab's sections after the three logging buttons, the daily totals and the meals (which always stay). */
