@@ -158,7 +158,13 @@ export function seatSquat(id: string, label: string, opts: { seat?: number; chai
   const at = (s: number): Pose => {
     // Enough knee range for the hips to reach the box; the depth is then solved so the butt just touches it.
     const knee = 3 + 112 * s;
-    const shin = 2 + 8 * s;
+    // With a bar the knees travel a little further forward (still well short of an ordinary squat's), and from about
+    // half-way down the lifter sits back: the weight moves toward the heels as the hips reach the box, rather than
+    // the chest folding over the thighs to hold the bar over mid-foot. The bar never leaves the foot (it stays in
+    // front of the heel), so the lifter is balanced all the way down and is not falling onto the box.
+    const shin = opts.barbell ? 2 + 15 * s : 2 + 8 * s;
+    const back = Math.max(0, Math.min(1, (s - 0.45) / 0.5));
+    const sitBack = opts.barbell ? 2 - 9 * back * back * (3 - 2 * back) : s > 0.9 ? -6 : 2;
     let p = pose({ ...stanceLegs(shin, knee, 4 + 36 * s) });
     const hold = (q: Pose) => (opts.barbell ? backBarArms(q) : armsLocal(q, [16, -6 + 10 * s], [44, -6 + 16 * s]));
     for (let i = 0; i < 3; i++) {
@@ -167,7 +173,7 @@ export function seatSquat(id: string, label: string, opts: { seat?: number; chai
       const T = solve1D((t) => {
         const q = hold({ ...base, trunk: t, hipL: base.hipL + (t - base.trunk), hipR: base.hipR + (t - base.trunk) });
         const c = opts.barbell ? lm(q, "trap") : centerOfMass(q);
-        return c[0] - lm(q, "soleR")[0] - (s > 0.9 ? -6 : 2);
+        return c[0] - lm(q, "soleR")[0] - sitBack;
       }, -5, 70);
       p = hold({ ...base, trunk: T, hipL: base.hipL + (T - base.trunk), hipR: base.hipR + (T - base.trunk) });
     }

@@ -353,11 +353,21 @@ export function burpee(id: string, label: string, kind: "jump" | "step" | "spraw
   } else {
     // The kick back and the jump in each take about a quarter of a second, passing smoothly through the tuck and
     // kick positions (no stop at each, no instant start).
+    // Between the two the hips stay high while the legs open out behind them, so the knees pass well clear of the
+    // floor (as they do when the feet really jump back) instead of dipping to it.
+    const open = (() => {
+      const T = 86;
+      const p = pose({ trunk: T, neck: -15, ...both({ hip: 52, knee: 62, ankle: -22 }) });
+      return { ...p, shL: T + 2, shR: T + 2, elL: 2, elR: 2 };
+    })();
+    // (Each duration is the time from that position to the next one.)
     specs.push(
-      k(tuck, 0.19, { root: handsRoot }),
+      k(tuck, 0.11, { root: handsRoot }),
+      k(open, 0.1, { root: handsRoot }),
       k(kick, 0.15, { root: handsRoot }),
       k(plank, 0.2, { root: handsRoot, hold: kind === "sprawl" ? 0.3 : 0.15 }),
-      k(kick, 0.19, { root: handsRoot }),
+      k(kick, 0.1, { root: handsRoot }),
+      k(open, 0.11, { root: handsRoot }),
       k(tuck, 0.15, { root: handsRoot }),
       k(squat.p, 0.2, { root: feet, ik: { handL: hand, handR: hand } }),
     );
@@ -373,7 +383,8 @@ export function burpee(id: string, label: string, kind: "jump" | "step" | "spraw
     specs.push(
       k(drive, 0.14, { root: { pin: "ballR", at: [worldPts(drive, feet).ballR[0], 0] } }),
       k(air, 0.18, { root: { pin: "soleR", at: [0, 24] }, air: true }),
-      k(touch, 0.16, { root: feet, ease: "out" }),
+      // Touchdown is on the balls of the feet (the ankles are still pointed), so that is what meets the floor.
+      k(touch, 0.16, { root: { pin: "ballR", at: [worldPts(touch, feet).ballR[0], 0] }, ease: "out" }),
       k(standP(), 0.3, { root: feet }),
     );
   }

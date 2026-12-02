@@ -291,7 +291,13 @@ export function lateralShuffleDrill(id: string, label: string, opts: { cycles?: 
   }
   const T = sc.t;
   const keyframes = frontKeyframes(sc, T, { height: 76, hinge: 20 });
-  return { id, view: "front", label, keyframes, props: [], footGrounded: true, stillPhase: 0.12 };
+  // A cone just outside each plant, so the ground covered and each change of direction can be read against the floor.
+  const xs = (["L", "R"] as const).flatMap((s) => sc.swings[s].flatMap((w) => [w.x0, w.x1]));
+  const props: PropDef[] = [
+    { id: "c1", kind: "cone", variant: "agility", at: [Math.min(...xs) - 26, 0], size: 0.9, layer: "back" },
+    { id: "c2", kind: "cone", variant: "agility", at: [Math.max(...xs) + 26, 0], size: 0.9, layer: "back" },
+  ];
+  return { id, view: "front", label, keyframes, props, footGrounded: true, stillPhase: 0.12 };
 }
 
 // ------------------------------------------------------------------------------------------------ Shared drill moves
@@ -792,12 +798,16 @@ function runInPlace(sc: FrontScript, steps: number, stepDur: number, lift: numbe
   }
 }
 
+/** What the T-drill's picture shows (cm): the row of cones and the athlete, with room above for the plan. */
+export const T_DRILL_FRAME = { x0: -138, x1: 138, y0: -22, y1: 266 };
+
 /**
  * T-drill, seen from the top of the T looking back down its stem (distances shortened to fit), so the athlete faces the
  * viewer the whole time, as in the drill: sprints forward from the start cone toward the viewer (drawn growing as it
  * comes closer), stops at the middle cone and touches it, shuffles 5 yards to its left and touches that cone, 10 yards
  * to the right and touches, shuffles back to the middle, then backpedals to the start (drawn shrinking as it moves away),
- * staying low and never crossing the feet.
+ * staying low and never crossing the feet. A plan of the T seen from above sits in the top corner of the picture: its
+ * true proportions, the route, each touch, and a dot where the athlete is.
  */
 export function tDrill(id: string, label: string): MotionDef {
   const D = 420; // camera to the row of cones (cm)
@@ -827,11 +837,13 @@ export function tDrill(id: string, label: string): MotionDef {
   sc.wait(0.2);
   // 5 yards to the athlete's left (screen right), touch with the left hand.
   let land = driveTo(sc, 1, atRow(Lx - 4), 34, 0.26, 4);
-  touchDown(sc, 1, atRow(Lx - 13), land + 0.08);
+  const tTouchL = land + 0.08;
+  touchDown(sc, 1, atRow(Lx - 13), tTouchL);
   sc.wait(0.14);
   // 10 yards to the right, touch with the right hand.
   land = driveTo(sc, -1, atRow(-Lx + 4), 34, 0.26, 4);
-  touchDown(sc, -1, atRow(-Lx + 13), land + 0.08);
+  const tTouchR = land + 0.08;
+  touchDown(sc, -1, atRow(-Lx + 13), tTouchR);
   sc.wait(0.14);
   // Back to the middle.
   driveTo(sc, 1, NARROW / 2, 34, 0.26, 4, 12);
@@ -866,8 +878,41 @@ export function tDrill(id: string, label: string): MotionDef {
     { id: "mid", kind: "cone", variant: "agility", at: [0, 0], size: 0.9, layer: "front" },
     { id: "right", kind: "cone", variant: "agility", at: [-Lx, 0], size: 0.9, layer: "front" },
   ];
+  // ---- The plan, seen from above with the camera at the bottom: the T in its true proportions (10 yards up the stem,
+  // 5 yards to each side). The dot follows the athlete (across: where the body is drawn at the row; along the stem:
+  // how far it is from the row); the passes along the row are drawn side by side so each can be told apart.
+  const STEM = 2 * Lx;
+  const lane = (t: number) => (t < tTouchL ? 12 : t < tTouchR ? 21 : 30);
+  const path: number[] = [];
+  const dtK = T / keyframes.length;
+  for (let i = 0; i < keyframes.length; i += 2) {
+    const t = i * dtK;
+    const root = keyframes[i]!.root as { at: Vec };
+    const along = (z(t) - Z_ROW) / (Z_START - Z_ROW);
+    // On the stem the run out and the backpedal home are drawn either side of the cone line.
+    const side = t < tTouch ? -7 : t > tBack0 ? 7 : 0;
+    const x = (root.at[0] - atRow(0)) * sRow * (1 - along) + side * Math.min(1, along * 4);
+    path.push(Math.round(t * 1000) / 1000, Math.round(x * 10) / 10, Math.round((along * STEM + lane(t) * (1 - along)) * 10) / 10);
+  }
+  props.push({
+    id: "plan",
+    kind: "courseMap",
+    variant: "route",
+    at: [T_DRILL_FRAME.x0 + 60, T_DRILL_FRAME.y1 - 101],
+    w: 112,
+    h: 97,
+    layer: "front",
+    data: {
+      bounds: [-Lx - 24, -34, Lx + 24, STEM + 22],
+      cones: [-Lx, 0, 0, 0, Lx, 0, 0, STEM],
+      path,
+      touches: [tTouch, -6, 6, tTouchL, Lx - 4, 12, tTouchR, -Lx + 4, 21],
+      dist: [-Lx, -16, 0, -16, 5, 0, -16, Lx, -16, 5, Lx * 0.5, 0, Lx * 0.5, STEM, 10],
+      start: [-Lx * 0.42, STEM],
+    },
+  });
   // Still image: the hand on the middle cone.
-  return { id, view: "front", label, keyframes, props, zoomAt: ZX, footGrounded: false, stillPhase: (tTouch + 0.03) / T };
+  return { id, view: "front", label, keyframes, props, zoomAt: ZX, footGrounded: false, stillPhase: (tTouch + 0.03) / T, frame: { ...T_DRILL_FRAME } };
 }
 
 // ------------------------------------------------------------------------------------------------ Lateral bound

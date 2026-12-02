@@ -68,6 +68,7 @@ export type CoreKind =
   | "deep-squat"
   | "single-leg-balance"
   | "neck-iso"
+  | "neck-iso-sides"
   | "neck-band"
   | "hip-escape"
   | "woodchop"
@@ -89,7 +90,9 @@ export function coreMove(id: string, label: string, kind: CoreKind): MotionDef {
         return { ...p, shL: p.trunk, elL: 88, foreDL: 78, shR: cop ? 30 : 150 - T + 40, elR: cop ? 70 : 6 };
       };
       const root: RootRule = { pin: "elbowL", at: [0, BODY.r.elbow] };
-      const footTarget = cop ? 44 + 4 : 4;
+      // The lower ankle rests this far above the floor: the edge of the foot is on it (4 cm put the foot's outline
+      // nearly 3 cm into the floor).
+      const footTarget = cop ? 44 + 4 : 6.8;
       const T = solve1D((t) => worldPts(make(t), root, "front")[cop ? "ankleR" : "ankleL"][1] - footTarget, 50, 89);
       const W = worldPts(make(T), root, "front");
       const props: PropDef[] = cop ? [{ id: "bench", kind: "box", variant: "bench", at: [W.ankleR[0] - 6, 0], w: 34, h: 44, layer: "back" }] : [{ id: "mat", kind: "mat", at: [W.pelvis[0], 0], w: 220, layer: "back" }];
@@ -377,16 +380,51 @@ export function coreMove(id: string, label: string, kind: CoreKind): MotionDef {
       return M(FEET, hold2(p, { ...p, trunk: 3, hipL: 60, shL: 36 }, 1.6), { planted: ["R"], footGrounded: true, stillPhase: 0 });
     }
     case "neck-iso": {
-      const s = pose({ ...stanceLegs(1, 3, 0) });
+      // One hand at a time, as the steps describe. The near hand presses the forehead from in front of the face (its
+      // forearm upright ahead of the nose, the elbow out to the side); then the far hand presses the back of the head,
+      // drawn behind it with the elbow up, so the head and neck stay in view the whole time. Nothing else moves.
+      const s = pose({ ...stanceLegs(1, 3, 0), ...both({ sh: 4, el: 8 }) });
       const W = worldPts(s, FEET);
-      const fore: Vec = [W.foreheadFront[0] + 3, W.foreheadFront[1] + 2];
-      const back: Vec = [W.headBack[0] - 3, W.headBack[1] + 2];
-      const a = handsTo({ ...s, ...both({ armD: 30 }) }, FEET, fore);
-      const b = handsTo({ ...s, ...both({ armD: 40 }) }, FEET, back);
+      const loc = (w: Vec) => toLocal(s, FEET, w);
+      const fore: Vec = [W.foreheadFront[0] + 4.5, W.foreheadFront[1] + 1];
+      const back: Vec = [W.headBack[0] - 4, W.headBack[1] + 1];
+      const a = armThrough(s, "R", loc([fore[0] + 3, fore[1] - 27]), loc(fore));
+      // Far arm: the elbow forward at temple height (seen past the face), the forearm passing behind the head.
+      const b = armThrough(s, "L", loc([W.head[0] + 15, W.head[1] + 2]), loc(back));
+      // Each hand comes down to the side before the other goes up, as when changing hands.
       return M(FEET, [
-        { pose: a, dur: 0.8, hold: 2.2, ease: "inOut", ik: { handL: fore, handR: fore } },
-        { pose: b, dur: 0.8, hold: 2.2, ease: "inOut", ik: { handL: back, handR: back } },
-      ], { planted: ["L", "R"], footGrounded: true, stillPhase: 0.2 });
+        { pose: a, dur: 0.7, hold: 2.2, ease: "inOut" },
+        { pose: s, dur: 0.7, hold: 0.1, ease: "inOut" },
+        { pose: b, dur: 0.7, hold: 2.2, ease: "inOut" },
+        { pose: s, dur: 0.7, hold: 0.1, ease: "inOut" },
+      ], { planted: ["L", "R"], footGrounded: true, stillPhase: 0.12 });
+    }
+    case "neck-iso-sides": {
+      // The two side presses of the four, which a side camera cannot show: the palm on the side of the head just above
+      // the ear, elbow out to the side, first one hand and then the other; the head stays upright over the shoulders.
+      const root: RootRule = { ground: 0 };
+      const s = pose({ ...both({ hip: 6, ankle: 3, knee: 4, sh: 14, el: 8 }) });
+      const W = worldPts(s, root, "front");
+      const press = (side: "L" | "R"): Pose => {
+        const k = side === "L" ? 1 : -1;
+        const sh = W[`shoulder${side}`];
+        const hand: Vec = [W.head[0] + k * 10.5, W.head[1] + 2];
+        const elbow: Vec = [sh[0] + k * 15, sh[1] + 7];
+        return armThrough(s, side, toLocal(s, root, elbow, "front"), toLocal(s, root, hand, "front"), "front");
+      };
+      return {
+        ...base,
+        view: "front",
+        keyframes: keys(root, [
+          { pose: press("R"), dur: 0.7, hold: 2.2, ease: "inOut" },
+          { pose: s, dur: 0.7, hold: 0.1, ease: "inOut" },
+          { pose: press("L"), dur: 0.7, hold: 2.2, ease: "inOut" },
+          { pose: s, dur: 0.7, hold: 0.1, ease: "inOut" },
+        ]),
+        planted: ["L", "R"],
+        footGrounded: true,
+        stillPhase: 0.12,
+      };
     }
     case "neck-band": {
       const s = pose({ ...stanceLegs(1, 3, 2), ...both({ sh: 4, el: 4 }) });

@@ -228,22 +228,23 @@ export function medBallRotationalThrow(id: string, label: string): MotionDef {
   const gPush = { L: [10.5, 2, -4] as V3, R: [3, -10, 5] as V3 };
   const gCatch = { L: [9, 3, -5] as V3, R: [-1, -10, 5] as V3 };
   const keysT: ThrowKey[] = [
-    // Loaded: weight on the back leg, ball beside the far hip.
-    { dur: 0.16, hold: 0.35, st: { pelvis: [5, 85.5], trunk: 6, out: [9, 7] }, ball: [34, 89, -6], grip: gHip, pole: atHip },
+    // Loaded: weight on the back leg, ball beside the far hip, the chest turned away from the wall with it. The chest
+    // then follows the hips round: square as the arms whip across, turned to the wall at the release.
+    { dur: 0.16, hold: 0.35, st: { pelvis: [5, 85.5], trunk: 6, turn: 30, out: [9, 7] }, ball: [34, 89, -6], grip: gHip, pole: atHip },
     // Hips lead: the pelvis moves toward the wall and the back knee starts to drive in; the arms trail.
-    { dur: 0.11, st: { pelvis: [-1, 87], trunk: 2, out: [-2, 6] }, ball: [28, 94, 3], grip: gHip, pole: atHip },
+    { dur: 0.11, st: { pelvis: [-1, 87], trunk: 2, turn: 20, out: [-2, 6] }, ball: [28, 94, 3], grip: gHip, pole: atHip },
     // The trunk turns and the arms whip across.
-    { dur: 0.1, st: { pelvis: [-6, 88], trunk: -3, out: [-9, 6] }, ball: [0, 107, 26], grip: gPush, pole: swing },
+    { dur: 0.1, st: { pelvis: [-6, 88], trunk: -3, turn: -4, out: [-9, 6] }, ball: [0, 107, 26], grip: gPush, pole: swing },
     // Release, at about chest height on the wall side, arms long.
-    { dur: 0.07, st: { pelvis: [-9, 88.5], trunk: -6, out: [-12, 6] }, ball: [-50, 116, 30], grip: gPush, pole: thrown },
+    { dur: 0.07, st: { pelvis: [-9, 88.5], trunk: -6, turn: -38, out: [-12, 6] }, ball: [-50, 116, 30], grip: gPush, pole: thrown },
     // The ball hits the wall; the arms follow through toward it.
-    { dur: 0.16, st: { pelvis: [-10, 88.5], trunk: -7, out: [-13, 6] }, ball: [wallX + BALL_R, 119, 24], free: { L: [-48, 117, 26], R: [-62, 108, 24] }, pole: thrown },
+    { dur: 0.16, st: { pelvis: [-10, 88.5], trunk: -7, turn: -50, out: [-13, 6] }, ball: [wallX + BALL_R, 119, 24], free: { L: [-48, 117, 26], R: [-62, 108, 24] }, pole: thrown },
     // The rebound is caught in front of the lead hip.
-    { dur: 0.24, st: { pelvis: [-9, 88], trunk: -5, out: [-10, 6] }, ball: [-44, 110, 28], grip: gCatch, pole: thrown },
+    { dur: 0.24, st: { pelvis: [-9, 88], trunk: -5, turn: -40, out: [-10, 6] }, ball: [-44, 110, 28], grip: gCatch, pole: thrown },
     // Absorb, then carry the ball back across the body to the far hip.
-    { dur: 0.35, st: { pelvis: [-6, 87.5], trunk: -3, out: [-4, 6] }, ball: [-24, 105, 24], grip: gCatch, pole: thrown },
-    { dur: 0.35, st: { pelvis: [0, 86.5], trunk: 1, out: [4, 6] }, ball: [6, 100, 20], grip: gPush, pole: swing },
-    { dur: 0.3, st: { pelvis: [4, 86], trunk: 4, out: [8, 7] }, ball: [28, 92, 2], grip: gHip, pole: atHip },
+    { dur: 0.35, st: { pelvis: [-6, 87.5], trunk: -3, turn: -24, out: [-4, 6] }, ball: [-24, 105, 24], grip: gCatch, pole: thrown },
+    { dur: 0.35, st: { pelvis: [0, 86.5], trunk: 1, turn: 0, out: [4, 6] }, ball: [6, 100, 20], grip: gPush, pole: swing },
+    { dur: 0.3, st: { pelvis: [4, 86], trunk: 4, turn: 22, out: [8, 7] }, ball: [28, 92, 2], grip: gHip, pole: atHip },
   ];
   return throwMotion(id, label, { soles, wallX, keys: keysT, stillPhase: 0.25 });
 }
@@ -311,21 +312,22 @@ export function medBallShotPut(id: string, label: string): MotionDef {
   const punch = { L: [0.4, -1, -0.5] as V3, R: [-0.6, -1, 0.2] as V3 };
   const catching = { L: [0.3, -1, -0.2] as V3, R: [-0.5, -1, 0] as V3 };
   const keysT: ThrowKey[] = [
-    // Loaded on the back hip, ball tucked against the neck at the rear shoulder.
-    { dur: 0.16, hold: 0.4, st: { pelvis: [5, 86], trunk: 5, out: [9, 7] }, ball: [16, 136.5, 22], grip: gShoulder, pole: loaded },
+    // Loaded on the back hip, ball tucked against the neck at the rear shoulder, the chest turned away from the wall;
+    // it comes round behind the hips and faces the wall as the arm punches.
+    { dur: 0.16, hold: 0.4, st: { pelvis: [5, 86], trunk: 5, turn: 28, out: [9, 7] }, ball: [16, 136.5, 22], grip: gShoulder, pole: loaded },
     // The back foot drives and the hips turn toward the wall; the ball has hardly left the shoulder.
-    { dur: 0.12, st: { pelvis: [-2, 87.5], trunk: 1, out: [-4, 6] }, ball: [8, 140, 24], grip: gShoulder, pole: loaded },
+    { dur: 0.12, st: { pelvis: [-2, 87.5], trunk: 1, turn: 16, out: [-4, 6] }, ball: [8, 140, 24], grip: gShoulder, pole: loaded },
     // The punch: the arm extends off the shoulder, the ball travelling straight toward the wall.
-    { dur: 0.1, st: { pelvis: [-7, 88.5], trunk: -4, out: [-10, 6] }, ball: [-20, 141, 30], grip: gPunch, pole: punch },
+    { dur: 0.1, st: { pelvis: [-7, 88.5], trunk: -4, turn: -12, out: [-10, 6] }, ball: [-20, 141, 30], grip: gPunch, pole: punch },
     // Release at full extension; the lead arm has pulled down and back to the side.
-    { dur: 0.08, st: { pelvis: [-9, 89], trunk: -6, out: [-12, 6] }, ball: [-58, 141, 32], free: { L: [-48, 140, 27], R: [-40, 104, 6] }, pole: punch },
+    { dur: 0.08, st: { pelvis: [-9, 89], trunk: -6, turn: -40, out: [-12, 6] }, ball: [-58, 141, 32], free: { L: [-48, 140, 27], R: [-40, 104, 6] }, pole: punch },
     // Ball into the wall; follow-through.
-    { dur: 0.16, st: { pelvis: [-10, 89], trunk: -7, out: [-13, 6] }, ball: [wallX + BALL_R, 140, 24], free: { L: [-52, 135, 28], R: [-40, 102, 6] }, pole: punch },
+    { dur: 0.16, st: { pelvis: [-10, 89], trunk: -7, turn: -48, out: [-13, 6] }, ball: [wallX + BALL_R, 140, 24], free: { L: [-52, 135, 28], R: [-40, 102, 6] }, pole: punch },
     // The rebound comes back and drops a little: caught with both hands at chest height.
-    { dur: 0.28, st: { pelvis: [-8, 88.5], trunk: -5, out: [-10, 6] }, ball: [-40, 120, 28], grip: gCatch, pole: catching },
+    { dur: 0.28, st: { pelvis: [-8, 88.5], trunk: -5, turn: -36, out: [-10, 6] }, ball: [-40, 120, 28], grip: gCatch, pole: catching },
     // Back to the rear shoulder.
-    { dur: 0.4, st: { pelvis: [-3, 87.5], trunk: -1, out: [-2, 6] }, ball: [-16, 130, 26], grip: gCatch, pole: catching },
-    { dur: 0.4, st: { pelvis: [2, 86.5], trunk: 3, out: [6, 7] }, ball: [8, 137, 24], grip: gShoulder, pole: loaded },
+    { dur: 0.4, st: { pelvis: [-3, 87.5], trunk: -1, turn: -10, out: [-2, 6] }, ball: [-16, 130, 26], grip: gCatch, pole: catching },
+    { dur: 0.4, st: { pelvis: [2, 86.5], trunk: 3, turn: 18, out: [6, 7] }, ball: [8, 137, 24], grip: gShoulder, pole: loaded },
   ];
   return throwMotion(id, label, { soles, wallX, keys: keysT, stillPhase: 0.12, foldedElbows: true });
 }

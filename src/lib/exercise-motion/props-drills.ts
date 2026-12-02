@@ -339,6 +339,164 @@ function courseMap(ctx: Ctx, p: ResolvedProp, f: Frame) {
   ctx.fill();
 }
 
+/**
+ * The plan of a cone drill seen from above (variant "route"), for courses that are not one straight lane: an L, a T.
+ * Drawn over a corner of the picture and fixed to the camera. All positions are plan coordinates [x, z] in any unit
+ * (x across the picture, z away from the camera = up the plan); `bounds` = [x0, z0, x1, z1] is the part to fit.
+ * `data`: `cones` = [x, z, …]; `lines` = [x0, z0, x1, z1, …] floor lines; `path` = [t, x, z, …] where the athlete is
+ * at each time (the dot and the gold trail follow it, so the plan always agrees with the figure); `touches` =
+ * [t, x, z, …] a hand on a line or a cone; `nums` = [t, x, z, n, …] the number of each leg, lit once it starts;
+ * `dist` = [xa, za, xb, zb, yards, …] a distance to label; `start` = [x, z] where to write START.
+ */
+function routePlan(ctx: Ctx, p: ResolvedProp, f: Frame) {
+  const { def } = p;
+  const d = def.data ?? {};
+  const arr = (k: string) => (d[k] as number[] | undefined) ?? [];
+  const W = def.w ?? 150;
+  const H = def.h ?? 90;
+  const cx = f.cameraX + p.at[0];
+  const y0 = p.at[1];
+  const ink = "rgba(240,232,214,0.92)";
+  const dim = "rgba(240,232,214,0.34)";
+  const gold = `rgb(${GOLD})`;
+  const r = 5;
+  ctx.beginPath();
+  ctx.moveTo(cx - W / 2 + r, y0);
+  ctx.arcTo(cx + W / 2, y0, cx + W / 2, y0 + H, r);
+  ctx.arcTo(cx + W / 2, y0 + H, cx - W / 2, y0 + H, r);
+  ctx.arcTo(cx - W / 2, y0 + H, cx - W / 2, y0, r);
+  ctx.arcTo(cx - W / 2, y0, cx + W / 2, y0, r);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(8,7,6,0.78)";
+  ctx.fill();
+  ctx.strokeStyle = `rgba(${GOLD},0.32)`;
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  text(ctx, "FROM ABOVE", cx - W / 2 + 6, y0 + H - 6.5, 5.6, dim, "left", 700);
+  // Fit the course into the panel under its heading, the same scale both ways (a plan keeps its proportions).
+  const b = arr("bounds");
+  const [bx0, bz0, bx1, bz1] = [b[0] ?? -1, b[1] ?? -1, b[2] ?? 1, b[3] ?? 1];
+  const padX = 9;
+  const top = y0 + H - 14;
+  const bottom = y0 + 7;
+  const k = Math.min((W - 2 * padX) / Math.max(1e-6, bx1 - bx0), (top - bottom) / Math.max(1e-6, bz1 - bz0));
+  const X = (x: number) => cx + (x - (bx0 + bx1) / 2) * k;
+  const Y = (z: number) => (top + bottom) / 2 + (z - (bz0 + bz1) / 2) * k;
+  // Floor lines and distances.
+  const lines = arr("lines");
+  for (let i = 0; i + 3 < lines.length; i += 4) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(X(lines[i]!), Y(lines[i + 1]!));
+    ctx.lineTo(X(lines[i + 2]!), Y(lines[i + 3]!));
+    ctx.stroke();
+  }
+  const dist = arr("dist");
+  for (let i = 0; i + 4 < dist.length; i += 5) {
+    const [xa, ya, xb, yb] = [X(dist[i]!), Y(dist[i + 1]!), X(dist[i + 2]!), Y(dist[i + 3]!)];
+    const L = Math.hypot(xb - xa, yb - ya) || 1;
+    const u: Vec = [(xb - xa) / L, (yb - ya) / L];
+    ctx.strokeStyle = dim;
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([1.6, 1.8]);
+    ctx.beginPath();
+    ctx.moveTo(xa + u[0] * 3.5, ya + u[1] * 3.5);
+    ctx.lineTo(xb - u[0] * 3.5, yb - u[1] * 3.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // The label sits beside the middle of the span, on the side away from the route (below a level span, outside an
+    // upright one).
+    const level = Math.abs(u[0]) > Math.abs(u[1]);
+    text(ctx, `${dist[i + 4]} yd`, (xa + xb) / 2 + (level ? 0 : 11 * Math.sign(xa - cx || 1)), (ya + yb) / 2 - (level ? 6 : 0), 6.6, ink);
+  }
+  // The route: all of it dim, the part already run in gold.
+  const path = arr("path");
+  const n = Math.floor(path.length / 3);
+  let here: Vec | null = null;
+  if (n > 1) {
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = dim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const [x, y] = [X(path[i * 3 + 1]!), Y(path[i * 3 + 2]!)];
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(X(path[1]!), Y(path[2]!));
+    here = [X(path[1]!), Y(path[2]!)];
+    for (let i = 1; i < n; i++) {
+      const [ta, tb] = [path[(i - 1) * 3]!, path[i * 3]!];
+      const [xb, yb] = [X(path[i * 3 + 1]!), Y(path[i * 3 + 2]!)];
+      if (f.t >= tb) {
+        ctx.lineTo(xb, yb);
+        here = [xb, yb];
+        continue;
+      }
+      if (f.t > ta) {
+        const w = (f.t - ta) / Math.max(1e-6, tb - ta);
+        const [xa, ya] = [X(path[(i - 1) * 3 + 1]!), Y(path[(i - 1) * 3 + 2]!)];
+        here = [xa + (xb - xa) * w, ya + (yb - ya) * w];
+        ctx.lineTo(here[0], here[1]);
+      }
+      break;
+    }
+    ctx.stroke();
+  }
+  // Cones, the start, the number of each leg.
+  const cones = arr("cones");
+  for (let i = 0; i + 1 < cones.length; i += 2) {
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.arc(X(cones[i]!), Y(cones[i + 1]!), 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(8,7,6,0.9)";
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+  const start = arr("start");
+  if (start.length >= 2) text(ctx, "START", X(start[0]!), Y(start[1]!), 5.6, "rgba(240,232,214,0.7)", "center", 700);
+  const nums = arr("nums");
+  for (let i = 0; i + 3 < nums.length; i += 4) text(ctx, String(nums[i + 3]), X(nums[i + 1]!), Y(nums[i + 2]!), 6, f.t >= nums[i]! ? gold : dim, "center", 700);
+  // A hand on a line or a cone: a ring opens on it and a mark stays for the rest of the rep.
+  const touches = arr("touches");
+  for (let i = 0; i + 2 < touches.length; i += 3) {
+    const age = f.t - touches[i]!;
+    if (age < 0) continue;
+    const [x, y] = [X(touches[i + 1]!), Y(touches[i + 2]!)];
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.4, 0, Math.PI * 2);
+    ctx.stroke();
+    if (age < 0.6) {
+      ctx.strokeStyle = `rgba(${GOLD},${0.9 * (1 - age / 0.6)})`;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(x, y, 4 + 9 * (age / 0.6), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  // The athlete.
+  if (here) {
+    ctx.globalAlpha *= Math.max(0.25, f.alpha);
+    ctx.fillStyle = "#0b0a08";
+    ctx.beginPath();
+    ctx.arc(here[0], here[1], 4.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f7e7b4";
+    ctx.beginPath();
+    ctx.arc(here[0], here[1], 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** Draw a drill prop in the athlete look; false when this prop is not one of them. */
 export function drawDrillProp(ctx: Ctx, p: ResolvedProp, f: Frame): boolean {
   const { def, at } = p;
@@ -355,7 +513,8 @@ export function drawDrillProp(ctx: Ctx, p: ResolvedProp, f: Frame): boolean {
       ladder(ctx, at, def.w ?? 600, def.h ?? 45);
       return true;
     case "courseMap":
-      courseMap(ctx, p, f);
+      if (def.variant === "route") routePlan(ctx, p, f);
+      else courseMap(ctx, p, f);
       return true;
     default:
       return false;

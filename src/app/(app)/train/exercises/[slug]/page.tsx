@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EXERCISE_DRAWING_LIMITS } from "@/data/exercise-drawing-limits";
 import { EXERCISE_REVIEW_NOTES } from "@/data/exercise-review-notes";
 import { notFound } from "next/navigation";
 import { AlertTriangle, BarChart3, CheckCircle2, ChevronRight, ExternalLink, Lightbulb, Search } from "lucide-react";
@@ -125,6 +126,12 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
               <figcaption className="px-3 pt-2 text-xs text-muted-foreground" data-testid="demo-caption">
                 {demoCaption(readiness, Boolean(demo))} Not a substitute for coaching.{readiness === "animated" || demo ? " Use 0.5× to study each phase." : ""}
                 {EXERCISE_REVIEW_NOTES[ex.slug] && <span className="mt-1 block text-gold-highlight">{EXERCISE_REVIEW_NOTES[ex.slug]}</span>}
+                {EXERCISE_DRAWING_LIMITS[ex.slug] && (
+                  <span className="mt-1 block text-foreground" data-testid="demo-limit">
+                    <span className="font-semibold">What this drawing cannot show: </span>
+                    {EXERCISE_DRAWING_LIMITS[ex.slug]}
+                  </span>
+                )}
               </figcaption>
             </figure>
           )}

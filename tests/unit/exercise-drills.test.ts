@@ -57,11 +57,17 @@ function fingerprint(slug: string): string {
  * (owner review, 2026-11-19): only the head and neck points moved; the same fingerprint taken without them is unchanged.
  * Updated again, on purpose, when the pose gained `turn` (the chest's turn about the spine, 2026-12-02): it is 0 in all
  * four, and the same fingerprint taken without that key gives the previous values exactly.
+ * Updated again, on purpose, for three of the four after the Phase 3 audit (2026-12-02). The lateral shuffle gained a
+ * cone at each end of its travel and the T-drill a plan of the course seen from above: the athlete is untouched (the
+ * same fingerprint taken without those props gives the previous values, e8ed4101ed4e8904 and a845f9614680db9a,
+ * exactly). The three-cone drill was redrawn: it turned during a fade as a small figure among cones standing in a line;
+ * it now turns on the spot, followed by the camera, with a plan of the L-shaped course in the corner (its own tests
+ * are in tests/unit/exercise-agility-drills.test.ts).
  */
 const UNCHANGED: Record<string, string> = {
-  "lateral-shuffle": "e8ed4101ed4e8904",
-  "t-drill": "a845f9614680db9a",
-  "three-cone-drill": "a75d5d14956c585e",
+  "lateral-shuffle": "6f8bdf7fb81582ee",
+  "t-drill": "5a77aee99298bfe2",
+  "three-cone-drill": "a5b7d15e96f7d246",
   "reactive-mirror-drill": "5898609d497c4fed",
 };
 

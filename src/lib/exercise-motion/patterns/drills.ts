@@ -5,8 +5,8 @@
  * moves, and the in-between frames follow the engine's smooth curve through those poses.
  */
 import { BODY, forwardKinematics } from "../skeleton";
-import { armTo, legTo, plantLeg, pose, solve1D, type Keyframe, type MotionDef, type Pose, type PropDef, type Side, type Vec } from "../build";
-import { mj } from "./agility";
+import { armTo, legTo, mix, plantLeg, pose, solve1D, type Keyframe, type MotionDef, type Pose, type PropDef, type Side, type Vec } from "../build";
+import { mj, smoothLoop } from "./agility";
 
 const DT = 0.02;
 
@@ -381,10 +381,14 @@ interface RouteRow {
   s: number;
   v: number;
   facing: 1 | -1;
-  /** 0..1: crouched with the near hand on the line at `line` (world x). */
+  /** 0..1: the near hand reaching the line at `line` (world x). */
   touch: number;
+  /** 0..1: crouched for that touch (the body stays low a little longer than the hand stays down). */
+  low: number;
   line: number;
   alpha: number;
+  /** The figure's width while it turns round (1 = in profile). */
+  turn: number;
   /** Share of the running speed that is across the frame (1 = running across, 0 = straight toward or away). */
   k: number;
 }
@@ -416,14 +420,18 @@ function catmullRom(pts: Vec[], per = 40): Vec[] {
   return out;
 }
 
+/** What the three-cone drill's picture shows, relative to the camera that follows the athlete (cm). */
+export const THREE_CONE_FRAME = { x0: -150, x1: 150, y0: -24, y1: 284 };
+
 /**
- * Three-cone (L) drill, side view with the far cone set back from the camera (distances shortened). The athlete
- * sprints from the start line to the second cone, chops the last steps short, drops the hips and touches the line,
- * turns, sprints back and touches the start line, turns, sprints out again, rounds the second cone, runs to the third
- * cone (away from the viewer, so drawn smaller), goes round it, comes back round the second cone and sprints past the
- * start. A profile figure cannot be drawn mid-turn, so each 180° turn is shown as a quick fade while the body is at its
- * lowest (at the lines) or farthest (behind the third cone); after the finish the athlete fades out and is back at the
- * start line for the next rep.
+ * Three-cone (L) drill, side view, the camera following the athlete, with a plan of the course seen from above in the
+ * top of the picture (the true L, the route, each touch). The far cone is set back from the camera and the distances
+ * are shortened. The athlete sprints from the start line to the second cone, chops the last steps short, drops the
+ * hips and touches the line, turns on the spot, sprints back and touches the start line, turns, sprints out again,
+ * rounds the second cone, runs to the third cone (away from the viewer, so drawn smaller), goes round it, comes back
+ * round the second cone and sprints past the start. A turn is drawn as a body turning on the spot is seen from the
+ * side: the profile narrows, flips and widens again (keyframe `turn`), the planted feet staying on their spots. After
+ * the finish the athlete fades out and is back at the start line for the next rep.
  */
 export function threeConeDrill(id: string, label: string): MotionDef {
   const XS = -95;
@@ -435,7 +443,7 @@ export function threeConeDrill(id: string, label: string): MotionDef {
   const REACH = 46; // the pelvis stops this far short of a line it touches
   const FDT = 0.005;
   const rows: RouteRow[] = [];
-  let cur: RouteRow = { t: 0, x: XS - 12, z: 0, s: 0, v: 0, facing: 1, touch: 0, line: 0, alpha: 1, k: 1 };
+  let cur: RouteRow = { t: 0, x: XS - 12, z: 0, s: 0, v: 0, facing: 1, touch: 0, low: 0, line: 0, alpha: 1, turn: 1, k: 1 };
   const push = (r: Partial<RouteRow>, jump = false) => {
     const dx = (r.x ?? cur.x) - cur.x;
     const dz = (r.z ?? cur.z) - cur.z;
@@ -451,15 +459,19 @@ export function threeConeDrill(id: string, label: string): MotionDef {
     const x0 = cur.x;
     for (let i = 0, n = Math.round(dur / FDT); i < n; i++) push({ x: x0 + (x1 - x0) * mj((i + 1) / n) });
   };
-  /** Turns (the figure is mirrored from then on, with a quick fade around the moment) and line touches. */
-  const turns: { t: number; facing: 1 | -1 }[] = [];
+  /**
+   * Turns (the figure is mirrored from then on) and line touches. `kind`: "plant" = on the spot at a line, the feet
+   * staying where they are; "round" = running round a cone; "reset" = unseen, between reps.
+   */
+  const turns: { t: number; facing: 1 | -1; kind: "plant" | "round" | "reset" }[] = [];
   const touches: { t: number; line: number }[] = [];
-  // Stop at a line: a short pause (the plant) in which the near hand touches the line and the body turns round. The
-  // crouch begins over the last chopped steps and the body rises out of it while driving away.
-  const touchTurn = (line: number, pause = 0.18) => {
-    const tc = cur.t + 0.05;
+  // Stop at a line: a short pause (the plant) in which the near hand touches the line, comes off it, and the body
+  // turns round on the spot while still low. The crouch begins over the last chopped steps and the body rises out of
+  // it while driving away.
+  const touchTurn = (line: number, pause = 0.3) => {
+    const tc = cur.t + 0.06;
     touches.push({ t: tc, line });
-    turns.push({ t: tc, facing: line > cur.x ? -1 : 1 });
+    turns.push({ t: tc + 0.18, facing: line > cur.x ? -1 : 1, kind: "plant" });
     hold(pause);
   };
   // A curved run through waypoints with speeds at each, turning round where the run reverses across the frame.
@@ -491,7 +503,7 @@ export function threeConeDrill(id: string, label: string): MotionDef {
       const sArc = hermiteKnots((i + 1) * FDT, knots);
       const p = at(sArc);
       if (!turned && sArc >= turnS) {
-        turns.push({ t: cur.t + FDT, facing: -1 });
+        turns.push({ t: cur.t + FDT, facing: -1, kind: "round" });
         turned = true;
       }
       push({ x: p[0], z: p[1] });
@@ -508,26 +520,31 @@ export function threeConeDrill(id: string, label: string): MotionDef {
     [A, [XC2 - 15, 0], [XC2 + 26, 40], [C3[0] - 26, C3[1] - 64], [C3[0] - 6, C3[1] + 32], [C3[0] + 28, C3[1] + 16], [C3[0] + 30, C3[1] - 56], [XC2 + 20, 38], [XC2 - 25, 0], [XS - 25, 0], [XS - 50, 0]],
     [0, 330, 250, 270, 220, 200, 250, 260, 340, 220, 0],
   );
+  const tFinish = cur.t;
   // Rest: fade out, back to the start line (facing forward again), fade in.
   hold(0.3, (u) => ({ alpha: 1 - mj(u / 0.8) }));
   hold(0.06, () => ({ alpha: 0 }));
-  turns.push({ t: cur.t + FDT, facing: 1 });
+  turns.push({ t: cur.t + FDT, facing: 1, kind: "reset" });
   push({ alpha: 0, x: XS - 12, z: 0 }, true);
   hold(0.3, (u) => ({ alpha: mj(u) }));
-  // Facing, the fade at each turn, and the crouch-and-touch, laid over the route.
+  // Facing, the narrowing profile at each turn, and the crouch-and-touch, laid over the route.
   for (const r of rows) {
     let f: 1 | -1 = 1;
-    let dip = 1;
+    let k = 1;
     for (const tn of turns) {
       if (r.t >= tn.t) f = tn.facing;
+      if (tn.kind === "reset") continue;
+      // On the spot at a line the body turns quickly; rounding a cone at a run it comes round more gradually.
+      const span = tn.kind === "plant" ? 0.13 : 0.2;
       const d = Math.abs(r.t - tn.t);
-      dip = Math.min(dip, d < 0.05 ? 0 : d < 0.13 ? mj((d - 0.05) / 0.08) : 1);
+      if (d < span) k = Math.min(k, Math.sin((Math.PI / 2) * (d / span)));
     }
     r.facing = f;
-    r.alpha *= dip;
+    r.turn = k;
     for (const tc of touches) {
-      const w = bumpW(r.t, tc.t, 0.05, 0.36, 0.42);
+      const w = bumpW(r.t, tc.t, 0.04, 0.36, 0.14);
       if (w > r.touch) [r.touch, r.line] = [w, tc.line];
+      r.low = Math.max(r.low, bumpW(r.t, tc.t, 0.05, 0.36, 0.46));
     }
   }
   // The legs stride on the distance run across the frame (in the facing direction), so a planted foot stays on its
@@ -555,6 +572,8 @@ export function threeConeDrill(id: string, label: string): MotionDef {
     s: number;
     side: Side;
     v: number;
+    /** Not a step: the body has turned round over this planted foot, which is now on its other side. */
+    pivot?: boolean;
   }
   const falls: Fall[] = [];
   let phase = 0;
@@ -563,7 +582,22 @@ export function threeConeDrill(id: string, label: string): MotionDef {
   let lastFall = -1;
   const stops: [number, number][] = [];
   let stopStart = 0;
+  const lastS: Partial<Record<Side, number>> = {};
+  const pivots = turns.filter((tn) => tn.kind === "plant").map((tn) => ({ t: tn.t, done: false }));
   for (const r of rows) {
+    // A turn on the spot: the feet stay where they are on the floor, so in the body's own frame (mirrored from here
+    // on) each is now as far behind the hips as it was ahead. The foot now behind takes the first step away.
+    for (const pv of pivots) {
+      if (pv.done || r.t < pv.t) continue;
+      pv.done = true;
+      for (const sd of ["L", "R"] as const) {
+        const at = lastS[sd];
+        if (at === undefined) continue;
+        lastS[sd] = 2 * r.s - at;
+        falls.push({ t: r.t, s: lastS[sd]!, side: sd, v: 0, pivot: true });
+      }
+      side = side === "R" ? "L" : "R";
+    }
     const run = r.v > 15;
     if (run && !moving) {
       phase = 0.62;
@@ -574,6 +608,7 @@ export function threeConeDrill(id: string, label: string): MotionDef {
       // Coming to a stop: the next foot plants ahead (at the line for a touch), unless one just did.
       if (r.t - lastFall > 0.08) {
         falls.push({ t: r.t, s: r.s + (rows.find((q) => q.t > r.t && q.touch > 0.5) ? 24 : 6), side, v: r.v });
+        lastS[side] = falls[falls.length - 1]!.s;
         side = side === "R" ? "L" : "R";
         lastFall = r.t;
       }
@@ -585,6 +620,7 @@ export function threeConeDrill(id: string, label: string): MotionDef {
       if (phase >= 1) {
         phase -= 1;
         falls.push({ t: r.t, s: r.s + lead(r.v) * r.k, side, v: r.v });
+        lastS[side] = falls[falls.length - 1]!.s;
         side = side === "R" ? "L" : "R";
         lastFall = r.t;
       }
@@ -614,6 +650,8 @@ export function threeConeDrill(id: string, label: string): MotionDef {
         prevT = f.t;
         continue;
       }
+      // The body turns over this foot next: it stays planted until then.
+      if (f.pivot) return { rel: prevS - sNow, lift: 0, rot: plantedRot(prevS - sNow) };
       // Next landing f: the swing starts a swing-time before it (never before the previous landing plus a short
       // stance, never during a stop).
       const sw = Math.min(0.36, Math.max(0.17, 1.35 / cad(f.v)));
@@ -630,17 +668,18 @@ export function threeConeDrill(id: string, label: string): MotionDef {
     return { rel: prevS - sNow, lift: 0, rot: plantedRot(prevS - sNow) };
   };
 
-  // ---- Poses.
-  const keyframes = sampled(T, (t) => {
+  // ---- Poses. `swap` = the same moment for a figure drawn facing the other way (its planted feet and the line are
+  // on the other side of its hips): what a turn on the spot blends through.
+  const poseAt = (t: number, swap: boolean): { pose: Pose; y: number } => {
     const r = R(t);
     const ahead = R(t + 0.06);
     const behind = R(t - 0.06);
     const acc = (ahead.v - behind.v) / 0.12;
     const run = Math.min(1, r.v / 300);
     const lean = Math.max(3, Math.min(30, 9 + acc * 0.018 + 4 * run));
-    const T1 = lean + (75 - lean) * r.touch;
-    const y = 86 + 4 * run - 36 * r.touch;
-    let p = pose({ trunk: T1, spine: 8 * r.touch, neck: -(T1 * 0.58) });
+    const T1 = lean + (75 - lean) * r.low;
+    const y = 86 + 4 * run - 36 * r.low;
+    let p = pose({ trunk: T1, spine: 8 * r.low, neck: -(T1 * 0.58) });
     // Arms pump opposite the legs (bigger when faster, still when standing); the near hand reaches the line in a touch.
     let k = -1;
     while (k + 1 < falls.length && falls[k + 1]!.t <= t) k++;
@@ -652,13 +691,14 @@ export function threeConeDrill(id: string, label: string): MotionDef {
     p = { ...p, shR: T2 + 12 + amp * Math.cos(ph), shL: T2 + 12 - amp * Math.cos(ph), elR: 95, elL: 95 };
     for (const sd of ["L", "R"] as const) {
       const f = footAt(sd, t);
+      const rel = swap ? -f.rel : f.rel;
       // A planted foot rolls its heel up if the ankle would bend past 40° (the deep crouch at a line).
-      p = rollingPlant(p, sd, [0, y], [f.rel, f.lift], 42, f.rot);
+      p = rollingPlant(p, sd, [0, y], [rel, f.lift], 42, swap ? plantedRot(rel) : f.rot);
     }
     if (r.touch > 0) {
       const P = forwardKinematics(p, "side", [0, y]).pts;
-      // In the body's own frame the line is ahead of it (after the turn the figure is drawn mirrored).
-      const target: Vec = [Math.abs(r.line - r.x), BODY.r.hand + 0.5];
+      // In the body's own frame the line is ahead of it until the turn, behind it after (the figure is then mirrored).
+      const target: Vec = [(r.line - r.x) * r.facing * (swap ? -1 : 1), BODY.r.hand + 0.5];
       let hand: Vec = [P.handR[0] + (target[0] - P.handR[0]) * r.touch, P.handR[1] + (target[1] - P.handR[1]) * r.touch];
       // Reach no further than a slightly bent arm: the hand gets there as the body comes down (no snap to straight).
       const d: Vec = [hand[0] - P.shoulder[0], hand[1] - P.shoulder[1]];
@@ -666,19 +706,36 @@ export function threeConeDrill(id: string, label: string): MotionDef {
       const max = (BODY.upperArm + BODY.forearm) * 0.94;
       if (L > max) hand = [P.shoulder[0] + (d[0] * max) / L, P.shoulder[1] + (d[1] * max) / L];
       p = armTo(p, "R", [hand[0], hand[1] - y]);
-      p = { ...p, shL: p.shL + (T2 - 30 - p.shL) * r.touch, elL: p.elL + (40 - p.elL) * r.touch };
     }
-    return { pose: p, pelvis: [r.x, y] };
+    // The other arm folds back beside the body while crouched.
+    if (r.low > 0) p = { ...p, shL: p.shL + (T2 - 30 - p.shL) * r.low, elL: p.elL + (40 - p.elL) * r.low };
+    return { pose: p, y };
+  };
+  const BLEND = 0.09;
+  const keyframes = sampled(T, (t) => {
+    const r = R(t);
+    const here = poseAt(t, false);
+    // Turning on the spot, the limbs pass from the solution for one facing to the solution for the other while the
+    // profile is at its narrowest, so the feet stay on their spots and no joint snaps as the figure flips.
+    const tn = turns.find((x) => x.kind === "plant" && Math.abs(t - x.t) < BLEND);
+    if (!tn) return { pose: here.pose, pelvis: [r.x, here.y] };
+    const w = 0.5 * mj(1 - Math.abs(t - tn.t) / BLEND);
+    return { pose: mix(here.pose, poseAt(t, true).pose, w), pelvis: [r.x, here.y] };
   });
-  // Facing, perspective and the fades, per keyframe.
-  for (const kf of keyframes) {
-    const tk = keyframes.indexOf(kf) * (T / keyframes.length);
+  // ---- Camera: it follows the athlete (where the figure is drawn, perspective included), a little behind the play.
+  const sx = (x: number, z: number) => ZX + (x - ZX) * scaleAt(z);
+  const camS = smoothLoop((t) => 0.8 * sx(R(t).x, R(t).z), T, 0.16);
+  // Facing, perspective, the turns and the fade between reps, per keyframe.
+  for (const [i, kf] of keyframes.entries()) {
+    const tk = i * (T / keyframes.length);
     const r = R(tk);
     if (r.facing === -1) kf.facing = -1;
     kf.zoom = scaleAt(r.z);
+    kf.cam = camS(tk);
     if (r.alpha < 1) kf.alpha = r.alpha;
+    if (r.turn < 1) kf.turn = r.turn;
   }
-  const sc = (z: number, x: number): Vec => [ZX + (x - ZX) * scaleAt(z), 0];
+  const sc = (z: number, x: number): Vec => [sx(x, z), 0];
   const props: PropDef[] = [
     { id: "lineS", kind: "hurdleLine", variant: "agility", at: [XS, 0], layer: "back" },
     { id: "line2", kind: "hurdleLine", variant: "agility", at: [XC2, 0], layer: "back" },
@@ -686,5 +743,44 @@ export function threeConeDrill(id: string, label: string): MotionDef {
     { id: "c2", kind: "cone", variant: "agility", at: sc(30, XC2), size: scaleAt(30), layer: "back" },
     { id: "c3", kind: "cone", variant: "agility", at: sc(C3[1], C3[0]), size: scaleAt(C3[1]), layer: "front" },
   ];
-  return { id, view: "side", label, keyframes, props, zoomAt: ZX, footGrounded: false, stillPhase: 0.12 };
+  // ---- The plan, seen from above: the true L (5 yards, then 5 yards at a right angle). The picture's far cone is set
+  // back and to one side of the camera's axis; the plan straightens that out, so each point of the route keeps its
+  // place between the cones. The passes along the first line are drawn side by side so each can be told apart.
+  const D = XC2 - XS;
+  const plan = (x: number, z: number): Vec => [x - (z / C3[1]) * (C3[0] - XC2), (z * D) / C3[1]];
+  const firstTouch = touches[0]!.t;
+  const secondTouch = touches[1]!.t;
+  const farTurn = turns.find((tn) => tn.kind === "round")!.t;
+  const lane = (t: number, z: number) => {
+    if (t < firstTouch) return -27;
+    if (t < secondTouch) return -18;
+    const off = Math.max(0, 1 - z / 45);
+    return (t < farTurn ? -9 : 2) * off * off;
+  };
+  const path: number[] = [];
+  for (let t = 0.35; t <= tFinish + 1e-6; t += 0.04) {
+    const r = R(t);
+    const q = plan(r.x, r.z);
+    path.push(Math.round(t * 1000) / 1000, Math.round(q[0] * 10) / 10, Math.round((q[1] + lane(t, r.z)) * 10) / 10);
+  }
+  props.push({
+    id: "plan",
+    kind: "courseMap",
+    variant: "route",
+    at: [THREE_CONE_FRAME.x0 + 67, THREE_CONE_FRAME.y1 - 107],
+    w: 120,
+    h: 103,
+    layer: "front",
+    data: {
+      bounds: [XS - 38, -50, XC2 + 54, D + 24],
+      cones: [XS, 0, XC2, 0, XC2, D],
+      lines: [XS, -32, XS, 8, XC2, -32, XC2, 8],
+      path,
+      touches: [firstTouch, XC2, -22, secondTouch, XS, -13],
+      dist: [XS, -42, XC2, -42, 5, XC2 + 30, 0, XC2 + 30, D, 5],
+      start: [XS, 22],
+    },
+  });
+  // Still image: the hand on the second cone's line.
+  return { id, view: "side", label, keyframes, props, zoomAt: ZX, footGrounded: false, stillPhase: (firstTouch + 0.01) / T, frame: { ...THREE_CONE_FRAME } };
 }

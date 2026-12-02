@@ -252,9 +252,9 @@ export const EXERCISE_MOTIONS: Record<string, Builder> = {
   "pro-agility-shuttle": (id) =>
     proAgilityDrill(id, `${S}5-10-5 shuttle, the camera following the athlete; a plan seen from above across the top shows the three lines 5 yards apart, the route and each touch (in the side view the distances are shortened). From a low three-point start over the middle line, sprints 5 yards to one side, brakes with short steps, plants the outside foot at the line with the hips low and touches the line with the hand, turns on the spot and sprints 10 yards to the far line, plants and touches it, then turns and sprints 5 yards back through the middle line.`),
   "t-drill": (id) =>
-    tDrill(id, `${F}Seen from the top of the T, distances shortened: sprints forward from the start cone to the middle cone and touches it, shuffles left and touches, shuffles right past the middle and touches, shuffles back to the middle, then backpedals to the start, staying low without crossing the feet.`),
+    tDrill(id, `${F}Seen from the top of the T, distances shortened; a plan seen from above in the corner shows the T, the route and each touch. Sprints forward from the start cone to the middle cone and touches it, shuffles left and touches, shuffles right past the middle and touches, shuffles back to the middle, then backpedals to the start, staying low without crossing the feet.`),
   "three-cone-drill": (id) =>
-    threeConeDrill(id, `${S}Distances shortened, third cone set back from the camera: sprints to the second cone and touches the line, sprints back and touches the start line, sprints out again, rounds the second cone tightly, runs round the third cone and back round the second, and sprints past the start. Each 180° turn is shown as a quick fade.`),
+    threeConeDrill(id, `${S}Three-cone (L) drill, the camera following the athlete, distances shortened and the third cone set back from the camera; a plan seen from above in the corner shows the L, the route and each touch. Sprints to the second cone and touches the line, turns on the spot, sprints back and touches the start line, sprints out again, rounds the second cone tightly, runs round the third cone and back round the second, and sprints past the start.`),
   "agility-ladder-drills": (id) =>
     agilityLadderDrill(id, `${S}Two feet in each box: quick, light steps on the balls of the feet through the ladder, every foot landing between the rungs, arms driving the rhythm, eyes up.`),
   "reactive-mirror-drill": (id) =>
@@ -273,7 +273,7 @@ export const EXERCISE_MOTIONS: Record<string, Builder> = {
   "single-leg-balance": (id) => coreMove(id, `${S}Balances on one leg with the other knee lifted, making small corrections.`, "single-leg-balance"),
 
   // ------------------------------------------------------------------ Neck
-  "neck-isometrics": (id) => coreMove(id, `${S}Presses the hands into the forehead, then the back of the head, while the neck resists without moving.`, "neck-iso"),
+  "neck-isometrics": (id) => coreMove(id, `${S}Standing tall: one hand presses the forehead, then the other presses the back of the head, while the neck resists so the head does not move. The front view shows the two side presses.`, "neck-iso"),
   "band-neck-training": (id) => coreMove(id, `${S}Band anchored in front and around the back of the head: nods forward, then extends back against the band.`, "neck-band"),
 };
 
@@ -308,6 +308,10 @@ export const EXERCISE_MOTION_VIEWS: Record<string, Partial<Record<View, Builder>
   },
   "incline-dumbbell-fly": {
     front: (id) => dumbbellFlyAbove(id, "View from above. Lying on a bench inclined about 30°, dumbbells together over the upper chest: the arms open out to the sides in a wide arc with a slight, fixed elbow bend, then sweep back together.", 30),
+  },
+  // Four-way neck isometrics: the side view shows the front and back presses, the front view the two side presses.
+  "neck-isometrics": {
+    front: (id) => coreMove(id, `${F}Standing tall: one palm presses the side of the head just above the ear, then the other hand presses the other side, while the neck resists so the head stays upright.`, "neck-iso-sides"),
   },
   "dumbbell-curl": {
     front: (id) => curlFront(id, `${F}Palms forward and upper arms still at the sides: curls both dumbbells up toward the shoulders and lowers them slowly.`),

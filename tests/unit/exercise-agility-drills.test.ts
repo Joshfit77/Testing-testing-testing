@@ -218,23 +218,46 @@ describe("T-drill", () => {
     }
     for (const f of frames) expect(f.pts.soleL[0] - f.pts.soleR[0], "feet never cross").toBeGreaterThan(14);
   });
+  it("shows the T from above: four cones, a 10-yard stem, 5 yards each way along the top, and all three touches", () => {
+    const plan = (def.props ?? []).find((p) => p.kind === "courseMap" && p.variant === "route");
+    expect(plan, "a plan of the course").toBeTruthy();
+    const data = plan!.data as Record<string, number[]>;
+    expect(data.cones!.length / 2).toBe(4);
+    expect(data.touches!.length / 3).toBe(3);
+    // dist = [xa, za, xb, zb, yards, …]
+    const yards = data.dist!.filter((_, i) => i % 5 === 4).sort((a, b) => a - b);
+    expect(yards).toEqual([5, 5, 10]);
+    // The stem is drawn twice as long as each half of the top, as the distances say.
+    const [xl, zl, xm, zm, , , xs, zs] = data.cones!;
+    expect(Math.hypot(xs! - xm!, zs! - zm!) / Math.hypot(xm! - xl!, zm! - zl!)).toBeCloseTo(2, 5);
+  });
 });
 
 describe("three-cone drill", () => {
+  // Reviewed in the Phase 3 audit as hard to read: a small figure, three cones that looked as if they stood in one
+  // line, and turns hidden by a fade. It now turns on the spot in full view, the camera follows the athlete, and a plan
+  // seen from above shows the L.
   const { def, frames } = played("three-cone-drill");
-  it("runs both ways along the line, turns round three times during a fade, and loops round the far cone", () => {
+  it("runs both ways along the line, turns on the spot in full view three times, and loops round the far cone", () => {
     expect(def.view).toBe("side");
-    let flips = 0;
+    let turns = 0;
+    let resets = 0;
     for (let i = 1; i < frames.length; i++) {
       const a = frames[i - 1]!;
       const b = frames[i]!;
-      if ((a.flipX === undefined) !== (b.flipX === undefined)) {
-        flips++;
-        expect(Math.min(a.alpha, b.alpha), "turns happen while faded").toBeLessThan(0.05);
+      if ((a.flipX === undefined) === (b.flipX === undefined)) continue;
+      if (Math.min(a.alpha, b.alpha) < 0.05) {
+        // The jump back to the start line for the next repetition is the only thing a fade hides.
+        resets++;
+      } else {
+        turns++;
+        expect(Math.min(a.turn ?? 1, b.turn ?? 1), "the profile flips while it is narrow").toBeLessThan(0.25);
+        expect(Math.min(a.alpha, b.alpha), "no fade at a turn").toBe(1);
       }
     }
-    // Two line touches, the far cone, and the reset to the start line.
-    expect(flips).toBe(4);
+    // Two line touches and the far cone.
+    expect(turns).toBe(3);
+    expect(resets).toBe(1);
     expect(Math.min(...frames.map((f) => f.zoom?.s ?? 1)), "goes away to the third cone").toBeLessThan(0.7);
   });
   it("touches the second line and the start line with the hand, low", () => {
@@ -248,9 +271,38 @@ describe("three-cone drill", () => {
       const a = frames[i - 1]!;
       const b = frames[i]!;
       if (Math.min(a.alpha, b.alpha) < 0.999 || (a.flipX === undefined) !== (b.flipX === undefined)) continue;
+      // Turning on the spot, the feet pivot.
+      if (Math.min(a.turn ?? 1, b.turn ?? 1) < 0.999) continue;
       for (const k of ["heelL", "heelR", "ballL", "ballR"] as const)
         if (a.pts[k][1] < 0.4 && b.pts[k][1] < 0.4) expect(Math.abs(b.pts[k][0] - a.pts[k][0]), `${k} at ${i}`).toBeLessThan(0.5);
     }
+  });
+  it("the camera follows the athlete, who stays inside the picture at a readable size", () => {
+    const frame = def.frame!;
+    expect(frame, "a fixed picture frame").toBeTruthy();
+    for (const f of frames) {
+      if (f.alpha < 0.999) continue;
+      const x = drawn(f, f.pts.pelvis)[0] - f.cameraX;
+      expect(x, "pelvis inside the picture").toBeGreaterThan(frame.x0 + 20);
+      expect(x).toBeLessThan(frame.x1 - 20);
+      expect(drawn(f, f.pts.head)[1], "head inside the picture").toBeLessThan(frame.y1 - 8);
+    }
+    // A standing athlete (176 cm) takes more than half the picture's height.
+    expect(176 / (frame.y1 - frame.y0)).toBeGreaterThan(0.55);
+  });
+  it("shows the L-shaped course from above: three cones, both 5-yard legs, and both hand touches", () => {
+    const plan = (def.props ?? []).find((p) => p.kind === "courseMap" && p.variant === "route");
+    expect(plan, "a plan of the course").toBeTruthy();
+    const data = plan!.data as Record<string, number[]>;
+    expect(data.cones!.length / 2).toBe(3);
+    expect(data.touches!.length / 3).toBe(2);
+    // dist = [xa, za, xb, zb, yards, …]: one leg along the start line, one out to the third cone, 5 yards each.
+    expect(data.dist!.length / 5).toBe(2);
+    expect([data.dist![4], data.dist![9]]).toEqual([5, 5]);
+    // The two legs are drawn the same length and at a right angle.
+    const [x1, z1, x2, z2, x3, z3] = data.cones!;
+    expect(Math.abs(Math.hypot(x2! - x1!, z2! - z1!) - Math.hypot(x3! - x2!, z3! - z2!))).toBeLessThan(0.5);
+    expect(Math.abs((x2! - x1!) * (x3! - x2!) + (z2! - z1!) * (z3! - z2!))).toBeLessThan(0.5);
   });
 });
 
