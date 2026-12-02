@@ -31,6 +31,19 @@ const gpsActivitySchema = z.object({
     lastAccuracy: z.number().min(0).max(10_000).nullable(),
     /** Straight-line distance across signal gaps that was not counted (m), shown with the activity. */
     uncountedGapM: z.number().int().min(0).max(1_000_000).optional(),
+    /**
+     * Elevation from the device's own altitude readings, sent only when the recording had enough readings the device
+     * rated as accurate (gps-track.ts elevationSummary). Absent means "not known", and nothing is shown for it.
+     */
+    elevation: z
+      .object({
+        gainM: z.number().int().min(0).max(20_000),
+        lossM: z.number().int().min(0).max(20_000),
+        samples: z.number().int().min(1).max(1_000_000),
+        coverage: z.number().min(0).max(1),
+        accuracyM: z.number().min(0).max(100),
+      })
+      .optional(),
   }),
   effort: z.number().int().min(1).max(10).nullable(),
   notes: z.string().trim().max(MAX_NOTES).nullable(),

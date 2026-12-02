@@ -54,7 +54,7 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
     { label: "Moving time", value: formatDuration(a.moving_s), testId: "activity-moving" },
     { label: "Total time", value: formatDuration(a.elapsed_s), testId: "activity-duration" },
     ...(calories != null ? [{ label: "Calories", value: `≈ ${calories.toLocaleString("en-US")} kcal`, testId: "activity-calories", note: "Estimate" }] : []),
-    ...(elevation ? [{ label: "Elevation gain", value: formatElevation(elevation.gainM, unit), testId: "activity-elevation", note: "Estimate" }] : []),
+    ...(elevation ? [{ label: "Climb", value: formatElevation(elevation.gainM, unit), testId: "activity-elevation", note: "Estimate" }] : []),
   ];
   const splits = gps?.splits && gps.splits.length > 0 ? splitRows(gps.splits) : [];
 
@@ -116,7 +116,7 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
             )}
             {elevation && (
               <p data-testid="activity-elevation-note">
-                Elevation is an estimate from your phone&apos;s own altitude readings (about ±{formatElevation(elevation.accuracyM, unit)}); rises smaller than that are not counted.
+                Climb is the elevation gained, an estimate from your phone&apos;s own altitude readings (about ±{formatElevation(elevation.accuracyM, unit)}); rises smaller than that are not counted.
                 {elevation.lossM > 0 ? ` Descent: ${formatElevation(elevation.lossM, unit)}.` : ""}
               </p>
             )}

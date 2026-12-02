@@ -6,6 +6,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { formatPrice, getPlans, hasFeature } from "@/lib/domain/plans";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { getNativePlatform } from "@/server/native";
+import { latestWeightKg } from "@/server/services/activities";
 import { DemoNote } from "@/components/demo/demo-note";
 
 export const metadata = { title: "Record" };
@@ -40,7 +41,13 @@ export default async function RecordPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const { user, profile } = await requireOnboardedUser();
   const supabase = await getServerSupabase();
-  const [guided, plan, native] = await Promise.all([sp.day && sp.up ? loadGuided(supabase, user.id, sp.up, sp.day) : null, getUserPlan(user.id), getNativePlatform()]);
+  const [guided, plan, native, weightKg] = await Promise.all([
+    sp.day && sp.up ? loadGuided(supabase, user.id, sp.up, sp.day) : null,
+    getUserPlan(user.id),
+    getNativePlatform(),
+    // For the calorie estimate shown while recording; with no weight on record there is no estimate.
+    latestWeightKg(supabase, user.id),
+  ]);
   // The configured prices, as on the AI Coach and membership screens; never inside the native app (purchases there go
   // through the App Store or Google Play, which set and show their own prices).
   const pro = getPlans().pro;
@@ -50,7 +57,7 @@ export default async function RecordPage({ searchParams }: { searchParams: Promi
       <BackLink href="/run">Run</BackLink>
       <PageHeader eyebrow="Run" title={guided ? "Guided run" : "Record outdoors"} description="Distance, pace, splits and your route from your phone's GPS." />
       <DemoNote topic="gps" />
-      <GpsRecorder userId={user.id} units={profile.unit_system} initialKind={sp.kind === "walk" ? "walk" : "run"} guided={guided} canRecord={hasFeature(plan, "live_gps")} proPriceLine={proPriceLine} />
+      <GpsRecorder userId={user.id} units={profile.unit_system} initialKind={sp.kind === "walk" ? "walk" : "run"} guided={guided} canRecord={hasFeature(plan, "live_gps")} proPriceLine={proPriceLine} weightKg={weightKg} />
     </div>
   );
 }
