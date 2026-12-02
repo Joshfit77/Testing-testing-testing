@@ -43,6 +43,36 @@ export function rememberProduct(code: string, quality: QualityProduct | null | u
 /** For tests. */
 export function forgetProducts(): void {
   known.clear();
+  inflight.clear();
+}
+
+/** Lookups under way, by barcode: the block shown twice, or mounted twice, shares one request instead of sending two. */
+const inflight = new Map<string, Promise<Known>>();
+
+class LookupError extends Error {
+  constructor(public readonly reason: "rate_limited" | "failed") {
+    super(reason);
+  }
+}
+
+function lookUp(code: string, format: RetailBarcodeFormat | undefined): Promise<Known> {
+  const hit = known.get(code);
+  if (hit) return Promise.resolve(hit);
+  const running = inflight.get(code);
+  if (running) return running;
+  const params = new URLSearchParams({ code });
+  if (format) params.set("format", format);
+  const request = fetch(`/api/foods/barcode?${params}`)
+    .then(async (res) => {
+      const json = (await res.json().catch(() => ({}))) as { quality?: QualityProduct | null; scoreEnabled?: boolean; error?: string };
+      if (!res.ok) throw new LookupError(json.error === "rate_limited" ? "rate_limited" : "failed");
+      const found: Known = { quality: json.quality ?? null, scoreEnabled: Boolean(json.scoreEnabled) };
+      rememberProduct(code, found.quality, found.scoreEnabled);
+      return found;
+    })
+    .finally(() => inflight.delete(code));
+  inflight.set(code, request);
+  return request;
 }
 
 type Load = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; quality: QualityProduct | null; scoreEnabled: boolean } | { kind: "error"; message: string };
@@ -59,24 +89,31 @@ function useProduct(code: string, format: RetailBarcodeFormat | undefined, auto:
     const hit = known.get(code);
     if (hit) return setState({ kind: "ready", ...hit });
     if (!asked) return setState({ kind: "idle" });
-    const ctrl = new AbortController();
+    let shown = true;
     setState({ kind: "loading" });
-    const params = new URLSearchParams({ code });
-    if (format) params.set("format", format);
-    fetch(`/api/foods/barcode?${params}`, { signal: ctrl.signal })
-      .then(async (res) => {
-        const json = (await res.json().catch(() => ({}))) as { quality?: QualityProduct | null; scoreEnabled?: boolean; error?: string };
-        if (!res.ok) {
-          return setState({ kind: "error", message: json.error === "rate_limited" ? "Too many lookups: wait a moment and try again." : "The ingredient list couldn't be loaded right now." });
-        }
-        rememberProduct(code, json.quality ?? null, Boolean(json.scoreEnabled));
-        setState({ kind: "ready", quality: json.quality ?? null, scoreEnabled: Boolean(json.scoreEnabled) });
-      })
-      .catch((e: Error) => {
-        if (e.name === "AbortError") return;
-        setState({ kind: "error", message: typeof navigator !== "undefined" && navigator.onLine === false ? "You're offline. Connect to see this product's ingredients." : "The ingredient list couldn't be loaded. Check your connection." });
-      });
-    return () => ctrl.abort();
+    lookUp(code, format).then(
+      (found) => {
+        if (shown) setState({ kind: "ready", ...found });
+      },
+      (e: unknown) => {
+        if (!shown) return;
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+        setState({
+          kind: "error",
+          message:
+            e instanceof LookupError
+              ? e.reason === "rate_limited"
+                ? "Too many lookups: wait a moment and try again."
+                : "The ingredient list couldn't be loaded right now."
+              : offline
+                ? "You're offline. Connect to see this product's ingredients."
+                : "The ingredient list couldn't be loaded. Check your connection.",
+        });
+      },
+    );
+    return () => {
+      shown = false;
+    };
   }, [code, format, asked, attempt]);
 
   return { state, load: () => setAsked(true), retry: () => setAttempt((n) => n + 1) };

@@ -9,6 +9,11 @@
 import type { FoodBasis } from "@/lib/domain/food-basis";
 
 export const OFF_ATTRIBUTION = "Open Food Facts (community data) — check the label";
+/**
+ * The fields the diary itself reads. The server asks Open Food Facts for the wider OFF_QUALITY_FIELDS
+ * (src/lib/food-quality.ts, a superset of these), so one cached answer serves the scan, the re-check on logging and
+ * the product page.
+ */
 export const OFF_FIELDS = [
   "code",
   "product_name",

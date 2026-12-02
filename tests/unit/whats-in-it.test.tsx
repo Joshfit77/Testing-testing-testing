@@ -111,6 +111,18 @@ describe("What's in it", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("shown twice at once (the scan result and the amount step), still asks once", async () => {
+    fetchMock.mockResolvedValue(answer({ status: "found", product: {}, quality: ZERO, scoreEnabled: false }));
+    render(
+      <>
+        <WhatsInIt code={ZERO.code} />
+        <WhatsInIt code={ZERO.code} />
+      </>,
+    );
+    expect(await screen.findAllByTestId("contents-sweeteners")).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("asks for nothing until tapped where it is only offered (editing a logged entry)", async () => {
     fetchMock.mockResolvedValue(answer({ status: "found", product: {}, quality: ZERO, scoreEnabled: false }));
     render(<WhatsInIt code={ZERO.code} auto={false} />);
