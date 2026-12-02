@@ -127,7 +127,9 @@ describe("tunnel", () => {
     expect(d.uncountedGapM).toBeLessThan(135);
     const totals = trackTotals(finishTrack(s, T0 + 241_000));
     expect(totals.elapsed_s).toBe(241);
-    expect(totals.moving_s).toBe(241);
+    // 100 s before the tunnel and 100 s after it. The 41 s without a usable signal add no distance and, since the
+    // moving-time fix, no moving time either (it used to be 241).
+    expect(totals.moving_s).toBe(200);
   });
 
   it("SIGNAL_LOST_MS is the only gap threshold: 14 s between fixes is not a gap", () => {
@@ -252,7 +254,8 @@ describe("pause and resume", () => {
     expect(s.distanceM - before).toBeLessThan(190);
     const t = trackTotals(finishTrack(s, T0 + 421_000));
     expect(t.elapsed_s).toBe(421);
-    expect(t.moving_s).toBe(121);
+    // 60 s before the pause and 60 s after. The second between Resume and the first fix is waiting (it used to count: 121).
+    expect(t.moving_s).toBe(120);
     expect(gpsDiagnostics(s, T0 + 421_000).ignored.whilePaused).toBe(1);
   });
 
@@ -266,7 +269,9 @@ describe("pause and resume", () => {
     expect(resumeTrack(s, T0 + 21_000)).toBe(s);
     s = feed(s, straight(T0 + 21_000, 30, 3));
     expect(s.status).toBe("recording");
-    expect(trackTotals(finishTrack(s, T0 + 51_000)).moving_s).toBe(36);
+    // 30 s between the 31 fixes. The 5 s before the pause and the second after Resume were waiting for a fix, which
+    // is no longer moving time (it used to be 36).
+    expect(trackTotals(finishTrack(s, T0 + 51_000)).moving_s).toBe(30);
   });
 
   it("a double finish or a fix after finish changes nothing", () => {
@@ -298,8 +303,10 @@ describe("recovery after a reload or crash", () => {
     expect(s.lines).toHaveLength(2);
     expect(s.distanceM - before).toBeLessThan(190);
     const t = trackTotals(finishTrack(s, T0 + 720_000));
-    // Documented behaviour: time away counts as moving time unless the recording was paused.
-    expect(t.moving_s).toBe(720);
+    // The 10 minutes away are elapsed time, not moving time: nothing is known about them, so no distance and no
+    // moving time is counted (60 s before and 60 s after). It used to count all 720 s as moving.
+    expect(t.elapsed_s).toBe(720);
+    expect(t.moving_s).toBe(120);
   });
 
   it("a version-1 draft (no filter, no stats) is upgraded and keeps recording", () => {

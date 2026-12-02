@@ -3,7 +3,7 @@
  * Real outdoor accuracy cannot be tested here: every trace below is generated.
  */
 import { describe, expect, it } from "vitest";
-import { addFix, finishTrack, movingSecondsAt, pauseTrack, resumeTrack, splitsForSave, startTrack, suspendAwareTicker, tick, trackTotals, type GpsFix, type TrackState } from "@/lib/domain/gps-track";
+import { addFix, finishTrack, unpausedSecondsAt, pauseTrack, resumeTrack, splitsForSave, startTrack, suspendAwareTicker, tick, trackTotals, type GpsFix, type TrackState } from "@/lib/domain/gps-track";
 import { formatPace, fromMeters, METERS_PER_MILE, paceSecondsPer, toMeters } from "@/lib/domain/activities";
 import { splitRows } from "@/lib/domain/run-splits";
 
@@ -72,14 +72,20 @@ describe("a stretch with no fixes is a gap, however the clock behaved", () => {
     expect(s.lines).toHaveLength(1);
   });
 
-  it("time moving keeps running through the gap, so the pace shown is the honest, slower one", () => {
+  it("the gap is elapsed time but not moving time, so the pace is the distance counted over the time it was counted in", () => {
+    // (Until the moving-time fix this test expected moving = elapsed: the 5 minutes without fixes were counted as
+    // moving while their distance was not, which made the average pace far slower than the run.)
     let s = fresh();
     for (const f of before) s = addFix(s, f).state;
     for (const f of after) s = addFix(s, f).state;
     s = finishTrack(s, after.at(-1)!.t);
     const t = trackTotals(s);
-    expect(t.moving_s).toBe(t.elapsed_s);
     expect(t.elapsed_s).toBe(Math.round((after.at(-1)!.t - T0) / 1000));
+    // 60 s between the 61 fixes before the gap, 30 s between the 31 after it.
+    expect(t.moving_s).toBe(90);
+    // 270 m in 90 s is 3 m/s, the speed actually run (5:33 /km), not 270 m over the 392 s elapsed (24 min/km).
+    expect(t.distance_m / t.moving_s).toBeGreaterThan(2.9);
+    expect(t.distance_m / t.moving_s).toBeLessThan(3.1);
   });
 });
 
@@ -98,10 +104,11 @@ describe("pause and resume", () => {
     const t = trackTotals(s);
     expect(t.distance_m).toBeGreaterThan(600 * 0.97);
     expect(t.distance_m).toBeLessThan(600 * 1.02);
-    // Moving: 0→102 s and 302→403 s = 203 s. Elapsed: 403 s.
-    expect(t.moving_s).toBe(203);
+    // Moving: 100 s between the fixes before the pause and 100 s between those after it. The clock ran 0→102 s and
+    // 302→403 s = 203 s (what moving time used to be: it included the seconds waiting for a fix). Elapsed: 403 s.
+    expect(t.moving_s).toBe(200);
     expect(t.elapsed_s).toBe(403);
-    expect(movingSecondsAt(s, T0 + 403_000)).toBe(203);
+    expect(unpausedSecondsAt(s, T0 + 403_000)).toBe(203);
   });
 });
 

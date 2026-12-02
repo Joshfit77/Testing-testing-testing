@@ -18,6 +18,7 @@ import {
   currentPosition,
   finishTrack,
   gpsDiagnostics,
+  movingSeconds,
   ignoredReadings,
   isFinishedTooOldToSave,
   isRecoverable,
@@ -30,6 +31,7 @@ import {
   startTrack,
   suspendAwareTicker,
   trackTotals,
+  unpausedSecondsAt,
   type TrackState,
 } from "@/lib/domain/gps-track";
 import { buildScript, completedSets, phaseAt, scriptSeconds, type RunPrescription } from "@/lib/domain/run-session";
@@ -317,13 +319,13 @@ export function GpsRecorder({
     if (track) persist(track, track.status !== "recording");
   }, [track, persist]);
 
-  const moving = track ? Math.round(((): number => {
-    let ms = 0;
-    for (const p of track.periods) ms += Math.max(0, (p.end ?? now) - p.start);
-    return ms / 1000;
-  })()) : 0;
+  // Three clocks. Elapsed: start to now. The session clock: elapsed without the pauses, which a guided session
+  // follows (it must keep going while the GPS is still looking for a fix). Moving: only the time between usable fixes
+  // while moving, which is what the average pace is worked out from (gps-track.ts).
+  const sessionClock = track ? unpausedSecondsAt(track, now) : 0;
+  const moving = track ? movingSeconds(track, now) : 0;
   const elapsed = track ? Math.max(0, Math.round(((track.finishedAt ?? now) - track.startedAt) / 1000)) : 0;
-  const phase = script ? phaseAt(script, moving) : null;
+  const phase = script ? phaseAt(script, sessionClock) : null;
 
   // Cue each phase change (vibration where supported, optional voice).
   useEffect(() => {
@@ -410,7 +412,10 @@ export function GpsRecorder({
         gpsQuality: { gaps: track.gaps, rejected: ignoredReadings(track), lastAccuracy: track.lastAccuracy, uncountedGapM: Math.round(track.stats?.uncountedGapM ?? 0) },
         effort: effort ? Number(effort) : null,
         notes: notes.trim() || null,
-        program: guided && script ? { userProgramId: guided.userProgramId, programDayId: guided.programDayId, completedSets: completedSets(script, guided.prescriptions.length, totals.moving_s) } : null,
+        // The guided session ran on the session clock (pauses excluded), not on GPS moving time.
+        program: guided && script
+          ? { userProgramId: guided.userProgramId, programDayId: guided.programDayId, completedSets: completedSets(script, guided.prescriptions.length, unpausedSecondsAt(track, track.finishedAt ?? Date.now())) }
+          : null,
       });
       if (!res.ok) {
         setSaveError(res.error);
@@ -429,7 +434,7 @@ export function GpsRecorder({
 
   const distance = track?.distanceM ?? 0;
   const pace = track ? currentPace(track, now) : null;
-  const avgPace = paceSecondsPer(distance, Math.max(1, moving), unit);
+  const avgPace = moving > 0 ? paceSecondsPer(distance, moving, unit) : null;
   // The preview route is simplified from every point so far: only redo it when a point was added, not on every clock tick.
   const lines = track?.lines;
   const route = useMemo(() => (lines ? routeForLines(lines, 600) : null), [lines]);
