@@ -105,11 +105,13 @@ fi
 unreleased_features_on
 
 write_app_env
-# The public address is built into the app, so it is rebuilt only when the address or the code changes.
+# The public address is built into the app, so it is rebuilt only when the address or the code changes, or when the
+# build in .next is not the one the preview made (someone ran "npm run build" in this folder: that build is a
+# production build without the preview in it, and it would be served here as if it were the preview).
 BUILT_FOR="${ORIGIN} $(git rev-parse HEAD 2>/dev/null || echo unknown)"
-if [ ! -f .next/BUILD_ID ] || [ "$(cat .preview/built-for 2>/dev/null)" != "$BUILT_FOR" ]; then
+if [ ! -f .next/BUILD_ID ] || [ "$(cat .preview/built-for 2>/dev/null)" != "$BUILT_FOR" ] || [ "$(cat .next/BUILD_ID)" != "$(cat .preview/built-id 2>/dev/null)" ]; then
   say "Building the app" "about 5 minutes"
-  rm -f .preview/built-for
+  rm -f .preview/built-for .preview/built-id
   # A build that fails, or that finishes but does not pass its check, is thrown away and made again from nothing, once.
   # The second one is used as it is (its check is only written to the log), so the check can never keep the app shut.
   { build_app && build_sound; } || {
@@ -117,6 +119,7 @@ if [ ! -f .next/BUILD_ID ] || [ "$(cat .preview/built-for 2>/dev/null)" != "$BUI
     rm -rf .next
     build_app && { build_sound || true; }
   } || fail "Building the app" "the build failed"
+  cat .next/BUILD_ID > .preview/built-id
   echo "$BUILT_FOR" > .preview/built-for
 fi
 

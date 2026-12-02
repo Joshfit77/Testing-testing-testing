@@ -118,6 +118,11 @@ rules were missing, with no error. The cache is now keyed to the app's source (`
 `next.config.ts`), so a changed source always gets a clean cache and a rebuild of the same source still reuses it.
 This applies to every production build, not only the preview's.
 
+**A build made by hand in the same folder.** The preview keeps a note of the build it made (`.preview/built-id`, the
+build's own identifier, beside `.preview/built-for`, the address and commit it was made for). If the build in `.next`
+is not that one, for example because someone ran `npm run build` in the codespace, the preview builds its own again
+when it next starts. Before 2 December 2026 it served the build it found: a production build with no preview in it.
+
 `.devcontainer/devcontainer.json` starts `scripts/preview/start.sh` whenever the codespace starts. That script starts
 the local Supabase stack in Docker, loads the sample member once (`scripts/demo/seed-demo.ts`), builds the app in demo
 mode, checks the build (`scripts/preview/check-build.mjs`: every browser component a screen's own server bundle

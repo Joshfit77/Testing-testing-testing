@@ -57,7 +57,9 @@ for (const size of sizes) {
       await expect(page.locator("main").getByText(/Oats, rolled|Egg, large|Greek yogurt/).first()).toBeVisible();
 
       await page.goto("/run");
-      await expect(page.locator("main").getByText(/mi|km/).first()).toBeVisible();
+      // A distance with its unit as a whole word. A bare /mi|km/ also matches words such as "Commit" in the preview's
+      // version indicator, which sits closed (hidden) in the bar above the screen.
+      await expect(page.locator("main").getByText(/\d\s?(mi|km)\b/).first()).toBeVisible();
       await page.goto("/run/activities");
       await expect(page.locator("main").getByRole("link").first()).toBeVisible();
 

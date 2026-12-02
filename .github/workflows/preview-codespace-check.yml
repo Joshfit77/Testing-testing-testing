@@ -108,7 +108,7 @@ jobs:
         run: |
           id="$(docker ps -q --filter "label=devcontainer.local_folder=$PWD")"
           [ -n "$id" ] || { echo "::error::The container was not found"; exit 1; }
-          built="$(cat .preview/built-for)"
+          built="$(cat .preview/built-for) $(cat .preview/built-id)"   # what it was built for, and which build it is
           docker kill "$id" > /dev/null   # everything inside stops at once; Docker's lock files are left behind
           echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
           $DEVCONTAINER up --workspace-folder . --skip-post-attach
@@ -121,7 +121,7 @@ jobs:
             fi
             sleep 10
           done
-          [ "$(cat .preview/built-for)" = "$built" ] || { echo "::error::The app was rebuilt after a plain restart"; exit 1; }
+          [ "$(cat .preview/built-for) $(cat .preview/built-id)" = "$built" ] || { echo "::error::The app was rebuilt after a plain restart"; exit 1; }
           cat .preview/docker.log 2>/dev/null | grep -i "lock file" || true
       - name: After the restart the sample member's data is still there and the app can be used
         run: |
