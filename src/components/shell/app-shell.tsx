@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { MAIN_TABS, isActive, isSidebarTabActive, isTabActive, visibleSecondary } from "./nav-config";
 import { ActiveWorkoutPill } from "./active-workout-pill";
 import { ActiveRunPill } from "./active-run-pill";
-import { NavigationProgress } from "./navigation-progress";
+import { NavigationPlaceholder, NavigationProgress, usePendingPath } from "./navigation-progress";
 import { OfflineBanner } from "./offline-banner";
 import { ShellUserProvider } from "./shell-context";
 import { RESTORE_SCROLL_ATTR } from "./scroll-memory";
@@ -55,6 +55,8 @@ export function applyDisplayPrefs(textSize: TextSize, reduceMotion: boolean) {
 
 export function AppShell({ children, userId, displayName, isAdmin, plan, textSize, reduceMotion, redLetters = true, biblePageTheme = "dark", signOutAction, today }: AppShellProps) {
   const pathname = usePathname();
+  // The tab a tap is heading to lights up at once, not when its screen arrives (as a native tab bar does).
+  const navPath = usePendingPath() ?? pathname;
   const secondary = visibleSecondary({ isAdmin });
   const [collapsed, setCollapsed] = useState(false);
   const shellUser = useMemo(() => ({ userId, displayName, plan, today }), [userId, displayName, plan, today]);
@@ -127,7 +129,7 @@ export function AppShell({ children, userId, displayName, isAdmin, plan, textSiz
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main sections">
             {MAIN_TABS.map((item) => {
-              const active = isSidebarTabActive(pathname, item, secondary);
+              const active = isSidebarTabActive(navPath, item, secondary);
               return (
                 <Link key={item.href} href={tabHrefs[item.href] ?? item.href} {...restoreScroll} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={sideLink(active)}>
                   <item.icon className={cn("size-5 shrink-0", active && "text-gold")} aria-hidden />
@@ -138,7 +140,7 @@ export function AppShell({ children, userId, displayName, isAdmin, plan, textSiz
             })}
             <div className="my-3 border-t border-border" role="presentation" />
             {secondary.map((item) => {
-              const active = isActive(pathname, item.href);
+              const active = isActive(navPath, item.href);
               return (
                 <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={sideLink(active)}>
                   <item.icon className={cn("size-5 shrink-0", active && "text-gold")} aria-hidden />
@@ -173,6 +175,9 @@ export function AppShell({ children, userId, displayName, isAdmin, plan, textSiz
           </div>
         </aside>
 
+        {/* While a slow move to another screen is in flight, a placeholder of it covers the content area. */}
+        <NavigationPlaceholder collapsed={collapsed} />
+
         <div className={cn("transition-[padding] duration-300", collapsed ? "md:pl-20" : "md:pl-64")}>
           <OfflineBanner />
           <main id="main" className="mx-auto w-full max-w-6xl px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+0.25rem)] md:px-8 md:pb-12 md:pt-8">
@@ -191,7 +196,7 @@ export function AppShell({ children, userId, displayName, isAdmin, plan, textSiz
         <nav aria-label="Main sections" data-hide-with-keyboard className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[#1f1c17] bg-[#0a0a0a]/95 backdrop-blur md:hidden">
           <ul className="mx-auto grid max-w-lg grid-cols-5">
             {MAIN_TABS.map((item) => {
-              const active = isTabActive(pathname, item);
+              const active = isTabActive(navPath, item);
               return (
                 <li key={item.href} className="min-w-0">
                   <Link
