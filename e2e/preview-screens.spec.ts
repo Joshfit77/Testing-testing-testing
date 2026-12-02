@@ -83,7 +83,7 @@ test("pictures of every main area, as Pro and as Free", async ({ page }, info) =
   for (const [name, address] of MORE) await shoot(name, address, ++n);
   // The newest completed run, opened from the run dashboard's recent activities.
   await page.goto("/run", { waitUntil: "load" });
-  const recent = page.getByTestId("run-recent").getByRole("link").first();
+  const recent = page.getByTestId("run-recent").locator('a[href^="/run/activities/"]').first();
   if (await recent.count()) {
     await recent.click();
     await page.waitForURL(/\/run\/activities\//);

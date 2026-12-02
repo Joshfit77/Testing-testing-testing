@@ -42,12 +42,13 @@ export function ProfileButton({ className }: { className?: string }) {
   return (
     <Link
       href="/profile"
-      aria-label={`Profile and settings for ${displayName}`}
       className={cn("group relative inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none", className)}
     >
-      <span className="flex size-9 items-center justify-center rounded-full border border-gold/70 bg-elevated text-[0.8125rem] font-bold text-champagne transition-colors group-hover:border-gold-highlight group-focus-visible:ring-2 group-focus-visible:ring-gold-highlight">
+      <span aria-hidden className="flex size-9 items-center justify-center rounded-full border border-gold/70 bg-elevated text-[0.8125rem] font-bold text-champagne transition-colors group-hover:border-gold-highlight group-focus-visible:ring-2 group-focus-visible:ring-gold-highlight">
         {initials(displayName)}
       </span>
+      {/* The initials are a picture of the member, not a label: the link's name is said in full. */}
+      <span className="sr-only">Profile and settings for {displayName}</span>
     </Link>
   );
 }

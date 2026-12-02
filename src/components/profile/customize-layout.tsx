@@ -34,10 +34,14 @@ function SectionList<T extends string>({ order, hidden, labels, always, place, o
       {order.map((m, i) => {
         const off = hidden.has(m) && m !== always;
         return (
-          <li key={m} className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2", off && "opacity-60")}>
+          <li key={m} className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2", off && "bg-elevated/40")}>
+            {/* A hidden row is said in words and set in the muted colour; fading the whole row made its text too faint to read. */}
             <span className="min-w-[9rem] flex-1">
-              <span className="block text-body font-semibold">{labels[m].title}</span>
-              <span className="block text-sm text-muted-foreground">{labels[m].body}</span>
+              <span className={cn("block text-body font-semibold", off && "text-muted-foreground")}>{labels[m].title}</span>
+              <span className="block text-sm text-muted-foreground">
+                {off ? "Hidden · " : ""}
+                {labels[m].body}
+              </span>
             </span>
             <Button type="button" variant="ghost" size="icon" onClick={() => onMove(m, -1)} disabled={i === 0} aria-label={`Move ${labels[m].title} up`}>
               <ArrowUp aria-hidden />

@@ -59,6 +59,14 @@ jobs:
           E2E_WEBKIT: "1"
           E2E_BASE_URL: http://localhost:3500
         run: npx playwright test e2e/preview-tour.spec.ts --project=mobile --project=iphone-webkit
+      - name: Accessibility of the screens changed in the experience pass (WCAG A and AA, phone and laptop)
+        env:
+          E2E_DEMO: "1"
+          E2E_PREVIEW: "1"
+          E2E_A11Y: "1"
+          E2E_DESKTOP: "1"
+          E2E_BASE_URL: http://localhost:3500
+        run: npx playwright test e2e/preview-a11y.spec.ts --project=mobile --project=desktop --retries=0
       - name: Recovery drill (the app and the test database are stopped; the preview brings them back by itself)
         run: |
           kill "$(cat .preview/app.pid)"

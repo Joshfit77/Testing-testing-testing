@@ -51,7 +51,7 @@ test("the screens changed in the experience pass meet the WCAG A and AA checks",
   }
   // The newest completed run, opened from the dashboard's recent activities.
   await page.goto("/run", { waitUntil: "load" });
-  const recent = page.getByTestId("run-recent").getByRole("link").first();
+  const recent = page.getByTestId("run-recent").locator('a[href^="/run/activities/"]').first();
   if (await recent.count()) {
     await recent.click();
     await page.waitForURL(/\/run\/activities\//);

@@ -52,7 +52,6 @@ export function RankGrid({ progress, onOpen }: { progress: CategoryProgress; onO
               <button
                 type="button"
                 onClick={() => onOpen(r)}
-                aria-label={`${r.name}, ${r.reference}, rank ${r.level} of 9, ${r.earned ? "earned" : "locked"}`}
                 className={cn(
                   "group flex h-full w-full flex-col items-center gap-1 rounded-xl border p-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight",
                   current ? "border-gold bg-gold/10 shadow-[0_0_24px_-10px_rgba(201,165,76,0.9)]" : r.earned ? "border-gold-muted/60 bg-card" : "border-border bg-card/60",
@@ -85,6 +84,10 @@ export function RankGrid({ progress, onOpen }: { progress: CategoryProgress; onO
                   )}
                 </span>
                 <span className={cn("text-xs font-semibold leading-tight", r.earned ? "text-foreground" : "text-muted-foreground")}>{r.name}</span>
+                {/* The spoken name is the button's own text plus this, so it always contains what is on screen. */}
+                <span className="sr-only">
+                  , {r.reference}, rank {r.level} of 9, {r.earned ? "earned" : "locked"}.{" "}
+                </span>
                 <span className="text-[0.6875rem] leading-tight text-muted-foreground tabular-nums">
                   {r.earned ? (r.earnedAt ? shortDate(r.earnedAt) : "Earned") : next ? `${left.toLocaleString("en-US")} ${unit(left)} to go` : `${r.threshold.toLocaleString("en-US")} ${unit(r.threshold)}`}
                 </span>
