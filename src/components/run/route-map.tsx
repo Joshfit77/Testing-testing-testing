@@ -41,7 +41,10 @@ export function distanceMarkers(lines: LngLat[][], unit: "km" | "mi"): { n: numb
  * owner configures a tile provider (see map-tiles.ts), its map is drawn underneath, dimmed so the route stays legible.
  * Each unbroken stretch is a solid line; a pause or a stretch without signal shows as a faint dashed join that is not
  * counted. Start and finish are marked, with a marker at each kilometre or mile and a scale bar. North is up.
- * While recording, `current` adds where the smoothed track puts you now, with its uncertainty.
+ * While recording, `current` adds where the smoothed track puts you now, with its uncertainty; with a position but no
+ * line yet (the first seconds of a recording) the position alone is drawn.
+ *
+ * This is also what the interactive map (run-map.tsx) shows until it is ready, and whenever it can't be used.
  */
 export function RouteMap({
   coordinates,
@@ -50,6 +53,7 @@ export function RouteMap({
   unit = "km",
   current,
   tiles = tileConfigFromEnv(),
+  testId = "route-map",
 }: {
   coordinates: LngLat[][];
   className?: string;
@@ -58,10 +62,12 @@ export function RouteMap({
   current?: { lat: number; lng: number; accuracy: number } | null;
   /** Map tiles to draw underneath; defaults to the environment's configuration (off unless the owner sets one). */
   tiles?: TileConfig | null;
+  /** The drawing's test id (the interactive map wraps this drawing and keeps "route-map" for itself). */
+  testId?: string;
 }) {
   const id = useId();
   const lines = coordinates.filter((l) => l.length >= 2);
-  if (!lines.length) return null;
+  if (!lines.length && !current) return null;
   const all = lines.flat();
   if (current) all.push([current.lng, current.lat]);
   const lat0 = all.reduce((s, p) => s + p[1], 0) / all.length;
@@ -113,25 +119,27 @@ export function RouteMap({
         ];
   const bar = (steps.find(([m]) => (m as number) >= target) ?? steps.at(-1)!) as [number, string];
   const barPx = bar[0] * scale;
-  const start = pt(lines[0]![0]!);
-  const end = pt(lines.at(-1)!.at(-1)!);
+  const start = lines.length ? pt(lines[0]![0]!) : null;
+  const end = lines.length ? pt(lines.at(-1)!.at(-1)!) : null;
   const markers = distanceMarkers(lines, unit);
   // Keep the map readable on long routes: at most about ten markers.
   const every = markers.length > 10 ? Math.ceil(markers.length / 10) : 1;
   const breaks = lines.slice(1).map((l, i) => [pt(lines[i]!.at(-1)!), pt(l[0]!)] as const);
   const here = current ? pt([current.lng, current.lat]) : null;
+  const anchor = start ?? here ?? ([W / 2, H / 2] as const);
   // The map area in [lng, lat], from the drawing's corners.
   const toLngLat = (sx: number, sy: number): LngLat => [((sx - ox) / scale + minX) / (k * M), -((sy - oy) / scale + minY) / M];
   const [west, north] = toLngLat(0, 0);
   const [east, south] = toLngLat(W, H);
   const mapTiles = tiles ? tilesForBounds([west, south, east, north], tileZoom(scale, lat0, tiles.maxZoom)) : [];
   // Grid lines one scale-bar length apart, anchored to the start so the squares stay put as the route grows.
-  const grid = !mapTiles.length && barPx >= 12 ? { x: (start[0] % barPx) - barPx, y: (start[1] % barPx) - barPx } : null;
+  const grid = !mapTiles.length && barPx >= 12 ? { x: (anchor[0] % barPx) - barPx, y: (anchor[1] % barPx) - barPx } : null;
+  const defaultLabel = lines.length ? `Route map with ${lines.length} recorded ${lines.length === 1 ? "stretch" : "stretches"}` : "Your position; the route appears as you move";
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={className} role="img" aria-labelledby={`${id}-t`} data-testid="route-map">
+    <svg viewBox={`0 0 ${W} ${H}`} className={className} role="img" aria-labelledby={`${id}-t`} data-testid={testId}>
       {/* One string: React server-renders a title element only from a single string child, so two children came out
           empty on the server and filled in the browser (hydration error #418 on every run's page). */}
-      <title id={`${id}-t`}>{`${label ?? `Route map with ${lines.length} recorded ${lines.length === 1 ? "stretch" : "stretches"}`}${markers.length ? `, ${markers.length} ${unit} marker${markers.length === 1 ? "" : "s"}` : ""}`}</title>
+      <title id={`${id}-t`}>{`${label ?? defaultLabel}${markers.length ? `, ${markers.length} ${unit} marker${markers.length === 1 ? "" : "s"}` : ""}`}</title>
       <defs>
         <clipPath id={`${id}-clip`}>
           <rect x="0" y="0" width={W} height={H} rx="14" />
@@ -182,10 +190,12 @@ export function RouteMap({
             </g>
           );
         })}
-      <circle cx={start[0]} cy={start[1]} r="5" fill="#5fc49a" stroke="#0b0a07" strokeWidth="2">
-        <title>Start</title>
-      </circle>
-      {!here && (
+      {start && (
+        <circle cx={start[0]} cy={start[1]} r="5" fill="#5fc49a" stroke="#0b0a07" strokeWidth="2">
+          <title>Start</title>
+        </circle>
+      )}
+      {!here && end && (
         <circle cx={end[0]} cy={end[1]} r="5" fill="#f08a8a" stroke="#0b0a07" strokeWidth="2">
           <title>Finish</title>
         </circle>

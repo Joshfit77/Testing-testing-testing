@@ -8,6 +8,8 @@ export const publicEnv = {
   siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   /** Cloudflare Turnstile site key (public): set together with CAPTCHA protection in Supabase (F-7); unset, no check. */
   turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
+  /** Optional MapLibre style URL for the route map's background (src/lib/domain/map-style.ts); unset, no basemap. */
+  mapStyleUrl: process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "",
 };
 
 export function isSupabaseConfigured(): boolean {

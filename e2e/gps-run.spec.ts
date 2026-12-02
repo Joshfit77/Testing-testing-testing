@@ -101,7 +101,10 @@ test.describe("live GPS runs and walks", () => {
     page.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 160)));
     await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(page.getByTestId("route-map").locator("title").first()).toHaveText(/^Route of this walk/);
+    // (The map is now interactive where the browser can draw it, and the plain drawing otherwise: its name for a screen
+    // reader is on the map itself either way. Until the interactive map this was the drawing's <title> element.)
+    await expect(page.getByTestId("route-map")).toHaveAttribute("aria-label", /^Route of this walk/);
+    await expect(page.getByTestId("route-map")).toHaveAttribute("data-map", /^(interactive|drawing)$/);
     expect(pageErrors).toEqual([]);
 
     await page.goto("/run?tab=history");

@@ -143,6 +143,9 @@ write_app_env() {
       echo "MEMORY_ENCRYPTION_KEY=$(cat .preview/memory.key)"
       echo "DEMO_ACCOUNT_EMAIL=${DEMO_ACCOUNT_EMAIL}"
       echo "DEMO_ACCOUNT_PASSWORD=${DEMO_ACCOUNT_PASSWORD}"
+      # The run map's street-map background, in the private preview only (docs/premium-ux/MAP-PROVIDERS.md: OpenFreeMap,
+      # free and key-less; production needs the owner's approval). Unreachable, the route is still drawn.
+      echo "NEXT_PUBLIC_MAP_STYLE_URL=${PREVIEW_MAP_STYLE_URL-https://tiles.openfreemap.org/styles/dark}"
       # Empty (not unset), so nothing from a local .env file is loaded either: no payments, no AI provider.
       for k in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET REVENUECAT_SECRET_API_KEY REVENUECAT_WEBHOOK_AUTH REVENUECAT_PUBLIC_KEY_IOS REVENUECAT_PUBLIC_KEY_ANDROID ANTHROPIC_API_KEY; do echo "${k}="; done
       [ -n "${AUTH_RATE_LIMIT_SCALE:-}" ] && echo "AUTH_RATE_LIMIT_SCALE=${AUTH_RATE_LIMIT_SCALE}"

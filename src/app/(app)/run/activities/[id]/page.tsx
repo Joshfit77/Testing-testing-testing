@@ -15,7 +15,7 @@ import { formatDuration } from "@/lib/domain/units";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { getActivity, getActivityGpsDetail, latestWeightKg } from "@/server/services/activities";
-import { RouteMap } from "@/components/run/route-map";
+import { RunMap } from "@/components/run/run-map";
 import { Notice } from "@/components/common/states";
 
 export const metadata = { title: "Activity" };
@@ -128,7 +128,7 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
         <Card>
           <CardContent className="space-y-2 pt-5">
             <h2 className={heading}>Route</h2>
-            <RouteMap coordinates={gps.route.coordinates} className="w-full" unit={unit} label={`Route of this ${label.toLowerCase()}`} />
+            <RunMap coordinates={gps.route.coordinates} unit={unit} label={`Route of this ${label.toLowerCase()}`} />
             <p className="text-xs text-muted-foreground" data-testid="route-private">
               Only you can see this route. Drawn from your own GPS points{gps.route.coordinates.length > 1 ? "; breaks are pauses or stretches without a usable signal" : ""}.
             </p>

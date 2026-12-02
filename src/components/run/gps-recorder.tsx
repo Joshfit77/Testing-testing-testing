@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { NativeSelect, Textarea } from "@/components/ui/input";
 import { Notice } from "@/components/common/states";
 import { confirmDialog } from "@/components/ui/confirm";
-import { RouteMap } from "@/components/run/route-map";
+import { RunMap } from "@/components/run/run-map";
 import { formatDistance, formatHms, formatPace, paceSecondsPer, type ActivityKind, type DistanceUnit } from "@/lib/domain/activities";
 import {
   addFix,
@@ -42,6 +42,9 @@ import { attachScreen, keepRecording, routeError, routeFix, shouldKeep, takeBack
 import { saveGpsActivityAction } from "@/server/actions/gps-activities";
 import { vibrate } from "@/lib/native";
 import { withTimeout } from "@/lib/with-timeout";
+
+/** No line recorded yet (one shared value, so the map isn't handed a new empty route on every clock tick). */
+const NO_ROUTE: [number, number][][] = [];
 
 /** How long Continue waits for the native journal to be read (a local file; normally milliseconds). */
 const NATIVE_READ_TIMEOUT_MS = 5000;
@@ -438,6 +441,12 @@ export function GpsRecorder({
   // The preview route is simplified from every point so far: only redo it when a point was added, not on every clock tick.
   const lines = track?.lines;
   const route = useMemo(() => (lines ? routeForLines(lines, 600) : null), [lines]);
+  // Where the smoothed track puts the member now: a new object only when a fix moved it, not on every clock tick.
+  const trackFilter = track?.filter;
+  const trackSignalLost = track?.signalLost;
+  const trackStatus = track?.status;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the position depends on these three fields of the track only
+  const position = useMemo(() => (track ? currentPosition(track) : null), [trackFilter, trackSignalLost, trackStatus]);
   const diag = track ? gpsDiagnostics(track, now) : null;
   const source = locationSourceLabel();
 
@@ -606,7 +615,7 @@ export function GpsRecorder({
             </div>
           ))}
         </dl>
-        {route && <RouteMap coordinates={route.coordinates} className="w-full" unit={unit} />}
+        {route && <RunMap coordinates={route.coordinates} unit={unit} label={`Route of this ${track.kind}`} />}
         {track.gaps > 0 && (
           <p className="text-sm text-muted-foreground" data-testid="gps-gap-note">
             The signal dropped {track.gaps} time{track.gaps === 1 ? "" : "s"}; no distance was added for those stretches
@@ -725,7 +734,8 @@ export function GpsRecorder({
         ))}
       </dl>
 
-      {route && <RouteMap coordinates={route.coordinates} className="w-full" unit={unit} current={currentPosition(track)} />}
+      {/* The map has its place from the start: the position appears with the first fix, the line as you move. */}
+      <RunMap coordinates={route?.coordinates ?? NO_ROUTE} unit={unit} current={position} live label={`Live map of this ${track.kind}`} />
 
       {diag && <GpsDetails d={diag} unit={unit} source={source} />}
 
