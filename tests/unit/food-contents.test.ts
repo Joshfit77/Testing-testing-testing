@@ -245,6 +245,31 @@ describe("additives a product lists: tags first, the ingredient text second", ()
     expect(listedAdditives({ additives: [], ingredientsText: null })).toEqual([]);
   });
 
+  it("lists one additive once when the tags and the text write it more and less exactly", () => {
+    // As Open Food Facts returns a zero-sugar cola: the tag is the exact variant (e960c, which the app can't name), the
+    // text says "steviol glycosides" (which it can, as e960). One entry, with the name.
+    const cola = { additives: ["e150d", "e331", "e338", "e950", "e951", "e960c"], ingredientsText: "carbonated water, colour (e150d), acid (phosphoric acid), sweeteners (aspartame, acesulfame-k, enzymatically produced steviol glycosides), natural flavourings, caffeine flavouring, acidity regulator (sodium citrates)" };
+    expect(listedAdditives(cola)).toEqual([
+      { code: "e150d", from: "tags" },
+      { code: "e331", from: "tags" },
+      { code: "e338", from: "tags" },
+      { code: "e950", from: "tags" },
+      { code: "e951", from: "tags" },
+      { code: "e960", from: "tags" },
+    ]);
+    const c = productContents(off({ product_name: "Cola Zero", quantity: "330 ml", categories_tags: ["en:beverages"], nutriments: { "energy-kcal_100g": 0 }, additives_tags: cola.additives.map((a) => `en:${a}`), ingredients_text: cola.ingredientsText }));
+    expect(group(c, "sweeteners")).toEqual(["Acesulfame K (E950)", "Aspartame (E951)", "Steviol glycosides (stevia) (E960)"]);
+    expect(group(c, "caffeine")).toEqual(["Caffeine"]);
+    // A bare tag with the exact form in the text: the exact, named one is kept.
+    expect(listedAdditives({ additives: ["e150"], ingredientsText: "Water, colour: E150d" })).toEqual([{ code: "e150d", from: "tags" }]);
+    // Neither can be named: the more exact spelling is kept, once.
+    expect(listedAdditives({ additives: ["e472"], ingredientsText: "emulsifier: E472a" })).toEqual([{ code: "e472a", from: "tags" }]);
+    expect(listedAdditives({ additives: ["e472a"], ingredientsText: "emulsifier: E472" })).toEqual([{ code: "e472a", from: "tags" }]);
+    // Two lettered forms are different additives (plain caramel and sulphite ammonia caramel): both stay.
+    expect(listedAdditives({ additives: ["e150a", "e150d"], ingredientsText: null }).map((a) => a.code)).toEqual(["e150a", "e150d"]);
+    expect(listedAdditives({ additives: ["e160a", "e160c"], ingredientsText: "colour: E160a" }).map((a) => a.code)).toEqual(["e160a", "e160c"]);
+  });
+
   it("gives the evidence section the same list, so an additive only in the text still gets its reviewed entry", () => {
     const full = withListedAdditives(DIET_DRINK);
     expect(full.additives).toEqual(["e150d", "e338", "e331", "e951", "e950", "e955"]);

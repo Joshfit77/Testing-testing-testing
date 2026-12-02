@@ -134,18 +134,36 @@ export function additiveGroup(code: string): ContentGroupId {
 
 /**
  * The additive codes a product lists: the source's tags first, then any others named in its ingredient text.
- * A numbered variant ("e101i") and its parent ("e101") are one additive.
+ *
+ * One additive is listed once, however its data writes it:
+ *   - a numbered variant and its parent ("e101i" and "e101") are the same additive;
+ *   - a bare number and a lettered form of it ("e150" with "e150d", or the tag "e960c" with the "steviol glycosides"
+ *     the text names, which the app knows as "e960") are the same additive written more and less exactly. The one the
+ *     app can name is kept, so the member reads a name instead of a number; if it can name both or neither, the
+ *     lettered (more exact) one. Two lettered forms ("e150a" and "e150d") are different additives and both stay.
  */
 export function listedAdditives(p: Pick<QualityProduct, "additives" | "ingredientsText">): { code: string; from: "tags" | "ingredients" }[] {
   const out: { code: string; from: "tags" | "ingredients" }[] = [];
-  const seen = new Set<string>();
+  const parts = (code: string) => {
+    const m = /^e(\d{3,4})([a-z]?)$/.exec(code);
+    return m ? { number: m[1]!, letter: m[2]! } : null;
+  };
   const add = (raw: string, from: "tags" | "ingredients") => {
-    const code = raw.toLowerCase();
-    const base = stripVariant(code);
-    if (seen.has(base)) return;
-    seen.add(base);
+    const lower = raw.toLowerCase();
     // Keep the lettered form the app describes ("e150d"); a roman-numeral variant it has no entry for becomes its parent.
-    out.push({ code: ADDITIVES[code] ? code : base, from });
+    const code = ADDITIVES[lower] ? lower : stripVariant(lower);
+    if (out.some((x) => x.code === code)) return;
+    const mine = parts(code);
+    const twin = mine ? out.findIndex((x) => parts(x.code)?.number === mine.number && (parts(x.code)!.letter === "" || mine.letter === "")) : -1;
+    if (twin < 0) {
+      out.push({ code, from });
+      return;
+    }
+    const other = out[twin]!;
+    const named = (c: string) => Boolean(ADDITIVES[c]);
+    const keepNew = named(code) !== named(other.code) ? named(code) : mine!.letter !== "";
+    // Listed by the source's tags if either spelling was.
+    out[twin] = { code: keepNew ? code : other.code, from: other.from === "tags" || from === "tags" ? "tags" : "ingredients" };
   };
   for (const code of p.additives) add(code, "tags");
   if (p.ingredientsText) for (const code of additivesInText(p.ingredientsText)) add(code, "ingredients");
