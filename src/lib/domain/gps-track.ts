@@ -940,5 +940,8 @@ export function recoverTrack(s: TrackState): TrackState {
   if (s.status === "paused" || s.status === "finished") return s;
   // Version 1 drafts have no filter or stats: the next fix starts a new line with a fresh filter anyway.
   const upgraded = { ...s, version: 2 as const, stats: s.stats ?? emptyStats(), rejected: { ...s.rejected, stale: s.rejected.stale ?? 0 } };
-  return { ...upgraded, signalLost: s.lines.length > 0, breakReason: s.lines.length > 0 ? "recovery" : null, gaps: s.lines.length > 0 ? s.gaps + 1 : s.gaps };
+  // An auto-pause does not outlive the app being closed: whether the member is standing still is decided afresh from
+  // the next fixes, and the clock runs on from where it stopped, as it does for any other recording that is continued.
+  const running = autoResumeAt(upgraded, 0);
+  return { ...running, signalLost: s.lines.length > 0, breakReason: s.lines.length > 0 ? "recovery" : null, gaps: s.lines.length > 0 ? s.gaps + 1 : s.gaps };
 }

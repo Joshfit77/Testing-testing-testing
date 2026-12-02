@@ -254,6 +254,19 @@ describe("auto-pause", () => {
     expect(setAutoPause(done, true, T0 + 111_000)).toBe(done);
   });
 
+  it("an auto-pause does not outlive the app being closed: a continued recording is running, not auto-paused", () => {
+    const saved = JSON.parse(JSON.stringify(runThenStand(true, 30))) as TrackState;
+    expect(saved.autoPaused).toBe(true);
+    const closedAt = saved.periods[0]!.end!;
+    const s = recoverTrack(saved);
+    expect(s.autoPaused).toBe(false);
+    // The clock runs on from where the auto-pause stopped it, with one open period and no overlap.
+    expect(s.periods).toEqual([{ start: T0, end: closedAt }, { start: closedAt, end: null }]);
+    expect(s.autoPause).toBe(true);
+    expect(s.signalLost).toBe(true);
+    expect(s.breakReason).toBe("recovery");
+  });
+
   it("finishing while auto-paused leaves every period closed and the flag cleared", () => {
     const s = finishTrack(runThenStand(true, 30), T0 + 100_000);
     expect(s.autoPaused).toBe(false);

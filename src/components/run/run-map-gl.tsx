@@ -104,8 +104,6 @@ export function RunMapGl({ lines, unit, current, live, styleUrl, raster, visible
   const [ready, setReady] = useState(false);
   // Following the runner is on from the start of a live recording, and off once they move the map themselves.
   const [following, setFollowing] = useState(live);
-  const followingRef = useRef(live);
-  followingRef.current = following;
 
   // The latest props, for callbacks created once with the map.
   const latest = useRef({ lines, current, raster, base: null as StyleSpecification | null, onReady, onFail, onBasemap });
