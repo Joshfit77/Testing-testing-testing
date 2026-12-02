@@ -11,6 +11,7 @@ import { ForgetDeviceData } from "@/components/platform/forget-device-data";
 import { TRANSLATION } from "@/data/content";
 import { scriptureText } from "@/data/scripture";
 import { DemoEntry } from "@/components/demo/demo-entry";
+import { PreviewVersion } from "@/components/demo/preview-version";
 import { isDemoMode } from "@/server/demo";
 
 const GATE_VERSE = scriptureText(
@@ -80,6 +81,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               </Button>
             </div>
             {isDemoMode() && <DemoEntry className="animate-fade-up mt-6 w-full max-w-sm [animation-delay:160ms]" />}
+            {isDemoMode() && <PreviewVersion compact className="mt-3 w-full max-w-sm text-center" />}
             <p className="mt-6 max-w-md text-sm text-muted-foreground" data-testid="welcome-mission">
               A Christian fitness app for training the body with discipline, caring for your health as stewardship, and growing in
               faith day by day.

@@ -5,6 +5,7 @@ import { Notice } from "@/components/common/states";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { authLinkMessage } from "@/lib/auth-messages";
 import { DemoEntry } from "@/components/demo/demo-entry";
+import { PreviewVersion } from "@/components/demo/preview-version";
 import { isDemoMode } from "@/server/demo";
 
 export const metadata = { title: "Sign in" };
@@ -29,6 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </Notice>
       )}
       {isDemoMode() && <DemoEntry className="mt-6" />}
+      {isDemoMode() && <PreviewVersion compact className="mt-3 text-center" />}
       <div className="mt-6 rounded-2xl border border-border bg-card p-5">
         <DeviceCleanup />
         <SignInForm next={safeNextPath(sp.next)} />

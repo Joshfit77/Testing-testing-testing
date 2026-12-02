@@ -1,5 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
+import { previewBuildStamp } from "./src/lib/demo/build-stamp";
 import { OFFLINE_BIBLE_CSP, securityHeaders } from "./src/lib/security-headers";
 
 const production = process.env.NODE_ENV === "production";
@@ -49,4 +51,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * The private preview shows which build is running (phase, branch, commit, build time). Those values are written
+ * into the compiled code here, while the build is made, and only for a demo build (DEMO_MODE=true): a production
+ * build gets an empty list, so it carries no stamp and has nothing to show (src/lib/demo/build-info.ts).
+ * When the built app is started the list is left empty on purpose, so the stamp can only be the build's own.
+ */
+export default function config(phase: string): NextConfig {
+  const stamping = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_DEVELOPMENT_SERVER;
+  return { ...nextConfig, env: stamping ? previewBuildStamp() : {} };
+}

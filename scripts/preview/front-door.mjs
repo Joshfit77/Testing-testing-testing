@@ -70,7 +70,7 @@ p{color:#b9b2a3}.err{color:#f0a08c}small{color:#8f887a}pre{white-space:pre-wrap;
 <h1>Narrow Gate Fitness: private preview</h1>
 ${s.failed ? `<p class="err">The preview couldn't start: ${esc(s.detail || s.step)}.</p><p>It tried three times. Nothing is lost. Open github.com/codespaces, stop this codespace and start it again. If this page comes back, select everything in the box below and send it to Claude: it says exactly what failed.</p><pre>${esc(report())}</pre>` : `<p>Getting the real app ready with its own test database and sample data. The first start takes about 10 to 15 minutes; later starts take about 2. This page moves on by itself.</p>
 <ol>${steps.map((t, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}">${esc(t)}${i === at && s.detail ? `: ${esc(s.detail)}` : ""}</li>`).join("")}</ol>`}
-<small>Test data only. Purchases are off. AI replies are simulated and say so.${VERSION ? `<br>Preview version ${esc(VERSION)}` : ""}</small></main></body></html>`;
+<small>Test data only. Purchases are off. AI replies are simulated and say so.${VERSION ? `<br>Preparing version ${esc(VERSION)}` : ""}</small></main></body></html>`;
 }
 
 // The app builds some redirects (a signed-out visit sent to the sign-in page) from its own internal address; the

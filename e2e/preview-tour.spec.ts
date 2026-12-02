@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { GUIDE } from "../src/lib/demo/guide";
 import { STATIC, detailPages, isCancelledPrefetch, visit, watch } from "./screen-checks";
@@ -49,6 +50,34 @@ test("the preview's address opens Home as the sample member, with no sign-in", a
   await page.waitForURL(/\/preview-guide/);
   await expect(page.getByTestId("guide-link").first()).toBeVisible();
   expect(await page.getByTestId("guide-link").count()).toBe(GUIDE.reduce((n, s) => n + s.items.length, 0));
+});
+
+test("the version indicator names the build that is running: phase, branch, exact commit and build time", async ({ page }) => {
+  await open(page);
+  // The preview is started from this checkout and rebuilt whenever its commit changes, so the running build's commit
+  // is this checkout's. The indicator reads it from the build itself, not from Git or GitHub while the app runs.
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const committed = Number(execFileSync("git", ["log", "-1", "--format=%ct"], { encoding: "utf8" }).trim()) * 1000;
+
+  const chip = page.getByTestId("demo-bar").getByTestId("preview-version");
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute("data-commit", head);
+  await expect(chip.locator("summary")).toContainText(head.slice(0, 8));
+  await chip.locator("summary").click();
+  await expect(chip.getByTestId("preview-version-phase")).toHaveText(/^Phase 2: /);
+  await expect(chip.getByTestId("preview-version-branch")).toHaveText(/\S/);
+  await expect(chip.getByTestId("preview-version-commit")).toContainText(head);
+  const built = Date.parse((await chip.getByTestId("preview-version-built").locator("time").getAttribute("datetime")) ?? "");
+  expect(built, "built after the commit it was built from").toBeGreaterThanOrEqual(committed);
+  expect(built, "built before now").toBeLessThanOrEqual(Date.now() + 60_000);
+  await chip.locator("summary").click();
+
+  // The test guide shows the same four facts in full.
+  await page.goto("/preview-guide");
+  const full = page.locator('section[data-testid="preview-version"]');
+  await expect(full).toHaveAttribute("data-commit", head);
+  await expect(full.getByTestId("preview-version-branch")).toHaveText(/\S/);
+  await expect(full.getByTestId("preview-version-built")).toContainText("UTC");
 });
 
 test("every screen opens: the test guide's links, the app's screen list and one of each detail screen", async ({ page }) => {

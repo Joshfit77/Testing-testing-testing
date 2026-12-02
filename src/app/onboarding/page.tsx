@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/common/logo";
+import { PreviewVersion } from "@/components/demo/preview-version";
 import { SetupRequired } from "@/components/common/setup-required";
 import { OnboardingQuestionnaire } from "@/components/onboarding/onboarding-questionnaire";
 import { TRANSLATION } from "@/data/content";
@@ -8,6 +9,7 @@ import { readOnboardingDraft } from "@/lib/domain/onboarding";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getProfile, requireUser } from "@/server/auth";
+import { isDemoMode } from "@/server/demo";
 import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
 
 export const metadata = { title: "Get started" };
@@ -43,7 +45,11 @@ export default async function OnboardingPage() {
   return (
     <div className="hero-glow min-h-dvh">
       <div className="safe-top mx-auto max-w-2xl px-4 pb-10 pt-6">
-        <Logo />
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <Logo />
+          {/* Private preview only: which build is running. */}
+          {isDemoMode() && <PreviewVersion compact />}
+        </div>
         <div className="mt-6">
           <OnboardingQuestionnaire
             userId={user.id}

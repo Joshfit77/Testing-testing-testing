@@ -3,6 +3,7 @@ import { SignUpForm } from "@/components/auth/auth-forms";
 import { TRANSLATION } from "@/data/content";
 import { scriptureText } from "@/data/scripture";
 import { Notice } from "@/components/common/states";
+import { PreviewVersion } from "@/components/demo/preview-version";
 import { isDemoMode } from "@/server/demo";
 
 const SIGNUP_VERSE = scriptureText("Philippians 4:13", "I can do all things through Christ who gives me strength.");
@@ -27,6 +28,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
           the demo&apos;s test database. Any email address works; nothing is sent to it.
         </Notice>
       )}
+      {isDemoMode() && <PreviewVersion compact className="mt-3 text-center" />}
       <div className="mt-6 rounded-2xl border border-border bg-card p-5">
         <SignUpForm defaultEmail={defaultEmail} />
       </div>

@@ -44,8 +44,10 @@ test.describe("production: nothing of the demo", () => {
       await page.goto(p);
       await expect(page.locator("main, body").first()).toBeVisible();
       await expect(page.getByTestId("demo-entry")).toHaveCount(0);
+      // The preview's version indicator (phase, branch, commit, build time) belongs to the preview alone.
+      await expect(page.getByTestId("preview-version"), p).toHaveCount(0);
       await expect(page.getByRole("button", { name: /Explore with sample data|Start as a new member/ })).toHaveCount(0);
-      expect(await page.content(), `${p} carries no demo markup`).not.toMatch(/demo-entry|Explore with sample data|Start as a new member/);
+      expect(await page.content(), `${p} carries no demo markup`).not.toMatch(/demo-entry|Explore with sample data|Start as a new member|preview-version/);
     }
   });
 
@@ -86,6 +88,8 @@ test.describe("production: nothing of the demo", () => {
       await page.goto(p);
       await expect(page.locator("main").first()).toBeVisible();
       await expect(page.getByTestId("demo-bar"), p).toHaveCount(0);
+      await expect(page.getByTestId("preview-version"), p).toHaveCount(0);
+      expect(await page.content(), `${p}: no build stamp`).not.toMatch(/preview-version|This preview build/);
       await expect(page.locator('[data-testid^="demo-"]'), `${p}: no demo markup`).toHaveCount(0);
       await expect(page.getByText(/^Demo:/), `${p}: no "Demo:" note`).toHaveCount(0);
     }

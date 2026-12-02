@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PreviewVersion } from "@/components/demo/preview-version";
 import { GUIDE, GUIDE_SEPARATE_FLOWS, GUIDE_TAGS, type GuideTag } from "@/lib/demo/guide";
 import { isDemoMode } from "@/server/demo";
 
@@ -86,9 +87,12 @@ export default function PreviewGuidePage() {
           ))}
         </ul>
       </section>
-      {process.env.PREVIEW_VERSION && (
-        <p className="text-center text-xs text-muted-foreground" data-testid="preview-version">
-          Preview version {process.env.PREVIEW_VERSION}
+      {/* The build that is answering (phase, branch, commit, build time), written into it when it was built. */}
+      <PreviewVersion />
+      {/* Set by the preview's start-up when it could not look for a newer version (scripts/preview/start.sh). */}
+      {/could not check/.test(process.env.PREVIEW_VERSION ?? "") && (
+        <p className="text-center text-xs text-muted-foreground" data-testid="preview-update-problem">
+          This codespace could not check for a newer version when it started, so it may be behind the branch.
         </p>
       )}
     </div>

@@ -55,9 +55,26 @@ The preview takes the latest version of the branch by itself every time the code
    then the app opens on Home. What you logged before is still there.
 
 The **Test guide** (the button in the bar at the top of every screen) opens with **New in this update**: the screens
-that changed, each with what to look for. The version that is running is shown at the bottom of the waiting page and of the **Test guide**. Nothing you edited
-in the codespace is ever overwritten: if an edited file stands in the way of an update, the update is skipped and the
-version line says so.
+that changed, each with what to look for. Nothing you edited in the codespace is ever overwritten: if an edited file
+stands in the way of an update, the update is skipped and the **Test guide** says so.
+
+### Which version is running
+
+Every screen of the preview carries a small chip, **Phase 2 · 1a2b3c4d**, in the bar at the top (on the welcome,
+sign-in, create-account and onboarding screens it sits near the top of the page). Tap it for the four facts; the
+**Test guide** shows them in full at the bottom:
+
+- **Phase**: the development phase this code belongs to.
+- **Branch** and **Commit**: the Git branch and the exact commit the running app was built from.
+- **Built**: the date and time (UTC) that build was made.
+
+These are written into the app when it is built, so they describe the build that is answering, not the newest commit
+on GitHub. After an update the chip shows the new commit and a new build time. If it still shows the old commit, the
+rebuild has not happened: stop the codespace and open it again.
+
+The chip exists only in the preview. A build that is not a demo build carries no stamp, and the app shows it only
+when it is running as the demo (`src/lib/demo/build-info.ts`, `tests/unit/preview-version.test.tsx`,
+`e2e/production-no-demo.spec.ts`). The waiting page, shown before the app is built, names the version it is preparing.
 
 **A codespace created on 1 December 2026 may never update itself.** The copies sent that day only updated from a
 folder nothing had touched, and the codespace tools put a file of their own there, so such a codespace keeps running

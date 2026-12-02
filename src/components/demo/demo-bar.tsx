@@ -4,10 +4,11 @@ import { resetDemoAction } from "@/server/actions/demo";
 import { ActionButton } from "@/components/common/action-button";
 import { DemoPlanSwitch } from "@/components/demo/demo-plan-switch";
 import { PresenterPanel } from "@/components/demo/presenter-panel";
+import { PreviewVersion } from "@/components/demo/preview-version";
 
 /**
- * Shown on every screen of a demo deployment: what's sample data, the server-held Free/Pro switch, and the presenter's
- * guided path (20 stops, skip and return).
+ * Shown on every screen of a demo deployment: what's sample data, the server-held Free/Pro switch, the presenter's
+ * guided path (20 stops, skip and return), and which build is running.
  */
 export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated }: { plan: "free" | "pro" | "plus"; canSwitch: boolean; canReset?: boolean; aiSimulated: boolean }) {
   return (
@@ -50,6 +51,8 @@ export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated }: { pl
         Test guide
       </Link>
       <PresenterPanel />
+      {/* Which build is running. Last, so on a phone it sits on its own line under the bar's buttons. */}
+      <PreviewVersion compact />
     </div>
   );
 }
