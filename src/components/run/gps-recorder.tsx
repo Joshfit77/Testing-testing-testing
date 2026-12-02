@@ -143,9 +143,10 @@ function GpsDetails({ d, unit, source }: { d: GpsDiagnostics; unit: DistanceUnit
   ];
   if (d.restarts) rows.push(["Track restarts", `${d.restarts} (a run of off-route readings turned out to be right)`]);
   return (
-    <details className="rounded-xl border border-border bg-card px-3 py-2 text-sm" data-testid="gps-details">
-      <summary className="cursor-pointer select-none font-semibold">GPS details</summary>
-      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+    <details className="rounded-xl border border-border bg-card px-3 text-sm" data-testid="gps-details">
+      {/* A 44 px row to tap (the padding is on the summary, not around it). */}
+      <summary className="cursor-pointer select-none py-2.5 font-semibold leading-6">GPS details</summary>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-muted-foreground">{k}</dt>
@@ -155,8 +156,8 @@ function GpsDetails({ d, unit, source }: { d: GpsDiagnostics; unit: DistanceUnit
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Distance is measured along a smoothed track: each reading is weighted by its accuracy, readings far off your route are ignored, and standing still adds nothing. Nothing is counted across a pause or a gap.
+      <p className="mt-2 pb-2.5 text-xs text-muted-foreground">
+        Distance is measured along a smoothed track: each reading is weighted by its accuracy, readings far off your route are ignored, and standing still adds nothing. Nothing is counted across a pause or a gap. Moving time is counted the same way, so it leaves out waiting for a fix, standing still and gaps.
       </p>
     </details>
   );
