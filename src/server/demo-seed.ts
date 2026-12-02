@@ -548,12 +548,15 @@ async function seedRuns(userId: string) {
     { days: -12, kind: "run", gps: true, m: 5200, s: 1760, effort: 6 },
     { days: -9, kind: "walk", gps: true, m: 3600, s: 2520, effort: 2 },
     { days: -5, kind: "run", gps: true, m: 6400, s: 2160, effort: 7 },
-    { days: -2, kind: "run", gps: true, m: 5000, s: 1625, effort: 8 },
+    // The newest run finished a few hours ago (days: 0), so "this week" and, after the 1st, "this month" on the run
+    // dashboard and Home have something to show whenever the sample member is loaded.
+    { days: 0, kind: "run", gps: true, m: 5000, s: 1625, effort: 8 },
   ];
   await insert(
     "activities",
     runs.map((r, i) => {
-      const started = at(dayOffset(r.days), 18, 10 + i);
+      // Never in the future: the newest one started three hours before the sample data was loaded.
+      const started = r.days === 0 ? new Date(Date.now() - 3 * 3600_000) : at(dayOffset(r.days), 18, 10 + i);
       const base = { user_id: userId, kind: r.kind, started_at: started.toISOString(), timezone: TZ, distance_m: r.m, elapsed_s: r.s + 45, moving_s: r.s, perceived_effort: r.effort };
       if (!r.gps) return { ...base, source: "manual", notes: null };
       const { route, splits } = sampleRoute(r.m, r.s, 40.7812, -73.9665);
