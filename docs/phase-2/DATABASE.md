@@ -7,9 +7,16 @@ test database only (a throwaway Postgres in Docker). Applying it to production i
 
 | File | What it does | Kind |
 |---|---|---|
-| `20261202000103_christian_identity_and_biological_sex.sql` | Retires the faith on/off setting: every account is set to on, and members can no longer change the column. Refuses a *new* answer of "unspecified" for biological sex; existing answers, and accounts with no answer, are left exactly as they are. Removes one unused feature flag. | Changes a default, updates one column, adds one trigger, removes one right |
+| `20261202000103_christian_identity_and_biological_sex.sql` | Retires the faith on/off setting: every account is set to on, and members can no longer change the column. An account that had it off first has its journal-sharing permission withdrawn, so that switching the setting on cannot start sharing prayer-journal entries with the AI Coach (see below). Refuses a *new* answer of "unspecified" for biological sex; existing answers, and accounts with no answer, are left exactly as they are. Removes one unused feature flag. | Changes a default, updates two columns, adds one trigger, removes one right |
 | `20261202000104_onboarding_drafts.sql` | New table `onboarding_drafts`: an unfinished first-time questionnaire, one row per member, private to the member, at most 4 KB, deleted when the plan is built. | Adds a table |
 | `20261202000105_member_awards.sql` | New table `member_awards`: an award once earned, recorded once. Members can read their own and cannot write. Adds `discipline_checkins.created_at`, and a trigger on eight history tables so a member cannot choose the time a record was written. | Adds a table, a column and triggers |
+
+**Journal sharing.** Until now a prayer-journal entry reached the AI Coach only if the member had faith content on,
+had given the AI permission, had given the separate journal permission, and had marked that entry. The first of the
+four conditions no longer exists. An older account could hold the journal permission and a marked entry while having
+faith content off, and so not be sharing anything. For those accounts only, the migration withdraws the journal
+permission and clears the marks (the entries themselves are untouched). The member can give the permission again
+under Profile. Accounts that had faith content on are not changed.
 
 No column is dropped and no table is removed. No workout, meal, run, journal, prayer, photo or achievement row is
 touched, apart from the new `created_at` on practice check-ins, which is filled with each check-in's own day.
@@ -91,22 +98,24 @@ rolled back to the Phase 1 version **before** the database, for the same reason 
 
 All on the local test database. Nothing was run anywhere else.
 
-**The rehearsal** (`bash scripts/ops/rehearse-phase2-migrations.sh`, run 2 December 2026: 36 checks, all passed).
-It rebuilds the database as it was before Phase 2, adds four made-up members with history, applies the three
+**The rehearsal** (`bash scripts/ops/rehearse-phase2-migrations.sh`, run 2 December 2026: 39 checks, all passed).
+It rebuilds the database as it was before Phase 2, adds six made-up members with history, applies the three
 migrations, and checks:
 
 | Check | Result |
 |---|---|
-| Every row of history is still there and unchanged, value for value (43 workouts, 8 meals with items, 5 weigh-ins, 3 journal entries, 6 practice check-ins) | Passed |
+| Every row of history is still there and unchanged, value for value (43 workouts, 8 meals with items, 5 weigh-ins, 5 journal entries, 6 practice check-ins) | Passed |
 | The time each workout was written is unchanged | Passed |
-| Christian identity is on for all four accounts, including the two that had switched it off | Passed |
+| Christian identity is on for all six accounts, including the three that had it off | Passed |
+| An account with faith off, an old journal-sharing permission and a marked entry: the permission is withdrawn, the mark is cleared, the entry is kept, the general AI permission is kept | Passed |
+| An account with faith on that chose to share a journal entry: nothing about its sharing changed | Passed |
 | No biological sex was assigned: "unspecified" stays, no answer stays no answer, Male and Female stay | Passed |
 | Nobody who had finished onboarding is sent through it again | Passed |
 | A member can no longer change the retired setting; can still change name and sex | Passed |
 | A new "unspecified" is refused by the database; an account already holding it can still save its other details | Passed |
 | Members cannot write awards; signed-out visitors cannot read them; row level security is on for both new tables | Passed |
 | The migration itself invents no award and no draft | Passed |
-| Backfill: a dry run writes nothing; the real run records 14 awards for 3 members; a second run adds nothing | Passed |
+| Backfill: a dry run writes nothing; the real run records 16 awards for 5 members; a second run adds nothing | Passed |
 | 12 workouts on 12 days earn the first two Fitness ranks; 30 workouts typed in on one afternoon make only the first permanent | Passed |
 | An award stays when every workout behind it is deleted | Passed |
 | Deleting the account removes its awards, profile and history | Passed |

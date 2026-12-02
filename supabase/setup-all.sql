@@ -10618,6 +10618,10 @@ on conflict (key) do nothing;
 --    it, and every account holds true. Members keep full control of their notifications (which reminders, when, how
 --    often and in which wording); that lives in the reminder settings, not in this column.
 --
+--    An account that had it off was not sharing prayer-journal entries with the AI Coach. So that switching it on
+--    cannot start that sharing, such an account's journal-sharing permission is withdrawn here (it can be given again
+--    in Profile). Nothing else about any account's permissions changes.
+--
 --    The previous value of each account is not kept: the setting no longer exists, and a table of who had it off
 --    would be personal data kept for no purpose. To undo this with the old values, restore them from the backup
 --    taken before the migration (docs/phase-2/DATABASE.md).
@@ -10638,7 +10642,13 @@ on conflict (key) do nothing;
 
 -- ---------------------------------------------------------------------------------------------------- 1. identity
 alter table public.profiles alter column faith_enabled set default true;
--- false -> true only: the consent trigger (migration 089) acts on true -> false, so no journal permission changes.
+-- An account that had the setting off was not sharing prayer-journal entries with the AI Coach, whatever its journal
+-- permission said (the app required the setting as well). Switching the setting on for it must not start that
+-- sharing. So its journal permission is withdrawn first: the consent trigger (migration 089) then clears the "share
+-- with the AI Coach" mark on its entries, and the member can give the permission again in Profile. Accounts that had
+-- the setting on are not touched.
+update public.profiles set journal_ai_consent_at = null where faith_enabled is distinct from true and journal_ai_consent_at is not null;
+-- false -> true only: the consent trigger acts on true -> false, so this changes no permission.
 update public.profiles set faith_enabled = true where faith_enabled is distinct from true;
 revoke update (faith_enabled) on public.profiles from authenticated;
 comment on column public.profiles.faith_enabled is

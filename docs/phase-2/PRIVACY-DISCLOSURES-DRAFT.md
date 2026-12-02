@@ -110,7 +110,18 @@ describes something members cannot do today.
 **Question for counsel.** Leave the sentence (it is harmless and will be needed on release), or remove it until
 release? Reading a food label from a photo, which is released, is covered by the same consent.
 
-## 6. Nothing new
+## 6. Prayer-journal entries and the AI Coach
+
+**Facts.** A journal entry reaches the AI Coach only when the member has given the general AI permission, has given
+the separate journal permission, and has marked that entry. Until Phase 2 there was a fourth condition, that faith
+content was switched on. That setting no longer exists. When the database change is applied, any account that had
+faith content off has its journal permission withdrawn and its marks cleared, so nothing starts being shared that was
+not shared before (`docs/phase-2/DATABASE.md`). No entry is deleted.
+
+**Question for counsel.** Should affected members be told that the permission was withdrawn (an in-app note or an
+email), or is leaving it off, which shares less, enough?
+
+## 7. Nothing new
 
 - **Christian identity.** The setting that switched faith content off was retired. No new data is collected, and no
   spiritual question is asked at sign-up. Reminder schedules and delivery remain the member's choice.

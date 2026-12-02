@@ -66,7 +66,7 @@ jobs:
           E2E_WEBKIT: "1"
           E2E_BASE_URL: http://localhost:3500
         run: npx playwright test e2e/preview-tour.spec.ts --project=mobile --project=iphone-webkit
-      - name: Accessibility of the screens changed in the experience pass (WCAG A and AA, phone and laptop)
+      - name: Accessibility of the changed screens and of the first-time journey (WCAG A and AA, phone and laptop)
         env:
           E2E_DEMO: "1"
           E2E_PREVIEW: "1"
