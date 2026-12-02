@@ -115,9 +115,9 @@ export function PresenterPanel() {
   const next = n < STEP_COUNT ? stepByNumber(n + 1) : undefined;
 
   return (
-    <nav aria-label="Presenter" className="w-full basis-full border-t border-gold-muted/40 pt-2" data-testid="presenter-panel">
+    <nav aria-label="Presenter" className="w-full basis-full border-t border-gold-muted/40 pt-1.5 sm:pt-2" data-testid="presenter-panel">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex min-w-0 flex-1 basis-[12rem] items-center gap-2">
+        <span className="flex min-w-0 flex-1 basis-[8rem] items-center gap-2 sm:basis-[12rem]">
           <Presentation className="size-3.5 shrink-0 text-gold" aria-hidden />
           {step ? (
             <span className="flex min-w-0 items-center gap-1.5" data-testid="presenter-current">
@@ -176,7 +176,8 @@ export function PresenterPanel() {
           </Link>
         </p>
       )}
-      {step && !offPath && <p className="mt-1 text-muted-foreground" data-testid="presenter-show-line">{step.show}</p>}
+      {/* What to show at this stop: left out on a phone, where the panel should stay one line tall. */}
+      {step && !offPath && <p className="mt-1 hidden text-muted-foreground sm:block" data-testid="presenter-show-line">{step.show}</p>}
       {step?.n === 1 && !offPath && (
         <button type="button" onClick={playOpening} className="mt-2 flex items-center gap-1 rounded-full border border-gold-muted px-2.5 py-1 font-semibold text-foreground hover:border-gold" data-testid="presenter-play-opening">
           <Play className="size-3.5 text-gold" aria-hidden /> Play the opening

@@ -49,6 +49,15 @@ export function isActive(pathname: string, href: string): boolean {
   return matches(pathname, href);
 }
 
+/**
+ * The desktop sidebar shows the five tabs and, under them, direct links to AI Coach, Run and My Progress. A path lights
+ * exactly one item there: its own direct link when it has one, otherwise the tab that owns it. (Run is part of Train,
+ * and My Progress and the AI Coach part of You, so both items used to light up at once.)
+ */
+export function isSidebarTabActive(pathname: string, tab: Pick<NavItem, "href" | "alsoMatches">, secondary: readonly Pick<NavItem, "href">[]): boolean {
+  return isTabActive(pathname, tab) && !secondary.some((s) => isActive(pathname, s.href));
+}
+
 /** The main tab that owns a path, or null (Admin belongs to no tab). */
 export function activeTab(pathname: string): NavItem | null {
   return MAIN_TABS.find((t) => isTabActive(pathname, t)) ?? null;

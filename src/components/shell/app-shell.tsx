@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronsLeft, ChevronsRight, LogOut } from "lucide-react";
 import { Logo, LogoMark } from "@/components/common/logo";
 import { cn } from "@/lib/utils";
-import { MAIN_TABS, isActive, isTabActive, visibleSecondary } from "./nav-config";
+import { MAIN_TABS, isActive, isSidebarTabActive, isTabActive, visibleSecondary } from "./nav-config";
 import { ActiveWorkoutPill } from "./active-workout-pill";
 import { ActiveRunPill } from "./active-run-pill";
 import { NavigationProgress } from "./navigation-progress";
@@ -127,7 +127,7 @@ export function AppShell({ children, userId, displayName, isAdmin, plan, textSiz
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main sections">
             {MAIN_TABS.map((item) => {
-              const active = isTabActive(pathname, item);
+              const active = isSidebarTabActive(pathname, item, secondary);
               return (
                 <Link key={item.href} href={tabHrefs[item.href] ?? item.href} {...restoreScroll} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={sideLink(active)}>
                   <item.icon className={cn("size-5 shrink-0", active && "text-gold")} aria-hidden />

@@ -35,6 +35,13 @@ describe("Home layout by member", () => {
       expect(order.at(-1)).toBe("quick");
     }
   });
+  it("puts the compact summaries (running, achievements, habits) straight after This week", () => {
+    for (const goal of goals) {
+      const order = defaultHomeOrder({ ...base, goal });
+      const i = order.indexOf("week");
+      expect(order.slice(i, i + 4)).toEqual(["week", "run", "achievements", "habits"]);
+    }
+  });
   it("leaves the duplicate quick-actions module off a new member's Home", () => {
     expect(DEFAULT_HIDDEN_HOME).toEqual(["quick"]);
     for (const goal of goals) expect(homeLayout({ ...base, goal }, parseLayoutPrefs(null))).not.toContain("quick");
@@ -48,15 +55,16 @@ describe("Home layout by member", () => {
   });
   it("moves Faith last, never removes it, when Faith was switched off in onboarding", () => {
     const order = defaultHomeOrder({ ...base, faithEnabled: false });
-    expect(order).toHaveLength(9);
-    expect(order.slice(-3)).toEqual(["faith", "verse", "quick"]);
+    expect(order).toHaveLength(12);
+    // The daily practices ("habits") are part of Faith, so they move with it.
+    expect(order.slice(-4)).toEqual(["habits", "faith", "verse", "quick"]);
   });
   it("applies the member's own order and hidden modules, appends new modules, and never hides the workout", () => {
     const layout = homeLayout(base, { home: { order: ["faith", "nutrition"], hidden: ["sleep", "workout"] } });
     expect(layout.slice(0, 2)).toEqual(["faith", "nutrition"]);
     expect(layout).toContain("workout");
     expect(layout).not.toContain("sleep");
-    expect(layout).toHaveLength(8);
+    expect(layout).toHaveLength(11);
   });
   it("hides the verse when the Scripture-on-Home setting is off", () => {
     expect(homeLayout({ ...base, homeScripture: false }, {})).not.toContain("verse");

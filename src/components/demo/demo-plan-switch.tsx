@@ -24,7 +24,7 @@ export function DemoPlanSwitch({ plan }: { plan: "free" | "pro" | "plus" }) {
     });
   return (
     <div role="group" aria-label="Demo membership" className="flex items-center gap-1" aria-busy={pending}>
-      <span className="mr-1">View as</span>
+      <span className="mr-1 hidden sm:inline">View as</span>
       {(["free", "pro"] as const).map((p) => (
         <button
           key={p}
@@ -34,7 +34,7 @@ export function DemoPlanSwitch({ plan }: { plan: "free" | "pro" | "plus" }) {
           aria-pressed={plan === p}
           data-testid={`demo-plan-${p}`}
           className={cn(
-            "rounded-full border px-2.5 py-1 font-semibold transition-colors disabled:opacity-70",
+            "min-h-8 rounded-full border px-3 font-semibold transition-colors disabled:opacity-70",
             plan === p ? "border-gold bg-gold text-black" : "border-border text-foreground hover:border-gold-muted",
           )}
         >

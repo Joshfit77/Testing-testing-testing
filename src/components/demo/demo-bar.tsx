@@ -14,12 +14,21 @@ export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated }: { pl
     <div
       role="note"
       data-testid="demo-bar"
-      className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-muted/60 bg-gold/5 px-3 py-2 text-xs text-muted-foreground"
+      className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-xl border border-gold-muted/60 bg-gold/5 px-3 py-2 text-xs text-muted-foreground sm:mb-4"
     >
       <p className="flex items-center gap-1.5">
         <FlaskConical className="size-3.5 shrink-0 text-gold" aria-hidden />
         <span>
-          <span className="font-semibold text-foreground">Demo</span> · sample data · purchases off, nothing is charged{aiSimulated && " · AI replies simulated"}
+          {/* One line on a phone, so the preview's own bar leaves the screen to the app. */}
+          <span className="font-semibold text-foreground">Demo</span> · sample data · <span className="sm:hidden">no charges</span>
+          <span className="hidden sm:inline">purchases off, nothing is charged</span>
+          {aiSimulated && (
+            <>
+              {" "}
+              · <span className="sm:hidden">AI simulated</span>
+              <span className="hidden sm:inline">AI replies simulated</span>
+            </>
+          )}
         </span>
       </p>
       {canSwitch && <DemoPlanSwitch plan={plan} />}

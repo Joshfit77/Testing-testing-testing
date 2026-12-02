@@ -2,7 +2,8 @@ import { BadgeMedallion, TIER_LABEL } from "@/components/achievements/badge-icon
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorState } from "@/components/common/states";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { BADGE_CATEGORIES, badgePercent, badgeRemaining, computeAchievements, type BadgeState } from "@/lib/domain/achievements";
+import { BADGE_CATEGORIES, badgePercent, computeAchievements, type BadgeState } from "@/lib/domain/achievements";
+import { achievementHighlights, formatBadgeRemaining, type HighlightArt as HighlightArtSpec } from "@/lib/domain/achievement-highlights";
 import { isoDateInTz } from "@/lib/domain/dates";
 import type { UnitSystem } from "@/lib/domain/types";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
@@ -16,7 +17,7 @@ import { AchievementCollection, type AchievementItem } from "@/components/achiev
 import { ACTIVE_TRANSLATION, BSB_PASSAGES } from "@/data/scripture";
 import { scriptureParts } from "@/server/bible/text";
 import { hasRedLetter } from "@/lib/bible/red-letter";
-import { RANKS, RANK_CATEGORIES, allRankProgress, type CategoryProgress, type RankCategory } from "@/lib/domain/ranks";
+import { RANKS, allRankProgress, type CategoryProgress, type RankCategory } from "@/lib/domain/ranks";
 
 export const metadata = { title: "Badges" };
 
@@ -26,16 +27,6 @@ function formatProgress(b: BadgeState, units: UnitSystem): string {
   if (b.unit === "kg") return `${num(displayWeight(b.current, units, 0))} / ${num(displayWeight(b.target, units, 0))} ${weightUnit(units)}`;
   const suffix = b.unit === "weeks" ? " weeks" : b.unit === "days" ? " days" : b.counts ? ` ${b.counts[1]}` : "";
   return `${num(b.current)} / ${num(b.target)}${suffix}`;
-}
-
-/** "3 workouts remaining", "2 more weeks in a row", "12,400 lb to go". */
-function formatRemaining(b: BadgeState, units: UnitSystem): string {
-  const left = badgeRemaining(b);
-  if (b.unit === "kg") return `${num(Math.ceil(displayWeight(left, units, 1)))} ${weightUnit(units)} to go`;
-  if (b.unit === "weeks") return `${num(left)} more ${left === 1 ? "week" : "weeks"} in a row`;
-  if (b.unit === "days") return `${num(left)} more ${left === 1 ? "day" : "days"}`;
-  const noun = b.counts ? (left === 1 ? b.counts[0] : b.counts[1]) : "";
-  return `${num(left)}${noun ? ` ${noun}` : ""} remaining`;
 }
 
 function formatDate(iso: string): string {
@@ -91,31 +82,15 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
         earnedOn: b.earnedAt ? formatDate(b.earnedAt) : null,
         percent: badgePercent(b),
         progressText: formatProgress(b, units),
-        remainingText: formatRemaining(b, units),
+        remainingText: formatBadgeRemaining(b, units),
       })),
   );
 
-  // What was earned most recently, and what is closest, across ranks and achievements.
-  type Highlight = { key: string; name: string; detail: string; art: { rank: [RankCategory, number] } | { icon: BadgeState["icon"]; tier: BadgeState["tier"] }; percent?: number };
-  const earnedRanks = ranks.flatMap((p) => p.ranks.filter((r) => r.earned && r.earnedAt));
-  const recent: (Highlight & { at: string })[] = [
-    ...earnedRanks.map((r) => ({ key: `rank-${r.category}-${r.level}`, name: r.name, detail: formatDate(r.earnedAt!), at: r.earnedAt!, art: { rank: [r.category, r.level] as [RankCategory, number] } })),
-    ...visible.filter((b) => b.earned && b.earnedAt).map((b) => ({ key: b.id, name: b.name, detail: formatDate(b.earnedAt!), at: b.earnedAt!, art: { icon: b.icon, tier: b.tier } })),
-  ]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 3);
-  const next: Highlight[] = [
-    ...ranks
-      .filter((p) => p.next)
-      .map((p) => {
-        const info = RANK_CATEGORIES.find((c) => c.id === p.category)!;
-        const left = p.next!.threshold - p.count;
-        return { key: `rank-${p.category}-${p.next!.level}`, name: p.next!.name, detail: `${left.toLocaleString("en-US")} ${left === 1 ? info.unit[0] : info.unit[1]} to go`, art: { rank: [p.category, p.next!.level] as [RankCategory, number] }, percent: p.percentToNext };
-      }),
-    ...visible.filter((b) => !b.earned).map((b) => ({ key: b.id, name: b.name, detail: formatRemaining(b, units), art: { icon: b.icon, tier: b.tier }, percent: badgePercent(b) })),
-  ]
-    .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))
-    .slice(0, 3);
+  // What was earned most recently, and what is closest, across ranks and achievements (shared with Home's summary).
+  type Highlight = { key: string; name: string; detail: string; art: HighlightArtSpec; percent?: number };
+  const highlights = achievementHighlights(badges, ranks, units);
+  const recent: Highlight[] = highlights.recent.map((h) => ({ key: h.key, name: h.name, detail: formatDate(h.at), art: h.art }));
+  const next: Highlight[] = highlights.next;
   const HighlightArt = ({ h, lit }: { h: Highlight; lit: boolean }) =>
     "rank" in h.art ? <BadgeArt category={h.art.rank[0]} level={h.art.rank[1]} size={44} locked={!lit} /> : <BadgeMedallion icon={h.art.icon} tier={h.art.tier} earned={lit} className="size-11 [&_svg]:size-5" />;
 

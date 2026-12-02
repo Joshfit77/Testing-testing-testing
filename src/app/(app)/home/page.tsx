@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { TodaysRemindersSection } from "@/components/notifications/todays-reminders-section";
-import { BarChart3, BookOpen, Bot, CalendarDays, ChevronRight, FileText, Footprints, HandHeart, HeartPulse, Moon, ScanBarcode, SlidersHorizontal, Sparkles, Utensils, Wand2 } from "lucide-react";
+import { BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ChevronRight, FileText, Footprints, HandHeart, HeartPulse, Moon, ScanBarcode, SlidersHorizontal, Sparkles, Trophy, Utensils, Wand2 } from "lucide-react";
 import { DailyHero, DailyTheme } from "@/components/home/daily-hero";
 import { LogoMark } from "@/components/common/logo";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -37,6 +37,13 @@ import { loadReadingState } from "@/server/services/bible";
 import { loadActiveJourney } from "@/server/services/journeys";
 import { todayReadingLink } from "@/lib/faith/today-reading";
 import { latestDuePeriod } from "@/lib/domain/weekly-report";
+import { programProgress } from "@/lib/domain/program-progress";
+import { achievementHighlights } from "@/lib/domain/achievement-highlights";
+import { computeAchievements } from "@/lib/domain/achievements";
+import { allRankProgress } from "@/lib/domain/ranks";
+import { distanceUnitFor, formatDistance } from "@/lib/domain/activities";
+import { getAchievementStats } from "@/server/services/achievements";
+import { loadPractices } from "@/server/services/faith";
 
 export const metadata = { title: "Home" };
 
@@ -57,7 +64,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     return buildWeeklyActivity(new Date(), profile.timezone, { workouts: [] });
   });
   const todayIso = isoDateInTz(new Date(), profile.timezone);
-  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, readinessRes, journey] = await Promise.all([
+  // Read here only for the modules the member keeps on Home (each is a compact summary; none blocks the page on error).
+  const shown = new Set(homeLayout({ goal: null, experience: null, daysPerWeek: null, sessionMinutes: null, faithEnabled: profile.faith_enabled ?? true, homeScripture: true }, parseLayoutPrefs(profile.layout_prefs)));
+  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, readinessRes, journey, achievementStats, practices] = await Promise.all([
     getUserPlan(user.id),
     getDashboardData(supabase, user.id, profile.timezone),
     getActiveProgram(supabase, user.id),
@@ -76,6 +85,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       logError("home.journey", err);
       return null;
     }),
+    shown.has("achievements")
+      ? getAchievementStats(supabase, user.id, profile.timezone).catch((err: unknown) => {
+          logError("home.achievements", err);
+          return null;
+        })
+      : null,
+    shown.has("habits")
+      ? loadPractices(supabase, user.id, todayIso, todayIso).catch((err: unknown) => {
+          logError("home.habits", err);
+          return null;
+        })
+      : null,
   ]);
   // Weekly report card: Pro sees the latest due report (built on open of the reports page); after Pro ends, past
   // reports stay readable, so the card stays while there are any. Nobody else sees an advert here.
@@ -121,6 +142,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const plannedLater = next && next.date > data.today ? next : null;
   const plannedLabel = plannedLater ? new Date(`${plannedLater.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }) : null;
   const water = (waterRes.data ?? []).reduce((s, w) => s + (w.amount_ml as number), 0);
+  // How far through the active program the member is (the same figure as Train's program card).
+  const program = active ? programProgress(active, !today) : null;
+  // Running this week, from the same weekly activity as "This week".
+  const distanceUnit = distanceUnitFor(profile.unit_system);
+  const runMetres = weekly.runs.reduce((sum, r) => sum + (r.distanceM ?? 0), 0);
+  const runMinutes = weekly.runs.reduce((sum, r) => sum + (r.minutes ?? 0), 0);
+  // The latest award and the one closest to being earned (the same list as the Badges screen).
+  const awards = achievementStats
+    ? achievementHighlights(
+        computeAchievements(achievementStats, todayIso),
+        allRankProgress({ workoutDates: achievementStats.workouts.map((w) => w.date), foodDays: achievementStats.foodDays, faithDays: achievementStats.faithDays }),
+        profile.unit_system,
+        1,
+      )
+    : null;
+  const practicesDone = practices ? new Set(practices.checkins.filter((c) => c.date === todayIso).map((c) => c.goalId)).size : 0;
   const waterGoal = (goalsRes.data?.water_ml as number | undefined) ?? 2500;
   const layout = homeLayout(
     {
@@ -161,6 +198,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     ? "Choose your next program in Train"
                     : "Log a free workout or pick a program"}
             </span>
+            {active && program && (
+              <span className="mt-2 block" data-testid="home-program-progress">
+                <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="min-w-0 truncate">{active.programName}</span>
+                  <span className="shrink-0 font-semibold tabular-nums text-foreground/90">{program.percent}% complete</span>
+                </span>
+                <ProgressBar className="mt-1" value={program.percent} label="Program progress" />
+              </span>
+            )}
           </Link>
           <div className="mt-3">
             <TodayWorkoutAction
@@ -296,6 +342,52 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <WeekBars days={weekly.days} className="mt-4" />
       </section>
     ),
+    run: (
+      <Link key="run" href="/run" className={row} data-testid="home-run-card">
+        <Footprints className="size-5 shrink-0 text-gold" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">Running</span>
+          <span className="block truncate text-sm text-muted-foreground">
+            {weekly.runs.length
+              ? `This week: ${formatDistance(runMetres, distanceUnit, 1)} in ${weekly.runs.length} ${weekly.runs.length === 1 ? "run" : "runs"}${runMinutes ? ` · ${runMinutes} min` : ""}`
+              : "No runs yet this week · start or log one"}
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+      </Link>
+    ),
+    achievements: awards ? (
+      <Link key="achievements" href="/progress/badges" className={row} data-testid="home-achievements-card">
+        <Trophy className="size-5 shrink-0 text-gold" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="text-base font-semibold">Achievements</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {awards.earned} of {awards.total} earned
+            </span>
+          </span>
+          <span className="line-clamp-2 block text-sm text-muted-foreground">
+            {[awards.recent[0] ? `Latest: ${awards.recent[0].name}` : null, awards.next[0] ? `Next: ${awards.next[0].name}, ${awards.next[0].detail}` : null].filter(Boolean).join(" · ") ||
+              "Earned from the training, eating and habits you already log"}
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+      </Link>
+    ) : null,
+    habits: practices ? (
+      <Link key="habits" href="/faith#practices" className={row} data-testid="home-habits-card">
+        <CheckCircle2 className="size-5 shrink-0 text-gold" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">Habits today</span>
+          <span className="block truncate text-sm text-muted-foreground">
+            {practices.practices.length
+              ? `${practicesDone} of ${practices.practices.length} daily ${practices.practices.length === 1 ? "practice" : "practices"} checked off`
+              : "Choose a few daily practices: prayer, Scripture, rest"}
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+      </Link>
+    ) : null,
     sleep: (
       <Link key="sleep" href="/progress/sleep" className={row} data-testid="home-sleep-card">
         <Moon className="size-5 text-gold" aria-hidden />

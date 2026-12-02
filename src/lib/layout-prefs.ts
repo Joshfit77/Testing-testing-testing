@@ -9,7 +9,7 @@
  */
 import type { ExperienceLevel, PrimaryGoal } from "@/lib/domain/types";
 
-export const HOME_MODULES = ["workout", "nutrition", "faith", "quick", "verse", "week", "report", "sleep", "calendar"] as const;
+export const HOME_MODULES = ["workout", "nutrition", "faith", "quick", "verse", "week", "run", "achievements", "habits", "report", "sleep", "calendar"] as const;
 export type HomeModule = (typeof HOME_MODULES)[number];
 
 export const HOME_MODULE_LABELS: Record<HomeModule, { title: string; body: string }> = {
@@ -19,6 +19,9 @@ export const HOME_MODULE_LABELS: Record<HomeModule, { title: string; body: strin
   quick: { title: "Quick actions", body: "Run, log food, AI Coach" },
   verse: { title: "Verse of the day", body: "Today's Scripture" },
   week: { title: "This week", body: "Workouts this week and My Progress" },
+  run: { title: "Running", body: "This week's runs: distance and time" },
+  achievements: { title: "Achievements", body: "Your latest badge and the next one" },
+  habits: { title: "Habits today", body: "Your daily practices, checked off" },
   report: { title: "Weekly report", body: "Your Sunday progress report (Pro)" },
   sleep: { title: "Sleep & Recovery", body: "Last night, from your watch or by hand" },
   calendar: { title: "Training calendar", body: "Planned sessions, runs and rest days" },
@@ -162,7 +165,10 @@ export function defaultHomeOrder(p: HomeProfile): HomeModule[] {
   else if (p.goal === "build_muscle" || p.goal === "build_strength") order = ["workout", "nutrition", "sleep", "faith", "verse", "week", "report", "calendar"];
   else if (p.goal === "improve_conditioning" || p.goal === "athletic_performance" || p.goal === "combat_sports") order = ["workout", "nutrition", "sleep", "faith", "verse", "week", "report", "calendar"];
   else order = ["workout", "nutrition", "faith", "verse", "week", "report", "sleep", "calendar"];
-  if (!p.faithEnabled) order = [...order.filter((m) => m !== "faith" && m !== "verse"), "faith", "verse"];
+  // The compact summaries (running, achievements, habits) follow "This week".
+  order = order.flatMap((m): HomeModule[] => (m === "week" ? ["week", "run", "achievements", "habits"] : [m]));
+  // Habits are the daily faith practices, so they move with Faith.
+  if (!p.faithEnabled) order = [...order.filter((m) => m !== "faith" && m !== "verse" && m !== "habits"), "habits", "faith", "verse"];
   return [...order, "quick"];
 }
 
