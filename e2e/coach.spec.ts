@@ -866,7 +866,12 @@ test.describe("AI coach", () => {
       await expect(page.locator('a[href^="/nutrition/photo"]')).toHaveCount(0);
       await expect(page.getByTestId("group-tools")).not.toContainText(/meal photo/i);
       expect((await page.goto("/nutrition/photo"))?.status()).toBe(404);
-      const refused = await page.request.post("/api/ai/food-photo", { multipart: { photo: { name: "meal.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) } } });
+      // Sent as the app's own screen sends it (with its Origin): a signed-in request from anywhere else is refused
+      // as cross-site (403) before the feature's switch is even looked at.
+      const refused = await page.request.post("/api/ai/food-photo", {
+        headers: { origin: new URL(page.url()).origin },
+        multipart: { photo: { name: "meal.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) } },
+      });
       expect(refused.status()).toBe(404);
       expect(await refused.json()).toEqual({ error: "not_available", message: "Meal photo isn't available." });
       await page.goto("/search?q=meal+photo");
