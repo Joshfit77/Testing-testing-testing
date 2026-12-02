@@ -403,8 +403,8 @@ otherwise; ringer volume up; Ring/Silent switch on ring; no Focus mode.
 ## 2. Background and locked-screen GPS (DT-GPS)
 
 **How it works (from the code and the audit).** Live recording needs Pro All Access; on Free the record page shows
-"Live GPS recording is included with Pro All Access". In the app the start screen reads "Native GPS (background
-recording; not yet verified on a phone)". The native plugin (`@capacitor-community/background-geolocation` 1.2.26)
+"Live GPS recording is included with Pro All Access". In the app the start screen reads "Phone GPS (built to keep
+recording with the screen locked)" (reworded 2 December 2026; it is still not verified on a device). The native plugin (`@capacitor-community/background-geolocation` 1.2.26)
 asks for **Always** authorization and, if it has only While Using, asks to escalate (audit remaining issue R1). It runs
 with `UIBackgroundModes: location`, background updates allowed, the blue background-location indicator, no automatic
 pausing, best accuracy and no distance filter. iOS delivers locations in batches and the plugin passes on only the last
