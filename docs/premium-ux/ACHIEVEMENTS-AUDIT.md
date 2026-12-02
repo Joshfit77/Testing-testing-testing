@@ -37,6 +37,10 @@ each, with artwork and a Scripture reference) and the 20 achievements (first wor
 
 ## Decisions for the owner
 
+> **Update, Phase 2 (2 December 2026).** All three were decided by the founders and are done: awards are now
+> recorded once earned (`docs/phase-2/DATABASE.md`), Romans 8:37 is on one rank only, and the Cedar caption is
+> "Planted, and still growing." See `docs/phase-2/SCRIPTURE-REVIEW.md`. The text below is the Phase 1 record.
+
 - **Store awards once earned?** A small table (member, award, date earned) would make an award permanent, allow a
   notification at the moment it is earned, and make Home's row one query. It needs a migration, a back-fill for
   existing members and a rule for history that is later deleted. Not done here: it changes what an award means, and

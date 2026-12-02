@@ -2,12 +2,14 @@
  * The 27 rank badges: nine each for Fitness (strength & discipline), Food (fuel & nourishment) and Faith
  * (growth & fruitfulness).
  *
- * Ranks are derived from the person's own saved activity, exactly like the existing badges in
- * achievements.ts: nothing is "awarded" or stored. So:
+ * Ranks are worked out here from the person's own saved activity, exactly like the existing badges in
+ * achievements.ts. So:
  *   - nothing can be reset by an update, and a rank shows the same on every device;
  *   - repeated or duplicated events can't award a rank twice (each rank counts distinct items or days);
  *   - nobody can grant themselves a rank except by logging the activity itself, which row level security
  *     limits to their own account.
+ * Once a rank has been reached it is also recorded, so it stays earned if history is later deleted
+ * (src/lib/domain/awards.ts); the count and the progress to the next rank always come from current history.
  *
  * Every rank counts totals, never streaks, so rest days, recovery, illness or disability never take a rank
  * away or block one. Faith ranks count the days someone took part (a devotional, a daily practice or a
@@ -20,14 +22,22 @@
 export type RankCategory = "fitness" | "food" | "faith";
 export type RankLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
+export type CaptionKind = "quotation" | "inspired";
+
 export interface RankDefinition {
   category: RankCategory;
   level: RankLevel;
   name: string;
-  /** Scripture reference shown with the badge (text comes from the BSB file). */
+  /** Scripture reference shown with the badge (text comes from the BSB file). No two ranks share a verse. */
   reference: string;
-  /** Short theme line from the badge design, not a quotation. */
+  /** The short line under the rank's name. */
   theme: string;
+  /**
+   * What that line is. "quotation": words taken exactly from the reference's Berean Standard Bible text, shown in
+   * quotation marks. "inspired": the app's own words about the passage, never shown as Scripture.
+   * tests/unit/rank-scripture.test.ts holds every rank to its label.
+   */
+  captionKind: CaptionKind;
   /** How many workouts / days are needed. */
   threshold: number;
 }
@@ -66,46 +76,70 @@ export const RANK_CATEGORIES: RankCategoryInfo[] = [
   },
 ];
 
-const R = (category: RankCategory, level: RankLevel, name: string, reference: string, theme: string, threshold: number): RankDefinition => ({
-  category,
-  level,
-  name,
-  reference,
-  theme,
-  threshold,
-});
+const R = (
+  category: RankCategory,
+  level: RankLevel,
+  name: string,
+  reference: string,
+  theme: string,
+  captionKind: CaptionKind,
+  threshold: number,
+): RankDefinition => ({ category, level, name, reference, theme, captionKind, threshold });
 
+const QUOTED: CaptionKind = "quotation";
+const OURS: CaptionKind = "inspired";
+
+/*
+ * Scripture review, December 2026 (docs/phase-2/SCRIPTURE-REVIEW.md has the reason for every line):
+ *   - a caption is either the exact BSB wording of its passage (QUOTED) or plainly the app's own words (OURS);
+ *   - no verse is used by two ranks;
+ *   - a passage is long enough to be read in its own sense (a whole sentence, the speaker named, the quotation
+ *     marks closed);
+ *   - nothing beside a rank promises a reward for activity or speaks of the member's standing before God.
+ */
 export const RANKS: RankDefinition[] = [
-  R("fitness", 1, "Foundation", "Matthew 7:24–25", "Build on the rock.", 1),
-  R("fitness", 2, "Faithful", "Luke 16:10", "Faithful in small things.", 10),
-  R("fitness", 3, "Endurance", "James 1:12", "Persevere through trials.", 25),
-  R("fitness", 4, "Disciplined", "1 Corinthians 9:25–27", "Train with purpose.", 50),
-  R("fitness", 5, "Refined", "1 Peter 1:6–7", "Refined through challenges.", 100),
-  R("fitness", 6, "Steadfast", "1 Corinthians 15:58", "Remain immovable.", 150),
-  R("fitness", 7, "Overcomer", "Romans 8:37", "Victory through Christ.", 250),
-  R("fitness", 8, "Mighty", "Ephesians 6:10", "Strong in the Lord.", 400),
-  R("fitness", 9, "Conqueror", "Romans 8:37", "More than conquerors.", 600),
+  R("fitness", 1, "Foundation", "Matthew 7:24–25", "Build on the rock.", OURS, 1),
+  R("fitness", 2, "Faithful", "Luke 16:10", "Faithful in small things.", OURS, 10),
+  R("fitness", 3, "Endurance", "Hebrews 12:1–2", "Run with endurance.", QUOTED, 25),
+  R("fitness", 4, "Disciplined", "1 Corinthians 9:25–27", "Train with purpose.", OURS, 50),
+  R("fitness", 5, "Refined", "1 Peter 1:6–7", "Refined through challenges.", OURS, 100),
+  R("fitness", 6, "Steadfast", "1 Corinthians 15:58", "Remain immovable.", OURS, 150),
+  R("fitness", 7, "Overcomer", "1 Corinthians 15:57", "Victory through Christ.", OURS, 250),
+  R("fitness", 8, "Mighty", "Ephesians 6:10", "Strong in the Lord.", QUOTED, 400),
+  R("fitness", 9, "Conqueror", "Romans 8:37", "More than conquerors.", QUOTED, 600),
 
-  R("food", 1, "Spark", "Proverbs 23:20–21", "A small beginning.", 1),
-  R("food", 2, "Ember", "Ecclesiastes 10:18", "Consistency matters.", 7),
-  R("food", 3, "Flame", "Romans 12:11", "Keep the fire burning.", 14),
-  R("food", 4, "Torch", "2 Timothy 1:6", "Fan into flame.", 30),
-  R("food", 5, "Blaze", "Leviticus 6:12", "A continual fire.", 60),
-  R("food", 6, "Furnace", "Daniel 3:17", "Faithful in any circumstance.", 100),
-  R("food", 7, "Forge", "Proverbs 27:17", "Iron sharpens iron.", 180),
-  R("food", 8, "Inferno", "Jeremiah 20:9", "A fire in my bones.", 270),
-  R("food", 9, "Phoenix", "Isaiah 40:31", "Renewed strength.", 365),
+  R("food", 1, "Spark", "1 Corinthians 10:31", "To the glory of God.", QUOTED, 1),
+  R("food", 2, "Ember", "Ecclesiastes 10:18", "Consistency matters.", OURS, 7),
+  R("food", 3, "Flame", "Romans 12:11", "Keep the fire burning.", OURS, 14),
+  R("food", 4, "Torch", "2 Timothy 1:6", "Fan into flame.", QUOTED, 30),
+  R("food", 5, "Blaze", "Leviticus 6:12", "A continual fire.", OURS, 60),
+  R("food", 6, "Furnace", "Daniel 3:16–18", "Faithful in any circumstance.", OURS, 100),
+  R("food", 7, "Forge", "Proverbs 27:17", "Iron sharpens iron.", QUOTED, 180),
+  R("food", 8, "Inferno", "Jeremiah 20:9", "A fire burning in my heart.", QUOTED, 270),
+  R("food", 9, "Phoenix", "Isaiah 40:31", "Renewed strength.", OURS, 365),
 
-  R("faith", 1, "Seed", "Mark 4:26", "The beginning of growth.", 1),
-  R("faith", 2, "Sprout", "1 Peter 2:2", "Desire the pure milk.", 7),
-  R("faith", 3, "Sapling", "Psalm 1:3", "Planted by streams.", 14),
-  R("faith", 4, "Root", "Colossians 2:7", "Being rooted in Him.", 30),
-  R("faith", 5, "Branch", "John 15:5", "Abide in the vine.", 50),
-  R("faith", 6, "Vine", "John 15:1", "Remain and grow.", 80),
-  R("faith", 7, "Fruit", "Galatians 5:22–23", "Bearing fruit in every good work.", 120),
-  R("faith", 8, "Olive", "Psalm 52:8", "Flourish like an olive tree.", 180),
-  R("faith", 9, "Cedar", "Psalm 92:12", "The righteous grow like a cedar in Lebanon.", 365),
+  R("faith", 1, "Seed", "Mark 4:26–29", "The beginning of growth.", OURS, 1),
+  R("faith", 2, "Sprout", "1 Peter 2:2–3", "Crave pure spiritual milk.", QUOTED, 7),
+  R("faith", 3, "Sapling", "Psalm 1:1–3", "Planted by streams.", QUOTED, 14),
+  R("faith", 4, "Root", "Colossians 2:6–7", "Being rooted in Him.", OURS, 30),
+  R("faith", 5, "Branch", "John 15:5", "Abide in the vine.", OURS, 50),
+  R("faith", 6, "Vine", "John 15:1", "I am the true vine.", QUOTED, 80),
+  R("faith", 7, "Fruit", "Galatians 5:22–23", "The fruit of the Spirit.", QUOTED, 120),
+  R("faith", 8, "Olive", "Psalm 52:8", "Flourish like an olive tree.", OURS, 180),
+  R("faith", 9, "Cedar", "Psalm 92:12–15", "Planted, and still growing.", OURS, 365),
 ];
+
+/** The caption as shown: a quotation in quotation marks, the app's own words plain. */
+export function rankCaption(rank: Pick<RankDefinition, "theme" | "captionKind">): string {
+  return rank.captionKind === "quotation" ? `“${rank.theme.replace(/\.$/, "")}”` : rank.theme;
+}
+
+/** One line saying what the caption is, for the screens that show it beside the passage. */
+export function captionSource(rank: Pick<RankDefinition, "captionKind">, translation: string): string {
+  return rank.captionKind === "quotation"
+    ? `The line under the name is quoted from this passage (${translation}).`
+    : "The line under the name is our own, written from this passage. It is not a quotation.";
+}
 
 export interface RankState extends RankDefinition {
   earned: boolean;

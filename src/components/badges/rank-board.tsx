@@ -6,7 +6,7 @@ import { BadgeArt } from "@/components/badges/badge-art";
 import { RankGrid } from "@/components/badges/rank-ladder";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { RANK_CATEGORIES, type CategoryProgress, type RankCategory, type RankState } from "@/lib/domain/ranks";
+import { RANK_CATEGORIES, captionSource, rankCaption, type CategoryProgress, type RankCategory, type RankState } from "@/lib/domain/ranks";
 import { cn } from "@/lib/utils";
 import { ScriptureText } from "@/components/bible/scripture-text";
 import type { TextPart } from "@/lib/bible/red-letter";
@@ -170,16 +170,33 @@ export function RankBoard({
   );
 }
 
-function VerseBlock({ reference, verse, parts, translation }: { reference: string; verse: string | undefined; parts?: TextPart[]; translation: string }) {
+function VerseBlock({ rank, verse, parts, translation }: { rank: RankState; verse: string | undefined; parts?: TextPart[]; translation: string }) {
   return (
-    <figure className="rounded-xl border border-gold-muted/40 bg-[#14110a] px-4 py-3">
-      {verse ? <blockquote className="font-serif text-[0.95rem] leading-relaxed text-[#f1ead6]">
-          <ScriptureText text={verse} parts={parts} />
-        </blockquote> : null}
-      <figcaption className="mt-1.5 text-xs font-semibold text-gold">
-        {reference} ({translation})
-      </figcaption>
-    </figure>
+    <div className="space-y-1.5">
+      <figure className="rounded-xl border border-gold-muted/40 bg-[#14110a] px-4 py-3 text-left">
+        {verse ? (
+          <blockquote className="font-serif text-[0.95rem] leading-relaxed text-[#f1ead6]">
+            <ScriptureText text={verse} parts={parts} />
+          </blockquote>
+        ) : null}
+        <figcaption className="mt-1.5 text-xs font-semibold text-gold">
+          {rank.reference} ({translation})
+        </figcaption>
+      </figure>
+      {/* Says whether the line under the rank's name is Scripture or the app's own words. */}
+      <p className="text-xs text-muted-foreground" data-testid="rank-caption-source" data-caption-kind={rank.captionKind}>
+        {captionSource(rank, translation)}
+      </p>
+    </div>
+  );
+}
+
+/** Shown wherever a Faith rank is: at the moment it is earned as well as in its detail. */
+function FaithRankNote() {
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="faith-rank-note">
+      Faith ranks celebrate showing up. They don&apos;t measure your faith, your holiness or your worth to God, and nothing here earns His favor.
+    </p>
   );
 }
 
@@ -202,9 +219,9 @@ function RankDetail({ rank, progress, verse, parts, translation }: { rank: RankS
           {info.label} · Rank {rank.level} of 9
         </p>
         <DialogTitle className="font-display text-2xl font-bold">{rank.name}</DialogTitle>
-        <DialogDescription className="text-sm text-muted-foreground">{rank.theme}</DialogDescription>
+        <DialogDescription className="text-sm text-muted-foreground" data-testid="rank-caption">{rankCaption(rank)}</DialogDescription>
       </div>
-      <VerseBlock reference={rank.reference} verse={verse} parts={parts} translation={translation} />
+      <VerseBlock rank={rank} verse={verse} parts={parts} translation={translation} />
       <div className="space-y-2 rounded-xl border border-border bg-card p-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">To unlock</p>
         <p className="text-sm">{requirement(rank)}</p>
@@ -220,9 +237,7 @@ function RankDetail({ rank, progress, verse, parts, translation }: { rank: RankS
           </>
         )}
       </div>
-      {rank.category === "faith" ? (
-        <p className="text-xs text-muted-foreground">Faith ranks celebrate showing up. They don&apos;t measure your faith, your holiness or your worth to God, and nothing here earns His favor.</p>
-      ) : null}
+      {rank.category === "faith" ? <FaithRankNote /> : null}
     </div>
   );
 }
@@ -247,11 +262,12 @@ function RankReveal({ rank, verse, parts, translation, onClose }: { rank: RankSt
       <div>
         <p className="t-eyebrow text-gold">{top ? `The highest ${info.label} rank` : `New ${info.label} rank`}</p>
         <DialogTitle className="mt-1 font-display text-3xl font-bold">{rank.name}</DialogTitle>
-        <DialogDescription className="text-sm text-muted-foreground">
-          Rank {rank.level} of 9 · {rank.theme}
+        <DialogDescription className="text-sm text-muted-foreground" data-testid="rank-caption">
+          Rank {rank.level} of 9 · {rankCaption(rank)}
         </DialogDescription>
       </div>
-      <VerseBlock reference={rank.reference} verse={verse} parts={parts} translation={translation} />
+      <VerseBlock rank={rank} verse={verse} parts={parts} translation={translation} />
+      {rank.category === "faith" ? <FaithRankNote /> : null}
       <button type="button" onClick={onClose} className="min-h-11 w-full rounded-xl bg-gold-gradient px-4 font-semibold text-black">
         Continue
       </button>

@@ -5,8 +5,10 @@ achievements (which are unchanged, under "More achievements").
 
 ## How ranks are earned
 
-Ranks are worked out from the activity a person has already saved. They're never stored as awards
-(`src/lib/domain/ranks.ts`). That means:
+Ranks are worked out from the activity a person has already saved (`src/lib/domain/ranks.ts`). Since Phase 2 a
+rank or achievement that has been reached is also recorded once, so it stays earned if history is later deleted
+(`docs/phase-2/DATABASE.md`, "Permanent awards"). Counts, streaks and progress still come from current history.
+That means:
 
 - **Nothing is reset or lost.** Existing workouts, food logs and faith activity count from day one, and a rank
   shows the same on every device.
@@ -101,12 +103,15 @@ year. Taking part in Faith most days reaches Cedar in about a year.
 
 ## Scripture
 
-Each rank keeps the reference from the design. The detail view and the unlock reveal show the verse in the
-**Berean Standard Bible**, taken from the official BSB file (see `docs/SCRIPTURE.md`). The short line under each
-name ("Build on the rock.") is a theme, not a quotation.
+Reviewed and corrected in Phase 2 (2 December 2026). The full record, rank by rank, is in
+`docs/phase-2/SCRIPTURE-REVIEW.md`.
 
-Overcomer and Conqueror both use Romans 8:37, as in the design. A different verse for Overcomer is a possible
-change, such as 1 John 5:4, "everyone born of God overcomes the world".
+- The detail view and the unlock reveal show the passage in the **Berean Standard Bible**, taken from the official
+  BSB text (see `docs/SCRIPTURE.md`).
+- The short line under each name is either a **quotation** (the exact BSB words of that rank's passage, shown in
+  quotation marks) or **our own words** (shown plain). The screen says which under the passage.
+- No verse is used by two ranks. Overcomer now cites 1 Corinthians 15:57; Romans 8:37 belongs to Conqueror alone.
+- `tests/unit/rank-scripture.test.tsx` checks all of this on every build.
 
 ## Artwork
 

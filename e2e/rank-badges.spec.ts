@@ -40,7 +40,7 @@ test.describe("rank badges (Fitness, Food, Faith)", () => {
     // The new rank is revealed once, with its verse.
     const reveal = page.getByRole("dialog", { name: "Seed" });
     await expect(reveal.getByText("New Faith rank")).toBeVisible();
-    await expect(reveal.getByText("Mark 4:26 (BSB)")).toBeVisible();
+    await expect(reveal.getByText("Mark 4:26–29 (BSB)")).toBeVisible();
     await reveal.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("button", { name: /Seed.*rank 1 of 9, earned/ })).toBeVisible();
     await expect(page.getByRole("tab", { name: /Faith/ })).toContainText("Rank 1 of 9");
@@ -55,7 +55,7 @@ test.describe("rank badges (Fitness, Food, Faith)", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", { name: /Seed.*rank 1 of 9, earned/ }).click();
     await expect(page.getByRole("dialog").getByText(/^Earned /)).toBeVisible();
-    await expect(page.getByRole("dialog").getByText("Mark 4:26 (BSB)")).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Mark 4:26–29 (BSB)")).toBeVisible();
     await expect(page.getByRole("dialog").getByText(/don.t measure your faith/)).toBeVisible();
 
     // The older achievements are still listed.

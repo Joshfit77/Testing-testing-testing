@@ -16,6 +16,10 @@ Verse text is never typed by hand.
    sandbox can't reach berean.bible.
 3. That file is copied to `src/data/bsb-passages.json`. It records the source URL, the download time and the
    SHA-256 of the BSB file it was extracted from.
+4. To add or change a passage without downloading the file again, edit `scripts/bsb-references.json` and run
+   `node scripts/extract-bsb-from-bundle.mjs`. It takes the text from the Bible bundled with the app
+   (`public/bible/bsb`), which was built from the same official file, and refuses to run unless both record the same
+   SHA-256. A passage already in the file must come out identical. `--check` reports whether the file is in step.
 
 `src/data/scripture.ts` is the single place the translation is chosen (`ACTIVE_TRANSLATION_ID = "BSB"`). Everything
 that shows Scripture reads from it, including:
