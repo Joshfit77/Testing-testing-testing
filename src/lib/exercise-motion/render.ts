@@ -57,6 +57,9 @@ export function fitCamera(b: Bounds, w: number, h: number, dpr: number, mirror =
 
 export type FigureStyle = "classic" | "athlete";
 
+/** Scenery that belongs to the place, not to the athlete: it does not fade with the figure between reps. */
+const SCENERY = new Set<string>(["cone", "hurdleLine", "ladder", "courseMap", "wall", "rack", "floorMat", "mat", "stairs"]);
+
 export interface RenderOptions {
   /** Floor style ("none" for top-down views). */
   floor?: "plain" | "mat" | "none";
@@ -85,6 +88,8 @@ export function renderFrame(ctx: CanvasRenderingContext2D, frame: Frame, cam: Ca
   if (opts.style === "athlete") {
     const layerA = (name: string) => {
       for (const p0 of frame.props) {
+        // Scenery stays put while the athlete fades between reps.
+        ctx.globalAlpha = SCENERY.has(p0.def.kind) ? 1 : frame.alpha;
         // Equipment drawn part by part at several depths (props-athlete-gear.ts): only its parts for this layer.
         if (drawGearAthlete(ctx, p0, frame, t, name)) continue;
         // The athlete look's camera: a prop in a hand shifts with that hand.
@@ -94,6 +99,7 @@ export function renderFrame(ctx: CanvasRenderingContext2D, frame: Frame, cam: Ca
         if (extraLayer(p, frame) === name) drawPropAthlete(ctx, p, frame, "extra");
         if (p.fade?.layer === name) withAlpha(ctx, p.fade.alpha, () => drawPropAthlete(ctx, p, frame) || drawProp(ctx, p, frame, t));
       }
+      ctx.globalAlpha = frame.alpha;
     };
     layerA("back");
     zoomed(ctx, frame, () => facing(ctx, frame, (f) => drawAthlete(ctx, f, layerA, opts.highlight)));
@@ -103,9 +109,11 @@ export function renderFrame(ctx: CanvasRenderingContext2D, frame: Frame, cam: Ca
   }
   const layer = (name: string) => {
     for (const p of frame.props) {
+      ctx.globalAlpha = SCENERY.has(p.def.kind) ? 1 : frame.alpha;
       if ((p.layer ?? p.def.layer ?? "near") === name) drawProp(ctx, p, frame, t);
       if (p.fade?.layer === name) withAlpha(ctx, p.fade.alpha, () => drawProp(ctx, p, frame, t));
     }
+    ctx.globalAlpha = frame.alpha;
   };
   layer("back");
   zoomed(ctx, frame, () => facing(ctx, frame, (f) => (f.view === "side" ? drawSideFigure(ctx, f, layer) : drawFrontFigure(ctx, f, layer))));
@@ -137,15 +145,18 @@ function zoomed(ctx: CanvasRenderingContext2D, frame: Frame, draw: () => unknown
  */
 function facing(ctx: CanvasRenderingContext2D, frame: Frame, draw: (f: Frame) => unknown) {
   const cx = frame.flipX;
-  if (cx === undefined) {
+  // Mid-turn (frame.turn): the profile is drawn narrower about the pelvis, as a body turning on the spot is seen.
+  const k = Math.max(0.2, Math.min(1, frame.turn ?? 1));
+  if (cx === undefined && k === 1) {
     draw(frame);
     return;
   }
-  const pts = Object.fromEntries(Object.entries(frame.pts).map(([k, v]) => [k, [2 * cx - v[0], v[1]]])) as Frame["pts"];
+  const px = cx ?? frame.pts.pelvis[0];
+  const pts = cx === undefined ? frame.pts : (Object.fromEntries(Object.entries(frame.pts).map(([key, v]) => [key, [2 * cx - v[0], v[1]]])) as Frame["pts"]);
   ctx.save();
-  ctx.translate(cx, 0);
-  ctx.scale(-1, 1);
-  ctx.translate(-cx, 0);
+  ctx.translate(px, 0);
+  ctx.scale(cx === undefined ? k : -k, 1);
+  ctx.translate(-px, 0);
   draw({ ...frame, pts });
   ctx.restore();
 }

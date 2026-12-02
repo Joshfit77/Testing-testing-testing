@@ -668,6 +668,7 @@ export function drawPropAthlete(ctx: Ctx, p: ResolvedProp, f: Frame, pass: "main
     case "cone":
     case "hurdleLine":
     case "ladder":
+    case "courseMap":
       return drawDrillProp(ctx, p, f);
     case "barbell": {
       if (def.variant === "front") {

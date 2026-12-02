@@ -100,14 +100,16 @@ describe("5-10-5 pro agility shuttle", () => {
     expect(dirs).toEqual([1, -1, 1]);
     expect(reversalsAt[0]).toBeGreaterThan(L - 80);
     expect(reversalsAt[1]).toBeLessThan(-L + 80);
-    // The figure turns round (drawn mirrored) only while faded out, and faces the way it runs.
+    // The figure turns round (drawn mirrored from then on) at the narrowest point of a turn on the spot, stays fully
+    // visible through it, and faces the way it runs.
     let flips = 0;
     for (let i = 1; i < frames.length; i++) {
       const a = frames[i - 1]!;
       const b = frames[i]!;
       if ((a.flipX === undefined) !== (b.flipX === undefined)) {
         flips++;
-        expect(Math.min(a.alpha, b.alpha), "turns happen while faded").toBeLessThan(0.05);
+        expect(Math.min(a.turn ?? 1, b.turn ?? 1), "the profile flips while it is narrow").toBeLessThan(0.25);
+        expect(Math.min(a.alpha, b.alpha), "no fade at a turn").toBe(1);
       }
       if (visible(a) && visible(b)) {
         const v = b.pts.pelvis[0] - a.pts.pelvis[0];
@@ -141,9 +143,62 @@ describe("5-10-5 pro agility shuttle", () => {
       const a = frames[i - 1]!;
       const b = frames[i]!;
       if (Math.min(a.alpha, b.alpha) < 0.999 || (a.flipX === undefined) !== (b.flipX === undefined)) continue;
+      // Turning on the spot, the feet pivot.
+      if (Math.min(a.turn ?? 1, b.turn ?? 1) < 0.999) continue;
       for (const k of ["ballL", "ballR"] as const)
         if (a.pts[k][1] < 0.4 && b.pts[k][1] < 0.4) expect(Math.abs(b.pts[k][0] - a.pts[k][0]), `${k} at ${i}`).toBeLessThan(0.5);
     }
+  });
+  it("is filmed by a camera that follows the athlete, so the body is large and nothing leaves the picture", () => {
+    const fr = def.frame!;
+    expect(fr, "an explicit frame").toBeDefined();
+    // The picture is about three metres wide: the athlete (about 1.8 m) fills more than half its height.
+    expect(fr.x1 - fr.x0).toBeLessThanOrEqual(320);
+    const cams = frames.map((f) => f.cameraX);
+    expect(Math.max(...cams) - Math.min(...cams), "the camera travels with the athlete").toBeGreaterThan(L);
+    for (let i = 1; i < frames.length; i++) expect(Math.abs(cams[i]! - cams[i - 1]!), "no camera jump").toBeLessThan(12);
+    for (const f of frames.filter(visible)) {
+      for (const k of ["head", "handL", "handR", "toeL", "toeR", "heelL", "heelR", "pelvis"] as const) {
+        const x = f.pts[k][0] - f.cameraX;
+        expect(x, `${k} inside the picture`).toBeGreaterThan(fr.x0 + 4);
+        expect(x, `${k} inside the picture`).toBeLessThan(fr.x1 - 4);
+      }
+      expect(f.pts.head[1] + 14, "head below the plan").toBeLessThan((def.props!.find((p) => p.kind === "courseMap")!.at as Vec)[1]);
+    }
+    // Each outer line and its cone are in view while the hand is on it.
+    for (const x of [L, -L]) {
+      const touch = frames.filter((f) => visible(f) && handDown(f, "R") < 2 && Math.abs(f.pts.handR[0] - x) < 8);
+      for (const f of touch) {
+        expect(x - f.cameraX).toBeGreaterThan(fr.x0 + 20);
+        expect(x - f.cameraX).toBeLessThan(fr.x1 - 20);
+      }
+    }
+  });
+  it("shows the course from above: three lines 5 yards apart, the 5-10-5 route and both touches", () => {
+    const cones = (def.props ?? []).filter((p) => p.kind === "cone");
+    expect(cones).toHaveLength(3);
+    for (const c of cones) expect(c.size, "full-size cones").toBeGreaterThanOrEqual(0.9);
+    const plan = def.props!.find((p) => p.kind === "courseMap")!;
+    const d = plan.data!;
+    expect(d.yards).toBe(5);
+    expect(d.line).toBe(L);
+    const legs = d.legs as number[];
+    // Out 5 yards, back 10, and 5 through the middle line: from and to, in lines.
+    expect([legs[2], legs[3], legs[6], legs[7], legs[10]]).toEqual([0, 1, 1, -1, -1]);
+    expect(legs[11]).toBeGreaterThan(0);
+    // Each leg's times are in order and inside the loop, and the route's turns are the touches.
+    const T = frames.length / 60;
+    for (let i = 0; i < 3; i++) {
+      expect(legs[i * 4 + 1]!).toBeGreaterThan(legs[i * 4]!);
+      expect(legs[i * 4 + 1]!).toBeLessThan(T);
+    }
+    const touches = d.touches as number[];
+    expect([touches[1], touches[3]]).toEqual([1, -1]);
+    expect(touches[0]!).toBeGreaterThan(legs[1]! - 0.05);
+    expect(touches[0]!).toBeLessThan(legs[4]! + 0.3);
+    expect(touches[2]!).toBeGreaterThan(legs[5]! - 0.05);
+    // The plan's dot is driven by the frame's own time and pelvis, which every frame carries.
+    for (const f of frames) expect(Number.isFinite(f.t)).toBe(true);
   });
 });
 

@@ -433,17 +433,20 @@ function plantBall(p: Pose, s: Side, pelvis: Vec, ball: Vec, maxDorsi: number, r
 
 /** The three lines of the 5-10-5, 5 yards apart, drawn this far apart (cm; the distances are shortened to fit). */
 export const PRO_AGILITY_LINE = 190;
+/** What the picture shows, relative to the camera that follows the athlete: the lane around the body, the plan above. */
+export const PRO_AGILITY_FRAME = { x0: -150, x1: 150, y0: -30, y1: 262 };
 
 /**
- * 5-10-5 pro agility shuttle, side view (the camera in front of the drill, so the athlete runs across the picture), the
- * distances shortened to fit: three lines 5 yards apart. The athlete sets in a three-point stance straddling the middle
+ * 5-10-5 pro agility shuttle, side view (the camera in front of the drill, following the athlete across it), with a plan
+ * of the course seen from above over the top of the picture (the true proportions, the route, each touch). In the side
+ * view the distances are shortened: three lines 5 yards apart, drawn PRO_AGILITY_LINE apart. The athlete sets in a three-point stance straddling the middle
  * line, one hand on the floor; explodes out to screen right with a strong forward lean, chops the last steps short and
  * plants the outside foot at the line with the hips dropping low and the hand touching the line; turns, drives 10 yards
  * the other way, plants and touches the far line; turns again and sprints back through the middle line, easing off
  * after it. Each run builds speed over the first steps and brakes hard into the plant (the feet land ahead of the hips,
- * the body sinks). A profile figure cannot be drawn mid-turn (in the drill the athlete's chest faces the camera at each
- * line), so each 180° turn is a brief fade while the athlete is low at the line; after the finish the athlete fades
- * out and is back in the stance for the next rep. A planted foot never slides.
+ * the body sinks). At each line the athlete turns on the spot through facing the camera; a profile shows that as the
+ * body narrowing, flipping and widening again (keyframe `turn`), with no fade. After the finish the athlete fades out
+ * and is back in the stance for the next rep. A planted foot never slides (it pivots during a turn).
  */
 export function proAgilityDrill(id: string, label: string): MotionDef {
   const L = PRO_AGILITY_LINE;
@@ -455,9 +458,11 @@ export function proAgilityDrill(id: string, label: string): MotionDef {
     x: number;
     facing: 1 | -1;
     alpha: number;
+    /** The figure's width while it turns round at a line (1 = in profile). */
+    turn: number;
   }
   const rows: Row[] = [];
-  let cur: Row = { t: 0, x: -26, facing: 1, alpha: 1 };
+  let cur: Row = { t: 0, x: -26, facing: 1, alpha: 1, turn: 1 };
   const push = (r: Partial<Row>) => {
     cur = { ...cur, ...r, t: cur.t + FDT };
     rows.push(cur);
@@ -483,7 +488,7 @@ export function proAgilityDrill(id: string, label: string): MotionDef {
   const touches: { t: number; line: number }[] = [];
   const turns: { t: number; facing: 1 | -1 }[] = [];
   // At a line: the hand reaches the line as the body bottoms out, holds it for an instant, comes off, and the body
-  // turns round (the fade) while still low.
+  // turns round on the spot while still low.
   const touchTurn = (line: number, facing: 1 | -1) => {
     const tc = cur.t + 0.07;
     touches.push({ t: tc, line });
@@ -500,6 +505,7 @@ export function proAgilityDrill(id: string, label: string): MotionDef {
   touchTurn(-L, 1);
   // 5 yards back through the middle line at speed, easing off after it.
   run(0.55 * L, 1.5, 1.0, 2.3);
+  const tFinish = rows.find((r) => r.t > runs[2]!.t0 && r.x >= 0)?.t ?? cur.t;
   hold(0.14);
   // Fade out, back into the stance unseen, fade in.
   hold(0.26, (u) => ({ alpha: 1 - mj(u) }));
@@ -509,17 +515,19 @@ export function proAgilityDrill(id: string, label: string): MotionDef {
   hold(0.3, (u) => ({ x: xEnd + (-26 - xEnd) * mj(u), alpha: 0 }));
   hold(0.3, (u) => ({ alpha: mj(u) }));
   const T = cur.t;
-  // Facing and the fade at each turn.
+  // Facing, and the turn at each line: the body turns on the spot through facing the camera, which a profile shows as
+  // narrowing to nothing and widening again the other way round (its width is the cosine of the angle turned).
+  const TURN = 0.13;
   for (const r of rows) {
     let f: 1 | -1 = 1;
-    let a = 1;
+    let k = 1;
     for (const tn of turns) {
       if (r.t >= tn.t) f = tn.facing;
       const d = Math.abs(r.t - tn.t);
-      a = Math.min(a, d < 0.035 ? 0 : d < 0.12 ? mj((d - 0.035) / 0.085) : 1);
+      if (d < TURN) k = Math.min(k, Math.sin((Math.PI / 2) * (d / TURN)));
     }
     r.facing = f;
-    r.alpha *= a;
+    r.turn = k;
   }
   const R = (t: number): Row => rows[Math.max(0, Math.min(rows.length - 1, Math.round(t / FDT) - 1))]!;
   const vel = (t: number) => (R(t + 0.01).x - R(t - 0.01).x) / 0.02;
@@ -658,6 +666,12 @@ export function proAgilityDrill(id: string, label: string): MotionDef {
     const s = setW(t);
     return (lean + (68 - lean) * touchW(t)) * (1 - s) + 79 * s;
   };
+  // ---- Camera: it follows the athlete, a little behind the play so the body moves across the picture into each run,
+  // and stops short of the outer lines so each line and its cone are in view for the touch. While the athlete is
+  // faded out between reps it travels back to the start.
+  const CAM_MAX = L - 78;
+  const camRaw = (t: number) => Math.max(-CAM_MAX, Math.min(CAM_MAX, R(t).x * 0.86));
+  const camS = smoothLoop(camRaw, T, 0.16);
   const yS = smoothLoop(yRaw, T, 0.05);
   const leanS = smoothLoop(leanRaw, T, 0.045);
 
@@ -728,18 +742,35 @@ export function proAgilityDrill(id: string, label: string): MotionDef {
       const w = mj((t - (tn.t - 0.09)) / 0.18);
       p = mix(poseAt(t, (tn.facing * -1) as 1 | -1), poseAt(t, tn.facing), w);
     }
-    const kf: Keyframe = { pose: p, root: { pin: "pelvis", at: pel }, dur: dt, ease: "spline" };
+    const kf: Keyframe = { pose: p, root: { pin: "pelvis", at: pel }, dur: dt, ease: "spline", cam: camS(t) };
     if (r.facing === -1) kf.facing = -1;
     if (r.alpha < 1) kf.alpha = r.alpha;
+    if (r.turn < 1) kf.turn = r.turn;
     keyframes.push(kf);
   }
   const props: PropDef[] = [];
   for (const [i, x] of [-L, 0, L].entries()) {
     props.push({ id: `line${i}`, kind: "hurdleLine", variant: "agility", at: [x, 0], layer: "back" });
-    props.push({ id: `cone${i}`, kind: "cone", variant: "agility", at: [x + 22, 0], size: 0.7, layer: "back" });
+    // A cone at the far end of each line (behind the athlete's lane), full size now the camera is close.
+    props.push({ id: `cone${i}`, kind: "cone", variant: "agility", at: [x + 9, 0], size: 0.95, layer: "back" });
   }
+  // The plan of the drill, seen from above, over the top of the picture: the true 5-10-5 proportions and the route.
+  props.push({
+    id: "plan",
+    kind: "courseMap",
+    at: [0, PRO_AGILITY_FRAME.y1 - 62],
+    w: PRO_AGILITY_FRAME.x1 - PRO_AGILITY_FRAME.x0 - 16,
+    h: 58,
+    layer: "front",
+    data: {
+      line: L,
+      yards: 5,
+      legs: [runs[0]!.t0, runs[0]!.t1, 0, 1, runs[1]!.t0, runs[1]!.t1, 1, -1, runs[2]!.t0, tFinish, -1, 0.28],
+      touches: touches.flatMap((tc) => [tc.t, tc.line / L]),
+    },
+  });
   // Still image: the hand on the first line.
-  return { id, view: "side", label, keyframes, props, footGrounded: false, stillPhase: (touches[0]!.t + 0.02) / T };
+  return { id, view: "side", label, keyframes, props, footGrounded: false, stillPhase: (touches[0]!.t + 0.02) / T, frame: { ...PRO_AGILITY_FRAME } };
 }
 
 // ------------------------------------------------------------------------------------------------ T-drill

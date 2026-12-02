@@ -1,4 +1,5 @@
 import { add, down, len, sub } from "./skeleton";
+import { drawDrillProp } from "./props-drills";
 import type { Frame, ResolvedProp, Vec } from "./types";
 
 const STEEL_HI = "#c9ced4";
@@ -919,6 +920,11 @@ export function drawProp(ctx: Ctx, p: ResolvedProp, f: Frame, t: number) {
     }
     case "hurdleLine": {
       line(ctx, [at[0], 0.4], [at[0] + (def.w ?? 8), 0.4], 2, "rgba(240,220,160,0.75)");
+      return;
+    }
+    case "courseMap": {
+      // The plan of a drill is the same drawing in both looks.
+      drawDrillProp(ctx, p, f);
       return;
     }
     case "hyper": {

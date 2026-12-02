@@ -47,6 +47,7 @@ const POSE_KEYS = [
   "shinDL",
   "shinDR",
   "trunkD",
+  "turn",
 ] as const satisfies readonly PoseKey[];
 
 function lerpPose(a: Pose, b: Pose, w: number): Pose {
@@ -612,11 +613,13 @@ export function evaluate(c: CompiledMotion, time: number, opts: EvalOptions = {}
     seg: sk.seg,
     props,
     alpha: lerp(A.alpha ?? 1, B.alpha ?? 1, w),
-    cameraX: travel * (t / T),
+    cameraX: travel * (t / T) + (A.cam !== undefined || B.cam !== undefined ? lerp(A.cam ?? 0, B.cam ?? 0, w) : 0),
+    t,
     lifted,
     ...(def.legsInFront ? { legsInFront: true } : {}),
     ...(zoom ? { zoom } : {}),
     ...(flipX !== undefined ? { flipX } : {}),
+    ...(A.turn !== undefined || B.turn !== undefined ? { turn: lerp(A.turn ?? 1, B.turn ?? 1, w) } : {}),
   };
 }
 
@@ -627,6 +630,7 @@ export function stillFrame(c: CompiledMotion): Frame {
 
 /** World-space bounds of the figure and its equipment over the loop (relative to the camera). */
 export function motionBounds(c: CompiledMotion, samples = 48): { x0: number; x1: number; y0: number; y1: number } {
+  if (c.def.frame) return { ...c.def.frame };
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = 0;
@@ -677,6 +681,7 @@ function propExtent(p: ResolvedProp, view: View = "side"): [number, number, numb
     case "floorMat":
     case "ladder":
     case "hurdleLine":
+    case "courseMap":
     case "cable":
     case "band":
     case "rope":

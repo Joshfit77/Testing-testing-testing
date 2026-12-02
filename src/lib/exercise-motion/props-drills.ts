@@ -174,6 +174,171 @@ function ladder(ctx: Ctx, at: Vec, w: number, spacing: number) {
   }
 }
 
+/** Text in world space (the world's y axis points up, so the text is flipped back upright). */
+function text(ctx: Ctx, str: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "center", weight = 600) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, -1);
+  ctx.font = `${weight} ${size}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(str, 0, 0);
+  ctx.restore();
+}
+
+function arrowHead(ctx: Ctx, x: number, y: number, dir: 1 | -1, s: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x + dir * s * 1.3, y);
+  ctx.lineTo(x - dir * s * 0.5, y + s);
+  ctx.lineTo(x - dir * s * 0.5, y - s);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * The plan of a shuttle drill seen from above, drawn over the top of the picture and fixed to the camera. `data`:
+ * `line` = the distance between neighbouring lines in the side view (cm), `yards` = the distance it stands for,
+ * `legs` = for each leg of the route [start time, end time, from line, to line] flattened (lines counted -1, 0, 1 and
+ * fractions of them), `touches` = [time, line] flattened: when a hand touches which line. The athlete's dot follows
+ * `f.pts.pelvis`, so the plan and the side view always agree.
+ */
+function courseMap(ctx: Ctx, p: ResolvedProp, f: Frame) {
+  const { def } = p;
+  const d = def.data ?? {};
+  const L = (d.line as number) ?? 190;
+  const yards = (d.yards as number) ?? 5;
+  const legs = (d.legs as number[]) ?? [];
+  const touches = (d.touches as number[]) ?? [];
+  const W = def.w ?? 250;
+  const H = def.h ?? 56;
+  const cx = f.cameraX + p.at[0];
+  const y0 = p.at[1];
+  const span = W * 0.3; // one line to the next on the plan
+  const ink = "rgba(240,232,214,0.92)";
+  const dim = "rgba(240,232,214,0.34)";
+  const gold = `rgb(${GOLD})`;
+  // Panel.
+  const r = 5;
+  ctx.beginPath();
+  ctx.moveTo(cx - W / 2 + r, y0);
+  ctx.arcTo(cx + W / 2, y0, cx + W / 2, y0 + H, r);
+  ctx.arcTo(cx + W / 2, y0 + H, cx - W / 2, y0 + H, r);
+  ctx.arcTo(cx - W / 2, y0 + H, cx - W / 2, y0, r);
+  ctx.arcTo(cx - W / 2, y0, cx + W / 2, y0, r);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(8,7,6,0.78)";
+  ctx.fill();
+  ctx.strokeStyle = `rgba(${GOLD},0.32)`;
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  text(ctx, "FROM ABOVE", cx - W / 2 + 6, y0 + H - 6.5, 5.6, dim, "left", 700);
+  text(ctx, "START · FINISH", cx, y0 + H - 6.5, 5.6, "rgba(240,232,214,0.6)", "center", 700);
+  // The three lines across the lane, a cone at each end; the distance between neighbours.
+  const top = y0 + H * 0.76;
+  const bottom = y0 + H * 0.3;
+  for (const k of [-1, 0, 1]) {
+    const x = cx + k * span;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x, bottom);
+    ctx.lineTo(x, top);
+    ctx.stroke();
+    for (const y of [bottom, top]) {
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const dy = y0 + H * 0.13;
+  for (const k of [-1, 0]) {
+    const xa = cx + k * span + 3;
+    const xb = cx + (k + 1) * span - 3;
+    ctx.strokeStyle = dim;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(xa, dy);
+    ctx.lineTo((xa + xb) / 2 - 15, dy);
+    ctx.moveTo((xa + xb) / 2 + 15, dy);
+    ctx.lineTo(xb, dy);
+    ctx.stroke();
+    arrowHead(ctx, xa + 1.6, dy, -1, 1.5, dim);
+    arrowHead(ctx, xb - 1.6, dy, 1, 1.5, dim);
+    text(ctx, `${yards} yd`, (xa + xb) / 2, dy, 8, ink);
+  }
+  // The route: one lane per leg, numbered, the part already run in gold.
+  const n = legs.length / 4;
+  const laneY = (i: number) => top - ((i + 0.5) / n) * (top - bottom);
+  let px = cx;
+  let py = laneY(0);
+  for (let i = 0; i < n; i++) {
+    const [t0, t1, a, b] = [legs[i * 4]!, legs[i * 4 + 1]!, legs[i * 4 + 2]!, legs[i * 4 + 3]!];
+    const y = laneY(i);
+    const xa = cx + a * span;
+    const xb = cx + b * span;
+    const dir: 1 | -1 = xb > xa ? 1 : -1;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = dim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(xa + dir * 3, y);
+    ctx.lineTo(xb - dir * 4.5, y);
+    ctx.stroke();
+    arrowHead(ctx, xb - dir * 4.2, y, dir, 2.1, f.t >= t1 ? gold : dim);
+    // Where the athlete is: the dot follows the body in the side view.
+    const here = Math.max(Math.min(xa, xb), Math.min(Math.max(xa, xb), cx + (f.pts.pelvis[0] / L) * span));
+    if (f.t >= t0) {
+      const to = f.t >= t1 ? xb - dir * 4.5 : here;
+      if ((to - (xa + dir * 3)) * dir > 0) {
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(xa + dir * 3, y);
+        ctx.lineTo(to, y);
+        ctx.stroke();
+      }
+      if (f.t < t1 || i === n - 1) {
+        px = f.t < t1 ? here : xb;
+        py = y;
+      }
+    }
+    text(ctx, String(i + 1), xa + dir * 9, y + 4.4, 6, f.t >= t0 ? gold : dim, "center", 700);
+  }
+  // A hand on a line: a ring opens on it and a mark stays for the rest of the rep.
+  for (let i = 0; i < touches.length; i += 2) {
+    const tt = touches[i]!;
+    const x = cx + touches[i + 1]! * span;
+    const lane = Math.min(n - 1, i / 2);
+    const y = (laneY(lane) + laneY(Math.min(n - 1, lane + 1))) / 2;
+    const age = f.t - tt;
+    if (age < 0) continue;
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    if (age < 0.6) {
+      ctx.strokeStyle = `rgba(${GOLD},${0.9 * (1 - age / 0.6)})`;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(x, y, 3 + 9 * (age / 0.6), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  // The athlete.
+  ctx.globalAlpha *= Math.max(0.25, f.alpha);
+  ctx.fillStyle = "#0b0a08";
+  ctx.beginPath();
+  ctx.arc(px, py, 4.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f7e7b4";
+  ctx.beginPath();
+  ctx.arc(px, py, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /** Draw a drill prop in the athlete look; false when this prop is not one of them. */
 export function drawDrillProp(ctx: Ctx, p: ResolvedProp, f: Frame): boolean {
   const { def, at } = p;
@@ -188,6 +353,9 @@ export function drawDrillProp(ctx: Ctx, p: ResolvedProp, f: Frame): boolean {
       return true;
     case "ladder":
       ladder(ctx, at, def.w ?? 600, def.h ?? 45);
+      return true;
+    case "courseMap":
+      courseMap(ctx, p, f);
       return true;
     default:
       return false;

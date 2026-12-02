@@ -55,12 +55,14 @@ function fingerprint(slug: string): string {
  * tests/unit/exercise-agility-drills.test.ts): they no longer share the lateral-shuffle code, so the pins now guard the
  * new drawings against accidental changes. Updated again, on purpose, when the neck was shortened from 9 to 5.5 cm
  * (owner review, 2026-11-19): only the head and neck points moved; the same fingerprint taken without them is unchanged.
+ * Updated again, on purpose, when the pose gained `turn` (the chest's turn about the spine, 2026-12-02): it is 0 in all
+ * four, and the same fingerprint taken without that key gives the previous values exactly.
  */
 const UNCHANGED: Record<string, string> = {
-  "lateral-shuffle": "21d0bb1ba5cb7872",
-  "t-drill": "e919a2f763612a4e",
-  "three-cone-drill": "15b566ce9dc2f4ea",
-  "reactive-mirror-drill": "cdbecfd881aea333",
+  "lateral-shuffle": "e8ed4101ed4e8904",
+  "t-drill": "a845f9614680db9a",
+  "three-cone-drill": "a75d5d14956c585e",
+  "reactive-mirror-drill": "5898609d497c4fed",
 };
 
 describe("drill corrections do not disturb other exercises", () => {

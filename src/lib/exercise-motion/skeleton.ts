@@ -57,6 +57,7 @@ export const ZERO_POSE: Pose = {
   shinDL: 0,
   shinDR: 0,
   trunkD: 0,
+  turn: 0,
 };
 
 /** Anatomical (projected) limits used by the definition tests. */
@@ -83,6 +84,7 @@ export const LIMITS: Record<keyof Pose, [number, number]> = {
   shinDL: [-90, 90],
   shinDR: [-90, 90],
   trunkD: [-20, 75],
+  turn: [-75, 75],
 };
 
 export const FRONT_LIMITS: Partial<Record<keyof Pose, [number, number]>> = {
@@ -296,7 +298,8 @@ function frontFK(p: Pose, pelvis: Vec): Skeleton {
     const out: Vec = [k * cos(-T1), k * sin(-T1)];
     return { hipP, thighA, shinA, kneeP, ankleP, sole, heel: add(sole, out, -3), ball: add(sole, out, 4), toe: add(sole, out, 5) };
   };
-  const shoulderOf = (s: Side) => add(add(neckBase, up(T2), -5 * fs), right2, sg(s) * BODY.shoulderHalf);
+  // A chest turned about the spine (p.turn) shows its shoulders closer together.
+  const shoulderOf = (s: Side) => add(add(neckBase, up(T2), -5 * fs), right2, sg(s) * BODY.shoulderHalf * cos(p.turn));
   const arm = (s: Side) => {
     const k = sg(s);
     const sh = shoulderOf(s);

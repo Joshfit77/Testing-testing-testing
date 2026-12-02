@@ -65,6 +65,8 @@ function frontArm(p: Pose, s: Side, hand: V3, pole: V3, cam: Cam = SQUARE, bend?
   const sk = forwardKinematics(p, "front");
   const sh2 = sk.pts[`shoulder${s}`];
   const S = unproj0(cam, sh2);
+  // A turned chest carries one shoulder toward the viewer and the other away.
+  S[2] = -(s === "L" ? 1 : -1) * BODY.shoulderHalf * sin(p.turn);
   const a = BODY.upperArm;
   const b = BODY.forearm;
   let d = sub3(hand, S);
@@ -129,13 +131,15 @@ interface Stance {
   trunk: number;
   spine?: number;
   trunkD?: number;
+  /** Turn of the chest about the spine, degrees: + = toward screen right (Pose.turn). */
+  turn?: number;
   /** Knee turn-out of the left (screen right) and right leg, degrees (negative = knee driving in). */
   out?: [number, number];
 }
 
 /** Front view pose with both soles on their floor spots. */
 function frontStance(st: Stance, soles: [Vec, Vec]): Pose {
-  let p = pose({ trunk: st.trunk, spine: st.spine ?? 0, trunkD: st.trunkD ?? 0 });
+  let p = pose({ trunk: st.trunk, spine: st.spine ?? 0, trunkD: st.trunkD ?? 0, turn: st.turn ?? 0 });
   const rel = (v: Vec): Vec => [v[0] - st.pelvis[0], v[1] - st.pelvis[1]];
   p = frontLeg(p, "L", rel(soles[0]), st.out?.[0] ?? 5);
   p = frontLeg(p, "R", rel(soles[1]), st.out?.[1] ?? 5);
@@ -264,24 +268,24 @@ export function medBallScoopToss(id: string, label: string): MotionDef {
   const gCatch = { L: [9, 3, -5] as V3, R: [-1, -10, 5] as V3 };
   const keysT: ThrowKey[] = [
     // Loaded: a real squat with the hips back (the chest leaning toward the viewer) and the weight in the back hip, the
-    // ball low beside the back knee.
-    { dur: 0.18, hold: 0.4, st: { pelvis: [6, 68], trunk: 9, trunkD: 32, out: [12, 9] }, ball: [27, 63, 2], grip: gPocket, pole: low },
+    // ball low beside the back knee, the chest turned away from the wall over the back leg.
+    { dur: 0.18, hold: 0.4, st: { pelvis: [6, 68], trunk: 9, trunkD: 32, turn: 34, out: [12, 9] }, ball: [27, 63, 2], grip: gPocket, pole: low },
     // Legs and hips drive first (the body rising and turning toward the wall); the ball starts forward, still low.
-    { dur: 0.12, st: { pelvis: [0, 73], trunk: 5, trunkD: 25, out: [0, 7] }, ball: [19, 65, 10], grip: gPocket, pole: low },
-    // The scoop: under and through, in front of the hips, rising as the legs extend.
-    { dur: 0.05, st: { pelvis: [-6, 81], trunk: -2, trunkD: 12, out: [-9, 6] }, ball: [-2, 78, 26], grip: gScoop, pole: scoop },
-    { dur: 0.05, st: { pelvis: [-8.3, 86], trunk: -4.5, trunkD: 4, out: [-11, 6] }, ball: [-24, 95, 27], grip: gScoop, pole: scoop },
-    // Release rising, at about chest height on the wall side.
-    { dur: 0.09, st: { pelvis: [-10, 88], trunk: -7, out: [-13, 6] }, ball: [-44, 112, 26], grip: gScoop, pole: up },
+    { dur: 0.12, st: { pelvis: [0, 73], trunk: 5, trunkD: 25, turn: 22, out: [0, 7] }, ball: [19, 65, 10], grip: gPocket, pole: low },
+    // The scoop: under and through, in front of the hips, rising as the legs extend; the chest comes square.
+    { dur: 0.05, st: { pelvis: [-6, 81], trunk: -2, trunkD: 12, turn: -4, out: [-9, 6] }, ball: [-2, 78, 26], grip: gScoop, pole: scoop },
+    { dur: 0.05, st: { pelvis: [-8.3, 86], trunk: -4.5, trunkD: 4, turn: -24, out: [-11, 6] }, ball: [-24, 95, 27], grip: gScoop, pole: scoop },
+    // Release rising, at about chest height on the wall side, the chest turned to the wall.
+    { dur: 0.09, st: { pelvis: [-10, 88], trunk: -7, turn: -44, out: [-13, 6] }, ball: [-44, 112, 26], grip: gScoop, pole: up },
     // In flight to the wall (chest height); the arms finish high toward it.
-    { dur: 0.1, st: { pelvis: [-11, 88.5], trunk: -8, out: [-14, 6] }, ball: [-104, 124, 20], free: { L: [-50, 120, 28], R: [-52, 109, 30] }, pole: up },
-    { dur: 0.22, st: { pelvis: [-11, 88.5], trunk: -8, out: [-14, 6] }, ball: [wallX + BALL_R, 130, 14], free: { L: [-48, 122, 27], R: [-52, 111, 30] }, pole: up },
+    { dur: 0.1, st: { pelvis: [-11, 88.5], trunk: -8, turn: -54, out: [-14, 6] }, ball: [-104, 124, 20], free: { L: [-50, 120, 28], R: [-52, 109, 30] }, pole: up },
+    { dur: 0.22, st: { pelvis: [-11, 88.5], trunk: -8, turn: -54, out: [-14, 6] }, ball: [wallX + BALL_R, 130, 14], free: { L: [-48, 122, 27], R: [-52, 111, 30] }, pole: up },
     // Rebound dropping back to the hands.
-    { dur: 0.2, st: { pelvis: [-10, 88], trunk: -6, out: [-12, 6] }, ball: [-100, 122, 18], free: { L: [-40, 115, 26], R: [-46, 104, 30] }, pole: up },
-    { dur: 0.3, st: { pelvis: [-9, 87.5], trunk: -5, out: [-10, 6] }, ball: [-36, 106, 26], grip: gCatch, pole: up },
+    { dur: 0.2, st: { pelvis: [-10, 88], trunk: -6, turn: -48, out: [-12, 6] }, ball: [-100, 122, 18], free: { L: [-40, 115, 26], R: [-46, 104, 30] }, pole: up },
+    { dur: 0.3, st: { pelvis: [-9, 87.5], trunk: -5, turn: -38, out: [-10, 6] }, ball: [-36, 106, 26], grip: gCatch, pole: up },
     // Reset: carry it back down past the hips and sit back into the next squat.
-    { dur: 0.4, st: { pelvis: [-2, 83], trunk: 0, trunkD: 8, out: [-2, 6] }, ball: [-6, 92, 22], grip: gCatch, pole: scoop },
-    { dur: 0.4, st: { pelvis: [4, 73], trunk: 6, trunkD: 24, out: [8, 8] }, ball: [22, 70, 8], grip: gPocket, pole: low },
+    { dur: 0.4, st: { pelvis: [-2, 83], trunk: 0, trunkD: 8, turn: -8, out: [-2, 6] }, ball: [-6, 92, 22], grip: gCatch, pole: scoop },
+    { dur: 0.4, st: { pelvis: [4, 73], trunk: 6, trunkD: 24, turn: 24, out: [8, 8] }, ball: [22, 70, 8], grip: gPocket, pole: low },
   ];
   return throwMotion(id, label, { soles, wallX, keys: keysT, stillPhase: 0.2 });
 }

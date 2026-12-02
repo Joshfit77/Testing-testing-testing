@@ -51,6 +51,11 @@ export interface Pose {
   shinDR: number;
   /** Forward lean of the trunk toward the viewer (front view only): foreshortens the torso. 0 = upright. */
   trunkD: number;
+  /**
+   * Turn of the chest about the spine (front view only), degrees: + = toward screen right. The shoulders are seen
+   * closer together and the front of the torso (breastbone, abdomen) shifts toward the turn. 0 = square to the viewer.
+   */
+  turn: number;
 }
 
 export type PoseKey = keyof Pose;
@@ -157,6 +162,18 @@ export interface Keyframe {
    * next one (a drill that turns round). The pose is authored facing +x as usual; landmarks are reported mirrored.
    */
   facing?: 1 | -1;
+  /**
+   * Turning round (opt-in, side view): the figure's width on screen as a fraction of its own (1 = in profile, toward 0
+   * = turned toward the camera, half-way through a turn). With `facing` changing sign at the narrowest point this draws
+   * a turn on the spot: the profile narrows, flips and widens again.
+   */
+  turn?: number;
+  /**
+   * Camera (opt-in): world x the camera is centred on at this keyframe, for drills where the athlete covers more ground
+   * than a picture can show at a readable size; the floor and the scenery scroll past. Added to `MotionDef.travel`'s
+   * steady scroll; keyframes without it leave the camera where the definition puts it.
+   */
+  cam?: number;
 }
 
 export type PropKind =
@@ -216,7 +233,14 @@ export type PropKind =
   | "rope"
   | "hurdleLine"
   | "pad"
-  | "hyper";
+  | "hyper"
+  /**
+   * A plan of a running drill seen from above, drawn over the top of the picture (it stays put while the camera
+   * follows the athlete): the lines and cones, the distances between them, the route, and where the athlete is on it.
+   * `at` = the middle of its bottom edge relative to the camera, `w` × `h` its size (cm), `data` its course (see
+   * props-drills.ts courseMap).
+   */
+  | "courseMap";
 
 /** Equipment / scenery drawn with the figure. */
 export interface PropDef {
@@ -241,6 +265,8 @@ export interface PropDef {
   /** Rotate with the forearm of this hand (dumbbell profile / kettlebell hang). */
   follow?: "handL" | "handR";
   variant?: string;
+  /** Kind-specific numbers a drawing needs beyond the fields above (a course map's lines and legs). */
+  data?: Record<string, number | number[]>;
 }
 
 export interface MotionDef {
@@ -283,6 +309,11 @@ export interface MotionDef {
   run?: RunPath;
   /** World x of the camera's axis for keyframe `zoom` (perspective): the figure shrinks toward this line. */
   zoomAt?: number;
+  /**
+   * The part of the scene the picture shows, relative to the camera (cm). Set by motions whose camera follows the
+   * athlete (keyframe `cam`); every other motion is framed by what moves in it (motionBounds).
+   */
+  frame?: { x0: number; x1: number; y0: number; y1: number };
 }
 
 export interface RunPath {
@@ -301,6 +332,8 @@ export interface Frame {
   props: ResolvedProp[];
   alpha: number;
   cameraX: number;
+  /** Seconds into the loop. */
+  t: number;
   /** How far the floor clamp had to raise the whole figure (diagnostic; ~0 for well-authored motions). */
   lifted?: number;
   /** Copied from MotionDef.legsInFront (front view: legs drawn in front of the torso). */
@@ -309,6 +342,8 @@ export interface Frame {
   zoom?: { s: number; x: number };
   /** Set when the figure faces -x (keyframe `facing`): the pelvis x it is mirrored about. `pts` are already mirrored. */
   flipX?: number;
+  /** Mid-turn (keyframe `turn`): the figure is drawn this fraction of its width, about its pelvis. */
+  turn?: number;
   /** Absolute (screen-plane) segment directions in degrees, down-angle convention. */
   seg: {
     T1: number;
