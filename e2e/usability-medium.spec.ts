@@ -99,8 +99,10 @@ test.describe("Medium usability fixes", () => {
     await page.waitForURL(/\/onboarding/);
     const check = async (step: string) => {
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(sw, `${step}: page width at 200% text`).toBeLessThanOrEqual(375);
-      const btn = page.getByRole("button", { name: /^(Continue|Build my plan)/ }).first();
+      // Soft, so one run names every step that is too wide, not only the first.
+      expect.soft(sw, `${step}: page width at 200% text`).toBeLessThanOrEqual(375);
+      // The step's main action: Begin on the welcome, Continue on the steps, Build my plan on the review.
+      const btn = page.getByRole("button", { name: /^(Begin|Continue|Build my plan)/ }).first();
       await btn.scrollIntoViewIfNeeded();
       const box = (await btn.boundingBox())!;
       expect(box.x, `${step}: Continue left edge`).toBeGreaterThanOrEqual(0);

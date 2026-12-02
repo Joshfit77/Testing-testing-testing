@@ -66,7 +66,7 @@ test.describe("first-workout activation (measured)", () => {
       const actions = await countActions(page);
       await signUpAndConfirm(page, uniqueEmail("activation"), "New Member");
       await page.waitForURL(/\/onboarding/);
-      await page.getByRole("button", { name: /^Continue/ }).waitFor();
+      await page.getByRole("button", { name: "Begin", exact: true }).waitFor();
       // Everything before this point is sign-up and the confirmation email, the same in both versions.
       await page.evaluate(() => sessionStorage.setItem("ngf.e2e.actions", '{"taps":0,"typed":0}'));
       const t0 = Date.now();

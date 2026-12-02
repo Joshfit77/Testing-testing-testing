@@ -148,12 +148,14 @@ function Choice({ selected, onClick, title, description, badge }: { selected: bo
         selected ? "border-gold bg-gold/12" : "border-border bg-elevated hover:border-gold-muted",
       )}
     >
-      <span className={cn("flex items-center gap-2 text-body font-semibold", selected && "text-gold-highlight")}>
+      {/* The words may break inside the card: at very large text a long word is wider than a phone's card, and
+          without this it would push the whole page sideways. */}
+      <span className={cn("flex max-w-full min-w-0 items-center gap-2 text-body font-semibold", selected && "text-gold-highlight")}>
         {selected && <Check className="size-4 shrink-0" aria-hidden />}
-        {title}
+        <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{title}</span>
         {badge && <span className="rounded-full border border-gold-muted px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-gold">{badge}</span>}
       </span>
-      {description && <span className="text-sm text-muted-foreground">{description}</span>}
+      {description && <span className="max-w-full min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">{description}</span>}
     </button>
   );
 }
@@ -173,8 +175,8 @@ function SummaryRow({ label, value, onEdit }: { label: string; value: React.Reac
   return (
     <div className="flex items-start justify-between gap-3 py-3">
       <div className="min-w-0">
-        <dt className="t-eyebrow text-muted-foreground">{label}</dt>
-        <dd className="mt-0.5 break-words text-body">{value}</dd>
+        <dt className="t-eyebrow text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
+        <dd className="mt-0.5 text-body [overflow-wrap:anywhere]">{value}</dd>
       </div>
       <Button type="button" variant="ghost" size="sm" onClick={onEdit} className="shrink-0" aria-label={`Edit ${label.toLowerCase()}`}>
         <Pencil aria-hidden /> Edit
@@ -525,7 +527,7 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
           <div className="space-y-6" data-testid="onboarding-welcome">
             <div>
               <p className="t-eyebrow text-gold">Rooted in faith. Built for strength.</p>
-              <h1 ref={heading} tabIndex={-1} className="mt-2 font-display text-[1.75rem] font-bold leading-tight tracking-tight outline-none md:text-4xl">
+              <h1 ref={heading} tabIndex={-1} className="mt-2 font-display text-[1.75rem] font-bold leading-tight tracking-tight outline-none [overflow-wrap:anywhere] md:text-4xl">
                 Welcome to Narrow Gate Fitness
               </h1>
               <p className="mt-3 text-body text-muted-foreground">Train your body with discipline, care for your health as stewardship, and grow in faith day by day.</p>
@@ -536,9 +538,10 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
                 { icon: HeartPulse, title: "Stewardship", body: "Honest nutrition targets, rest and recovery." },
                 { icon: LatinCross, title: "Faith", body: "Scripture, prayer and devotionals alongside your training." },
               ].map((p) => (
-                <li key={p.title} className="flex items-start gap-3 rounded-xl border border-border bg-elevated/50 p-4 sm:block">
+                // min-w-0 and wrapping: at 200% text "Stewardship" is wider than a phone's card, and would push the page sideways.
+                <li key={p.title} className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-elevated/50 p-4 sm:block">
                   <p.icon className="mt-0.5 size-6 shrink-0 text-gold" aria-hidden />
-                  <span className="block">
+                  <span className="block min-w-0 hyphens-auto [overflow-wrap:anywhere]">
                     <span className="block text-body font-semibold sm:mt-2">{p.title}</span>
                     <span className="mt-0.5 block text-sm text-muted-foreground sm:mt-1">{p.body}</span>
                   </span>
@@ -619,9 +622,10 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
               ))}
             </Group>
             {a.goal && (
-              // Compact, two to a row: each goal was described in the list above, and what a second goal changes is
-              // said in the note below as soon as one is chosen. Eight more full cards made this step twice as long.
-              <Group label="Second goal" hint="Optional. Tap one to add it, tap it again to remove it." className="grid grid-cols-2 gap-2">
+              // Compact: each goal was described in the list above, and what a second goal changes is said in the note
+              // below as soon as one is chosen. Eight more full cards made this step twice as long. Two to a row where
+              // two fit (the width is in text units, so at very large text they stack instead of squeezing).
+              <Group label="Second goal" hint="Optional. Tap one to add it, tap it again to remove it." className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2">
                 {SECONDARY_GOALS.filter((g) => g !== a.goal).map((g) => (
                   <Choice key={g} selected={a.secondGoal === g} onClick={() => set({ secondGoal: a.secondGoal === g ? null : g })} title={SECONDARY_GOAL_LABELS[g]} />
                 ))}
@@ -656,16 +660,16 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
             </Group>
             {a.place && (
               <details className="rounded-xl border border-border bg-elevated/40" data-testid="equipment-details">
-                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-body font-semibold">
-                  Adjust equipment
-                  <span className="text-sm font-normal text-muted-foreground">{extras.length ? `${extras.length} selected` : "Bodyweight only"}</span>
+                <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 text-body font-semibold">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">Adjust equipment</span>
+                  <span className="min-w-0 text-sm font-normal text-muted-foreground [overflow-wrap:anywhere]">{extras.length ? `${extras.length} selected` : "Bodyweight only"}</span>
                 </summary>
                 <fieldset className="grid gap-x-4 gap-y-1 px-4 pb-4 sm:grid-cols-2">
                   <legend className="sr-only">Equipment you have</legend>
                   {EQUIPMENT.filter((e) => e !== "bodyweight").map((e) => (
-                    <label key={e} className="flex min-h-11 items-center gap-3 text-sm">
-                      <input type="checkbox" className="size-5 accent-gold" checked={equipment.includes(e)} onChange={() => toggleEquipment(e)} />
-                      {EQUIPMENT_LABELS[e]}
+                    <label key={e} className="flex min-h-11 min-w-0 items-center gap-3 text-sm">
+                      <input type="checkbox" className="size-5 shrink-0 accent-gold" checked={equipment.includes(e)} onChange={() => toggleEquipment(e)} />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{EQUIPMENT_LABELS[e]}</span>
                     </label>
                   ))}
                 </fieldset>
@@ -727,7 +731,7 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
                   Add a goal weight
                 </Button>
               )}
-              <Group label="Weekly pace" hint="Slower paces are easier to keep and protect muscle." className="grid grid-cols-2 gap-2">
+              <Group label="Weekly pace" hint="Slower paces are easier to keep and protect muscle." className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2">
                 {options.map((r) => (
                   <Choice key={r} selected={effectivePace === r} onClick={() => set({ pace: r })} title={paceLabel(r, a.units)} badge={r === recommended ? "Suggested" : undefined} />
                 ))}
@@ -739,8 +743,8 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
             <div className="space-y-2">
               <p className="t-label text-foreground">Diet style</p>
               <details className="rounded-xl border border-border bg-elevated/40" data-testid="diet-details">
-                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-body font-semibold">
-                  {DIETS[a.dietType].name}
+                <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 text-body font-semibold">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{DIETS[a.dietType].name}</span>
                   <span className="text-sm font-normal text-gold-highlight">Change</span>
                 </summary>
                 <div className="grid gap-2 px-3 pb-3 sm:grid-cols-2" role="group" aria-label="Diet style">
@@ -808,9 +812,9 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
                 { icon: CheckCircle2, title: "Daily practices", body: "Simple habits of spiritual discipline you can check off." },
                 ...(biblicalAi ? [{ icon: MessageCircleQuestion, title: "Narrow Gate Biblical AI", body: "Ask questions about Scripture. A few questions a day are included; Pro adds deeper studies." }] : []),
               ].map((f) => (
-                <li key={f.title} className="flex items-start gap-3 rounded-xl border border-border bg-elevated/50 p-4">
+                <li key={f.title} className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-elevated/50 p-4">
                   <f.icon className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
-                  <span>
+                  <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">
                     <span className="block text-body font-semibold">{f.title}</span>
                     <span className="block text-sm text-muted-foreground">{f.body}</span>
                   </span>
@@ -895,7 +899,7 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
             {pairing.kind === "tension" && <Notice tone="warning">{pairing.text}</Notice>}
             {conflict && <Notice tone="warning">{conflict}</Notice>}
             <details className="rounded-xl border border-border bg-elevated/40" data-testid="display-details">
-              <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 text-body font-semibold">Display options</summary>
+              <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 text-body font-semibold [overflow-wrap:anywhere]">Display options</summary>
               <div className="space-y-3 px-4 pb-4">
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2" role="radiogroup" aria-label="Text size">
                   {TEXT_SIZES.map((t) => (
@@ -952,7 +956,7 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
                 <ArrowLeft aria-hidden /> Back
               </Button>
               {current === "review" ? (
-                <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="min-w-[11rem] flex-1 sm:flex-none">
+                <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="min-w-[min(11rem,100%)] flex-1 whitespace-normal sm:flex-none">
                   {pending && <Loader2 className="animate-spin" aria-hidden />}
                   {pending ? "Building your plan…" : "Build my plan"}
                 </Button>

@@ -119,8 +119,17 @@ test.describe("guided onboarding builds a plan", () => {
       sessionStorage.setItem(key, JSON.stringify({ ...copy, owner: "00000000-0000-0000-0000-000000000000", answers: { ...copy.answers, age: "61" } }));
     });
     await page.reload();
-    const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("ngf.onboarding.progress.v2") ?? "{}") as { owner?: string; answers?: { age?: string } });
-    expect(owner.answers?.age ?? "").not.toBe("61");
+    // The questionnaire throws the other account's copy away as soon as it starts (after the page has loaded, so
+    // this waits for it), and what it then keeps is this member's own: the age typed above, never the planted one.
+    await expect(page.getByTestId("onboarding-step")).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => (JSON.parse(sessionStorage.getItem("ngf.onboarding.progress.v2") ?? "{}") as { answers?: { age?: string } }).answers?.age ?? ""))
+      .not.toBe("61");
+    const kept = await page.evaluate(() => JSON.parse(sessionStorage.getItem("ngf.onboarding.progress.v2") ?? "{}") as { owner?: string; answers?: { age?: string } });
+    expect(kept.owner).not.toBe("00000000-0000-0000-0000-000000000000");
+    // And the screen shows this member's own answer.
+    while ((await page.getByTestId("onboarding-step").textContent()) !== "Step 1 of 8") await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByLabel("Age")).toHaveValue("41");
   });
 
   test("the review step shows every answer, lets one be corrected and comes straight back", async ({ page }) => {

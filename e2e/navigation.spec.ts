@@ -2,7 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { completeOnboarding, signUpAndConfirm, uniqueEmail } from "./helpers";
 
 test.describe("navigation shell", () => {
-  test("five tabs, AI Coach and profile in every main header, text size and Home Scripture settings", async ({ page }) => {
+  test("five tabs, AI Coach and profile in every main header, text size, and the verse of the day always on Home", async ({ page }) => {
     await signUpAndConfirm(page, uniqueEmail("nav"));
     await completeOnboarding(page);
     // Settings save through a server action as they change. Click only once React has hydrated the control (WebKit
@@ -103,12 +103,18 @@ test.describe("navigation shell", () => {
     await page.waitForURL(/\/profile$/);
     await expect(page.getByRole("heading", { level: 1, name: "You" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Your sections" }).getByRole("link")).toHaveText([/My Progress/, /Badges/, /Sleep & Recovery/, /Goals & training preferences/, /Notifications/, /Plans & billing/, /Customize Home/]);
-    // Customize Home (its own screen under You): hide the verse module, Home drops it; reset brings it back.
+    // Customize Home (its own screen under You). The verse of the day cannot be hidden (Phase 2: faith is part of the
+    // app for every member); it can still be moved. Another module can be hidden, and Home drops it; reset brings it back.
     await page.getByRole("navigation", { name: "Your sections" }).getByRole("link", { name: /Customize Home/ }).click();
     await page.waitForURL(/\/profile\/customize/);
-    await saved(page.getByRole("button", { name: "Hide Verse of the day on Home" }), "layout");
+    await expect(page.getByRole("button", { name: "Hide Verse of the day on Home" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Hide Today's workout on Home" })).toBeDisabled();
+    await expect(page.getByText(/Always shown · Today's Scripture/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Move Verse of the day (up|down)$/ }).first()).toBeVisible();
+    await saved(page.getByRole("button", { name: "Hide Faith today on Home" }), "layout");
     await page.goto("/home");
-    await expect(page.getByRole("link", { name: /^Verse of the day/ })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Faith today" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Verse of the day/ })).toBeVisible();
     // Train and Nutrition sections can be hidden and reordered too; reset puts everything back.
     await page.goto("/profile/customize");
     await saved(page.getByRole("button", { name: "Hide Run & walk on Train" }), "layout");
@@ -126,6 +132,7 @@ test.describe("navigation shell", () => {
     await saved(page.getByRole("button", { name: "Reset to the default for my goal" }), "layout");
     await page.goto("/home");
     await expect(page.getByRole("link", { name: /^Verse of the day/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Faith today" })).toBeVisible();
     await page.goto("/train");
     await expect(page.getByRole("navigation", { name: "Training sections" }).getByRole("link")).toHaveText([/Program library/, /Build my program/, /Exercise library/, /Workout history/, /Personal records/, /Run & walk/, /Training calendar/]);
     await page.goto("/nutrition");
@@ -141,10 +148,10 @@ test.describe("navigation shell", () => {
     await page.getByRole("radio", { name: "Default", exact: true }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-text-size", /.+/);
 
-    // Hiding the Home Scripture card keeps the Faith tab.
-    await saved(page.getByRole("switch", { name: "Scripture card on Home" }), "homeScripture");
+    // There is no switch that takes Scripture off Home any more: the verse and the Faith tab are always there.
+    await expect(page.getByRole("switch", { name: "Scripture card on Home" })).toHaveCount(0);
     await page.goto("/home");
-    await expect(page.getByRole("link", { name: /^Verse of the day/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Verse of the day/ })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main sections" }).last().getByRole("link", { name: "Faith" })).toBeVisible();
   });
 });

@@ -518,7 +518,15 @@ test.describe("AI coach", () => {
     expect(first.system[0]!.cache_control).toEqual({ type: "ephemeral" });
     expect(first.system[0]!.text).toContain("Narrow Gate Fitness coach");
     expect(first.system.at(-1)!.text).toContain("Athlete context");
-    expect(first.system.map((s) => s.text).join("\n")).not.toContain("Galatians 6:9");
+    // Christian identity is part of every conversation (Phase 2): there is no setting that leaves it out. The
+    // instructions keep training answers first and unchanged, allow one fitting verse at most, and name the verses.
+    const system = first.system.map((s) => s.text).join("\n");
+    expect(system).toContain("Christian identity: Narrow Gate Fitness is a Christian fitness, health and discipline app.");
+    expect(system).toContain("Answer the training or nutrition question first");
+    expect(system).toContain("Never use guilt, fear or pressure.");
+    expect(system).toContain("Galatians 6:9");
+    // Sent once, in its own block between the fixed instructions and the athlete's own context.
+    expect(first.system.filter((s) => s.text.includes("Christian identity:"))).toHaveLength(1);
   });
 
   test("a rate limit or service failure keeps the unsent message, survives a reload and offers retry", async ({ page }) => {
