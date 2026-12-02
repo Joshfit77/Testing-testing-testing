@@ -42,7 +42,8 @@ test.describe("Stage 2C: faith flows, onboarding additions and the training cale
     await expect(page.getByRole("button", { name: /^Prayer, Today/ })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("practice-summary")).toHaveText("You spent time in prayer 1 day this week.");
     await expect(page.getByRole("region", { name: "Daily practices" }).getByText(/streak|points|score/i)).toHaveCount(0);
-    await page.getByRole("link", { name: "History" }).click();
+    // (The Faith screen also has tiles named "Practice history" and "Reading history": this is the panel's own link.)
+    await page.getByTestId("faith-practices").getByRole("link", { name: "History" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Practice history" })).toBeVisible();
     await expect(page.getByText(/You made time for your practices on 1 day/)).toBeVisible();
     await page.goto("/faith");
