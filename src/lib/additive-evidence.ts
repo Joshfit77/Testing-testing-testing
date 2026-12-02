@@ -354,7 +354,7 @@ export interface IngredientAlert {
 }
 
 /** Synthetic (azo and other artificial) colours, as opposed to colours from natural sources such as curcumin. */
-const SYNTHETIC_COLOURS = new Set(["e102", "e104", "e110", "e122", "e123", "e124", "e127", "e128", "e129", "e131", "e132", "e133", "e142", "e143", "e151", "e154", "e155", "e180"]);
+export const SYNTHETIC_COLOURS = new Set(["e102", "e104", "e110", "e122", "e123", "e124", "e127", "e128", "e129", "e131", "e132", "e133", "e142", "e143", "e151", "e154", "e155", "e180"]);
 
 function groupFor(role: string, code: string): AlertGroup {
   if (/sweetener|polyol/i.test(role)) return "Sweetener";

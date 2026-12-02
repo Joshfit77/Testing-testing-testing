@@ -111,6 +111,8 @@ export interface QualityProduct {
   fvlPercent: number | null;
   /** When the record was last edited in Open Food Facts (ISO date), when known. */
   updatedAt?: string | null;
+  /** Caffeine per 100 g or ml in milligrams, only when the source's nutrition data lists it. Never estimated. */
+  caffeineMgPer100?: number | null;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -251,6 +253,7 @@ export function normalizeQualityProduct(json: OffQualityResponse | null | undefi
     vegetarian: analysisTri(analysis, "vegetarian"),
     palmOil: analysis.includes("en:palm-oil-free") ? "no" : analysis.includes("en:palm-oil") ? "yes" : analysis.includes("en:may-contain-palm-oil") ? "maybe" : "unknown",
     fvlPercent: fvlPercent(nutriments),
+    caffeineMgPer100: caffeineMg(nutriments),
     updatedAt: typeof p.last_modified_t === "number" && p.last_modified_t > 946_684_800 && p.last_modified_t < 4_102_444_800 ? new Date(p.last_modified_t * 1000).toISOString().slice(0, 10) : null,
     incomplete: [
       ...(states.includes("en:ingredients-to-be-completed") || !(textEn ?? textAny) ? (["ingredients"] as const) : []),
@@ -301,6 +304,16 @@ export function dataIssues(p: Pick<QualityProduct, "per100" | "unit" | "updatedA
     }
   }
   return out;
+}
+
+/**
+ * Caffeine per 100 g or ml in milligrams, when the record lists it. Open Food Facts stores every per-100 mass value in
+ * grams (0.032 for a 32 mg energy drink). A value of 1 g or more per 100 (a caffeine powder, or a unit entered wrongly)
+ * is left out rather than shown as an amount; zero is "listed as none", which is not the same as not listed.
+ */
+function caffeineMg(n: Record<string, unknown>): number | null {
+  const g = num(n["caffeine_100g"], 100);
+  return g == null || g >= 1 ? null : Math.round(g * 10_000) / 10;
 }
 
 /** OFF's fruit/vegetable/legume (or nut) share: the declared value when present, otherwise its estimate from the ingredients. */
