@@ -31,21 +31,21 @@ export const GUIDE: GuideSection[] = [
   {
     title: "Home and your plan",
     items: [
-      { label: "Home dashboard", href: "/home", note: "New: how far through the program you are, and compact rows for running this week, achievements (latest and next) and today's habits.", tags: ["updated"] },
-      { label: "Your plan", href: "/plan" },
+      { label: "Home dashboard", href: "/home", note: "New: the Faith tab and \"Faith today\" carry a traditional Christian cross in place of the plus-shaped one, and the verse of the day is always part of Home. Also here: how far through the program you are, running this week, achievements and today's habits.", tags: ["updated"] },
+      { label: "Your plan", href: "/plan", note: "New: \"Your starting approach\" sums up the goal, training and nutrition the plan was built from, says plainly that neither is written by AI, and links to progress tools and Faith. To see it as a new member does, use \"Start as a new member\" (below).", tags: ["updated"] },
       { label: "Training calendar", href: "/calendar" },
       { label: "Search", href: "/search" },
-      { label: "Customize Home", href: "/profile/customize" },
+      { label: "Customize Home", href: "/profile/customize", note: "New: the verse of the day is marked \"Always shown\". It can be moved, not hidden. Faith is part of the app for every member.", tags: ["updated"] },
     ],
   },
   {
     title: "Training",
     intro: "Start a workout from Train to try live logging: sets, the rest timer, swapping an exercise, and finishing.",
     items: [
-      { label: "Train (start today's workout)", href: "/train", note: "New: the active program has its own card (week, day, % complete, what is next), and the library, builder, exercises, history and records are each one tap away. Tap Start for the live workout.", tags: ["updated"] },
+      { label: "Train (start today's workout)", href: "/train", note: "The active program has its own card (week, day, % complete, what is next), and the library, builder, exercises, history and records are each one tap away. Tap Start for the live workout." },
       { label: "Exercise library with demonstrations", href: "/train/exercises" },
-      { label: "Programs", href: "/train/programs", note: "New: open Filters for \"Where I train\" (gym, home, outdoors); session lengths are now the real range of each program's days.", tags: ["updated"] },
-      { label: "Build my program", href: "/train/build", note: "New: on the review step you can save the program for later instead of starting it.", tags: ["updated", "pro"] },
+      { label: "Programs", href: "/train/programs", note: "Open Filters for \"Where I train\" (gym, home, outdoors); session lengths are now the real range of each program's days." },
+      { label: "Build my program", href: "/train/build", note: "On the review step you can save the program for later instead of starting it.", tags: ["pro"] },
       { label: "My workouts (templates)", href: "/train/templates" },
       { label: "New workout", href: "/train/templates/new" },
       { label: "Workout history", href: "/train/history" },
@@ -65,15 +65,15 @@ export const GUIDE: GuideSection[] = [
   {
     title: "Nutrition",
     items: [
-      { label: "Nutrition (food log, water)", href: "/nutrition", note: "New: the day's calories (eaten, goal, remaining), macros and water open the screen. Add a food to see calories as the headline, \"not listed\" instead of 0, and \"Correct these values\" on a logged entry.", tags: ["updated"] },
+      { label: "Nutrition (food log, water)", href: "/nutrition", note: "The day's calories (eaten, goal, remaining), macros and water open the screen. Add a food to see calories as the headline, \"not listed\" instead of 0, and \"Correct these values\" on a logged entry." },
       { label: "Meal planner", href: "/nutrition/planner" },
       { label: "Prep plan", href: "/nutrition/planner/prep" },
       { label: "Recipes", href: "/nutrition/recipes" },
       { label: "New recipe", href: "/nutrition/recipes/new" },
       { label: "Grocery list", href: "/nutrition/grocery" },
       { label: "Saved meals", href: "/nutrition/saved-meals" },
-      { label: "Barcode scanner", href: "/nutrition/scanner", note: "New: type a barcode (try 9002490100070) to see calories first and \"What's in it\": the colours, sweeteners, preservatives, added sugars, caffeine and allergens the product's own data lists. In a browser the camera asks permission; the iPhone app uses the native scanner.", tags: ["updated", "iphone"] },
-      { label: "Meal photo", href: "/nutrition/photo", note: "The estimate is a scripted sample here. Built, not yet released: on in this preview only.", tags: ["simulated", "unreleased"] },
+      { label: "Barcode scanner", href: "/nutrition/scanner", note: "Type a barcode (try 9002490100070) to see calories first and \"What's in it\": the colours, sweeteners, preservatives, added sugars, caffeine and allergens the product's own data lists. In a browser the camera asks permission; the iPhone app uses the native scanner.", tags: ["iphone"] },
+      { label: "Meal photo", href: "/nutrition/photo", note: "The estimate is a scripted sample here. Built, not yet released: on in this preview only, off for members until its legal review is done, and no longer promised on the Membership screen.", tags: ["simulated", "unreleased"] },
       { label: "Check a label", href: "/nutrition/label", note: "The label reading is a scripted sample here.", tags: ["simulated"] },
       { label: "Compare products", href: "/nutrition/compare" },
       { label: "Diets", href: "/nutrition/diets" },
@@ -84,14 +84,14 @@ export const GUIDE: GuideSection[] = [
   {
     title: "Running and cardio",
     items: [
-      { label: "Run", href: "/run", note: "New: start buttons first, then this week and this month (distance, activities, time, pace), records and recent activities. Open a recent run for its splits (the best one marked), a calorie estimate and stats-only sharing. The sample member has eight recorded runs.", tags: ["updated"] },
-      { label: "Record a run", href: "/run/record", note: "New: a map of the route you can pan and zoom, GPS signal states in words, optional auto-pause, and moving time that counts only movement. Uses the browser's location while the page is open. Tracking with the screen locked, and Apple Health, need the iPhone app.", tags: ["updated", "iphone"] },
+      { label: "Run", href: "/run", note: "Start buttons first, then this week and this month (distance, activities, time, pace), records and recent activities. Open a recent run for its splits (the best one marked), a calorie estimate and stats-only sharing. The sample member has eight recorded runs." },
+      { label: "Record a run", href: "/run/record", note: "A map of the route you can pan and zoom, GPS signal states in words, optional auto-pause, and moving time that counts only movement. Uses the browser's location while the page is open. Tracking with the screen locked, and Apple Health, need the iPhone app.", tags: ["iphone"] },
     ],
   },
   {
     title: "Faith",
     items: [
-      { label: "Faith dashboard", href: "/faith", note: "New: the verse of the day first and once, one Biblical AI card, and ten named places (reading history, practice history and saved studies were not linked before). The 40 squares of the challenge open with a tap.", tags: ["updated"] },
+      { label: "Faith dashboard", href: "/faith", note: "The verse of the day first and once, one Biblical AI card, and ten named places (reading history, practice history and saved studies were not linked before). The 40 squares of the challenge open with a tap." },
       { label: "Bible reader", href: "/faith/bible" },
       { label: "John 3 in the reader", href: "/faith/bible/john/3" },
       { label: "Search the Bible", href: "/faith/bible/search" },
@@ -110,7 +110,7 @@ export const GUIDE: GuideSection[] = [
     title: "Biblical AI",
     intro: "The search of the Berean Standard Bible, the limits and the screens are real. The wording of each answer is a fixed sample, and a notice on every answer says so.",
     items: [
-      { label: "Narrow Gate Biblical AI", href: "/faith/biblical-ai", note: "New: the answer comes first, passages are folded beside it, follow-up questions are offered, and the question box stays within reach. Switch Free and Pro to see the limits and deep studies.", tags: ["updated", "simulated", "unreleased"] },
+      { label: "Narrow Gate Biblical AI", href: "/faith/biblical-ai", note: "The answer comes first, passages are folded beside it, follow-up questions are offered, and the question box stays within reach. Switch Free and Pro to see the limits and deep studies.", tags: ["simulated", "unreleased"] },
       { label: "Saved studies", href: "/faith/biblical-ai/saved", tags: ["unreleased"] },
       { label: "New personalized study", href: "/faith/biblical-ai/studies/new", tags: ["simulated", "pro", "unreleased"] },
     ],
@@ -120,7 +120,7 @@ export const GUIDE: GuideSection[] = [
     items: [
       { label: "My Progress", href: "/progress" },
       { label: "Progress overview (measurements, personal records)", href: "/progress/overview" },
-      { label: "Badges and ranks", href: "/progress/badges", note: "New: one collection. Recently earned and next up at the top, each rank ladder as a grid, and a detail view for every badge.", tags: ["updated"] },
+      { label: "Badges and ranks", href: "/progress/badges", note: "New: an award once earned stays earned, even if the history behind it is deleted. Open any rank: the line under its name is either a quotation in quotation marks or our own words, and the screen says which. Overcomer, Endurance, Spark and Cedar have changed.", tags: ["updated"] },
       { label: "Strength & Body Map", href: "/progress/body-map" },
       { label: "Body Scan", href: "/progress/body-scan" },
       { label: "Weekly reports", href: "/progress/reports" },
@@ -146,16 +146,16 @@ export const GUIDE: GuideSection[] = [
     title: "Profile and settings",
     items: [
       { label: "You (profile, sign out, delete account)", href: "/profile" },
-      { label: "Training preferences", href: "/profile/preferences" },
-      { label: "Notifications", href: "/profile/notifications", note: "In-app reminders work here; push notifications need the iPhone app.", tags: ["iphone"] },
-      { label: "Membership (Free and Pro)", href: "/profile/billing", note: "Purchases are off: nothing can be bought or charged. Use the Free / Pro switch in the demo bar instead." },
+      { label: "Goals & training preferences", href: "/profile/preferences", note: "New: biological sex is Male or Female, with the reason it is asked. The switch that turned faith content off is gone.", tags: ["updated"] },
+      { label: "Notifications", href: "/profile/notifications", note: "New: the wording style of workout reminders is always offered. Which reminders you get, and when, is still yours to choose. In-app reminders work here; push notifications need the iPhone app.", tags: ["updated", "iphone"] },
+      { label: "Membership (Free and Pro)", href: "/profile/billing", note: "New: the comparison no longer promises meal-photo analysis while that feature is unreleased. Purchases are off: nothing can be bought or charged. Use the Free / Pro switch in the demo bar instead.", tags: ["updated"] },
     ],
   },
 ];
 
 /** Flows that start signed out; the guide explains them (they aren't links to open while signed in). */
 export const GUIDE_SEPARATE_FLOWS = [
-  "Onboarding as a new member: You › Sign out, then “Start as a new member” on the sign-in screen.",
+  "Onboarding as a new member (redesigned in this update): You › Sign out, then “Start as a new member” on the sign-in screen. A welcome, eight short steps, a review of every answer, then a plan summary. Close the tab part-way and come back: it carries on where you left it.",
   "Create account: You › Sign out, then “Create account”. Any email address works; no email is sent, and the account exists only in this test database.",
   "Back to the sample member: “Explore with sample data” on the sign-in screen, or open the preview's address again.",
 ];

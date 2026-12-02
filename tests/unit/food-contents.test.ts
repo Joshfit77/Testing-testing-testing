@@ -93,7 +93,7 @@ describe("what a product's data lists, grouped", () => {
     const c = productContents(ENERGY_DRINK);
     // e101 and e101i are one entry; "e150" (no letter) isn't in the app's list, so it is its number, classed by the E-number range.
     expect(group(c, "colours")).toEqual(["Riboflavin (E101)", "E150"]);
-    expect(group(c, "other_additives")).toEqual(["Carbon dioxide (E290)", "Citric acid (E330)", "Sodium carbonates (baking soda) (E500)"]);
+    expect(group(c, "other_additives")).toEqual(["Carbon dioxide (E290)", "Citric acid (E330)", "Sodium carbonates (including baking soda) (E500)"]);
     expect(group(c, "added_sugars")).toEqual(["Glucose", "Sucrose"]);
     expect(group(c, "caffeine")).toEqual(["Caffeine (32 mg per 100 ml)"]);
     expect(c.addedSugarsPer100).toBe(11);

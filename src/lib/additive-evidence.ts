@@ -291,7 +291,7 @@ export const ADDITIVE_EVIDENCE: Record<string, Evidence> = {
     dose: "Yes: effects depend on the amount eaten.",
     sources: [S.efsaErythritol, S.witkowski, S.reg1169],
   },
-  e500: NO_CONCERN("Sodium carbonates (baking soda); they add sodium."),
+  e500: NO_CONCERN("Sodium carbonates (including baking soda); they add sodium."),
   e551: NO_CONCERN("Silicon dioxide, an anti-caking agent."),
   e621: {
     classes: ["mixed"],

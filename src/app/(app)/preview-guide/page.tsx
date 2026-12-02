@@ -24,7 +24,8 @@ export default function PreviewGuidePage() {
         <p className="text-sm text-muted-foreground">
           Every area of the app, with a link to each screen. Everything you log is saved to this preview&apos;s own test database. Use{" "}
           <span className="font-semibold text-foreground">Free / Pro</span> in the demo bar to switch membership, and{" "}
-          <span className="font-semibold text-foreground">Reset demo</span> to put the sample member back.
+          <span className="font-semibold text-foreground">Reset demo</span> to put the sample member back. The small chip in the bar (phase and commit)
+          says which build is running; the details are at the foot of this page.
         </p>
         <ul className="flex flex-wrap gap-2 text-xs" aria-label="What the labels mean">
           {(Object.keys(GUIDE_TAGS) as GuideTag[]).map((t) => (

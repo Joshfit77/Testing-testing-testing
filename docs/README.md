@@ -13,6 +13,16 @@ Older reports that mention $19.99 / $149.99 or $24.99 describe earlier proposals
 **Environment variables:** every variable the app reads is listed, with its default, in `../.env.example`. A unit test
 (`tests/unit/env-example.test.ts`) keeps that list complete.
 
+## Where the work stands (2026-12-02)
+
+- `MASTER-ENGINEERING-ROADMAP.md`: what is done, what waits on someone outside engineering (legal, scientific,
+  theological, real-phone testing), and what has not been started.
+- `phase-2/ACCEPTANCE-REPORT.md`: Phase 2 (Christian identity, onboarding, Faith iconography, founder approvals A to
+  G), with `phase-2/DATABASE.md`, `phase-2/SCRIPTURE-REVIEW.md`, `phase-2/ADDITIVE-REVIEW.md` and
+  `phase-2/PRIVACY-DISCLOSURES-DRAFT.md`.
+- `premium-ux/ACCEPTANCE-REPORT.md`: Phase 1 (the premium application refinement).
+- `PREVIEW.md`: the private preview.
+
 ## Start with these (current source of truth, 2026-11-26)
 
 - `production-consolidation/MASTER_ENGINEERING_REPORT.md`: state, evidence and readiness scores.

@@ -5,8 +5,8 @@
 select check_name, case when passed then 'ok' else 'FAILED: ' || detail end as result
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 89 as passed,
-         (select count(*)::text || ' applied; expected at least 89 (through 099)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 94 as passed,
+         (select count(*)::text || ' applied; expected at least 94 (through 105)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -51,6 +51,33 @@ from (
   select 'admin rights need a second factor',
          pg_get_functiondef('public.is_admin()'::regprocedure) like '%aal2%',
          'is_admin() does not require aal2'
+  union all
+  select 'the retired faith setting cannot be changed by members (103)',
+         not has_column_privilege('authenticated', 'public.profiles', 'faith_enabled', 'UPDATE')
+           and not exists (select 1 from public.profiles where faith_enabled is distinct from true),
+         'members can still write profiles.faith_enabled, or an account holds false: re-run migration 103'
+  union all
+  select 'a new "unspecified" biological sex is refused (103)',
+         exists (select 1 from pg_trigger where tgname = 'profiles_sex_no_new_unspecified' and tgrelid = 'public.profiles'::regclass and not tgisinternal),
+         'the trigger that refuses a new unspecified sex is missing: re-run migration 103'
+  union all
+  select 'unfinished questionnaires are private to their member (104)',
+         (select relrowsecurity from pg_class where oid = 'public.onboarding_drafts'::regclass)
+           and not has_table_privilege('anon', 'public.onboarding_drafts', 'SELECT'),
+         'onboarding_drafts is missing row level security or is readable when signed out'
+  union all
+  select 'awards are written by the server only (105)',
+         (select relrowsecurity from pg_class where oid = 'public.member_awards'::regclass)
+           and not has_table_privilege('authenticated', 'public.member_awards', 'INSERT')
+           and not has_table_privilege('authenticated', 'public.member_awards', 'UPDATE')
+           and not has_table_privilege('authenticated', 'public.member_awards', 'DELETE')
+           and not has_table_privilege('anon', 'public.member_awards', 'SELECT')
+           and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'member_awards' and cmd <> 'SELECT'),
+         'members can write member_awards, or it is readable when signed out'
+  union all
+  select 'members cannot choose when a record was written (105)',
+         (select count(*) from pg_trigger where tgname like '%\_server\_created\_at' and not tgisinternal) = 8,
+         'one of the eight server_created_at triggers is missing: re-run migration 105'
   union all
   select 'billing tables not writable by members',
          not exists (select 1 from pg_policies where schemaname = 'public' and cmd <> 'SELECT'

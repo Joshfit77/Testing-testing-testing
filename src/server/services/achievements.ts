@@ -18,10 +18,30 @@ async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ dat
   return out;
 }
 
+/**
+ * Daily-practice check-ins. Their `created_at` arrives with migration 105 (permanent awards). This code may run for a
+ * short while against a database that does not have it yet (the app is released first, then the database is
+ * migrated): the days are then read without it. Progress is unaffected; those days simply carry no evidence, and
+ * nothing can be recorded as permanent until the migration has run anyway.
+ */
+async function practiceCheckins(supabase: SupabaseClient, userId: string): Promise<{ goal_id: string; checked_on: string; created_at?: string | null }[]> {
+  try {
+    return await fetchAll<{ goal_id: string; checked_on: string; created_at: string }>((a, b) =>
+      supabase.from("discipline_checkins").select("goal_id, checked_on, created_at").eq("user_id", userId).order("checked_on").order("goal_id").range(a, b),
+    );
+  } catch (err) {
+    // 42703: the column does not exist. Anything else is a real failure.
+    if ((err as { code?: string } | null)?.code !== "42703") throw err;
+    return fetchAll<{ goal_id: string; checked_on: string }>((a, b) =>
+      supabase.from("discipline_checkins").select("goal_id, checked_on").eq("user_id", userId).order("checked_on").order("goal_id").range(a, b),
+    );
+  }
+}
+
 /** The UTC day a record was created on the server: what the evidence rule counts by (src/lib/domain/awards.ts). */
 const recordedDay = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
 /** For each key, the earliest recorded day among its rows. */
-function earliest(rows: { key: string; created: string }[]): Record<string, string> {
+function earliest(rows: { key: string; created: string | null | undefined }[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const r of rows) {
     const day = recordedDay(r.created);
@@ -66,9 +86,7 @@ export async function getAchievementData(supabase: SupabaseClient, userId: strin
     fetchAll<{ id: string; checked_on: string; created_at: string }>((a, b) =>
       supabase.from("challenge_checkins").select("id, checked_on, created_at").eq("user_id", userId).eq("devotional_done", true).order("checked_on").order("id").range(a, b),
     ),
-    fetchAll<{ goal_id: string; checked_on: string; created_at: string }>((a, b) =>
-      supabase.from("discipline_checkins").select("goal_id, checked_on, created_at").eq("user_id", userId).order("checked_on").order("goal_id").range(a, b),
-    ),
+    practiceCheckins(supabase, userId),
     fetchAll<{ id: string; entry_date: string; created_at: string }>((a, b) =>
       supabase.from("faith_journal_entries").select("id, entry_date, created_at").eq("user_id", userId).order("entry_date").order("id").range(a, b),
     ),

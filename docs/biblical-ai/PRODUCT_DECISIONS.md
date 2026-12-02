@@ -26,6 +26,10 @@ These were implemented as stated in the directive, or as the safest default. Eac
 | D-20 | **Who counts as a "modern" teacher** (review, 2026-11-30) | Not decided. The rules on naming and quoting depend on it; figures such as Spurgeon, Bonhoeffer or C. S. Lewis fall in between | Choose a boundary (for example living, or died after a chosen year); engineering then applies it in the instructions and in the answer checks |
 | D-21 | **Creation and final judgement boundaries** (review, 2026-11-30) | Not decided. The age of the earth is listed as disputed; a historical Adam is assumed; conditional immortality (annihilationism) is not addressed | The theologian decides what the framework affirms and which views are presented as legitimate alternatives |
 
+**D-19, D-20 and D-21 are still open (2 December 2026).** Each is set out for the founders and a qualified theologian
+in `FOUNDER-DECISIONS-D19-D21.md`: what the app does today, what has to be decided, and what follows. Engineering has
+not decided or proposed a position on any of them, and Biblical AI stays off for members.
+
 ## D-17 and D-18 in plain English (2026-11-30)
 
 **Recorded 2026-11-30:** D-17 approved on condition of the theological review described below; D-18 approved.

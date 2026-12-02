@@ -535,7 +535,7 @@ export const ADDITIVES: Record<string, AdditiveInfo> = {
   e471: { name: "Mono- and diglycerides of fatty acids", role: "Emulsifier" },
   e472e: { name: "DATEM", role: "Emulsifier" },
   e476: { name: "Polyglycerol polyricinoleate", role: "Emulsifier (often in chocolate)" },
-  e500: { name: "Sodium carbonates (baking soda)", role: "Raising agent" },
+  e500: { name: "Sodium carbonates (including baking soda)", role: "Raising agent" },
   e503: { name: "Ammonium carbonates", role: "Raising agent" },
   e509: { name: "Calcium chloride", role: "Firming agent" },
   e551: { name: "Silicon dioxide", role: "Anti-caking agent" },
