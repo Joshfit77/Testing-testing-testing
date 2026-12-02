@@ -1,12 +1,17 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
+import { sourceFingerprint } from "./src/lib/build-fingerprint";
 import { previewBuildStamp } from "./src/lib/demo/build-stamp";
 import { OFFLINE_BIBLE_CSP, securityHeaders } from "./src/lib/security-headers";
 
 const production = process.env.NODE_ENV === "production";
 // HTTPS-only headers (HSTS, upgrade-insecure-requests) apply when the site is served over https.
 const https = production && (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
+
+// Worked out once per build (the hook below runs for each of the browser, server and edge compilations).
+let fingerprint: string | undefined;
+const sourceOfThisBuild = () => (fingerprint ??= sourceFingerprint());
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -30,12 +35,17 @@ const nextConfig: NextConfig = {
   // The hydration fix (scripts/react-hydration-replay-fix.mjs, docs/HYDRATION_418.md) edits React inside
   // node_modules/next, which webpack's build cache treats as unchanging: key the cache to the fix so a cached copy of
   // the unfixed React is never reused. `npm run build` also checks the browser bundle for the fix afterwards.
-  webpack(config) {
+  webpack(config, { dev }) {
     if (config.cache && typeof config.cache === "object" && config.cache.type === "filesystem") {
       config.cache.buildDependencies = {
         ...config.cache.buildDependencies,
         reactHydrationReplayFix: [path.join(process.cwd(), "scripts", "react-hydration-replay-fix.mjs")],
       };
+      // A production build whose source differs from the cached one must not reuse the cached stylesheet: it would
+      // lack the rules for newly used classes, silently (src/lib/build-fingerprint.ts). Keying the cache to the
+      // source gives a changed source a clean cache; rebuilding the same source still reuses it. Not in development,
+      // where the stylesheet is rebuilt as files change.
+      if (!dev) config.cache.version = `${config.cache.version ?? ""}|src:${sourceOfThisBuild()}`;
     }
     return config;
   },

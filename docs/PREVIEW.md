@@ -112,6 +112,12 @@ sample data).
 
 ## How it works (for engineers)
 
+**Rebuilds and the build cache.** A codespace keeps Next.js's build cache between updates. Until 2 December 2026 a
+rebuild that reused that cache after a change which only added style classes shipped the old stylesheet: the new
+rules were missing, with no error. The cache is now keyed to the app's source (`src/lib/build-fingerprint.ts`,
+`next.config.ts`), so a changed source always gets a clean cache and a rebuild of the same source still reuses it.
+This applies to every production build, not only the preview's.
+
 `.devcontainer/devcontainer.json` starts `scripts/preview/start.sh` whenever the codespace starts. That script starts
 the local Supabase stack in Docker, loads the sample member once (`scripts/demo/seed-demo.ts`), builds the app in demo
 mode, checks the build (`scripts/preview/check-build.mjs`: every browser component a screen's own server bundle
