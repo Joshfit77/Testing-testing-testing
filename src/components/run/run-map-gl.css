@@ -1,0 +1,59 @@
+/* The interactive route map (run-map-gl.tsx): markers, and the map library's own controls on a dark map. Loaded with
+   the map only. Three-class selectors, so they win over the library's stylesheet whichever of the two loads last. */
+.ngf-map-marker {
+  box-sizing: border-box;
+  border-radius: 9999px;
+}
+.ngf-map-marker-start,
+.ngf-map-marker-finish {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #0b0a07;
+}
+.ngf-map-marker-start {
+  background: #5fc49a;
+}
+.ngf-map-marker-finish {
+  background: #f08a8a;
+}
+.ngf-map-marker-here {
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  background: #6aa6ff;
+  border: 2.5px solid #f4f1ea;
+  box-shadow: 0 0 0 2px rgba(11, 10, 7, 0.6);
+}
+.ngf-map-marker-distance {
+  width: 20px;
+  height: 20px;
+  background: #100f0d;
+  border: 1.5px solid #c9a54c;
+  color: #f4f1ea;
+  font: 700 10px/17px ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+}
+.ngf-run-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgba(16, 15, 13, 0.8);
+  color: #d8d2c4;
+  font-size: 10px;
+  line-height: 1.35;
+}
+.ngf-run-map .maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  color: #e9d9a6;
+}
+.ngf-run-map .maplibregl-ctrl.maplibregl-ctrl-scale {
+  background: rgba(16, 15, 13, 0.72);
+  border-color: #a39a86;
+  color: #d8d2c4;
+  font-size: 10px;
+}
+.ngf-run-map .maplibregl-canvas-container .maplibregl-canvas:focus-visible {
+  outline: 2px solid #e9d9a6;
+  outline-offset: -2px;
+}
+.ngf-run-map .maplibregl-cooperative-gesture-screen.maplibregl-show {
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  text-align: center;
+}

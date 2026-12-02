@@ -31,6 +31,19 @@ const gpsActivitySchema = z.object({
     lastAccuracy: z.number().min(0).max(10_000).nullable(),
     /** Straight-line distance across signal gaps that was not counted (m), shown with the activity. */
     uncountedGapM: z.number().int().min(0).max(1_000_000).optional(),
+    /**
+     * Elevation from the device's own altitude readings, sent only when the recording had enough readings the device
+     * rated as accurate (gps-track.ts elevationSummary). Absent means "not known", and nothing is shown for it.
+     */
+    elevation: z
+      .object({
+        gainM: z.number().int().min(0).max(20_000),
+        lossM: z.number().int().min(0).max(20_000),
+        samples: z.number().int().min(1).max(1_000_000),
+        coverage: z.number().min(0).max(1),
+        accuracyM: z.number().min(0).max(100),
+      })
+      .optional(),
   }),
   effort: z.number().int().min(1).max(10).nullable(),
   notes: z.string().trim().max(MAX_NOTES).nullable(),
@@ -46,8 +59,9 @@ function routeLength(route: { coordinates: [number, number][][] }): number {
 
 /**
  * Save a GPS run or walk recorded on this device. Idempotent: the id is generated when recording starts, so a retry
- * after a dropped connection (or a double tap) saves it once. Routes are private. Everything is checked again here:
- * sizes, times and that the speed and route are physically consistent.
+ * after a dropped connection (or a double tap) saves it once. Saving a recording whose saved copy the member has since
+ * deleted puts it back (it is their explicit Save of a recording still on their device). Routes are private.
+ * Everything is checked again here: sizes, times and that the speed and route are physically consistent.
  */
 export async function saveGpsActivityAction(input: unknown): Promise<Result> {
   const user = await requireUser();
@@ -86,12 +100,38 @@ export async function saveGpsActivityAction(input: unknown): Promise<Result> {
   };
   const { error } = await supabase.from("activities").insert(row);
   if (error) {
-    if (error.code === "23505") {
-      const { data: existing } = await supabase.from("activities").select("id").eq("id", v.id).eq("user_id", user.id).maybeSingle();
-      if (existing) return { ok: true, id: v.id, message: "Already saved." };
+    const existing =
+      error.code === "23505"
+        ? ((await supabase.from("activities").select("id, deleted_at").eq("id", v.id).eq("user_id", user.id).maybeSingle()).data as { id: string; deleted_at?: string | null } | null)
+        : null;
+    if (!existing) {
+      logError("gps.save", error);
+      return { ok: false, error: "Couldn't save this recording. It's still on this device: try again." };
     }
-    logError("gps.save", error);
-    return { ok: false, error: "Couldn't save this recording. It's still on this device: try again." };
+    // The same recording is already in the member's history (a retry after a dropped response, or a double tap).
+    if (!existing.deleted_at) return { ok: true, id: v.id, message: "Already saved." };
+    // It was saved, then deleted from history, and the member is saving the copy still on this device. Answering
+    // "Already saved" here sent them to a page that no longer exists. Deleting removed the route, splits and signal
+    // notes (activities.ts), so the row is written again in full from this recording and comes back to life. Only a
+    // row that is still deleted is touched, and the plan trigger checks the route on this update as on an insert.
+    const { id: _id, user_id: _userId, ...values } = row;
+    const { data: restored, error: restoreError } = await supabase
+      .from("activities")
+      .update({ ...values, deleted_at: null })
+      .eq("id", v.id)
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .select("id");
+    if (restoreError?.code === "23505") {
+      // (One live GPS recording per start time: another one took this recording's place meanwhile.)
+      return { ok: false, error: "Another recording that started at the same moment is already in your history, so this one wasn't saved again." };
+    }
+    if (restoreError) {
+      logError("gps.save_restore", restoreError);
+      return { ok: false, error: "Couldn't save this recording. It's still on this device: try again." };
+    }
+    // Nothing changed: a second request restored it first. Either way it is in the member's history now.
+    if (!restored?.length) return { ok: true, id: v.id, message: "Already saved." };
   }
 
   let programNote = "";

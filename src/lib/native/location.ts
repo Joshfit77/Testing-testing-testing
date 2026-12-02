@@ -4,12 +4,18 @@
  * Where GPS fixes come from while a run or walk is recording.
  *
  *   - Native app (iOS / Android) with @capacitor-community/background-geolocation synced into the build: its watcher
- *     keeps delivering fixes with the screen locked (iOS background location mode; an Android foreground service with
- *     a "Recording your run" notification). NOT VERIFIED ON A DEVICE YET: see docs/RUN_TRACKING_PLAN.md.
+ *     is built to keep delivering fixes with the screen locked (iOS background location mode; an Android foreground
+ *     service with a "Recording your run" notification). NOT VERIFIED ON A DEVICE YET: see docs/RUN_TRACKING_PLAN.md
+ *     and device tests 14 to 16 in docs/production-consolidation/IPHONE_DEVICE_TESTING.md. The label members see
+ *     (locationSourceLabel) says what the app is built to do and makes no claim that it was tested.
  *   - Browser / PWA: navigator.geolocation.watchPosition, which only works while the page is visible. The recorder
  *     says so, and any time without fixes is recorded as a gap, never as movement.
  *
  * Location is requested only when the member taps Start, and every watcher stops at Pause-to-Finish or Discard.
+ *
+ * Each fix also carries the device's altitude and its own vertical accuracy when the device reports them (many
+ * browsers report neither). They are used only for the elevation estimate (gps-track.ts), which gives no figure
+ * unless most of a recording had readings the device itself rated as accurate.
  */
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { GpsFix } from "@/lib/domain/gps-track";
@@ -23,6 +29,8 @@ interface BgLocation {
   accuracy: number;
   time: number | null;
   simulated?: boolean;
+  altitude?: number | null;
+  altitudeAccuracy?: number | null;
 }
 interface BgPlugin {
   addWatcher(
@@ -41,7 +49,16 @@ export function hasNativeBackgroundLocation(): boolean {
 }
 
 export function locationSourceLabel(): string {
-  return hasNativeBackgroundLocation() ? "Native GPS (background recording; not yet verified on a phone)" : "Browser location (keep this screen open)";
+  return hasNativeBackgroundLocation() ? "Phone GPS (built to keep recording with the screen locked)" : "Browser location (keep this screen open)";
+}
+
+/**
+ * A fix with the device's altitude when it reported one, and that altitude's accuracy when it reported that too. The
+ * fields are left out entirely otherwise, so a fix without altitude is exactly what it was before altitude was read.
+ */
+function withAltitude(fix: GpsFix, altitude: unknown, altitudeAccuracy: unknown): GpsFix {
+  if (typeof altitude !== "number" || !Number.isFinite(altitude)) return fix;
+  return typeof altitudeAccuracy === "number" && Number.isFinite(altitudeAccuracy) && altitudeAccuracy > 0 ? { ...fix, alt: altitude, altAcc: altitudeAccuracy } : { ...fix, alt: altitude };
 }
 
 /** Current permission state in the browser, when the browser can tell without asking. */
@@ -148,7 +165,7 @@ export async function watchLocation(onFix: (fix: GpsFix) => void, onError: (e: L
           return;
         }
         if (!location || location.simulated) return;
-        onFix({ lat: location.latitude, lng: location.longitude, accuracy: location.accuracy, t: location.time ?? Date.now() });
+        onFix(withAltitude({ lat: location.latitude, lng: location.longitude, accuracy: location.accuracy, t: location.time ?? Date.now() }, location.altitude, location.altitudeAccuracy));
       },
     );
     liveWatchers.add(id);
@@ -166,7 +183,7 @@ export async function watchLocation(onFix: (fix: GpsFix) => void, onError: (e: L
     return () => undefined;
   }
   const watchId = navigator.geolocation.watchPosition(
-    (p) => onFix({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, t: p.timestamp || Date.now() }),
+    (p) => onFix(withAltitude({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, t: p.timestamp || Date.now() }, p.coords.altitude, p.coords.altitudeAccuracy)),
     (err) => onError(err.code === err.PERMISSION_DENIED ? "denied" : err.code === err.TIMEOUT ? "timeout" : "unavailable"),
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 },
   );

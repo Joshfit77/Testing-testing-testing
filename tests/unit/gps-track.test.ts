@@ -9,7 +9,7 @@ import {
   isResumable,
   RECOVERABLE_MS,
   SAVE_WINDOW_MS,
-  movingSecondsAt,
+  unpausedSecondsAt,
   pauseTrack,
   recoverTrack,
   resumeTrack,
@@ -121,8 +121,12 @@ describe("pauses, gaps and recovery", () => {
     expect(s.distanceM).toBeLessThan(610);
     const totals = trackTotals(s);
     expect(totals.elapsed_s).toBe(301);
-    expect(totals.moving_s).toBe(201);
-    expect(movingSecondsAt(s, T0 + 150_000)).toBe(100);
+    // Moving time is measured between fixes: 100 s before the pause, 100 s after it. The second between Resume and
+    // the first fix of the new line is waiting, not moving (it used to be counted: 201).
+    expect(totals.moving_s).toBe(200);
+    // The clock a guided session follows still runs from Start and from Resume, pauses excluded.
+    expect(unpausedSecondsAt(s, T0 + 150_000)).toBe(100);
+    expect(unpausedSecondsAt(s, T0 + 301_000)).toBe(201);
   });
 
   it("marks lost signal after 15 s and doesn't invent distance across the gap", () => {
@@ -138,8 +142,11 @@ describe("pauses, gaps and recovery", () => {
     expect(s.lines).toHaveLength(2);
     expect(s.distanceM).toBeGreaterThan(355);
     expect(s.distanceM).toBeLessThan(365);
-    // The clock kept running through the gap: it's moving time, not a pause.
-    expect(trackTotals(finishTrack(s, T0 + 180_000)).moving_s).toBe(180);
+    // The clock kept running through the gap (elapsed 180 s), but no distance was counted for it, so no moving time
+    // is either: 60 s before the gap and 60 s after. (It used to count all 180 s, which slowed the average pace.)
+    const totals = trackTotals(finishTrack(s, T0 + 180_000));
+    expect(totals.elapsed_s).toBe(180);
+    expect(totals.moving_s).toBe(120);
   });
 
   it("recovers a recording after the app was closed without assuming where you went", () => {

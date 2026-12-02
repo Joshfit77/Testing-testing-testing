@@ -29,7 +29,11 @@ const CHUNK_FIXES = 300;
 /** About four hours at one fix a second: older fixes than this are always in a full save already. */
 const MAX_FIXES = 15_000;
 
-type Row = [lat: number, lng: number, accuracy: number, t: number];
+/** A journalled fix. Altitude and its accuracy follow only when the device reported an altitude (older rows have four fields). */
+type Row = [lat: number, lng: number, accuracy: number, t: number, alt?: number | null, altAcc?: number | null];
+
+const toRow = (fix: GpsFix): Row => (fix.alt == null ? [fix.lat, fix.lng, fix.accuracy, fix.t] : [fix.lat, fix.lng, fix.accuracy, fix.t, fix.alt, fix.altAcc ?? null]);
+const fromRow = ([lat, lng, accuracy, t, alt, altAcc]: Row): GpsFix => (alt == null ? { lat, lng, accuracy, t } : { lat, lng, accuracy, t, alt, altAcc: altAcc ?? null });
 interface Journal {
   /** The recorder's storage key (`run.recording.<userId>`): a journal is only ever replayed into the same recording. */
   key: string;
@@ -146,7 +150,7 @@ export function journalFix(key: string, fix: GpsFix, now: number = Date.now()): 
     }
   }
   const j = mem!;
-  j.fixes.push([fix.lat, fix.lng, fix.accuracy, fix.t]);
+  j.fixes.push(toRow(fix));
   // Past the cap, the oldest whole chunk goes (its fixes are long in a full save), keeping chunk numbers in place.
   if (j.fixes.length > MAX_FIXES) {
     const drop = Math.ceil((j.fixes.length - MAX_FIXES) / CHUNK_FIXES);
@@ -210,7 +214,7 @@ export function clearJournal(): void {
 export function replayJournal(key: string, track: TrackState): TrackState {
   const j = mem && mem.key === key ? mem : read();
   if (!j || j.key !== key || !j.fixes.length) return track;
-  return replayFixes(track, j.fixes.map(([lat, lng, accuracy, t]) => ({ lat, lng, accuracy, t })));
+  return replayFixes(track, j.fixes.map(fromRow));
 }
 
 /**

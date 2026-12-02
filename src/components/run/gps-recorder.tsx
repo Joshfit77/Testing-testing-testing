@@ -3,21 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Flag, Loader2, LocateFixed, Pause, PenLine, Play, Save, SignalZero, Trash2, Volume2, VolumeX } from "lucide-react";
-import { FIRST_FIX_ACCURACY_M, type GpsDiagnostics, type GpsFix, type GpsHint } from "@/lib/domain/gps-track";
+import { Flag, Loader2, LocateFixed, LocateOff, Pause, PenLine, Play, Satellite, Save, SignalHigh, SignalLow, SignalZero, Trash2, Volume2, VolumeX, type LucideIcon } from "lucide-react";
+import type { GpsDiagnostics, GpsFix, GpsHint, GpsSignalState } from "@/lib/domain/gps-track";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect, Textarea } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Notice } from "@/components/common/states";
 import { confirmDialog } from "@/components/ui/confirm";
-import { RouteMap } from "@/components/run/route-map";
+import { RunMap } from "@/components/run/run-map";
 import { formatDistance, formatHms, formatPace, paceSecondsPer, type ActivityKind, type DistanceUnit } from "@/lib/domain/activities";
 import {
   addFix,
   currentPace,
   currentPosition,
+  elevationSummary,
   finishTrack,
   gpsDiagnostics,
+  gpsSignal,
+  movingSeconds,
   ignoredReadings,
   isFinishedTooOldToSave,
   isRecoverable,
@@ -26,13 +30,16 @@ import {
   resumeTrack,
   routeForLines,
   routeForSave,
+  setAutoPause,
   splitsForSave,
   startTrack,
   suspendAwareTicker,
   trackTotals,
+  unpausedSecondsAt,
   type TrackState,
 } from "@/lib/domain/gps-track";
 import { buildScript, completedSets, phaseAt, scriptSeconds, type RunPrescription } from "@/lib/domain/run-session";
+import { estimatedCalories, formatElevation } from "@/lib/domain/run-summary";
 import { clearJournal, clearNativeConfirmed, pruneJournal, replayFixes, replayJournal } from "@/lib/run/fix-journal";
 import { readNativeRunJournal } from "@/lib/native/run-journal";
 import { canOpenLocationSettings, hasNativeBackgroundLocation, keepScreenOn, locationSourceLabel, openLocationSettings, watchLocation, type LocationError } from "@/lib/native/location";
@@ -40,6 +47,9 @@ import { attachScreen, keepRecording, routeError, routeFix, shouldKeep, takeBack
 import { saveGpsActivityAction } from "@/server/actions/gps-activities";
 import { vibrate } from "@/lib/native";
 import { withTimeout } from "@/lib/with-timeout";
+
+/** No line recorded yet (one shared value, so the map isn't handed a new empty route on every clock tick). */
+const NO_ROUTE: [number, number][][] = [];
 
 /** How long Continue waits for the native journal to be read (a local file; normally milliseconds). */
 const NATIVE_READ_TIMEOUT_MS = 5000;
@@ -68,6 +78,54 @@ const HINT_TEXT: Record<GpsHint, string> = {
 const fmtM = (m: number, unit: DistanceUnit) => (unit === "mi" ? `${Math.round(m * 3.28084)} ft` : `${Math.round(m)} m`);
 
 /**
+ * How each signal state looks. Every state has its own words and its own icon, so none is told apart by colour alone.
+ */
+const SIGNAL_LOOK: Record<GpsSignalState, { icon: LucideIcon; variant: "outline" | "secondary" | "success" | "destructive"; className?: string }> = {
+  acquiring: { icon: Satellite, variant: "outline" },
+  good: { icon: SignalHigh, variant: "success" },
+  weak: { icon: SignalLow, variant: "outline", className: "border-[#a8802f]/70 bg-[#a8802f]/15 text-foreground" },
+  lost: { icon: SignalZero, variant: "destructive" },
+  denied: { icon: LocateOff, variant: "destructive" },
+  unavailable: { icon: LocateOff, variant: "destructive" },
+  paused: { icon: Pause, variant: "secondary" },
+};
+
+/** Auto-pause is a choice kept on this device (not in the account): "1" when on. Off unless the member turns it on. */
+const AUTO_PAUSE_KEY = "run.autoPause";
+
+function readAutoPause(): boolean {
+  try {
+    return localStorage.getItem(AUTO_PAUSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeAutoPause(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(AUTO_PAUSE_KEY, "1");
+    else localStorage.removeItem(AUTO_PAUSE_KEY);
+  } catch {
+    /* storage blocked: the choice holds for this recording only */
+  }
+}
+
+/** The auto-pause switch with its one-line explanation (before starting and while recording). */
+function AutoPauseSwitch({ on, onChange, id }: { on: boolean; onChange: (on: boolean) => void; id: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2.5" data-testid="gps-auto-pause">
+      <label htmlFor={id} className="min-w-0 text-sm">
+        <span className="block font-semibold">Auto-pause</span>
+        <span className="block text-xs text-muted-foreground">
+          {on ? "On: the clock stops after about 5 seconds standing still and starts again when you move." : "Off. Turn on to stop the clock while you stand still. Remembered on this device."}
+        </span>
+      </label>
+      <Switch id={id} checked={on} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+/**
  * "GPS details": what the GPS is doing right now, for the member (or support) to see why distance looks the way it
  * does. Accuracies, timings and counts only: positions are never shown here and nothing is logged.
  */
@@ -85,9 +143,10 @@ function GpsDetails({ d, unit, source }: { d: GpsDiagnostics; unit: DistanceUnit
   ];
   if (d.restarts) rows.push(["Track restarts", `${d.restarts} (a run of off-route readings turned out to be right)`]);
   return (
-    <details className="rounded-xl border border-border bg-card px-3 py-2 text-sm" data-testid="gps-details">
-      <summary className="cursor-pointer select-none font-semibold">GPS details</summary>
-      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+    <details className="rounded-xl border border-border bg-card px-3 text-sm" data-testid="gps-details">
+      {/* A 44 px row to tap (the padding is on the summary, not around it). */}
+      <summary className="cursor-pointer select-none py-2.5 font-semibold leading-6">GPS details</summary>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-muted-foreground">{k}</dt>
@@ -97,8 +156,8 @@ function GpsDetails({ d, unit, source }: { d: GpsDiagnostics; unit: DistanceUnit
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Distance is measured along a smoothed track: each reading is weighted by its accuracy, readings far off your route are ignored, and standing still adds nothing. Nothing is counted across a pause or a gap.
+      <p className="mt-2 pb-2.5 text-xs text-muted-foreground">
+        Distance is measured along a smoothed track: each reading is weighted by its accuracy, readings far off your route are ignored, and standing still adds nothing. Nothing is counted across a pause or a gap. Moving time is counted the same way, so it leaves out waiting for a fix, standing still and gaps.
       </p>
     </details>
   );
@@ -125,6 +184,7 @@ export function GpsRecorder({
   guided,
   canRecord = true,
   proPriceLine = null,
+  weightKg = null,
 }: {
   userId: string;
   units: "metric" | "imperial";
@@ -134,6 +194,8 @@ export function GpsRecorder({
   canRecord?: boolean;
   /** The configured Pro All Access prices for the upsell, from the server; null in the native app (no web prices there). */
   proPriceLine?: string | null;
+  /** The member's most recent logged weight, for the calorie estimate; null when there is none (then no estimate is shown). */
+  weightKg?: number | null;
 }) {
   const router = useRouter();
   const unit: DistanceUnit = units === "imperial" ? "mi" : "km";
@@ -151,6 +213,15 @@ export function GpsRecorder({
   // A finished recording that was never saved and is now older than the server accepts: shown, not silently removed.
   const [tooOld, setTooOld] = useState<TrackState | null>(null);
   const [voice, setVoice] = useState(false);
+  // Auto-pause: the member's choice on this device, read after mount (the server doesn't know it).
+  const [autoPause, setAutoPauseChoice] = useState(false);
+  useEffect(() => setAutoPauseChoice(readAutoPause()), []);
+  const chooseAutoPause = (on: boolean) => {
+    setAutoPauseChoice(on);
+    writeAutoPause(on);
+    // A recording in progress follows the switch at once.
+    setTrack((t) => (t ? setAutoPause(t, on, Date.now()) : t));
+  };
   const [effort, setEffort] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -317,13 +388,13 @@ export function GpsRecorder({
     if (track) persist(track, track.status !== "recording");
   }, [track, persist]);
 
-  const moving = track ? Math.round(((): number => {
-    let ms = 0;
-    for (const p of track.periods) ms += Math.max(0, (p.end ?? now) - p.start);
-    return ms / 1000;
-  })()) : 0;
+  // Three clocks. Elapsed: start to now. The session clock: elapsed without the pauses, which a guided session
+  // follows (it must keep going while the GPS is still looking for a fix). Moving: only the time between usable fixes
+  // while moving, which is what the average pace is worked out from (gps-track.ts).
+  const sessionClock = track ? unpausedSecondsAt(track, now) : 0;
+  const moving = track ? movingSeconds(track, now) : 0;
   const elapsed = track ? Math.max(0, Math.round(((track.finishedAt ?? now) - track.startedAt) / 1000)) : 0;
-  const phase = script ? phaseAt(script, moving) : null;
+  const phase = script ? phaseAt(script, sessionClock) : null;
 
   // Cue each phase change (vibration where supported, optional voice).
   useEffect(() => {
@@ -342,8 +413,17 @@ export function GpsRecorder({
     }
   }, [phase, track, voice]);
 
+  // A short buzz when auto-pause stops or restarts the clock (the phone is usually in a pocket by then).
+  const autoPausedNow = Boolean(track?.autoPaused);
+  const lastAutoPaused = useRef(false);
+  useEffect(() => {
+    if (autoPausedNow === lastAutoPaused.current) return;
+    lastAutoPaused.current = autoPausedNow;
+    void vibrate(autoPausedNow ? [120] : [60, 60, 60]).catch(() => undefined);
+  }, [autoPausedNow]);
+
   const start = async () => {
-    const t = startTrack({ id: crypto.randomUUID(), kind, unit, now: Date.now() });
+    const t = startTrack({ id: crypto.randomUUID(), kind, unit, now: Date.now(), autoPause });
     clearJournal(); // a new recording never inherits fixes journalled for an earlier one
     await clearNativeConfirmed(storageKey);
     lastPhaseRef.current = -1;
@@ -407,10 +487,20 @@ export function GpsRecorder({
         movingS: totals.moving_s,
         splits: splitsForSave(track),
         route: routeForSave(track),
-        gpsQuality: { gaps: track.gaps, rejected: ignoredReadings(track), lastAccuracy: track.lastAccuracy, uncountedGapM: Math.round(track.stats?.uncountedGapM ?? 0) },
+        gpsQuality: {
+          gaps: track.gaps,
+          rejected: ignoredReadings(track),
+          lastAccuracy: track.lastAccuracy,
+          uncountedGapM: Math.round(track.stats?.uncountedGapM ?? 0),
+          // Only when the altitude readings were good enough to give a figure; otherwise nothing is stored or shown.
+          ...(elevation ? { elevation } : {}),
+        },
         effort: effort ? Number(effort) : null,
         notes: notes.trim() || null,
-        program: guided && script ? { userProgramId: guided.userProgramId, programDayId: guided.programDayId, completedSets: completedSets(script, guided.prescriptions.length, totals.moving_s) } : null,
+        // The guided session ran on the session clock (pauses excluded), not on GPS moving time.
+        program: guided && script
+          ? { userProgramId: guided.userProgramId, programDayId: guided.programDayId, completedSets: completedSets(script, guided.prescriptions.length, unpausedSecondsAt(track, track.finishedAt ?? Date.now())) }
+          : null,
       });
       if (!res.ok) {
         setSaveError(res.error);
@@ -429,12 +519,25 @@ export function GpsRecorder({
 
   const distance = track?.distanceM ?? 0;
   const pace = track ? currentPace(track, now) : null;
-  const avgPace = paceSecondsPer(distance, Math.max(1, moving), unit);
+  const avgPace = moving > 0 ? paceSecondsPer(distance, moving, unit) : null;
   // The preview route is simplified from every point so far: only redo it when a point was added, not on every clock tick.
   const lines = track?.lines;
   const route = useMemo(() => (lines ? routeForLines(lines, 600) : null), [lines]);
+  // Where the smoothed track puts the member now: a new object only when a fix moved it, not on every clock tick.
+  const trackFilter = track?.filter;
+  const trackSignalLost = track?.signalLost;
+  const trackStatus = track?.status;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the position depends on these three fields of the track only
+  const position = useMemo(() => (track ? currentPosition(track) : null), [trackFilter, trackSignalLost, trackStatus]);
   const diag = track ? gpsDiagnostics(track, now) : null;
   const source = locationSourceLabel();
+  // Elevation gain so far, or null while (or because) the altitude readings can't support a figure.
+  const trackElevation = track?.elevation;
+  const elevation = useMemo(() => (trackElevation ? elevationSummary({ elevation: trackElevation }) : null), [trackElevation]);
+  // A calorie estimate from the distance so far and the member's logged weight; nothing without a weight.
+  const calories = track && distance > 0 ? estimatedCalories({ kind: track.kind, distance_m: distance, moving_s: moving }, weightKg) : null;
+  // The recording follows the switch in the recorder; a continued recording keeps what it was started with.
+  const autoPauseOn = track ? Boolean(track.autoPause) : autoPause;
 
   // ------------------------------------------------------------------ Not started
   if (!track) {
@@ -546,6 +649,7 @@ export function GpsRecorder({
         )}
         {canRecord ? (
           <>
+            <AutoPauseSwitch id="gps-auto-pause-switch" on={autoPause} onChange={chooseAutoPause} />
             <Button className="h-14 w-full text-lg" size="lg" onClick={start} data-testid="gps-start">
               <Play aria-hidden /> Start {guided ? "guided run" : kind}
             </Button>
@@ -581,27 +685,38 @@ export function GpsRecorder({
   // ------------------------------------------------------------------ Finished: review and save
   if (track.status === "finished") {
     const totals = trackTotals(track);
+    const reviewCalories = estimatedCalories({ kind: track.kind, distance_m: totals.distance_m, moving_s: totals.moving_s }, weightKg);
     return (
       <div className="space-y-4" data-testid="gps-review">
         <h2 className="font-display text-2xl font-bold uppercase">{track.kind === "run" ? "Run" : "Walk"} complete</h2>
         <dl className="grid grid-cols-2 gap-2">
           {(
             [
-              ["Distance", formatDistance(totals.distance_m, unit)],
-              ["Moving time", formatHms(totals.moving_s)],
-              ["Avg pace", formatPace(paceSecondsPer(totals.distance_m, totals.moving_s, unit), unit)],
-              ["Total time", formatHms(totals.elapsed_s)],
+              ["Distance", formatDistance(totals.distance_m, unit), null],
+              ["Moving time", formatHms(totals.moving_s), null],
+              ["Avg pace", formatPace(paceSecondsPer(totals.distance_m, totals.moving_s, unit), unit), null],
+              ["Total time", formatHms(totals.elapsed_s), null],
+              ...(reviewCalories != null ? ([["Calories", `≈ ${reviewCalories.toLocaleString("en-US")} kcal`, "estimate"]] as const) : []),
+              ...(elevation ? ([["Climb", formatElevation(elevation.gainM, unit), "estimate"]] as const) : []),
             ] as const
-          ).map(([label, value]) => (
+          ).map(([label, value, note]) => (
             <div key={label} className="rounded-xl bg-elevated px-3 py-2">
-              <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
-              <dd className="font-display text-xl font-bold" data-testid={`review-${label.toLowerCase().replace(/ /g, "-")}`}>
+              <dt className="text-xs uppercase tracking-wider text-muted-foreground">
+                {label}
+                {note && <span className="ml-1 normal-case tracking-normal">({note})</span>}
+              </dt>
+              <dd className="font-display text-xl font-bold tabular-nums" data-testid={`review-${label.toLowerCase().replace(/ /g, "-")}`}>
                 {value}
               </dd>
             </div>
           ))}
         </dl>
-        {route && <RouteMap coordinates={route.coordinates} className="w-full" unit={unit} />}
+        {totals.elapsed_s - totals.moving_s >= 5 && (
+          <p className="text-sm text-muted-foreground" data-testid="review-not-moving">
+            Not moving for {formatHms(totals.elapsed_s - totals.moving_s)} (waiting for GPS, pauses, standing still or no signal): pace uses moving time only.
+          </p>
+        )}
+        {route && <RunMap coordinates={route.coordinates} unit={unit} label={`Route of this ${track.kind}`} />}
         {track.gaps > 0 && (
           <p className="text-sm text-muted-foreground" data-testid="gps-gap-note">
             The signal dropped {track.gaps} time{track.gaps === 1 ? "" : "s"}; no distance was added for those stretches
@@ -638,22 +753,36 @@ export function GpsRecorder({
   }
 
   // ------------------------------------------------------------------ Recording / paused
+  const signal = gpsSignal(track, error);
+  const signalLook = SIGNAL_LOOK[signal.state];
+  const SignalIcon = signalLook.icon;
+  const liveStats: (readonly [label: string, value: string, testId: string])[] = [
+    ["Time", formatHms(elapsed), "gps-elapsed"],
+    ["Moving", formatHms(moving), "gps-moving"],
+    ["Pace now", formatPace(pace, unit), "gps-pace"],
+    ["Avg pace", formatPace(avgPace, unit), "gps-avg-pace"],
+    // Estimates, shown only when there is something to base them on (a logged weight; reliable altitude readings).
+    ...(calories != null ? ([["Calories (est.)", `≈ ${calories.toLocaleString("en-US")} kcal`, "gps-calories"]] as const) : []),
+    ...(elevation ? ([["Climb (est.)", formatElevation(elevation.gainM, unit), "gps-elevation"]] as const) : []),
+  ];
   return (
     <div className="space-y-4" data-testid="gps-recording">
-      <div className="flex items-center justify-between gap-2">
-        <Badge variant={track.status === "paused" ? "secondary" : "success"} className="px-3 py-1 text-sm">
-          {track.status === "acquiring" ? "Waiting for GPS" : track.status === "paused" ? "Paused" : "Recording"}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Badge variant={track.status === "paused" || track.autoPaused ? "secondary" : "success"} className="px-3 py-1 text-sm" data-testid="gps-status">
+          {track.status === "acquiring" ? "Waiting for GPS" : track.status === "paused" ? "Paused" : track.autoPaused ? "Auto-paused" : "Recording"}
         </Badge>
-        {(() => {
-          const good = track.lastAccuracy != null && !track.signalLost && track.lastAccuracy <= FIRST_FIX_ACCURACY_M;
-          return (
-            <Badge variant={track.lastAccuracy == null ? "outline" : good ? "success" : "destructive"} className="px-3 py-1 text-sm tabular-nums" data-testid="gps-accuracy">
-              {track.lastAccuracy == null ? "No GPS fix yet" : track.signalLost ? "GPS lost" : `GPS ${good ? "good" : "weak"} ±${track.lastAccuracy} m`}
-            </Badge>
-          );
-        })()}
+        {/* One signal state at a time, each with its own icon and words (never colour alone). */}
+        <Badge variant={signalLook.variant} className={`px-3 py-1 text-sm tabular-nums ${signalLook.className ?? ""}`} data-testid="gps-accuracy" data-signal={signal.state}>
+          <SignalIcon className="size-4 shrink-0" aria-hidden />
+          {signal.label}
+        </Badge>
       </div>
-      {track.status === "acquiring" && !diag?.hints.includes("precise_off") && (
+      {track.autoPaused && track.status === "recording" && (
+        <Notice tone="info">
+          <span data-testid="gps-auto-paused">Auto-paused: you&apos;re standing still. The clock starts again when you move. The GPS stays on.</span>
+        </Notice>
+      )}
+      {track.status === "acquiring" && signal.state !== "denied" && signal.state !== "unavailable" && !diag?.hints.includes("precise_off") && (
         <Notice tone="info">Waiting for a good GPS fix (within 20 m). Time is running; distance starts with the first good fix.</Notice>
       )}
       {diag?.hints.includes("precise_off") && (
@@ -670,14 +799,28 @@ export function GpsRecorder({
               {HINT_TEXT[h]}
             </p>
           ))}
-      {track.signalLost && track.status === "recording" && (
+      {signal.state === "lost" && (
         <Notice tone="warning">
-          <span className="flex items-center gap-2">
-            <SignalZero className="size-4" aria-hidden /> GPS signal lost. Time keeps running; no distance is added until the signal returns.
+          <span className="flex items-center gap-2" data-testid="gps-lost">
+            <SignalZero className="size-4 shrink-0" aria-hidden /> GPS signal lost. Time keeps running; no distance or moving time is added until the signal returns.
           </span>
         </Notice>
       )}
-      {error && <Notice tone="error">{ERROR_TEXT[error]}</Notice>}
+      {track.status === "recording" && signal.state === "acquiring" && track.lastAccuracy != null && (
+        <p className="text-sm text-muted-foreground" data-testid="gps-finding-again">
+          Finding your position again. Distance continues from the next good fix; nothing is counted for the break.
+        </p>
+      )}
+      {error && (
+        <Notice tone="error">
+          {ERROR_TEXT[error]}
+          {error === "denied" && canOpenLocationSettings() && (
+            <Button size="sm" variant="secondary" className="mt-2" onClick={() => void openLocationSettings()}>
+              Open Settings
+            </Button>
+          )}
+        </Notice>
+      )}
 
       {phase && (
         <section className="rounded-2xl border border-gold-muted/60 bg-card-gradient p-4 text-center" aria-live="polite" data-testid="guided-phase">
@@ -703,15 +846,8 @@ export function GpsRecorder({
             {formatDistance(distance, unit)}
           </dd>
         </div>
-        {(
-          [
-            ["Time", formatHms(elapsed), "gps-elapsed"],
-            ["Moving", formatHms(moving), "gps-moving"],
-            ["Pace now", formatPace(pace, unit), "gps-pace"],
-            ["Avg pace", formatPace(avgPace, unit), "gps-avg-pace"],
-          ] as const
-        ).map(([label, value, testId]) => (
-          <div key={label} className="rounded-xl bg-elevated px-3 py-2 text-center">
+        {liveStats.map(([label, value, testId], i) => (
+          <div key={label} className={`rounded-xl bg-elevated px-3 py-2 text-center ${liveStats.length % 2 === 1 && i === liveStats.length - 1 ? "col-span-2" : ""}`}>
             <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
             <dd className="font-display text-2xl font-bold tabular-nums" data-testid={testId}>
               {value}
@@ -720,7 +856,10 @@ export function GpsRecorder({
         ))}
       </dl>
 
-      {route && <RouteMap coordinates={route.coordinates} className="w-full" unit={unit} current={currentPosition(track)} />}
+      {/* The map has its place from the start: the position appears with the first fix, the line as you move. */}
+      <RunMap coordinates={route?.coordinates ?? NO_ROUTE} unit={unit} current={position} live label={`Live map of this ${track.kind}`} />
+
+      <AutoPauseSwitch id="gps-auto-pause-live" on={autoPauseOn} onChange={chooseAutoPause} />
 
       {diag && <GpsDetails d={diag} unit={unit} source={source} />}
 

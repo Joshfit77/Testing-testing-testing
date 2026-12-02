@@ -89,13 +89,22 @@ test.describe("live GPS runs and walks", () => {
     await expect(page.getByTestId("route-map")).toBeVisible();
     await expect(page.getByTestId("activity-distance")).toHaveText(distance);
     await expect(page.getByTestId("activity-notes")).toHaveText("Evening walk");
+    // The saved walk is private, and its share text is stats only: no coordinate of the route, no notes.
+    await expect(page.getByTestId("activity-private")).toHaveText("Private to you");
+    await expect(page.getByTestId("route-private")).toContainText("Only you can see this route");
+    const shareText = await page.getByTestId("activity-share-text").innerText();
+    expect(shareText).toMatch(/^Walk · /);
+    expect(shareText).not.toMatch(/40\.0|75\.0|Evening walk/);
     // Opened fresh (not by the in-app navigation above), the page hydrates without errors: the map's accessible title
     // used to be empty in the server's HTML and filled in the browser (React #418 on every run's page).
     const pageErrors: string[] = [];
     page.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 160)));
     await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(page.getByTestId("route-map").locator("title").first()).toHaveText(/^Route of this walk/);
+    // (The map is now interactive where the browser can draw it, and the plain drawing otherwise: its name for a screen
+    // reader is on the map itself either way. Until the interactive map this was the drawing's <title> element.)
+    await expect(page.getByTestId("route-map")).toHaveAttribute("aria-label", /^Route of this walk/);
+    await expect(page.getByTestId("route-map")).toHaveAttribute("data-map", /^(interactive|drawing)$/);
     expect(pageErrors).toEqual([]);
 
     await page.goto("/run?tab=history");

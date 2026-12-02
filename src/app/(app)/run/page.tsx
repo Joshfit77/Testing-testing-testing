@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarRange, ChevronRight, Footprints, LocateFixed, Medal, Route } from "lucide-react";
+import { ChevronRight, Footprints, LocateFixed, Medal, PenLine, Route } from "lucide-react";
 import { EmptyState } from "@/components/common/states";
 import { ActivityForm } from "@/components/run/activity-form";
 import { BarSeriesChart, LineSeriesChart } from "@/components/charts/charts";
@@ -27,11 +27,13 @@ import {
   weeklyTotals,
   type DistanceUnit,
 } from "@/lib/domain/activities";
+import { averageRunPace, longestRun, runDashboard, type PeriodSummary } from "@/lib/domain/run-dashboard";
 import { addDays, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
 import { formatDuration } from "@/lib/domain/units";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { hasFeature } from "@/lib/domain/plans";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { getNativePlatform } from "@/server/native";
 import { listActivities, listRunsForRecords } from "@/server/services/activities";
 import { loadMilestoneActivities } from "@/server/services/exercise-history";
 import { activityMilestone } from "@/lib/domain/exercise-milestones";
@@ -51,6 +53,8 @@ const RUN_PROGRAMS = [
 
 /** History pages cover this many weeks, so every week's totals are complete. */
 const HISTORY_WEEKS = 12;
+/** How many activities the dashboard lists before the link to the full history. */
+const RECENT_COUNT = 5;
 
 export default async function RunPage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string }> }) {
   const { tab: tabParam, before } = await searchParams;
@@ -89,12 +93,12 @@ async function todaysGuidedRun(supabase: Supa, userId: string): Promise<{ href: 
 }
 
 async function OutdoorTab({ userId, supabase }: { userId: string; supabase: Supa }) {
-  const [guided, plan] = await Promise.all([todaysGuidedRun(supabase, userId).catch(() => null), getUserPlan(userId)]);
+  const [guided, plan, native] = await Promise.all([todaysGuidedRun(supabase, userId).catch(() => null), getUserPlan(userId), getNativePlatform()]);
   // Live GPS recording is Pro All Access; manual logging stays free.
   const gps = hasFeature(plan, "live_gps");
   const proTag = gps ? null : <span className="ml-auto rounded-full bg-black/25 px-2 py-0.5 text-[0.65rem] font-bold tracking-wider">PRO</span>;
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-testid="run-start">
       {guided && (
         <Link href={guided.href} className="flex items-center gap-3 rounded-2xl border border-gold-muted/60 bg-card-gradient p-4 hover:border-gold" data-testid="guided-run-card">
           <LocateFixed className="size-6 shrink-0 text-gold" aria-hidden />
@@ -124,13 +128,25 @@ async function OutdoorTab({ userId, supabase }: { userId: string; supabase: Supa
           </Link>
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {gps ? null : "Live GPS recording is included with Pro All Access. Logging a run or walk by hand is free. "}
-        Location is used only while you record. Routes are private. In a browser, keep the screen open while recording; the phone app is being prepared to keep recording with the screen locked.{" "}
-        <Link href="/run?tab=log" className="underline">
-          Log a run or walk manually
-        </Link>
-        .
+      {/* The third way to start, free on every plan: a treadmill session or a run timed by hand. */}
+      <Link
+        href="/run?tab=log"
+        className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2 hover:border-gold-muted"
+        data-testid="run-start-manual"
+      >
+        <PenLine className="size-5 shrink-0 text-gold" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Treadmill or manual entry</span>
+          <span className="block text-xs text-muted-foreground">Log a run or walk manually{gps ? "" : ": free on every plan"}</span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+      </Link>
+      <p className="text-xs text-muted-foreground" data-testid="run-privacy-note">
+        {gps ? null : "Live GPS recording is included with Pro All Access. "}
+        Location is used only while you record, and your routes are private to you.{" "}
+        {native
+          ? "The app is built to keep recording with the screen locked."
+          : "In a browser, keep the screen open while you record: browsers stop sharing location when the screen locks."}
       </p>
     </div>
   );
@@ -174,7 +190,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
   const since = localToUtcIso(addDays(thisWeek, -1), "00:00", tz) ?? `${addDays(thisWeek, -1)}T00:00:00Z`;
   const chartStart = addDays(thisWeek, -7 * 11);
   const chartSince = localToUtcIso(chartStart, "00:00", tz) ?? `${chartStart}T00:00:00Z`;
-  const [recent, runs, { data: programs }, twelveWeeks, { data: goalRows }, distanceActs] = await Promise.all([
+  const [recent, runs, { data: programs }, twelveWeeks, { data: goalRows }, distanceActs, latest] = await Promise.all([
     listActivities(supabase, userId, { since }),
     listRunsForRecords(supabase, userId),
     supabase.from("training_programs").select("slug, name, tier").eq("is_published", true).in("slug", RUN_PROGRAMS.map((p) => p.slug)),
@@ -182,12 +198,18 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
     supabase.from("running_goals").select("id, kind, distance_m, target_s, created_at").eq("user_id", userId).is("archived_at", null).order("created_at"),
     // Every run and walk with a distance, GPS, treadmill or by hand, Free and Pro alike: the distance milestones.
     loadMilestoneActivities(supabase, userId),
+    // The last few activities, whenever they were (a member back after three months still sees their last run).
+    listActivities(supabase, userId, { limit: RECENT_COUNT }),
   ]);
   const units = unit === "mi" ? "imperial" : "metric";
   const runMilestone = activityMilestone(distanceActs, "run", units);
   const walkMilestone = activityMilestone(distanceActs, "walk", units);
   const week = totalsForWeek(recent, tz, thisWeek);
   const bests = personalBests(runs);
+  const longest = longestRun(runs);
+  // This week and this month: distance, number of activities, time and average running pace (run-dashboard.ts). The
+  // twelve weeks loaded for the charts always reach back past the 1st of the month.
+  const summary = runDashboard(twelveWeeks, tz, today);
   // Weekly distance and average run pace over the last 12 weeks (empty weeks included).
   const weekStarts = Array.from({ length: 12 }, (_, i) => addDays(chartStart, i * 7));
   const totals = weeklyTotals(twelveWeeks, tz);
@@ -201,9 +223,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
     return { date: w, pace: pace ? Math.round((pace / 60) * 100) / 100 : null };
   });
   // Goals: this week's / month's distance, or the best qualifying time for a target-time goal.
-  const monthStart = `${today.slice(0, 8)}01`;
-  const monthSince = localToUtcIso(monthStart, "00:00", tz) ?? `${monthStart}T00:00:00Z`;
-  const monthDistance = twelveWeeks.filter((a) => a.started_at >= monthSince).reduce((m, a) => m + (a.distance_m ?? 0), 0);
+  const monthDistance = summary.month.distanceM;
   const weekDistance = week.run.distanceM + week.walk.distanceM;
   const goals: GoalView[] = ((goalRows ?? []) as { id: string; kind: RunGoalKind; distance_m: number | string; target_s: number | null }[]).map((g) => {
     const meters = Number(g.distance_m);
@@ -232,57 +252,139 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
   });
   const programBySlug = new Map((programs ?? []).map((p) => [p.slug as string, p as { slug: string; name: string; tier: string }]));
 
+  const heading = "text-xs font-semibold uppercase tracking-[0.25em] text-gold";
+  const plans = (
+    <section aria-labelledby="run-plans" className="space-y-2">
+      <h2 id="run-plans" className={heading}>
+        Plans
+      </h2>
+      <ul className="space-y-2">
+        {RUN_PROGRAMS.filter((p) => programBySlug.has(p.slug)).map((p) => {
+          const prog = programBySlug.get(p.slug)!;
+          return (
+            <li key={p.slug}>
+              <Link href={`/train/programs/${p.slug}`} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">
+                    {prog.name} {prog.tier !== "free" && <Badge variant="secondary">Pro</Badge>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{p.blurb}</p>
+                </div>
+                <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+              </Link>
+            </li>
+          );
+        })}
+        <li>
+          <Link href="/train/build?type=cardio" className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted">
+            <div className="min-w-0">
+              <p className="font-semibold">Build a cardio plan around your goal</p>
+              <p className="text-xs text-muted-foreground">Pick a goal such as your first 5K or 10K and your schedule.</p>
+            </div>
+            <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+
   return (
     <>
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <CalendarRange className="size-4 text-gold" aria-hidden /> This week
-          </CardTitle>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/run?tab=history">History</Link>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <WeekTotalsLine totals={week} unit={unit} testId="run-this-week" />
-        </CardContent>
-      </Card>
-
-      <section aria-labelledby="run-plans" className="space-y-2">
-        <h2 id="run-plans" className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">
-          Plans
+      <section aria-labelledby="run-summary" className="space-y-2">
+        <h2 id="run-summary" className="sr-only">
+          This week and this month
         </h2>
-        <ul className="space-y-2">
-          {RUN_PROGRAMS.filter((p) => programBySlug.has(p.slug)).map((p) => {
-            const prog = programBySlug.get(p.slug)!;
-            return (
-              <li key={p.slug}>
-                <Link href={`/train/programs/${p.slug}`} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted">
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 font-semibold">
-                      {prog.name} {prog.tier !== "free" && <Badge variant="secondary">Pro</Badge>}
+        <Card>
+          <CardContent className="space-y-3 pt-4">
+            <PeriodTable week={summary.week} month={summary.month} unit={unit} />
+            <WeekTotalsLine totals={week} unit={unit} testId="run-this-week" />
+          </CardContent>
+        </Card>
+      </section>
+
+      <section aria-labelledby="run-records-title" className="space-y-2">
+        <h2 id="run-records-title" className={heading}>
+          Personal records
+        </h2>
+        <Card>
+          <CardContent className="space-y-3 pt-4">
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="run-records">
+              {bests.map((b) => (
+                <li key={b.distance} className="rounded-xl bg-elevated px-3 py-2 text-center">
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">{b.label}</p>
+                  {b.best ? (
+                    <Link href={`/run/activities/${b.best.activityId}`} className="flex min-h-11 items-center justify-center font-display text-lg font-bold tabular-nums hover:text-gold-highlight">
+                      {formatDuration(b.best.movingS)}
+                    </Link>
+                  ) : (
+                    <p className="flex min-h-11 items-center justify-center font-display text-lg font-bold text-muted-foreground">
+                      <span aria-hidden>—</span>
+                      <span className="sr-only">No run of this distance yet</span>
                     </p>
-                    <p className="text-xs text-muted-foreground">{p.blurb}</p>
-                  </div>
-                  <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
-                </Link>
+                  )}
+                  {b.best && <p className="text-xs text-muted-foreground">{b.best.selfReported ? "Self-reported" : "GPS"}</p>}
+                </li>
+              ))}
+              <li className="rounded-xl bg-elevated px-3 py-2 text-center" data-testid="run-record-longest">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">Longest run</p>
+                {longest ? (
+                  <Link href={`/run/activities/${longest.activityId}`} className="flex min-h-11 items-center justify-center font-display text-lg font-bold tabular-nums hover:text-gold-highlight">
+                    {formatDistance(longest.distanceM, unit)}
+                  </Link>
+                ) : (
+                  <p className="flex min-h-11 items-center justify-center font-display text-lg font-bold text-muted-foreground">
+                    <span aria-hidden>—</span>
+                    <span className="sr-only">No run with a distance yet</span>
+                  </p>
+                )}
+                {longest && <p className="text-xs text-muted-foreground">{longest.selfReported ? "Self-reported" : "GPS"}</p>}
               </li>
-            );
-          })}
-          <li>
-            <Link href="/train/build?type=cardio" className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted">
-              <div className="min-w-0">
-                <p className="font-semibold">Build a cardio plan around your goal</p>
-                <p className="text-xs text-muted-foreground">Pick a goal such as your first 5K or 10K and your schedule.</p>
-              </div>
-              <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
-            </Link>
-          </li>
-        </ul>
+            </ul>
+            <p className="flex items-start gap-2 text-xs text-muted-foreground">
+              <Medal className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
+              Best moving time from a run of that distance (up to 3% longer). Manual and treadmill times are self-reported, not measured by the app.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section aria-labelledby="run-recent" className="space-y-2" data-testid="run-recent">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="run-recent" className={heading}>
+            Recent activities
+          </h2>
+          <Link href="/run?tab=history" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight underline-offset-4 hover:underline">
+            Full history <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+        {latest.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-5 text-sm text-muted-foreground">
+            No runs or walks yet. Start one above, or log one by hand, and it will appear here.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {latest.map((a) => (
+              <li key={a.id}>
+                <ActivityListItem a={a} unit={unit} timeZone={tz} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="run-goal-list" className="space-y-2">
+        <h2 id="run-goal-list" className={heading}>
+          Goals
+        </h2>
+        <Card>
+          <CardContent className="pt-5">
+            <RunningGoals goals={goals} unit={unit} />
+          </CardContent>
+        </Card>
       </section>
 
       <section aria-labelledby="run-progress" className="space-y-2">
-        <h2 id="run-progress" className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">
+        <h2 id="run-progress" className={heading}>
           Progress
         </h2>
         <BarSeriesChart
@@ -311,7 +413,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
       </section>
 
       <section aria-labelledby="run-milestones" className="space-y-2" data-testid="run-milestones">
-        <h2 id="run-milestones" className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">
+        <h2 id="run-milestones" className={heading}>
           Milestones
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -320,46 +422,65 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
         </div>
       </section>
 
-      <section aria-labelledby="run-goal-list" className="space-y-2">
-        <h2 id="run-goal-list" className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">
-          Goals
-        </h2>
-        <Card>
-          <CardContent className="pt-5">
-            <RunningGoals goals={goals} unit={unit} />
-          </CardContent>
-        </Card>
-      </section>
-
-      <section aria-labelledby="run-goals" className="space-y-2">
-        <h2 id="run-goals" className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">
-          Records
-        </h2>
-        <Card>
-          <CardContent className="space-y-3 pt-5">
-            <ul className="grid grid-cols-3 gap-2" data-testid="run-records">
-              {bests.map((b) => (
-                <li key={b.distance} className="rounded-xl bg-elevated px-3 py-2 text-center">
-                  <p className="text-xs uppercase tracking-wider text-muted-foreground">{b.label}</p>
-                  {b.best ? (
-                    <Link href={`/run/activities/${b.best.activityId}`} className="block font-display text-lg font-bold hover:text-gold-highlight">
-                      {formatDuration(b.best.movingS)}
-                    </Link>
-                  ) : (
-                    <p className="font-display text-lg font-bold text-muted-foreground">—</p>
-                  )}
-                  {b.best && <p className="text-xs text-muted-foreground">{b.best.selfReported ? "Self-reported" : "GPS"}</p>}
-                </li>
-              ))}
-            </ul>
-            <p className="flex items-start gap-2 text-xs text-muted-foreground">
-              <Medal className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
-              Best moving time from a run of that distance (up to 3% longer). Manual and treadmill times are self-reported, not measured by the app.
-            </p>
-          </CardContent>
-        </Card>
-      </section>
+      {plans}
     </>
+  );
+}
+
+/**
+ * This week beside this month: distance, how many activities, time and average running pace. A real table, so a
+ * screen reader hears "This week, distance, 12.40 miles". Pace is runs only (walks would make it meaningless).
+ */
+function PeriodTable({ week, month, unit }: { week: PeriodSummary; month: PeriodSummary; unit: DistanceUnit }) {
+  const breakdown = (p: PeriodSummary) => (p.count === 0 ? null : `${p.runs} ${p.runs === 1 ? "run" : "runs"}, ${p.walks} ${p.walks === 1 ? "walk" : "walks"}`);
+  const rows: { key: string; label: string; cell: (p: PeriodSummary) => { value: string; note?: string | null } }[] = [
+    { key: "distance", label: "Distance", cell: (p) => ({ value: formatDistance(p.distanceM, unit) }) },
+    { key: "count", label: "Activities", cell: (p) => ({ value: String(p.count), note: breakdown(p) }) },
+    { key: "time", label: "Time", cell: (p) => ({ value: p.movingS > 0 ? formatDuration(p.movingS) : "0:00" }) },
+    { key: "pace", label: "Avg run pace", cell: (p) => ({ value: formatPace(averageRunPace(p, unit), unit) }) },
+  ];
+  return (
+    <table className="w-full table-fixed border-collapse text-left" data-testid="run-periods">
+      <caption className="sr-only">Runs and walks this week (from Monday) and this month. Time is moving time. Average pace is for runs only.</caption>
+      <thead>
+        <tr className="text-xs uppercase tracking-wider text-muted-foreground">
+          <td className="w-[34%] pb-1" />
+          <th scope="col" className="pb-1 font-semibold text-gold">
+            This week
+          </th>
+          <th scope="col" className="pb-1 font-semibold">
+            This month
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.key} className="border-t border-border/60 align-top">
+            <th scope="row" className="py-2 pr-2 text-sm font-medium text-muted-foreground">
+              {r.label}
+            </th>
+            {([["week", week], ["month", month]] as const).map(([id, p]) => {
+              const c = r.cell(p);
+              return (
+                <td key={id} className="py-2 pr-1">
+                  <span className={`block font-display text-lg font-bold leading-tight tabular-nums ${id === "week" ? "text-foreground" : "text-foreground/85"}`} data-testid={`run-${id}-${r.key}`}>
+                    {c.value === "—" ? (
+                      <>
+                        <span aria-hidden>—</span>
+                        <span className="sr-only">None yet</span>
+                      </>
+                    ) : (
+                      c.value
+                    )}
+                  </span>
+                  {c.note && <span className="block text-xs text-muted-foreground">{c.note}</span>}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

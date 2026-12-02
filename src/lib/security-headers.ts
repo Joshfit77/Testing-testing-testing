@@ -5,8 +5,11 @@
  * scripts carrying that nonce run (Next.js adds it to its own scripts and inline hydration data, the root layout to
  * its two inline scripts), plus scripts they load ('strict-dynamic'). No 'unsafe-inline' for scripts, so injected
  * markup can't run code. Everything else is limited to this origin, Supabase, Stripe's hosted pages and the two video
- * hosts we embed. The other headers are static and set in next.config.ts.
+ * hosts we embed, plus the one map-background host when the owner has configured one (src/lib/domain/map-style.ts).
+ * The other headers are static and set in next.config.ts.
  */
+import { parseMapStyleUrl } from "./domain/map-style";
+
 export interface SecurityHeaderOptions {
   supabaseUrl?: string;
   /** Production build: no 'unsafe-eval' (only the dev server needs it). */
@@ -32,8 +35,22 @@ export function generateNonce(): string {
   return btoa(bin);
 }
 
-export function contentSecurityPolicy({ supabaseUrl, production, https, nonce, captcha = false }: SecurityHeaderOptions & { nonce?: string; captcha?: boolean }): string {
+export function contentSecurityPolicy({
+  supabaseUrl,
+  production,
+  https,
+  nonce,
+  captcha = false,
+  mapStyleUrl,
+}: SecurityHeaderOptions & {
+  nonce?: string;
+  captcha?: boolean;
+  /** NEXT_PUBLIC_MAP_STYLE_URL: when the owner has switched the map background on, its one host may be connected to. */
+  mapStyleUrl?: string;
+}): string {
   const supabase = origin(supabaseUrl);
+  // Only a valid https style URL adds anything, and only its origin: unset (the default), the policy is unchanged.
+  const mapHost = parseMapStyleUrl(mapStyleUrl)?.origin ?? null;
   const supabaseWs = supabase ? supabase.replace(/^http/, "ws") : null;
   const list = (...items: (string | null | false | undefined)[]) => items.filter(Boolean).join(" ");
   const directives: Record<string, string> = {
@@ -49,9 +66,11 @@ export function contentSecurityPolicy({ supabaseUrl, production, https, nonce, c
     // The Supabase origin is listed too, so private photos (signed storage links) also load from a local http stack.
     "img-src": list("'self'", "data:", "blob:", "https:", supabase),
     "media-src": list("'self'", "blob:", supabase),
-    "connect-src": list("'self'", supabase, supabaseWs, "https://*.supabase.co", "wss://*.supabase.co"),
+    // The map background's host (style, tiles, fonts and icons are fetched by the map library) only when configured.
+    "connect-src": list("'self'", supabase, supabaseWs, "https://*.supabase.co", "wss://*.supabase.co", mapHost),
     // The bot check (Cloudflare Turnstile) draws in its own frame, only when a site key is configured (F-7).
     "frame-src": list("https://www.youtube-nocookie.com https://player.vimeo.com", captcha && "https://challenges.cloudflare.com"),
+    // (blob: also covers the map library's worker, which it starts from a blob; nothing was added for the map here.)
     "worker-src": "'self' blob:",
     "manifest-src": "'self'",
     // Server actions redirect to Stripe Checkout and the billing portal after a form post.

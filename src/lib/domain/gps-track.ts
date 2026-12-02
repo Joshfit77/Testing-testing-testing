@@ -14,8 +14,16 @@
  *     a poor first fix): the filter restarts there as a new line, and nothing is counted for the jump.
  *   - After 15 s without an accepted fix the signal counts as lost: the clock keeps running (you're still out there)
  *     but the route breaks, and a new line starts when good fixes return.
- *   - Moving time excludes pauses; elapsed time is start to finish.
+ *   - Elapsed time is start to finish. Moving time is measured the way distance is: it is the time between
+ *     consecutive usable fixes of one unbroken line while you were moving at a walking pace or faster. Waiting for the
+ *     first fix, standing still, a pause and a stretch without a signal add no moving time (and no distance), so the
+ *     average pace is the distance counted over the time it was counted in.
+ *   - Auto-pause is optional and off unless the member switches it on: after a few seconds standing still the clock
+ *     that drives a guided session stops too, and it starts again with the first movement. The GPS stays on.
  *   - Splits are interpolated where the distance crosses each mile or kilometre.
+ *   - Elevation comes only from the device's own altitude readings, and only from readings the device itself rates as
+ *     accurate enough. A rise or fall counts once it exceeds that stated accuracy; nothing is counted across a pause
+ *     or a gap; and no figure is given at all unless most of the run had usable readings (elevationSummary).
  */
 import { metersPer, type ActivityKind, type DistanceUnit } from "./activities";
 
@@ -26,6 +34,10 @@ export interface GpsFix {
   accuracy: number;
   /** Milliseconds since the epoch. */
   t: number;
+  /** Altitude as the device reports it (m), when it reports one. */
+  alt?: number | null;
+  /** The device's own vertical accuracy for that altitude (m), when it reports one. */
+  altAcc?: number | null;
 }
 
 export interface TrackPoint {
@@ -86,6 +98,31 @@ export interface TrackStats {
   lastReceivedAt: number | null;
 }
 
+/**
+ * A running elevation estimate from the device's altitude readings. The smoothed altitude is followed as a series of
+ * rises and falls: `base` is where the current one started and `ext` the furthest it has reached. A turn is accepted
+ * (and the finished rise or fall added to the totals) only once the altitude has come back from `ext` by more than
+ * the device's own stated accuracy, so wobble smaller than that is never counted. Everything restarts with each new
+ * line, so nothing is counted across a pause or a gap.
+ */
+export interface ElevationState {
+  /** Fixes that counted as movement (or started a line), and how many of them had an altitude accurate enough to use. */
+  seen: number;
+  used: number;
+  /** Sum of the vertical accuracies of the readings used (m), for their mean. */
+  accSum: number;
+  smooth: number | null;
+  /** Time of the last reading used (ms). */
+  t: number | null;
+  /** 1 rising, -1 falling, 0 not yet known (then `base` is the lowest and `ext` the highest altitude seen on this line). */
+  dir: -1 | 0 | 1;
+  base: number | null;
+  ext: number | null;
+  /** Finished rises and falls (m). The one in progress is added by elevationSummary. */
+  gainM: number;
+  lossM: number;
+}
+
 export interface TrackState {
   /** 2 adds the smoothing filter and stats; drafts saved by version 1 still resume. */
   version: 1 | 2;
@@ -113,6 +150,21 @@ export interface TrackState {
   /** Smoothing filter for the current line (version 2; absent in drafts saved by version 1). */
   filter?: FilterState | null;
   stats?: TrackStats;
+  /**
+   * Moving time so far (ms): see the rules above. Absent in drafts saved before it was measured this way; those keep
+   * the earlier meaning (every unpaused second) up to the point they are continued from.
+   */
+  movingMs?: number;
+  /** movingMs when the last route point was added (split times are interpolated between route points). */
+  pointMovingMs?: number;
+  /** The member switched auto-pause on for this recording. */
+  autoPause?: boolean;
+  /** Auto-paused right now (standing still with auto-pause on). */
+  autoPaused?: boolean;
+  /** When the current stretch of standing still began (ms), or null while moving. */
+  stillSince?: number | null;
+  /** Elevation from the device's altitude readings (absent in drafts saved before it was captured). */
+  elevation?: ElevationState;
 }
 
 export const MAX_ACCURACY_M = 25;
@@ -137,6 +189,17 @@ const RESTART_AFTER = 3;
 const CLOCK_BACK_MS = 60_000;
 /** A fix older than the start of the recording (a cached position) is ignored. */
 const STALE_MS = 2_000;
+/** With auto-pause on, standing still this long stops the clock (ms). */
+export const AUTO_PAUSE_AFTER_MS = 5_000;
+/** An altitude reading is used only when the device rates it this accurate or better (m). */
+export const MAX_ALTITUDE_ACCURACY_M = 10;
+/** A rise or fall counts once it exceeds the device's own vertical accuracy, and never less than this (m). */
+export const MIN_CLIMB_M = 3;
+/** Altitude smoothing time constant (s): a single noisy reading moves the estimate by about a tenth. */
+const ALTITUDE_SMOOTH_S = 10;
+/** Elevation is reported only when at least this many readings, and this share of the moving fixes, were usable. */
+export const ELEVATION_MIN_SAMPLES = 30;
+export const ELEVATION_MIN_COVERAGE = 0.8;
 
 const R = 6_371_008.8;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -162,7 +225,9 @@ const emptyStats = (): TrackStats => ({
   lastReceivedAt: null,
 });
 
-export function startTrack(opts: { id: string; kind: ActivityKind; unit: DistanceUnit; now: number }): TrackState {
+const emptyElevation = (): ElevationState => ({ seen: 0, used: 0, accSum: 0, smooth: null, t: null, dir: 0, base: null, ext: null, gainM: 0, lossM: 0 });
+
+export function startTrack(opts: { id: string; kind: ActivityKind; unit: DistanceUnit; now: number; autoPause?: boolean }): TrackState {
   return {
     version: 2,
     id: opts.id,
@@ -182,17 +247,47 @@ export function startTrack(opts: { id: string; kind: ActivityKind; unit: Distanc
     lastAccuracy: null,
     filter: null,
     stats: emptyStats(),
+    movingMs: 0,
+    pointMovingMs: 0,
+    autoPause: Boolean(opts.autoPause),
+    autoPaused: false,
+    stillSince: null,
+    elevation: emptyElevation(),
   };
 }
 
-/** Moving seconds up to `t` (pauses excluded). */
-export function movingSecondsAt(s: Pick<TrackState, "periods">, t: number): number {
+function unpausedMsAt(s: Pick<TrackState, "periods">, t: number): number {
   let ms = 0;
   for (const p of s.periods) {
     const end = Math.min(p.end ?? t, t);
     if (end > p.start) ms += end - p.start;
   }
-  return Math.max(0, Math.round(ms / 1000));
+  return Math.max(0, ms);
+}
+
+/**
+ * Seconds the clock was running up to `t`: start to `t` without the pauses (the member's own, and auto-pauses). This
+ * is the clock a guided session follows. It is not moving time: it also runs while waiting for a fix or standing still.
+ */
+export function unpausedSecondsAt(s: Pick<TrackState, "periods">, t: number): number {
+  return Math.round(unpausedMsAt(s, t) / 1000);
+}
+
+/**
+ * Moving time in ms as far as the fixes received so far show it. A draft saved before moving time was measured from
+ * the fixes has none: it keeps the earlier meaning (every unpaused second) up to its last fix, and is measured from
+ * the fixes from there on.
+ */
+function movingMsOf(s: TrackState): number {
+  return s.movingMs ?? unpausedMsAt(s, s.lastFixAt ?? s.startedAt);
+}
+
+/**
+ * Moving seconds so far: time between usable fixes while moving. Waiting for the first fix, standing still, pauses and
+ * stretches without a signal are not in it. `end` only matters for a draft saved before this was measured that way.
+ */
+export function movingSeconds(s: TrackState, end: number = s.finishedAt ?? s.lastFixAt ?? s.startedAt): number {
+  return Math.max(0, Math.round((s.movingMs ?? unpausedMsAt(s, end)) / 1000));
 }
 
 const lastPoint = (s: TrackState): TrackPoint | null => s.lines.at(-1)?.at(-1) ?? null;
@@ -263,6 +358,139 @@ function withStats(s: TrackState, fix: GpsFix): TrackState {
   return { ...s, stats: st, lastAccuracy: Number.isFinite(fix.accuracy) ? Math.round(fix.accuracy) : s.lastAccuracy };
 }
 
+// ---------------------------------------------------------------------------------------------- Elevation
+
+/** Does this fix carry an altitude the device itself rates as accurate enough to use? */
+function usableAltitude(fix: GpsFix): fix is GpsFix & { alt: number; altAcc: number } {
+  return typeof fix.alt === "number" && Number.isFinite(fix.alt) && typeof fix.altAcc === "number" && fix.altAcc > 0 && fix.altAcc <= MAX_ALTITUDE_ACCURACY_M;
+}
+
+/** The rise or fall still in progress (m): already larger than the threshold, or it would not have a direction yet. */
+function pendingClimb(e: ElevationState): { gain: number; loss: number } {
+  if (e.base == null || e.ext == null) return { gain: 0, loss: 0 };
+  return { gain: e.dir === 1 ? Math.max(0, e.ext - e.base) : 0, loss: e.dir === -1 ? Math.max(0, e.base - e.ext) : 0 };
+}
+
+/**
+ * Take one moving fix into the elevation estimate. `newLine` closes the rise or fall in progress and restarts the
+ * smoothing (first fix, after a pause, a gap or a filter restart), so a lift, a car ride or a tunnel between two lines
+ * is never counted as a climb.
+ */
+function withAltitude(prev: ElevationState | undefined, fix: GpsFix, newLine: boolean): ElevationState {
+  const e: ElevationState = { ...(prev ?? emptyElevation()) };
+  if (newLine) {
+    const pending = pendingClimb(e);
+    e.gainM += pending.gain;
+    e.lossM += pending.loss;
+    e.smooth = null;
+    e.t = null;
+    e.dir = 0;
+    e.base = null;
+    e.ext = null;
+  }
+  e.seen += 1;
+  if (!usableAltitude(fix)) return e;
+  e.used += 1;
+  e.accSum += fix.altAcc;
+  if (e.smooth == null || e.t == null || e.base == null || e.ext == null) {
+    e.smooth = fix.alt;
+    e.t = fix.t;
+    e.dir = 0;
+    e.base = fix.alt;
+    e.ext = fix.alt;
+    return e;
+  }
+  const dt = Math.max(0, (fix.t - e.t) / 1000);
+  e.smooth += (1 - Math.exp(-dt / ALTITUDE_SMOOTH_S)) * (fix.alt - e.smooth);
+  e.t = fix.t;
+  // A rise or fall is real once it is larger than the accuracy the device itself claims for these readings.
+  const threshold = Math.min(MAX_ALTITUDE_ACCURACY_M, Math.max(MIN_CLIMB_M, e.accSum / e.used));
+  const a = e.smooth;
+  if (e.dir === 0) {
+    // No direction yet: base is the lowest and ext the highest altitude so far on this line.
+    e.base = Math.min(e.base, a);
+    e.ext = Math.max(e.ext, a);
+    if (a - e.base >= threshold) {
+      e.dir = 1;
+      e.ext = a;
+    } else if (e.ext - a >= threshold) {
+      e.dir = -1;
+      e.base = e.ext;
+      e.ext = a;
+    }
+  } else if (e.dir === 1) {
+    if (a > e.ext) e.ext = a;
+    else if (e.ext - a >= threshold) {
+      // Come back down by more than the threshold: the rise ended at its highest point.
+      e.gainM += e.ext - e.base;
+      e.base = e.ext;
+      e.ext = a;
+      e.dir = -1;
+    }
+  } else {
+    if (a < e.ext) e.ext = a;
+    else if (a - e.ext >= threshold) {
+      e.lossM += e.base - e.ext;
+      e.base = e.ext;
+      e.ext = a;
+      e.dir = 1;
+    }
+  }
+  return e;
+}
+
+export interface ElevationSummary {
+  /** Total climb and descent (m): the sum of the rises, and of the falls, larger than the device's own vertical accuracy. */
+  gainM: number;
+  lossM: number;
+  /** How many altitude readings were used, and what share of the moving fixes that was (0–1). */
+  samples: number;
+  coverage: number;
+  /** Mean vertical accuracy the device reported for the readings used (m). */
+  accuracyM: number;
+}
+
+/**
+ * The elevation gain and loss of a recording, or null when it can't be given reliably: too few readings, or too many
+ * of the moving fixes without an altitude the device rated as accurate. A null is shown as nothing, never as zero.
+ */
+export function elevationSummary(s: Pick<TrackState, "elevation">): ElevationSummary | null {
+  const e = s.elevation;
+  if (!e || e.used < ELEVATION_MIN_SAMPLES || e.seen <= 0 || e.used / e.seen < ELEVATION_MIN_COVERAGE) return null;
+  const pending = pendingClimb(e);
+  return {
+    gainM: Math.round(e.gainM + pending.gain),
+    lossM: Math.round(e.lossM + pending.loss),
+    samples: e.used,
+    coverage: Math.round((e.used / e.seen) * 100) / 100,
+    accuracyM: Math.round((e.accSum / e.used) * 10) / 10,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------- Auto-pause
+
+const closePeriod = (periods: TrackState["periods"], t: number) => periods.map((p, i) => (i === periods.length - 1 && p.end == null ? { ...p, end: Math.max(p.start, t) } : p));
+
+/** Auto-pause: the clock stops (the period closes) but the status stays "recording" and the GPS stays on. */
+function autoPauseAt(s: TrackState, t: number): TrackState {
+  if (s.autoPaused) return s;
+  return { ...s, autoPaused: true, periods: closePeriod(s.periods, t) };
+}
+
+/** Moving again (or the signal was lost, so standing still can no longer be told): the clock runs again. */
+function autoResumeAt(s: TrackState, t: number): TrackState {
+  if (!s.autoPaused) return s;
+  const lastEnd = s.periods.at(-1)?.end ?? t;
+  return { ...s, autoPaused: false, stillSince: null, periods: [...s.periods, { start: Math.max(lastEnd, t), end: null }] };
+}
+
+/** Switch auto-pause on or off for a recording in progress. Switching it off while auto-paused starts the clock again. */
+export function setAutoPause(s: TrackState, on: boolean, now: number): TrackState {
+  if (s.status === "finished" || Boolean(s.autoPause) === on) return s;
+  const next = { ...s, autoPause: on, stillSince: null };
+  return on || s.status === "paused" ? next : autoResumeAt(next, now);
+}
+
 /** Start a new line at this fix (first good fix, after a pause, a signal gap or a filter restart). Counts nothing. */
 function startLine(s: TrackState, fix: GpsFix, restart = false): { state: TrackState; accepted: true } {
   const st = s.stats ?? emptyStats();
@@ -270,19 +498,24 @@ function startLine(s: TrackState, fix: GpsFix, restart = false): { state: TrackS
   const prev = lastPoint(s);
   const uncounted = s.signalLost && s.breakReason === "signal" && prev && !restart ? haversine(prev, fix) : 0;
   const point = { lat: fix.lat, lng: fix.lng, t: fix.t, d: s.distanceM };
-  return {
-    state: {
-      ...s,
-      status: "recording",
-      signalLost: false,
-      breakReason: null,
-      lastFixAt: fix.t,
-      lines: [...s.lines, [point]],
-      filter: initFilter(fix),
-      stats: { ...st, accepted: st.accepted + 1, restarts: st.restarts + (restart ? 1 : 0), uncountedGapM: st.uncountedGapM + uncounted, speed: null },
-    },
-    accepted: true,
+  const movingMs = movingMsOf(s);
+  const state: TrackState = {
+    ...s,
+    status: "recording",
+    signalLost: false,
+    breakReason: null,
+    lastFixAt: fix.t,
+    lines: [...s.lines, [point]],
+    filter: initFilter(fix),
+    stats: { ...st, accepted: st.accepted + 1, restarts: st.restarts + (restart ? 1 : 0), uncountedGapM: st.uncountedGapM + uncounted, speed: null },
+    // No moving time across the break: the time since the last fix of the previous line is not counted.
+    movingMs,
+    pointMovingMs: movingMs,
+    stillSince: null,
+    elevation: withAltitude(s.elevation, fix, true),
   };
+  // A new line means fixes are arriving from somewhere else: whether the member is standing still is decided afresh.
+  return { state: autoResumeAt(state, fix.t), accepted: true };
 }
 
 /** Add one location fix. Returns the new state and whether the fix was used. */
@@ -344,30 +577,47 @@ export function addFix(s: TrackState, fix: GpsFix): { state: TrackState; accepte
   const st = withAcc.stats!;
   let filter: FilterState = { ...f, t: fix.t, e: ue.x, n: un.x, Pe: ue.P, Pn: un.P, outliers: [] };
   const step = Math.hypot(ue.x[0] - f.ref[0], un.x[0] - f.ref[1]);
+  const movingBefore = movingMsOf(s);
   if (speed < STILL_SPEED_MS) {
-    // Standing still or GPS drift: the fix keeps the signal alive and the filter follows it, but nothing is counted.
+    // Standing still or GPS drift: the fix keeps the signal alive and the filter follows it, but nothing is counted:
+    // no distance and no moving time.
     filter = { ...filter, ref: [ue.x[0], un.x[0]] };
-    return {
-      state: { ...withAcc, lastFixAt: fix.t, filter, stats: { ...st, accepted: st.accepted + 1, speed }, rejected: { ...withAcc.rejected, jitter: withAcc.rejected.jitter + 1 } },
-      accepted: false,
-      reason: "jitter",
+    const stillSince = s.stillSince ?? fix.t;
+    const still: TrackState = {
+      ...withAcc,
+      lastFixAt: fix.t,
+      filter,
+      stats: { ...st, accepted: st.accepted + 1, speed },
+      rejected: { ...withAcc.rejected, jitter: withAcc.rejected.jitter + 1 },
+      movingMs: movingBefore,
+      stillSince,
     };
+    return { state: s.autoPause && fix.t - stillSince >= AUTO_PAUSE_AFTER_MS ? autoPauseAt(still, fix.t) : still, accepted: false, reason: "jitter" };
   }
+  // Moving: the time since the last usable fix of this line is moving time (never more than the signal-loss window,
+  // beyond which the stretch is a gap and a new line starts above).
+  const movingMs = movingBefore + Math.max(0, Math.min(fix.t - f.t, SIGNAL_LOST_MS));
+  const elevation = withAltitude(s.elevation, fix, false);
   if (step < MIN_CHORD_M) {
     // Moving, but not far enough yet to measure reliably: keep the filter, count it with the next chord.
-    return { state: { ...withAcc, lastFixAt: fix.t, filter, stats: { ...st, accepted: st.accepted + 1, speed } }, accepted: true };
+    const moving: TrackState = { ...withAcc, lastFixAt: fix.t, filter, stats: { ...st, accepted: st.accepted + 1, speed }, movingMs, stillSince: null, elevation };
+    return { state: autoResumeAt(moving, fix.t), accepted: true };
   }
   filter = { ...filter, ref: [ue.x[0], un.x[0]] };
   const distanceM = s.distanceM + step;
   const pos = toLatLng(f, ue.x[0], un.x[0]);
   const point = { lat: pos.lat, lng: pos.lng, t: fix.t, d: distanceM };
   const lines = [...s.lines.slice(0, -1), [...s.lines.at(-1)!, point]];
-  const next: TrackState = { ...withAcc, lastFixAt: fix.t, distanceM, lines, filter, stats: { ...st, accepted: st.accepted + 1, speed } };
-  return { state: { ...next, splits: [...s.splits, ...newSplits(s, prev, point)] }, accepted: true };
+  const next: TrackState = { ...withAcc, lastFixAt: fix.t, distanceM, lines, filter, stats: { ...st, accepted: st.accepted + 1, speed }, movingMs, pointMovingMs: movingMs, stillSince: null, elevation };
+  const splits = [...s.splits, ...newSplits(s, prev, point, s.pointMovingMs ?? movingBefore, movingMs)];
+  return { state: autoResumeAt({ ...next, splits }, fix.t), accepted: true };
 }
 
-/** Splits crossed between two consecutive points, with the crossing time interpolated. */
-function newSplits(s: TrackState, a: TrackPoint, b: TrackPoint): TrackSplit[] {
+/**
+ * Splits crossed between two consecutive route points, with the crossing time interpolated. `movingA` and `movingB`
+ * are the moving time (ms) at each point, so a stop between the two points is not in the split's moving time.
+ */
+function newSplits(s: TrackState, a: TrackPoint, b: TrackPoint, movingA: number, movingB: number): TrackSplit[] {
   const size = metersPer(s.unit);
   const out: TrackSplit[] = [];
   let index = s.splits.length + 1;
@@ -384,7 +634,7 @@ function newSplits(s: TrackState, a: TrackPoint, b: TrackPoint): TrackSplit[] {
     // After the phone's clock went back (addFix starts a new line there), fixes carry earlier times than the splits
     // already recorded. Split times never go backwards: a negative split could not be saved at all, and the whole run
     // was refused. The times across such a jump are approximate (device test DV-16); the distance is not affected.
-    const moving = Math.max(movingSecondsAt(s, t), prevMoving);
+    const moving = Math.max(Math.round((movingA + f * (movingB - movingA)) / 1000), prevMoving);
     const elapsed = Math.max(Math.round((t - s.startedAt) / 1000), prev?.elapsed_s ?? 0, 0);
     out.push({ index, unit: s.unit, distance_m: Math.round(target), moving_s: moving, elapsed_s: elapsed, split_s: moving - prevMoving });
     index++;
@@ -459,6 +709,37 @@ export function gpsDiagnostics(s: TrackState, now: number): GpsDiagnostics {
   };
 }
 
+export type GpsSignalState = "denied" | "unavailable" | "paused" | "acquiring" | "lost" | "weak" | "good";
+
+export interface GpsSignal {
+  state: GpsSignalState;
+  /** Short words for the state, always shown next to its icon (never colour alone). */
+  label: string;
+}
+
+/**
+ * The one signal state the recorder shows, from the recording and the last location error:
+ *   denied       location permission is off (nothing can be recorded until it is turned on)
+ *   unavailable  this browser or device has no location at all
+ *   paused       the member paused; the GPS is off on purpose
+ *   acquiring    no usable fix yet (at the start, or just after a pause or reopening the app)
+ *   lost         there was a signal and it has gone quiet for 15 s or more
+ *   weak         fixes are arriving but less accurate than the 20 m a first fix needs
+ *   good         fixes within 20 m
+ */
+export function gpsSignal(s: Pick<TrackState, "status" | "signalLost" | "lastAccuracy" | "breakReason">, error?: string | null): GpsSignal {
+  if (error === "denied") return { state: "denied", label: "Location is off" };
+  if (error === "unsupported") return { state: "unavailable", label: "No location on this device" };
+  if (s.status === "paused") return { state: "paused", label: "GPS paused" };
+  if (s.lastAccuracy == null) return { state: "acquiring", label: "No GPS fix yet" };
+  if (s.signalLost && s.status === "recording") {
+    // After a pause or reopening the app the line is broken on purpose: the next fix is awaited, not lost.
+    return s.breakReason === "pause" || s.breakReason === "recovery" ? { state: "acquiring", label: "Finding GPS again" } : { state: "lost", label: "GPS lost" };
+  }
+  const good = s.lastAccuracy <= FIRST_FIX_ACCURACY_M;
+  return { state: good ? "good" : "weak", label: `GPS ${good ? "good" : "weak"} ±${s.lastAccuracy} m` };
+}
+
 /** Readings ignored as imprecise or impossible (standing still and paused fixes are not counted here). */
 export function ignoredReadings(s: TrackState): number {
   const r = s.rejected;
@@ -468,7 +749,8 @@ export function ignoredReadings(s: TrackState): number {
 /** Call every few seconds: marks the signal lost after 15 s without an accepted fix. */
 export function tick(s: TrackState, now: number): TrackState {
   if (s.status !== "recording" || s.signalLost || s.lastFixAt == null) return s;
-  if (now - s.lastFixAt > SIGNAL_LOST_MS) return { ...s, signalLost: true, breakReason: "signal", gaps: s.gaps + 1 };
+  // Without fixes, standing still can't be told from running through a tunnel: an auto-pause ends with the signal.
+  if (now - s.lastFixAt > SIGNAL_LOST_MS) return autoResumeAt({ ...s, signalLost: true, breakReason: "signal", gaps: s.gaps + 1 }, now);
   return s;
 }
 
@@ -496,8 +778,8 @@ export function suspendAwareTicker(): (s: TrackState, now: number) => TrackState
 export function pauseTrack(s: TrackState, now: number): TrackState {
   if (s.status !== "recording" && s.status !== "acquiring") return s;
   const periods = s.periods.map((p, i) => (i === s.periods.length - 1 && p.end == null ? { ...p, end: now } : p));
-  // A pause always breaks the route line.
-  return { ...s, status: "paused", periods, signalLost: s.lines.length > 0, breakReason: s.lines.length > 0 ? "pause" : null };
+  // A pause always breaks the route line. (An auto-pause had already stopped the clock: the member's pause takes over.)
+  return { ...s, status: "paused", periods, signalLost: s.lines.length > 0, breakReason: s.lines.length > 0 ? "pause" : null, autoPaused: false, stillSince: null };
 }
 
 export function resumeTrack(s: TrackState, now: number): TrackState {
@@ -508,7 +790,7 @@ export function resumeTrack(s: TrackState, now: number): TrackState {
 export function finishTrack(s: TrackState, now: number): TrackState {
   if (s.status === "finished") return s;
   const periods = s.periods.map((p, i) => (i === s.periods.length - 1 && p.end == null ? { ...p, end: now } : p));
-  return { ...s, status: "finished", finishedAt: now, periods };
+  return { ...s, status: "finished", finishedAt: now, periods, autoPaused: false, stillSince: null };
 }
 
 /** Current pace from roughly the last 30 s of the current line (s per unit), or null with too little data. */
@@ -592,11 +874,14 @@ export function routeForLines(allLines: TrackState["lines"], maxPoints = 2000): 
   return { type: "MultiLineString", coordinates: simplified.map((l) => l.map((p) => [r5(p.lng), r5(p.lat)] as [number, number])) };
 }
 
-/** Totals for the save: elapsed and moving seconds, and distance. */
+/**
+ * Totals for the save: elapsed and moving seconds, and distance. Moving time is at least 1 s (a recording with no
+ * movement at all still has to be storable) and never more than the elapsed time.
+ */
 export function trackTotals(s: TrackState): { distance_m: number; elapsed_s: number; moving_s: number } {
   const end = s.finishedAt ?? s.periods.at(-1)?.end ?? s.lastFixAt ?? s.startedAt;
   const elapsed = Math.max(1, Math.round((end - s.startedAt) / 1000));
-  return { distance_m: Math.round(s.distanceM * 10) / 10, elapsed_s: elapsed, moving_s: Math.max(1, Math.min(elapsed, movingSecondsAt(s, end))) };
+  return { distance_m: Math.round(s.distanceM * 10) / 10, elapsed_s: elapsed, moving_s: Math.max(1, Math.min(elapsed, movingSeconds(s, end))) };
 }
 
 /** A last stretch shorter than this is the rounding at the end of a whole split, not a row of its own (m). */
@@ -655,5 +940,8 @@ export function recoverTrack(s: TrackState): TrackState {
   if (s.status === "paused" || s.status === "finished") return s;
   // Version 1 drafts have no filter or stats: the next fix starts a new line with a fresh filter anyway.
   const upgraded = { ...s, version: 2 as const, stats: s.stats ?? emptyStats(), rejected: { ...s.rejected, stale: s.rejected.stale ?? 0 } };
-  return { ...upgraded, signalLost: s.lines.length > 0, breakReason: s.lines.length > 0 ? "recovery" : null, gaps: s.lines.length > 0 ? s.gaps + 1 : s.gaps };
+  // An auto-pause does not outlive the app being closed: whether the member is standing still is decided afresh from
+  // the next fixes, and the clock runs on from where it stopped, as it does for any other recording that is continued.
+  const running = autoResumeAt(upgraded, 0);
+  return { ...running, signalLost: s.lines.length > 0, breakReason: s.lines.length > 0 ? "recovery" : null, gaps: s.lines.length > 0 ? s.gaps + 1 : s.gaps };
 }

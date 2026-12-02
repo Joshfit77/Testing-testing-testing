@@ -68,8 +68,26 @@ export async function listRunsForRecords(supabase: SupabaseClient, userId: strin
 export interface ActivityGpsDetail {
   route: { type: "MultiLineString"; coordinates: [number, number][][] } | null;
   splits: { index: number; unit: "mi" | "km"; distance_m: number; moving_s: number; elapsed_s: number; split_s?: number }[] | null;
-  gps_quality: { gaps: number; rejected: number; lastAccuracy: number | null; uncountedGapM?: number } | null;
+  gps_quality: {
+    gaps: number;
+    rejected: number;
+    lastAccuracy: number | null;
+    uncountedGapM?: number;
+    /** Present only when the recording had enough altitude readings the device rated as accurate (gps-track.ts). */
+    elevation?: { gainM: number; lossM: number; samples: number; coverage: number; accuracyM: number };
+  } | null;
   workout_session_id: string | null;
+}
+
+/**
+ * The member's most recent logged body weight in kg, or null when there is none on record (or it couldn't be read:
+ * the calorie estimate it feeds is then left out, never guessed).
+ */
+export async function latestWeightKg(supabase: SupabaseClient, userId: string): Promise<number | null> {
+  const { data, error } = await supabase.from("weight_entries").select("weight_kg").eq("user_id", userId).order("recorded_on", { ascending: false }).limit(1).maybeSingle();
+  if (error || data?.weight_kg == null) return null;
+  const kg = Number(data.weight_kg);
+  return Number.isFinite(kg) && kg > 0 ? kg : null;
 }
 
 /** Route, splits and signal notes of one GPS activity (only for its detail page: routes can be large). */
