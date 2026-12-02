@@ -43,9 +43,6 @@ export interface PlannerContext {
   now: Date;
   /** The phone's own time zone, for the weekly repeating reminders, which a phone fires by its local clock. */
   deviceTimezone?: string;
-  /** The profile's "draw on Scripture" setting: it only picks the workout message style (the Faith tab and its
-   * reminders are always available). */
-  faithEnabled: boolean;
   journeyActive: boolean;
   /** An active journey's own time zone and date (migration 061): its reminders follow its midnight. */
   journey?: { timezone: string; today: string };
@@ -235,7 +232,7 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
     const date = addDaysIso(ctx.today, i);
     const wd = weekdayOf(date);
     if (workout?.enabled && trainingDay(date)) {
-      const msg = reminderMessage(workout.style, wd, ctx.faithEnabled);
+      const msg = reminderMessage(workout.style, wd);
       push("workout", APP_ID_BASE.workout + i, date, workout.time, i, msg.title, msg.body);
     }
     if (recovery?.enabled) {

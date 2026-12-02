@@ -62,21 +62,27 @@ test("a new member signs up, onboards and finishes a first workout; it is in His
   await page.waitForURL(/\/onboarding/);
   stage("Confirm email (tap the link)");
 
-  // 3. Onboarding, the quick path.
-  const next = () => tap(page.getByRole("button", { name: /^Continue/ }));
-  await tap(page.getByRole("button", { name: "Build strength", exact: true }));
-  await next();
-  await tap(page.getByRole("button", { name: "1–3 years", exact: true }));
-  await next();
-  await next();
-  await tap(page.getByRole("button", { name: /^Home gym/ }));
-  await next();
+  // 3. Onboarding: the welcome, six short steps, a look at Faith, and the review.
+  const next = () => tap(page.getByRole("button", { name: "Continue", exact: true }));
+  await tap(page.getByRole("button", { name: "Begin", exact: true }));
+  const name = page.getByLabel("What should we call you?");
+  if (!(await name.inputValue())) await type(name, "Journey Tester");
   await tap(page.getByRole("button", { name: "Male", exact: true }));
   await type(page.getByLabel("Age"), "34");
   await type(page.getByLabel("Height (ft)"), "5");
   await type(page.getByLabel("Height (in)"), "10");
   await type(page.getByLabel(/Current weight/), "185");
   await next();
+  await tap(page.getByRole("group", { name: "Main goal" }).getByRole("button", { name: /^Build strength/ }));
+  await next();
+  await tap(page.getByRole("group", { name: "Training experience" }).getByRole("button", { name: /^Intermediate/ }));
+  await next();
+  await tap(page.getByRole("group", { name: "Training place" }).getByRole("button", { name: /^Home gym/ }));
+  await next();
+  await next(); // your week: the default
+  await tap(page.getByRole("group", { name: "Activity outside workouts" }).getByRole("button", { name: /^Lightly active/ }));
+  await next();
+  await next(); // the look at Faith
   await tap(page.getByRole("button", { name: "Build my plan" }));
   await page.waitForURL(/\/plan/, { timeout: 60_000 });
   stage("Onboarding to the plan");

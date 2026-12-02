@@ -8,6 +8,7 @@ export interface ProfileRow {
   birth_year: number | null;
   height_cm: number | null;
   sex: "male" | "female" | "unspecified" | null;
+  /** Retired in Phase 2 (migration 103): always true and no longer writable by members. Nothing in the app reads it. */
   faith_enabled: boolean;
   wellness_consent_at: string | null;
   /** When the user allowed the AI coach to send their data to the AI provider (null = not allowed). */

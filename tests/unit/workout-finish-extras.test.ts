@@ -48,7 +48,7 @@ const input = {
 
 beforeEach(() => {
   finishWorkout.mockResolvedValue({ sessionId: "55555555-5555-4555-8555-555555555555", volumeKg: 500, records: [] });
-  getProfile.mockResolvedValue({ timezone: "UTC", unit_system: "metric", faith_enabled: false });
+  getProfile.mockResolvedValue({ timezone: "UTC", unit_system: "metric" });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -101,7 +101,7 @@ describe("finishWorkoutAction after the save", () => {
   });
 
   it("a failing verse or cache refresh still reports the saved workout", async () => {
-    getProfile.mockResolvedValue({ timezone: "UTC", unit_system: "metric", faith_enabled: true });
+    getProfile.mockResolvedValue({ timezone: "UTC", unit_system: "metric" });
     scriptureForDate.mockImplementation(() => {
       throw new Error("verse data missing");
     });

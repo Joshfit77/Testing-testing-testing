@@ -46,7 +46,7 @@ describe("coaching styles", () => {
   });
 
   it("go in the member's own block, never the shared cached prefix", () => {
-    const blocks = buildSystemBlocks({ faithEnabled: false, contextText: "ctx", styleText: coachStyleInstruction("technical") });
+    const blocks = buildSystemBlocks({ contextText: "ctx", styleText: coachStyleInstruction("technical") });
     expect(blocks[0]!.text).not.toContain("technical strength coach");
     expect(blocks[0]!.cache_control).toBeTruthy();
     expect(blocks.at(-1)!.text).toContain("technical strength coach");

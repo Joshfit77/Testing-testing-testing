@@ -5,7 +5,7 @@ import { SCRIPTURES, TRANSLATION } from "@/data/content";
 import { DEVOTIONALS } from "@/data/devotionals";
 import { ACTIVE_TRANSLATION, BSB_FRAGMENTS, BSB_PASSAGES, scriptureFragment, scriptureText } from "@/data/scripture";
 import { FAITH_REMINDER_INFO } from "@/lib/faith-reminders";
-import { FAITH_ENABLED_INSTRUCTIONS, COACH_VERSES } from "@/lib/coach/knowledge";
+import { CHRISTIAN_IDENTITY_INSTRUCTIONS, COACH_VERSES } from "@/lib/coach/knowledge";
 
 const ARCHAIC = /\b(thee|thou|thy|thine|ye|hath|doth|unto|saith|shalt|leadeth|maketh|sheweth|strengtheneth|sharpeneth|whatsoever|whither|whithersoever)\b/i;
 
@@ -88,8 +88,8 @@ describe("Scripture is the official Berean Standard Bible text", () => {
   it("lets the AI coach quote only BSB verses from the app's list", () => {
     expect(COACH_VERSES.length).toBe(DEVOTIONALS.length);
     for (const v of COACH_VERSES) expect(v.text).toBe(BSB_PASSAGES[v.reference]);
-    expect(FAITH_ENABLED_INSTRUCTIONS).toContain("(BSB)");
-    expect(FAITH_ENABLED_INSTRUCTIONS).toContain("Berean Standard Bible");
-    expect(FAITH_ENABLED_INSTRUCTIONS).not.toMatch(/\bKJV\b/);
+    expect(CHRISTIAN_IDENTITY_INSTRUCTIONS).toContain("(BSB)");
+    expect(CHRISTIAN_IDENTITY_INSTRUCTIONS).toContain("Berean Standard Bible");
+    expect(CHRISTIAN_IDENTITY_INSTRUCTIONS).not.toMatch(/\bKJV\b/);
   });
 });

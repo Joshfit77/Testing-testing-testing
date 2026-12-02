@@ -430,7 +430,7 @@ test.describe("one gate: the opening is the app's only entrance, and opens onto 
     await expect(opening(page)).toBeVisible();
     await enterGate(page);
     await inside(page);
-    await expect(page.getByRole("heading", { level: 1, name: "Let's build your plan" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome to Narrow Gate Fitness" })).toBeVisible();
     // A reload of onboarding (not a launch) doesn't replay it.
     await page.reload();
     expect(await introState(page)).toBe("off");

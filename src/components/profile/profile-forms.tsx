@@ -4,7 +4,6 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { FieldError, FormMessage, SubmitButton } from "@/components/common/form-status";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { confirmDialog } from "@/components/ui/confirm";
 import { initialActionState } from "@/lib/action-state";
 import { cmToFeetInches, feetInchesToCm } from "@/lib/domain/units";
@@ -15,7 +14,7 @@ import { deleteAccountAction, updateProfileAction, withdrawWellnessConsentAction
 export function ProfileForm({
   initial,
 }: {
-  initial: { displayName: string; unitSystem: UnitSystem; heightCm: number | null; timezone: string; faithEnabled: boolean };
+  initial: { displayName: string; unitSystem: UnitSystem; heightCm: number | null; timezone: string };
 }) {
   const [state, action] = useActionState(updateProfileAction, initialActionState);
   const [units, setUnits] = useState<UnitSystem>(initial.unitSystem);
@@ -23,7 +22,6 @@ export function ProfileForm({
   const [feet, setFeet] = useState(initial.heightCm ? String(fi.feet) : "");
   const [inches, setInches] = useState(initial.heightCm ? String(fi.inches) : "");
   const [cm, setCm] = useState(initial.heightCm ? String(initial.heightCm) : "");
-  const [faith, setFaith] = useState(initial.faithEnabled);
   // The first render must match the server's HTML, so it offers only the member's zone (and UTC); the device's own list
   // of zones differs from the server's (Safari's isn't Node's: React error #418 on this page) and is added once the
   // form is on the device. The member's zone is always in the list, so saving the form never changes it by accident.
@@ -35,7 +33,6 @@ export function ProfileForm({
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="heightCm" value={heightCm} />
-      <input type="hidden" name="faithEnabled" value={faith ? "on" : ""} />
       <div className="space-y-2">
         <Label htmlFor="displayName">Display name</Label>
         <Input id="displayName" name="displayName" defaultValue={initial.displayName} maxLength={60} required aria-invalid={Boolean(fe.displayName)} />
@@ -79,15 +76,6 @@ export function ProfileForm({
         </div>
       )}
       <FieldError message={fe.heightCm} />
-      <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-elevated/40 p-4">
-        <div>
-          <p id="faith-toggle" className="text-sm font-semibold">
-            Faith-inspired coaching and reminders
-          </p>
-          <p className="text-sm text-muted-foreground">Let the AI coach and workout reminders draw on Scripture. The Faith tab is always available.</p>
-        </div>
-        <Switch checked={faith} onCheckedChange={setFaith} aria-labelledby="faith-toggle" />
-      </div>
       <FormMessage state={state} />
       <SubmitButton>Save profile</SubmitButton>
     </form>

@@ -66,7 +66,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   });
   const todayIso = isoDateInTz(new Date(), profile.timezone);
   // Read here only for the modules the member keeps on Home (each is a compact summary; none blocks the page on error).
-  const shown = new Set(homeLayout({ goal: null, experience: null, daysPerWeek: null, sessionMinutes: null, faithEnabled: profile.faith_enabled ?? true, homeScripture: true }, parseLayoutPrefs(profile.layout_prefs)));
+  const shown = new Set(homeLayout({ goal: null, experience: null, daysPerWeek: null, sessionMinutes: null }, parseLayoutPrefs(profile.layout_prefs)));
   const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, readinessRes, journey, achievementStats, practices] = await Promise.all([
     getUserPlan(user.id),
     getDashboardData(supabase, user.id, profile.timezone),
@@ -131,7 +131,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const readiness = readinessRes.data ? { score: readinessRes.data.readiness_score as number, on: readinessRes.data.checked_on as string } : null;
   const readinessToday = readiness?.on === todayIso || readiness?.on === isoDateInTz(new Date(Date.now() - 86400000), profile.timezone);
   const readinessLabel = !readiness || !readinessToday ? "Check in" : readinessBand(readiness.score) === "high" ? "Ready" : readinessBand(readiness.score) === "moderate" ? "Go easy" : "Rest";
-  const showScripture = profile.home_scripture ?? true;
   const verse = scriptureForDate(data.today);
   const todayWorkout = todayWorkoutLink(active, schedule, data.today);
   const startHref = todayWorkout.href;
@@ -166,8 +165,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       experience: answers?.experience ?? null,
       daysPerWeek: answers?.days_per_week ?? null,
       sessionMinutes: answers?.session_minutes ?? null,
-      faithEnabled: profile.faith_enabled ?? true,
-      homeScripture: showScripture,
     },
     parseLayoutPrefs(profile.layout_prefs),
   );

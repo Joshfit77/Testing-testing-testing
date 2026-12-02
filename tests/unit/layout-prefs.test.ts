@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PrimaryGoal } from "@/lib/domain/types";
-import { DEFAULT_HIDDEN_HOME, defaultHomeOrder, HOME_MODULES, homeLayout, isMinor, NUTRITION_SECTIONS, parseLayoutPrefs, sectionLayout, TRAIN_SECTIONS, type HomeProfile } from "@/lib/layout-prefs";
+import { ALWAYS_ON_HOME, DEFAULT_HIDDEN_HOME, defaultHomeOrder, HOME_MODULES, homeLayout, isMinor, NUTRITION_SECTIONS, parseLayoutPrefs, sectionLayout, TRAIN_SECTIONS, type HomeProfile } from "@/lib/layout-prefs";
 
-const base: HomeProfile = { goal: null, experience: null, daysPerWeek: 4, sessionMinutes: 45, faithEnabled: true, homeScripture: true };
+const base: HomeProfile = { goal: null, experience: null, daysPerWeek: 4, sessionMinutes: 45 };
 
 describe("Home layout by member", () => {
   it("starts every member with today's workout, nutrition and Faith", () => {
@@ -53,11 +53,13 @@ describe("Home layout by member", () => {
     // Saved with other modules hidden: quick actions stay visible.
     expect(homeLayout(base, parseLayoutPrefs({ home: { order: ["faith"], hidden: ["sleep"] } }))).toContain("quick");
   });
-  it("moves Faith last, never removes it, when Faith was switched off in onboarding", () => {
-    const order = defaultHomeOrder({ ...base, faithEnabled: false });
-    expect(order).toHaveLength(12);
-    // The daily practices ("habits") are part of Faith, so they move with it.
-    expect(order.slice(-4)).toEqual(["habits", "faith", "verse", "quick"]);
+  it("gives every member Faith and the verse of the day near the top: no answer or setting moves them to the end", () => {
+    for (const goal of [null, "lose_fat", "build_muscle", "improve_conditioning", "mobility"] as const) {
+      const order = defaultHomeOrder({ ...base, goal });
+      expect(order).toHaveLength(12);
+      expect(order.indexOf("faith")).toBeLessThanOrEqual(3);
+      expect(order.indexOf("verse")).toBe(order.indexOf("faith") + 1);
+    }
   });
   it("applies the member's own order and hidden modules, appends new modules, and never hides the workout", () => {
     const layout = homeLayout(base, { home: { order: ["faith", "nutrition"], hidden: ["sleep", "workout"] } });
@@ -66,8 +68,13 @@ describe("Home layout by member", () => {
     expect(layout).not.toContain("sleep");
     expect(layout).toHaveLength(11);
   });
-  it("hides the verse when the Scripture-on-Home setting is off", () => {
-    expect(homeLayout({ ...base, homeScripture: false }, {})).not.toContain("verse");
+  it("never hides the verse of the day: it can be moved, but Scripture stays on Home (Phase 2)", () => {
+    expect(ALWAYS_ON_HOME).toEqual(["workout", "verse"]);
+    const layout = homeLayout(base, { home: { order: ["nutrition", "verse"], hidden: ["verse", "faith"] } });
+    expect(layout).toContain("verse");
+    expect(layout.slice(0, 2)).toEqual(["nutrition", "verse"]);
+    // Other modules, the Faith shortcuts included, stay the member's to arrange.
+    expect(layout).not.toContain("faith");
   });
 });
 

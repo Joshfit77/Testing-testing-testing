@@ -19,7 +19,6 @@ const ctx = (over: Partial<PlannerContext> = {}): PlannerContext => ({
   today: "2026-11-03",
   timezone: "America/New_York",
   now: new Date("2026-11-03T11:00:00Z"),
-  faithEnabled: true,
   journeyActive: false,
   done: { ...NOTHING_DONE },
   training: { hasProgram: false, workoutDates: [] },

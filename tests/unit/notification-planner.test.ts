@@ -14,7 +14,6 @@ const ctx = (over: Partial<PlannerContext> = {}): PlannerContext => ({
   today: "2026-11-03",
   timezone: "America/New_York",
   now: new Date("2026-11-03T11:00:00Z"),
-  faithEnabled: true,
   journeyActive: false,
   done: { ...NOTHING_DONE },
   training: { hasProgram: false, workoutDates: [] },
@@ -47,14 +46,17 @@ describe("preferences: nothing unless the member turns it on", () => {
     expect(plan({ ...input, prefs: { ...DEFAULT_NOTIFICATION_PREFS, paused: true } })).toEqual([]);
     expect(input.faith.find((r) => r.kind === "reading")!.enabled).toBe(true);
   });
-  it("the profile's Scripture setting only changes the workout message; Faith reminders still go out", () => {
-    // "Let the AI coach and workout reminders draw on Scripture. The Faith tab is always available."
-    const workout = app({ kind: "workout", enabled: true, time: "17:00", weekdays: EVERY, style: "faith" });
-    const off = plan({ faith: faithOn("reading", "19:00"), app: workout, ctx: ctx({ faithEnabled: false }) });
-    expect(off.some((x) => x.kind === "reading")).toBe(true);
-    expect(off.find((x) => x.kind === "workout")!.title).toBe("Time to train");
-    const on = plan({ faith: faithOn("reading", "19:00"), app: workout, ctx: ctx({ faithEnabled: true }) });
-    expect(on.find((x) => x.kind === "workout")!.title).toBe("Rooted in faith. Built for strength.");
+  it("the workout message follows the style the member chose in notification settings; Faith reminders go out either way", () => {
+    // Phase 2: the account-wide "faith-inspired" switch is gone. The wording of a workout reminder is the member's own
+    // notification choice, and it is the only thing that decides it.
+    const styled = (style: "friendly" | "faith") => plan({ faith: faithOn("reading", "19:00"), app: app({ kind: "workout", enabled: true, time: "17:00", weekdays: EVERY, style }), ctx: ctx() });
+    const friendly = styled("friendly");
+    expect(friendly.some((x) => x.kind === "reading")).toBe(true);
+    expect(friendly.find((x) => x.kind === "workout")!.title).toBe("Time to train");
+    expect(styled("faith").find((x) => x.kind === "workout")!.title).toBe("Rooted in faith. Built for strength.");
+  });
+  it("nothing is scheduled for a member who has no reminder switched on: the app's identity never sends a notification by itself", () => {
+    expect(plan({ ctx: ctx() })).toEqual([]);
   });
 });
 

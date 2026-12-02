@@ -10610,6 +10610,113 @@ insert into public.feature_flags (key, enabled, description)
 values ('meal_photo', false, 'Meal photo: estimate a meal from a photo for the member to correct and confirm (Pro). Off until the intellectual-property review is complete (docs/premium-ux/MEAL-PHOTO-IP-REVIEW.md).')
 on conflict (key) do nothing;
 
+-- ===== supabase/migrations/20261202000103_christian_identity_and_biological_sex.sql =====
+-- Phase 2 (founder decisions, 2 December 2026).
+--
+-- 1. Narrow Gate Fitness is a Christian app for every member. The "faith-inspired coaching and reminders" switch
+--    (profiles.faith_enabled, off by default) is retired: the app no longer reads it, members can no longer change
+--    it, and every account holds true. Members keep full control of their notifications (which reminders, when, how
+--    often and in which wording); that lives in the reminder settings, not in this column.
+--
+--    The previous value of each account is not kept: the setting no longer exists, and a table of who had it off
+--    would be personal data kept for no purpose. To undo this with the old values, restore them from the backup
+--    taken before the migration (docs/phase-2/DATABASE.md).
+--
+-- 2. Biological sex is Male or Female for every new answer. Accounts that answered "prefer not to say" (stored as
+--    'unspecified') or never answered keep exactly what they have: nothing is assigned for them, and the app asks
+--    them where a calculation depends on it. The database refuses a new 'unspecified' so the rule does not depend on
+--    the app alone.
+--
+-- 3. The unused 'faith_section' feature flag is removed: nothing read it, and it described Faith as optional.
+--
+-- Rollback (docs/phase-2/DATABASE.md):
+--   drop trigger if exists profiles_sex_no_new_unspecified on public.profiles;
+--   drop function if exists public.refuse_new_unspecified_sex();
+--   grant update (faith_enabled) on public.profiles to authenticated;
+--   alter table public.profiles alter column faith_enabled set default false;
+--   -- and, only if the old per-account values are wanted back, restore profiles.faith_enabled from the backup.
+
+-- ---------------------------------------------------------------------------------------------------- 1. identity
+alter table public.profiles alter column faith_enabled set default true;
+-- false -> true only: the consent trigger (migration 089) acts on true -> false, so no journal permission changes.
+update public.profiles set faith_enabled = true where faith_enabled is distinct from true;
+revoke update (faith_enabled) on public.profiles from authenticated;
+comment on column public.profiles.faith_enabled is
+  'Retired in Phase 2 (migration 103): always true, not writable by members, read by nothing in the app. Kept because the journal-sharing policy (migration 089) still names it.';
+
+-- ----------------------------------------------------------------------------------------------- 2. biological sex
+create or replace function public.refuse_new_unspecified_sex()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  -- An existing 'unspecified' may stay through any other change to the row; it may not be newly written.
+  if new.sex = 'unspecified' then
+    if tg_op = 'INSERT' then
+      raise exception 'Biological sex is Male or Female' using errcode = '23514';
+    end if;
+    if old.sex is distinct from new.sex then
+      raise exception 'Biological sex is Male or Female' using errcode = '23514';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.refuse_new_unspecified_sex() from public, anon, authenticated;
+
+drop trigger if exists profiles_sex_no_new_unspecified on public.profiles;
+create trigger profiles_sex_no_new_unspecified
+  before insert or update of sex on public.profiles
+  for each row execute function public.refuse_new_unspecified_sex();
+
+comment on column public.profiles.sex is
+  'Biological sex: male or female for every answer since Phase 2 (migration 103). ''unspecified'' and null remain only on accounts that had them before; they are never assigned a value.';
+
+-- --------------------------------------------------------------------------------------------- 3. unused flag
+delete from public.feature_flags where key = 'faith_section';
+
+-- ===== supabase/migrations/20261202000104_onboarding_drafts.sql =====
+-- Phase 2: an unfinished first-time questionnaire is kept on the account, so a member who closes the app, changes
+-- device or loses their session picks it up where they left it. Until now the answers lived only in the browser tab
+-- (session storage) and were lost when it closed.
+--
+-- One row per member, written at each step and deleted when the plan is built. It holds what the form holds
+-- (src/lib/domain/onboarding.ts: onboardingDraftSchema), validated by the server action before it is written and
+-- capped in size here. `completing_at` is the lock that makes "Build my plan" run once: a second tap or a second tab
+-- finds it set and waits instead of building a second program.
+--
+-- Rollback: drop table public.onboarding_drafts;  (the questionnaire falls back to the browser tab's copy)
+
+create table if not exists public.onboarding_drafts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  answers jsonb not null default '{}'::jsonb,
+  completing_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint onboarding_drafts_answers_object check (jsonb_typeof(answers) = 'object'),
+  constraint onboarding_drafts_answers_size check (pg_column_size(answers) <= 4096)
+);
+comment on table public.onboarding_drafts is
+  'An unfinished first-time questionnaire (Phase 2, migration 104): one row per member, deleted when the plan is built. Private to the member.';
+
+create trigger onboarding_drafts_updated_at before update on public.onboarding_drafts
+  for each row execute function public.set_updated_at();
+
+alter table public.onboarding_drafts enable row level security;
+
+create policy onboarding_drafts_select_own on public.onboarding_drafts
+  for select to authenticated using (user_id = (select auth.uid()));
+create policy onboarding_drafts_insert_own on public.onboarding_drafts
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy onboarding_drafts_update_own on public.onboarding_drafts
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy onboarding_drafts_delete_own on public.onboarding_drafts
+  for delete to authenticated using (user_id = (select auth.uid()));
+
+revoke all on public.onboarding_drafts from public, anon;
+grant select, insert, update, delete on public.onboarding_drafts to authenticated;
+
 -- ===== supabase/seed.sql =====
 -- AUTO-GENERATED by scripts/generate-seed.ts — do not edit by hand.
 -- Exercise descriptions are general fitness education, not medical advice.
@@ -26147,7 +26254,6 @@ insert into public.program_exercises (day_id, exercise_id, position, sets, reps,
 insert into public.feature_flags (key, enabled, description) values ('ai_coach', true, 'Enable the AI coach for eligible plans.') on conflict (key) do update set description = excluded.description;
 insert into public.feature_flags (key, enabled, description) values ('ai_plan_generation', true, 'Allow AI-generated workout plan proposals.') on conflict (key) do update set description = excluded.description;
 insert into public.feature_flags (key, enabled, description) values ('food_search', true, 'Enable external food database search (requires USDA_FDC_API_KEY).') on conflict (key) do update set description = excluded.description;
-insert into public.feature_flags (key, enabled, description) values ('faith_section', true, 'Show the optional Faith section to users who opt in.') on conflict (key) do update set description = excluded.description;
 insert into public.feature_flags (key, enabled, description) values ('signups', true, 'Allow new account registration.') on conflict (key) do update set description = excluded.description;
 
 -- Public content

@@ -54,14 +54,14 @@ function databaseFullOfPrivatePrayer(profile: Record<string, unknown>) {
 
 describe("private prayer content never reaches the coach's prompt", () => {
   it.each([
-    ["Faith-inspired coaching on", { faith_enabled: true, timezone: "America/New_York", ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: "2026-11-17T00:00:00Z" }],
-    ["Faith-inspired coaching on, journal permission off", { faith_enabled: true, timezone: "America/New_York", ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: null }],
-    ["Faith-inspired coaching off", { faith_enabled: false, timezone: "America/New_York" }],
+    ["journal permission on", { timezone: "America/New_York", ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: "2026-11-17T00:00:00Z" }],
+    ["journal permission off", { timezone: "America/New_York", ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: null }],
+    ["no permissions", { timezone: "America/New_York" }],
   ])("%s: nothing private is in the snapshot, the context text or the system prompt", async (_label, profile) => {
     const { client, log } = databaseFullOfPrivatePrayer(profile);
     const snapshot = await loadAthleteSnapshot(client, USER);
     const context = formatAthleteContext(snapshot);
-    const system = buildSystemBlocks({ faithEnabled: snapshot.faithEnabled, contextText: context, memoryText: null, styleText: null });
+    const system = buildSystemBlocks({ contextText: context, memoryText: null, styleText: null });
     expect(JSON.stringify(snapshot)).not.toContain(SECRET);
     expect(context).not.toContain(SECRET);
     expect(JSON.stringify(system)).not.toContain(SECRET);
@@ -70,7 +70,7 @@ describe("private prayer content never reaches the coach's prompt", () => {
     // The only private Faith table the context builder may touch is the journal, and only for entries shared with
     // the coach, of this member, while Faith-inspired coaching is on.
     const touched = log.filter((l) => (PRIVATE_FAITH_TABLES as readonly string[]).includes(l.table));
-    if (profile.faith_enabled && "journal_ai_consent_at" in profile && profile.journal_ai_consent_at) {
+    if ("journal_ai_consent_at" in profile && profile.journal_ai_consent_at) {
       expect(touched.map((l) => l.table)).toEqual(["faith_journal_entries"]);
       expect(touched[0]!.calls).toEqual(expect.arrayContaining([["eq", ["user_id", USER]], ["eq", ["share_with_coach", true]]]));
     } else {
@@ -79,7 +79,7 @@ describe("private prayer content never reaches the coach's prompt", () => {
   });
 
   it("the 40-day challenge is read as counts only: the member's note on a day is never selected", async () => {
-    const { client, log } = databaseFullOfPrivatePrayer({ faith_enabled: true });
+    const { client, log } = databaseFullOfPrivatePrayer({});
     await loadAthleteSnapshot(client, USER);
     const challenge = log.find((l) => l.table === "challenge_enrollments");
     const select = String(challenge?.calls.find(([m]) => m === "select")?.[1][0] ?? "");
@@ -88,7 +88,7 @@ describe("private prayer content never reaches the coach's prompt", () => {
   });
 
   it("every query the context builder makes is limited to this member", async () => {
-    const { client, log } = databaseFullOfPrivatePrayer({ faith_enabled: true });
+    const { client, log } = databaseFullOfPrivatePrayer({});
     await loadAthleteSnapshot(client, USER);
     expect(log.length).toBeGreaterThan(10);
     for (const q of log) {
@@ -184,7 +184,7 @@ describe("guardrails in the instructions every request carries", () => {
 
   it("the member's own data sits in the last system block, which is never shared between members through the prompt cache", () => {
     const marker = "ATHLETE-CONTEXT-MARKER";
-    const blocks = buildSystemBlocks({ faithEnabled: true, contextText: marker, memoryText: "MEMORY-MARKER", styleText: "STYLE-MARKER" });
+    const blocks = buildSystemBlocks({ contextText: marker, memoryText: "MEMORY-MARKER", styleText: "STYLE-MARKER" });
     const cached = blocks.filter((b) => b.cache_control);
     const perUser = blocks.filter((b) => !b.cache_control);
     expect(perUser).toHaveLength(1);

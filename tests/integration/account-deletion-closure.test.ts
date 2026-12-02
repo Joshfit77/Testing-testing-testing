@@ -167,6 +167,8 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     await seed("planned_session_overrides", { user_id: u, user_program_id: userProgram.id, program_day_id: day!.id, planned_date: "2026-10-05" });
 
     await seed("onboarding_answers", { user_id: u, primary_goal: "general_health", experience: "beginner", days_per_week: 3, session_minutes: 45, limitations: "Private note: sore knee" });
+    // Phase 2 (migration 104): an unfinished first-time questionnaire kept on the account.
+    await seed("onboarding_drafts", { user_id: u, answers: { step: 3, name: "Closure member", age: "34", weight: "185" } });
     await seed("fitness_goals", { user_id: u, title: "Squat 100 kg", goal_type: "strength" });
     await seed("weight_entries", { user_id: u, recorded_on: "2026-10-01", weight_kg: 80 });
     await seed("measurement_entries", { user_id: u, recorded_on: "2026-10-01", waist_cm: 80 });

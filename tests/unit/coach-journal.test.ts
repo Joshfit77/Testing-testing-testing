@@ -39,7 +39,7 @@ describe("prayer journal and the AI coach", () => {
 
   it("the snapshot loader asks only for shared entries and drops anything unshared it gets back", async () => {
     const { client, log } = fakeSupabase({
-      profiles: { data: { faith_enabled: true, ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: "2026-11-17T00:00:00Z" }, error: null },
+      profiles: { data: { ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: "2026-11-17T00:00:00Z" }, error: null },
       // Even if the database returned unshared rows, they must not reach the coach.
       faith_journal_entries: { data: [row({ share_with_coach: false }), row({ share_with_coach: false, body: "secret" })], error: null },
     });
@@ -54,7 +54,7 @@ describe("prayer journal and the AI coach", () => {
 describe("journal permission off (migration 080)", () => {
   it("no journal entry is even read for the coach, shared or not, while the separate journal permission is off", async () => {
     const { client, log } = fakeSupabase({
-      profiles: { data: { faith_enabled: true, ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: null }, error: null },
+      profiles: { data: { ai_data_consent_at: "2026-11-17T00:00:00Z", journal_ai_consent_at: null }, error: null },
       faith_journal_entries: { data: [row({ share_with_coach: true, body: "marked shared, no journal permission" })], error: null },
     });
     const snap = await loadAthleteSnapshot(client, USER);
@@ -64,15 +64,15 @@ describe("journal permission off (migration 080)", () => {
   });
 });
 
-describe("faith features off", () => {
-  it("no journal entry is even read for the coach, shared or not (review finding: privacy after turning faith off)", async () => {
+describe("no permissions at all", () => {
+  it("no journal entry is even read for the coach, shared or not, for a member who gave neither permission", async () => {
     const { client, log } = fakeSupabase({
-      profiles: { data: { faith_enabled: false }, error: null },
-      faith_journal_entries: { data: [row({ share_with_coach: true, body: "shared before faith was turned off" })], error: null },
+      profiles: { data: {}, error: null },
+      faith_journal_entries: { data: [row({ share_with_coach: true, body: "shared before permission was withdrawn" })], error: null },
     });
     const snap = await loadAthleteSnapshot(client, USER);
     expect(snap.sharedJournal).toEqual([]);
-    expect(formatAthleteContext(snap)).not.toMatch(/shared before faith/);
+    expect(formatAthleteContext(snap)).not.toMatch(/shared before permission/);
     expect(log.find((l) => l.table === "faith_journal_entries")).toBeUndefined();
   });
 });

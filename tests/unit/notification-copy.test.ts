@@ -9,7 +9,7 @@ import { reminderMessage, type JsWeekday } from "@/lib/reminders";
  * details or numbers, no guilt about food, weight or missed days, nothing tying a reminder to anyone's salvation or
  * standing before God, and no marketing.
  */
-const workoutMessages = (["friendly", "faith"] as const).flatMap((style) => ([0, 1, 2, 3, 4, 5, 6] as JsWeekday[]).map((d) => reminderMessage(style, d, true)));
+const workoutMessages = (["friendly", "faith"] as const).flatMap((style) => ([0, 1, 2, 3, 4, 5, 6] as JsWeekday[]).map((d) => reminderMessage(style, d)));
 const ALL = [
   ...Object.values(FAITH_REMINDER_INFO).map((i) => ({ title: i.title, body: i.body })),
   ...Object.values(APP_REMINDER_INFO).map((i) => ({ title: i.title, body: i.body })),
@@ -48,7 +48,6 @@ describe("notification wording", () => {
         today: "2026-11-03",
         timezone: "America/New_York",
         now: new Date("2026-11-03T09:00:00Z"),
-        faithEnabled: true,
         journeyActive: true,
         done: { ...NOTHING_DONE },
         training: { hasProgram: true, workoutDates: ["2026-11-03", "2026-11-05"] },

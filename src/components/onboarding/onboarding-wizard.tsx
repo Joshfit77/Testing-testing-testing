@@ -35,7 +35,7 @@ import { applyDisplayPrefs, type TextSize } from "@/components/shell/app-shell";
 import type { OnboardingInput } from "@/lib/validation/schemas";
 import { saveOnboardingAction } from "@/server/actions/onboarding";
 import { DIET_TYPES, DIETS, type DietType } from "@/lib/domain/diets";
-import type { Sex } from "@/lib/domain/nutrition";
+import { BIOLOGICAL_SEX_PURPOSE, isBiologicalSex, type BiologicalSex } from "@/lib/domain/nutrition";
 import { useSafeTransition } from "@/lib/use-safe-transition";
 
 const DIET_LABELS: Record<DietaryPreference, string> = {
@@ -95,12 +95,13 @@ export function OnboardingWizard({ initial, mode = "create" }: { initial: Onboar
   const [minutes, setMinutes] = useState(initial.sessionMinutes ?? 45);
   const [equipment, setEquipment] = useState<Equipment[]>(initial.equipment ?? ["bodyweight", "mat"]);
   const [types, setTypes] = useState<ProgramType[]>(initial.preferredTypes ?? []);
-  const [sex, setSex] = useState<Sex | null>(initial.sex ?? null);
+  // Male or Female only. An older account saved "prefer not to say" (or nothing): it starts unselected here and stays
+  // as it is unless the member chooses; nothing is assigned for them.
+  const [sex, setSex] = useState<BiologicalSex | null>(isBiologicalSex(initial.sex) ? initial.sex : null);
   const [dietType, setDietType] = useState<DietType>(initial.dietType ?? "balanced");
   const [diet, setDiet] = useState<DietaryPreference[]>(initial.dietaryPreferences ?? ["no_preference"]);
   const [limitations, setLimitations] = useState(initial.limitations ?? "");
   const [consent, setConsent] = useState(initial.wellnessConsent ?? false);
-  const [faith, setFaith] = useState(initial.faithEnabled ?? false);
   const [secondGoal, setSecondGoal] = useState<SecondaryGoal | null>(initial.secondaryGoal ?? null);
   const [textSize, setTextSize] = useState<TextSize>(initial.textSize ?? "default");
   const [reduceMotion, setReduceMotion] = useState(initial.reduceMotion ?? false);
@@ -136,7 +137,7 @@ export function OnboardingWizard({ initial, mode = "create" }: { initial: Onboar
       const a = Number(age);
       if (!age || !Number.isFinite(a)) return "Please enter your age.";
       if (a < 18) return "Narrow Gate Fitness is available to adults (18+) at launch.";
-      if (!sex) return "Please choose male, female or prefer not to say.";
+      if (!sex && mode === "create") return "Please choose Male or Female.";
       const h = heightCm();
       if (!h || h < 90 || h > 260) return "Please enter a valid height.";
       const w = weight ? toKg(Number(weight), units) : 0;
@@ -172,9 +173,8 @@ export function OnboardingWizard({ initial, mode = "create" }: { initial: Onboar
       limitations: limitations.trim(),
       wellnessConsent: consent,
       dietaryPreferences: diet.length ? diet : ["no_preference"],
-      sex: sex!,
+      ...(sex ? { sex } : {}),
       dietType,
-      faithEnabled: faith,
       secondaryGoal: secondGoal && secondGoal !== goal ? secondGoal : null,
       textSize,
       reduceMotion,
@@ -235,19 +235,21 @@ export function OnboardingWizard({ initial, mode = "create" }: { initial: Onboar
               <p className="text-xs text-muted-foreground">Used to confirm you&apos;re an adult and to estimate your calorie needs.</p>
             </div>
             <div className="space-y-2">
-              <span className="text-sm font-medium">Sex</span>
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Sex">
+              <span id="ob-sex-label" className="text-sm font-medium">Biological sex</span>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="ob-sex-label">
                 <Chip selected={sex === "male"} onClick={() => setSex("male")}>
                   Male
                 </Chip>
                 <Chip selected={sex === "female"} onClick={() => setSex("female")}>
                   Female
                 </Chip>
-                <Chip selected={sex === "unspecified"} onClick={() => setSex("unspecified")}>
-                  Prefer not to say
-                </Chip>
               </div>
-              <p className="text-xs text-muted-foreground">Used to estimate your daily calories. Kept private to your account. If you turn on the AI Coach, your age, sex, height and weight are sent to its AI provider to personalise answers.</p>
+              {!sex && mode === "edit" && (
+                <p className="text-xs text-gold-highlight" data-testid="sex-not-set">
+                  Not set on your account. Choose one so your calorie estimate uses the right equation; until then it uses a midpoint between the two.
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">{BIOLOGICAL_SEX_PURPOSE} Kept private to your account. If you turn on the AI Coach, your age, sex, height and weight are sent to its AI provider to personalise answers.</p>
             </div>
             {units === "imperial" ? (
               <div className="grid grid-cols-2 gap-3">
@@ -448,17 +450,6 @@ export function OnboardingWizard({ initial, mode = "create" }: { initial: Onboar
                 <Switch checked={reduceMotion} onCheckedChange={setReduceMotion} aria-labelledby="ob-motion-label" />
               </div>
             </fieldset>
-            <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-elevated/40 p-4">
-              <div>
-                <p id="faith-label" className="text-sm font-semibold">
-                  Faith-inspired coaching and reminders
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Let the AI coach and workout reminders draw on Scripture and faith language. The Faith tab is always available either way. You can change this any time.
-                </p>
-              </div>
-              <Switch checked={faith} onCheckedChange={setFaith} aria-labelledby="faith-label" />
-            </div>
             {mode === "edit" && (
               <label className="flex items-start gap-3 rounded-xl border border-gold-muted/50 bg-gold/5 p-4 text-sm">
                 <input type="checkbox" checked={rebuild} onChange={(e) => setRebuild(e.target.checked)} className="mt-0.5 size-5 accent-gold" />

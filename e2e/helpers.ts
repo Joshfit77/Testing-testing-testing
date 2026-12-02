@@ -67,8 +67,10 @@ export async function signUpAndConfirm(page: Page, email: string, name = "Test A
 }
 
 export interface OnboardingAnswers {
+  /** The name on the About you step (left as it is when sign-up already gave one). */
+  name?: string;
   goal?: string;
-  sex?: "Male" | "Female" | "Prefer not to say";
+  sex?: "Male" | "Female";
   age?: string;
   feet?: string;
   inches?: string;
@@ -76,67 +78,87 @@ export interface OnboardingAnswers {
   goalWeightLb?: string;
   pace?: RegExp;
   activity?: RegExp;
+  /** A level's title ("Intermediate"); the labels used before Phase 2 ("1–3 years") still work. */
   experience?: string;
+  /** Where the member trains ("Home gym"); matched against the start of the choice. */
   equipment?: RegExp;
   diet?: RegExp;
-  /** Optional second-goal step (skipped when not given). */
+  /** Optional second goal (left out when not given). */
   secondGoal?: string;
-  /** Optional display step (skipped when not given). */
+  /** Display options on the review step (left alone when not given). */
   textSize?: "Default" | "Large" | "Extra large";
   reduceMotion?: boolean;
-  /** Called on every screen just before Continue / Build my plan (layout checks at large text sizes). */
+  /** Called on every screen just before its main button (layout checks at large text sizes). */
   onEachStep?: (step: string) => Promise<void>;
 }
 
+/** Experience labels from before the Phase 2 redesign, so older tests read the same. */
+const EXPERIENCE_TITLES: Record<string, string> = { "Brand new to training": "New to training", "Under 1 year": "Beginner", "1–3 years": "Intermediate", "3+ years": "Advanced" };
+const startsWith = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+
 /**
- * Answer the guided sign-up questionnaire (one question per screen) and submit it. Ends on the plan summary.
- * Quick path: goal, experience, schedule, equipment, about you, then "Build my plan" on the Ready screen. The optional
- * questions (second goal, goal weight and pace, daily activity, diet, display) are answered only when a test asks for
- * one of them, through "Personalise more"; otherwise their defaults apply (lightly active, balanced diet).
+ * Answer the first-time questionnaire and submit it. Ends on the plan summary.
+ * The steps: welcome, about you, goals, experience, where you train, your week, nutrition, a look at Faith, review.
+ * Defaults: strength, male, 34, 5 ft 10 in, 185 lb, intermediate, home gym, 3 days of 45 minutes, lightly active,
+ * balanced diet, no goal weight.
  */
 export async function answerOnboarding(page: Page, a: OnboardingAnswers = {}) {
   let step = 0;
   const next = async () => {
     await a.onEachStep?.(`step ${++step}`);
-    await page.getByRole("button", { name: /^Continue/ }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
   };
-  const skip = () => page.getByRole("button", { name: "Skip", exact: true }).click();
   await page.waitForURL(/\/onboarding/);
-  await page.getByRole("button", { name: a.goal ?? "Build strength", exact: true }).click();
-  await next();
-  await page.getByRole("button", { name: a.experience ?? "1–3 years", exact: true }).click();
-  await next();
-  await next(); // schedule: 3 days × 45 min by default
-  await page.getByRole("button", { name: a.equipment ?? /^Home gym/ }).click();
-  await next();
-  // About you: sex, age, height and weight on one screen.
+  // Normally the welcome; a test that already moved past it (or a resumed questionnaire) starts at About you.
+  const begin = page.getByRole("button", { name: "Begin", exact: true });
+  await begin.or(page.getByTestId("onboarding-step")).first().waitFor();
+  if (await begin.isVisible()) {
+    await a.onEachStep?.("welcome");
+    await begin.click();
+  }
+
+  // About you: name, biological sex, age, height and weight on one screen.
+  const name = page.getByLabel("What should we call you?");
+  if (a.name || !(await name.inputValue())) await name.fill(a.name ?? "Test Member");
   await page.getByRole("button", { name: a.sex ?? "Male", exact: true }).click();
   await page.getByLabel("Age").fill(a.age ?? "34");
   await page.getByLabel("Height (ft)").fill(a.feet ?? "5");
   await page.getByLabel("Height (in)").fill(a.inches ?? "10");
   await page.getByLabel(/Current weight/).fill(a.weightLb ?? "185");
   await next();
-  const more = a.secondGoal || a.goalWeightLb || a.pace || a.activity || a.diet || a.textSize || a.reduceMotion;
-  if (more) {
-    await page.getByRole("button", { name: "Personalise more" }).click();
-    if (a.secondGoal) {
-      await page.getByRole("group", { name: "Second goal" }).getByRole("button", { name: a.secondGoal, exact: true }).click();
-      await next();
-    } else await skip();
-    if (a.goalWeightLb || a.pace) {
-      if (a.goalWeightLb) await page.getByLabel(/Goal weight/).fill(a.goalWeightLb);
-      if (a.pace) await page.getByRole("button", { name: a.pace }).click();
-      await next();
-    } else await skip();
-    if (a.activity) {
-      await page.getByRole("button", { name: a.activity }).click();
-      await next();
-    } else await skip();
-    if (a.diet) {
-      await page.getByRole("button", { name: a.diet }).click();
-      await next();
-    } else await skip();
-    // Display (the last optional screen): set what was asked, then build.
+
+  await page.getByRole("group", { name: "Main goal" }).getByRole("button", { name: startsWith(a.goal ?? "Build strength") }).click();
+  if (a.secondGoal) await page.getByRole("group", { name: "Second goal" }).getByRole("button", { name: startsWith(a.secondGoal) }).click();
+  await next();
+
+  const level = a.experience ?? "Intermediate";
+  await page.getByRole("group", { name: "Training experience" }).getByRole("button", { name: startsWith(EXPERIENCE_TITLES[level] ?? level) }).click();
+  await next();
+
+  await page.getByRole("group", { name: "Training place" }).getByRole("button", { name: a.equipment ?? /^Home gym/ }).click();
+  await next();
+
+  await next(); // your week: 3 days of 45 minutes by default
+
+  await page.getByRole("group", { name: "Activity outside workouts" }).getByRole("button", { name: a.activity ?? /^Lightly active/ }).click();
+  if (a.goalWeightLb) {
+    const add = page.getByRole("button", { name: "Add a goal weight" });
+    if (await add.isVisible()) await add.click();
+    await page.getByLabel(/Goal weight/).fill(a.goalWeightLb);
+  }
+  if (a.pace) await page.getByRole("group", { name: "Weekly pace" }).getByRole("button", { name: a.pace }).click();
+  if (a.diet) {
+    await page.getByTestId("diet-details").locator("summary").click();
+    await page.getByRole("group", { name: "Diet style" }).getByRole("button", { name: a.diet }).click();
+  }
+  await next();
+
+  await page.getByTestId("onboarding-faith").waitFor();
+  await next();
+
+  await page.getByTestId("onboarding-review").waitFor();
+  if (a.textSize || a.reduceMotion) {
+    await page.getByTestId("display-details").locator("summary").click();
     if (a.textSize) await page.getByRole("radio", { name: new RegExp(a.textSize + "$") }).click();
     if (a.reduceMotion) await page.getByRole("switch", { name: "Reduce motion" }).click();
   }

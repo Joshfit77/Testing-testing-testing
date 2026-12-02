@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { CalendarDays, Dumbbell, Flame, Home, Play } from "lucide-react";
+import { Award, BookOpen, CalendarDays, ChevronRight, Dumbbell, Flame, Footprints, Home, LineChart, MessageCircleQuestion, NotebookPen, Play, Route, SlidersHorizontal, Sparkles } from "lucide-react";
+import { LatinCross } from "@/components/icons/latin-cross";
 import { PageHeader } from "@/components/common/page-header";
 import { Notice } from "@/components/common/states";
+import { BudgetBasisNotice } from "@/components/nutrition/budget-basis-notice";
 import { Button } from "@/components/ui/button";
 import { ACTIVITY_INFO, weeksToGoal } from "@/lib/domain/calorie-budget";
 import { isoDateInTz } from "@/lib/domain/dates";
@@ -13,6 +15,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { getActiveProgram } from "@/server/services/training";
+import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
 
 export const metadata = { title: "Your plan" };
 
@@ -31,11 +34,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const units = profile.unit_system;
   const today = isoDateInTz(new Date(), profile.timezone);
 
-  const [ctx, goalsRes, active, secondRes] = await Promise.all([
+  const [ctx, goalsRes, active, secondRes, biblicalAi] = await Promise.all([
     loadBudgetContext(supabase, user.id),
     supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, water_ml, is_estimate").eq("user_id", user.id).maybeSingle(),
     getActiveProgram(supabase, user.id),
     supabase.from("onboarding_answers").select("secondary_goal, experience, days_per_week, session_minutes, equipment").eq("user_id", user.id).maybeSingle(),
+    biblicalAiFlagOn().catch(() => false),
   ]);
   const secondGoal = (secondRes.data?.secondary_goal as SecondaryGoal | null | undefined) ?? null;
   // Why this program: the answers it was built from, in the member's own terms.
@@ -80,10 +84,48 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         title={isNew ? "Your plan is ready" : "Your plan"}
         description={
           ctx
-            ? `Built for your goal: ${GOAL_LABELS[ctx.goal]}.${secondGoal ? ` Also working toward: ${SECONDARY_GOAL_LABELS[secondGoal]} (noted; your program follows your main goal).` : ""} Rooted in faith. Built for strength.`
+            ? `Built from your answers, for your goal: ${GOAL_LABELS[ctx.goal]}.${secondGoal ? ` Also working toward: ${SECONDARY_GOAL_LABELS[secondGoal]} (noted; your program follows your main goal).` : ""} Rooted in faith. Built for strength.`
             : "Your training program and daily calorie budget."
         }
       />
+
+      {/* The starting approach at a glance: what was chosen and what it led to, with one place to correct it. */}
+      {ctx && (
+        <section aria-labelledby="summary-title" className="rounded-2xl border border-border bg-card p-4 md:p-5" data-testid="plan-summary">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="summary-title" className="t-label">
+              Your starting approach
+            </h2>
+            <Link href="/profile/preferences" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gold-highlight hover:underline" data-testid="plan-review-answers">
+              <SlidersHorizontal className="size-4" aria-hidden /> Review or change your answers
+            </Link>
+          </div>
+          <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+            <div className="rounded-xl border border-border bg-elevated/40 p-3">
+              <dt className="t-eyebrow text-muted-foreground">Goal</dt>
+              <dd className="mt-1 text-body font-semibold">{GOAL_LABELS[ctx.goal]}</dd>
+              {secondGoal && <dd className="text-sm text-muted-foreground">Also: {SECONDARY_GOAL_LABELS[secondGoal]}</dd>}
+            </div>
+            <div className="rounded-xl border border-border bg-elevated/40 p-3">
+              <dt className="t-eyebrow text-muted-foreground">Training</dt>
+              <dd className="mt-1 text-body font-semibold">{active ? `${active.daysPerWeek} ${active.daysPerWeek === 1 ? "day" : "days"} a week` : a?.days_per_week ? `${a.days_per_week} days a week` : "Not set"}</dd>
+              <dd className="text-sm text-muted-foreground">{active ? active.programName : "No active program"}</dd>
+            </div>
+            <div className="rounded-xl border border-border bg-elevated/40 p-3">
+              <dt className="t-eyebrow text-muted-foreground">Nutrition</dt>
+              <dd className="mt-1 text-body font-semibold tabular-nums">{goals ? `${goals.calories.toLocaleString("en-US")} kcal a day` : "No targets yet"}</dd>
+              {goals && (
+                <dd className="text-sm tabular-nums text-muted-foreground">
+                  P {goals.protein_g} g · C {goals.carbs_g} g · F {goals.fat_g} g{goals.is_estimate ? " (estimate)" : ""}
+                </dd>
+              )}
+            </div>
+          </dl>
+          <p className="mt-3 text-sm text-muted-foreground" data-testid="plan-how-built">
+            Your program comes from the app&apos;s program builder and your targets from a standard equation, both from the answers you gave. Neither is written by AI or reviewed by a professional.
+          </p>
+        </section>
+      )}
 
       {/* The one thing to do next, above the fold: today's session, ready to start. */}
       {active?.today && (
@@ -125,6 +167,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 {ctx?.activity ? ` (${ACTIVITY_INFO[ctx.activity].label.toLowerCase()})` : ""}.
               </p>
             )}
+            <BudgetBasisNotice budget={budget} className="mt-3" />
             <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
               {(
                 [
@@ -216,6 +259,59 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">You don&apos;t have an active program. Build one from Train.</p>
         )}
+      </section>
+
+      {/* Where progress shows up, and what the Faith tab holds: the two things a new member hasn't seen yet. */}
+      <section aria-labelledby="track-title" className="rounded-2xl border border-border bg-card p-4 md:p-5" data-testid="plan-progress-tools">
+        <h2 id="track-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
+          <LineChart className="size-5 text-gold" aria-hidden /> Track your progress
+        </h2>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {[
+            { href: "/progress", icon: LineChart, title: "My Progress", body: "Bodyweight, lifts, volume and consistency over time." },
+            { href: "/progress/overview#records", icon: Dumbbell, title: "Personal records", body: "Your best lifts, kept as you log." },
+            { href: "/progress/badges", icon: Award, title: "Badges", body: "Milestones for workouts, food logging and days in the Word." },
+            { href: "/run", icon: Footprints, title: "Runs and walks", body: "Distance, pace and history." },
+          ].map((t) => (
+            <li key={t.href}>
+              <Link href={t.href} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-elevated/40 px-3 py-2 hover:border-gold-muted">
+                <t.icon className="size-5 shrink-0 text-gold" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-semibold">{t.title}</span>
+                  <span className="block text-sm text-muted-foreground">{t.body}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="faith-title" className="rounded-2xl border border-border bg-card p-4 md:p-5" data-testid="plan-faith-resources">
+        <h2 id="faith-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
+          <LatinCross className="size-5 text-gold" aria-hidden /> Grow in faith
+        </h2>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {[
+            { href: "/faith", icon: Sparkles, title: "Today's verse and devotional", body: "A short reading for each day." },
+            { href: "/faith/bible", icon: BookOpen, title: "The Bible", body: "The Berean Standard Bible, with your place kept." },
+            { href: "/faith/journey", icon: Route, title: "Reading journeys", body: "Guided plans, a day at a time." },
+            { href: "/faith/journal", icon: NotebookPen, title: "Prayer journal", body: "Private to you." },
+            ...(biblicalAi ? [{ href: "/faith/biblical-ai", icon: MessageCircleQuestion, title: "Narrow Gate Biblical AI", body: "Ask questions about Scripture." }] : []),
+          ].map((t) => (
+            <li key={t.href}>
+              <Link href={t.href} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-elevated/40 px-3 py-2 hover:border-gold-muted">
+                <t.icon className="size-5 shrink-0 text-gold" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-semibold">{t.title}</span>
+                  <span className="block text-sm text-muted-foreground">{t.body}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-sm text-muted-foreground">Nothing here is required to train. Reminders stay off until you choose them in You, then Notifications.</p>
       </section>
 
       <div className="flex flex-col gap-3 sm:flex-row">

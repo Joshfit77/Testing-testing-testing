@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toaster";
-import {
+import { ALWAYS_ON_HOME,
   FAITH_SECTION_LABELS,
   DEFAULT_HIDDEN_HOME,
   FAITH_SECTIONS,
@@ -28,18 +28,19 @@ import { useSafeTransition } from "@/lib/use-safe-transition";
 type Labels<T extends string> = Record<T, { title: string; body: string }>;
 
 /** One reorderable, hideable list (Home modules, Train sections, Nutrition sections). */
-function SectionList<T extends string>({ order, hidden, labels, always, place, onMove, onToggle }: { order: T[]; hidden: Set<T>; labels: Labels<T>; always?: T; place: string; onMove: (m: T, dir: -1 | 1) => void; onToggle: (m: T) => void }) {
+function SectionList<T extends string>({ order, hidden, labels, always, place, onMove, onToggle }: { order: T[]; hidden: Set<T>; labels: Labels<T>; always?: readonly T[]; place: string; onMove: (m: T, dir: -1 | 1) => void; onToggle: (m: T) => void }) {
   return (
     <ol className="divide-y divide-border rounded-xl border border-border">
       {order.map((m, i) => {
-        const off = hidden.has(m) && m !== always;
+        const fixed = always?.includes(m) ?? false;
+        const off = hidden.has(m) && !fixed;
         return (
           <li key={m} className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2", off && "bg-elevated/40")}>
             {/* A hidden row is said in words and set in the muted colour; fading the whole row made its text too faint to read. */}
             <span className="min-w-[9rem] flex-1">
               <span className={cn("block text-body font-semibold", off && "text-muted-foreground")}>{labels[m].title}</span>
               <span className="block text-sm text-muted-foreground">
-                {off ? "Hidden · " : ""}
+                {off ? "Hidden · " : fixed ? "Always shown · " : ""}
                 {labels[m].body}
               </span>
             </span>
@@ -49,7 +50,7 @@ function SectionList<T extends string>({ order, hidden, labels, always, place, o
             <Button type="button" variant="ghost" size="icon" onClick={() => onMove(m, 1)} disabled={i === order.length - 1} aria-label={`Move ${labels[m].title} down`}>
               <ArrowDown aria-hidden />
             </Button>
-            <Button type="button" variant="ghost" size="icon" onClick={() => onToggle(m)} disabled={m === always} aria-pressed={!off} aria-label={`${off ? "Show" : "Hide"} ${labels[m].title} on ${place}`}>
+            <Button type="button" variant="ghost" size="icon" onClick={() => onToggle(m)} disabled={fixed} aria-pressed={!off} aria-label={`${off ? "Show" : "Hide"} ${labels[m].title} on ${place}`}>
               {off ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
             </Button>
           </li>
@@ -160,8 +161,8 @@ export function CustomizeLayout({ defaultOrder, prefs }: { defaultOrder: HomeMod
     <div className="space-y-5" aria-busy={pending} data-testid="customize-layout">
       <div>
         <p className="text-body font-semibold">Home</p>
-        <p className="mb-2 text-sm text-muted-foreground">Move what matters to you to the top, or hide what you don&apos;t use. Today&apos;s workout always stays.</p>
-        <SectionList order={order} hidden={hidden} labels={HOME_MODULE_LABELS} always="workout" place="Home" onMove={moveHome} onToggle={toggleHome} />
+        <p className="mb-2 text-sm text-muted-foreground">Move what matters to you to the top, or hide what you don&apos;t use. Today&apos;s workout and the verse of the day always stay.</p>
+        <SectionList order={order} hidden={hidden} labels={HOME_MODULE_LABELS} always={ALWAYS_ON_HOME} place="Home" onMove={moveHome} onToggle={toggleHome} />
       </div>
       <div>
         <p className="text-body font-semibold">Train</p>

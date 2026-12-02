@@ -34,7 +34,6 @@ export async function updateProfileAction(_prev: ActionState, formData: FormData
     unitSystem: formData.get("unitSystem"),
     heightCm: formData.get("heightCm"),
     timezone: formData.get("timezone"),
-    faithEnabled: formData.get("faithEnabled") === "on",
   });
   if (!parsed.success) return actionInvalid(parsed.error);
   if (!isValidTimeZone(parsed.data.timezone)) return actionError("Choose a valid time zone.", { timezone: "Invalid time zone" });
@@ -46,7 +45,6 @@ export async function updateProfileAction(_prev: ActionState, formData: FormData
       unit_system: parsed.data.unitSystem,
       height_cm: parsed.data.heightCm,
       timezone: parsed.data.timezone,
-      faith_enabled: parsed.data.faithEnabled,
     })
     .eq("id", user.id);
   if (error) {
@@ -172,16 +170,15 @@ export async function setHealthAiShareAction(allow: boolean): Promise<ActionStat
 
 /**
  * Turn the separate permission to share prayer-journal entries with the AI Coach on or off (migration 080). Off by
- * default. Turning it on needs the general AI consent and faith features; it shares nothing by itself: every existing
+ * default. Turning it on needs the general AI consent; it shares nothing by itself: every existing
  * share mark is cleared, so each entry must be chosen again. Turning it off clears them too.
  */
 export async function setJournalAiShareAction(allow: boolean): Promise<ActionState> {
   const user = await requireUser();
   const supabase = await getServerSupabase();
   if (allow) {
-    const { data } = await supabase.from("profiles").select("ai_data_consent_at, faith_enabled").eq("id", user.id).maybeSingle();
+    const { data } = await supabase.from("profiles").select("ai_data_consent_at").eq("id", user.id).maybeSingle();
     if (!data?.ai_data_consent_at) return actionError("Turn on the AI Coach first.");
-    if (!data.faith_enabled) return actionError("Turn on faith features first.");
   }
   // Both ways, every entry starts private. Turning it on: any mark that exists now was set without this permission
   // (before it existed, or directly), and must not start sharing. Turning it off: nothing stays marked.

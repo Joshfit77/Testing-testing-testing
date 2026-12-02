@@ -89,7 +89,6 @@ export default async function ProfilePage() {
             unitSystem: profile.unit_system,
             heightCm: profile.height_cm ? Number(profile.height_cm) : null,
             timezone: profile.timezone,
-            faithEnabled: profile.faith_enabled,
           }}
         />
         <Link href="/forgot-password" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-gold-highlight hover:underline">
@@ -99,9 +98,9 @@ export default async function ProfilePage() {
 
       <section id="display" className={section} aria-labelledby="display-title">
         <h2 id="display-title" className={h2}>
-          Display &amp; Faith
+          Display
         </h2>
-        <DisplaySettings initial={{ textSize: profile.text_size ?? "default", reduceMotion: profile.reduce_motion ?? false, homeScripture: profile.home_scripture ?? true }} />
+        <DisplaySettings initial={{ textSize: profile.text_size ?? "default", reduceMotion: profile.reduce_motion ?? false }} />
       </section>
 
       <nav aria-labelledby="permissions-title" className="overflow-hidden rounded-2xl border border-border bg-card" data-testid="privacy-permissions">
@@ -156,7 +155,7 @@ export default async function ProfilePage() {
           {profile.ai_data_consent_at ? (
             <div className="space-y-4">
               <HealthAiShareForm on={Boolean(profile.health_ai_share_consent_at)} />
-              {profile.faith_enabled && <JournalAiShareForm on={Boolean(profile.journal_ai_consent_at)} />}
+              <JournalAiShareForm on={Boolean(profile.journal_ai_consent_at)} />
               <AiConsentOffForm />
             </div>
           ) : (

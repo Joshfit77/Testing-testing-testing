@@ -102,7 +102,7 @@ describe("coaching memory rules", () => {
   });
 
   it("puts the memory block in the per-user (uncached) part of the prompt", () => {
-    const blocks = buildSystemBlocks({ faithEnabled: false, contextText: "ctx", memoryText: "Coaching memory: test" });
+    const blocks = buildSystemBlocks({ contextText: "ctx", memoryText: "Coaching memory: test" });
     expect(blocks[0]!.text).not.toContain("Coaching memory: test");
     expect(blocks.at(-1)!.text).toContain("Coaching memory: test");
     expect(blocks.at(-1)!.cache_control).toBeUndefined();

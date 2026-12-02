@@ -267,14 +267,38 @@ describe("daily targets (estimates)", () => {
     expect(caloriesFromMacros(b)).toBe(1899);
   });
 
-  it("never suggests less than the floor (1,200 women, 1,500 men, 1,350 not stated) and says when it was raised", () => {
+  it("never suggests less than the floor (1,200 women, 1,500 men, and the cautious 1,500 for an older account without either) and says when it was raised", () => {
     const small = calorieBudget({ sex: "female", age: 60, heightCm: 150, weightKg: 45, activity: "sedentary", weeklyChangeKg: -1, goal: "lose_fat" });
     // Resting 450 + 937.5 − 300 − 161 = 926.5; × 1.2 = 1112 → already under the floor.
     expect(small.maintenance).toBe(1112);
     expect(small.calories).toBe(1200);
     expect(small.floored).toBe(true);
     expect(calorieBudget({ sex: "male", age: 60, heightCm: 150, weightKg: 45, activity: "sedentary", weeklyChangeKg: -1, goal: "lose_fat" }).calories).toBe(1500);
-    expect(calorieBudget({ sex: null, age: 60, heightCm: 150, weightKg: 45, activity: "sedentary", weeklyChangeKg: -1, goal: "lose_fat" }).calories).toBe(1350);
+    // Phase 2: an older account without Male or Female used to get 1,350, a figure between the two that is no
+    // recognised minimum. When we don't know, the floor is the one that cannot be too low for either.
+    for (const sex of [null, "unspecified"] as const) {
+      const unknown = calorieBudget({ sex, age: 60, heightCm: 150, weightKg: 45, activity: "sedentary", weeklyChangeKg: -1, goal: "lose_fat" });
+      expect(unknown.calories).toBe(1500);
+      expect(unknown.floored).toBe(true);
+    }
+  });
+
+  it("says what the estimate stands on: the member's biological sex, or a midpoint with its range for an older account without it", () => {
+    const input = { age: 34, heightCm: 178, weightKg: 84, activity: "light", weeklyChangeKg: 0, goal: "general_health" } as const;
+    const male = calorieBudget({ ...input, sex: "male" });
+    const female = calorieBudget({ ...input, sex: "female" });
+    expect(male).toMatchObject({ basis: "sex_specific", maintenanceRange: null });
+    expect(female).toMatchObject({ basis: "sex_specific", maintenanceRange: null });
+    for (const sex of [null, "unspecified"] as const) {
+      const unknown = calorieBudget({ ...input, sex });
+      expect(unknown.basis).toBe("midpoint");
+      // The range is exactly the female and the male estimate: nothing is invented and neither is chosen for them.
+      expect(unknown.maintenanceRange).toEqual([female.maintenance, male.maintenance]);
+      expect(unknown.maintenance).toBeGreaterThan(female.maintenance);
+      expect(unknown.maintenance).toBeLessThan(male.maintenance);
+    }
+    // The two equations differ by 166 kcal at rest, so by 166 × the activity factor in maintenance.
+    expect(male.maintenance - female.maintenance).toBe(Math.round(166 * 1.375));
   });
 
   it("the deficit is capped at a quarter of maintenance and at 1,000 kcal a day", () => {

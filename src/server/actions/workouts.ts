@@ -194,7 +194,7 @@ export async function finishWorkoutAction(input: unknown): Promise<
   // The verse and the cache refresh can't turn a saved workout into an error either.
   let reflection: Reflection | null = null;
   try {
-    const verse = profile?.faith_enabled ? scriptureForDate(isoDateInTz(new Date(), tz)) : null;
+    const verse = scriptureForDate(isoDateInTz(new Date(), tz));
     reflection = verse ? { reference: verse.reference, parts: scriptureParts(verse.reference, verse.text), prompt: verse.reflection } : null;
   } catch (err) {
     logError("workouts.finish.reflection", err);

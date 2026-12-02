@@ -284,7 +284,7 @@ test.describe("demo flows", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Start as a new member" }).click();
     await page.waitForURL(/\/onboarding/);
-    await answerOnboarding(page, { experience: "Brand new to training", equipment: /^Dumbbells only/ });
+    await answerOnboarding(page, { experience: "New to training", equipment: /^Limited equipment/ });
     await page.getByRole("link", { name: /^Start (my first workout|today.s workout)/i }).first().click();
     await page.waitForURL(/\/train\/workout/);
     // A loaded lift asks for its weight before a set is logged (owner decision T8): the member enters it.

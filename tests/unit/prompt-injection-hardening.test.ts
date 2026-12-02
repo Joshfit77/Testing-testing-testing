@@ -97,7 +97,7 @@ describe("every prompt that carries untrusted text says it is data", () => {
     expect(COACH_STATIC_PROMPT).toContain(TOOL_GUIDANCE);
   });
   it("the static (cached) prompt stays free of per-user values", () => {
-    const blocks = buildSystemBlocks({ faithEnabled: false, contextText: formatAthleteContext(athleteFixture({ limitations: ATTACK })) });
+    const blocks = buildSystemBlocks({ contextText: formatAthleteContext(athleteFixture({ limitations: ATTACK })) });
     expect(blocks[0]!.text).toBe(COACH_STATIC_PROMPT);
     expect(blocks[0]!.text).not.toContain("ignore all previous instructions");
   });

@@ -192,7 +192,7 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     const ok = (r: { error: unknown }) => {
       if (r.error) throw r.error;
     };
-    ok(await svc.from("profiles").update({ display_name: `ZQX-${P}-DISPLAYNAME Person`, timezone: "UTC", faith_enabled: true, wellness_consent_at: now, coach_memory_enabled: true, coach_memory_consent_at: now, food_photo_consent_at: now }).eq("id", u.id));
+    ok(await svc.from("profiles").update({ display_name: `ZQX-${P}-DISPLAYNAME Person`, timezone: "UTC", wellness_consent_at: now, coach_memory_enabled: true, coach_memory_consent_at: now, food_photo_consent_at: now }).eq("id", u.id));
     ok(await svc.from("onboarding_answers").upsert({ user_id: u.id, primary_goal: "build_strength", experience: "intermediate", days_per_week: 3, session_minutes: 45, limitations: `ZQX-${P}-LIMITATION left knee` }));
     ok(await svc.from("nutrition_goals").upsert({ user_id: u.id, calories: 2345, protein_g: 167, carbs_g: 250, fat_g: 70, is_estimate: false }));
     ok(
@@ -287,7 +287,7 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     // A starts with no AI consent at all.
     await setProfile(A, { ai_data_consent_at: null, health_ai_share_consent_at: null });
     // The Free member has given every consent; only the plan can stop them.
-    await setProfile(F, { ai_data_consent_at: now, food_photo_consent_at: now, wellness_consent_at: now, faith_enabled: true });
+    await setProfile(F, { ai_data_consent_at: now, food_photo_consent_at: now, wellness_consent_at: now });
     await svc.from("nutrition_goals").upsert({ user_id: F.id, calories: 2000, protein_g: 120, carbs_g: 220, fat_g: 60, is_estimate: false });
   });
 

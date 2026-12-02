@@ -14,11 +14,10 @@ const SIZES: { value: TextSize; label: string; sample: string }[] = [
   { value: "xlarge", label: "Extra large", sample: "text-xl" },
 ];
 
-/** Text size, motion and Home Scripture preferences. Applied instantly, saved to the profile. */
-export function DisplaySettings({ initial }: { initial: { textSize: TextSize; reduceMotion: boolean; homeScripture: boolean } }) {
+/** Text size and motion preferences. Applied instantly, saved to the profile. */
+export function DisplaySettings({ initial }: { initial: { textSize: TextSize; reduceMotion: boolean } }) {
   const [textSize, setTextSize] = useState<TextSize>(initial.textSize);
   const [reduceMotion, setReduceMotion] = useState(initial.reduceMotion);
-  const [homeScripture, setHomeScripture] = useState(initial.homeScripture);
   const [pending, start] = useSafeTransition();
 
   const save = (patch: UiPrefsInput, revert: () => void) =>
@@ -88,22 +87,6 @@ export function DisplaySettings({ initial }: { initial: { textSize: TextSize; re
         />
       </div>
 
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p id="pref-scripture" className="text-body font-semibold">
-            Scripture card on Home
-          </p>
-          <p className="text-sm text-muted-foreground">Shows the verse of the day on Home. The Faith tab stays either way.</p>
-        </div>
-        <Switch
-          checked={homeScripture}
-          aria-labelledby="pref-scripture"
-          onCheckedChange={(v) => {
-            setHomeScripture(v);
-            save({ homeScripture: v }, () => setHomeScripture(!v));
-          }}
-        />
-      </div>
     </div>
   );
 }

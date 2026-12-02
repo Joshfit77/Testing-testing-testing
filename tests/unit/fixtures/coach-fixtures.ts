@@ -76,7 +76,6 @@ export function athleteFixture(overrides: Partial<AthleteSnapshot> = {}): Athlet
     supplements: ["Creatine monohydrate"],
     readiness: { score: 72, date: "2026-10-19" },
     challenge: null,
-    faithEnabled: false,
     ...overrides,
   };
 }

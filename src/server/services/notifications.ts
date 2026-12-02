@@ -45,7 +45,7 @@ export async function loadNotificationSettings(supabase: SupabaseClient, userId:
 export async function loadPlannerContext(
   supabase: SupabaseClient,
   userId: string,
-  profile: { timezone?: string | null; faith_enabled?: boolean | null },
+  profile: { timezone?: string | null },
 ): Promise<Omit<PlannerContext, "now" | "deviceTimezone">> {
   const tz = isValidTimeZone(profile.timezone) ? profile.timezone : "UTC";
   const today = isoDateInTz(new Date(), tz);
@@ -84,7 +84,6 @@ export async function loadPlannerContext(
   return {
     today,
     timezone: tz,
-    faithEnabled: profile.faith_enabled !== false,
     journeyActive: Boolean(journeyId),
     journey: journeyId ? { timezone: journeyTz, today: journeyToday } : undefined,
     done: {

@@ -358,7 +358,7 @@ export function NotificationSettingsForm({
   const appRow = (kind: AppReminderKind) => {
     const r = app.find((x) => x.kind === kind)!;
     const info = APP_REMINDER_INFO[kind];
-    const msg = kind === "workout" ? reminderMessage(r.style, ((r.weekdays[0] ?? 1) as JsWeekday), context.faithEnabled) : { title: info.title, body: info.body };
+    const msg = kind === "workout" ? reminderMessage(r.style, ((r.weekdays[0] ?? 1) as JsWeekday)) : { title: info.title, body: info.body };
     return (
       <ReminderRow
         key={kind}
@@ -373,7 +373,7 @@ export function NotificationSettingsForm({
         quiet={prefs.quiet}
       >
         {kind === "workout" && context.training.hasProgram && <p className="text-xs text-gold-highlight">Following your program&rsquo;s training days; the days above are used if you don&rsquo;t have a program.</p>}
-        {kind === "workout" && context.faithEnabled && (
+        {kind === "workout" && (
           <div role="radiogroup" aria-label="Workout message style" className="flex flex-wrap gap-2">
             {(["friendly", "faith"] as const).map((s) => (
               <button

@@ -3,7 +3,7 @@ import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 import type { DietaryPreference, Equipment, ExperienceLevel, PrimaryGoal, ProgramType, SecondaryGoal } from "@/lib/domain/types";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { isDietType } from "@/lib/domain/diets";
-import type { Sex } from "@/lib/domain/nutrition";
+import { sexForEstimates } from "@/lib/domain/nutrition";
 import { requireOnboardedUser } from "@/server/auth";
 import { SchedulePreview } from "@/components/train/schedule-preview";
 import { loadExercises, toCatalog } from "@/server/services/catalog";
@@ -64,8 +64,8 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
           dietaryPreferences: (a?.dietary_preferences as DietaryPreference[] | undefined) ?? ["no_preference"],
           limitations: (a?.limitations as string | null) ?? "",
           wellnessConsent: Boolean(profile.wellness_consent_at),
-          faithEnabled: profile.faith_enabled,
-          sex: (profile.sex as Sex | null) ?? undefined,
+          // Male or Female when the account has one; an older "prefer not to say" starts unselected and is not changed for them.
+          sex: sexForEstimates(profile.sex) ?? undefined,
           dietType: isDietType(a?.diet_type) ? a.diet_type : "balanced",
         }}
       />

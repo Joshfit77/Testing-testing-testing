@@ -27,8 +27,8 @@ describe.skipIf(!available)("consents enforced by the database (migration 089)",
     await deleteTestUser(m);
   });
 
-  it("an entry can't be marked for the AI Coach without the journal permission, AI consent and faith features", async () => {
-    await svc.from("profiles").update({ faith_enabled: true, ai_data_consent_at: null, journal_ai_consent_at: null }).eq("id", m.id);
+  it("an entry can't be marked for the AI Coach without the journal permission and the AI consent", async () => {
+    await svc.from("profiles").update({ ai_data_consent_at: null, journal_ai_consent_at: null }).eq("id", m.id);
     const id = await entry();
     expect((await m.client.from("faith_journal_entries").update({ share_with_coach: true }).eq("id", id)).error).not.toBeNull();
     expect((await m.client.from("faith_journal_entries").insert({ user_id: m.id, entry_date: today, kind: "request", body: "x", share_with_coach: true })).error).not.toBeNull();
@@ -43,7 +43,7 @@ describe.skipIf(!available)("consents enforced by the database (migration 089)",
   });
 
   it("changing the journal permission directly clears every mark (nothing marked earlier is ever sent)", async () => {
-    await svc.from("profiles").update({ faith_enabled: true, ai_data_consent_at: now(), journal_ai_consent_at: null }).eq("id", m.id);
+    await svc.from("profiles").update({ ai_data_consent_at: now(), journal_ai_consent_at: null }).eq("id", m.id);
     await entry(true); // an old mark, written outside the app's rules
     expect(await marked()).toBeGreaterThan(0);
     expect((await m.client.from("profiles").update({ journal_ai_consent_at: now() }).eq("id", m.id)).error).toBeNull();
@@ -53,7 +53,7 @@ describe.skipIf(!available)("consents enforced by the database (migration 089)",
   it("withdrawing AI consent directly also switches off health sharing, journal sharing and coaching memory", async () => {
     await svc
       .from("profiles")
-      .update({ faith_enabled: true, ai_data_consent_at: now(), health_ai_share_consent_at: now(), journal_ai_consent_at: now(), coach_memory_enabled: true })
+      .update({ ai_data_consent_at: now(), health_ai_share_consent_at: now(), journal_ai_consent_at: now(), coach_memory_enabled: true })
       .eq("id", m.id);
     const id = await entry();
     await m.client.from("faith_journal_entries").update({ share_with_coach: true }).eq("id", id);
@@ -65,9 +65,16 @@ describe.skipIf(!available)("consents enforced by the database (migration 089)",
     expect(await profile()).toMatchObject({ health_ai_share_consent_at: null, journal_ai_consent_at: null, coach_memory_enabled: false });
   });
 
-  it("turning faith features off switches journal sharing off", async () => {
-    await svc.from("profiles").update({ faith_enabled: true, ai_data_consent_at: now(), journal_ai_consent_at: now() }).eq("id", m.id);
-    await m.client.from("profiles").update({ faith_enabled: false }).eq("id", m.id);
+  it("the retired faith switch can no longer be turned off by a member, so it can no longer cut journal sharing by surprise", async () => {
+    // Until Phase 2 a member could turn "faith features" off, which also switched journal sharing off. The switch is
+    // retired (migration 103): the member's own journal permission and AI consent are the two controls that remain.
+    await svc.from("profiles").update({ ai_data_consent_at: now(), journal_ai_consent_at: now() }).eq("id", m.id);
+    const res = await m.client.from("profiles").update({ faith_enabled: false }).eq("id", m.id);
+    expect(res.error?.code).toBe("42501");
+    const after = await profile();
+    expect(after.journal_ai_consent_at).not.toBeNull();
+    // The member's own switch still works.
+    await m.client.from("profiles").update({ journal_ai_consent_at: null }).eq("id", m.id);
     expect((await profile()).journal_ai_consent_at).toBeNull();
   });
 

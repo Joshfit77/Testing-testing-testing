@@ -2,10 +2,28 @@ import { redirect } from "next/navigation";
 import { Logo } from "@/components/common/logo";
 import { SetupRequired } from "@/components/common/setup-required";
 import { OnboardingQuestionnaire } from "@/components/onboarding/onboarding-questionnaire";
+import { TRANSLATION } from "@/data/content";
+import { scriptureText } from "@/data/scripture";
+import { readOnboardingDraft } from "@/lib/domain/onboarding";
 import { isSupabaseConfigured } from "@/lib/env";
+import { getServerSupabase } from "@/lib/supabase/server";
 import { getProfile, requireUser } from "@/server/auth";
+import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
 
 export const metadata = { title: "Get started" };
+
+/** The two verses shown in the questionnaire: the BSB text, never typed by hand (src/data/scripture.ts). */
+const WELCOME_VERSE = {
+  reference: "1 Timothy 4:8",
+  text: scriptureText("1 Timothy 4:8", "For physical exercise is of limited value, but godliness is valuable in every way, holding promise for the present life and for the one to come."),
+};
+const FAITH_VERSE = {
+  reference: "1 Corinthians 6:19–20",
+  text: scriptureText(
+    "1 Corinthians 6:19–20",
+    "Do you not know that your body is a temple of the Holy Spirit who is in you, whom you have received from God? You are not your own; you were bought at a price. Therefore glorify God with your body.",
+  ),
+};
 
 export default async function OnboardingPage() {
   if (!isSupabaseConfigured()) return <SetupRequired />;
@@ -13,22 +31,27 @@ export default async function OnboardingPage() {
   const profile = await getProfile(user.id);
   if (profile?.onboarding_completed_at) redirect("/home");
 
+  // An unfinished questionnaire kept on the account (another device, a closed app, a new session). A missing table
+  // (code ahead of its migration) or an unreadable row simply means starting from the tab's own copy, or fresh.
+  const supabase = await getServerSupabase();
+  const [draftRes, biblicalAi] = await Promise.all([
+    supabase.from("onboarding_drafts").select("answers").eq("user_id", user.id).maybeSingle(),
+    biblicalAiFlagOn().catch(() => false),
+  ]);
+  const savedDraft = readOnboardingDraft(draftRes.data?.answers);
+
   return (
     <div className="hero-glow min-h-dvh">
-      <div className="mx-auto max-w-2xl px-4 pb-16 pt-6">
+      <div className="safe-top mx-auto max-w-2xl px-4 pb-10 pt-6">
         <Logo />
-        <h1 className="mt-6 font-display text-4xl font-bold uppercase">Let&apos;s build your plan</h1>
-        {/* The intro is read once, on the first question; later questions start straight under the heading. */}
-        <div className="mt-4">
+        <div className="mt-6">
           <OnboardingQuestionnaire
             userId={user.id}
             initialName={profile?.display_name ?? ""}
-            intro={
-              <p className="text-sm text-muted-foreground">
-                Five quick questions, then your plan: your first training program and a daily calorie budget. A few more are optional, and you can change any answer
-                later.
-              </p>
-            }
+            savedDraft={savedDraft}
+            welcomeVerse={{ ...WELCOME_VERSE, translation: TRANSLATION.code }}
+            faithVerse={{ ...FAITH_VERSE, translation: TRANSLATION.code }}
+            biblicalAi={biblicalAi}
           />
         </div>
       </div>

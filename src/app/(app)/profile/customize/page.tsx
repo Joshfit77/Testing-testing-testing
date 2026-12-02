@@ -17,8 +17,6 @@ export default async function CustomizeHomePage() {
     experience: (answers?.experience as ExperienceLevel | undefined) ?? null,
     daysPerWeek: (answers?.days_per_week as number | undefined) ?? null,
     sessionMinutes: (answers?.session_minutes as number | undefined) ?? null,
-    faithEnabled: profile.faith_enabled ?? true,
-    homeScripture: profile.home_scripture ?? true,
   });
   return (
     <div className="space-y-4">

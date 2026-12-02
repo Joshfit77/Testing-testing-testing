@@ -107,7 +107,6 @@ export interface AthleteSnapshot {
   /** False when optional wellness data (check-ins, sleep, limitation notes) is not shared with the AI provider. */
   wellnessShared?: boolean;
   challenge: { name: string; day: number; completedDays: number; totalDays: number } | null;
-  faithEnabled: boolean;
   /**
    * Prayer-journal entries the user explicitly chose to share with the coach ("Share with AI Coach",
    * off by default). Journals are otherwise never part of the context.

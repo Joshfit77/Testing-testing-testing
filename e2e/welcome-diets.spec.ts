@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { completeOnboarding, CONFIRMATION_LINK, getEmailLink, grantPlan, PASSWORD, signUpAndConfirm, uniqueEmail } from "./helpers";
+import { answerOnboarding, completeOnboarding, CONFIRMATION_LINK, getEmailLink, grantPlan, PASSWORD, signUpAndConfirm, uniqueEmail } from "./helpers";
 
 test.describe("welcome, sign-up and diets", () => {
-  test("Start free on the welcome page leads to sign-up, and setup asks weight, age, sex and height", async ({ page }) => {
+  test("Start free on the welcome page leads to sign-up, and setup asks name, biological sex, age, height and weight", async ({ page }) => {
     const email = uniqueEmail("welcome");
     await page.goto("/");
     await expect(page.getByText("Rooted in faith. Built for strength.")).toBeVisible();
@@ -20,36 +20,27 @@ test.describe("welcome, sign-up and diets", () => {
     await page.goto(await getEmailLink(email, CONFIRMATION_LINK));
 
     await page.waitForURL(/\/onboarding/);
-    await page.getByRole("button", { name: "Lose body fat", exact: true }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await page.getByRole("button", { name: "Under 1 year", exact: true }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click(); // schedule: the default
-    await page.getByRole("button", { name: /^Dumbbells only/ }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    // About you (one screen): sex is required (only used for calorie math).
-    await expect(page.getByText(/only for the calorie estimate/i)).toBeVisible();
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await expect(page.getByText("Please choose male, female or prefer not to say.")).toBeVisible();
-    await page.getByRole("button", { name: /^Back/ }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await page.getByRole("button", { name: "Female", exact: true }).click();
+    // The welcome states the mission, then the questions start with About you. The name given at sign-up is kept.
+    await expect(page.getByTestId("onboarding-welcome")).toContainText("grow in faith day by day");
+    await page.getByRole("button", { name: "Begin", exact: true }).click();
+    await expect(page.getByLabel("What should we call you?")).toHaveValue("Welcome Tester");
+    // Biological sex is required, with its purpose said next to the question.
+    await expect(page.getByText(/Used for physiological estimates only/)).toBeVisible();
     await page.getByLabel("Age").fill("29");
-    await page.getByLabel("Height (ft)").fill("5");
-    await page.getByLabel("Height (in)").fill("5");
-    await page.getByLabel(/Current weight/).fill("150");
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    // Ready: the defaults are named, and the optional questions are one tap away.
-    await expect(page.getByTestId("onboarding-defaults")).toContainText("lightly active");
-    await page.getByRole("button", { name: "Personalise more" }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click(); // optional second goal: Continue skips it too
-    await page.getByRole("button", { name: /^Continue/ }).click(); // weight goal is optional
-    await page.getByRole("button", { name: /^Not very active/ }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await page.getByRole("button", { name: /Mediterranean/ }).click();
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await page.getByRole("button", { name: "Build my plan" }).click(); // the display step is optional: build from here
-    await page.waitForURL(/\/plan/, { timeout: 60_000 });
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByText("Please choose Male or Female.")).toBeVisible();
+    await answerOnboarding(page, {
+      goal: "Lose body fat",
+      sex: "Female",
+      age: "29",
+      feet: "5",
+      inches: "5",
+      weightLb: "150",
+      experience: "Beginner",
+      equipment: /^Limited equipment/,
+      activity: /^Not very active/,
+      diet: /Mediterranean/,
+    });
     await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
 
     await page.goto("/nutrition/diets");

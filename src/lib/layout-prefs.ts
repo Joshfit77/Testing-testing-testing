@@ -140,10 +140,10 @@ export interface HomeProfile {
   experience: ExperienceLevel | null;
   daysPerWeek: number | null;
   sessionMinutes: number | null;
-  faithEnabled: boolean;
-  /** The existing "Scripture card on Home" setting: off hides the verse module. */
-  homeScripture: boolean;
 }
+
+/** Home modules a member can move but never hide: starting today's workout, and the verse of the day. */
+export const ALWAYS_ON_HOME: readonly HomeModule[] = ["workout", "verse"];
 
 /**
  * The default Home order for a member, from their answers. Today's workout is always first: starting it is the one
@@ -154,7 +154,6 @@ export interface HomeProfile {
  * - conditioning, athletic and combat sports: recovery higher;
  * - a short schedule (3 days or fewer at 30 minutes or less, the "busy parent" pattern): nutrition and Faith only,
  *   the rest further down;
- * - Faith switched off in onboarding: the Faith modules move last (never removed: Faith is always a tab).
  * Quick actions come last and start hidden (DEFAULT_HIDDEN_HOME); the header's Quick add covers them.
  */
 export function defaultHomeOrder(p: HomeProfile): HomeModule[] {
@@ -167,8 +166,6 @@ export function defaultHomeOrder(p: HomeProfile): HomeModule[] {
   else order = ["workout", "nutrition", "faith", "verse", "week", "report", "sleep", "calendar"];
   // The compact summaries (running, achievements, habits) follow "This week".
   order = order.flatMap((m): HomeModule[] => (m === "week" ? ["week", "run", "achievements", "habits"] : [m]));
-  // Habits are the daily faith practices, so they move with Faith.
-  if (!p.faithEnabled) order = [...order.filter((m) => m !== "faith" && m !== "verse" && m !== "habits"), "habits", "faith", "verse"];
   return [...order, "quick"];
 }
 
@@ -178,9 +175,9 @@ export function homeLayout(p: HomeProfile, prefs: LayoutPrefs): HomeModule[] {
   const chosen = prefs.home?.order ?? [];
   const order = [...chosen.filter((m) => base.includes(m)), ...base.filter((m) => !chosen.includes(m))];
   const hidden = new Set(prefs.home?.hidden ?? []);
-  if (!p.homeScripture) hidden.add("verse");
-  // Today's workout can't be hidden: it is the one thing the app is for, and Start lives there.
-  return order.filter((m) => m === "workout" || !hidden.has(m));
+  // Two modules can be moved but not hidden. Today's workout: it is the one thing the app is for, and Start lives
+  // there. The verse of the day: Scripture on Home is part of what the app is, not a setting (Phase 2).
+  return order.filter((m) => ALWAYS_ON_HOME.includes(m) || !hidden.has(m));
 }
 
 /** Is a member under 18, from a birth year (null when unknown)? Used only for nutrition safeguards, never to limit training. */

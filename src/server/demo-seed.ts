@@ -72,7 +72,6 @@ export async function seedSampleProfile(id: string): Promise<void> {
       // 28 years old (fictional sample member).
       birth_year: Number(TODAY.slice(0, 4)) - 28,
       height_cm: 180,
-      faith_enabled: true,
       timezone: TZ,
       onboarding_completed_at: consented,
       ai_data_consent_at: consented,

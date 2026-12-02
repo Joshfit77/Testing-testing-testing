@@ -91,8 +91,9 @@ const FAITH: Record<JsWeekday, string> = {
   6: "Steward the strength you've been given. Your workout is ready.",
 };
 
-export function reminderMessage(style: ReminderStyle, day: JsWeekday, faithEnabled: boolean): { title: string; body: string } {
-  const useFaith = style === "faith" && faithEnabled;
+/** The workout reminder in the style the member chose in their notification settings (their choice, always offered). */
+export function reminderMessage(style: ReminderStyle, day: JsWeekday): { title: string; body: string } {
+  const useFaith = style === "faith";
   return { title: useFaith ? "Rooted in faith. Built for strength." : "Time to train", body: (useFaith ? FAITH : FRIENDLY)[day] };
 }
 

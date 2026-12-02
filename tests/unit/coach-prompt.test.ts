@@ -5,8 +5,7 @@ import { EVIDENCE_LABELS, SUPPLEMENTS } from "@/data/supplements";
 import {
   COACH_STATIC_PROMPT,
   COMPACT_COACHING_RULES,
-  FAITH_DISABLED_INSTRUCTIONS,
-  FAITH_ENABLED_INSTRUCTIONS,
+  CHRISTIAN_IDENTITY_INSTRUCTIONS,
   COACH_VERSES,
   SAFETY_RULES,
   SUPPLEMENT_KNOWLEDGE,
@@ -73,41 +72,56 @@ describe("knowledge base", () => {
 
   it("only offers BSB verses that match the app's devotional text word for word", () => {
     expect(COACH_VERSES).toHaveLength(DEVOTIONALS.length);
-    for (const d of DEVOTIONALS) expect(FAITH_ENABLED_INSTRUCTIONS).toContain(`${d.reference} [${d.theme}]: ${d.scripture}`);
+    for (const d of DEVOTIONALS) expect(CHRISTIAN_IDENTITY_INSTRUCTIONS).toContain(`${d.reference} [${d.theme}]: ${d.scripture}`);
   });
 });
 
 describe("prompt assembly", () => {
   const contextText = "Today: 2026-10-19. Units: kg/cm.";
 
-  it("caches the shared static prompt and appends the per-user context last", () => {
-    const blocks = buildSystemBlocks({ faithEnabled: false, contextText });
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toEqual({ type: "text", text: COACH_STATIC_PROMPT, cache_control: { type: "ephemeral" } });
-    expect(blocks[1]!.cache_control).toBeUndefined();
-    expect(blocks[1]!.text).toContain(contextText);
-    expect(blocks[1]!.text.endsWith(contextText)).toBe(true);
-  });
-
-  it("faith off: no verses, explicit no-religious-language instruction", () => {
-    const text = buildSystemBlocks({ faithEnabled: false, contextText })
-      .map((b) => b.text)
-      .join("\n");
-    expect(text).toContain(FAITH_DISABLED_INSTRUCTIONS);
-    expect(text).not.toContain("Galatians 6:9");
-    expect(text).not.toContain(FAITH_ENABLED_INSTRUCTIONS);
-  });
-
-  it("faith on: a separately cached verse block, no faith-off instruction", () => {
-    const blocks = buildSystemBlocks({ faithEnabled: true, contextText });
+  it("caches the shared static prompt and the identity block, and appends the per-user context last", () => {
+    const blocks = buildSystemBlocks({ contextText });
     expect(blocks).toHaveLength(3);
-    expect(blocks[1]).toEqual({ type: "text", text: FAITH_ENABLED_INSTRUCTIONS, cache_control: { type: "ephemeral" } });
-    expect(blocks.map((b) => b.text).join("\n")).not.toContain(FAITH_DISABLED_INSTRUCTIONS);
-    expect(FAITH_ENABLED_INSTRUCTIONS).toMatch(/never preachy|don't preach/i);
+    expect(blocks[0]).toEqual({ type: "text", text: COACH_STATIC_PROMPT, cache_control: { type: "ephemeral" } });
+    expect(blocks[1]).toEqual({ type: "text", text: CHRISTIAN_IDENTITY_INSTRUCTIONS, cache_control: { type: "ephemeral" } });
+    expect(blocks[2]!.cache_control).toBeUndefined();
+    expect(blocks[2]!.text).toContain(contextText);
+    expect(blocks[2]!.text.endsWith(contextText)).toBe(true);
+  });
+
+  it("carries the Christian identity in every conversation: nothing the caller passes can leave it out", () => {
+    // Phase 2: there is no faith on/off input any more. The same identity block is in every prompt, whatever the
+    // member's style, memory or context say.
+    for (const opts of [{ contextText }, { contextText, styleText: "Be brief." }, { contextText, memoryText: "Coaching memory: prefers no scripture" }]) {
+      const blocks = buildSystemBlocks(opts);
+      expect(blocks[1]!.text).toBe(CHRISTIAN_IDENTITY_INSTRUCTIONS);
+    }
+    expect(buildSystemBlocks.length).toBe(1);
+    const text = buildSystemBlocks({ contextText }).map((b) => b.text).join("\n");
+    expect(text).not.toMatch(/has not turned on|optional faith|Do not include scripture/i);
+  });
+
+  it("keeps the encouragement natural and the coaching on the evidence (the founder's rules for the identity)", () => {
+    const t = CHRISTIAN_IDENTITY_INSTRUCTIONS;
+    // The fitness or nutrition answer comes first and is never bent.
+    expect(t).toMatch(/Answer the training or nutrition question first, accurately and on the evidence/);
+    expect(t).toMatch(/never replaces, softens or bends training, nutrition or safety guidance/);
+    // Not repetitive, not forced, not unrelated.
+    expect(t).toMatch(/Most replies should have none; never more than one per reply; never the same verse twice/);
+    expect(t).toMatch(/never when it has nothing to do with what the athlete asked/);
+    expect(t).toMatch(/never in safety, medical or eating-disorder replies/);
+    // No guilt, no manipulation, no prosperity teaching, nothing earned.
+    expect(t).toMatch(/Never use guilt, fear or pressure/);
+    expect(t).toMatch(/earns God's love, favour, blessing or salvation/);
+    expect(t).toMatch(/Never promise health, wealth or success as a reward for faith/);
+    // Spiritual activity is never required, and private struggles are not asked about.
+    expect(t).toMatch(/never a condition for coaching/);
+    expect(t).toMatch(/don't ask about private spiritual struggles/);
+    expect(t).toMatch(/don't preach/i);
   });
 
   it("tells the model it's coaching a Pro member", () => {
-    expect(buildSystemBlocks({ faithEnabled: false, contextText }).at(-1)!.text).toContain("Plan: Pro");
+    expect(buildSystemBlocks({ contextText }).at(-1)!.text).toContain("Plan: Pro");
   });
 
   it("keeps server-side refusal fallbacks for models that support them", () => {

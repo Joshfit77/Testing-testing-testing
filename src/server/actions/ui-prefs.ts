@@ -12,7 +12,6 @@ const prefsSchema = z
   .object({
     textSize: z.enum(["default", "large", "xlarge"]).optional(),
     reduceMotion: z.boolean().optional(),
-    homeScripture: z.boolean().optional(),
     /** Bible reader: words of Jesus in red. */
     redLetters: z.boolean().optional(),
     /** Bible reader: dark or light reading page. */
@@ -39,7 +38,6 @@ export async function updateUiPrefsAction(input: UiPrefsInput): Promise<ActionSt
   const row: Record<string, unknown> = {};
   if (parsed.data.textSize !== undefined) row.text_size = parsed.data.textSize;
   if (parsed.data.reduceMotion !== undefined) row.reduce_motion = parsed.data.reduceMotion;
-  if (parsed.data.homeScripture !== undefined) row.home_scripture = parsed.data.homeScripture;
   if (parsed.data.redLetters !== undefined) row.bible_red_letters = parsed.data.redLetters;
   if (parsed.data.biblePageTheme !== undefined) row.bible_page_theme = parsed.data.biblePageTheme;
   if (parsed.data.layout !== undefined) row.layout_prefs = parsed.data.layout;

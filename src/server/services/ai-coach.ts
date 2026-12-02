@@ -601,7 +601,6 @@ export async function coachTurn(params: {
   const memory = context.snapshot.memory;
   const system = buildSystemBlocks({
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
-    faithEnabled: context.snapshot.faithEnabled,
     contextText: context.text,
     memoryText: memory?.enabled
       ? formatMemoriesForContext(memory.items, { wellnessConsent: memory.wellnessConsent, chatMemoryOff })

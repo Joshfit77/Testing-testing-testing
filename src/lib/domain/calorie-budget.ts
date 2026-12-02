@@ -1,5 +1,5 @@
 import { macroSplitForDiet, type DietType } from "@/lib/domain/diets";
-import { mifflinStJeor, type Sex } from "@/lib/domain/nutrition";
+import { MIFFLIN_SEX_GAP, isBiologicalSex, mifflinStJeor, type Sex } from "@/lib/domain/nutrition";
 import type { PrimaryGoal } from "@/lib/domain/types";
 
 /**
@@ -28,9 +28,13 @@ export const KCAL_PER_KG = 7700;
 /** The highest daily target that can be saved (the nutrition_goals check constraint and the targets form). */
 export const MAX_CALORIE_TARGET = 8000;
 
-/** Lowest daily budget we will suggest without medical supervision. */
+/**
+ * Lowest daily budget we will suggest without medical supervision: 1,500 kcal for men and 1,200 for women (the
+ * commonly used minimums). An older account without Male or Female gets the higher of the two: when we don't know,
+ * the cautious floor is the one that can't be too low for either.
+ */
 export function calorieFloor(sex: Sex | null | undefined): number {
-  return sex === "male" ? 1500 : sex === "female" ? 1200 : 1350;
+  return sex === "female" ? 1200 : 1500;
 }
 
 export function isActivityLevel(v: unknown): v is ActivityLevel {
@@ -83,11 +87,20 @@ export interface CalorieBudget {
   floored: boolean;
   /** Weekly change the budget actually supports, in kg. */
   effectiveWeeklyChangeKg: number;
+  /**
+   * What the resting-energy estimate stands on: the member's biological sex, or (an older account without it) the
+   * midpoint of the male and female estimates. A midpoint is shown with its range and a request to add the answer.
+   */
+  basis: "sex_specific" | "midpoint";
+  /** With a midpoint: maintenance by the female and by the male equation, the range the real estimate lies in. */
+  maintenanceRange: [number, number] | null;
 }
 
 export function calorieBudget(input: BudgetInput): CalorieBudget {
   const factor = ACTIVITY_INFO[input.activity].factor;
-  const maintenance = Math.round(mifflinStJeor(input.weightKg, input.heightCm, input.age, input.sex ?? "unspecified") * factor);
+  const maintenance = Math.round(mifflinStJeor(input.weightKg, input.heightCm, input.age, input.sex) * factor);
+  const known = isBiologicalSex(input.sex);
+  const halfGap = (MIFFLIN_SEX_GAP / 2) * factor;
   // Cap the daily change at 1,000 kcal and never cut more than 25% of maintenance.
   let adjust = (input.weeklyChangeKg * KCAL_PER_KG) / 7;
   adjust = Math.max(-1000, Math.min(1000, adjust));
@@ -107,6 +120,8 @@ export function calorieBudget(input: BudgetInput): CalorieBudget {
     dailyAdjustment,
     floored,
     effectiveWeeklyChangeKg: Math.round(((dailyAdjustment * 7) / KCAL_PER_KG) * 100) / 100,
+    basis: known ? "sex_specific" : "midpoint",
+    maintenanceRange: known ? null : [Math.round(maintenance - halfGap), Math.round(maintenance + halfGap)],
   };
 }
 

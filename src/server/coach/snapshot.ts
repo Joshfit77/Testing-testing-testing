@@ -135,7 +135,7 @@ export async function loadProgramWeek(supabase: SupabaseClient, programId: strin
 export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: string): Promise<AthleteSnapshot> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("unit_system, birth_year, height_cm, sex, faith_enabled, wellness_consent_at, timezone, step_goal, coach_memory_enabled, ai_data_consent_at, health_ai_share_consent_at, journal_ai_consent_at")
+    .select("unit_system, birth_year, height_cm, sex, wellness_consent_at, timezone, step_goal, coach_memory_enabled, ai_data_consent_at, health_ai_share_consent_at, journal_ai_consent_at")
     .eq("id", userId)
     .maybeSingle();
   const tz = (profile?.timezone as string) || "UTC";
@@ -180,9 +180,9 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
       .maybeSingle(),
     getActiveProgramRef(supabase, userId),
     loadBudgetContext(supabase, userId).catch(() => null),
-    // Prayer journal: private by default. Read only with the separate journal permission (migration 080), the AI consent
-    // and faith features all on, and then only entries the member marked "Share with AI Coach". Turning any of them
-    // off stops every journal excerpt reaching the AI provider.
+    // Prayer journal: private by default. Read only with the separate journal permission (migration 080) and the AI
+    // consent both on, and then only entries the member marked "Share with AI Coach". Turning either off stops every
+    // journal excerpt reaching the AI provider.
     journalSharingAllowed(profile)
       ? supabase
           .from("faith_journal_entries")
@@ -285,7 +285,6 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
     // A check-in is wellness data: sent only with wellness consent on top of the AI consent.
     readiness: readinessRes.data && wellnessAiAllowed(profile) ? { score: readinessRes.data.readiness_score as number, date: readinessRes.data.checked_on as string } : null,
     challenge,
-    faithEnabled: Boolean(profile?.faith_enabled),
     // Filtered again here so nothing unshared can reach the coach even if the query changes.
     sharedJournal: journalEntriesForCoach(journalRes.data as Parameters<typeof journalEntriesForCoach>[0]),
     memory: {

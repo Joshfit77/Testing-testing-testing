@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BIOLOGICAL_SEXES } from "@/lib/domain/nutrition";
 import { DIET_TYPES } from "@/lib/domain/diets";
 import {
   DIETARY_PREFERENCES,
@@ -64,9 +65,10 @@ export const onboardingSchema = z
     limitations: z.string().trim().max(1000).optional().default(""),
     wellnessConsent: z.boolean().default(false),
     dietaryPreferences: z.array(z.enum(DIETARY_PREFERENCES)).max(DIETARY_PREFERENCES.length),
-    sex: z.enum(["male", "female", "unspecified"], { message: "Choose male, female or prefer not to say" }),
+    // Male or Female. Optional here only: this is the edit form, where an older account without an answer can save
+    // its other preferences and keep what it has (nothing is assigned for it).
+    sex: z.enum(BIOLOGICAL_SEXES, { message: "Choose Male or Female" }).optional(),
     dietType: z.enum(DIET_TYPES).default("balanced"),
-    faithEnabled: z.boolean().default(false),
     secondaryGoal: z.enum(SECONDARY_GOALS).nullable().optional(),
     textSize: z.enum(["default", "large", "xlarge"]).optional(),
     reduceMotion: z.boolean().optional(),
@@ -89,7 +91,7 @@ const goalWeightSchema = z.preprocess(
 export const onboardingPlanSchema = z.object({
   displayName: z.string().trim().min(1, "Please enter your name").max(60),
   primaryGoal: z.enum(PRIMARY_GOALS, { message: "Choose your main goal" }),
-  sex: z.enum(["male", "female", "unspecified"], { message: "Choose male, female or prefer not to say" }),
+  sex: z.enum(BIOLOGICAL_SEXES, { message: "Choose Male or Female" }),
   age: z.coerce.number().int().min(18, "Narrow Gate Fitness is available to adults (18+) at launch.").max(100, "Check your age"),
   unitSystem: unitSystemSchema,
   heightCm: z.coerce.number().min(90, "Check your height").max(260, "Check your height"),
@@ -105,7 +107,8 @@ export const onboardingPlanSchema = z.object({
     .refine((m) => (SESSION_MINUTES as readonly number[]).includes(m), "Choose a session length"),
   equipment: z.array(z.enum(EQUIPMENT)).min(1, "Choose your equipment").max(EQUIPMENT.length),
   dietType: z.enum(DIET_TYPES).default("balanced"),
-  faithEnabled: z.boolean().default(false),
+  /** What the member avoids, with their diet style where that is one (dietaryPreferencesFor). Absent = no preference. */
+  dietaryPreferences: z.array(z.enum(DIETARY_PREFERENCES)).max(DIETARY_PREFERENCES.length).optional(),
   /** Optional steps: a second goal, and text size / reduce motion (written to the profile). */
   secondaryGoal: z.enum(SECONDARY_GOALS).nullable().optional(),
   textSize: z.enum(["default", "large", "xlarge"]).optional(),
@@ -127,7 +130,6 @@ export const profileUpdateSchema = z.object({
   unitSystem: unitSystemSchema,
   heightCm: optionalNumber(90, 260),
   timezone: z.string().trim().min(1).max(64),
-  faithEnabled: z.boolean(),
 });
 
 // --------------------------------------------------------------------------- Custom program builder

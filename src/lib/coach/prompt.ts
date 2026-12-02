@@ -7,7 +7,7 @@
  * is never cached across users.
  */
 import type Anthropic from "@anthropic-ai/sdk";
-import { COACH_STATIC_PROMPT, FAITH_DISABLED_INSTRUCTIONS, FAITH_ENABLED_INSTRUCTIONS, PRO_PLAN_NOTE } from "./knowledge";
+import { COACH_STATIC_PROMPT, CHRISTIAN_IDENTITY_INSTRUCTIONS, PRO_PLAN_NOTE } from "./knowledge";
 
 /** Models that accept server-side refusal fallbacks in the `"default"` routing form. */
 const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"]);
@@ -51,16 +51,16 @@ export function fitStoredReply(reply: string, max = REPLY_MAX_CHARS): string {
   return `${(cut > room * 0.8 ? head.slice(0, cut) : head).trimEnd()}\n\n${SHORTENED_NOTE}`;
 }
 
-export function buildSystemBlocks(opts: { faithEnabled: boolean; contextText: string; memoryText?: string | null; styleText?: string | null }): Anthropic.Beta.BetaTextBlockParam[] {
-  const blocks: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: COACH_STATIC_PROMPT, cache_control: { type: "ephemeral" } }];
-  if (opts.faithEnabled) blocks.push({ type: "text", text: FAITH_ENABLED_INSTRUCTIONS, cache_control: { type: "ephemeral" } });
-  blocks.push({
-    type: "text",
-    text: [opts.faithEnabled ? null : FAITH_DISABLED_INSTRUCTIONS, PRO_PLAN_NOTE, opts.styleText ?? null, `Athlete context (this user's own logged data, loaded just now):\n${opts.contextText}`, opts.memoryText ?? null]
-      .filter(Boolean)
-      .join("\n\n"),
-  });
-  return blocks;
+export function buildSystemBlocks(opts: { contextText: string; memoryText?: string | null; styleText?: string | null }): Anthropic.Beta.BetaTextBlockParam[] {
+  return [
+    { type: "text", text: COACH_STATIC_PROMPT, cache_control: { type: "ephemeral" } },
+    // The app's Christian identity goes to every conversation (it is not a member setting), so it is cached with the rest.
+    { type: "text", text: CHRISTIAN_IDENTITY_INSTRUCTIONS, cache_control: { type: "ephemeral" } },
+    {
+      type: "text",
+      text: [PRO_PLAN_NOTE, opts.styleText ?? null, `Athlete context (this user's own logged data, loaded just now):\n${opts.contextText}`, opts.memoryText ?? null].filter(Boolean).join("\n\n"),
+    },
+  ];
 }
 
 /**

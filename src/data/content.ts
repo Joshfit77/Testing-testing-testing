@@ -228,7 +228,6 @@ export const FEATURE_FLAGS = [
   { key: "ai_coach", enabled: true, description: "Enable the AI coach for eligible plans." },
   { key: "ai_plan_generation", enabled: true, description: "Allow AI-generated workout plan proposals." },
   { key: "food_search", enabled: true, description: "Enable external food database search (requires USDA_FDC_API_KEY)." },
-  { key: "faith_section", enabled: true, description: "Show the optional Faith section to users who opt in." },
   { key: "signups", enabled: true, description: "Allow new account registration." },
 ];
 

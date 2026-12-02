@@ -63,7 +63,7 @@ const sync = (over: Partial<NotificationSync> = {}): NotificationSync => ({
   faith: FAITH_REMINDER_KINDS.map(defaultFaithReminder),
   app: APP_REMINDER_KINDS.map((k) => (k === "dinner" || k === "winddown" ? { ...defaultAppReminder(k), enabled: true, time: "23:59" } : defaultAppReminder(k))),
   prefs: { ...DEFAULT_NOTIFICATION_PREFS },
-  context: { today, timezone: "UTC", faithEnabled: true, journeyActive: false, done: { ...NOTHING_DONE }, training: { hasProgram: false, workoutDates: [] }, openPrayerRequests: 0 },
+  context: { today, timezone: "UTC", journeyActive: false, done: { ...NOTHING_DONE }, training: { hasProgram: false, workoutDates: [] }, openPrayerRequests: 0 },
   ...over,
 });
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Bot, Check, Dumbbell, HeartPulse, LineChart, Salad, ShieldCheck } from "lucide-react";
+import { Bot, Check, Dumbbell, HeartPulse, Salad, ShieldCheck } from "lucide-react";
+import { LatinCross } from "@/components/icons/latin-cross";
 import { Logo } from "@/components/common/logo";
 import { Button } from "@/components/ui/button";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -17,12 +18,19 @@ const GATE_VERSE = scriptureText(
   "Enter through the narrow gate. For wide is the gate and broad is the way that leads to destruction, and many enter through it. But small is the gate and narrow the way that leads to life, and only a few find it.",
 );
 
+/** What the app is for, in three lines: shown under the verse so a first-time visitor knows before signing up. */
+const MISSION = [
+  { title: "Discipline", body: "Train with purpose: programs built around your goal, schedule and equipment." },
+  { title: "Stewardship", body: "Care for the body you were given: honest nutrition, rest and recovery." },
+  { title: "Faith", body: "Grow daily: Scripture, prayer and devotionals alongside your training." },
+];
+
 const FEATURES = [
   { icon: Dumbbell, title: "Programs that adapt", body: "Strength, hypertrophy, strongman, combat conditioning, mobility and more — matched to your goals and equipment." },
-  { icon: HeartPulse, title: "Log every rep", body: "A fast workout logger with rest timer, substitutions and personal records. Your session survives reloads." },
-  { icon: Bot, title: "AI coach (Pro)", body: "Ask about technique, progression and recovery using your own log. Suggested changes are saved only when you approve them." },
+  { icon: HeartPulse, title: "Log every rep, see your progress", body: "A fast workout logger with rest timer, substitutions and personal records, and charts of your lifts, bodyweight and consistency." },
+  { icon: LatinCross, title: "Scripture every day", body: "The whole Bible (Berean Standard Bible), a verse and devotional each day, reading journeys and a private prayer journal." },
   { icon: Salad, title: "Free food tracking", body: "Search a USDA-based food database, scan barcodes and track calories, macros and water — free. Estimates are clearly labeled." },
-  { icon: LineChart, title: "Progress you can see", body: "Bodyweight, lift trends, volume and consistency charts with 7-day to 1-year views." },
+  { icon: Bot, title: "AI coach (Pro)", body: "Ask about technique, progression and recovery using your own log. Suggested changes are saved only when you approve them." },
   { icon: ShieldCheck, title: "Private by design", body: "Your data is isolated to your account. Export or delete it any time." },
 ];
 
@@ -72,16 +80,24 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               </Button>
             </div>
             {isDemoMode() && <DemoEntry className="animate-fade-up mt-6 w-full max-w-sm [animation-delay:160ms]" />}
-            <p className="mt-6 max-w-md text-sm text-muted-foreground">
-              Premium training programs, precise workout tracking, nutrition and an AI coach, for every athlete, whatever you
-              believe. An optional faith and discipline section is there if you want it.
+            <p className="mt-6 max-w-md text-sm text-muted-foreground" data-testid="welcome-mission">
+              A Christian fitness app for training the body with discipline, caring for your health as stewardship, and growing in
+              faith day by day.
             </p>
+            <ul className="mt-6 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-3" aria-label="What Narrow Gate Fitness is for">
+              {MISSION.map((m) => (
+                <li key={m.title} className="rounded-2xl border border-border bg-card/70 px-4 py-3">
+                  <p className="t-eyebrow text-gold">{m.title}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{m.body}</p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
         <section className="mx-auto max-w-6xl px-4 py-16 md:px-8" aria-labelledby="features-title">
           <h2 id="features-title" className="font-display text-3xl font-bold uppercase tracking-wide">
-            Everything you need to train well
+            Everything you need to train well and grow in faith
           </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (

@@ -252,7 +252,7 @@ describe("quoted phrases inside faith commentary", () => {
     ...RANKS.flatMap((r) => quotedIn(`rank ${r.name}`, [r.theme], [r.reference])),
     ...Object.entries(FAITH_REMINDER_INFO).flatMap(([k, i]) => quotedIn(`faith reminder ${k}`, [i.title, i.body, i.description], Object.keys(BSB_FRAGMENTS))),
     ...Object.entries(APP_REMINDER_INFO).flatMap(([k, i]) => quotedIn(`reminder ${k}`, strings(i), Object.keys(BSB_FRAGMENTS))),
-    ...([0, 1, 2, 3, 4, 5, 6] as const).flatMap((d) => quotedIn(`workout reminder (faith), weekday ${d}`, strings(reminderMessage("faith", d, true)), Object.keys(BSB_FRAGMENTS))),
+    ...([0, 1, 2, 3, 4, 5, 6] as const).flatMap((d) => quotedIn(`workout reminder (faith), weekday ${d}`, strings(reminderMessage("faith", d)), Object.keys(BSB_FRAGMENTS))),
     ...quotedIn("journey rule copy", [JOURNEY_RULE, RESTART_MESSAGE, RULE_GRACE, ...Object.values(REASON_TEXT)], [RESTART_REFERENCE]),
   ];
 
@@ -277,7 +277,7 @@ describe("quoted phrases inside faith commentary", () => {
 describe("reminders that quote Scripture", () => {
   it("the faith-style workout reminder quotes only exact BSB fragments, with reference and translation", () => {
     for (const d of [0, 1, 2, 3, 4, 5, 6] as const) {
-      const { body } = reminderMessage("faith", d, true);
+      const { body } = reminderMessage("faith", d);
       for (const m of body.matchAll(/“([^”]+)”\s*\(([^,()]+\d+:\d+[^,()]*), BSB\)/g)) expect(bsb(m[2]!), m[2]).toContain(m[1]!);
       // No quotation marks without a reference: nothing reads as Scripture unless it is cited.
       expect((body.match(/“/g) ?? []).length).toBe([...body.matchAll(/“[^”]+”\s*\([^()]+, BSB\)/g)].length);

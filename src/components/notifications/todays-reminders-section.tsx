@@ -10,7 +10,7 @@ import { loadNotificationSettings, loadPlannerContext } from "@/server/services/
  * Home: cancels today's reminders on this phone for what's already done, and (where this device can't show
  * notifications) lists today's reminders instead. Renders nothing until the member has turned a reminder on.
  */
-export async function TodaysRemindersSection({ supabase, userId, profile }: { supabase: SupabaseClient; userId: string; profile: { timezone?: string | null; faith_enabled?: boolean | null } }) {
+export async function TodaysRemindersSection({ supabase, userId, profile }: { supabase: SupabaseClient; userId: string; profile: { timezone?: string | null } }) {
   try {
     // Settings first (three small reads): most members have no reminder on, and then nothing else is loaded.
     const settings = await loadNotificationSettings(supabase, userId);

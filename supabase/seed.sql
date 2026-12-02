@@ -15534,7 +15534,6 @@ insert into public.program_exercises (day_id, exercise_id, position, sets, reps,
 insert into public.feature_flags (key, enabled, description) values ('ai_coach', true, 'Enable the AI coach for eligible plans.') on conflict (key) do update set description = excluded.description;
 insert into public.feature_flags (key, enabled, description) values ('ai_plan_generation', true, 'Allow AI-generated workout plan proposals.') on conflict (key) do update set description = excluded.description;
 insert into public.feature_flags (key, enabled, description) values ('food_search', true, 'Enable external food database search (requires USDA_FDC_API_KEY).') on conflict (key) do update set description = excluded.description;
-insert into public.feature_flags (key, enabled, description) values ('faith_section', true, 'Show the optional Faith section to users who opt in.') on conflict (key) do update set description = excluded.description;
 insert into public.feature_flags (key, enabled, description) values ('signups', true, 'Allow new account registration.') on conflict (key) do update set description = excluded.description;
 
 -- Public content

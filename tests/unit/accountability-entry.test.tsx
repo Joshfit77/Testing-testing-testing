@@ -11,7 +11,7 @@ vi.mock("@/server/flags", async (original) => ({ ...(await original<typeof impor
 vi.mock("@/server/auth", () => ({
   requireOnboardedUser: async () => ({
     user: { id: "u1", email: "member@example.com" },
-    profile: { display_name: "M", unit_system: "metric", height_cm: 180, timezone: "UTC", faith_enabled: false, text_size: "default", reduce_motion: false, wellness_consent_at: null, ai_data_consent_at: null },
+    profile: { display_name: "M", unit_system: "metric", height_cm: 180, timezone: "UTC", text_size: "default", reduce_motion: false, wellness_consent_at: null, ai_data_consent_at: null },
   }),
   getUserPlan: async () => "free",
 }));

@@ -27,6 +27,7 @@ import { getAiAllowance } from "@/server/services/ai-coach";
 import { isFoodSearchConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
 import { mealPhotoFlagOn } from "@/server/meal-photo";
+import { BudgetBasisNotice } from "@/components/nutrition/budget-basis-notice";
 import { deleteCustomFoodAction, deleteMealItemAction, markPlannedEatenAction } from "@/server/actions/nutrition";
 import { getNutritionDaily } from "@/server/services/progress";
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
@@ -536,6 +537,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
               Change your goal weight, weekly pace or daily activity and we&apos;ll recalculate your calories and macros (an estimate).
               {ctx?.budget ? ` Maintenance is about ${ctx.budget.maintenance} kcal/day before workouts.` : ""}
             </p>
+            <BudgetBasisNotice budget={ctx?.budget} />
             <BudgetForm units={units} goalWeightKg={ctx?.goalWeightKg ?? null} weeklyChangeKg={ctx?.weeklyChangeKg ?? null} activity={ctx?.activity ?? null} />
           </div>
           <h4 className="mb-2 text-sm font-semibold">Custom targets</h4>

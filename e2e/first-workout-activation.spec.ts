@@ -76,7 +76,7 @@ test.describe("first-workout activation (measured)", () => {
         marks[name] = { ms: Date.now() - t0, taps: a.taps, typed: a.typed };
       };
 
-      await answerOnboarding(page, { experience: "Brand new to training", equipment: /^Dumbbells only/ });
+      await answerOnboarding(page, { experience: "New to training", equipment: /^Limited equipment/ });
       await mark("onboardingDone");
 
       // The one obvious next step: start today's workout, wherever the app put the member after onboarding.

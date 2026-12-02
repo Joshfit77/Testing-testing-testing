@@ -35,7 +35,7 @@ describe.skipIf(!available)("prayer journal: separate permission before any entr
     [m, other] = await Promise.all([createTestUser("journal-ai"), createTestUser("journal-ai-other")]);
     current = m.client;
     const now = new Date().toISOString();
-    await svc.from("profiles").update({ onboarding_completed_at: now, timezone: "UTC", faith_enabled: true, ai_data_consent_at: now }).eq("id", m.id);
+    await svc.from("profiles").update({ onboarding_completed_at: now, timezone: "UTC", ai_data_consent_at: now }).eq("id", m.id);
   });
   afterAll(async () => Promise.all([deleteTestUser(m), deleteTestUser(other)]));
 
@@ -62,14 +62,12 @@ describe.skipIf(!available)("prayer journal: separate permission before any entr
     expect((await entries())[0]!.share_with_coach).toBe(false);
   });
 
-  it("can't be turned on without the AI consent, or with faith features off", async () => {
+  it("can't be turned on without the AI consent", async () => {
     const { setJournalAiShareAction } = await import("@/server/actions/profile");
     await svc.from("profiles").update({ ai_data_consent_at: null }).eq("id", m.id);
     expect(await setJournalAiShareAction(true)).toMatchObject({ ok: false, message: "Turn on the AI Coach first." });
-    await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString(), faith_enabled: false }).eq("id", m.id);
-    expect(await setJournalAiShareAction(true)).toMatchObject({ ok: false, message: "Turn on faith features first." });
     expect((await profile()).journal_ai_consent_at).toBeNull();
-    await svc.from("profiles").update({ faith_enabled: true }).eq("id", m.id);
+    await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", m.id);
   });
 
   it("once on, entries can be marked one by one; turning it on shares nothing, not even an entry marked before it existed", async () => {
