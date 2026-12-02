@@ -7,6 +7,7 @@ import { WebMembership } from "@/components/profile/web-membership";
 import { intervalForProduct, type BillingSource } from "@/lib/billing/paywall";
 import { storeRowAsSubscription } from "@/lib/billing/revenuecat";
 import { membershipComparison } from "@/lib/domain/membership";
+import { mealPhotoReleased } from "@/server/meal-photo";
 import { APPROVED_PRO_PRICE_CENTS, getPlans, stripeSubscriptionOpen, subscriptionToShow, yearlySavingsCents, yearlySavingsPercent, type BillingInterval } from "@/lib/domain/plans";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
@@ -52,7 +53,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const ai = await getAiAllowance(user.id, plan);
   const source = (entRes.data?.source as BillingSource | undefined) ?? "default";
   const ids = storeProductIds();
-  const comparison = membershipComparison();
+  // No row promises Meal photo until it is released to members (founder approval A).
+  const comparison = membershipComparison({ mealPhotoReleased: await mealPhotoReleased() });
 
   // The App Store / Google Play subscription that grants the current plan, if that's how the member pays.
   const storeSub =

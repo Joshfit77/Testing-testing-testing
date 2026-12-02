@@ -8,6 +8,23 @@
  * (src/lib/security-headers.ts). The style's tiles, fonts and icons must come from the same host as the style.
  */
 
+/**
+ * The provider the founders approved as the first street-map background (Phase 2, approval B): OpenFreeMap, read
+ * through MapLibre GL JS. Free, no account and no key, commercial use allowed, no uptime guarantee.
+ *
+ * It is a setting, not a dependency. Nothing in the app names this host except this record: the map is switched on,
+ * pointed at another provider or switched off by NEXT_PUBLIC_MAP_STYLE_URL alone, and the route is drawn by the app
+ * whether or not a background loads. The private preview uses this value. Production stays off until the privacy
+ * wording has been reviewed and the map has been checked on real phones (docs/premium-ux/MAP-PROVIDERS.md).
+ */
+export const APPROVED_MAP_PROVIDER = {
+  name: "OpenFreeMap",
+  styleUrl: "https://tiles.openfreemap.org/styles/dark",
+  origin: "https://tiles.openfreemap.org",
+  /** Shown on the map in full by the map library, from the provider's own style. */
+  attribution: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+} as const;
+
 export interface MapStyleConfig {
   /** The https URL of the style document. */
   url: string;

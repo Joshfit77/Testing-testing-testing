@@ -58,7 +58,8 @@ or changed by this update; see `docs/pro/PRICING_UPDATE_2026-11-27.md` for the o
 | Weight, measurements, progress photos, badges | ✓ | ✓ | never gated |
 | Progress-photo comparisons | — | ✓ | `advanced_analytics` |
 | Body Scan | — | ✓ | `canUseBodyScan`, database `has_plan('pro')` and consent |
-| AI coach, AI plans, AI meal plans, food-photo analysis, AI sleep coaching | — | ✓ | `ai_coach`, `assertAiAllowed`, `withAiRequest` |
+| AI coach, AI plans, AI meal plans, nutrition-label reading, AI sleep coaching | — | ✓ | `ai_coach`, `assertAiAllowed`, `withAiRequest` |
+| Meal photo (built, **not released**: off for members until IP counsel clears it; not advertised) | — | Pro, when released | strict `meal_photo` flag, `mealPhotoReleased` |
 | Faith & Discipline: Bible reading, prayer journal, devotionals, reading journeys and challenges | ✓ | ✓ | never gated |
 | AI Bible study helper | — | ✓ | `ai_bible_study` |
 
@@ -68,7 +69,12 @@ GPS recording left unsaved on the phone stays there until it's saved (with Pro) 
 
 ## AI allowance and cost
 
-- Free: no AI features (the AI coach, AI plans, food-photo analysis and other AI tools are Pro only).
+- Free: no AI features (the AI coach, AI plans, nutrition-label reading and other AI tools are Pro only).
+- Meal photo is built and switched off for members (founder decision, Phase 2). While it is unreleased no membership
+  screen promises it: the wording lives in `src/lib/domain/meal-photo-copy.ts` in a released and an unreleased form,
+  and `tests/unit/meal-photo-copy.test.ts` keeps the promise out of every plan description. Switching the
+  `meal_photo` flag on in production releases the feature and brings the wording back with it. The private preview
+  has the feature on for testing and still reads as unreleased.
 - Pro: 150 AI requests a calendar month, at most 10 of them on the advanced model (plan generations and complex
   questions; plan generations are capped at 10 as well), the rest on the fast model (`PLAN_PRO_AI_*`). On top of the
   request counts, a per-member AI cost budget of about $1.40 a month (`AI_MEMBER_MONTHLY_BUDGET_USD`, default from

@@ -37,19 +37,58 @@ provider's page only, not confirmed on the page. Nothing here has been paid for 
 - A phone's own GPS altitude can be missing (`altitude` may be `null`) and carries its own accuracy figure
   (`altitudeAccuracy`, also possibly `null`) [V, MDN]. Vertical accuracy figures in metres were not verified.
 
-## Decision taken in this pass
+## Founder decision (Phase 2, 2 December 2026)
 
-- The app draws the route itself on its own canvas and needs no provider for that. A basemap under the route is
-  optional and comes from **OpenFreeMap through MapLibre GL JS**, the only option verified as free, key-less and
-  allowed for commercial use.
-- It is switched on by configuration (`NEXT_PUBLIC_MAP_STYLE_URL`), on in the private preview, and **needs the
-  owner's approval before production**, because: the service has no uptime guarantee and can end without notice; a
-  member's device asks a third party for map tiles of the area on screen, which the privacy policy must disclose;
-  and the map adds about 300 kB to the run screens.
-- If the basemap can't load (no connection, the service is down, the device has no WebGL), the route is still drawn
-  on a plain grid, as before.
-- Elevation is recorded only from the device's own altitude readings and only when the device reports them as
+**OpenFreeMap is approved as the first map provider**, read through MapLibre GL JS. It is recorded once in code
+(`APPROVED_MAP_PROVIDER`, `src/lib/domain/map-style.ts`). No paid map service is used, and none may be introduced
+without the founders' approval.
+
+What that does and does not change:
+
+- **The private preview** uses it (as before).
+- **Production stays off.** `NEXT_PUBLIC_MAP_STYLE_URL` is empty in `.env.example`, and the route is drawn on a
+  plain background. Two things must be done first, and neither is done:
+  1. **Privacy wording** reviewed by counsel and published. The draft is in
+     `docs/phase-2/PRIVACY-DISCLOSURES-DRAFT.md`, section 1.
+  2. **Device verification** on real phones, below.
+- **The route never depends on the provider.** The app draws the route itself. If the street map cannot load (no
+  connection, the service is down, no WebGL), the route is shown on a plain background and the screen says so.
+- **The provider can be changed or removed by one setting.** Nothing under `src/` names the provider's host except
+  the record above (`tests/unit/map-style.test.ts`). To change provider, set `NEXT_PUBLIC_MAP_STYLE_URL` to another
+  MapLibre style on one https host and rebuild. To switch the map off, empty it. The exit route if a free public
+  service ends is a self-hosted PMTiles file (table above).
+- **Attribution** is shown on the map in full whenever a background is on, never folded behind a button:
+  "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", supplied by the provider's own style.
+- **Elevation** is recorded only from the device's own altitude readings and only when the device reports them as
   accurate enough; no outside elevation service is used.
+
+### Requests a member's device makes to a third party
+
+All of them go to one host, `tiles.openfreemap.org`, and only while a route map is on screen.
+
+| Request | When | Carries | Does not carry |
+|---|---|---|---|
+| The style document (`/styles/dark`) | Once each time a map opens | IP address, time, browser description, the site's name | Cookies, sign-in token, page address, anything about the route |
+| Map tiles (zoom, column, row) | As the area on screen changes; during a recording, as the member moves | The same, plus which square of the map is wanted | GPS points, the route, distance, pace, account |
+| Lettering and icons for the map | When first needed | The same as the style document | The same |
+
+Nothing is sent to the provider by Narrow Gate Fitness's servers. The Content-Security-Policy lets the browser
+connect to that one host only when the setting is on, and to no map host when it is off.
+
+### Device verification needed before production
+
+Cannot be done in the development environment (it has no phone, and its network cannot reach the provider).
+
+- [ ] iPhone (the installed app, current iOS): the street map appears under a saved route; pinch and the buttons
+      zoom; one finger scrolls the page.
+- [ ] iPhone: record a short walk with the map open; the map follows; lock the phone and return; the route is whole.
+- [ ] iPhone: aeroplane mode, open a saved run: the route shows on a plain background with the "couldn't load" note.
+- [ ] Android phone (the installed app): the same three checks.
+- [ ] An older, slower phone: the run screen stays responsive with the map on (the map adds about 300 kB).
+- [ ] With a network inspector on one device: only `tiles.openfreemap.org` is contacted for the map, no request
+      contains a latitude or longitude, and the highest tile zoom requested is noted (expected 14).
+- [ ] The attribution is readable on the smallest supported phone and does not cover the route controls.
+- [ ] Battery during a 30-minute recording with the map open, compared with the map off.
 
 ## Not verified
 

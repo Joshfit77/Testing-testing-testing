@@ -11,6 +11,7 @@
  * - The allowance renews on the 1st of each month (UTC), for monthly and yearly members alike: a yearly membership
  *   gets a monthly allowance, not the year's at once.
  */
+import { mealPhotoCopy } from "./meal-photo-copy";
 
 export type DowngradeReason = "advanced_used" | "member_budget" | "global_budget" | "global_daily_budget" | "chat_share_used";
 
@@ -41,19 +42,21 @@ export function downgradeNotice(reason: DowngradeReason, now: Date): string {
   }
 }
 
-/** What counts against each allowance, for the usage screen. */
-export const ALLOWANCE_RULES = {
-  requests: [
-    "Each message you send the AI Coach",
-    "Generating a training program",
-    "An AI meal plan",
-    "Analysing a meal photo or a nutrition label",
-    "An AI explanation of a food",
-    "Each Bible study question",
-  ],
-  advanced: [
-    "Generating a training program (always advanced)",
-    "Complex coaching: designing or restructuring a program, multi-week training analysis, plateaus, and questions about pain, injury or a medical condition",
-  ],
-  free: ["Your weekly progress report", "Looking at past conversations, memories and reports", "Every feature that doesn't use AI"],
-} as const;
+/** What counts against each allowance, for the usage screen. Unreleased, Meal photo is not named (approval A). */
+export function allowanceRules({ mealPhotoReleased = false }: { mealPhotoReleased?: boolean } = {}) {
+  return {
+    requests: [
+      "Each message you send the AI Coach",
+      "Generating a training program",
+      "An AI meal plan",
+      mealPhotoCopy(mealPhotoReleased).allowanceLine,
+      "An AI explanation of a food",
+      "Each Bible study question",
+    ],
+    advanced: [
+      "Generating a training program (always advanced)",
+      "Complex coaching: designing or restructuring a program, multi-week training analysis, plateaus, and questions about pain, injury or a medical condition",
+    ],
+    free: ["Your weekly progress report", "Looking at past conversations, memories and reports", "Every feature that doesn't use AI"],
+  };
+}

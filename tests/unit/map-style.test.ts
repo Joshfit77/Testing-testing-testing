@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { mapStyleFromEnv, parseMapStyleUrl } from "@/lib/domain/map-style";
-import { contentSecurityPolicy } from "@/lib/security-headers";
+import { APPROVED_MAP_PROVIDER, mapStyleFromEnv, parseMapStyleUrl } from "@/lib/domain/map-style";
+import { contentSecurityPolicy, securityHeaders } from "@/lib/security-headers";
 
 /**
  * The optional street-map background for run maps (finding R1): off by default, one https host when switched on, and
@@ -82,7 +82,61 @@ describe("where the variable is documented and set", () => {
   it(".env.example lists it empty, so production has no map background unless the owner sets one", () => {
     const env = readFileSync(".env.example", "utf8");
     expect(env).toMatch(/^NEXT_PUBLIC_MAP_STYLE_URL=$/m);
-    expect(env).toMatch(/needs the owner's approval before production/);
+    // Approved as the first provider (Phase 2, approval B), and still off in production until two things are done.
+    expect(env).toContain("Approved by the founders as the first provider (Phase 2): OpenFreeMap");
+    expect(env).toContain("LEAVE THIS EMPTY IN PRODUCTION until both of these are done");
+    expect(env).toContain("reviewed by counsel and published");
+    expect(env).toContain("checked on real iPhone and Android devices");
+    expect(env).toContain("No paid map service may be set here without the founders' approval.");
+  });
+
+  it("the approved provider is recorded once, and it is a setting: no screen names its host", () => {
+    expect(APPROVED_MAP_PROVIDER).toEqual({
+      name: "OpenFreeMap",
+      styleUrl: "https://tiles.openfreemap.org/styles/dark",
+      origin: "https://tiles.openfreemap.org",
+      attribution: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+    });
+    expect(parseMapStyleUrl(APPROVED_MAP_PROVIDER.styleUrl)).toEqual({ url: APPROVED_MAP_PROVIDER.styleUrl, origin: APPROVED_MAP_PROVIDER.origin });
+    expect(readFileSync(".env.example", "utf8")).toContain(APPROVED_MAP_PROVIDER.styleUrl);
+    expect(readFileSync("scripts/preview/lib.sh", "utf8")).toContain(`PREVIEW_MAP_STYLE_URL-${APPROVED_MAP_PROVIDER.styleUrl}}`);
+    // Changing provider is changing one setting: nothing under src/ mentions the host except the record itself.
+    const named: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const file = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(file);
+        else if (/\.(ts|tsx|css)$/.test(e.name) && /openfreemap/i.test(readFileSync(file, "utf8"))) named.push(file);
+      }
+    };
+    walk("src");
+    expect(named).toEqual(["src/lib/domain/map-style.ts"]);
+  });
+});
+
+describe("what the map provider can learn (approval B: protect GPS coordinates)", () => {
+  const gl = readFileSync("src/components/run/run-map-gl.tsx", "utf8");
+
+  it("the route and the member's position are given to the map as data in the page, never as an address to fetch", () => {
+    for (const source of ["SRC_ACCURACY", "SRC_BREAKS", "SRC_ROUTE"]) expect(gl).toMatch(new RegExp(`\\[${source}\\]: \\{ type: "geojson", data: data\\.`));
+    // The only address the app itself asks for is the style document; nothing about the route is added to it.
+    expect(gl.match(/fetch\(/g)).toHaveLength(1);
+    expect(gl).toContain('fetch(styleUrl, { signal: controller.signal, credentials: "omit" })');
+    // The map's own position is not written into the page address either.
+    expect(gl).not.toMatch(/\bhash:\s*true/);
+  });
+
+  it("requests to the provider carry the site's name at most, never the page (so never a run's address), and no cookies", () => {
+    const headers = securityHeaders({ supabaseUrl: "https://abc.supabase.co", production: true, https: true });
+    expect(headers.find((h) => h.key === "Referrer-Policy")?.value).toBe("strict-origin-when-cross-origin");
+    // Cross-site requests are made without credentials unless a page opts in; nothing here opts in.
+    expect(gl).not.toMatch(/credentials:\s*"include"/);
+    expect(gl).not.toMatch(/withCredentials/);
+  });
+
+  it("the provider's attribution is always shown in full while a background is on", () => {
+    expect(gl.match(/new maplibregl\.AttributionControl\(\{ compact: false \}\)/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(gl).toContain("attributionControl: false"); // the folded default is replaced by the full one above
   });
 
   it("the private preview switches it on with the key-less OpenFreeMap dark style", () => {

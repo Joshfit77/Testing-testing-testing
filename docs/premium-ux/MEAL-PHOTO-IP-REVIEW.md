@@ -2,6 +2,10 @@
 
 Prepared 1 December 2026 for a qualified patent attorney's freedom-to-operate review.
 
+> **Founder decision, Phase 2 (2 December 2026).** Keep the engineering. Meal photo stays on in the private preview
+> and off for members until intellectual-property counsel has cleared it. No membership screen may promise it while
+> it is unreleased (`src/lib/domain/meal-photo-copy.ts`). **The review by counsel has not been done.**
+
 **This is not legal advice and not a clearance or freedom-to-operate opinion.** It is a research aid. Every number,
 date and status below must be re-checked at source before anyone relies on it.
 

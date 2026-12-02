@@ -1,3 +1,4 @@
+import { mealPhotoCopy } from "./meal-photo-copy";
 import { getPlans, yearlySavingsPercent, type Feature } from "./plans";
 
 /**
@@ -19,7 +20,8 @@ export interface ComparisonSection {
   rows: ComparisonRow[];
 }
 
-export function membershipComparison(): ComparisonSection[] {
+/** `mealPhotoReleased`: whether Meal photo is available to members; unreleased, no row may promise it. */
+export function membershipComparison({ mealPhotoReleased = false }: { mealPhotoReleased?: boolean } = {}): ComparisonSection[] {
   const pro = getPlans().pro;
   const free = getPlans().free;
   return [
@@ -28,7 +30,7 @@ export function membershipComparison(): ComparisonSection[] {
       rows: [
         { label: "AI fitness coach", free: false, pro: `${pro.aiMonthlyLimit} requests / month`, feature: "ai_coach" },
         { label: "Personalized AI workout plans, saved only when you approve", free: false, pro: `Up to ${pro.aiPlanMonthlyLimit} / month`, feature: "ai_plan_generation" },
-        { label: "AI meal plans, food-photo analysis and sleep coaching", free: false, pro: "From your monthly allowance", feature: "ai_coach" },
+        { label: mealPhotoCopy(mealPhotoReleased).comparisonRow, free: false, pro: "From your monthly allowance", feature: "ai_coach" },
       ],
     },
     {

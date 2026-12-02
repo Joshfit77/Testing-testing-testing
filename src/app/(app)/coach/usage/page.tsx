@@ -2,12 +2,14 @@ import Link from "next/link";
 import { PageHeader } from "@/components/common/page-header";
 import { BackLink } from "@/components/platform/back-link";
 import { Button } from "@/components/ui/button";
-import { ALLOWANCE_RULES, allowanceRenewsOn } from "@/lib/domain/ai-allowance";
+import { allowanceRenewsOn, allowanceRules } from "@/lib/domain/ai-allowance";
+import { mealPhotoCopy } from "@/lib/domain/meal-photo-copy";
 import { PLAN_RESERVE } from "@/lib/coach/routing";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { AiError, getAiUsage } from "@/server/services/ai-coach";
 import { globalBudgetStatus } from "@/server/services/ai-budget";
 import { logError } from "@/server/log";
+import { mealPhotoReleased } from "@/server/meal-photo";
 
 export const metadata = { title: "AI usage" };
 
@@ -20,6 +22,9 @@ export default async function AiUsagePage() {
   const plan = await getUserPlan(user.id);
   const now = new Date();
   const renews = allowanceRenewsOn(now);
+  // Meal photo is named only once it is released to members (src/lib/domain/meal-photo-copy.ts).
+  const released = await mealPhotoReleased();
+  const rules = allowanceRules({ mealPhotoReleased: released });
   let usage: Awaited<ReturnType<typeof getAiUsage>> | null = null;
   let unavailable: string | null = null;
   try {
@@ -53,7 +58,7 @@ export default async function AiUsagePage() {
 
       {!unavailable && !entitled && (
         <section className={`${card} space-y-3 text-sm`}>
-          <p>AI features (the coach, AI programs and meal plans, food-photo analysis, AI explanations and the Bible study helper) are included with Pro All Access.</p>
+          <p>AI features ({mealPhotoCopy(released).aiFeatures}) are included with Pro All Access.</p>
           <p className="text-muted-foreground">Everything else in Narrow Gate Fitness works without AI and stays available on Free.</p>
           <Button asChild>
             <Link href="/profile/billing">See Pro All Access</Link>
@@ -108,14 +113,14 @@ export default async function AiUsagePage() {
           <section className={`${card} space-y-3 text-sm`} aria-labelledby="counts-title">
             <h2 id="counts-title" className="font-semibold">What uses a request</h2>
             <ul className="list-disc space-y-1 pl-5">
-              {ALLOWANCE_RULES.requests.map((r) => (
+              {rules.requests.map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>
             <h2 className="pt-2 font-semibold">What uses an advanced request</h2>
             <p className="text-muted-foreground">Advanced requests come out of the same {usage.chatLimit}, and use the more capable model:</p>
             <ul className="list-disc space-y-1 pl-5">
-              {ALLOWANCE_RULES.advanced.map((r) => (
+              {rules.advanced.map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>
@@ -125,7 +130,7 @@ export default async function AiUsagePage() {
             </p>
             <h2 className="pt-2 font-semibold">Included without using a request</h2>
             <ul className="list-disc space-y-1 pl-5">
-              {ALLOWANCE_RULES.free.map((r) => (
+              {rules.free.map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>

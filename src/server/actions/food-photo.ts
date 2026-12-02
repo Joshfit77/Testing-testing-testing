@@ -11,7 +11,8 @@ import { amountColumns, findOrCreateMeal, LIMITS_ERROR, derivedClientId, withinL
 import { isLoggableDate } from "@/lib/domain/food-photo";
 import { pickedFoodSchema, resolvePickedFood } from "@/server/services/food-resolve";
 import { logError } from "@/server/log";
-import { MEAL_PHOTO_OFF_MESSAGE, mealPhotoFlagOn } from "@/server/meal-photo";
+import { mealPhotoCopy } from "@/lib/domain/meal-photo-copy";
+import { MEAL_PHOTO_OFF_MESSAGE, mealPhotoFlagOn, mealPhotoReleased } from "@/server/meal-photo";
 
 type Result = { ok: true; message: string } | { ok: false; error: string };
 
@@ -27,7 +28,9 @@ async function hasAi(userId: string): Promise<boolean> {
 export async function setFoodPhotoConsentAction(agreed: unknown): Promise<Result> {
   const user = await requireUser();
   if (typeof agreed !== "boolean") return { ok: false, error: "Invalid choice." };
-  if (agreed && !(await hasAi(user.id))) return { ok: false, error: "Food photo analysis is included with Pro." };
+  // What is said about Pro names Meal photo only once it is released (src/lib/domain/meal-photo-copy.ts).
+  const copy = mealPhotoCopy(await mealPhotoReleased());
+  if (agreed && !(await hasAi(user.id))) return { ok: false, error: copy.proOnly };
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("profiles").update({ food_photo_consent_at: agreed ? new Date().toISOString() : null }).eq("id", user.id);
   if (error) {
@@ -35,7 +38,7 @@ export async function setFoodPhotoConsentAction(agreed: unknown): Promise<Result
     return { ok: false, error: "Couldn't save that. Try again." };
   }
   revalidatePath("/nutrition/photo");
-  return { ok: true, message: agreed ? "Thanks. You can analyse a meal photo." : "Meal photos won't be sent to the AI." };
+  return { ok: true, message: agreed ? copy.consentThanks : "Food photos won't be sent to the AI." };
 }
 
 const estimateItem = z.object({
@@ -74,7 +77,7 @@ export async function logFoodPhotoItemsAction(input: unknown): Promise<Result> {
     if (err instanceof EntitlementError) return { ok: false, error: "Food logging isn't available on your account right now." };
     throw err;
   }
-  if (!(await hasAi(user.id))) return { ok: false, error: "Food photo analysis is included with Pro." };
+  if (!(await hasAi(user.id))) return { ok: false, error: mealPhotoCopy(await mealPhotoReleased()).proOnly };
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the items: every one needs a name and calories and macros within range." };
   const { date, mealType, items, clientId } = parsed.data;

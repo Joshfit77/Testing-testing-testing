@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemoMode } from "@/server/demo";
 import { isFlagOn } from "@/server/flags";
 
 /**
@@ -17,6 +18,15 @@ export const MEAL_PHOTO_FLAG = "meal_photo";
 
 export async function mealPhotoFlagOn(): Promise<boolean> {
   return isFlagOn(MEAL_PHOTO_FLAG);
+}
+
+/**
+ * Released to members: the flag is on, on a server that is not the demo. Plan and membership wording follows this
+ * (src/lib/domain/meal-photo-copy.ts), not the flag alone. The private preview switches the feature on so it can be
+ * tested, but it is still unreleased, so the preview's membership screens read as the public's do today.
+ */
+export async function mealPhotoReleased(): Promise<boolean> {
+  return !isDemoMode() && (await mealPhotoFlagOn());
 }
 
 /** What a caller is told when the feature is switched off: the same for every member, with no hint of what is hidden. */
