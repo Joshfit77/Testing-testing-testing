@@ -22,6 +22,8 @@ export interface UserTable {
 export const USER_TABLES: UserTable[] = [
   { table: "profiles", column: "id" },
   { table: "onboarding_answers", column: "user_id" },
+  // Awards the member has earned, recorded once (Phase 2, migration 105).
+  { table: "member_awards", column: "user_id" },
   { table: "fitness_goals", column: "user_id" },
   { table: "user_programs", column: "user_id" },
   { table: "training_programs", column: "owner_id" },

@@ -43,7 +43,32 @@ const isoDow = (date: string) => ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6
 // ---------- Small helpers
 
 let db: SupabaseClient;
-async function insert<T = { id: string }>(table: string, rows: Record<string, unknown> | Record<string, unknown>[], select = "id"): Promise<T[]> {
+/**
+ * The date each kind of history row is for. A sample row is entered as if on that day, so the sample member's history
+ * looks like a year of real use rather than a year entered in one afternoon: the awards it earned are then recorded as
+ * permanent like a real member's (the evidence rule, src/lib/domain/awards.ts).
+ */
+const ENTERED_ON: Record<string, string> = {
+  workout_sessions: "started_at",
+  personal_records: "achieved_at",
+  meals: "eaten_on",
+  weight_entries: "recorded_on",
+  progress_photos: "taken_on",
+  challenge_checkins: "checked_on",
+  discipline_checkins: "checked_on",
+  faith_journal_entries: "entry_date",
+};
+function asEntered(table: string, row: Record<string, unknown>): Record<string, unknown> {
+  const field = ENTERED_ON[table];
+  const when = field ? row[field] : undefined;
+  if (row.created_at !== undefined || typeof when !== "string" || !when) return row;
+  // A date alone is entered at midday UTC; a timestamp at its own time. Never in the future.
+  const at = new Date(when.length === 10 ? `${when}T12:00:00Z` : when);
+  return Number.isNaN(at.getTime()) ? row : { ...row, created_at: new Date(Math.min(at.getTime(), Date.now())).toISOString() };
+}
+
+async function insert<T = { id: string }>(table: string, input: Record<string, unknown> | Record<string, unknown>[], select = "id"): Promise<T[]> {
+  const rows = Array.isArray(input) ? input.map((r) => asEntered(table, r)) : asEntered(table, input);
   const { data, error } = await db.from(table).insert(rows).select(select);
   if (error) fail(`${table}: ${error.message}`);
   return (data ?? []) as T[];

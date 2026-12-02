@@ -101,6 +101,8 @@ describe.skipIf(!available)("cross-user isolation sweep: every user-owned table 
 
     // Profile, body, recovery and sleep.
     await seed("onboarding_answers", { user_id: u, primary_goal: "general_health", experience: "beginner", days_per_week: 3, session_minutes: 45, limitations: "Private note: sore knee" });
+    // Phase 2 (migration 105): an award recorded for Alice. Members read their own and cannot write the table at all.
+    await seed("member_awards", { user_id: u, award_id: "badge:first-workout", kind: "achievement", level: 1, milestone: "First Step", earned_on: "2026-10-01" });
     await seed("fitness_goals", { user_id: u, title: "Squat 100 kg", goal_type: "strength" });
     await seed("weight_entries", { user_id: u, recorded_on: "2026-10-01", weight_kg: 80 });
     await seed("measurement_entries", { user_id: u, recorded_on: "2026-10-01", waist_cm: 80 });

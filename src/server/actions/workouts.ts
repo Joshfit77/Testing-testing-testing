@@ -10,7 +10,8 @@ import { logError } from "@/server/log";
 import { withTimeout } from "@/lib/with-timeout";
 import { badgesUnlockedBySession, type BadgeIconName, type BadgeTier } from "@/lib/domain/achievements";
 import { isoDateInTz } from "@/lib/domain/dates";
-import { getAchievementStats } from "@/server/services/achievements";
+import { getAchievementData } from "@/server/services/achievements";
+import { loadStoredAwards, recordNewAwards } from "@/server/services/awards";
 import {
   deleteWorkout,
   discardDraft,
@@ -83,8 +84,11 @@ export interface UnlockedBadge {
 async function unlockedBadges(supabase: Awaited<ReturnType<typeof getServerSupabase>>, userId: string, sessionId: string): Promise<UnlockedBadge[]> {
   try {
     const tz = (await getProfile(userId))?.timezone ?? "UTC";
-    const stats = await getAchievementStats(supabase, userId, tz);
-    return badgesUnlockedBySession(stats, sessionId, isoDateInTz(new Date(), tz)).map(({ id, name, description, icon, tier }) => ({ id, name, description, icon, tier }));
+    const today = isoDateInTz(new Date(), tz);
+    const [{ stats, evidence }, stored] = await Promise.all([getAchievementData(supabase, userId, tz), loadStoredAwards(supabase, userId)]);
+    // What this workout earned is recorded now, so it stays earned whatever happens to the history later.
+    await recordNewAwards(userId, stats, evidence, stored, today).catch((err: unknown) => logError("workouts.finish.awards", err));
+    return badgesUnlockedBySession(stats, sessionId, today).map(({ id, name, description, icon, tier }) => ({ id, name, description, icon, tier }));
   } catch (err) {
     logError("workouts.finish.badges", err);
     return [];

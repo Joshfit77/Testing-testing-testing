@@ -40,10 +40,8 @@ import { latestDuePeriod } from "@/lib/domain/weekly-report";
 import { programProgress } from "@/lib/domain/program-progress";
 import { achievementHighlights } from "@/lib/domain/achievement-highlights";
 import { LatinCross } from "@/components/icons/latin-cross";
-import { computeAchievements } from "@/lib/domain/achievements";
-import { allRankProgress } from "@/lib/domain/ranks";
 import { distanceUnitFor, formatDistance } from "@/lib/domain/activities";
-import { getAchievementStats } from "@/server/services/achievements";
+import { getMemberAwards } from "@/server/services/awards";
 import { loadPractices } from "@/server/services/faith";
 
 export const metadata = { title: "Home" };
@@ -67,7 +65,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const todayIso = isoDateInTz(new Date(), profile.timezone);
   // Read here only for the modules the member keeps on Home (each is a compact summary; none blocks the page on error).
   const shown = new Set(homeLayout({ goal: null, experience: null, daysPerWeek: null, sessionMinutes: null }, parseLayoutPrefs(profile.layout_prefs)));
-  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, readinessRes, journey, achievementStats, practices] = await Promise.all([
+  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, readinessRes, journey, memberAwards, practices] = await Promise.all([
     getUserPlan(user.id),
     getDashboardData(supabase, user.id, profile.timezone),
     getActiveProgram(supabase, user.id),
@@ -87,7 +85,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       return null;
     }),
     shown.has("achievements")
-      ? getAchievementStats(supabase, user.id, profile.timezone).catch((err: unknown) => {
+      ? getMemberAwards(supabase, user.id, profile.timezone, todayIso).catch((err: unknown) => {
           logError("home.achievements", err);
           return null;
         })
@@ -149,14 +147,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const runMetres = weekly.runs.reduce((sum, r) => sum + (r.distanceM ?? 0), 0);
   const runMinutes = weekly.runs.reduce((sum, r) => sum + (r.minutes ?? 0), 0);
   // The latest award and the one closest to being earned (the same list as the Badges screen).
-  const awards = achievementStats
-    ? achievementHighlights(
-        computeAchievements(achievementStats, todayIso),
-        allRankProgress({ workoutDates: achievementStats.workouts.map((w) => w.date), foodDays: achievementStats.foodDays, faithDays: achievementStats.faithDays }),
-        profile.unit_system,
-        1,
-      )
-    : null;
+  const awards = memberAwards ? achievementHighlights(memberAwards.badges, memberAwards.ranks, profile.unit_system, 1) : null;
   const practicesDone = practices ? new Set(practices.checkins.filter((c) => c.date === todayIso).map((c) => c.goalId)).size : 0;
   const waterGoal = (goalsRes.data?.water_ml as number | undefined) ?? 2500;
   const layout = homeLayout(

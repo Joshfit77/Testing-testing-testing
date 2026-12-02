@@ -2,7 +2,7 @@ import { BadgeMedallion, TIER_LABEL } from "@/components/achievements/badge-icon
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorState } from "@/components/common/states";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { BADGE_CATEGORIES, badgePercent, computeAchievements, type BadgeState } from "@/lib/domain/achievements";
+import { BADGE_CATEGORIES, badgePercent, type BadgeState } from "@/lib/domain/achievements";
 import { achievementHighlights, formatBadgeRemaining, type HighlightArt as HighlightArtSpec } from "@/lib/domain/achievement-highlights";
 import { isoDateInTz } from "@/lib/domain/dates";
 import type { UnitSystem } from "@/lib/domain/types";
@@ -10,14 +10,14 @@ import { displayWeight, weightUnit } from "@/lib/domain/units";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { logError } from "@/server/log";
-import { getAchievementStats } from "@/server/services/achievements";
+import { getMemberAwards } from "@/server/services/awards";
 import { RankBoard } from "@/components/badges/rank-board";
 import { BadgeArt } from "@/components/badges/badge-art";
 import { AchievementCollection, type AchievementItem } from "@/components/achievements/achievement-collection";
 import { ACTIVE_TRANSLATION, BSB_PASSAGES } from "@/data/scripture";
 import { scriptureParts } from "@/server/bible/text";
 import { hasRedLetter } from "@/lib/bible/red-letter";
-import { RANKS, allRankProgress, type CategoryProgress, type RankCategory } from "@/lib/domain/ranks";
+import { RANKS, type CategoryProgress, type RankCategory } from "@/lib/domain/ranks";
 
 export const metadata = { title: "Badges" };
 
@@ -45,10 +45,9 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
   let ranks: CategoryProgress[] = [];
   const today = isoDateInTz(new Date(), tz);
   try {
-    const stats = await getAchievementStats(supabase, user.id, tz);
-    badges = computeAchievements(stats, today);
-    // Every Fitness, Food and Faith rank is earnable on every plan.
-    ranks = allRankProgress({ workoutDates: stats.workouts.map((w) => w.date), foodDays: stats.foodDays, faithDays: stats.faithDays });
+    // Every Fitness, Food and Faith rank is earnable on every plan. An award recorded earlier stays earned here even
+    // if the history behind it has since been deleted (src/lib/domain/awards.ts).
+    ({ badges, ranks } = await getMemberAwards(supabase, user.id, tz, today));
   } catch (err) {
     logError("badges.load", err);
   }
@@ -100,7 +99,7 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
         back={{ href: "/progress", label: "My Progress" }}
         eyebrow="Progress"
         title="Badges"
-        description="Earned from the training, eating and faithful habits you already log. Faithful in the small things."
+        description="Earned from the training, eating and faithful habits you already log. Once earned, an award stays yours. Faithful in the small things."
       />
 
       {(recent.length > 0 || next.length > 0) && (
