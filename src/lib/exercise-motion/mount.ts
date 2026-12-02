@@ -59,6 +59,10 @@ export interface MotionController {
   /** Fill the screen (native full screen where the device has it, otherwise the page's whole viewport) or leave it. */
   toggleFullscreen(): void;
   readonly fullscreen: boolean;
+  /** False when this device could not give the player a drawing surface: the player then says so instead of a blank box. */
+  readonly canDraw: boolean;
+  /** True when the player started paused because the viewer prefers reduced motion. */
+  readonly reducedMotion: boolean;
   destroy(): void;
 }
 
@@ -139,6 +143,19 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
   wrap.appendChild(stage);
   host.appendChild(wrap);
   const ctx = canvas.getContext("2d");
+  // No drawing surface (a phone that has run out of canvas memory, for example): say so, never show a blank box.
+  if (!ctx && !still) {
+    const msg = doc.createElement("p");
+    msg.setAttribute("role", "status");
+    msg.setAttribute("data-motion-error", "");
+    msg.textContent = "The animation can't be drawn on this device right now. Follow the written steps instead.";
+    msg.style.cssText =
+      "position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;" +
+      "color:#cfc7b2;font:500 13px/1.4 system-ui,sans-serif;background:#0a0a0a";
+    stage.appendChild(msg);
+    wrap.setAttribute("data-motion-state", "error");
+  } else wrap.setAttribute("data-motion-state", "ready");
+  wrap.setAttribute("data-reduced-motion", String(reduced));
 
   let playBtn: HTMLButtonElement | null = null;
   let replayBtn: HTMLButtonElement | null = null;
@@ -147,6 +164,7 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
   let styleBtn: HTMLButtonElement | null = null;
   let fullBtn: HTMLButtonElement | null = null;
   let bar: HTMLInputElement | null = null;
+  let reducedNote: HTMLParagraphElement | null = null;
   let badgeEl: HTMLSpanElement | null = null;
   const badge = opts.badge ?? "Animated demo";
   if (!still && badge) {
@@ -211,6 +229,15 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
     fullBtn.style.cssText = BTN;
     fullBtn.addEventListener("click", () => ctrl.toggleFullscreen());
     row.append(fullBtn);
+    // Reduced motion: the movement does not start by itself. Say why, and how to watch or step through it, until the
+    // viewer chooses to play.
+    if (reduced && (opts.autoplay ?? true)) {
+      reducedNote = doc.createElement("p");
+      reducedNote.setAttribute("data-motion-reduced-note", "");
+      reducedNote.textContent = "Paused because Reduce Motion is on. Press play to watch, or drag the bar to step through the movement.";
+      reducedNote.style.cssText = "flex:none;margin:0;padding:6px 10px;background:#0a0a0a;border-top:1px solid rgba(212,170,60,0.18);color:#cfc7b2;font:500 12px/1.35 system-ui,sans-serif";
+      wrap.appendChild(reducedNote);
+    }
     wrap.appendChild(row);
 
     // Camera views (side / front): a segmented switch in its own strip above the picture, so nothing covers the athlete.
@@ -420,6 +447,9 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
   const ctrl: MotionController = {
     play() {
       if (still || playing) return;
+      // The viewer chose to watch: the reduced-motion explanation has done its job.
+      reducedNote?.remove();
+      reducedNote = null;
       playing = true;
       syncUi();
       start();
@@ -503,6 +533,12 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
     },
     get fullscreen() {
       return fullscreen;
+    },
+    get canDraw() {
+      return Boolean(ctx) || still;
+    },
+    get reducedMotion() {
+      return reduced;
     },
     destroy() {
       destroyed = true;

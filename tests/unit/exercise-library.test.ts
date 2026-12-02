@@ -34,6 +34,9 @@ describe("exercise library", () => {
       expect(e.equipment.length, `${e.slug} equipment`).toBeGreaterThan(0);
       expect(e.instructions.length, `${e.slug} instructions`).toBeGreaterThanOrEqual(3);
       expect(e.mistakes.length, `${e.slug} mistakes`).toBeGreaterThanOrEqual(2);
+      expect(e.cues.length, `${e.slug} cues`).toBeGreaterThanOrEqual(2);
+      // Nothing blank: every step, cue and mistake says something.
+      for (const line of [...e.instructions, ...e.cues, ...e.mistakes]) expect(line.trim().length, `${e.slug} blank line`).toBeGreaterThan(3);
       for (const alt of e.alternatives) expect(EXERCISE_SLUGS.has(alt), `${e.slug} → ${alt}`).toBe(true);
     }
     // No details for exercises that don't exist.

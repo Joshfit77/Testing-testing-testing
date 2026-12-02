@@ -149,6 +149,28 @@ From `tests/unit/premium-2d-demos.test.tsx` (96 frames per loop; cm of a 180 cm 
 - Unchanged: how-to steps, form cues and common mistakes on the page; the library, program and substitution flows use
   the same component.
 
+### Added in Phase 3 (December 2026)
+
+- **Loading:** while the animation engine is fetched, the picture area says "Loading the demonstration…" (it appears
+  only if loading takes longer than about a third of a second, so it does not flash).
+- **Failed to load:** "The demonstration could not be loaded", a reminder that the written steps still apply, and a
+  **Try again** button. A half-built player is never left behind the message. In small tiles (lists, the workout card)
+  a warning mark with a spoken label takes the place of the picture.
+- **Cannot draw:** if the device cannot give the page a drawing surface, the player says so and points to the written
+  steps instead of showing an empty box.
+- **Reduce Motion:** the player starts paused on a still frame and says why ("Paused because Reduce Motion is on. Press
+  play to watch, or drag the bar to step through the movement."). The note goes away when the member presses play.
+- **Who checked it:** under our own demonstration, "Checked by our own engineering review. Not yet reviewed by a
+  qualified coach." Media added by an admin carries its own label: what it is, who reviewed it (or that nobody
+  qualified has), and its licence. See [`animation/EXERCISE_MEDIA_ARCHITECTURE.md`](animation/EXERCISE_MEDIA_ARCHITECTURE.md).
+- **Outside links:** the YouTube search sits in its own block headed "Outside the app · not reviewed".
+- **Muscles:** cardiovascular aims are shown as a "Training focus", never as a muscle. See
+  [`animation/PHASE3_MUSCLE_REVIEW.md`](animation/PHASE3_MUSCLE_REVIEW.md).
+- Playback speed stays at 1× and 0.5×. Faster-than-real playback was left out on purpose: it teaches nothing about
+  technique.
+
+Tests: `tests/unit/exercise-demo-states.test.tsx`, `e2e/demo-interface.spec.ts`.
+
 ## 6. Architecture
 
 ```

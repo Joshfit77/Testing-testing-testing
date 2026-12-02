@@ -7,6 +7,8 @@ import { actionError, actionInvalid, actionOk, type ActionState } from "@/lib/ac
 import { adminCategorySchema, adminContentSchema, adminExerciseSchema, adminProgramSchema } from "@/lib/validation/schemas";
 import { MOVEMENT_PATTERNS } from "@/lib/domain/types";
 import { EXERCISE_MEDIA_BUCKET, parseExerciseMediaPath } from "@/lib/exercise-media";
+import { MEDIA_ANGLES, MEDIA_PLACEMENTS, MEDIA_SOURCES } from "@/lib/exercise-media-model";
+import { videoEmbedUrl } from "@/lib/media";
 import { requireAdmin } from "@/server/auth";
 import { isServiceRoleConfigured } from "@/server/env";
 import { logError } from "@/server/log";
@@ -68,6 +70,37 @@ export async function saveExerciseAction(_prev: ActionState, formData: FormData)
   return actionOk("Exercise saved.");
 }
 
+/** A blank form field counts as "not given". */
+const blank = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
+/**
+ * The optional details of a piece of media (migration 106). All optional: media added without them is stored exactly
+ * as before, which also keeps adding media working on a database the migration has not reached yet.
+ */
+const mediaMetaShape = {
+  source: z.preprocess(blank, z.enum(MEDIA_SOURCES).optional()),
+  angle: z.preprocess(blank, z.enum(MEDIA_ANGLES).optional()),
+  placement: z.preprocess(blank, z.enum(MEDIA_PLACEMENTS).optional()),
+  version: z.preprocess(blank, z.coerce.number().int().min(1).max(999).optional()),
+  rightsHolder: z.preprocess(blank, z.string().trim().max(200).optional()),
+  licenseUrl: z.preprocess(blank, z.string().trim().url().startsWith("https://").max(500).optional()),
+  licenseExpiresOn: z.preprocess(blank, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
+};
+type MediaMeta = { source?: string; angle?: string; placement?: string; version?: number; rightsHolder?: string; licenseUrl?: string; licenseExpiresOn?: string };
+
+/** Only the columns the admin filled in. */
+function mediaMetaColumns(v: MediaMeta): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (v.source) out.source = v.source;
+  if (v.angle) out.angle = v.angle;
+  if (v.placement) out.placement = v.placement;
+  if (v.version && v.version > 1) out.version = v.version;
+  if (v.rightsHolder) out.rights_holder = v.rightsHolder;
+  if (v.licenseUrl) out.license_url = v.licenseUrl;
+  if (v.licenseExpiresOn) out.license_expires_on = v.licenseExpiresOn;
+  return out;
+}
+
 export async function addExerciseMediaAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user } = await requireAdmin();
   const parsed = z
@@ -79,14 +112,20 @@ export async function addExerciseMediaAction(_prev: ActionState, formData: FormD
       attribution: z.string().trim().max(200).optional().default(""),
       altText: z.string().trim().min(3).max(200),
       confirm: z.literal("on", { message: "Confirm you have the right to use this media" }),
+      ...mediaMetaShape,
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return actionInvalid(parsed.error);
   const v = parsed.data;
+  // The app plays video only from its own storage, YouTube or Vimeo (its content security rules block any other
+  // site), so a link to a video file elsewhere would be saved and never play.
+  if (v.mediaType === "video" && !videoEmbedUrl(v.externalUrl)) {
+    return actionError("Only YouTube and Vimeo video links can be shown. Upload the video file instead.", { externalUrl: "Use a YouTube or Vimeo link, or upload the file" });
+  }
   const supabase = await getServerSupabase();
   const { data, error } = await supabase
     .from("exercise_media")
-    .insert({ exercise_id: v.exerciseId, media_type: v.mediaType, external_url: v.externalUrl, license: v.license, attribution: v.attribution || null, alt_text: v.altText })
+    .insert({ exercise_id: v.exerciseId, media_type: v.mediaType, external_url: v.externalUrl, license: v.license, attribution: v.attribution || null, alt_text: v.altText, ...mediaMetaColumns(v) })
     .select("id")
     .single();
   if (error) return actionError("Couldn't add media.");
@@ -110,6 +149,7 @@ export async function addUploadedExerciseMediaAction(input: unknown): Promise<Ac
       attribution: z.string().trim().max(200).optional().default(""),
       altText: z.string().trim().min(3).max(200),
       confirm: z.literal(true, { message: "Confirm you have the right to use this media" }),
+      ...mediaMetaShape,
     })
     .safeParse(input);
   if (!parsed.success) return actionInvalid(parsed.error);
@@ -129,7 +169,7 @@ export async function addUploadedExerciseMediaAction(input: unknown): Promise<Ac
   if (!listed?.some((o) => o.name === fileName)) return actionError("The uploaded file wasn't found in storage. Upload it again.");
   const { data, error } = await supabase
     .from("exercise_media")
-    .insert({ exercise_id: v.exerciseId, media_type: info.mediaType, storage_path: v.storagePath, license: v.license, attribution: v.attribution || null, alt_text: v.altText })
+    .insert({ exercise_id: v.exerciseId, media_type: info.mediaType, storage_path: v.storagePath, license: v.license, attribution: v.attribution || null, alt_text: v.altText, ...mediaMetaColumns(v) })
     .select("id")
     .single();
   if (error) {
@@ -183,6 +223,80 @@ export async function deleteExerciseMediaAction(formData: FormData): Promise<voi
   revalidatePath("/admin/exercises");
   const slug = (row?.exercise as unknown as { slug?: string } | null)?.slug;
   if (slug) revalidatePath(`/train/exercises/${slug}`);
+}
+
+/** Revalidate the admin screen and the member page of the exercise a media row belongs to. */
+async function revalidateMedia(supabase: Awaited<ReturnType<typeof getServerSupabase>>, id: string) {
+  revalidatePath("/admin/exercises");
+  const { data } = await supabase.from("exercise_media").select("exercise:exercises(slug)").eq("id", id).maybeSingle();
+  const slug = (data?.exercise as unknown as { slug?: string } | null)?.slug;
+  if (slug) revalidatePath(`/train/exercises/${slug}`);
+}
+
+/**
+ * Records that a qualified person reviewed a piece of media. This is the only way media becomes "reviewed": an admin
+ * enters the reviewer's name, their credential and the date, and confirms it. Nothing in the app sets it by itself.
+ */
+export async function recordExerciseMediaReviewAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user } = await requireAdmin();
+  const parsed = z
+    .object({
+      id: uuid,
+      reviewedBy: z.string().trim().min(2, "Enter the reviewer's name").max(120),
+      reviewerCredential: z.string().trim().min(2, "Enter the reviewer's qualification").max(200),
+      reviewedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the date of the review"),
+      confirm: z.literal("on", { message: "Confirm the review took place" }),
+    })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return actionInvalid(parsed.error);
+  const v = parsed.data;
+  const reviewedAt = new Date(`${v.reviewedOn}T12:00:00Z`);
+  if (Number.isNaN(reviewedAt.getTime()) || reviewedAt.getTime() > Date.now() + 36 * 3600 * 1000) return actionError("The review date can't be in the future.");
+  const supabase = await getServerSupabase();
+  const { data: updated, error } = await supabase
+    .from("exercise_media")
+    .update({ review_status: "reviewed", reviewed_by: v.reviewedBy, reviewer_credential: v.reviewerCredential, reviewed_at: reviewedAt.toISOString() })
+    .eq("id", v.id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    logError("admin.media_review", error);
+    return actionError("Couldn't record the review. If the database has not been updated for media reviews yet, apply migration 106 first.");
+  }
+  if (!updated) return actionError("That media no longer exists.");
+  await audit(user.id, "exercise_media.review", "exercise_media", v.id, { reviewedBy: v.reviewedBy, reviewerCredential: v.reviewerCredential, reviewedOn: v.reviewedOn });
+  await revalidateMedia(supabase, v.id);
+  return actionOk("Review recorded.");
+}
+
+/** Withdraws a recorded review (the media goes back to "not yet reviewed"). */
+export async function withdrawExerciseMediaReviewAction(formData: FormData): Promise<void> {
+  const { user } = await requireAdmin();
+  const id = uuid.safeParse(formData.get("id"));
+  if (!id.success) return;
+  const supabase = await getServerSupabase();
+  const { error } = await supabase.from("exercise_media").update({ review_status: "unreviewed", reviewed_by: null, reviewer_credential: null, reviewed_at: null }).eq("id", id.data);
+  if (error) {
+    logError("admin.media_review_withdraw", error);
+    return;
+  }
+  await audit(user.id, "exercise_media.review_withdrawn", "exercise_media", id.data);
+  await revalidateMedia(supabase, id.data);
+}
+
+/** Shows or hides a piece of media for members without deleting it (a draft awaiting review, or a clip taken down). */
+export async function setExerciseMediaPublishedAction(formData: FormData): Promise<void> {
+  const { user } = await requireAdmin();
+  const parsed = z.object({ id: uuid, published: z.enum(["true", "false"]) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return;
+  const supabase = await getServerSupabase();
+  const { error } = await supabase.from("exercise_media").update({ is_published: parsed.data.published === "true" }).eq("id", parsed.data.id);
+  if (error) {
+    logError("admin.media_publish", error);
+    return;
+  }
+  await audit(user.id, parsed.data.published === "true" ? "exercise_media.publish" : "exercise_media.unpublish", "exercise_media", parsed.data.id);
+  await revalidateMedia(supabase, parsed.data.id);
 }
 
 export async function saveProgramAction(_prev: ActionState, formData: FormData): Promise<ActionState> {

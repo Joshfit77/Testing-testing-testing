@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Hourglass, Maximize2 } from "lucide-react";
+import { Hourglass, Maximize2, TriangleAlert } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -34,9 +34,14 @@ export interface DemoMuscles {
   category?: string | null;
 }
 
-// The motion library is loaded on demand so pages that never show a demo don't pay for it.
+// The motion library is loaded on demand so pages that never show a demo don't pay for it. A failed download (offline,
+// an update interrupted mid-way) is not remembered, so the next attempt fetches again.
 let modPromise: Promise<MotionModule> | null = null;
-const loadMotion = () => (modPromise ??= import("@/lib/exercise-motion"));
+const loadMotion = () =>
+  (modPromise ??= import("@/lib/exercise-motion").catch((err: unknown) => {
+    modPromise = null;
+    throw err;
+  }));
 
 /** The glowing muscles: from the caller when it has them, otherwise looked up in the catalog (loaded on demand). */
 async function highlightOf(slug: string, m: MotionModule, muscles?: DemoMuscles): Promise<Highlight> {
@@ -80,38 +85,87 @@ export function ExerciseIllustration({
   const host = useRef<HTMLDivElement>(null);
   const metaKey = JSON.stringify(meta ?? {});
   const musclesKey = JSON.stringify(muscles ?? null);
+  // "Try again" after a failed load.
+  const [attempt, setAttempt] = useState(0);
+  // What happened to the load this render asked for; until it reports, the player is loading.
+  const loadKey = `${slug}|${name}|${metaKey}|${musclesKey}|${controls}|${autoplay}|${attempt}`;
+  const [outcome, setOutcome] = useState<{ key: string; state: "ready" | "error" } | null>(null);
+  const state: "loading" | "ready" | "error" = outcome?.key === loadKey ? outcome.state : "loading";
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     let destroyed = false;
     let ctrl: { destroy(): void } | null = null;
-    void loadMotion().then(async (m) => {
-      const highlight = await highlightOf(slug, m, JSON.parse(musclesKey) ?? undefined);
-      if (destroyed || !host.current) return;
-      const parsed = JSON.parse(metaKey) as Omit<ExerciseMeta, "slug">;
-      ctrl = m.mountExerciseMotion(el, slug, {
-        autoplay,
-        controls,
-        style: "athlete",
-        highlight,
-        // The controls sit in their own strip under the picture, so the athlete needs no room kept clear for them.
-        badge: controls ? "Animated demo" : "",
-        meta: { slug, name, ...parsed },
-        label: `Animated demonstration of ${name}. ${m.getMotion(slug, { slug, name, ...parsed }).label}`,
+    loadMotion()
+      .then(async (m) => {
+        const highlight = await highlightOf(slug, m, JSON.parse(musclesKey) ?? undefined);
+        if (destroyed || !host.current) return;
+        const parsed = JSON.parse(metaKey) as Omit<ExerciseMeta, "slug">;
+        ctrl = m.mountExerciseMotion(el, slug, {
+          autoplay,
+          controls,
+          style: "athlete",
+          highlight,
+          // The controls sit in their own strip under the picture, so the athlete needs no room kept clear for them.
+          badge: controls ? "Animated demo" : "",
+          meta: { slug, name, ...parsed },
+          label: `Animated demonstration of ${name}. ${m.getMotion(slug, { slug, name, ...parsed }).label}`,
+        });
+        setOutcome({ key: loadKey, state: "ready" });
+      })
+      .catch(() => {
+        // The animation code could not be loaded or started. The written steps on the page still stand; say so here,
+        // and leave nothing half-built behind the message.
+        if (destroyed) return;
+        el.replaceChildren();
+        setOutcome({ key: loadKey, state: "error" });
       });
-    });
     return () => {
       destroyed = true;
       ctrl?.destroy();
     };
-  }, [slug, name, metaKey, musclesKey, controls, autoplay]);
+  }, [slug, name, metaKey, musclesKey, controls, autoplay, loadKey]);
   return (
     <div
-      ref={host}
       className={cn("relative overflow-hidden bg-[#0a0a0a]", className)}
       data-testid="exercise-demo"
       data-demo-readiness="animated"
-    />
+      data-demo-state={state}
+    >
+      {/* The player mounts itself in here. */}
+      <div ref={host} className="absolute inset-0" />
+      {state === "loading" && controls && (
+        // Shown only if loading takes a moment (the fade starts after 0.3 s), so a fast load never flashes text.
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-0 m-0 flex items-center justify-center p-4 text-center text-xs text-muted-foreground"
+          style={{ animation: "fade-in 0.2s ease-out 0.3s both" }}
+          data-testid="demo-loading"
+        >
+          Loading the demonstration…
+        </p>
+      )}
+      {state === "error" &&
+        (controls ? (
+          <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center" data-testid="demo-error">
+            <TriangleAlert className="size-6 text-gold" aria-hidden />
+            <p className="m-0 text-sm font-semibold text-foreground">The demonstration could not be loaded</p>
+            <p className="m-0 max-w-[32ch] text-xs text-muted-foreground">Check your connection and try again. The written steps, form cues and common mistakes still apply.</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="mt-1 inline-flex min-h-11 items-center rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              data-testid="demo-retry"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center" role="img" aria-label={`${name}: the demonstration could not be loaded`} data-testid="demo-error">
+            <TriangleAlert className="size-4 text-muted-foreground" aria-hidden />
+          </div>
+        ))}
+    </div>
   );
 }
 
@@ -147,6 +201,8 @@ export function ExercisePoseFrames({ slug, name, meta, muscles, className, contr
           highlight,
         });
       });
+    }).catch(() => {
+      // The frames stay blank; the labelled written steps beside them carry the exercise.
     });
     return () => {
       cancelled = true;
@@ -335,6 +391,8 @@ function IllustrationThumb({
           style: "athlete",
           highlight,
         });
+      }).catch(() => {
+        // A decorative thumbnail: it stays blank, and the row's name and muscles still identify the exercise.
       });
     };
     if (typeof IntersectionObserver === "undefined") {

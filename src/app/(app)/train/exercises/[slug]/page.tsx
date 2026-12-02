@@ -2,15 +2,16 @@ import Link from "next/link";
 import { EXERCISE_DRAWING_LIMITS } from "@/data/exercise-drawing-limits";
 import { EXERCISE_REVIEW_NOTES } from "@/data/exercise-review-notes";
 import { notFound } from "next/navigation";
-import { AlertTriangle, BarChart3, CheckCircle2, ChevronRight, ExternalLink, Lightbulb, Search } from "lucide-react";
+import { AlertTriangle, BarChart3, CheckCircle2, ChevronRight, ExternalLink, Lightbulb, Search, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EQUIPMENT_LABELS, type Equipment } from "@/lib/domain/types";
 import type { ExerciseRow } from "@/lib/types/db";
 import { cn, titleCase } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
-import { formVideoSearchUrl, videoEmbedUrl } from "@/lib/media";
-import { exerciseMediaPublicUrl } from "@/lib/exercise-media";
+import { formVideoSearchUrl } from "@/lib/media";
+import { builtInReviewLabel, mediaFromRow, mediaKindLabel, mediaLicenceLine, mediaReviewLabel, planDemonstration, MEDIA_ANGLE_LABELS, type ExerciseMediaItem } from "@/lib/exercise-media-model";
+import { isoDateInTz } from "@/lib/domain/dates";
 import { DemoVideo } from "@/components/train/demo-video";
 import { ExerciseDemo } from "@/components/train/exercise-demo";
 import { MuscleKey } from "@/components/train/muscle-key";
@@ -38,22 +39,76 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
   const actKind = activityKindFor(ex.slug);
   const [altsRes, mediaRes, history, activities] = await Promise.all([
     supabase.from("exercise_alternatives").select("alt:exercises!exercise_alternatives_alternative_id_fkey(slug, name, difficulty)").eq("exercise_id", ex.id),
-    supabase.from("exercise_media").select("id, media_type, storage_path, external_url, license, attribution, alt_text").eq("exercise_id", ex.id),
+    // Every column the table has: rows read the same before and after the media-metadata migration (106).
+    supabase.from("exercise_media").select("*").eq("exercise_id", ex.id),
     loadExerciseHistory(supabase, user.id, ex.id),
     // Runs and walks: every saved activity on the Run tab counts too (GPS, treadmill or by hand).
     actKind ? loadMilestoneActivities(supabase, user.id, actKind) : Promise.resolve([]),
   ]);
   const milestone = exerciseMilestone(history.sessions, { slug: ex.slug, name: ex.name }, profile.unit_system, { activities });
   const alts = (altsRes.data ?? []).map((a) => a.alt as unknown as { slug: string; name: string; difficulty: string }).filter(Boolean);
-  const media = mediaRes.data ?? [];
-  const hasVideo = media.some((m) => m.media_type === "video");
-  const demoMeta = { name: ex.name, pattern: ex.movement_pattern, category: ex.category, equipment: ex.equipment, timed: ex.is_timed };
   const demo = shownDemoAsset(ex.slug);
-  const muscles = { primary: ex.primary_muscles ?? [], secondary: ex.secondary_muscles ?? [], category: ex.category };
   const readiness = demoReadiness(ex.slug);
+  // What leads the page and what sits beside it (src/lib/exercise-media-model.ts): a published, in-licence primary video
+  // if there is one, otherwise what the app has built in. The built-in demonstration is always the fallback.
+  const media = ((mediaRes.data ?? []) as Record<string, unknown>[]).map((row) => mediaFromRow(row, publicEnv.supabaseUrl)).filter((m): m is ExerciseMediaItem => m !== null);
+  const plan = planDemonstration({ media, today: isoDateInTz(new Date(), profile.timezone ?? "UTC"), readiness, approvedRender: Boolean(demo) });
+  const lead = plan.primary.kind === "media" ? plan.primary.item : null;
+  const hasVideo = lead !== null;
+  const builtInReview = builtInReviewLabel(ex.slug);
+  const demoMeta = { name: ex.name, pattern: ex.movement_pattern, category: ex.category, equipment: ex.equipment, timed: ex.is_timed };
+  const muscles = { primary: ex.primary_muscles ?? [], secondary: ex.secondary_muscles ?? [], category: ex.category };
   const details = exerciseDetails(ex.slug);
-  const mediaUrl = (m: (typeof media)[number]) =>
-    (m.external_url as string | null) ?? exerciseMediaPublicUrl(publicEnv.supabaseUrl, m.storage_path as string);
+  const builtInDemo = (className: string) => <ExerciseDemo slug={ex.slug} name={ex.name} meta={demoMeta} muscles={muscles} className={className} />;
+  const builtInClass = demo ? "w-full" : "aspect-[5/6] w-full sm:aspect-[4/3]";
+  // One piece of media with what a member needs to judge it: what it is, whether anyone qualified reviewed it, its licence.
+  const mediaFigure = (m: ExerciseMediaItem) => {
+    const label = m.altText || `${ex.name} demonstration`;
+    const review = mediaReviewLabel(m.review);
+    return (
+      <figure key={m.id} data-testid="exercise-media" data-media-source={m.source ?? "unspecified"} data-media-reviewed={String(review.reviewed)}>
+        {m.embedUrl ? (
+          <iframe
+            src={m.embedUrl}
+            title={label}
+            className="aspect-video w-full rounded-xl"
+            loading="lazy"
+            allow="encrypted-media; picture-in-picture; fullscreen"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        ) : m.mediaType === "video" ? (
+          // If the clip cannot be played, the built-in demonstration takes its place.
+          <DemoVideo src={m.url} label={label} poster={m.posterUrl} captionsSrc={m.captionsUrl} loop={m.hosted} fallback={builtInDemo(cn(builtInClass, "rounded-xl"))} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={m.url} alt={label} className="w-full rounded-xl" loading="lazy" width={m.width ?? undefined} height={m.height ?? undefined} />
+        )}
+        <figcaption className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+          <span className="block font-semibold text-foreground">
+            {mediaKindLabel(m)}
+            {m.angle ? ` · ${MEDIA_ANGLE_LABELS[m.angle]} view` : ""}
+            {m.version > 1 ? ` · version ${m.version}` : ""}
+          </span>
+          <span className={cn("flex items-start gap-1", review.reviewed && "text-success")} data-testid="media-review">
+            {review.reviewed && <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+            {review.text}
+          </span>
+          <span className="block">
+            {mediaLicenceLine(m)}
+            {m.licenseUrl && (
+              <>
+                {" · "}
+                <a href={m.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                  Licence terms
+                </a>
+              </>
+            )}
+          </span>
+        </figcaption>
+      </figure>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -85,47 +140,29 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section aria-label="Demonstration media" className="overflow-hidden rounded-2xl border border-border bg-card">
-          {media.length ? (
+          {lead ? (
+            // A primary video leads; the built-in demonstration stays one tap away beneath it.
             <div className="space-y-3 p-3">
-              {media.map((m) => (
-                <figure key={m.id as string}>
-                  {m.media_type === "video" && videoEmbedUrl(mediaUrl(m)) ? (
-                    <iframe
-                      src={videoEmbedUrl(mediaUrl(m))!}
-                      title={(m.alt_text as string) || `${ex.name} demonstration`}
-                      className="aspect-video w-full rounded-xl"
-                      loading="lazy"
-                      allow="encrypted-media; picture-in-picture; fullscreen"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                    />
-                  ) : m.media_type === "video" && m.storage_path && !m.external_url ? (
-                    <DemoVideo src={mediaUrl(m)} label={(m.alt_text as string) || `${ex.name} demonstration`} />
-                  ) : m.media_type === "video" ? (
-                    <video src={mediaUrl(m)} controls preload="metadata" playsInline className="w-full rounded-xl" aria-label={(m.alt_text as string) || ex.name} />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={mediaUrl(m)} alt={(m.alt_text as string) || `${ex.name} demonstration`} className="w-full rounded-xl" loading="lazy" />
-                  )}
-                  <figcaption className="mt-1 text-xs text-muted-foreground">
-                    License: {m.license as string}
-                    {m.attribution ? ` · ${m.attribution as string}` : ""}
-                  </figcaption>
-                </figure>
-              ))}
-              {hasVideo && (
-                <details className="rounded-xl border border-border">
-                  <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-gold-highlight">{demo ? "Rendered demo" : readiness === "animated" ? "Animated demo" : "Demonstration"}</summary>
-                  <ExerciseDemo slug={ex.slug} name={ex.name} meta={demoMeta} muscles={muscles} className={demo ? "w-full" : "aspect-[5/6] w-full rounded-b-xl sm:aspect-[4/3]"} />
-                </details>
-              )}
+              {mediaFigure(lead)}
+              <details className="rounded-xl border border-border">
+                <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-gold-highlight">
+                  {demo ? "Rendered demo" : readiness === "animated" ? "Animated demo" : "Demonstration"}
+                </summary>
+                {builtInDemo(cn(builtInClass, "rounded-b-xl"))}
+                <p className="px-3 py-2 text-xs text-muted-foreground" data-testid="demo-review">
+                  {demoCaption(readiness, Boolean(demo))} {builtInReview.text}
+                </p>
+              </details>
             </div>
-          ) : null}
-          {!hasVideo && (
-            <figure className={media.length ? "px-3 pb-3" : undefined}>
-              <ExerciseDemo slug={ex.slug} name={ex.name} meta={demoMeta} muscles={muscles} className={cn(!demo && "aspect-[5/6] sm:aspect-[4/3]", "w-full", media.length && "rounded-xl")} />
+          ) : (
+            <figure>
+              {builtInDemo(builtInClass)}
               <figcaption className="px-3 pt-2 text-xs text-muted-foreground" data-testid="demo-caption">
                 {demoCaption(readiness, Boolean(demo))} Not a substitute for coaching.{readiness === "animated" || demo ? " Use 0.5× to study each phase." : ""}
+                <span className={cn("mt-1 flex items-start gap-1", builtInReview.reviewed && "text-success")} data-testid="demo-review">
+                  {builtInReview.reviewed && <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+                  {builtInReview.text}
+                </span>
                 {EXERCISE_REVIEW_NOTES[ex.slug] && <span className="mt-1 block text-gold-highlight">{EXERCISE_REVIEW_NOTES[ex.slug]}</span>}
                 {EXERCISE_DRAWING_LIMITS[ex.slug] && (
                   <span className="mt-1 block text-foreground" data-testid="demo-limit">
@@ -136,7 +173,15 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
               </figcaption>
             </figure>
           )}
-          <div className="border-t border-border px-3 py-2">
+          {plan.supplements.length > 0 && (
+            <div className="space-y-3 px-3 pt-3" data-testid="exercise-media-more">
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">More views</h2>
+              {plan.supplements.map(mediaFigure)}
+            </div>
+          )}
+          {/* Outside the app: a search on another site. Kept apart from our own media and labelled as not reviewed. */}
+          <div className="mt-3 border-t border-border px-3 py-2" data-testid="external-video-search">
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Outside the app · not reviewed</p>
             <a
               href={formVideoSearchUrl(ex.name)}
               target="_blank"
@@ -203,6 +248,11 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
             {details.start}
           </p>
         )}
+        {ex.instructions.length === 0 && (
+          <p className="mt-3 text-sm text-muted-foreground" data-testid="exercise-no-steps">
+            Written steps have not been added for this exercise yet. Ask a coach to show you before loading it.
+          </p>
+        )}
         <ol className="mt-3 space-y-3">
           {ex.instructions.map((step, i) => (
             <li key={i} className="flex gap-3 text-sm">
@@ -242,7 +292,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="cues-title">
+        <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="cues-title" hidden={ex.form_cues.length === 0}>
           <h2 id="cues-title" className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
             <Lightbulb className="size-4 text-gold" aria-hidden /> Form cues
           </h2>
@@ -254,7 +304,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
             ))}
           </ul>
         </section>
-        <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="mistakes-title">
+        <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="mistakes-title" hidden={ex.common_mistakes.length === 0}>
           <h2 id="mistakes-title" className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
             <AlertTriangle className="size-4 text-gold" aria-hidden /> Common mistakes
           </h2>

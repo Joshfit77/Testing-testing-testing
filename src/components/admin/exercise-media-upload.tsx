@@ -16,6 +16,9 @@ import {
   extensionForMime,
 } from "@/lib/exercise-media";
 import { addUploadedExerciseMediaAction, discardExerciseMediaUploadAction } from "@/server/actions/admin";
+import { MediaMetaFields } from "./media-meta-fields";
+
+const META_FIELDS: ReadonlySet<string> = new Set(["source", "angle", "placement", "version", "rightsHolder", "licenseUrl", "licenseExpiresOn"]);
 
 type Status = { kind: "idle" } | { kind: "uploading"; pct: number } | { kind: "saving" } | { kind: "done"; message: string } | { kind: "error"; message: string };
 
@@ -83,8 +86,10 @@ export function ExerciseMediaUpload({ exerciseId, slug, exerciseName }: { exerci
     if (!altText) setAltText(`${exerciseName} demonstration`);
   };
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // The optional details (source, version, licence terms) are plain named inputs in the form.
+    const details = Object.fromEntries([...new FormData(e.currentTarget)].filter(([k, v]) => typeof v === "string" && META_FIELDS.has(k))) as Record<string, string>;
     if (!file) return setStatus({ kind: "error", message: "Choose a file to upload." });
     if (!confirm) return setStatus({ kind: "error", message: "Confirm you have the right to use this media." });
     if (license.trim().length < 2) return setStatus({ kind: "error", message: "Enter the license." });
@@ -106,7 +111,7 @@ export function ExerciseMediaUpload({ exerciseId, slug, exerciseName }: { exerci
     }
     setStatus({ kind: "saving" });
     try {
-      const res = await addUploadedExerciseMediaAction({ exerciseId, storagePath: path, license, attribution, altText, confirm });
+      const res = await addUploadedExerciseMediaAction({ exerciseId, storagePath: path, license, attribution, altText, confirm, ...details });
       if (!res.ok) {
         const details = res.fieldErrors ? ` ${Object.values(res.fieldErrors).join(" ")}` : "";
         // The action removes the file itself when the insert fails; this also covers validation failures.
@@ -160,6 +165,7 @@ export function ExerciseMediaUpload({ exerciseId, slug, exerciseName }: { exerci
         <Label htmlFor="upload-alt">Alt text</Label>
         <Input id="upload-alt" value={altText} onChange={(e) => setAltText(e.target.value)} maxLength={200} disabled={busy} />
       </div>
+      <MediaMetaFields idPrefix="upload" disabled={busy} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} disabled={busy} className="size-5 accent-gold" /> I confirm we have the right to use this media
         and I&apos;ve checked it shows correct form.
