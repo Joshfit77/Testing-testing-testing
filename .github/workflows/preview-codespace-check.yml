@@ -69,6 +69,14 @@ jobs:
           $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
           $DEVCONTAINER exec --workspace-folder . bash -c 'echo "--- Docker own log ---"; sudo tail -n 60 /tmp/dockerd.log' || true
           exit 1
+      # The start-up checks each build before using it and makes a faulty one again (scripts/preview/check-build.mjs;
+      # on 2 December 2026 a build made here left /nutrition/diets without one of its parts). The check is repeated
+      # strictly: it must have been able to read this build, and the start-up must have run it.
+      - name: The build the container made passes its check, and the start-up ran that check
+        run: |
+          $DEVCONTAINER exec --workspace-folder . node scripts/preview/check-build.mjs .next --strict
+          grep "build check:" .preview/build.log
+          if grep -q "missing from a screen's list" .preview/build.log; then echo "::warning::The first build was faulty and the preview made it again by itself"; fi
       - name: The report and the addresses a signed-out visitor might open
         run: |
           x() { $DEVCONTAINER exec --workspace-folder . "$@"; }

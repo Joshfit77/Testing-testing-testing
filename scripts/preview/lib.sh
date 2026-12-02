@@ -157,6 +157,9 @@ write_app_env() {
 with_app_env() { (set -a; . ./.preview/app.env; set +a; "$@"); }
 
 build_app() { with_app_env npm run build >> .preview/build.log 2>&1; }
+# A finished build is checked before it is used (scripts/preview/check-build.mjs): once, a build that finished without
+# an error left a screen without one of its parts, and that screen answered with an error until the next build.
+build_sound() { node scripts/preview/check-build.mjs .next >> .preview/build.log 2>&1; }
 
 app_answers() { curl -fsS -m 8 -o /dev/null "http://127.0.0.1:${APP_PORT}/api/health" 2>/dev/null; }
 

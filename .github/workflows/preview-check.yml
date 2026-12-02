@@ -52,6 +52,13 @@ jobs:
           nohup node scripts/preview/test-forwarding.mjs > test-forwarding.log 2>&1 &
           bash scripts/preview/start.sh
           curl -fsS -o /dev/null http://localhost:3500/login
+      # The start-up checks each build before using it and makes a faulty one again (scripts/preview/check-build.mjs).
+      # Here the check is repeated strictly: it must have been able to read this build, and the start-up must have run it.
+      - name: The finished build passes its check, and the start-up ran that check
+        run: |
+          node scripts/preview/check-build.mjs .next --strict
+          grep "build check:" .preview/build.log
+          if grep -q "missing from a screen's list" .preview/build.log; then echo "::warning::The first build was faulty and the preview made it again by itself"; fi
       - name: Tour every screen and the main journeys (Chromium and WebKit at iPhone size)
         env:
           E2E_DEMO: "1"

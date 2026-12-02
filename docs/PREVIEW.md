@@ -35,9 +35,11 @@ Only your GitHub account can open it.
 The preview repairs itself. When the codespace wakes, Docker's leftover lock files are cleared and Docker is started
 if it didn't start by itself, the test database's old containers are cleared and started again; if the sample member
 can't sign in, the sample data is loaded again; if the database can't be used at all, it is rebuilt and loaded (what
-was logged in the preview is lost in that one case). A start that fails is tried again from the top, twice. While it
-runs, a watchdog restarts the front door, the app or the database if one stops, and the waiting page shows what is
-happening.
+was logged in the preview is lost in that one case). Each build of the app is checked before it is used: once (2
+December 2026) a build finished without an error and still left one screen without one of its parts, so a build that
+fails the check is thrown away and made again from nothing, which adds a few minutes on the waiting page. A start
+that fails is tried again from the top, twice. While it runs, a watchdog restarts the front door, the app or the
+database if one stops, and the waiting page shows what is happening.
 
 If the waiting page says the preview couldn't start, it also shows a box of details (the failing step, the version,
 the end of the start-up logs, with every key and password removed). Stop the codespace and open it again; if the
@@ -95,7 +97,9 @@ sample data).
 
 `.devcontainer/devcontainer.json` starts `scripts/preview/start.sh` whenever the codespace starts. That script starts
 the local Supabase stack in Docker, loads the sample member once (`scripts/demo/seed-demo.ts`), builds the app in demo
-mode and serves it on an internal port; `scripts/preview/lib.sh` holds its recovery steps and
+mode, checks the build (`scripts/preview/check-build.mjs`: every browser component a screen's own server bundle
+registers must be in that screen's client reference manifest; a faulty build is made again from a clean folder, once)
+and serves it on an internal port; `scripts/preview/lib.sh` holds its recovery steps and
 `scripts/preview/watchdog.sh` keeps the three parts running. A page load of the preview's address without a session
 is sent to `/demo/enter`, which signs in the sample member (demo servers only). `/preview-guide` is the in-app test
 guide (`src/lib/demo/guide.ts`); `e2e/preview-tour.spec.ts` opens every link in it and every other screen. `scripts/preview/front-door.mjs` listens on port 3000, the only forwarded

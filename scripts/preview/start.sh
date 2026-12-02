@@ -110,7 +110,13 @@ BUILT_FOR="${ORIGIN} $(git rev-parse HEAD 2>/dev/null || echo unknown)"
 if [ ! -f .next/BUILD_ID ] || [ "$(cat .preview/built-for 2>/dev/null)" != "$BUILT_FOR" ]; then
   say "Building the app" "about 5 minutes"
   rm -f .preview/built-for
-  build_app || { rm -rf .next; build_app; } || fail "Building the app" "the build failed"
+  # A build that fails, or that finishes but does not pass its check, is thrown away and made again from nothing, once.
+  # The second one is used as it is (its check is only written to the log), so the check can never keep the app shut.
+  { build_app && build_sound; } || {
+    say "Building the app" "building it again from a clean start (a few more minutes)"
+    rm -rf .next
+    build_app && { build_sound || true; }
+  } || fail "Building the app" "the build failed"
   echo "$BUILT_FOR" > .preview/built-for
 fi
 
