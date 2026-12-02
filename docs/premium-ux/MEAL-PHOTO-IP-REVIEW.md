@@ -184,8 +184,9 @@ left; and a usage reservation succeeds, which also enforces at most 20 photo ana
   note, by "The member adds: " and the note;
 - an output format (a JSON schema, below) that the answer must follow.
 
-The model is the app's "fast" tier, by default `claude-haiku-5-5`, changeable by configuration
-(`src/lib/coach/routing.ts`). One attempt, 40-second limit, no retry. The model is a general-purpose multimodal
+The model is the app's "fast" tier: a small general-purpose multimodal model of the provider's, whose exact
+identifier is a configuration value (`DEFAULT_COACH_MODELS.fast` in `src/lib/coach/routing.ts`, which the
+`COACH_MODEL_FAST` setting overrides). One attempt, 40-second limit, no retry. The model is a general-purpose multimodal
 model used as supplied: the app trains no model, fine-tunes none, and holds no food-image dataset or classifier of
 its own. **How the model internally analyses the image is not known to us and cannot be determined from this
 code.** No member identifier, name or profile data is put in the request by this code; whether the SDK or the
