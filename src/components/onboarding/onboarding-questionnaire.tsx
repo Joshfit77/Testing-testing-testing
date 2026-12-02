@@ -619,9 +619,11 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
               ))}
             </Group>
             {a.goal && (
-              <Group label="Second goal" hint="Optional. Tap one to add it, tap it again to remove it.">
+              // Compact, two to a row: each goal was described in the list above, and what a second goal changes is
+              // said in the note below as soon as one is chosen. Eight more full cards made this step twice as long.
+              <Group label="Second goal" hint="Optional. Tap one to add it, tap it again to remove it." className="grid grid-cols-2 gap-2">
                 {SECONDARY_GOALS.filter((g) => g !== a.goal).map((g) => (
-                  <Choice key={g} selected={a.secondGoal === g} onClick={() => set({ secondGoal: a.secondGoal === g ? null : g })} title={SECONDARY_GOAL_LABELS[g]} description={GOAL_DESCRIPTIONS[g]} />
+                  <Choice key={g} selected={a.secondGoal === g} onClick={() => set({ secondGoal: a.secondGoal === g ? null : g })} title={SECONDARY_GOAL_LABELS[g]} />
                 ))}
               </Group>
             )}

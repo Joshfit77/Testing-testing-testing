@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
  * Variables the hosting platform sets itself are exempt.
  */
 const ROOT = process.cwd();
-const PLATFORM = new Set(["NODE_ENV", "NEXT_RUNTIME", "CI", "VERCEL", "VERCEL_ENV", "VERCEL_URL", "VERCEL_GIT_COMMIT_SHA"]);
+// The last three name the branch being built: set by GitHub Actions or the host, read only for the preview's build stamp.
+const PLATFORM = new Set(["NODE_ENV", "NEXT_RUNTIME", "CI", "VERCEL", "VERCEL_ENV", "VERCEL_URL", "VERCEL_GIT_COMMIT_SHA", "VERCEL_GIT_COMMIT_REF", "GITHUB_HEAD_REF", "GITHUB_REF_NAME"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

@@ -155,7 +155,7 @@ export const GUIDE: GuideSection[] = [
 
 /** Flows that start signed out; the guide explains them (they aren't links to open while signed in). */
 export const GUIDE_SEPARATE_FLOWS = [
-  "Onboarding as a new member (redesigned in this update): You › Sign out, then “Start as a new member” on the sign-in screen. A welcome, eight short steps, a review of every answer, then a plan summary. Close the tab part-way and come back: it carries on where you left it.",
+  "Onboarding as a new member (redesigned in this update): You › Sign out, then “Start as a new member” on the sign-in screen. A welcome and eight short steps, the last a review of every answer, then a plan summary. Close the tab part-way and come back: it carries on where you left it.",
   "Create account: You › Sign out, then “Create account”. Any email address works; no email is sent, and the account exists only in this test database.",
   "Back to the sample member: “Explore with sample data” on the sign-in screen, or open the preview's address again.",
 ];

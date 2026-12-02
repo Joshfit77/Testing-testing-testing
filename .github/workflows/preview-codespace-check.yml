@@ -159,6 +159,9 @@ jobs:
           x curl -s http://localhost:3000/_preview/report | head -n 5
           x curl -s -o /dev/null -H "accept: text/html" -w "/signup -> %{http_code} %{redirect_url}\n" http://localhost:3000/signup | tee "$RUNNER_TEMP/behind.txt"
           grep -q "/demo/enter" "$RUNNER_TEMP/behind.txt" || { echo "::error::After the update a signed-out visitor was not sent to the sample member"; exit 1; }
+          # The version indicator names the commit of the build that is answering, which is now the latest one.
+          x curl -s -H "accept: text/html" -H "cookie: ngf_preview_flows=1" http://localhost:3000/login | grep -o 'data-testid="preview-version" data-commit="[0-9a-f]*"' | head -n 1 | tee "$RUNNER_TEMP/stamp.txt"
+          grep -q "data-commit=\"$latest\"" "$RUNNER_TEMP/stamp.txt" || { echo "::error::The version indicator does not show the commit the running preview was built from ($latest)"; exit 1; }
           rm -f owners-note.txt && git checkout -q -- . 
       - name: "4. The copy sent on 1 December: updates itself only from an untouched folder (why an old codespace can stay old)"
         run: |
