@@ -8,6 +8,7 @@ import {
   matchStrength,
   namesAdditive,
   normalizeFoodPhoto,
+  notEstimated,
   perGram,
   scaleToGrams,
   sniffImageType,
@@ -49,6 +50,43 @@ describe("food photo estimates", () => {
     expect(out.items[0]!.inconsistent).toBe(false); // 46×4 + 5.4×9 = 232.6 ≈ 248
     expect(out.items[1]!).toMatchObject({ grams: null, inconsistent: true }); // 900 kcal vs ~200 from macros
     expect(out.items[2]!).toMatchObject({ calories: 4000, protein_g: 300 });
+  });
+
+  it("a value that isn't a finite number is 'not estimated', never 0", () => {
+    // The answer format asks for numbers, but nothing downstream may rely on that: NaN, an infinity, text or a
+    // missing value must not become a food with no calories.
+    const bad = (v: unknown) => v as number;
+    const out = normalizeFoodPhoto({
+      ...base,
+      is_food: true,
+      summary: "",
+      items: [
+        item({ name: "Soup", calories: bad(NaN), protein_g: 6, carbs_g: 12, fat_g: 3 }),
+        item({ name: "Bread", calories: 120, protein_g: bad(undefined), carbs_g: bad("22"), fat_g: bad(Infinity) }),
+        item({ name: "Tea", calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }),
+        item({ name: "Salad", calories: bad(null), protein_g: bad(null), carbs_g: bad(null), fat_g: bad(null) }),
+      ],
+      questions: [],
+    });
+    const [soup, bread, tea, salad] = out.items;
+    expect(soup).toMatchObject({ calories: null, protein_g: 6, carbs_g: 12, fat_g: 3, inconsistent: false });
+    expect(bread).toMatchObject({ calories: 120, protein_g: null, carbs_g: null, fat_g: null, inconsistent: false });
+    // A real zero from the answer stays a zero: that is an estimate of none, which is different from no estimate.
+    expect(tea).toMatchObject({ calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
+    expect(notEstimated(soup!)).toEqual(["calories"]);
+    expect(notEstimated(bread!)).toEqual(["protein_g", "carbs_g", "fat_g"]);
+    expect(notEstimated(tea!)).toEqual([]);
+    expect(notEstimated(salad!)).toEqual(["calories", "protein_g", "carbs_g", "fat_g"]);
+    // Nothing can be scaled from a number that isn't there.
+    expect(perGram(soup!)).toBeNull();
+    expect(perGram(tea!)).not.toBeNull();
+  });
+
+  it("starts a not-estimated value as an empty box to fill in, and flags it", () => {
+    const est = (over: Partial<MatchedEstimate>): MatchedEstimate => ({ name: "Soup", ingredients: [], portion: "a bowl", grams: 300, calories: null, protein_g: 6, carbs_g: 12, fat_g: 3, confidence: "low", searchTerm: "soup", inconsistent: false, match: null, ...over });
+    const [soup, whole] = initialItems([est({}), est({ calories: 150 })]);
+    expect(soup).toMatchObject({ kind: "estimate", calories: "", protein_g: "6", notEstimated: ["calories"], base: null });
+    expect(whole).toMatchObject({ kind: "estimate", calories: "150", notEstimated: [] });
   });
 
   it("always asks about oil or butter and sauces or dressings, and about portions when unsure", () => {

@@ -15,11 +15,14 @@ import { computeAmount, type FoodChoice } from "@/lib/domain/food-basis";
 import { logItemFor } from "@/lib/domain/food-favorites";
 import {
   CONFIDENCE_LABELS,
+  ESTIMATE_FIELD_LABELS,
   FOOD_PHOTO_MAX_DIMENSION,
   macroCalories,
+  notEstimated,
   perGram,
   PHOTO_QUALITY_NOTES,
   scaleToGrams,
+  type EstimateField,
   type MatchedAnalysis,
   type MatchedEstimate,
   type PerGram,
@@ -54,6 +57,8 @@ interface Estimate {
   base: PerGram | null;
   /** The closest database food found on the server, offered but not used. */
   suggestion: FoodChoice | null;
+  /** Numbers the analysis gave no usable value for: left blank for the member to fill in, never shown as 0. */
+  notEstimated: EstimateField[];
 }
 interface DatabaseItem {
   id: string;
@@ -86,21 +91,24 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 const deviceToday = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 function estimateFrom(i: MatchedEstimate): Estimate {
+  // A value that wasn't estimated stays an empty box: an empty box can't be saved, a "0" could.
+  const text = (v: number | null) => (v == null ? "" : String(v));
   return {
     id: crypto.randomUUID(),
     kind: "estimate",
     name: i.name,
     portion: i.portion,
-    grams: i.grams == null ? "" : String(i.grams),
-    calories: String(i.calories),
-    protein_g: String(i.protein_g),
-    carbs_g: String(i.carbs_g),
-    fat_g: String(i.fat_g),
+    grams: text(i.grams),
+    calories: text(i.calories),
+    protein_g: text(i.protein_g),
+    carbs_g: text(i.carbs_g),
+    fat_g: text(i.fat_g),
     confidence: i.confidence,
     ingredients: i.ingredients,
     searchTerm: i.searchTerm,
     base: perGram(i),
     suggestion: i.match?.choice ?? null,
+    notEstimated: notEstimated(i),
   };
 }
 
@@ -202,7 +210,9 @@ export function FoodPhotoFlow({ date: initialDate, defaultMeal, myFoods, extras,
     }
     const next = { ...i, [field]: value };
     const vals = { grams: n(next.grams), calories: n(next.calories), protein_g: n(next.protein_g), carbs_g: n(next.carbs_g), fat_g: n(next.fat_g) };
-    update(i.id, { [field]: value, base: Object.values(vals).every(Number.isFinite) ? perGram(vals) : null });
+    // Once the member has typed a value, it's theirs: it is no longer "not estimated".
+    const stillMissing = Number.isFinite(n(value)) ? i.notEstimated.filter((f) => f !== field) : i.notEstimated;
+    update(i.id, { [field]: value, notEstimated: stillMissing, base: Object.values(vals).every(Number.isFinite) ? perGram(vals) : null });
   };
   /** Use a database food in place of a photo estimate, at the estimated weight when it has one. */
   const applyDatabase = (i: Estimate, food: FoodChoice) => {
@@ -210,11 +220,13 @@ export function FoodPhotoFlow({ date: initialDate, defaultMeal, myFoods, extras,
     if (!amount) return setPicker({ mode: "swap", itemId: i.id, query: food.name, grams: null });
     setItems((list) => list.map((x) => (x.id === i.id ? { id: crypto.randomUUID(), kind: "database", food, ...amount, replaced: i, estimatedAmount: true } : x)));
   };
-  const blankItem = (): Item => ({ id: crypto.randomUUID(), kind: "estimate", name: "", portion: "", grams: "", calories: "", protein_g: "", carbs_g: "", fat_g: "", confidence: null, ingredients: [], searchTerm: "", base: null, suggestion: null });
+  const blankItem = (): Item => ({ id: crypto.randomUUID(), kind: "estimate", name: "", portion: "", grams: "", calories: "", protein_g: "", carbs_g: "", fat_g: "", confidence: null, ingredients: [], searchTerm: "", base: null, suggestion: null, notEstimated: [] });
 
   const totals = items.map(itemTotals);
   const invalid = items.length === 0 || totals.some((t) => t == null) || items.some((i) => i.kind === "estimate" && !i.name.trim());
   type Totals = { calories: number; protein_g: number; carbs_g: number; fat_g: number };
+  /** Items still waiting for a number: left out of the total, which says so. */
+  const uncounted = totals.filter((t) => t == null).length;
   const sum = totals.reduce<Totals>((a, t) => (t ? { calories: a.calories + t.calories, protein_g: a.protein_g + t.protein_g, carbs_g: a.carbs_g + t.carbs_g, fat_g: a.fat_g + t.fat_g } : a), { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
 
   const save = () => {
@@ -473,10 +485,28 @@ export function FoodPhotoFlow({ date: initialDate, defaultMeal, myFoods, extras,
                         <Label htmlFor={id(f)} className="text-xs">
                           {l}
                         </Label>
-                        <Input id={id(f)} type="number" inputMode="decimal" min="0" step="any" value={i[f]} onChange={(e) => setNumber(i, f, e.target.value)} className="px-2" />
+                        <Input
+                          id={id(f)}
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="any"
+                          value={i[f]}
+                          onChange={(e) => setNumber(i, f, e.target.value)}
+                          className="px-2"
+                          placeholder={f !== "grams" && i.notEstimated.includes(f) ? "—" : undefined}
+                          aria-invalid={f !== "grams" && i.notEstimated.includes(f) ? true : undefined}
+                          aria-describedby={f !== "grams" && i.notEstimated.includes(f) ? id("not-estimated") : undefined}
+                        />
                       </div>
                     ))}
                   </div>
+                  {i.notEstimated.length > 0 && (
+                    <p id={id("not-estimated")} className="text-xs text-gold" role="note" data-testid="food-photo-not-estimated">
+                      Not estimated: the analysis gave no usable value for {i.notEstimated.map((f) => ESTIMATE_FIELD_LABELS[f]).join(", ")}. Enter {i.notEstimated.length === 1 ? "it" : "them"} yourself or use a
+                      database food. Nothing is counted as zero.
+                    </p>
+                  )}
                   {mismatch && (
                     <p className="text-xs text-gold" role="note">
                       The calories don&apos;t match the macros (about {Math.round(macroCalories(v.protein_g, v.carbs_g, v.fat_g))} kcal from protein, carbs and fat). Check them.
@@ -530,6 +560,11 @@ export function FoodPhotoFlow({ date: initialDate, defaultMeal, myFoods, extras,
               </div>
               <p className="text-sm" data-testid="food-photo-total">
                 Total: <span className="font-semibold tabular-nums">{Math.round(sum.calories)} kcal</span> · P {r1(sum.protein_g)} g · C {r1(sum.carbs_g)} g · F {r1(sum.fat_g)} g, added to {MEALS.find(([v]) => v === meal)![1].toLowerCase()} on {date}
+                {uncounted > 0 && (
+                  <span className="block text-muted-foreground" data-testid="food-photo-uncounted">
+                    Not counting {uncounted} item{uncounted === 1 ? "" : "s"} that still need{uncounted === 1 ? "s" : ""} values.
+                  </span>
+                )}
               </p>
               {error && (
                 <p role="alert" className="text-sm text-destructive-foreground">
