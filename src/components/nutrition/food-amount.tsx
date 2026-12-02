@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ChevronRight, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +16,7 @@ import { correctMealItemAction, updateMealItemAction } from "@/server/actions/nu
 import { isFavoritableKey } from "@/lib/domain/food-favorites";
 import { FavoriteStar } from "./favorite-star";
 import { SourceBadge } from "./source-badge";
+import { WhatsInIt } from "./whats-in-it";
 import { useSafeTransition } from "@/lib/use-safe-transition";
 
 const fmt = (n: number | null | undefined, d = 1) => (n == null ? null : Number.isInteger(n) ? String(n) : n.toFixed(d).replace(/\.0$/, ""));
@@ -59,8 +59,11 @@ export function AmountPicker({
   idPrefix = "amt",
   headerAction,
   children,
+  contents = "auto",
+  productHref,
+  onLeaveForProduct,
 }: {
-  food: Pick<FoodChoice, "name" | "detail" | "basis" | "note" | "isEstimate"> & Partial<Pick<FoodChoice, "kind" | "ref">>;
+  food: Pick<FoodChoice, "name" | "detail" | "basis" | "note" | "isEstimate"> & Partial<Pick<FoodChoice, "kind" | "ref" | "format">>;
   initialQuantity: number;
   initialUnitId: string;
   /** Omit both to hide the Meal picker (e.g. recipe ingredients). */
@@ -75,6 +78,16 @@ export function AmountPicker({
   children?: React.ReactNode;
   /** Shown beside the food name (e.g. the favorite star). */
   headerAction?: React.ReactNode;
+  /**
+   * "What's in it" for a product with a barcode: "auto" shows it at once (a scan already has the data; otherwise the
+   * one product opened is looked up), "lazy" offers it and looks nothing up until tapped, "none" leaves it out (the
+   * product's own page, which shows it already).
+   */
+  contents?: "auto" | "lazy" | "none";
+  /** The product's page, when leaving for it from here keeps the amount being entered (see onLeaveForProduct). */
+  productHref?: string;
+  /** Called just before leaving for the product's page, with the amount as it stands. */
+  onLeaveForProduct?: (quantity: number, unitId: string) => void;
 }) {
   const units = basisUnits(food.basis);
   const [qtyText, setQtyText] = useState(String(Math.round(initialQuantity * 1000) / 1000));
@@ -226,24 +239,21 @@ export function AmountPicker({
           ).
         </p>
       )}
-      {food.kind === "off" && food.ref && (
-        <Link
-          href={`/nutrition/product/${encodeURIComponent(food.ref)}`}
-          className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm hover:border-gold-muted"
-          data-testid="amount-quality-link"
-        >
-          <ShieldCheck className="size-5 shrink-0 text-gold" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Ingredients &amp; food quality</span>
-            <span className="block text-xs text-muted-foreground">Ingredient list, additives, allergens and Nutri-Score for this product</span>
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        </Link>
-      )}
-
       <Button type="submit" className="w-full" disabled={pending || !result}>
         {pending && <Loader2 className="animate-spin" aria-hidden />} {submitLabel}
       </Button>
+
+      {/* Under the button, so logging stays one short scroll away and what is in the product follows directly. */}
+      {food.kind === "off" && food.ref && contents !== "none" && (
+        <WhatsInIt
+          code={food.ref}
+          format={food.format}
+          auto={contents === "auto"}
+          pageHref={productHref ?? `/nutrition/product/${encodeURIComponent(food.ref)}`}
+          keepsPlace={Boolean(productHref && onLeaveForProduct)}
+          onLeave={onLeaveForProduct ? () => onLeaveForProduct(Number.isFinite(quantity) && quantity > 0 ? quantity : initialQuantity, unitId) : undefined}
+        />
+      )}
     </form>
   );
 }
@@ -334,6 +344,11 @@ export interface EditableItem {
   values?: { calories: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
 }
 
+/** The barcode behind a logged entry's source key ("off:3017620422003"), or null for any other food. */
+function offCode(sourceKey: string | null | undefined): string | null {
+  return sourceKey?.match(/^off:(\d{8,14})$/)?.[1] ?? null;
+}
+
 /** A diary row that opens the amount picker, prefilled, to change the amount, unit or meal. */
 export function EditableMealItem({ item }: { item: EditableItem }) {
   const [open, setOpen] = useState(false);
@@ -375,7 +390,9 @@ export function EditableMealItem({ item }: { item: EditableItem }) {
           )}
           {open && (
             <AmountPicker
-              food={{ name: item.name, basis: item.basis }}
+              // A logged barcode product offers "What's in it" on a tap: editing an amount doesn't look anything up.
+              food={{ name: item.name, basis: item.basis, ...(offCode(item.sourceKey) ? { kind: "off" as const, ref: offCode(item.sourceKey)! } : {}) }}
+              contents="lazy"
               headerAction={
                 isFavoritableKey(item.sourceKey) ? (
                   <FavoriteStar food={{ key: item.sourceKey, name: item.name, basis: item.basis, isEstimate: item.isEstimate }} initial={Boolean(item.favorite)} />

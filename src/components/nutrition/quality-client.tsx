@@ -12,6 +12,7 @@ import { defaultUnit, type FoodChoice } from "@/lib/domain/food-basis";
 import { attemptId, SAVE_FAILED_MESSAGE } from "@/lib/domain/diary";
 import { logItemFor } from "@/lib/domain/food-favorites";
 import { ALLERGENS, NUTRITION_FILTER_LABELS, NUTRITION_FILTERS, type FoodFilters, type NutritionFilter } from "@/lib/food-quality";
+import { clearAmountResume } from "@/lib/food-resume";
 import { EXPLAIN_FOCUS, FOCUS_LABEL, type ExplainFocus, type ProductExplanation } from "@/lib/food-quality-ai";
 import { cn } from "@/lib/utils";
 import { logFoodAction } from "@/server/actions/nutrition";
@@ -70,6 +71,7 @@ export function AddProductToDiary({ choice, date, defaultMeal }: { choice: FoodC
         initial={initial}
         title="Add to Food Diary"
         submitLabel="Add to diary"
+        hideContents
         onPick={(food, quantity, unitId) => {
           setOpen(false);
           start(async () => {
@@ -77,6 +79,8 @@ export function AddProductToDiary({ choice, date, defaultMeal }: { choice: FoodC
               const clientId = attemptId(attempt, `${food.key}|${quantity}|${unitId}|${date}|${meal}`);
               const r = await logFoodAction({ clientId, date, mealType: meal, status: "logged", item: logItemFor(food, quantity, unitId) });
               if (r.ok) {
+                // Logged from its own page: an amount step left open in the diary for this product isn't reopened.
+                clearAmountResume();
                 attempt.current = null;
                 setUnsent(null);
               }

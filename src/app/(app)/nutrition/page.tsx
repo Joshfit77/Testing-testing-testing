@@ -26,11 +26,12 @@ import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { isFoodSearchConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
+import { mealPhotoFlagOn } from "@/server/meal-photo";
 import { deleteCustomFoodAction, deleteMealItemAction, markPlannedEatenAction } from "@/server/actions/nutrition";
 import { getNutritionDaily } from "@/server/services/progress";
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { projectWeightKg, remainingCalories, weeksToGoal } from "@/lib/domain/calorie-budget";
-import { diaryDayLabel, entryAmount, formatLongDate, goalDate, monthDay, paceLabel, recentAndFrequent, weeklySummary, weightGoalProgress, workoutMinutes, type DiaryItem } from "@/lib/domain/diary";
+import { dayLogged, diaryDayLabel, entryAmount, entryEditNote, formatLongDate, goalDate, monthDay, paceLabel, recentAndFrequent, weeklySummary, weightGoalProgress, workoutMinutes, type DiaryItem } from "@/lib/domain/diary";
 import { formatWeight } from "@/lib/domain/units";
 import { COMMON_FOODS } from "@/data/foods";
 import { EditableMealItem, type EditableItem } from "@/components/nutrition/food-amount";
@@ -122,13 +123,7 @@ function editableItem(i: MealRow["meal_items"][number], mealType: string, favori
     quantity,
     unitId,
     isEstimate: i.is_estimate,
-    note: stored
-      ? null
-      : i.source === "custom"
-        ? "Entered by hand, so it scales by servings of the values you entered."
-        : i.source === "photo"
-          ? "Estimated from a photo, so it scales by servings of the estimate you confirmed."
-          : "Logged before amounts were saved, so it scales by servings of what you logged.",
+    note: entryEditNote(i.source, Boolean(stored)),
     sourceKey: isFavoritableKey(i.source) ? i.source : null,
     source: i.source,
     corrected: Boolean(stored?.corrected),
@@ -210,8 +205,11 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
   ]);
   // Only to label Pro tools ("Pro" tag) before the tap; each tool still enforces its own plan on the server.
   const planningIncluded = hasFeature(planRes, "meal_planning");
-  // Meal photo is gated by the AI allowance (as on /nutrition/photo); if that can't be read, show no tag.
-  const photoAllowance = await getAiAllowance(user.id, planRes).catch(() => null);
+  // Meal photo is behind its own feature flag, off by default (src/server/meal-photo.ts): while it is off nothing on
+  // this screen leads to it. When on, it is gated by the AI allowance (as on /nutrition/photo); if that can't be
+  // read, show no tag.
+  const mealPhoto = await mealPhotoFlagOn();
+  const photoAllowance = mealPhoto ? await getAiAllowance(user.id, planRes).catch(() => null) : null;
   const photoIncluded = photoAllowance ? photoAllowance.chatLimit > 0 : true;
   const favorites = ((favoritesRes.data ?? []) as FavoriteRow[]).map(choiceFromFavorite).filter((f): f is NonNullable<typeof f> => f != null);
   const favoriteKeys = new Set(favorites.map((f) => f.key));
@@ -424,7 +422,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
             valueSuffix=" kcal"
             series={[{ key: "calories", label: "Calories" }]}
             referenceLine={goals ? { value: goals.calories, label: "Goal" } : undefined}
-            emptyMessage="Log food this week to see your summary."
+            emptyMessage={summary.daysLogged ? "Everything logged this week adds up to 0 kcal." : "Log food this week to see your summary."}
           />
           <dl className="grid grid-cols-3 gap-2 text-center" data-testid="weekly-summary">
             <div className="rounded-xl border border-border bg-card p-2">
@@ -456,7 +454,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           decimals={0}
           valueSuffix=" kcal"
           series={[{ key: "calories", label: "Calories" }]}
-          emptyMessage="Your daily history will appear here."
+          emptyMessage={history.some(dayLogged) ? "Everything logged in these 14 days adds up to 0 kcal." : "Your daily history will appear here."}
         />
         <section aria-labelledby="history-title">
           <h3 id="history-title" className="mb-2 font-semibold">
@@ -468,7 +466,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
                 <Link href={`/nutrition?date=${d.date}`} className="flex min-h-11 items-center justify-between rounded-lg px-2 hover:bg-elevated">
                   <span className="text-muted-foreground">{diaryDayLabel(d.date, today)}</span>
                   <span className="tabular-nums">
-                    {d.calories ? `${d.calories} kcal · P ${d.protein} · C ${d.carbs} · F ${d.fat}` : "—"}
+                    {dayLogged(d) ? `${d.calories} kcal · P ${d.protein} · C ${d.carbs} · F ${d.fat}` : "—"}
                   </span>
                 </Link>
               </li>
@@ -609,7 +607,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       </Group>
     ),
     tools: (
-      <Group key="tools" id="tools" title="More tools" hint={`${NUTRITION_SCORE_LABEL}, meal photo, planner, grocery list, insights, supplements, your diet`}>
+      <Group key="tools" id="tools" title="More tools" hint={`${NUTRITION_SCORE_LABEL}, ${mealPhoto ? "meal photo, " : ""}planner, grocery list, insights, supplements, your diet`}>
         <nav aria-label="Food tools" className="grid grid-cols-2 gap-2">
           {/* The Nutrition Score analyser: one row. Logging a barcode is the Scan barcode tile at the top. */}
           <Link
@@ -626,7 +624,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           </Link>
           {(
             [
-              [`/nutrition/photo?date=${date}`, "Meal photo", Camera, !photoIncluded],
+              ...(mealPhoto ? ([[`/nutrition/photo?date=${date}`, "Meal photo", Camera, !photoIncluded]] as const) : []),
               ["/nutrition/planner", "Meal planner", CalendarDays, !planningIncluded],
               ["/nutrition/grocery", "Grocery list", ShoppingCart, !planningIncluded],
               ["/nutrition/insights", "Insights", BarChart3, false],
@@ -789,8 +787,9 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         )}
       </section>
 
-      {/* Logging: the three ways to add food, each a full-height button, directly under the day's summary. */}
-      <div className="grid grid-cols-3 gap-3" data-testid="log-actions">
+      {/* Logging: the ways to add food, each a full-height button, directly under the day's summary. Meal photo is
+          the third only while its feature flag is on; without it the two share the row. */}
+      <div className={mealPhoto ? "grid grid-cols-3 gap-3" : "grid grid-cols-2 gap-3"} data-testid="log-actions">
         {/* Add food, and Scan barcode (the same sheet, on its Scan tab: logging, not the Nutrition Score analyser,
             which stays under More tools). */}
         <AddFoodDialog
@@ -809,12 +808,14 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           initialTab={sp.tab}
           scanTile
         />
-        <Button asChild variant="secondary" className="relative h-auto min-h-[4.75rem] flex-col gap-1.5 whitespace-normal rounded-2xl border-border bg-card px-1 py-3 text-center text-sm hover:border-gold-muted [&_svg]:size-6 [&_svg]:text-gold">
-          <Link href={`/nutrition/photo?date=${date}`}>
-            <Camera aria-hidden /> Meal photo
-            {!photoIncluded && <ProTag className="absolute right-1.5 top-1.5" />}
-          </Link>
-        </Button>
+        {mealPhoto && (
+          <Button asChild variant="secondary" className="relative h-auto min-h-[4.75rem] flex-col gap-1.5 whitespace-normal rounded-2xl border-border bg-card px-1 py-3 text-center text-sm hover:border-gold-muted [&_svg]:size-6 [&_svg]:text-gold">
+            <Link href={`/nutrition/photo?date=${date}`} data-testid="meal-photo-tile">
+              <Camera aria-hidden /> Meal photo
+              {!photoIncluded && <ProTag className="absolute right-1.5 top-1.5" />}
+            </Link>
+          </Button>
+        )}
       </div>
 
 

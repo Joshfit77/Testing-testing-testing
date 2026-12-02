@@ -10,7 +10,9 @@ import { barcodeInputError, barcodeLookupCandidates, cleanBarcodeInput, type Ret
 import type { FoodChoice } from "@/lib/domain/food-basis";
 import { hapticSuccess, isNativeApp, nativeBarcodeScannerAvailable, scanBarcodeNative } from "@/lib/native";
 import { basisFromOffProduct, OFF_ATTRIBUTION, type BarcodeLookup, type BarcodeProduct } from "@/lib/open-food-facts";
+import type { QualityProduct } from "@/lib/food-quality";
 import { basisPer, macroSummary } from "./food-amount";
+import { rememberProduct, WhatsInIt } from "./whats-in-it";
 
 type CameraState =
   | { kind: "idle" }
@@ -157,6 +159,12 @@ export function BarcodeScanner({
         return;
       }
       const result = json as BarcodeLookup;
+      // The same answer carries the product's ingredient, additive and allergen data: kept for "What's in it" in the
+      // scan result and the amount step, so neither asks Open Food Facts again.
+      if (result.status === "found") {
+        const extra = json as { quality?: QualityProduct | null; scoreEnabled?: boolean };
+        rememberProduct(result.product.code, extra.quality, Boolean(extra.scoreEnabled));
+      }
       setLookup({ kind: "done", code, format, result });
       if (result.status === "found") onFound(offChoice(result.product, format));
     } catch {
@@ -429,6 +437,7 @@ export function BarcodeScanner({
             <p className="text-xs text-muted-foreground">{[product.brand, product.quantity].filter(Boolean).join(" · ") || `Barcode ${product.code}`}</p>
           </div>
           <FoundValues product={product} />
+          <WhatsInIt code={product.code} format={lookup.format} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" onClick={() => onFound(offChoice(product, lookup.format))}>
               Choose amount

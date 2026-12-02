@@ -52,19 +52,33 @@ Rules:
 
 export const CONFIDENCE_LABELS: Record<"low" | "medium" | "high", string> = { low: "Low confidence", medium: "Medium confidence", high: "Fairly confident" };
 
+/** The four numbers a photo estimate carries. */
+export const ESTIMATE_FIELDS = ["calories", "protein_g", "carbs_g", "fat_g"] as const;
+export type EstimateField = (typeof ESTIMATE_FIELDS)[number];
+export const ESTIMATE_FIELD_LABELS: Record<EstimateField, string> = { calories: "calories", protein_g: "protein", carbs_g: "carbs", fat_g: "fat" };
+
 export interface PhotoEstimate {
   name: string;
   ingredients: string[];
   portion: string;
   grams: number | null;
-  calories: number;
-  protein_g: number;
-  carbs_g: number;
-  fat_g: number;
+  /**
+   * Null means "not estimated": the answer held no usable number for it. It is never turned into 0, which would read as
+   * a food with no calories; the member is asked to fill it in, and the item can't be saved until they do.
+   */
+  calories: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
   confidence: "low" | "medium" | "high";
   searchTerm: string;
   /** Calories and macros disagree by a lot: the member should check them. */
   inconsistent: boolean;
+}
+
+/** Which of an estimate's numbers weren't estimated (empty when all four are there). */
+export function notEstimated(v: Pick<PhotoEstimate, EstimateField>): EstimateField[] {
+  return ESTIMATE_FIELDS.filter((k) => v[k] == null);
 }
 
 export interface PhotoAnalysis {
@@ -94,7 +108,11 @@ const NOT_VISIBLE = /\b(e ?-?\d{3}[a-z]?|additives?|preservatives?|colou?rings?|
 export const namesAdditive = (s: string) => NOT_VISIBLE.test(s);
 
 const clip = (s: string, n: number) => s.trim().replace(/\s+/g, " ").slice(0, n);
-const num = (v: number, max: number) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v * 10) / 10)) : 0);
+/**
+ * A number from the answer, clamped to a sane range. Anything that isn't a finite number (missing, text, NaN, an
+ * infinity) is null, "not estimated": never 0.
+ */
+const num = (v: unknown, max: number): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v * 10) / 10)) : null);
 
 /** Calories implied by the macros (4/4/9). */
 export function macroCalories(p: number, c: number, f: number): number {
@@ -121,7 +139,9 @@ export function normalizeFoodPhoto(out: FoodPhotoOutput): PhotoAnalysis {
       const carbs = num(i.carbs_g, 500);
       const fat = num(i.fat_g, 300);
       const calories = num(i.calories, 4000);
-      const implied = macroCalories(protein, carbs, fat);
+      // Only numbers that are all there can be checked against each other.
+      const complete = calories != null && protein != null && carbs != null && fat != null;
+      const implied = complete ? macroCalories(protein, carbs, fat) : 0;
       items.push({
         name,
         ingredients: i.visible_ingredients.map((x) => clip(x, 60)).filter((x) => x && !namesAdditive(x)).slice(0, 12),
@@ -133,7 +153,7 @@ export function normalizeFoodPhoto(out: FoodPhotoOutput): PhotoAnalysis {
         fat_g: fat,
         confidence: i.confidence,
         searchTerm: clip(i.search_term || i.name, 80),
-        inconsistent: Math.abs(implied - calories) > Math.max(60, calories * 0.25),
+        inconsistent: complete && Math.abs(implied - calories) > Math.max(60, calories * 0.25),
       });
     }
   }
@@ -282,8 +302,10 @@ export interface PerGram {
   carbs_g: number;
   fat_g: number;
 }
-export function perGram(v: { grams: number | null; calories: number; protein_g: number; carbs_g: number; fat_g: number }): PerGram | null {
+export function perGram(v: { grams: number | null; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }): PerGram | null {
   if (!v.grams || v.grams <= 0) return null;
+  // A value that wasn't estimated can't be scaled: there is nothing to scale from.
+  if (v.calories == null || v.protein_g == null || v.carbs_g == null || v.fat_g == null) return null;
   return { calories: v.calories / v.grams, protein_g: v.protein_g / v.grams, carbs_g: v.carbs_g / v.grams, fat_g: v.fat_g / v.grams };
 }
 /** The estimate for a new weight (calories whole, macros to 0.1 g). */

@@ -11,6 +11,7 @@ import { amountColumns, findOrCreateMeal, LIMITS_ERROR, derivedClientId, withinL
 import { isLoggableDate } from "@/lib/domain/food-photo";
 import { pickedFoodSchema, resolvePickedFood } from "@/server/services/food-resolve";
 import { logError } from "@/server/log";
+import { MEAL_PHOTO_OFF_MESSAGE, mealPhotoFlagOn } from "@/server/meal-photo";
 
 type Result = { ok: true; message: string } | { ok: false; error: string };
 
@@ -19,7 +20,10 @@ async function hasAi(userId: string): Promise<boolean> {
   return (await getAiAllowance(userId, await getUserPlan(userId))).chatLimit > 0;
 }
 
-/** Agree (or stop agreeing) to send meal photos to the AI provider. Withdrawing always works. */
+/**
+ * Agree (or stop agreeing) to send meal photos to the AI provider. Withdrawing always works. Not behind the
+ * `meal_photo` flag: reading a food label from a photo (/nutrition/label) asks for this same consent.
+ */
 export async function setFoodPhotoConsentAction(agreed: unknown): Promise<Result> {
   const user = await requireUser();
   if (typeof agreed !== "boolean") return { ok: false, error: "Invalid choice." };
@@ -62,6 +66,8 @@ const logSchema = z.object({
  */
 export async function logFoodPhotoItemsAction(input: unknown): Promise<Result> {
   const user = await requireUser();
+  // Switched off (the strict `meal_photo` flag): nothing is saved, whoever calls and whatever they send.
+  if (!(await mealPhotoFlagOn())) return { ok: false, error: MEAL_PHOTO_OFF_MESSAGE };
   try {
     await assertFeature(user.id, "nutrition_tracking");
   } catch (err) {

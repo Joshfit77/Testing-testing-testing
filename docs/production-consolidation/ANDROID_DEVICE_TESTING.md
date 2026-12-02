@@ -20,6 +20,7 @@ Android 15/16 and one older device (Android 12–13).
 | 8 | Health Connect | Steps and sleep → connect | Only 5 read permissions listed; the privacy-policy link opens and matches them (B-16) |
 | 9 | Exact alarm | Set the sleep alarm 2 minutes ahead | Rings on time (SCHEDULE_EXACT_ALARM is declared by the notifications plugin; O-04 corrected). Snooze once: exactly one ring after the snooze time |
 | 10 | Barcode scanner | Scan a product | Found and logged |
+| 10b | What's in it, after a scan | On the amount step of a scanned product, scroll below Log food; type an amount, open "Ingredients and what each one is" and close it with the system Back button | The block lists what the product's data lists (or "No ingredient list from the source"); Back closes only the sheet, and the amount is still as typed |
 | 11 | Google Play purchase (internal test track) | Buy monthly; upgrade to yearly | Pro granted; proration handled by Google |
 | 12 | Restore after reinstall | Reinstall, sign in, Restore | Pro restored |
 | 13 | No backups of app data | Settings → backup | App data excluded (by design) |

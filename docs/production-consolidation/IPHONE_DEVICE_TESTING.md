@@ -40,8 +40,9 @@ Mark a test passed **only** after doing it on a real device. Use a TestFlight bu
 | 17 | HealthKit steps | Steps → Connect Apple Health | One permission sheet listing **read** Steps only; steps appear |
 | 18 | HealthKit sleep | Sleep → connect | A sheet listing Sleep, Heart Rate, HRV and Respiratory Rate, **read only**; nights appear; denying everything is handled calmly |
 | 19 | Barcode scanner | Nutrition → scan a packaged food | Camera permission asked; the product is found and logged with the right amount |
+| 19b | What's in it, after a scan | On the amount step of a scanned product, scroll below Log food. Type an amount, open "Ingredients and what each one is", close it. Then open it again, tap the product's page, and come back | The block lists the product's additives by class, added sugars, caffeine and allergens (or "No ingredient list from the source"). The sheet opens over the amount step and closing it leaves the amount as typed. Coming back from the product's page reopens the amount step with the same amount and meal. Nothing scrolls sideways |
 | 20 | Barcode, camera denied | Deny the camera | A message pointing to Settings; no crash |
-| 21 | Meal photo (only if AI is on) | Photograph a meal | An estimate to confirm; never logged without confirming |
+| 21 | Meal photo (only if AI is on **and** the `meal_photo` feature flag is on; it is off by default, see docs/premium-ux/MEAL-PHOTO-IP-REVIEW.md) | Photograph a meal | An estimate to confirm; never logged without confirming. With the flag off: no Meal photo tile on Nutrition |
 | 22 | Progress photo | Progress → add a photo with the camera | Saved privately; shown in compare. Then airplane mode on just after tapping Save: "couldn't confirm" message, Save again online saves it once (no duplicate, image intact) |
 | 23 | Body Scan (Pro) | Run a guided scan with the timer | A countdown vibration; photos saved; measurements recorded |
 | 24 | Reminders | Turn on Faith and workout reminders; change the time zone ±8 h; reopen | Rescheduled to local times; none inside quiet hours |

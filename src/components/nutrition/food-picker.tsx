@@ -32,6 +32,7 @@ export function FoodPickerDialog({
   initialQuery,
   amountHint = "Pick the amount used in the whole recipe.",
   preferGrams,
+  hideContents = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -47,6 +48,8 @@ export function FoodPickerDialog({
   amountHint?: string;
   /** Start the amount step at this many grams when the food can be measured in grams (e.g. a photo's estimate). */
   preferGrams?: number | null;
+  /** Leave "What's in it" out of the amount step (the product's own page already shows it). */
+  hideContents?: boolean;
 }) {
   const [tab, setTab] = useState("search");
   const [q, setQ] = useState("");
@@ -112,6 +115,7 @@ export function FoodPickerDialog({
               pending={false}
               submitLabel={submitLabel}
               idPrefix="ingredient-amount"
+              contents={hideContents ? "none" : "auto"}
               onBack={initial ? undefined : () => setPicked(null)}
               onSubmit={(quantity, unitId) => {
                 onPick(picked.food, quantity, unitId);

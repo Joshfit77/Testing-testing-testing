@@ -10,7 +10,7 @@
  *   - What the label says (the product data) and what the evidence says (this table) are shown as separate things.
  */
 import { ADDITIVE_ORIGINS, type OriginKind } from "./additive-origins";
-import { addedSugarIngredients, describeAdditive, type QualityProduct } from "./food-quality";
+import { addedSugarIngredients, describeAdditive, eNumberClass, type QualityProduct } from "./food-quality";
 
 export type EvidenceClass = "established" | "regulatory" | "mixed" | "no_concern" | "insufficient";
 export const EVIDENCE_LABEL: Record<EvidenceClass, string> = {
@@ -354,7 +354,7 @@ export interface IngredientAlert {
 }
 
 /** Synthetic (azo and other artificial) colours, as opposed to colours from natural sources such as curcumin. */
-const SYNTHETIC_COLOURS = new Set(["e102", "e104", "e110", "e122", "e123", "e124", "e127", "e128", "e129", "e131", "e132", "e133", "e142", "e143", "e151", "e154", "e155", "e180"]);
+export const SYNTHETIC_COLOURS = new Set(["e102", "e104", "e110", "e122", "e123", "e124", "e127", "e128", "e129", "e131", "e132", "e133", "e142", "e143", "e151", "e154", "e155", "e180"]);
 
 function groupFor(role: string, code: string): AlertGroup {
   if (/sweetener|polyol/i.test(role)) return "Sweetener";
@@ -368,6 +368,12 @@ function groupFor(role: string, code: string): AlertGroup {
   if (/flavour enhancer/i.test(role)) return "Flavour enhancer";
   if (/antioxidant/i.test(role)) return "Antioxidant";
   if (/acid/i.test(role)) return "Acidity regulator";
+  // An additive the app's list doesn't describe (its role is just "Food additive"): what its E number itself says.
+  const byNumber = eNumberClass(code);
+  if (byNumber === "colour") return "Colour";
+  if (byNumber === "sweetener" || byNumber === "polyol") return "Sweetener";
+  if (byNumber === "preservative") return "Preservative";
+  if (byNumber === "flavour_enhancer") return "Flavour enhancer";
   return "Other additive";
 }
 const PRIORITY: Record<EvidenceClass, number> = { regulatory: 0, established: 1, mixed: 2, insufficient: 3, no_concern: 4 };

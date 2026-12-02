@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, grantPlan, serviceClient, setFeatureFlag, stackAvailable, type TestUser } from "./helpers";
 
 /**
  * The AI photo endpoints (/api/ai/food-photo, /api/ai/label-photo) buffer an upload of up to 5 MB and decode and
@@ -46,14 +46,22 @@ describe.skipIf(!available)("AI photo uploads: plan and upload limit are checked
   };
   const usageCount = async (u: TestUser) => (await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", u.id)).count ?? 0;
 
+  let restoreFlag: () => Promise<void>;
+
   beforeAll(async () => {
+    // Meal photo is behind its own flag, off by default (migration 102): on here, so what refuses is the plan and the
+    // upload limit under test, not the flag (tests/integration/meal-photo-flag.test.ts covers the flag).
+    restoreFlag = await setFeatureFlag("meal_photo", true);
     [pro, free] = await Promise.all([createTestUser("photo-guard-pro"), createTestUser("photo-guard-free")]);
     await grantPlan(pro, "pro");
     const now = new Date().toISOString();
     // Both have agreed to everything, so the only thing that can refuse the Free member is the plan.
     await svc.from("profiles").update({ ai_data_consent_at: now, food_photo_consent_at: now }).in("id", [pro.id, free.id]);
   });
-  afterAll(async () => Promise.all([deleteTestUser(pro), deleteTestUser(free)]));
+  afterAll(async () => {
+    await Promise.all([deleteTestUser(pro), deleteTestUser(free)]);
+    await restoreFlag?.();
+  });
 
   it.each(["food-photo", "label-photo"] as const)("a Free member's upload to %s is refused on the plan before it is decoded", async (route) => {
     const res = await upload(route, free, UNDECODABLE_PNG);

@@ -82,8 +82,9 @@ export function FoodIqSummary({
   return (
     <section aria-labelledby="fiq-title" className="space-y-3 rounded-2xl border border-gold-muted/60 bg-card-gradient p-4" data-testid="food-iq-summary">
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* With the rating switched off, the heading says what is shown (strengths and what to watch), not a score. */}
         <h2 id="fiq-title" className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.14em] text-gold">
-          {NUTRITION_FEATURE_TITLE}
+          {enabled ? NUTRITION_FEATURE_TITLE : "At a glance"}
         </h2>
         {enabled && score.status === "scored" && (
           <span className="inline-flex items-center gap-1 rounded-full border border-gold-muted/60 px-2 py-0.5 text-xs font-semibold text-champagne" data-testid="food-iq-experimental">
@@ -112,7 +113,7 @@ export function FoodIqSummary({
         </p>
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="food-iq-pending">
-          The {NUTRITION_SCORE_LABEL} (0–100) is being validated and will appear here once it has been reviewed. Until then, use the recognised indicators and the points below.
+          No overall rating is shown for this product. The points below compare its sugars, salt, saturated fat, protein and fibre per 100 g or ml with published thresholds; Nutri-Score and NOVA are further down, each with what it does and doesn&apos;t measure.
         </p>
       )}
       {(positives.length > 0 || concerns.length > 0) && (
@@ -376,7 +377,7 @@ export function MacroAnalysis({ p, classes }: { p: QualityProduct; classes: Nutr
 }
 
 /** Pro: the product against the member's own targets, separate from the general rating. */
-export function FitsYourGoals({ fit, allowed, hasAi }: { fit: GoalFit | null; allowed: boolean; hasAi: boolean }) {
+export function FitsYourGoals({ fit, allowed, hasAi, scoreShown = true }: { fit: GoalFit | null; allowed: boolean; hasAi: boolean; /** The 0–100 rating is shown on this page. */ scoreShown?: boolean }) {
   return (
     <section aria-labelledby="fits-title" className="space-y-3 rounded-2xl border border-gold-muted/60 bg-card p-4" data-testid="fits-your-goals">
       <h2 id="fits-title" className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.14em] text-gold">
@@ -391,7 +392,9 @@ export function FitsYourGoals({ fit, allowed, hasAi }: { fit: GoalFit | null; al
         </p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">For {fit.basis}. Separate from the {NUTRITION_SCORE_LABEL}: a food can fit your plan well and still have a modest general rating, or the reverse.</p>
+          <p className="text-sm text-muted-foreground">
+            For {fit.basis}.{scoreShown ? ` Separate from the ${NUTRITION_SCORE_LABEL}: a food can fit your plan well and still have a modest general rating, or the reverse.` : ""}
+          </p>
           <ul className="space-y-2" data-testid="goal-rows">
             {fit.rows.map((r) => (
               <li key={r.key} className="grid grid-cols-[6.5rem_1fr] items-center gap-2 text-sm" data-testid={`goal-${r.key}`}>

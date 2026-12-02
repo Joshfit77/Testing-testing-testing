@@ -285,6 +285,32 @@ drinks, a diet-pattern component following the WHO 2023 guideline, not a safety 
 - US FDA on brominated vegetable oil (2024), benzene in soft drinks, cyclamate (1969–70), and 21 CFR 137.155 and
   73.100.
 
+## What's in it (the grouped list)
+
+`src/lib/food-contents.ts` groups what a product's own data lists, for the scan result, the amount step and the top
+of the product page: colours, sweeteners, preservatives, emulsifiers, stabilisers and thickeners, flavour enhancers,
+added sugars, sugar alcohols, caffeine and other additives, then allergens. It rates nothing and is not part of the
+Nutrition Score.
+
+- **Where it reads from, in this order:** the record's additive, allergen and traces tags; then its ingredient text
+  (E and INS numbers in any language; names, sugars, caffeine and allergen words in English only). Never the
+  product's name, brand or category.
+- **No list:** a record with no ingredient text and no tags is shown as "No ingredient list from the source". A
+  list with nothing to flag is a different state and is worded differently.
+- **Class of an additive:** the role written in the app's own list (`ADDITIVES` in `src/lib/food-quality.ts`). An
+  additive the app has no entry for is shown by its E number only, and is put in a class only where the E-number
+  system itself decides it: colours E 100 to E 180 and sweeteners E 420, E 421, E 950 to E 969 (Regulation (EC)
+  No 1333/2008, Annex II, Part B), preservatives E 200 to E 252 and E 280 to E 285, flavour enhancers E 620 to
+  E 635. Any other undescribed number is "Other additives" (the E 400s mix emulsifiers with thickeners, so the
+  number alone doesn't say). *For the reviewer: confirm these ranges against the current Union list.*
+- **Caffeine:** only when the ingredient list names it, or the record's nutrition data lists an amount (shown in
+  mg per 100; a figure of 1 g or more per 100 is not shown as an amount). It is not inferred from coffee, tea,
+  cocoa or guarana in the list.
+- **Allergens:** what the record declares, then anything else its English ingredient text names (marked "named in
+  the ingredients"). "None declared" is never worded as "free of".
+- **What it doesn't do:** it doesn't judge any entry, and it says so ("A listed additive isn't a sign of harm").
+  What regulators concluded about each additive is the evidence section above, shown in the details.
+
 ## Nutrient classifications
 
 `nutrientClasses()` labels each statement:

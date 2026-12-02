@@ -5,13 +5,15 @@ import { Notice } from "@/components/common/states";
 import { BackLink } from "@/components/platform/back-link";
 import { AddProductToDiary, CompareWith, ExplainProduct, ProductImage } from "@/components/nutrition/quality-client";
 import { AllergensSection, AlternativesList, FilterResults, Indicators, IngredientsSection, NutritionTable, OffDataNotice } from "@/components/nutrition/quality-sections";
+import { ContentsAllergens, ContentsEmpty, ContentsGroups, ContentsNotes, CONTENTS_SOURCE_NOTE, ProductEnergy } from "@/components/nutrition/contents-sections";
 import { FitsYourGoals, FoodIqBreakdown, FoodIqSummary, IngredientAlertsSection, MacroAnalysis } from "@/components/nutrition/food-iq-sections";
 import { ingredientAlerts } from "@/lib/additive-evidence";
 import { DIET_TYPES, type DietType } from "@/lib/domain/diets";
 import { fitsYourGoals, foodIqScoreEnabled, keyPoints, nutrientClasses, NUTRITION_FEATURE_TITLE, NUTRITION_SCORE_LABEL, scoreFoodIq, type FoodIqScore } from "@/lib/food-iq";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { isoDateInTz } from "@/lib/domain/dates";
+import { isoDateInTz, isValidIsoDate } from "@/lib/domain/dates";
+import { productContents, withListedAdditives } from "@/lib/food-contents";
 import type { FoodChoice } from "@/lib/domain/food-basis";
 import { mealForTime } from "@/lib/domain/meal-time";
 import { hasFeature } from "@/lib/domain/plans";
@@ -28,11 +30,22 @@ export const metadata = { title: "Product details" };
 
 const FORMATS = ["ean13", "upca", "upce", "ean8"] as const;
 
-export default async function ProductQualityPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ format?: string }> }) {
+/** What the scanner is called when the 0–100 rating is switched off: a title must not promise a score that isn't shown. */
+const NO_SCORE_TITLE = "Food quality";
+
+export default async function ProductQualityPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ format?: string; from?: string; date?: string }> }) {
   const { user, profile } = await requireOnboardedUser();
   const { code: raw } = await params;
+  const sp = await searchParams;
   const code = decodeURIComponent(raw).replace(/\D/g, "").slice(0, 14);
-  const back = <BackLink href="/nutrition/scanner">{NUTRITION_SCORE_LABEL}</BackLink>;
+  const scoreOn = foodIqScoreEnabled();
+  // Opened from the amount step of the Add food sheet: the way back is to that step, which the diary reopens as it was.
+  const back =
+    sp.from === "diary" ? (
+      <BackLink href={`/nutrition${isValidIsoDate(sp.date) ? `?date=${sp.date}` : ""}`}>Back to adding this food</BackLink>
+    ) : (
+      <BackLink href="/nutrition/scanner">{scoreOn ? NUTRITION_SCORE_LABEL : NO_SCORE_TITLE}</BackLink>
+    );
 
   if (!(await rateLimit(`quality:${user.id}`, 40, 60_000)).ok) {
     return (
@@ -45,8 +58,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
   let found: QualityLookup | null = null;
   let failed = false;
   try {
-    const f = (await searchParams).format;
-    found = await getQualityProduct(code, FORMATS.find((x) => x === f));
+    found = await getQualityProduct(code, FORMATS.find((x) => x === sp.format));
   } catch (err) {
     logError("food_quality.product", err);
     failed = true;
@@ -55,7 +67,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
     return (
       <div className="mx-auto max-w-2xl space-y-5">
         {back}
-        <PageHeader eyebrow={NUTRITION_FEATURE_TITLE} title={failed ? "Couldn't look that up" : "Product not found"} />
+        <PageHeader eyebrow={scoreOn ? NUTRITION_FEATURE_TITLE : NO_SCORE_TITLE} title={failed ? "Couldn't look that up" : "Product not found"} />
         {failed ? (
           <Notice tone="error">Open Food Facts isn&apos;t responding right now. Try again in a moment.</Notice>
         ) : (
@@ -98,11 +110,13 @@ export default async function ProductQualityPage({ params, searchParams }: { par
   const filterResults = filters ? checkFilters(p, filters) : [];
 
   // Nutrition Score: the experimental rating (behind the FOOD_IQ_SCORE flag), plain-language classes, ingredient evidence.
-  const scoreOn = foodIqScoreEnabled();
   const score = scoreFoodIq(p);
   const classes = nutrientClasses(p);
   const { positives, concerns } = keyPoints(classes);
-  const alerts = ingredientAlerts(p);
+  // What the product's data lists: its additive tags first, then anything else its ingredient text names.
+  const listed = withListedAdditives(p);
+  const contents = productContents(p);
+  const alerts = ingredientAlerts(listed);
   const answers = answersRes.data as { primary_goal: string | null; diet_type: string | null } | null;
   const fit = goalAnalysis
     ? fitsYourGoals(p, {
@@ -154,6 +168,41 @@ export default async function ProductQualityPage({ params, searchParams }: { par
         <PageHeader eyebrow={[p.brand, p.quantity].filter(Boolean).join(" · ") || "Product"} title={p.name} description={`Barcode ${p.code}${p.category ? ` · ${tagLabel(p.category)}` : ""}`} />
       </div>
 
+      {/* Calories and macros first, per serving and per 100; then what is in it; then the rating, explained. */}
+      <ProductEnergy p={p} />
+      {choice ? (
+        <AddProductToDiary choice={choice} date={today} defaultMeal={mealForTime(new Date(2000, 0, 1, hour))} />
+      ) : (
+        <Notice>This product has no nutrition values in Open Food Facts, so it can&apos;t be added with exact numbers. Log it from the label in the food diary.</Notice>
+      )}
+
+      <section aria-labelledby="contents-title" className="space-y-1 rounded-2xl border border-border bg-card p-4" data-testid="whats-in-it">
+        <h2 id="contents-title" className="font-display text-lg">
+          What&apos;s in it
+        </h2>
+        <ContentsEmpty contents={contents} />
+        {contents.status !== "no_ingredient_list" && (
+          <>
+            <ContentsGroups contents={contents} />
+            <div className="border-t border-border/60">
+              <ContentsAllergens contents={contents} />
+            </div>
+            <ContentsNotes contents={contents} />
+          </>
+        )}
+        <p className="pt-1 text-xs text-muted-foreground">{CONTENTS_SOURCE_NOTE}</p>
+      </section>
+      <IngredientAlertsSection alerts={alerts} hasIngredients={Boolean(p.ingredientsText)} ingredientsLang={p.ingredientsLang} incomplete={p.incomplete.includes("ingredients")} />
+      {(!p.ingredientsText || p.incomplete.includes("ingredients")) && (
+        <p className="text-sm text-muted-foreground" data-testid="label-check-link">
+          Have the package?{" "}
+          <Link href="/nutrition/label" className="font-semibold text-gold-highlight underline">
+            Check its ingredient label
+          </Link>{" "}
+          for additives, added sugars and allergens.
+        </p>
+      )}
+
       <FoodIqSummary
         score={score}
         enabled={scoreOn}
@@ -170,22 +219,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
           .map(([w]) => w)}
       />
       {scoreOn && <FoodIqBreakdown score={score} />}
-      <IngredientAlertsSection alerts={alerts} hasIngredients={Boolean(p.ingredientsText)} ingredientsLang={p.ingredientsLang} incomplete={p.incomplete.includes("ingredients")} />
-      {(!p.ingredientsText || p.incomplete.includes("ingredients")) && (
-        <p className="text-sm text-muted-foreground" data-testid="label-check-link">
-          Have the package?{" "}
-          <Link href="/nutrition/label" className="font-semibold text-gold-highlight underline">
-            Check its ingredient label
-          </Link>{" "}
-          for additives, added sugars and allergens.
-        </p>
-      )}
 
-      {choice ? (
-        <AddProductToDiary choice={choice} date={today} defaultMeal={mealForTime(new Date(2000, 0, 1, hour))} />
-      ) : (
-        <Notice>This product has no nutrition values in Open Food Facts, so it can&apos;t be added with exact numbers. Log it from the label in the food diary.</Notice>
-      )}
       {p.incomplete.length > 0 && (
         <Notice tone="warning">Open Food Facts lists this product&apos;s {p.incomplete.join(", ")} as incomplete. What&apos;s shown may be missing details: check the package.</Notice>
       )}
@@ -207,7 +241,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
         </p>
       )}
 
-      <FitsYourGoals fit={fit} allowed={goalAnalysis} hasAi={ai} />
+      <FitsYourGoals fit={fit} allowed={goalAnalysis} hasAi={ai} scoreShown={scoreOn} />
       <MacroAnalysis p={p} classes={classes} />
 
       <section aria-labelledby="alternatives-title" className="space-y-2">
@@ -246,7 +280,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
 
       <Indicators p={p} />
       <NutritionTable p={p} />
-      <IngredientsSection p={p} />
+      <IngredientsSection p={listed} />
       <AllergensSection p={p} />
 
 

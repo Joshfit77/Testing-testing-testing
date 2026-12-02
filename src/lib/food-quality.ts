@@ -111,6 +111,8 @@ export interface QualityProduct {
   fvlPercent: number | null;
   /** When the record was last edited in Open Food Facts (ISO date), when known. */
   updatedAt?: string | null;
+  /** Caffeine per 100 g or ml in milligrams, only when the source's nutrition data lists it. Never estimated. */
+  caffeineMgPer100?: number | null;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -251,6 +253,7 @@ export function normalizeQualityProduct(json: OffQualityResponse | null | undefi
     vegetarian: analysisTri(analysis, "vegetarian"),
     palmOil: analysis.includes("en:palm-oil-free") ? "no" : analysis.includes("en:palm-oil") ? "yes" : analysis.includes("en:may-contain-palm-oil") ? "maybe" : "unknown",
     fvlPercent: fvlPercent(nutriments),
+    caffeineMgPer100: caffeineMg(nutriments),
     updatedAt: typeof p.last_modified_t === "number" && p.last_modified_t > 946_684_800 && p.last_modified_t < 4_102_444_800 ? new Date(p.last_modified_t * 1000).toISOString().slice(0, 10) : null,
     incomplete: [
       ...(states.includes("en:ingredients-to-be-completed") || !(textEn ?? textAny) ? (["ingredients"] as const) : []),
@@ -301,6 +304,16 @@ export function dataIssues(p: Pick<QualityProduct, "per100" | "unit" | "updatedA
     }
   }
   return out;
+}
+
+/**
+ * Caffeine per 100 g or ml in milligrams, when the record lists it. Open Food Facts stores every per-100 mass value in
+ * grams (0.032 for a 32 mg energy drink). A value of 1 g or more per 100 (a caffeine powder, or a unit entered wrongly)
+ * is left out rather than shown as an amount; zero is "listed as none", which is not the same as not listed.
+ */
+function caffeineMg(n: Record<string, unknown>): number | null {
+  const g = num(n["caffeine_100g"], 100);
+  return g == null || g >= 1 ? null : Math.round(g * 10_000) / 10;
 }
 
 /** OFF's fruit/vegetable/legume (or nut) share: the declared value when present, otherwise its estimate from the ingredients. */
@@ -548,6 +561,27 @@ export const ADDITIVES: Record<string, AdditiveInfo> = {
 
 export const ADDITIVES_NOTE =
   "Food additives are approved by food-safety authorities (such as EFSA in the EU and the FDA in the US) for specific uses and maximum amounts. This list explains what each one does; it doesn't rate them.";
+
+/**
+ * What the E-number system itself says an additive is, for one the app's own list doesn't describe. Regulation (EC)
+ * No 1333/2008, Annex II, Part B lists colours as E 100 to E 180 and sweeteners as E 420, E 421 and E 950 to E 969
+ * (the polyols among them are told apart by number); the preservative block is E 200 to E 252 and E 280 to E 285
+ * (sorbates, benzoates, sulphites, nitrites and nitrates, propionates); glutamates and ribonucleotides are E 620 to
+ * E 635. Null everywhere else: the E 400s mix emulsifiers with thickeners and E 260 to E 279 are acids, so the number
+ * alone doesn't say.
+ */
+export type ENumberClass = "colour" | "sweetener" | "polyol" | "preservative" | "flavour_enhancer";
+const POLYOL_NUMBERS = new Set([420, 421, 953, 964, 965, 966, 967, 968]);
+export function eNumberClass(code: string): ENumberClass | null {
+  const n = Number(/^e(\d{3,4})/.exec(code.toLowerCase())?.[1]);
+  if (!Number.isFinite(n)) return null;
+  if (POLYOL_NUMBERS.has(n)) return "polyol";
+  if (n >= 100 && n <= 180) return "colour";
+  if (n >= 950 && n <= 969) return "sweetener";
+  if ((n >= 200 && n <= 252) || (n >= 280 && n <= 285)) return "preservative";
+  if (n >= 620 && n <= 635) return "flavour_enhancer";
+  return null;
+}
 
 export function describeAdditive(code: string): AdditiveInfo & { code: string } {
   const c = code.toLowerCase();

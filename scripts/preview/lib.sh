@@ -122,9 +122,9 @@ sample_member_signs_in() {
   '
 }
 
-# Built but not yet released features, switched on in this test database only (Biblical AI: simulated answers).
+# Built but not yet released features, switched on in this test database only (Biblical AI and meal photo: simulated answers).
 unreleased_features_on() {
-  curl -fsS -m 10 -o /dev/null -X PATCH "${API_URL}/rest/v1/feature_flags?key=in.(biblical_ai,friends_challenges,accountability_partners,coach_feedback)" \
+  curl -fsS -m 10 -o /dev/null -X PATCH "${API_URL}/rest/v1/feature_flags?key=in.(biblical_ai,friends_challenges,accountability_partners,coach_feedback,meal_photo)" \
     -H "apikey: ${SERVICE_ROLE_KEY}" -H "Authorization: Bearer ${SERVICE_ROLE_KEY}" -H "content-type: application/json" -d '{"enabled":true}' || true
 }
 

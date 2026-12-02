@@ -108,10 +108,11 @@ export async function getNutritionDaily(supabase: SupabaseClient, userId: string
     data.push(...((page ?? []) as unknown as Row[]));
     if (!page || page.length < PAGE) break;
   }
-  const days = new Map(eachDay(start, end).map((d) => [d, { date: d, calories: 0, protein: 0, carbs: 0, fat: 0 }]));
+  const days = new Map(eachDay(start, end).map((d) => [d, { date: d, calories: 0, protein: 0, carbs: 0, fat: 0, items: 0 }]));
   for (const i of data) {
     const d = days.get(i.meal.eaten_on);
     if (!d) continue;
+    d.items += 1;
     d.calories += Number(i.calories);
     d.protein += Number(i.protein_g);
     d.carbs += Number(i.carbs_g);
@@ -123,6 +124,8 @@ export async function getNutritionDaily(supabase: SupabaseClient, userId: string
     protein: Math.round(d.protein),
     carbs: Math.round(d.carbs),
     fat: Math.round(d.fat),
+    /** Entries logged that day: a day of 0 kcal entries (water, black coffee) is logged, not empty. */
+    items: d.items,
   }));
 }
 

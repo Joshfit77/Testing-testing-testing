@@ -72,7 +72,7 @@ export const GUIDE: GuideSection[] = [
       { label: "Grocery list", href: "/nutrition/grocery" },
       { label: "Saved meals", href: "/nutrition/saved-meals" },
       { label: "Barcode scanner", href: "/nutrition/scanner", note: "In a browser it uses the web camera and asks permission; the iPhone app uses the native scanner.", tags: ["iphone"] },
-      { label: "Meal photo", href: "/nutrition/photo", note: "The estimate is a scripted sample here.", tags: ["simulated"] },
+      { label: "Meal photo", href: "/nutrition/photo", note: "The estimate is a scripted sample here. Built, not yet released: on in this preview only.", tags: ["simulated", "unreleased"] },
       { label: "Check a label", href: "/nutrition/label", note: "The label reading is a scripted sample here.", tags: ["simulated"] },
       { label: "Compare products", href: "/nutrition/compare" },
       { label: "Diets", href: "/nutrition/diets" },

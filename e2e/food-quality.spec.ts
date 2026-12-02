@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { completeOnboarding, grantPlan, signUpAndConfirm, uniqueEmail } from "./helpers";
-import { Q } from "./off-mock";
+import { BAR_CODE, Q } from "./off-mock";
 
 /**
  * Narrow Gate Food IQ against the shared Open Food Facts mock (e2e/off-mock.ts). Needs the app started with
@@ -46,6 +46,26 @@ test.describe("Narrow Gate Food IQ", () => {
     const product = page.getByTestId("quality-product");
     await expect(product.getByRole("heading", { name: "Honey Crunch", level: 1 })).toBeVisible();
     await expect(product).toContainText("Barcode 5000000000012 · Breakfast cereals");
+    // Calories and macros come first: per serving (40 g) and per 100 g.
+    const energy = page.getByTestId("product-energy");
+    await expect(energy.getByTestId("energy-headline")).toContainText("152");
+    await expect(energy.getByTestId("energy-headline")).toContainText("kcal per serving (40 g)");
+    await expect(energy.getByTestId("energy-per-100")).toHaveText("380 kcal per 100 g");
+    await expect(energy.getByTestId("energy-protein_g")).toContainText("3.2 g");
+    await expect(energy.getByTestId("energy-protein_g")).toContainText("8 g");
+    await expect(energy.getByTestId("energy-carbs_g")).toContainText("31.2 g");
+    await expect(energy.getByTestId("energy-fat_g")).toContainText("1.6 g");
+    // Then what its data lists, by class: additives from the tags, sugars and allergens from the ingredient list too.
+    const contents = page.getByTestId("whats-in-it");
+    await expect(contents.getByTestId("contents-sweeteners")).toContainText("Aspartame (E951)");
+    await expect(contents.getByTestId("contents-emulsifiers")).toContainText("Lecithins (E322)");
+    await expect(contents.getByTestId("contents-added_sugars")).toContainText("Glucose syrup");
+    await expect(contents.getByTestId("contents-added_sugars")).toContainText("Honey");
+    await expect(contents.getByTestId("contents-allergens")).toContainText("Gluten (wheat, rye, barley, oats)");
+    await expect(contents.getByTestId("contents-allergens")).toContainText("Tree nuts");
+    await expect(contents).toContainText("A listed additive isn't a sign of harm");
+    await expect(contents.getByTestId("contents-colours")).toHaveCount(0);
+    await expect(contents.getByTestId("contents-caffeine")).toHaveCount(0);
     await expect(page.getByTestId("nutri-score")).toContainText("Grade D");
     await expect(page.getByTestId("nova")).toContainText("Group 4 · Ultra-processed food and drink products");
     await page.getByTestId("nutri-score").getByText("What this means and its limits").click();
@@ -69,13 +89,19 @@ test.describe("Narrow Gate Food IQ", () => {
     await expect(additives.getByTestId("alert-added_sugars")).toContainText("glucose syrup, honey, sugar");
     await expect(additives.getByTestId("alert-sodium_sources")).toContainText("salt");
     await expect(page.getByTestId("ingredient-alerts")).toContainText("A listed additive isn't a sign of harm");
-    // The section sits right under the Food IQ summary, says what it reads, and opens its evidence by default.
+    // The page's order: calories and macros, what is in it, the evidence for each additive, then the rating (or, with
+    // the rating off, the strengths and what to watch), all above the full nutrition table. (Changed on purpose: the
+    // evidence used to sit under the summary.) The evidence says what it reads and opens by default.
     await expect(page.getByTestId("ingredient-alerts")).toContainText("not a test of the food");
+    const energyBox = (await page.getByTestId("product-energy").boundingBox())!;
+    const contentsBox = (await page.getByTestId("whats-in-it").boundingBox())!;
     const alertsBox = (await page.getByTestId("ingredient-alerts").boundingBox())!;
     const summaryBox = (await page.getByTestId("food-iq-summary").boundingBox())!;
     const factsBox = (await page.getByTestId("row-sugars_g").boundingBox())!;
-    expect(alertsBox.y).toBeGreaterThan(summaryBox.y);
-    expect(alertsBox.y).toBeLessThan(factsBox.y);
+    expect(energyBox.y).toBeLessThan(contentsBox.y);
+    expect(contentsBox.y).toBeLessThan(alertsBox.y);
+    expect(alertsBox.y).toBeLessThan(summaryBox.y);
+    expect(summaryBox.y).toBeLessThan(factsBox.y);
     // Macro analysis: legal thresholds, UK guidance and informal comparisons are labelled differently.
     await expect(page.getByTestId("class-sugar_high")).toContainText("High in sugars");
     await expect(page.getByTestId("class-sugar_high")).toContainText("UK front-of-pack level");
@@ -93,7 +119,11 @@ test.describe("Narrow Gate Food IQ", () => {
       await expect(page.getByTestId("food-iq-breakdown")).toContainText("50 + 2.5 × positive points − 1.5 × points of concern");
       await expect(page.getByTestId("food-iq-breakdown")).toContainText("The fruit, vegetable and legume share isn't known");
     } else {
-      await expect(summary.getByTestId("food-iq-pending")).toContainText("being validated");
+      // With the rating switched off, nothing on the page promises a score: not the heading, the back link or the text.
+      await expect(summary.getByRole("heading", { name: "At a glance" })).toBeVisible();
+      await expect(summary.getByTestId("food-iq-pending")).toContainText("No overall rating is shown for this product.");
+      await expect(product.getByRole("link", { name: "Food quality" })).toBeVisible();
+      await expect(product).not.toContainText("Nutrition Score");
     }
     // Fits your goals is Pro.
     await expect(page.getByTestId("fits-your-goals")).toContainText("Included with Pro");
@@ -128,6 +158,12 @@ test.describe("Narrow Gate Food IQ", () => {
 
     // A product with no data says so, and a code Open Food Facts doesn't know isn't guessed.
     await page.goto(`/nutrition/product/${Q.mystery}`);
+    // No calorie value is "Not listed", never 0; no ingredient list is said, never read as "nothing in it".
+    await expect(page.getByTestId("energy-headline")).toContainText("Not listed");
+    await expect(page.getByTestId("energy-headline")).toContainText("That is not the same as zero calories");
+    await expect(page.getByTestId("energy-protein_g")).toContainText("Not listed");
+    await expect(page.getByTestId("contents-no-list")).toContainText("No ingredient list from the source.");
+    await expect(page.getByTestId("contents-groups")).toHaveCount(0);
     await expect(page.getByTestId("row-calories")).toContainText("Not available");
     if (SCORE_ON) await expect(page.getByTestId("food-iq-no-score")).toContainText("Not enough data for a Nutrition Score: energy, sugars, saturated fat, salt, protein are missing. Nothing is guessed.");
     await expect(page.getByTestId("ingredient-alerts")).toContainText("Unknown: there's no ingredient list");
@@ -136,6 +172,78 @@ test.describe("Narrow Gate Food IQ", () => {
     await expect(page.getByText(/lists this product's ingredients, nutrition, categories as incomplete/)).toBeVisible();
     await page.goto("/nutrition/product/0000000000017");
     await expect(page.getByRole("heading", { name: "Product not found" })).toBeVisible();
+  });
+
+  test("scan to log: what's in it sits in the amount step, its details open over it, and the amount survives a visit to the product's page", async ({ page }) => {
+    await signUpAndConfirm(page, uniqueEmail("quality-scan"));
+    await completeOnboarding(page);
+    await page.goto("/nutrition");
+    await page.getByTestId("scan-tile").click();
+    let dialog = page.getByRole("dialog", { name: "Add food" });
+    await dialog.getByRole("button", { name: "Type the barcode instead" }).click();
+    await dialog.getByLabel("Barcode number").fill(Q.zero);
+    await dialog.getByRole("button", { name: "Look up" }).click();
+    dialog = page.getByRole("dialog", { name: "How much?" });
+    await expect(dialog.getByTestId("amount-food-name")).toContainText("Cola Zero Sugar");
+
+    // Straight from the lookup's own answer (no second request): the classes this product's data lists.
+    const block = dialog.getByTestId("whats-in-it");
+    await expect(block.getByTestId("contents-summary")).toHaveText("1 colour · 2 sweeteners · caffeine · 2 other additives");
+    await expect(block.getByTestId("contents-colours")).toContainText("Sulphite ammonia caramel (E150d)");
+    await expect(block.getByTestId("contents-sweeteners")).toContainText("Aspartame (E951)");
+    await expect(block.getByTestId("contents-caffeine")).toContainText("Caffeine");
+    await expect(block.getByTestId("contents-allergens")).toContainText("None declared in the data. That isn't a guarantee: read the label.");
+    await expect(block).toContainText("A listed additive isn't a sign of harm");
+    // It sits under the Log button, so logging isn't pushed down.
+    const logBox = (await dialog.getByRole("button", { name: "Log food" }).boundingBox())!;
+    const blockBox = (await block.boundingBox())!;
+    expect(blockBox.y).toBeGreaterThan(logBox.y);
+    // Nothing wider than the phone, and every control in it is a full-size target.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    for (const b of await block.getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    // The full details open over the amount step; closing them leaves the amount as typed.
+    await dialog.getByLabel("Amount", { exact: true }).fill("2");
+    await block.getByTestId("contents-details").click();
+    const sheet = page.getByTestId("product-details-sheet");
+    await expect(sheet.getByTestId("product-energy")).toContainText("per serving (330 ml)");
+    await expect(sheet.getByTestId("alert-e951")).toContainText("phenylketonuria");
+    await expect(sheet.getByTestId("alert-e338")).toContainText("kidney");
+    await expect(sheet.getByTestId("quality-ingredients")).toContainText("Carbonated water, colour: E150d");
+    await expect(sheet.getByTestId("nutri-score")).toContainText("Grade B");
+    await sheet.getByRole("button", { name: "Back to the amount" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(dialog.getByLabel("Amount", { exact: true })).toHaveValue("2");
+
+    // The product's own page is one tap further, and coming back reopens the amount step as it was.
+    await dialog.getByLabel("Meal", { exact: true }).selectOption("snack");
+    await block.getByTestId("contents-details").click();
+    await sheet.getByTestId("product-page-link").click();
+    await page.waitForURL(new RegExp(`/nutrition/product/${Q.zero}\\?from=diary`));
+    await expect(page.getByTestId("quality-product").getByRole("heading", { name: "Cola Zero Sugar", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: "Back to adding this food" }).click();
+    await page.waitForURL(/\/nutrition(\?|$)/);
+    await expect(dialog.getByTestId("amount-food-name")).toContainText("Cola Zero Sugar");
+    await expect(dialog.getByLabel("Amount", { exact: true })).toHaveValue("2");
+    await expect(dialog.getByLabel("Meal", { exact: true })).toHaveValue("snack");
+    await dialog.getByRole("button", { name: "Log food" }).click();
+    await expect(page.getByRole("dialog").getByRole("status")).toContainText("Logged Cola Zero Sugar");
+    // Used once: the diary doesn't reopen the amount step again.
+    await page.goto("/nutrition");
+    await expect(page.getByTestId("meal-snack")).toContainText("Cola Zero Sugar");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // A product whose record has no ingredient list says so; nothing is read from its name.
+    await page.getByTestId("scan-tile").click();
+    dialog = page.getByRole("dialog", { name: "Add food" });
+    await dialog.getByRole("button", { name: "Type the barcode instead" }).click();
+    await dialog.getByLabel("Barcode number").fill(BAR_CODE);
+    await dialog.getByRole("button", { name: "Look up" }).click();
+    dialog = page.getByRole("dialog", { name: "How much?" });
+    await expect(dialog.getByTestId("amount-food-name")).toContainText("Peanut Protein Bar");
+    await expect(dialog.getByTestId("contents-no-list")).toContainText("No ingredient list from the source.");
+    await expect(dialog.getByTestId("contents-groups")).toHaveCount(0);
+    await expect(dialog.getByTestId("contents-allergens")).toHaveCount(0);
   });
 
   test("conflicting or outdated product data is called out, and nothing is calculated from impossible values", async ({ page }) => {
@@ -241,8 +349,17 @@ test.describe("Narrow Gate Food IQ", () => {
     }
 
     await page.goto(`/nutrition/product/${Q.water}`);
+    // A 0 the source lists is shown as 0 and said to be the source's figure: different from "Not listed".
+    await expect(page.getByTestId("energy-headline")).toContainText("0");
+    await expect(page.getByTestId("energy-zero")).toHaveText("The source lists 0 kcal for this product.");
     if (SCORE_ON) await expect(page.getByTestId("food-iq-score")).toContainText("Plain water: the reference drink, rated 100.");
     await page.goto(`/nutrition/product/${Q.zero}`);
+    const zero = page.getByTestId("whats-in-it");
+    await expect(zero.getByTestId("contents-colours")).toContainText("Sulphite ammonia caramel (E150d)");
+    await expect(zero.getByTestId("contents-sweeteners")).toContainText("Aspartame (E951)");
+    await expect(zero.getByTestId("contents-sweeteners")).toContainText("Acesulfame K (E950)");
+    await expect(zero.getByTestId("contents-caffeine")).toContainText("Caffeine");
+    await expect(zero.getByTestId("contents-added_sugars")).toHaveCount(0);
     await expect(page.getByTestId("additives").getByTestId("alert-e150d")).toContainText("Evidence mixed or limited");
     await expect(page.getByTestId("additives").getByTestId("alert-e338")).toContainText("kidney");
     if (SCORE_ON) {
@@ -251,6 +368,9 @@ test.describe("Narrow Gate Food IQ", () => {
       await expect(page.getByTestId("food-iq-breakdown")).toContainText("80 + 2.5 × positive points − 2 × points of concern");
     }
     await page.goto(`/nutrition/product/${Q.ham}`);
+    await expect(page.getByTestId("whats-in-it").getByTestId("contents-preservatives")).toContainText("Sodium nitrite (E250)");
+    await expect(page.getByTestId("whats-in-it").getByTestId("contents-stabilisers")).toContainText("Triphosphates (E451)");
+    await expect(page.getByTestId("whats-in-it").getByTestId("contents-added_sugars")).toContainText("Dextrose");
     await expect(page.getByTestId("additives").getByTestId("alert-e250")).toContainText("Group 1");
     await expect(page.getByTestId("class-salt_high")).toContainText("High in salt");
   });

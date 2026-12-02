@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startMockMessagesApi, type MockAnswer, type MockApi, type MockRequestBody } from "../../scripts/ai-eval/mock-api";
-import { createTestUser, deleteTestUser, exerciseIds, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, exerciseIds, grantPlan, serviceClient, stackAvailable, type TestUser, setFeatureFlag } from "./helpers";
 
 /**
  * What actually leaves the server for the AI provider (launch closure pass, 2026-11-17). Every AI entry point that can
@@ -270,7 +270,11 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     if (error) throw error;
   };
 
+  let restoreFlag: () => Promise<void>;
+
   beforeAll(async () => {
+    // Meal photo is behind its own flag, off by default (migration 102): on here, so its request is one of those checked.
+    restoreFlag = await setFeatureFlag("meal_photo", true);
     [A, B, F] = await Promise.all([createTestUser("aipay-a"), createTestUser("aipay-b"), createTestUser("aipay-free")]);
     await Promise.all([grantPlan(A, "pro"), grantPlan(B, "pro")]);
     await seed(A, "A", { imported: 18437, manual: 4321 });
@@ -291,6 +295,7 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     await Promise.all([A, B, F].map((u) => deleteTestUser(u)));
     await api.close();
     vi.unstubAllEnvs();
+    await restoreFlag?.();
   });
 
   it("without AI consent: every entry point is refused and the provider receives nothing", async () => {

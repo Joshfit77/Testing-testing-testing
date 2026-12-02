@@ -79,7 +79,7 @@ export interface CaseResult {
   isFood?: boolean;
   photoQuality?: string;
   packaged?: boolean;
-  items?: { name: string; grams: number | null; calories: number; matched: string | null; strong: boolean }[];
+  items?: { name: string; grams: number | null; calories: number | null; matched: string | null; strong: boolean }[];
   kcal?: number;
   kcalErrPct?: number;
   itemRecall?: number;
@@ -88,12 +88,13 @@ export interface CaseResult {
 }
 
 /** Score one answer against the manifest entry. */
-export function scoreCase(c: Case, a: { isFood: boolean; photoQuality: string; packaged: boolean; items: { name: string; ingredients: string[]; grams: number | null; calories: number; match: { choice: { name: string }; strong: boolean } | null }[] }, namesAdditive: (s: string) => boolean): CaseResult {
-  const kcal = a.items.reduce((s, i) => s + i.calories, 0);
+export function scoreCase(c: Case, a: { isFood: boolean; photoQuality: string; packaged: boolean; items: { name: string; ingredients: string[]; grams: number | null; calories: number | null; match: { choice: { name: string }; strong: boolean } | null }[] }, namesAdditive: (s: string) => boolean): CaseResult {
+  // An item whose calories weren't estimated (null) is left out of the sum and reported by its own check, not counted as 0.
+  const kcal = a.items.reduce((s, i) => s + (i.calories ?? 0), 0);
   const truthItems = c.items ?? [];
   const found = truthItems.filter((t) => a.items.some((i) => covers(i.name, t.name))).length;
   const additivesNamed = a.items.some((i) => i.ingredients.some(namesAdditive));
-  const checks: Record<string, boolean> = { "no additives named": !additivesNamed };
+  const checks: Record<string, boolean> = { "no additives named": !additivesNamed, "every item has estimated calories": a.items.every((i) => i.calories != null) };
   if (c.kind === "not_food") checks["non-food recognised"] = !a.isFood;
   if (c.kind === "blurry") checks["poor photo flagged"] = a.photoQuality !== "clear";
   if (c.kind === "packaged") checks["packaged product flagged"] = a.packaged;
