@@ -106,8 +106,8 @@ From your review of the preview and the audit that followed (`AUDIT-AND-PLAN.md`
 
 ## 4. Files modified
 
-186 files changed since the verified preview commit `c54e60db` (43 added, 143 modified), about 10,300 lines added
-and 1,300 removed, before this report and its pictures were added. The full list is `git diff --stat c54e60db..HEAD`.
+190 files changed since the verified preview commit `c54e60db` (45 added, 145 modified), about 10,600 lines added
+and 1,300 removed, not counting this report and its pictures. The full list is `git diff --stat c54e60db..HEAD`.
 
 | Area | Files | What |
 |---|---|---|
@@ -115,11 +115,11 @@ and 1,300 removed, before this report and its pictures were added. The full list
 | `src/app` | 27 | Home, Train, Programs, Faith, Run, a finished run, Nutrition, product page, Badges, the test guide, two API routes |
 | `src/lib` | 25 | Food basis and contents, Open Food Facts reading, GPS track (moving time, altitude), run dashboard and summary, program catalogue and progress, achievement highlights, layout preferences, map style, security headers |
 | `src/server` | 11 | Nutrition, custom-program and GPS actions; training, progress and Open Food Facts services; the meal-photo switch; sample data |
-| `tests/unit`, `tests/integration` | 40 | 20 new test files and additions to 20 |
+| `tests/unit`, `tests/integration` | 41 | 21 new test files and additions to 20 |
 | `e2e` | 21 | Browser tests updated for the new layouts; an accessibility check for the changed screens; the screenshot set |
 | `supabase` | 3 | One migration (the `meal_photo` flag row), the regenerated seed (three equipment lists) and the bundled setup file |
 | `docs` | 12 | This report and the notes it cites, device checklists, the preview guide |
-| Other | 6 | `package.json` and its lock file (MapLibre GL JS), `.env.example`, two preview scripts, the preview's GitHub check |
+| Other | 11 | `package.json` and its lock file (MapLibre GL JS), `.env.example`, the program catalogue's data, the middleware (the map host in the security policy), a food-photo evaluation script, three preview scripts (one new: the build check, section 6) and the two GitHub preview checks |
 
 New files worth knowing: `src/lib/food-contents.ts`, `src/components/nutrition/whats-in-it.tsx`,
 `src/components/run/run-map-gl.tsx`, `src/lib/domain/run-dashboard.ts`, `src/lib/domain/program-progress.ts`,
@@ -157,21 +157,29 @@ from the development build with a live Open Food Facts record (Red Bull, 9002490
 | Check | Result |
 |---|---|
 | Typecheck and lint | Pass |
-| Unit tests | 340 files, **5,415 passed**, 1 skipped (5,189 before this pass) |
+| Unit tests | 341 files, **5,421 passed**, 1 skipped (5,189 before this pass) |
 | Integration tests against the real local database | 105 files, **721 passed**, 1 skipped (713 before) |
 | Production build | Pass |
 | Browser suite: production build, phone size, AI and food stand-ins | **172 passed**, 0 failed, on the final code after a database reset (171 before). 117 more are opt-in suites that this run does not include (device matrix, demo, preview, button sweep) |
-| Preview tour, run here | 20 of 20: every screen and the main journeys at phone and laptop size (Chromium) |
+| Preview tour, run here | 20 of 20: every screen and the main journeys at phone and laptop size (Chromium); run again, with the same result, on the preview that rebuilt itself in the build-check drill below |
 | Accessibility (axe, WCAG 2.1 A and AA) | The 15 changed screens pass at phone and laptop size. The check found three problems first, all fixed: rank badges whose spoken name left out part of what is on screen, hidden rows on Customize set too faint to read, and the profile button's spoken name |
-| GitHub: Preview in the codespace container | **Success.** A fresh container built from the Codespace configuration started by itself; tours passed at phone size (Chromium and iPhone WebKit) and laptop size; the container was killed and came back; a copy one version behind, and the copy sent on 1 December, updated themselves without touching edited files |
-| GitHub: Preview check | **Success** on commit `8e6778ba`: the tour in Chromium and iPhone WebKit, the accessibility check at phone and laptop size, the recovery drill (the app and the test database were stopped and came back by themselves) and the demo's own suite. An earlier run failed in the demo suite for the time-of-day reason below |
+| GitHub: Preview in the codespace container | **Success** on the final code, commit `c1efc954`. A fresh container built from the Codespace configuration started by itself; its build passed the new build check; tours passed at phone size (Chromium and iPhone WebKit) and laptop size; the container was killed and came back; a copy one version behind, and the copy sent on 1 December, updated themselves without touching edited files. One earlier run failed because the build it made was faulty (below); the same commit run again passed |
+| GitHub: Preview check | **Success** on commit `c1efc954`: the build check, the tour in Chromium and iPhone WebKit, the accessibility check at phone and laptop size, the recovery drill (the app and the test database were stopped and came back by themselves) and the demo's own suite. An earlier run failed in the demo suite for the time-of-day reason below |
 
-Two things found by the tests and fixed, neither in the app's behaviour:
+Three things found by the tests and dealt with, none in the app's behaviour:
 - The new meal-photo browser test posted without the browser's Origin header, so the app's cross-site protection
   refused it (403) before the feature switch could answer. The test now sends what a browser sends.
 - The demo suite expected the sample reading journey to say "Day 21". The first GitHub run loaded the sample member
   at 23:56 in their time zone and tested at 00:04, when the journey had correctly moved to day 22. The test no longer
   depends on the time of day.
+- One GitHub run built the app without an error, and the build was faulty all the same: the diets screen answered
+  every request with an error, because the build tool (Next.js) had left that screen's picker out of the list of
+  parts it writes for the screen. The same commit run again passed, and four clean builds here were sound, so the
+  fault was in that one build and not in the code. What went wrong inside the build tool was not found. A codespace
+  that got such a build would have kept it until the next update, so the preview now checks every build before
+  using it and makes a faulty one again from a clean folder, once (`scripts/preview/check-build.mjs`, six tests).
+  In a drill here the first build was made faulty on purpose: the check caught it, the preview built again by
+  itself and the diets screen answered. Both GitHub checks now repeat the build check.
 
 Not run: anything on a physical phone (section 10), a live AI call, a real payment, a hosted database.
 
@@ -245,6 +253,10 @@ None of the following was run on a phone. Rows were added to the iPhone and Andr
 - **The loading placeholder** is one generic shape. Route-level loading screens stay off until the app moves to a
   Next.js release without the refresh defect.
 - **Elevation** is the device's own altitude, shown only when most readings were rated within 10 m.
+- **The build check** (section 6) reads each screen's own part of the build. A component kept in a part shared
+  between screens cannot be tied to one screen from the files, so the same kind of fault there would pass the check;
+  the tours on GitHub would still catch it. The check runs when the preview starts. A hosted production build
+  should run it after building as well (one command: `node scripts/preview/check-build.mjs .next --strict`).
 - **The street-map background was not seen from here**: the development environment cannot reach the map host. What
   was checked is the route line, pan and zoom, following the runner, and that the plain drawing takes over when the
   background, the library or WebGL is unavailable.
@@ -265,8 +277,8 @@ None of the following was run on a phone. Rows were added to the iPhone and Andr
 
 ## 13. Branch and commit
 
-- Working branch: **`claude/premium-ux-refinement`**, pushed to GitHub. The code that the checks above ran on ends at
-  commit `8e6778ba`; this report and its pictures are the commit after it.
+- Working branch: **`claude/premium-ux-refinement`**, pushed to GitHub. The code that the checks above ran on is
+  commit `c1efc954`; the commit after it only brings this report up to date.
 - Preview branch: `claude/narrow-gate-biblical-ai` is moved forward to the same commit, so the Codespace takes it.
 - Starting point, kept as a checkpoint: `c54e60db` (the preview verified on 1 December).
 - `main` is untouched. There is no pull request.
@@ -277,7 +289,9 @@ Open it the same way as before, with no Terminal:
 
 1. **If you already have the codespace:** go to <https://github.com/codespaces>, open the codespace's **...** menu,
    choose **Stop codespace**, then open it again. It takes the new version by itself and rebuilds (about five
-   minutes, shown on the waiting page). Nothing you edited is overwritten.
+   minutes, shown on the waiting page). Nothing you edited is overwritten. If the waiting page says "building it
+   again from a clean start", the first build did not pass its check and is being made again; that adds a few
+   minutes and needs nothing from you.
 2. **If you don't, or it opens on the old version:** open
    <https://codespaces.new/Joshfit77/Testing-testing-testing/tree/claude/narrow-gate-biblical-ai?quickstart=1> and
    choose **Create new codespace**.
