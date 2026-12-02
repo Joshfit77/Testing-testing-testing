@@ -105,7 +105,7 @@ describe("what a product's data lists, grouped", () => {
     expect(group(c, "sweeteners")).toEqual(["Aspartame (E951)", "Acesulfame K (E950)", "Sucralose (E955)"]);
     expect(c.groups.find((g) => g.id === "sweeteners")!.items.map((i) => i.from)).toEqual(["tags", "tags", "ingredients"]);
     expect(group(c, "added_sugars")).toBeNull();
-    expect(group(c, "caffeine")).toEqual(["Caffeine"]); // named, no amount listed
+    expect(group(c, "caffeine")).toEqual(["Caffeine (named in the ingredients)"]); // no amount in the nutrition data
     expect(group(c, "sugar_alcohols")).toBeNull();
   });
 
@@ -233,6 +233,18 @@ describe("classing an additive", () => {
   });
 });
 
+describe("the evidence section agrees with the grouped list about an additive the app can't describe", () => {
+  it("labels it by what its E number says, and still makes no assessment", () => {
+    const p = off({ product_name: "Jelly", ingredients_text: "Water, colour: E163, preservative: E210, gelling agent: E418", additives_tags: ["en:e163", "en:e210", "en:e418", "en:e961"], nutriments: {} });
+    const alerts = Object.fromEntries(ingredientAlerts(p).map((a) => [a.key, a]));
+    expect(alerts.e163).toMatchObject({ group: "Colour", classes: ["insufficient"], strength: "not_reviewed" });
+    expect(alerts.e210).toMatchObject({ group: "Preservative", classes: ["insufficient"] });
+    expect(alerts.e961).toMatchObject({ group: "Sweetener", classes: ["insufficient"] });
+    expect(alerts.e418).toMatchObject({ group: "Other additive", classes: ["insufficient"] });
+    expect(alerts.e163!.title).toBe("E163 No description in the app yet");
+  });
+});
+
 describe("additives a product lists: tags first, the ingredient text second", () => {
   it("merges both without repeating one, keeping where each was read", () => {
     expect(listedAdditives({ additives: ["e150d", "e338"], ingredientsText: "Water, colour (E150d), acid (phosphoric acid), preservative (sodium benzoate), sweetener: E 955" })).toEqual([
@@ -259,7 +271,7 @@ describe("additives a product lists: tags first, the ingredient text second", ()
     ]);
     const c = productContents(off({ product_name: "Cola Zero", quantity: "330 ml", categories_tags: ["en:beverages"], nutriments: { "energy-kcal_100g": 0 }, additives_tags: cola.additives.map((a) => `en:${a}`), ingredients_text: cola.ingredientsText }));
     expect(group(c, "sweeteners")).toEqual(["Acesulfame K (E950)", "Aspartame (E951)", "Steviol glycosides (stevia) (E960)"]);
-    expect(group(c, "caffeine")).toEqual(["Caffeine"]);
+    expect(group(c, "caffeine")).toEqual(["Caffeine (named in the ingredients)"]);
     // A bare tag with the exact form in the text: the exact, named one is kept.
     expect(listedAdditives({ additives: ["e150"], ingredientsText: "Water, colour: E150d" })).toEqual([{ code: "e150d", from: "tags" }]);
     // Neither can be named: the more exact spelling is kept, once.
@@ -294,7 +306,7 @@ describe("caffeine", () => {
     expect(withAmount(0).caffeineMgPer100).toBe(0);
     expect(withAmount(0.015).caffeineMgPer100).toBe(15);
     expect(withAmount(32).caffeineMgPer100).toBeNull(); // 32 g per 100 ml can't be right: a unit entered wrongly
-    expect(group(productContents(withAmount(0)), "caffeine")).toEqual(["Caffeine"]);
+    expect(group(productContents(withAmount(0)), "caffeine")).toEqual(["Caffeine (named in the ingredients)"]);
     // Listed in the nutrition data but not named in the (missing) ingredient text: still shown, as read from the data.
     const dataOnly = productContents(off({ product_name: "Shot", quantity: "60 ml", nutriments: { caffeine_100g: 0.13 }, additives_tags: ["en:e330"] }));
     expect(dataOnly.groups.find((g) => g.id === "caffeine")!.items[0]).toMatchObject({ note: "130 mg per 100 ml", from: "nutrition" });

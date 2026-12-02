@@ -229,7 +229,11 @@ test.describe("demo flows", () => {
     await expect(page.getByTestId("demo-bar")).toBeVisible();
     await expect(page.getByLabel("Choose a meal photo")).toHaveCount(0);
     await page.goto("/nutrition");
-    await expect(page.locator('main a[href^="/nutrition/photo"]')).toHaveCount(0);
+    // (The tour's own Next button may still point at the stop; the screen itself offers nothing.)
+    await expect(page.getByTestId("log-actions").getByRole("button", { name: "Add food" })).toBeVisible();
+    await expect(page.getByTestId("meal-photo-tile")).toHaveCount(0);
+    await expect(page.getByTestId("log-actions").locator('a[href^="/nutrition/photo"]')).toHaveCount(0);
+    await expect(page.getByTestId("group-tools").locator('a[href^="/nutrition/photo"]')).toHaveCount(0);
   });
 
   test("simulated AI screens say so: label photo, Bible questions", async ({ page }) => {

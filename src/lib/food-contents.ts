@@ -12,7 +12,7 @@
  *     An additive the app has no entry for is shown by its E number alone.
  */
 import { SYNTHETIC_COLOURS } from "./additive-evidence";
-import { ADDITIVES, addedSugarIngredients, allergenLabel, hasNoAllergenData, type QualityProduct } from "./food-quality";
+import { ADDITIVES, addedSugarIngredients, allergenLabel, eNumberClass, hasNoAllergenData, type ENumberClass, type QualityProduct } from "./food-quality";
 import { additivesInText, allergensInLabel } from "./label-analysis";
 
 export type ContentGroupId =
@@ -91,20 +91,15 @@ export interface ProductContents {
 
 const stripVariant = (code: string) => code.toLowerCase().replace(/(i{1,3}|iv|v)$/, "");
 
-/** Polyols the EU sweetener list numbers but the app's own list may not describe. */
-const POLYOL_CODES = new Set(["e420", "e421", "e953", "e964", "e965", "e966", "e967", "e968"]);
 /** Listed for several jobs at once (calcium carbonate: colour, acidity regulator, firming agent, or a calcium source). */
 const SEVERAL_USES = new Set(["e170"]);
 
+const BY_NUMBER: Record<ENumberClass, ContentGroupId> = { colour: "colours", sweetener: "sweeteners", polyol: "sugar_alcohols", preservative: "preservatives", flavour_enhancer: "flavour_enhancers" };
+
 /**
- * Which class an additive code belongs to.
- *
- * An additive in the app's own list is classed by the role written there. One that isn't is classed only where the
- * E-number system itself says what it is: Regulation (EC) No 1333/2008, Annex II, Part B lists colours as E 100 to
- * E 180 and sweeteners as E 420, E 421 and E 950 to E 969; the preservative block is E 200 to E 252 and E 280 to E 285
- * (sorbates, benzoates, sulphites, nitrites and nitrates, propionates); glutamates and ribonucleotides are E 620 to
- * E 635. Everything else the app can't describe is "other": the E 400s mix emulsifiers with thickeners, so the number
- * alone doesn't say which.
+ * Which class an additive code belongs to. An additive in the app's own list is classed by the role written there.
+ * One that isn't is classed only where the E-number system itself says what it is (eNumberClass in food-quality.ts);
+ * everything else the app can't describe is "other".
  */
 export function additiveGroup(code: string): ContentGroupId {
   const base = stripVariant(code);
@@ -123,13 +118,8 @@ export function additiveGroup(code: string): ContentGroupId {
     if (/flavour enhancer/i.test(role)) return "flavour_enhancers";
     return "other_additives";
   }
-  if (POLYOL_CODES.has(base)) return "sugar_alcohols";
-  const n = Number(base.match(/^e(\d{3,4})/)?.[1]);
-  if (n >= 100 && n <= 180) return "colours";
-  if (n >= 950 && n <= 969) return "sweeteners";
-  if ((n >= 200 && n <= 252) || (n >= 280 && n <= 285)) return "preservatives";
-  if (n >= 620 && n <= 635) return "flavour_enhancers";
-  return "other_additives";
+  const byNumber = eNumberClass(base);
+  return byNumber ? BY_NUMBER[byNumber] : "other_additives";
 }
 
 /**
@@ -220,7 +210,8 @@ export function productContents(p: ContentsInput, source = "Open Food Facts"): P
       key: "caffeine",
       label: "Caffeine",
       code: null,
-      note: caffeineListed ? `${trimNumber(p.caffeineMgPer100!)} mg per 100 ${p.unit}` : null,
+      // The amount when the source's nutrition data has one; otherwise where it was read (so the entry isn't just the word again).
+      note: caffeineListed ? `${trimNumber(p.caffeineMgPer100!)} mg per 100 ${p.unit}` : "named in the ingredients",
       from: caffeineNamed ? "ingredients" : "nutrition",
     });
   }
