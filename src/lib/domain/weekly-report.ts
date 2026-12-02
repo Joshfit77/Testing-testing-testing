@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { addDays, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
+import { dayLogged } from "@/lib/domain/diary";
 
 /**
  * Weekly progress report (Pro). One report per member per Monday–Sunday week, in the member's own time zone.
@@ -59,7 +60,8 @@ export interface WeeklyReportInput {
   /** Personal records set inside the week. */
   prs: { exercise: string; recordType: string }[];
   /** One row per day of the week (zeros for days with nothing logged). */
-  nutrition: { date: string; calories: number; protein: number; carbs: number; fat: number }[];
+  /** `items`: entries logged that day, so a day logged at 0 kcal still counts as logged. */
+  nutrition: { date: string; calories: number; protein: number; carbs: number; fat: number; items?: number }[];
   nutritionTargets: { calories: number; protein: number } | null;
   /** Runs inside the week (walks are not counted as running). */
   runs: { distanceM: number | null; movingS: number }[];
@@ -143,7 +145,7 @@ export function buildWeeklyMetrics(input: WeeklyReportInput): WeeklyMetrics {
   const priorAvg = avg(input.priorWeekWorkouts);
   const planned = input.plannedPerWeek;
 
-  const logged = input.nutrition.filter((d) => inWeek(d.date) && d.calories > 0);
+  const logged = input.nutrition.filter((d) => inWeek(d.date) && dayLogged(d));
   const t = input.nutritionTargets;
 
   const runs = input.runs.filter((r) => (r.distanceM ?? 0) > 0 || r.movingS > 0);

@@ -30,7 +30,7 @@ import { deleteCustomFoodAction, deleteMealItemAction, markPlannedEatenAction } 
 import { getNutritionDaily } from "@/server/services/progress";
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { projectWeightKg, remainingCalories, weeksToGoal } from "@/lib/domain/calorie-budget";
-import { diaryDayLabel, entryAmount, formatLongDate, goalDate, monthDay, paceLabel, recentAndFrequent, weeklySummary, weightGoalProgress, workoutMinutes, type DiaryItem } from "@/lib/domain/diary";
+import { dayLogged, diaryDayLabel, entryAmount, entryEditNote, formatLongDate, goalDate, monthDay, paceLabel, recentAndFrequent, weeklySummary, weightGoalProgress, workoutMinutes, type DiaryItem } from "@/lib/domain/diary";
 import { formatWeight } from "@/lib/domain/units";
 import { COMMON_FOODS } from "@/data/foods";
 import { EditableMealItem, type EditableItem } from "@/components/nutrition/food-amount";
@@ -122,13 +122,7 @@ function editableItem(i: MealRow["meal_items"][number], mealType: string, favori
     quantity,
     unitId,
     isEstimate: i.is_estimate,
-    note: stored
-      ? null
-      : i.source === "custom"
-        ? "Entered by hand, so it scales by servings of the values you entered."
-        : i.source === "photo"
-          ? "Estimated from a photo, so it scales by servings of the estimate you confirmed."
-          : "Logged before amounts were saved, so it scales by servings of what you logged.",
+    note: entryEditNote(i.source, Boolean(stored)),
     sourceKey: isFavoritableKey(i.source) ? i.source : null,
     source: i.source,
     corrected: Boolean(stored?.corrected),
@@ -424,7 +418,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
             valueSuffix=" kcal"
             series={[{ key: "calories", label: "Calories" }]}
             referenceLine={goals ? { value: goals.calories, label: "Goal" } : undefined}
-            emptyMessage="Log food this week to see your summary."
+            emptyMessage={summary.daysLogged ? "Everything logged this week adds up to 0 kcal." : "Log food this week to see your summary."}
           />
           <dl className="grid grid-cols-3 gap-2 text-center" data-testid="weekly-summary">
             <div className="rounded-xl border border-border bg-card p-2">
@@ -456,7 +450,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           decimals={0}
           valueSuffix=" kcal"
           series={[{ key: "calories", label: "Calories" }]}
-          emptyMessage="Your daily history will appear here."
+          emptyMessage={history.some(dayLogged) ? "Everything logged in these 14 days adds up to 0 kcal." : "Your daily history will appear here."}
         />
         <section aria-labelledby="history-title">
           <h3 id="history-title" className="mb-2 font-semibold">
@@ -468,7 +462,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
                 <Link href={`/nutrition?date=${d.date}`} className="flex min-h-11 items-center justify-between rounded-lg px-2 hover:bg-elevated">
                   <span className="text-muted-foreground">{diaryDayLabel(d.date, today)}</span>
                   <span className="tabular-nums">
-                    {d.calories ? `${d.calories} kcal · P ${d.protein} · C ${d.carbs} · F ${d.fat}` : "—"}
+                    {dayLogged(d) ? `${d.calories} kcal · P ${d.protein} · C ${d.carbs} · F ${d.fat}` : "—"}
                   </span>
                 </Link>
               </li>

@@ -8,6 +8,8 @@ import {
   paceOptions,
   recentAndFrequent,
   weeklySummary,
+  dayLogged,
+  entryEditNote,
   weightGoalProgress,
   workoutMinutes,
 } from "@/lib/domain/diary";
@@ -72,6 +74,35 @@ describe("weeklySummary", () => {
   });
   it("handles an empty week and no goal", () => {
     expect(weeklySummary([{ calories: 0 }], null)).toEqual({ daysLogged: 0, average: 0, under: 0, over: 0, total: 0 });
+  });
+  it("counts a day with food logged at 0 kcal as logged, not as an empty day", () => {
+    // Monday: nothing. Tuesday: water and black coffee (two entries, 0 kcal). Wednesday: 1,900 kcal.
+    const days = [
+      { calories: 0, items: 0 },
+      { calories: 0, items: 2 },
+      { calories: 1900, items: 5 },
+    ];
+    expect(weeklySummary(days, 2000)).toEqual({ daysLogged: 2, average: 950, under: 2, over: 0, total: 1900 });
+    expect(days.map(dayLogged)).toEqual([false, true, true]);
+    // A whole week of 0 kcal entries is a logged week with a 0 kcal average, not "nothing logged".
+    expect(weeklySummary([{ calories: 0, items: 1 }], null)).toEqual({ daysLogged: 1, average: 0, under: 0, over: 0, total: 0 });
+  });
+  it("without an item count, falls back to calories above zero", () => {
+    expect(dayLogged({ calories: 0 })).toBe(false);
+    expect(dayLogged({ calories: 120 })).toBe(true);
+    expect(dayLogged({ calories: 0, items: null })).toBe(false);
+  });
+});
+
+describe("entryEditNote", () => {
+  it("says why an entry scales by servings, with the right reason for a photo estimate", () => {
+    expect(entryEditNote("photo", false)).toBe("Estimated from a photo, so it scales by servings of the estimate you confirmed.");
+    expect(entryEditNote("custom", false)).toBe("Entered by hand, so it scales by servings of the values you entered.");
+    expect(entryEditNote(null, false)).toBe("Logged before amounts were saved, so it scales by servings of what you logged.");
+    expect(entryEditNote("usda:171077", false)).toMatch(/^Logged before amounts were saved/);
+  });
+  it("has no note for an entry that kept its food's values, whatever its source", () => {
+    for (const source of ["usda:171077", "off:5000000000012", "photo", "custom", null]) expect(entryEditNote(source, true)).toBeNull();
   });
 });
 

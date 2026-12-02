@@ -62,9 +62,17 @@ export interface WeeklySummary {
   total: number;
 }
 
+/**
+ * Whether anything was logged that day. A day's item count decides when it is known: food logged at 0 kcal (water,
+ * black coffee, a diet drink) is a logged day, not an empty one. Without a count, calories above zero is the only sign.
+ */
+export function dayLogged(d: { calories: number; items?: number | null }): boolean {
+  return d.items != null ? d.items > 0 : d.calories > 0;
+}
+
 /** Calories vs goal across a set of days; days with nothing logged are left out of the average. */
-export function weeklySummary(days: { calories: number }[], goal: number | null): WeeklySummary {
-  const logged = days.filter((d) => d.calories > 0);
+export function weeklySummary(days: { calories: number; items?: number | null }[], goal: number | null): WeeklySummary {
+  const logged = days.filter(dayLogged);
   const total = logged.reduce((s, d) => s + d.calories, 0);
   const under = goal ? logged.filter((d) => d.calories <= goal).length : 0;
   return {
@@ -74,6 +82,18 @@ export function weeklySummary(days: { calories: number }[], goal: number | null)
     over: goal ? logged.length - under : 0,
     total: Math.round(total),
   };
+}
+
+/**
+ * Why a logged entry can only be scaled by servings, said in its edit dialog; null for an entry that kept its food's
+ * values (it can be changed to any amount or unit). A photo estimate has no food behind it, only the numbers the member
+ * confirmed, so it says that, not the note meant for entries older than saved amounts.
+ */
+export function entryEditNote(source: string | null | undefined, hasBasis: boolean): string | null {
+  if (hasBasis) return null;
+  if (source === "custom") return "Entered by hand, so it scales by servings of the values you entered.";
+  if (source === "photo") return "Estimated from a photo, so it scales by servings of the estimate you confirmed.";
+  return "Logged before amounts were saved, so it scales by servings of what you logged.";
 }
 
 /** Share of the way from the start weight to the goal weight, 0–100. */
