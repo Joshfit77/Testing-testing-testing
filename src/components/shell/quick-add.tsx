@@ -117,7 +117,7 @@ export function QuickAddButton({ userId, today, todayWorkout, className }: { use
               {water.ok ? `${water.message} Added to today's water.` : water.message}
             </p>
           )}
-          <p className="mt-3 text-xs text-muted-foreground">The Nutrition tab has barcode scanning and meal photos.</p>
+          <p className="mt-3 text-xs text-muted-foreground">The Nutrition tab has barcode scanning and what&apos;s in a product.</p>
           <Button variant="secondary" className="mt-3 w-full" onClick={close}>
             Close
           </Button>
