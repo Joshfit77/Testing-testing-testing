@@ -121,7 +121,9 @@ for (const size of sizes) {
         await expect(page.getByText("We couldn't load this page")).toHaveCount(0);
         await expect(page.getByTestId(`presenter-tag-${step.label}`).first()).toBeVisible();
         await fitsWidth(page);
-        if (step.title === "Journeys") await expect(page.locator("main").getByText(/Day 21/).first()).toBeVisible();
+        // The sample journey is loaded on day 21 of 90. The day number is the member's own (it moves on at their
+        // midnight, as a real journey does), so a run that starts just before midnight and tests just after sees 22.
+        if (step.title === "Journeys") await expect(page.locator("main").getByText(/Day \d+ of 90/).first()).toBeVisible();
         if (step.title === "Prayer journal") await expect(page.getByText("A new job")).toBeVisible();
         if (step.title === "Free vs Pro") await expect(page.getByTestId("demo-purchases-off")).toBeVisible();
       }
