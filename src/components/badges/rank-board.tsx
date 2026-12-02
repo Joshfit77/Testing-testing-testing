@@ -106,7 +106,7 @@ export function RankBoard({
               aria-controls={`rank-panel-${c.id}`}
               onClick={() => setTab(c.id)}
               className={cn(
-                "flex min-h-11 flex-col items-center justify-center rounded-xl px-2 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] transition-colors",
+                "flex min-h-11 flex-col items-center justify-center rounded-xl px-2 py-1.5 t-eyebrow transition-colors",
                 active ? "bg-gold/15 text-gold-highlight shadow-[inset_0_0_0_1px_rgba(201,165,76,0.55)]" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -128,7 +128,7 @@ export function RankBoard({
           <div className="pointer-events-none absolute -left-10 -top-10 size-48 rounded-full bg-gold/10 blur-3xl" aria-hidden />
           <BadgeArt category={tab} level={current.current?.level ?? 1} size={60} locked={!current.current} animate={Boolean(current.current)} />
           <div className="relative min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-gold">{info.subtitle}</p>
+            <p className="t-eyebrow text-gold">{info.subtitle}</p>
             <p className="mt-0.5 font-display text-2xl font-bold">{current.current ? current.current.name : "Your first rank awaits"}</p>
             <p className="text-sm text-muted-foreground">
               {current.current ? `Rank ${current.current.level} of 9` : `Start with ${current.ranks[0]!.name}`} · {current.count.toLocaleString("en-US")}{" "}
@@ -198,7 +198,7 @@ function RankDetail({ rank, progress, verse, parts, translation }: { rank: RankS
             </span>
           )}
         </div>
-        <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+        <p className="mt-2 t-eyebrow text-gold">
           {info.label} · Rank {rank.level} of 9
         </p>
         <DialogTitle className="font-display text-2xl font-bold">{rank.name}</DialogTitle>
@@ -245,7 +245,7 @@ function RankReveal({ rank, verse, parts, translation, onClose }: { rank: RankSt
         </div>
       </div>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">{top ? `The highest ${info.label} rank` : `New ${info.label} rank`}</p>
+        <p className="t-eyebrow text-gold">{top ? `The highest ${info.label} rank` : `New ${info.label} rank`}</p>
         <DialogTitle className="mt-1 font-display text-3xl font-bold">{rank.name}</DialogTitle>
         <DialogDescription className="text-sm text-muted-foreground">
           Rank {rank.level} of 9 · {rank.theme}

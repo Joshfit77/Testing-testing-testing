@@ -36,6 +36,13 @@ const SCREENS: [name: string, address: string][] = [
   ["membership", "/profile/billing"],
   ["test-guide", "/preview-guide"],
 ];
+/** Added after the first set, at the end, so the numbers of the earlier pictures stay the same from run to run. */
+const MORE: [name: string, address: string][] = [
+  ["program-detail", "/train/programs/powerbuilding-4-day"],
+  ["food-scanner", "/nutrition/scanner"],
+  ["record-run", "/run/record"],
+  ["customize", "/profile/customize"],
+];
 const FREE_VIEW: [name: string, address: string][] = [
   ["free-home", "/home"],
   ["free-ai-coach", "/coach"],
@@ -73,5 +80,16 @@ test("pictures of every main area, as Pro and as Free", async ({ page }, info) =
   for (const [name, address] of FREE_VIEW) await shoot(name, address, ++n);
   await page.goto("/home", { waitUntil: "load" });
   await plan("pro");
+  for (const [name, address] of MORE) await shoot(name, address, ++n);
+  // The newest completed run, opened from the run dashboard's recent activities.
+  await page.goto("/run", { waitUntil: "load" });
+  const recent = page.getByTestId("run-recent").getByRole("link").first();
+  if (await recent.count()) {
+    await recent.click();
+    await page.waitForURL(/\/run\/activities\//);
+    await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(dir, `${String(++n).padStart(2, "0")}-run-summary.png`) });
+  } else problems.push("the run dashboard lists no recent activity");
   expect(problems).toEqual([]);
 });

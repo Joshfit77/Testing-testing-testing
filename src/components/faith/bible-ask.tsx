@@ -62,7 +62,7 @@ export function BibleAsk({ initialThread, initialMessages, remaining }: { initia
               <p className="whitespace-pre-wrap text-body">{m.content}</p>
               {m.citations && m.citations.length > 0 && (
                 <div className="mt-3 space-y-2 border-t border-border pt-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Passages cited · BSB</p>
+                  <p className="t-eyebrow text-gold">Passages cited · BSB</p>
                   {m.citations.map((c) => {
                     const r = parseReference(c.reference);
                     return (

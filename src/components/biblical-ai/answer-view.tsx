@@ -185,7 +185,7 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
 
       {answer.scripture.length > 0 && (
         <section aria-label="Scripture" className="space-y-2 rounded-xl border border-border bg-background/40 p-3" data-testid="biblical-ai-scripture">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Scripture · Berean Standard Bible</p>
+          <p className="t-eyebrow text-muted-foreground">Scripture · Berean Standard Bible</p>
           {shownScripture.map((s, i) => (
             <Passage key={s.reference} item={s} passage={byRef.get(s.reference)} back={back} lead={i === 0} />
           ))}

@@ -14,7 +14,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   const defaultEmail = typeof email === "string" && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
   return (
     <div className="animate-fade-up pt-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold">Rooted in faith. Built for strength.</p>
+      <p className="t-eyebrow text-gold">Rooted in faith. Built for strength.</p>
       <h1 className="mt-2 font-display text-4xl font-bold uppercase">Create your account</h1>
       <figure className="mt-4 rounded-r-xl border-l-4 border-gold bg-[#15120b] px-4 py-3">
         <blockquote className="font-serif text-base text-[#f1ead6]">&ldquo;{SIGNUP_VERSE}&rdquo;</blockquote>

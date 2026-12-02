@@ -39,7 +39,7 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
     <div className="mx-auto max-w-2xl space-y-4">
       <BackLink href={back ?? chapterHref(book, chapter, verse)}>{back ? "Back to your study" : reference}</BackLink>
       <header className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Original words{ov ? ` · ${ORIGINAL_LANGUAGE_LABEL[ov.language]}` : ""}</p>
+        <p className="t-eyebrow text-gold">Original words{ov ? ` · ${ORIGINAL_LANGUAGE_LABEL[ov.language]}` : ""}</p>
         <h1 className="font-display text-2xl font-bold">{reference}</h1>
         {english && (
           <p className="font-serif text-base text-foreground/90">

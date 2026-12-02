@@ -82,7 +82,7 @@ export function AchievementCollection({ items, categories }: { items: Achievemen
             <div className="space-y-4">
               <div className="flex flex-col items-center gap-2 text-center">
                 <BadgeMedallion icon={open.icon} tier={open.tier} earned={open.earned} className="size-20 [&_svg]:size-9" />
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{open.tierLabel}</p>
+                <p className="t-eyebrow text-muted-foreground">{open.tierLabel}</p>
                 <DialogTitle className="font-display text-2xl font-bold">{open.name}</DialogTitle>
                 <DialogDescription className="text-sm text-muted-foreground">{open.requirement}</DialogDescription>
               </div>

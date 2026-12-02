@@ -57,7 +57,7 @@ export function MemoryPractice({ id, text, parts, reference, level }: { id: stri
 
       {mode === "words" ? (
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold">
+          <p className="mb-2 t-eyebrow text-gold">
             {reference} · {LEVEL_LABELS[level]}
           </p>
           <p className="font-serif text-xl leading-[1.9]" data-testid="memory-text">

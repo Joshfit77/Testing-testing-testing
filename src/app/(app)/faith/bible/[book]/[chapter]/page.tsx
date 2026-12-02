@@ -55,7 +55,7 @@ export default async function ChapterPage({ params, searchParams }: { params: Pr
       </div>
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Berean Standard Bible</p>
+          <p className="t-eyebrow text-gold">Berean Standard Bible</p>
           <h1 className="font-display text-[1.75rem] font-bold leading-tight">{label}</h1>
         </div>
         <Link href={`/faith/bible/${book.slug}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm font-semibold text-gold-highlight hover:border-gold-muted">

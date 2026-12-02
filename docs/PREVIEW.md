@@ -52,7 +52,8 @@ The preview takes the latest version of the branch by itself every time the code
 2. Click the codespace's name to open it again. The waiting page shows while the app is rebuilt (about 5 minutes),
    then the app opens on Home. What you logged before is still there.
 
-The version that is running is shown at the bottom of the waiting page and of the **Test guide**. Nothing you edited
+The **Test guide** (the button in the bar at the top of every screen) opens with **New in this update**: the screens
+that changed, each with what to look for. The version that is running is shown at the bottom of the waiting page and of the **Test guide**. Nothing you edited
 in the codespace is ever overwritten: if an edited file stands in the way of an update, the update is skipped and the
 version line says so.
 

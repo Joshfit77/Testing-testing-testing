@@ -50,7 +50,7 @@ export default async function LessonPage({ params }: { params: Promise<{ study: 
           <h2 id="passage-title" className="flex items-center gap-2 font-semibold">
             <BookOpen className="size-5 text-gold" aria-hidden /> {lesson.passage}
           </h2>
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Scripture · BSB</span>
+          <span className="t-eyebrow text-gold">Scripture · BSB</span>
         </div>
         <div className="space-y-1 font-serif text-[1.0625rem] leading-relaxed">
           {verses.map((v) => (
@@ -96,7 +96,7 @@ export default async function LessonPage({ params }: { params: Promise<{ study: 
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden /> Draft, awaiting theological review. Members don&rsquo;t see these notes until a reviewer approves the study.
             </p>
           )}
-          <h2 id="notes-title" className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <h2 id="notes-title" className="t-eyebrow text-muted-foreground">
             Study notes (not Scripture)
           </h2>
           <div>

@@ -55,7 +55,7 @@ export default async function BiblePage() {
       {state ? (
         <Link href={chapterHref(state.book, state.chapter, state.verse ?? undefined)} className="block rounded-2xl border border-gold-muted bg-card p-4 hover:border-gold">
           <span className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Continue reading</span>
+            <span className="t-eyebrow text-gold">Continue reading</span>
             <ChevronRight className="size-5 text-gold" aria-hidden />
           </span>
           <span className="mt-1 block font-display text-xl font-bold">

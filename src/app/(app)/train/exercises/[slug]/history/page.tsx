@@ -61,7 +61,7 @@ export default async function ExerciseHistoryPage({ params }: { params: Promise<
     <div className="space-y-5">
       <BackLink href={`/train/exercises/${ex.slug}`}>{ex.name as string}</BackLink>
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold">Your history</p>
+        <p className="t-eyebrow text-gold">Your history</p>
         <h1 className="mt-1 font-display text-3xl font-bold uppercase leading-tight">{ex.name as string}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {history.sessions.length} {history.sessions.length === 1 ? "session" : "sessions"} logged · completed working sets only

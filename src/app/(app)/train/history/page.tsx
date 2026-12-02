@@ -75,7 +75,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <>
           {[...groups].map(([month, list]) => (
             <section key={month} aria-labelledby={`m-${month}`}>
-              <h2 id={`m-${month}`} className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-gold">
+              <h2 id={`m-${month}`} className="mb-2 t-eyebrow text-gold">
                 {month}
               </h2>
               <ul className="space-y-2">

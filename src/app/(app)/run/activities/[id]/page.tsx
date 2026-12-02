@@ -20,7 +20,7 @@ import { Notice } from "@/components/common/states";
 
 export const metadata = { title: "Activity" };
 
-const heading = "text-xs font-semibold uppercase tracking-[0.25em] text-gold";
+const heading = "t-eyebrow text-gold";
 
 export default async function ActivityDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { id } = await params;

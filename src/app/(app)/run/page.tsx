@@ -252,7 +252,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
   });
   const programBySlug = new Map((programs ?? []).map((p) => [p.slug as string, p as { slug: string; name: string; tier: string }]));
 
-  const heading = "text-xs font-semibold uppercase tracking-[0.25em] text-gold";
+  const heading = "t-eyebrow text-gold";
   const plans = (
     <section aria-labelledby="run-plans" className="space-y-2">
       <h2 id="run-plans" className={heading}>
@@ -539,7 +539,7 @@ async function HistoryTab({
       {weeks.length === 0 && <p className="text-sm text-muted-foreground">No activities in these weeks.</p>}
       {weeks.map((w) => (
         <section key={w.weekStart} aria-labelledby={`wk-${w.weekStart}`} className="space-y-2" data-testid={`week-${w.weekStart}`}>
-          <h2 id={`wk-${w.weekStart}`} className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">
+          <h2 id={`wk-${w.weekStart}`} className="t-eyebrow text-gold">
             {weekLabel(w.weekStart)}
           </h2>
           <WeekTotalsLine totals={w} unit={unit} testId={w.weekStart === thisWeek ? "history-this-week" : undefined} />

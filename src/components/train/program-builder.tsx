@@ -758,7 +758,7 @@ export function ProgramBuilder({
             {preview ? (
               <>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold">{cfg?.label}</p>
+                  <p className="t-eyebrow text-gold">{cfg?.label}</p>
                   <p className="mt-1 font-display text-2xl font-bold uppercase leading-tight">{preview.name}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{preview.summary}</p>
                   <div className="mt-3 flex flex-wrap gap-2">

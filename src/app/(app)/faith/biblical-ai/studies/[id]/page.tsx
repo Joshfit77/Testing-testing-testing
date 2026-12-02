@@ -29,7 +29,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
     <div className="mx-auto max-w-2xl space-y-4">
       <BackLink href="/faith/biblical-ai/saved">Saved studies</BackLink>
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
+        <p className="t-eyebrow text-gold">
           {plan.durationDays}-day study · {done.size} of {plan.durationDays} done
         </p>
         <h1 className="font-display text-2xl font-bold">{plan.title}</h1>

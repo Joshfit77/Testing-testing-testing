@@ -865,7 +865,7 @@ export function GpsRecorder({
 
       {track.splits.length > 0 && (
         <section aria-labelledby="splits-title">
-          <h2 id="splits-title" className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">
+          <h2 id="splits-title" className="t-eyebrow text-gold">
             Splits
           </h2>
           <ol className="mt-1 divide-y divide-border rounded-xl border border-border text-sm">

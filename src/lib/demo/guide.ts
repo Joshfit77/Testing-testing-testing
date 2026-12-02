@@ -84,8 +84,8 @@ export const GUIDE: GuideSection[] = [
   {
     title: "Running and cardio",
     items: [
-      { label: "Run", href: "/run", note: "The sample member has eight recorded runs." },
-      { label: "Record a run", href: "/run/record", note: "Uses the browser's location while the page is open. Tracking with the screen locked, and Apple Health, need the iPhone app.", tags: ["iphone"] },
+      { label: "Run", href: "/run", note: "New: start buttons first, then this week and this month (distance, activities, time, pace), records and recent activities. Open a recent run for its splits (the best one marked), a calorie estimate and stats-only sharing. The sample member has eight recorded runs.", tags: ["updated"] },
+      { label: "Record a run", href: "/run/record", note: "New: a map of the route you can pan and zoom, GPS signal states in words, optional auto-pause, and moving time that counts only movement. Uses the browser's location while the page is open. Tracking with the screen locked, and Apple Health, need the iPhone app.", tags: ["updated", "iphone"] },
     ],
   },
   {

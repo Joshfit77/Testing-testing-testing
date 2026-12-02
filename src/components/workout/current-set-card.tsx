@@ -283,7 +283,7 @@ export function CurrentSetCard({
             <span className="order-2 font-display text-[2.5rem] font-bold leading-none tabular-nums text-gold-highlight" data-testid="rest-remaining">
               {formatDuration(rest)}
             </span>
-            <span className="order-1 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Rest</span>
+            <span className="order-1 t-eyebrow text-muted-foreground">Rest</span>
             {onTogglePause && (
               <button
                 type="button"
