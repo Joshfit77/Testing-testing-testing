@@ -113,7 +113,7 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
           ).map(([title, list, lit, testId]) =>
             list.length ? (
               <div key={title} className="rounded-2xl border border-border bg-card p-3" data-testid={testId}>
-                <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{title}</h2>
+                <h2 className="t-label mb-2">{title}</h2>
                 <ul className="space-y-2">
                   {list.map((h) => (
                     <li key={h.key} className="flex items-center gap-3">
@@ -145,7 +145,7 @@ export default async function BadgesPage({ searchParams }: { searchParams: Promi
 
       <section aria-labelledby="more-achievements" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="more-achievements" className="font-display text-xl font-bold">
+          <h2 id="more-achievements" className="t-card-title">
             More achievements
           </h2>
           <p className="text-sm tabular-nums text-muted-foreground" aria-label="Achievement summary">

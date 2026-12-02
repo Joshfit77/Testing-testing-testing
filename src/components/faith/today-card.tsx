@@ -28,12 +28,12 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
         today={goals.today}
         done={{ reading: Boolean(journey?.reading), prayer: Boolean(journey?.prayer), challenge: goals.challenge.done, fitness: fitDone, workout: fit.workoutDone }}
       />
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Today · {formatLongDate(goals.today)}</p>
+      <p className="t-eyebrow text-gold">Today · {formatLongDate(goals.today)}</p>
       {journey ? (
         <>
           <Link href="/faith/journey" className="mt-1 flex items-center justify-between gap-2">
             <span className="min-w-0">
-              <h2 id="today-journey-title" className="truncate font-display text-xl font-bold">
+              <h2 id="today-journey-title" className="t-card-title truncate">
                 {journey.title}
               </h2>
               <span className="block text-sm text-muted-foreground">
@@ -72,7 +72,7 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
         </>
       ) : (
         <div className="mt-1">
-          <h2 id="today-journey-title" className="font-display text-xl font-bold">
+          <h2 id="today-journey-title" className="t-card-title">
             Begin a reading journey
           </h2>
           <p className="mt-1 text-body text-muted-foreground">Read through Scripture in 30 to 365 days, with Bible reading and prayer each day.</p>
@@ -85,7 +85,7 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
       )}
 
       <div className="mt-4 space-y-2 border-t border-border pt-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Optional today</p>
+        <p className="t-eyebrow text-muted-foreground">Optional today</p>
         <div className={cn("rounded-2xl border p-3", goals.challenge.done ? "border-gold-muted bg-gold/8" : "border-border bg-elevated/50")}>
           <div className="flex items-start gap-3">
             <Sparkles className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />

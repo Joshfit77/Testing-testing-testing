@@ -279,6 +279,41 @@ html[data-text-size="xlarge"] {
   text-transform: none;
 }
 
+/*
+ * Text roles: every heading on a screen takes one of these four (docs/premium-ux/DESIGN-SYSTEM.md). They sit in the
+ * components layer, so a utility on the same element (a colour, a smaller size where a title must fit) still wins.
+ */
+@layer components {
+  /* The title of a card that is a subject of the screen: today's workout, a program, a devotional. */
+  .t-card-title {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    line-height: 1.25;
+    font-weight: 700;
+  }
+  /* A heading above a list or a group: Recent prayers, My programs. */
+  .t-section {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+  /* A quiet label naming what a card holds: Today's nutrition, Active program. */
+  .t-label {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  /* A short kicker above a title. Gold only when it marks today or a selection; otherwise muted. */
+  .t-eyebrow {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+}
+
 @layer utilities {
   /* Sleep stages (owner spec): awake light gray, REM purple, light/core blue, deep darker blue. Each is at least 3:1
      against the charcoal card so the bars stay distinguishable (WCAG 1.4.11). Labels always accompany the colours. */

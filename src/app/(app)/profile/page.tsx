@@ -17,7 +17,7 @@ import { ACCOUNTABILITY_FLAG, FRIENDS_FLAG, isFlagOn } from "@/server/flags";
 export const metadata = { title: "You" };
 
 const section = "rounded-2xl border border-border bg-card p-4 md:p-5";
-const h2 = "mb-3 text-lg font-semibold";
+const h2 = "t-section mb-3";
 
 function Row({ href, icon: Icon, title, body }: { href: string; icon: typeof ChevronRight; title: string; body: string }) {
   return (

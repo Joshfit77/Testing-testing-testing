@@ -85,7 +85,7 @@ export function FaithChallenge({ today, rotatingDay, enrollment, currentDay, che
         <p className="text-sm font-semibold text-gold">
           {enrolled ? `Today's devotional · ${challengeDayLabel(currentDay)}` : "Today's devotional"}
         </p>
-        <h2 id="devotional-title" className="mt-2 font-display text-2xl font-bold uppercase leading-tight">
+        <h2 id="devotional-title" className="t-card-title mt-2">
           {todaysDevotional.title}
         </h2>
         <p className="mt-1 text-xs font-semibold text-gold">{todaysDevotional.reference} ({TRANSLATION.code})</p>
@@ -121,7 +121,7 @@ export function FaithChallenge({ today, rotatingDay, enrollment, currentDay, che
       {enrollment && currentDay && (
         <section id="challenge" className="rounded-2xl border border-border bg-card p-4 md:p-5" aria-labelledby="challenge-title">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 id="challenge-title" className="font-display text-lg font-bold leading-tight">
+            <h2 id="challenge-title" className="t-card-title text-lg">
               {CHALLENGE_NAME}
             </h2>
             <span className="text-sm font-semibold text-gold-highlight">

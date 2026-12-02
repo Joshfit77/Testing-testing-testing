@@ -177,7 +177,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <div className="card-gold rounded-2xl p-4">
           <Link href={active ? `/train/programs/${active.programSlug}` : "/train"} className="block min-w-0 rounded-xl hover:bg-white/5">
             <span className="flex items-center gap-2">
-              <h2 id="today-title" className="font-display text-xl font-bold">
+              <h2 id="today-title" className="t-card-title">
                 Today&apos;s Workout
               </h2>
               {plannedLater && (
@@ -241,7 +241,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     nutrition: (
       <section key="nutrition" className={`${card} p-4`} aria-labelledby="home-nutrition" data-testid="home-nutrition-card">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="home-nutrition" className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+          <h2 id="home-nutrition" className="t-label flex items-center gap-2">
             <Utensils className="size-4 text-gold" aria-hidden /> Today&apos;s nutrition
           </h2>
           <Link href="/nutrition" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight hover:underline">
@@ -282,7 +282,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     ),
     faith: (
       <section key="faith" className={`${card} p-4`} aria-labelledby="home-faith" data-testid="home-faith-card">
-        <h2 id="home-faith" className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+        <h2 id="home-faith" className="t-label flex items-center gap-2">
           <BookOpen className="size-4 text-gold" aria-hidden /> Faith today
         </h2>
         <Link href={read.href} className="mt-2 flex min-h-14 items-center gap-3 rounded-xl hover:bg-elevated/50" data-testid="home-reading-link">
@@ -325,7 +325,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section key="week" className={`${card} p-4`} aria-labelledby="home-week" data-testid="home-week">
         <Link href="/progress" className="flex items-center justify-between gap-3 rounded-xl hover:bg-elevated/40">
           <span className="min-w-0">
-            <h2 id="home-week" className="font-display text-xl font-bold">
+            <h2 id="home-week" className="t-card-title">
               This Week
             </h2>
             <span className="block text-base text-foreground/90">

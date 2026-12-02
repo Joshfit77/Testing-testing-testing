@@ -101,7 +101,7 @@ export default async function TrainPage() {
 
       <section aria-labelledby="today-title" className={`${card} overflow-hidden`}>
         <div className="px-4 pt-4">
-          <h2 id="today-title" className="text-sm font-semibold text-muted-foreground">
+          <h2 id="today-title" className="t-label">
             Today&apos;s workout
           </h2>
         </div>
@@ -179,7 +179,7 @@ export default async function TrainPage() {
       {/* The active program on its own: where the member stands and what comes next. */}
       {active && progress && (
         <section aria-labelledby="program-title" className={`${card} p-4`} data-testid="active-program">
-          <h2 id="program-title" className="text-sm font-semibold text-muted-foreground">
+          <h2 id="program-title" className="t-label">
             Active program
           </h2>
           <Link href={`/train/programs/${active.programSlug}`} className="mt-1 flex min-h-11 items-center gap-2 hover:underline">
@@ -205,7 +205,7 @@ export default async function TrainPage() {
           </p>
           {upNext.length > 0 && (
             <div className="mt-3 border-t border-border pt-3">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Up next</h3>
+              <h3 className="t-eyebrow text-muted-foreground">Up next</h3>
               <ol className="mt-1" aria-label="Upcoming sessions">
                 {upNext.map((x) => (
                   <li key={x.dayId} className="flex min-h-9 items-baseline justify-between gap-3 text-sm">

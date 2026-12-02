@@ -47,7 +47,7 @@ function devotionalRedLetter(): Record<number, TextPart[]> {
 export const metadata = { title: "Faith" };
 
 const card = "rounded-2xl border border-border bg-card";
-const h2 = "text-lg font-semibold";
+const h2 = "t-section";
 /** A folded section's title row: a full-width, 44 px tap target. */
 const summary = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-lg font-semibold [&::-webkit-details-marker]:hidden";
 
@@ -115,7 +115,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
       {/* Daily Scripture first, and only once: the verse, the chapter it comes from and, folded, a reflection on it. */}
       <SceneHero className="rounded-2xl border border-gold-muted/40" art="/illustrations/cross-dusk.svg" overlay="to-left" minHeight="min-h-[13rem]">
         <section className="flex min-h-[13rem] flex-col justify-end p-4 md:p-6" aria-labelledby="verse-title" data-testid="daily-scripture">
-          <h2 id="verse-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne/90">
+          <h2 id="verse-title" className="t-eyebrow text-champagne/90">
             Verse of the day
           </h2>
           <p className="mt-1 max-w-[20rem] font-serif text-[1.375rem] italic leading-snug text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.6)] md:max-w-xl">
@@ -187,7 +187,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
               <BookOpen className="size-5 text-gold" aria-hidden />
             </span>
             <div className="min-w-0">
-              <h2 id="biblical-ai-title" className="font-display text-lg font-bold text-white">
+              <h2 id="biblical-ai-title" className="t-card-title text-lg text-white">
                 {BIBLICAL_AI_NAME}
               </h2>
               <p className="font-serif text-sm italic text-champagne">{BIBLICAL_AI_SUBTITLE}</p>
