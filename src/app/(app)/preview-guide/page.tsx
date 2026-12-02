@@ -6,6 +6,7 @@ import { isDemoMode } from "@/server/demo";
 export const metadata = { title: "Test guide" };
 
 const TAG_STYLE: Record<GuideTag, string> = {
+  updated: "border-gold bg-gold text-black",
   simulated: "border-gold-muted text-gold-highlight",
   iphone: "border-border text-foreground",
   pro: "border-gold bg-gold/10 text-gold-highlight",
@@ -32,6 +33,24 @@ export default function PreviewGuidePage() {
           ))}
         </ul>
       </header>
+      {/* What changed most recently, gathered from the items marked as changed, so it is the first thing a tester sees. */}
+      <section aria-labelledby="guide-updated" className="space-y-2 rounded-2xl border border-gold-muted bg-gold/5 p-4" data-testid="guide-updated">
+        <h2 id="guide-updated" className="font-display text-lg font-bold uppercase text-gold">
+          New in this update
+        </h2>
+        <ul className="divide-y divide-border/60">
+          {GUIDE.flatMap((section) => section.items)
+            .filter((item) => item.tags?.includes("updated"))
+            .map((item) => (
+              <li key={item.href} className="py-2.5">
+                <Link href={item.href} className="inline-flex min-h-11 items-center font-semibold text-gold-highlight underline-offset-4 hover:underline">
+                  {item.label}
+                </Link>
+                {item.note && <p className="text-sm text-muted-foreground">{item.note}</p>}
+              </li>
+            ))}
+        </ul>
+      </section>
       {GUIDE.map((section) => (
         <section key={section.title} aria-labelledby={`guide-${section.title}`} className="space-y-2 rounded-2xl border border-border bg-card p-4">
           <h2 id={`guide-${section.title}`} className="font-display text-lg font-bold uppercase text-gold">

@@ -3,9 +3,10 @@
  * simulated, needs the iPhone app, is part of Pro All Access, or is built but not yet released (on in a private
  * preview only). Shown at /preview-guide on demo servers; a test opens every link in it.
  */
-export type GuideTag = "simulated" | "iphone" | "pro" | "unreleased";
+export type GuideTag = "updated" | "simulated" | "iphone" | "pro" | "unreleased";
 
 export const GUIDE_TAGS: Record<GuideTag, string> = {
+  updated: "Changed in this update",
   simulated: "Simulated here",
   iphone: "Needs the iPhone app",
   pro: "Pro All Access",
@@ -30,7 +31,7 @@ export const GUIDE: GuideSection[] = [
   {
     title: "Home and your plan",
     items: [
-      { label: "Home dashboard", href: "/home", note: "Today's workout, nutrition, Faith and recovery at a glance." },
+      { label: "Home dashboard", href: "/home", note: "New: how far through the program you are, and compact rows for running this week, achievements (latest and next) and today's habits.", tags: ["updated"] },
       { label: "Your plan", href: "/plan" },
       { label: "Training calendar", href: "/calendar" },
       { label: "Search", href: "/search" },
@@ -41,10 +42,10 @@ export const GUIDE: GuideSection[] = [
     title: "Training",
     intro: "Start a workout from Train to try live logging: sets, the rest timer, swapping an exercise, and finishing.",
     items: [
-      { label: "Train (start today's workout)", href: "/train", note: "Tap Start to open the live workout with rest timers, exercise demonstrations and Swap." },
+      { label: "Train (start today's workout)", href: "/train", note: "New: the active program has its own card (week, day, % complete, what is next), and the library, builder, exercises, history and records are each one tap away. Tap Start for the live workout.", tags: ["updated"] },
       { label: "Exercise library with demonstrations", href: "/train/exercises" },
-      { label: "Programs", href: "/train/programs" },
-      { label: "Build my program", href: "/train/build", note: "The custom program builder." },
+      { label: "Programs", href: "/train/programs", note: "New: open Filters for \"Where I train\" (gym, home, outdoors); session lengths are now the real range of each program's days.", tags: ["updated"] },
+      { label: "Build my program", href: "/train/build", note: "New: on the review step you can save the program for later instead of starting it.", tags: ["updated", "pro"] },
       { label: "My workouts (templates)", href: "/train/templates" },
       { label: "New workout", href: "/train/templates/new" },
       { label: "Workout history", href: "/train/history" },
@@ -64,14 +65,14 @@ export const GUIDE: GuideSection[] = [
   {
     title: "Nutrition",
     items: [
-      { label: "Nutrition (food log, water)", href: "/nutrition" },
+      { label: "Nutrition (food log, water)", href: "/nutrition", note: "New: the day's calories (eaten, goal, remaining), macros and water open the screen. Add a food to see calories as the headline, \"not listed\" instead of 0, and \"Correct these values\" on a logged entry.", tags: ["updated"] },
       { label: "Meal planner", href: "/nutrition/planner" },
       { label: "Prep plan", href: "/nutrition/planner/prep" },
       { label: "Recipes", href: "/nutrition/recipes" },
       { label: "New recipe", href: "/nutrition/recipes/new" },
       { label: "Grocery list", href: "/nutrition/grocery" },
       { label: "Saved meals", href: "/nutrition/saved-meals" },
-      { label: "Barcode scanner", href: "/nutrition/scanner", note: "In a browser it uses the web camera and asks permission; the iPhone app uses the native scanner.", tags: ["iphone"] },
+      { label: "Barcode scanner", href: "/nutrition/scanner", note: "New: type a barcode (try 9002490100070) to see calories first and \"What's in it\": the colours, sweeteners, preservatives, added sugars, caffeine and allergens the product's own data lists. In a browser the camera asks permission; the iPhone app uses the native scanner.", tags: ["updated", "iphone"] },
       { label: "Meal photo", href: "/nutrition/photo", note: "The estimate is a scripted sample here. Built, not yet released: on in this preview only.", tags: ["simulated", "unreleased"] },
       { label: "Check a label", href: "/nutrition/label", note: "The label reading is a scripted sample here.", tags: ["simulated"] },
       { label: "Compare products", href: "/nutrition/compare" },
@@ -90,7 +91,7 @@ export const GUIDE: GuideSection[] = [
   {
     title: "Faith",
     items: [
-      { label: "Faith dashboard", href: "/faith", note: "Includes the member's day in the 40-day challenge." },
+      { label: "Faith dashboard", href: "/faith", note: "New: the verse of the day first and once, one Biblical AI card, and ten named places (reading history, practice history and saved studies were not linked before). The 40 squares of the challenge open with a tap.", tags: ["updated"] },
       { label: "Bible reader", href: "/faith/bible" },
       { label: "John 3 in the reader", href: "/faith/bible/john/3" },
       { label: "Search the Bible", href: "/faith/bible/search" },
@@ -109,7 +110,7 @@ export const GUIDE: GuideSection[] = [
     title: "Biblical AI",
     intro: "The search of the Berean Standard Bible, the limits and the screens are real. The wording of each answer is a fixed sample, and a notice on every answer says so.",
     items: [
-      { label: "Narrow Gate Biblical AI", href: "/faith/biblical-ai", note: "Ask anything; switch Free and Pro to see the limits and deep studies.", tags: ["simulated", "unreleased"] },
+      { label: "Narrow Gate Biblical AI", href: "/faith/biblical-ai", note: "New: the answer comes first, passages are folded beside it, follow-up questions are offered, and the question box stays within reach. Switch Free and Pro to see the limits and deep studies.", tags: ["updated", "simulated", "unreleased"] },
       { label: "Saved studies", href: "/faith/biblical-ai/saved", tags: ["unreleased"] },
       { label: "New personalized study", href: "/faith/biblical-ai/studies/new", tags: ["simulated", "pro", "unreleased"] },
     ],
@@ -119,7 +120,7 @@ export const GUIDE: GuideSection[] = [
     items: [
       { label: "My Progress", href: "/progress" },
       { label: "Progress overview (measurements, personal records)", href: "/progress/overview" },
-      { label: "Badges and ranks", href: "/progress/badges" },
+      { label: "Badges and ranks", href: "/progress/badges", note: "New: one collection. Recently earned and next up at the top, each rank ladder as a grid, and a detail view for every badge.", tags: ["updated"] },
       { label: "Strength & Body Map", href: "/progress/body-map" },
       { label: "Body Scan", href: "/progress/body-scan" },
       { label: "Weekly reports", href: "/progress/reports" },
