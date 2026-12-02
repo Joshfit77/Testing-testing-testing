@@ -12,6 +12,7 @@ import { demoAccount, isDemoMode, isDemoUser } from "@/server/demo";
 import { resetSampleAccount } from "@/server/demo-seed";
 import { logError } from "@/server/log";
 import { hashKey, rateLimit } from "@/server/rate-limit";
+import { authRateLimitScale } from "@/server/test-overrides";
 import { demoPassword } from "@/lib/demo/mode";
 
 /** Enter the seeded demo account (sample data, Pro switched on). Demo deployments only. */
@@ -34,7 +35,10 @@ export async function enterDemoAction(_prev: ActionState): Promise<ActionState> 
 export async function startFreshDemoAction(_prev: ActionState): Promise<ActionState> {
   if (!isDemoMode()) return actionError("The demo isn't set up on this server.");
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!(await rateLimit(`demo-fresh:${hashKey(ip)}`, 10, 60 * 60_000)).ok) return actionError("Too many new demo accounts from here. Please try again later.");
+  // Ten an hour from one address. Automated checks of the preview start more than that from one machine (the tour,
+  // the accessibility journey and the demo's own suite, in two browsers, with retries), so the same test setting that
+  // raises the sign-in limits raises this one; it can only raise, and is ignored on a production deployment.
+  if (!(await rateLimit(`demo-fresh:${hashKey(ip)}`, 10 * authRateLimitScale(), 60 * 60_000)).ok) return actionError("Too many new demo accounts from here. Please try again later.");
   const email = `new-member-${randomUUID().slice(0, 8)}@demo.narrowgatefitness.invalid`;
   const password = demoPassword(randomBytes(24).toString("base64url"));
   const admin = getServiceSupabase();
