@@ -48,6 +48,10 @@ test.describe("Run tab: manual runs and walks", () => {
     await expect(page.getByTestId("activity-notes")).toHaveText("Easy loop by the river");
     await expect(page.getByText("Manual entry", { exact: true })).toBeVisible();
     await expect(page.getByText(/No route: manual entries/)).toBeVisible();
+    // Private, and what Share sends is the stats and the date only, shown before anything is sent.
+    await expect(page.getByTestId("activity-private")).toHaveText("Private to you");
+    await expect(page.getByTestId("activity-share-text")).toContainText("Run · 3.10 mi in 31:00 (10:00 /mi)");
+    await expect(page.getByTestId("activity-share-privacy")).toContainText("Your route, start point and map are not included");
     const runUrl = page.url();
 
     // A treadmill walk.

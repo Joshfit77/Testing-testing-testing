@@ -89,6 +89,12 @@ test.describe("live GPS runs and walks", () => {
     await expect(page.getByTestId("route-map")).toBeVisible();
     await expect(page.getByTestId("activity-distance")).toHaveText(distance);
     await expect(page.getByTestId("activity-notes")).toHaveText("Evening walk");
+    // The saved walk is private, and its share text is stats only: no coordinate of the route, no notes.
+    await expect(page.getByTestId("activity-private")).toHaveText("Private to you");
+    await expect(page.getByTestId("route-private")).toContainText("Only you can see this route");
+    const shareText = await page.getByTestId("activity-share-text").innerText();
+    expect(shareText).toMatch(/^Walk · /);
+    expect(shareText).not.toMatch(/40\.0|75\.0|Evening walk/);
     // Opened fresh (not by the in-app navigation above), the page hydrates without errors: the map's accessible title
     // used to be empty in the server's HTML and filled in the browser (React #418 on every run's page).
     const pageErrors: string[] = [];
