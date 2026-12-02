@@ -172,15 +172,17 @@ function Group({ label, hint, children, className }: { label: string; hint?: str
 }
 
 function SummaryRow({ label, value, onEdit }: { label: string; value: React.ReactNode; onEdit: () => void }) {
+  // One group of a description list: the term, its value, and the Edit control as a second description, so the list
+  // stays a valid list for assistive technology (a term and its descriptions directly inside the group).
   return (
-    <div className="flex items-start justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <dt className="t-eyebrow text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
-        <dd className="mt-0.5 text-body [overflow-wrap:anywhere]">{value}</dd>
-      </div>
-      <Button type="button" variant="ghost" size="sm" onClick={onEdit} className="shrink-0" aria-label={`Edit ${label.toLowerCase()}`}>
-        <Pencil aria-hidden /> Edit
-      </Button>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 py-3">
+      <dt className="col-start-1 t-eyebrow text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
+      <dd className="col-start-1 mt-0.5 min-w-0 text-body [overflow-wrap:anywhere]">{value}</dd>
+      <dd className="col-start-2 row-span-2 row-start-1">
+        <Button type="button" variant="ghost" size="sm" onClick={onEdit} className="shrink-0" aria-label={`Edit ${label.toLowerCase()}`}>
+          <Pencil aria-hidden /> Edit
+        </Button>
+      </dd>
     </div>
   );
 }

@@ -127,8 +127,10 @@ describe("the indicator", () => {
     render(<PreviewVersion compact info={readBuildInfo({ ...GOOD, modified: "true" })} />);
     const chip = screen.getByTestId("preview-version");
     expect(chip.tagName).toBe("DETAILS");
-    expect(chip.querySelector("summary")!.textContent).toBe("Phase 2 · 01234567");
-    expect(chip.querySelector("summary")!.getAttribute("aria-label")).toContain("commit 01234567");
+    // What is spoken contains what is shown (WCAG 2.5.3): the visible text, with two hidden words in front of it.
+    expect(chip.querySelector("summary")!.textContent).toBe("Preview version: Phase 2 · 01234567");
+    expect(chip.querySelector("summary")!.hasAttribute("aria-label")).toBe(false);
+    expect(chip.querySelector("summary .sr-only")!.textContent).toBe("Preview version: ");
     expect(screen.getByTestId("preview-version-commit").textContent).toBe(`${COMMIT} (with changes made in this copy)`);
   });
 });

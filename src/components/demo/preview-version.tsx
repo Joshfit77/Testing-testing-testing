@@ -46,12 +46,11 @@ export function PreviewVersion({ compact = false, className, info = previewBuild
   }
   return (
     <details data-testid="preview-version" data-commit={info.commit} className={cn("text-xs", className)}>
-      <summary
-        className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-full border border-gold-muted/60 px-2.5 text-muted-foreground hover:border-gold [&::-webkit-details-marker]:hidden"
-        aria-label={`Preview version: phase ${info.phase.replace(/^Phase /, "")}, commit ${info.shortCommit}. Show details.`}
-      >
+      {/* The spoken name is the visible text with two words in front of it, so what is said contains what is shown. */}
+      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-full border border-gold-muted/60 px-2.5 text-muted-foreground hover:border-gold [&::-webkit-details-marker]:hidden">
         <GitCommitHorizontal className="size-3.5 shrink-0 text-gold" aria-hidden />
         <span>
+          <span className="sr-only">Preview version: </span>
           Phase {info.phase.match(/^Phase (\d+)/)?.[1]} · <span className="font-mono text-[0.7rem] text-foreground">{info.shortCommit}</span>
         </span>
       </summary>
