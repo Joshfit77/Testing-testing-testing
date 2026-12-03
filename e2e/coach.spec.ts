@@ -224,6 +224,36 @@ function reply(req: MockRequest): { blocks: Block[]; stop: string; delayMs: numb
 function structuredReply(req: MockRequest): Record<string, unknown> | null {
   const system = req.system.map((b) => b.text).join("\n");
   const user = String(typeof req.messages[0]?.content === "string" ? req.messages[0].content : "");
+  if (system.includes("Plan mode: create a training plan")) {
+    // The latest message decides: "huge" gets a draft the app's checks must block (a 10-exercise, 10-set day).
+    const last = req.messages.at(-1)?.content;
+    const lastText = typeof last === "string" ? last : JSON.stringify(last ?? "");
+    const ex = (exercise_slug: string, sets: number, reps: string, rest_seconds: number, substitute_slugs: string[] = []) => ({ exercise_slug, sets, reps, seconds: null, rest_seconds, rpe: 7, notes: null, substitute_slugs });
+    if (/huge/i.test(lastText)) {
+      const slugs = ["back-squat", "front-squat", "leg-press", "romanian-deadlift", "hip-thrust", "walking-lunge", "leg-extension", "bench-press", "barbell-row", "overhead-press"];
+      return {
+        reply: "Here is a very long day.",
+        plan: { name: "E2E Huge Draft", summary: "Too long.", weeks: 1, session_minutes: 150, difficulty: "advanced", progression: "Add load every week.", deload: "", days: [{ name: "Everything", focus: "All", warmup: [], exercises: slugs.map((s) => ex(s, 10, "8", 300)) }] },
+      };
+    }
+    return {
+      reply: "Here is a three-day strength draft. Skip anything that causes pain.",
+      plan: {
+        name: "E2E Strength Draft",
+        summary: "Three full-body days.",
+        weeks: 4,
+        session_minutes: 60,
+        difficulty: "intermediate",
+        progression: "Add a rep each week, then add load at the top of the range.",
+        deload: "Week 4: half the sets at RPE 6.",
+        days: [
+          { name: "Day A", focus: "Squat", warmup: ["Bike 5 minutes", "Squat ramp-up sets"], exercises: [ex("back-squat", 3, "5", 150, ["front-squat", "leg-press"]), ex("barbell-row", 3, "8", 90)] },
+          { name: "Day B", focus: "Bench", warmup: ["Rowing 5 minutes", "Bench ramp-up sets"], exercises: [ex("bench-press", 3, "5", 150, ["dumbbell-bench-press"]), ex("romanian-deadlift", 3, "8", 90)] },
+          { name: "Day C", focus: "Pull", warmup: [], exercises: [ex("conventional-deadlift", 3, "5", 150), ex("push-up", 3, "10", 60)] },
+        ],
+      },
+    };
+  }
   if (system.includes("You explain a packaged food")) {
     return {
       summary: "At 160 kcal and 3 g protein per 40 g serving, this fits as a small pre-workout carb snack rather than a protein source.",
@@ -797,6 +827,51 @@ test.describe("AI coach", () => {
     expect(after.length).toBeGreaterThanOrEqual(2);
     await page.goto("/home");
     await expect(page.getByTestId("home-workout")).toContainText(/Full Body Fitness Foundations|Day 1/);
+  });
+
+  test("program drafts: typed request, the app's checks and estimated times on the card, saved only when asked; a draft that fails the checks isn't shown", async ({ page }) => {
+    test.skip(!MOCK_PORT, "set E2E_ANTHROPIC_MOCK_PORT and start the app with ANTHROPIC_BASE_URL pointing at it");
+    const email = uniqueEmail("coach-draft");
+    await signUpAndConfirm(page, email);
+    await completeOnboarding(page);
+    await grantPlan(email, "pro");
+    await page.goto("/coach");
+    await page.getByRole("button", { name: "Allow and continue" }).click();
+    const box = page.getByLabel("Message the AI coach");
+    const sendMessage = async (text: string) => {
+      await expect(async () => {
+        await box.fill(text);
+        await page.waitForTimeout(250);
+        await expect(box).toHaveValue(text, { timeout: 500 });
+      }).toPass({ timeout: 15_000 });
+      await page.getByRole("button", { name: "Send message" }).click();
+    };
+
+    // No category to choose: the member just asks.
+    await sendMessage("Build me a 3 day strength program");
+    const preview = page.getByTestId("plan-preview").last();
+    await expect(preview).toContainText("E2E Strength Draft", { timeout: 30_000 });
+    await expect(preview).toContainText(/~\d+(–\d+)? min \(estimated\)/);
+    await expect(preview).toContainText("Warm-up: Bike 5 minutes · Squat ramp-up sets");
+    await expect(preview.getByRole("link", { name: "Barbell Front Squat" })).toHaveAttribute("href", "/train/exercises/front-squat");
+    await expect(preview.getByTestId("plan-checks")).toContainText("Weekly hard sets");
+    await expect(preview.getByTestId("plan-checks")).toContainText("not a review by a qualified coach");
+    await expect(preview).toContainText("Deload: Week 4: half the sets at RPE 6.");
+    const uid = await userIdFor(email);
+    const saved = () => serviceRest<{ id: string; session_minutes: number }[]>(`training_programs?owner_id=eq.${uid}&name=eq.E2E%20Strength%20Draft&select=id,session_minutes`);
+    expect(await saved()).toHaveLength(0);
+    await preview.getByRole("button", { name: "Save for later" }).click();
+    await expect(preview.getByRole("status")).toContainText("Plan saved to My programs.");
+    const rows = await saved();
+    expect(rows).toHaveLength(1);
+    // The saved program carries the alternatives as a note on the exercise.
+    const notes = await serviceRest<{ notes: string | null }[]>(`program_exercises?select=notes,day:program_days!inner(week:program_weeks!inner(program_id))&day.week.program_id=eq.${rows[0]!.id}&notes=not.is.null`);
+    expect(notes.some((n) => n.notes?.startsWith("Alternatives: Barbell Front Squat"))).toBe(true);
+
+    await sendMessage("Build me a huge 1 day program");
+    await expect(page.getByTestId("coach-reply").last()).toContainText("didn't pass our checks", { timeout: 30_000 });
+    await expect(page.getByTestId("coach-reply").last()).toContainText("longest session we allow is 150");
+    await expect(page.getByTestId("plan-preview")).toHaveCount(1);
   });
 
   test("AI meal plan: drafts from the member's dishes, the app computes the numbers, nothing saved until approved; ingredients can be replaced", async ({ page }) => {

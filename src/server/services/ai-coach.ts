@@ -7,7 +7,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { aiAllowance } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
-import { aiPlanOutputSchema, validateAiPlan, type AiPlan } from "@/lib/validation/ai";
+import { aiPlanOutputSchema, validateAiPlan } from "@/lib/validation/ai";
+import { planMemberFromSnapshot, reviewAiPlan, type AiPlanProposal, type PlanCatalogEntry } from "@/lib/coach/plan-review";
+import type { Equipment } from "@/lib/domain/types";
 import { formatAthleteContext, type AthleteSnapshot } from "@/lib/coach/context";
 import { buildSystemBlocks, CHAT_MAX_TOKENS, CHAT_REQUEST_OPTIONS, fallbackParams, fitStoredReply, MAX_TOOL_ROUNDS, PLAN_MAX_TOKENS, PLAN_REQUEST_OPTIONS, sanitizeAssistantContent } from "@/lib/coach/prompt";
 import { coachModelIds, routeCoachRequest, type ModelTier, type Route } from "@/lib/coach/routing";
@@ -86,10 +88,14 @@ const PLAN_INSTRUCTIONS = `Plan mode: create a training plan for this athlete as
 Rules:
 - Use ONLY exercise slugs from the provided catalog list, and only exercises the athlete's equipment allows.
 - 1–7 days per week (match the athlete's available days unless they asked otherwise), 3–8 exercises per day, realistic for their session length.
+- Order each day: main lifts first, then accessories, then core or conditioning.
 - reps as a string like "5", "8-12", "10 per side" or "AMRAP"; use seconds (and reps null) for timed exercises.
-- rest_seconds 30–240 typically; rpe 5–9 (null for mobility/timed work).
-- weeks 1–12. Include a clear progression description (how to add load/reps, when to deload).
-- Apply the coaching principles above: sensible weekly volume per muscle for their experience, main lifts first, progression and a deload.
+- rest_seconds 30–240 typically; rpe 5–9 (null for mobility/timed work). session_minutes: the athlete's available time.
+- warmup: 2–4 short steps per day, specific to that day's first lifts (general warm-up, mobility, ramp-up sets).
+- substitute_slugs: 0–2 catalog slugs per exercise that train the same movement with the athlete's equipment.
+- weeks 1–12. Include a clear progression description (how to add load/reps). deload: when and how (for 4+ weeks the app makes the final week a deload).
+- Apply the coaching principles above: sensible weekly volume per muscle for their experience, progression and a deload.
+- The app checks every draft before the athlete sees it. It estimates each session's length (sets × work and rest, about a minute to set up each exercise, ramp-up sets before heavy lifts, warm-up and cool-down) and counts weekly hard sets per muscle group (strength sets only). Keep sessions within the athlete's time; keep weekly sets per muscle group at or under about 16 for beginners, 20 intermediate, 25 advanced. Drafts with a session over 150 minutes or over 30 weekly sets for a muscle group are not shown.
 - Respect stated limitations and logged pain skips by avoiding aggravating movements, without diagnosing anything.
 - In "reply", briefly explain the plan's logic in 3–6 sentences. Remind the athlete they can skip anything that causes pain.`;
 
@@ -348,7 +354,7 @@ export interface CoachMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  proposal: AiPlan | CoachProposal | null;
+  proposal: AiPlanProposal | CoachProposal | null;
   proposal_status: "proposed" | "applied" | "dismissed" | null;
   created_at: string;
 }
@@ -658,7 +664,7 @@ export async function coachTurn(params: {
   });
 
   let reply = "";
-  let proposal: AiPlan | CoachProposal | null = null;
+  let proposal: AiPlanProposal | CoachProposal | null = null;
   let turnUsage: TokenUsage = ZERO_USAGE;
   let cost = 0;
   const meter = { costMicros: 0 };
@@ -676,6 +682,7 @@ export async function coachTurn(params: {
       const { data: exRows } = await supabase.from("exercises").select("slug, name, equipment, difficulty, is_timed").eq("is_published", true);
       const catalog = (exRows ?? []).map((e) => `${e.slug} | ${e.name} | equipment: ${(e.equipment as string[]).join("/")} | ${e.difficulty}${e.is_timed ? " | timed" : ""}`);
       const knownSlugs = new Set((exRows ?? []).map((e) => e.slug as string));
+      const catalogEntries = new Map<string, PlanCatalogEntry>((exRows ?? []).map((e) => [e.slug as string, { name: e.name as string, equipment: e.equipment as Equipment[] }]));
       const res = await getClient().beta.messages.parse(
         {
           model,
@@ -696,8 +703,17 @@ export async function coachTurn(params: {
       } else {
         const validation = validateAiPlan(res.parsed_output.plan, knownSlugs);
         if (validation.ok) {
-          proposal = validation.plan;
-          reply = res.parsed_output.reply.trim();
+          // Deterministic checks (session length, weekly sets, equipment, pain skips): blocking problems keep the
+          // draft from being shown; warnings travel with it to the review card.
+          const reviewed = reviewAiPlan(validation.plan, catalogEntries, planMemberFromSnapshot(context.snapshot));
+          const blocking = reviewed.review.checks.filter((c) => c.level === "block");
+          if (blocking.length) {
+            logError("ai.plan_checks", new Error(blocking.map((c) => c.code).join(" | ")));
+            reply = `I drafted a plan, but it didn't pass our checks, so I haven't shown it: ${blocking.map((c) => c.message).join(" ")} Please ask again, perhaps with fewer days or shorter sessions.`;
+          } else {
+            proposal = { ...reviewed.plan, review: reviewed.review };
+            reply = res.parsed_output.reply.trim();
+          }
         } else {
           logError("ai.plan_validation", new Error(validation.errors.slice(0, 3).join(" | ")));
           reply = "I drafted a plan, but it didn't pass our safety and format checks, so I haven't shown it. Please try again.";

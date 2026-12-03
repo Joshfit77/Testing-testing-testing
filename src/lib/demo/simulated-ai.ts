@@ -92,10 +92,26 @@ export function simulatedChat(req: SimRequest): { blocks: SimBlock[]; stop: "end
   };
 }
 
-const PLAN_DAYS: { name: string; focus: string; lifts: [string, number, string][] }[] = [
-  { name: "Day 1 — Lower", focus: "Squat strength", lifts: [["back-squat", 4, "5"], ["romanian-deadlift", 3, "8"], ["walking-lunge", 3, "10 per side"]] },
-  { name: "Day 2 — Upper", focus: "Press and pull", lifts: [["bench-press", 4, "5"], ["barbell-row", 4, "8"], ["overhead-press", 3, "8"]] },
-  { name: "Day 3 — Full body", focus: "Hinge and carry", lifts: [["conventional-deadlift", 3, "5"], ["pull-up", 3, "AMRAP"], ["goblet-squat", 3, "10"]] },
+/** [slug, sets, reps, substitutes]. */
+const PLAN_DAYS: { name: string; focus: string; warmup: string[]; lifts: [string, number, string, string[]][] }[] = [
+  {
+    name: "Day 1 — Lower",
+    focus: "Squat strength",
+    warmup: ["5 minutes easy bike", "Hip and ankle mobility", "Squat ramp-up: empty bar, then 2 lighter sets"],
+    lifts: [["back-squat", 4, "5", ["front-squat", "leg-press"]], ["romanian-deadlift", 3, "8", ["hip-thrust"]], ["walking-lunge", 3, "10 per side", ["reverse-lunge", "bulgarian-split-squat"]]],
+  },
+  {
+    name: "Day 2 — Upper",
+    focus: "Press and pull",
+    warmup: ["5 minutes easy rowing", "Band pull-aparts and shoulder circles", "Bench ramp-up: 2 lighter sets"],
+    lifts: [["bench-press", 4, "5", ["dumbbell-bench-press", "push-up"]], ["barbell-row", 4, "8", ["seated-cable-row"]], ["overhead-press", 3, "8", ["seated-dumbbell-shoulder-press"]]],
+  },
+  {
+    name: "Day 3 — Full body",
+    focus: "Hinge and carry",
+    warmup: ["5 minutes brisk walk", "Hip hinge drill with a dowel", "Deadlift ramp-up: 2 lighter sets"],
+    lifts: [["conventional-deadlift", 3, "5", ["trap-bar-deadlift"]], ["pull-up", 3, "AMRAP", ["chin-up", "lat-pulldown"]], ["goblet-squat", 3, "10", ["leg-press"]]],
+  },
 ];
 
 /** Non-streamed structured output (messages.parse), by feature. Returns null for anything the demo doesn't cover. */
@@ -107,9 +123,10 @@ export function simulatedStructured(req: SimRequest): Record<string, unknown> | 
     const days = PLAN_DAYS.map((d) => ({
       name: d.name,
       focus: d.focus,
+      warmup: d.warmup,
       exercises: d.lifts
         .filter(([slug]) => known.size === 0 || known.has(slug))
-        .map(([slug, sets, reps]) => ({ exercise_slug: slug, sets, reps, seconds: null, rest_seconds: 120, rpe: 7.5, notes: null })),
+        .map(([slug, sets, reps, subs]) => ({ exercise_slug: slug, sets, reps, seconds: null, rest_seconds: 120, rpe: 7.5, notes: null, substitute_slugs: subs })),
     })).filter((d) => d.exercises.length > 0);
     return {
       reply: labelled("Here's a sample three-day plan. Review it below and save it only if you want it."),
@@ -120,6 +137,7 @@ export function simulatedStructured(req: SimRequest): Record<string, unknown> | 
         session_minutes: 60,
         difficulty: "intermediate",
         progression: "Add 2.5 kg to upper-body lifts and 5 kg to lower-body lifts when every set hits the top of the rep range.",
+        deload: "Week 6: the same exercises with about half the sets at an easy effort (RPE 6), then start the next block.",
         days,
       },
     };

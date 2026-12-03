@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { Bot, Check, CheckCircle2, ClipboardList, Copy, Loader2, RotateCcw, Search, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, Bot, Check, CheckCircle2, ClipboardList, Copy, Loader2, RotateCcw, Search, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ import { clearDraft, readDraft, writeDraft } from "@/lib/drafts";
 import { useDraft, useDraftUserId } from "@/lib/use-draft";
 import { cn } from "@/lib/utils";
 import { formatDuration } from "@/lib/domain/units";
-import type { AiPlan } from "@/lib/validation/ai";
+import type { AiPlanProposal, PlanReview } from "@/lib/coach/plan-review";
 import type { CoachProposal } from "@/lib/coach/tools";
 import { applyProposalAction, deleteConversationAction, dismissProposalAction } from "@/server/actions/coach";
 import { setConversationMemoryOffAction } from "@/server/actions/coach-memory";
@@ -40,7 +40,7 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  proposal: AiPlan | CoachProposal | null;
+  proposal: AiPlanProposal | CoachProposal | null;
   proposal_status: "proposed" | "applied" | "dismissed" | null;
   created_at: string;
 }
@@ -110,8 +110,51 @@ function CoachAvatar({ className }: { className?: string }) {
 /** Used only if the page couldn't build questions from the member's data: safe for someone on day one. */
 const DEFAULT_SUGGESTIONS: readonly string[] = BEGINNER_QUESTIONS;
 
+const MUSCLE_NAMES: Record<string, string> = { chest: "Chest", back: "Back", delts: "Shoulders", quads: "Quads", glutes_hams: "Glutes & hams", biceps: "Biceps", triceps: "Triceps", calves: "Calves" };
+
+function ExerciseLink({ slug, names }: { slug: string; names: Record<string, string> }) {
+  return (
+    <Link href={`/train/exercises/${slug}`} className="text-foreground underline decoration-gold-muted underline-offset-2 hover:text-gold-highlight">
+      {names[slug] ?? slug}
+    </Link>
+  );
+}
+
+/** What the app's own checks found (session length, weekly sets, equipment, pain skips); see plan-review.ts. */
+function PlanChecks({ review }: { review: PlanReview }) {
+  const warnings = review.checks.filter((c) => c.level === "warn");
+  const sets = Object.entries(review.weeklySets);
+  return (
+    <div className="mt-3 rounded-xl border border-border/60 p-3 text-xs" data-testid="plan-checks">
+      {warnings.length ? (
+        <>
+          <p className="flex items-center gap-1.5 font-semibold text-gold-highlight">
+            <AlertTriangle className="size-4" aria-hidden /> Worth a look before you save
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+            {warnings.map((c, i) => (
+              <li key={i}>{c.message}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="flex items-center gap-1.5 text-muted-foreground">
+          <ShieldCheck className="size-4 text-gold" aria-hidden /> Checked by the app: session length, weekly sets per muscle, equipment and recent pain skips. Nothing to flag.
+        </p>
+      )}
+      {sets.length > 0 && (
+        <p className="mt-2 text-muted-foreground">
+          <strong className="text-foreground">Weekly hard sets (busiest week):</strong> {sets.map(([m, n]) => `${MUSCLE_NAMES[m] ?? m} ${n}`).join(" · ")}
+        </p>
+      )}
+      <p className="mt-1 text-muted-foreground">Times and set counts are the app&apos;s estimates. The checks are engineering limits, not a review by a qualified coach.</p>
+    </div>
+  );
+}
+
 function PlanPreview({ message, names, onChange }: { message: ChatMessage; names: Record<string, string>; onChange: (status: ChatMessage["proposal_status"]) => void }) {
-  const plan = message.proposal as AiPlan;
+  const plan = message.proposal as AiPlanProposal;
+  const review = plan.review;
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; text: string; slug?: string } | null>(null);
   const act = (fn: () => Promise<{ ok: true; message: string; programSlug?: string } | { ok: false; error: string }>, status: ChatMessage["proposal_status"]) =>
@@ -122,8 +165,9 @@ function PlanPreview({ message, names, onChange }: { message: ChatMessage; names
         onChange(status);
       } else setResult({ ok: false, text: r.error });
     });
+  const minutes = review?.dayMinutes.length ? [Math.min(...review.dayMinutes), Math.max(...review.dayMinutes)] : null;
   return (
-    <div className="mt-3 rounded-2xl border border-gold-muted/60 bg-[#141210] p-4">
+    <div className="mt-3 rounded-2xl border border-gold-muted/60 bg-[#141210] p-4" data-testid="plan-preview">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-gold">
@@ -137,20 +181,35 @@ function PlanPreview({ message, names, onChange }: { message: ChatMessage; names
       <div className="mt-2 flex flex-wrap gap-2 text-xs">
         <Badge variant="secondary">{plan.weeks} weeks</Badge>
         <Badge variant="secondary">{plan.days.length} days / week</Badge>
-        <Badge variant="secondary">~{plan.session_minutes} min</Badge>
+        <Badge variant="secondary">{minutes ? `~${minutes[0] === minutes[1] ? minutes[0] : `${minutes[0]}–${minutes[1]}`} min (estimated)` : `~${plan.session_minutes} min`}</Badge>
         <Badge variant="secondary">{plan.difficulty}</Badge>
       </div>
+      {review && <PlanChecks review={review} />}
       <ol className="mt-3 space-y-3">
         {plan.days.map((d, i) => (
           <li key={i} className="rounded-xl bg-elevated/60 p-3">
             <p className="text-sm font-semibold">
               Day {i + 1}: {d.name} <span className="font-normal text-muted-foreground">· {d.focus}</span>
+              {review?.dayMinutes[i] ? <span className="font-normal text-muted-foreground"> · ~{review.dayMinutes[i]} min</span> : null}
             </p>
+            {d.warmup?.length ? <p className="mt-1 text-xs text-muted-foreground">Warm-up: {d.warmup.join(" · ")}</p> : null}
             <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
               {d.exercises.map((e, j) => (
                 <li key={j}>
-                  <span className="text-foreground">{names[e.exercise_slug] ?? e.exercise_slug}</span> — {e.sets} × {e.reps ?? (e.seconds ? formatDuration(e.seconds) : "")}
+                  <ExerciseLink slug={e.exercise_slug} names={names} /> — {e.sets} × {e.reps ?? (e.seconds ? formatDuration(e.seconds) : "")}
                   {e.rpe ? ` @ RPE ${e.rpe}` : ""}, rest {e.rest_seconds}s{e.notes ? ` · ${e.notes}` : ""}
+                  {e.substitute_slugs?.length ? (
+                    <span>
+                      {" "}
+                      · or{" "}
+                      {e.substitute_slugs.map((s, k) => (
+                        <span key={s}>
+                          {k > 0 ? ", " : ""}
+                          <ExerciseLink slug={s} names={names} />
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -160,6 +219,11 @@ function PlanPreview({ message, names, onChange }: { message: ChatMessage; names
       <p className="mt-3 text-xs text-muted-foreground">
         <strong className="text-foreground">Progression:</strong> {plan.progression}
       </p>
+      {(plan.deload || plan.weeks >= 4) && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          <strong className="text-foreground">Deload:</strong> {plan.deload || "The final week is lighter (fewer sets, easier effort)."}
+        </p>
+      )}
       {message.proposal_status === "proposed" && (
         <div className="mt-4 flex flex-wrap gap-2">
           <Button size="sm" disabled={pending} onClick={() => act(() => applyProposalAction(message.id, true), "applied")}>

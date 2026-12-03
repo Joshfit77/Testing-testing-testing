@@ -6,6 +6,8 @@ import { productExplanationSchema } from "@/lib/food-quality-ai";
 import { isToolName, validateToolInput } from "@/lib/coach/tools";
 import { SIMULATED_LABEL, simulatedChat, simulatedStructured, sseEvents, type SimRequest } from "@/lib/demo/simulated-ai";
 import { aiPlanOutputSchema, validateAiPlan } from "@/lib/validation/ai";
+import { NO_MEMBER, reviewAiPlan } from "@/lib/coach/plan-review";
+import { EXERCISES } from "@/data/exercises";
 
 /** The demo's scripted AI stand-in: always labelled, and always in shapes the real app accepts. */
 
@@ -76,7 +78,16 @@ describe("simulated structured features", () => {
     const parsed = aiPlanOutputSchema.parse(out);
     expect(parsed.reply).toContain(SIMULATED_LABEL);
     const known = new Set(catalog.split("\n").map((l) => l.split(" | ")[0]!));
-    expect(validateAiPlan(parsed.plan, known).ok).toBe(true);
+    const v = validateAiPlan(parsed.plan, known);
+    expect(v.ok).toBe(true);
+    // And the deterministic program checks: nothing blocking, and the sample shows warm-ups, alternatives and a deload.
+    if (!v.ok) return;
+    const entries = new Map(EXERCISES.map((e) => [e.slug, { name: e.name, equipment: e.equipment }]));
+    const { plan, review } = reviewAiPlan(v.plan, entries, NO_MEMBER);
+    expect(review.checks.filter((c) => c.level === "block")).toEqual([]);
+    expect(plan.days.every((d) => d.warmup.length > 0)).toBe(true);
+    expect(plan.days.flatMap((d) => d.exercises).some((e) => e.substitute_slugs.length > 0)).toBe(true);
+    expect(plan.deload).not.toBe("");
   });
 
   it("builds a meal plan only from the dishes it was given", () => {

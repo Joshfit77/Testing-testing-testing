@@ -56,6 +56,12 @@ describe.skipIf(!available)("one coach: the server decides between chat and a pr
     expect(isPlanRequest(api.requests[before]!)).toBe(true);
     expect(r.assistantMessage.proposal).toMatchObject({ name: "Upper/Lower 4-Day" });
     expect(r.assistantMessage.proposal_status).toBe("proposed");
+    // The app's own checks travel with the draft: an estimated length per day and the weekly sets it counted. This
+    // stand-in plan has no warm-up, substitutes or deload, so those default to empty.
+    const stored = r.assistantMessage.proposal as { review?: { dayMinutes: number[]; weeklySets: Record<string, number>; checks: unknown[] }; deload: string };
+    expect(stored.review?.dayMinutes).toHaveLength(2);
+    expect(stored.review?.weeklySets.chest).toBeGreaterThan(0);
+    expect(stored.deload).toBe("");
     expect(await kinds()).toEqual(["plan"]);
     expect((await svc.from("training_programs").select("id", { count: "exact", head: true }).eq("owner_id", pro.id).ilike("name", "Upper/Lower%")).count).toBe(0);
   });

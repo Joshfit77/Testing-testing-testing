@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ProgramSeed } from "@/data/programs";
+import { estimateSessionMinutes, framingMinutes } from "@/lib/domain/session-time";
 
 /** Shape the model is asked to produce (kept simple for structured outputs). */
 export const aiPlanOutputSchema = z.object({
@@ -11,10 +12,14 @@ export const aiPlanOutputSchema = z.object({
     session_minutes: z.number().int(),
     difficulty: z.enum(["beginner", "intermediate", "advanced"]),
     progression: z.string(),
+    // `.default()` fields are required in the schema the model sees, but older stored plans and test stand-ins
+    // without them still parse.
+    deload: z.string().default("").describe("When and how to deload (e.g. final week: same exercises, half the sets, RPE 6). Empty only for plans under 4 weeks."),
     days: z.array(
       z.object({
         name: z.string(),
         focus: z.string(),
+        warmup: z.array(z.string()).default([]).describe("2-4 short warm-up steps for this day, specific to its first lifts (e.g. ramp-up sets)."),
         exercises: z.array(
           z.object({
             exercise_slug: z.string(),
@@ -24,6 +29,7 @@ export const aiPlanOutputSchema = z.object({
             rest_seconds: z.number().int(),
             rpe: z.number().nullable(),
             notes: z.string().nullable(),
+            substitute_slugs: z.array(z.string()).default([]).describe("0-2 catalog slugs that could replace this exercise: same movement, allowed by the athlete's equipment."),
           }),
         ),
       }),
@@ -40,11 +46,13 @@ export const aiPlanStrictSchema = z.object({
   session_minutes: z.number().int().min(10).max(150),
   difficulty: z.enum(["beginner", "intermediate", "advanced"]),
   progression: z.string().trim().min(10).max(1500),
+  deload: z.string().trim().max(400).default(""),
   days: z
     .array(
       z.object({
         name: z.string().trim().min(1).max(80),
         focus: z.string().trim().max(120),
+        warmup: z.array(z.string().trim().min(1).max(160)).max(6).default([]),
         exercises: z
           .array(
             z
@@ -60,6 +68,7 @@ export const aiPlanStrictSchema = z.object({
                 rest_seconds: z.number().int().min(0).max(600),
                 rpe: z.number().min(4).max(10).nullable(),
                 notes: z.string().trim().max(300).nullable(),
+                substitute_slugs: z.array(z.string().regex(/^[a-z0-9-]+$/)).max(8).default([]),
               })
               .refine((e) => e.reps || e.seconds, { message: "Each exercise needs reps or seconds" }),
           )
@@ -72,6 +81,10 @@ export const aiPlanStrictSchema = z.object({
 });
 export type AiPlan = z.infer<typeof aiPlanStrictSchema>;
 
+/** Used for any day the plan gives no warm-up of its own, and for every cool-down. */
+export const AI_PLAN_WARMUP = ["5 minutes easy cardio", "Dynamic mobility for the joints you'll train", "2–3 progressively heavier warm-up sets of the first lift"];
+export const AI_PLAN_COOLDOWN = ["3–5 minutes easy walking", "Gentle stretching for the muscles trained", "Slow breathing for 1–2 minutes"];
+
 export type PlanValidation = { ok: true; plan: AiPlan } | { ok: false; errors: string[] };
 
 /** Validate a plan and ensure every exercise exists in the catalog. */
@@ -83,8 +96,34 @@ export function validateAiPlan(raw: unknown, knownSlugs: Set<string>): PlanValid
   return { ok: true, plan: parsed.data };
 }
 
-/** Convert a validated AI plan into the program definition format used for saving. */
-export function aiPlanToProgramSeed(plan: AiPlan, goals: string[]): ProgramSeed {
+/** Program-exercise notes are limited to 500 characters in the database. */
+const NOTES_MAX = 500;
+
+/**
+ * Convert a validated AI plan into the program definition format used for saving. Session lengths are the
+ * server's estimate (sets, reps, rest, set-up, warm-up and cool-down: the same estimate the program library uses),
+ * not the length the draft claimed. Substitutes are kept as an "Alternatives" note on the exercise; `names` maps
+ * slugs to exercise names for that note.
+ */
+export function aiPlanToProgramSeed(plan: AiPlan, goals: string[], names: ReadonlyMap<string, string> = new Map()): ProgramSeed {
+  const days = plan.days.map((d) => {
+    const warmup = d.warmup.length ? d.warmup : AI_PLAN_WARMUP;
+    const exercises = d.exercises.map((e) => {
+      const alternatives = e.substitute_slugs.map((s) => names.get(s) ?? s);
+      const notes = [e.notes, alternatives.length ? `Alternatives: ${alternatives.join(", ")}` : null].filter(Boolean).join(" · ");
+      return {
+        ex: e.exercise_slug,
+        sets: e.sets,
+        reps: e.reps ?? undefined,
+        seconds: e.seconds ?? undefined,
+        rest: e.rest_seconds,
+        rpe: e.rpe ?? undefined,
+        notes: notes ? notes.slice(0, NOTES_MAX) : undefined,
+      };
+    });
+    const minutes = Math.min(180, Math.max(10, estimateSessionMinutes(exercises, framingMinutes(warmup, AI_PLAN_COOLDOWN))));
+    return { name: d.name, focus: d.focus, minutes, warmup, cooldown: AI_PLAN_COOLDOWN, exercises };
+  });
   return {
     slug: "ai",
     name: plan.name,
@@ -94,28 +133,17 @@ export function aiPlanToProgramSeed(plan: AiPlan, goals: string[]): ProgramSeed 
     types: [],
     difficulty: plan.difficulty,
     weeks: plan.weeks,
-    sessionMinutes: plan.session_minutes,
+    sessionMinutes: Math.max(...days.map((d) => d.minutes)),
+    // The length the plan was drafted for: later weeks never add sets that would run past it.
+    maxSessionMinutes: plan.session_minutes,
     goals: goals as ProgramSeed["goals"],
     equipment: [],
     tier: "free",
-    progression: plan.progression,
+    progression: plan.deload ? `${plan.progression}\n\nDeload: ${plan.deload}` : plan.progression,
     progressionModel: "linear_rpe",
     deloadFinalWeek: plan.weeks >= 4,
-    warmup: ["5 minutes easy cardio", "Dynamic mobility for the joints you'll train", "2–3 progressively heavier warm-up sets of the first lift"],
-    cooldown: ["3–5 minutes easy walking", "Gentle stretching for the muscles trained", "Slow breathing for 1–2 minutes"],
-    days: plan.days.map((d) => ({
-      name: d.name,
-      focus: d.focus,
-      minutes: plan.session_minutes,
-      exercises: d.exercises.map((e) => ({
-        ex: e.exercise_slug,
-        sets: e.sets,
-        reps: e.reps ?? undefined,
-        seconds: e.seconds ?? undefined,
-        rest: e.rest_seconds,
-        rpe: e.rpe ?? undefined,
-        notes: e.notes ?? undefined,
-      })),
-    })),
+    warmup: AI_PLAN_WARMUP,
+    cooldown: AI_PLAN_COOLDOWN,
+    days,
   };
 }

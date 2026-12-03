@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getServerSupabase, getServiceSupabase } from "@/lib/supabase/server";
 import { aiPlanStrictSchema, aiPlanToProgramSeed, validateAiPlan } from "@/lib/validation/ai";
+import { NO_MEMBER, reviewAiPlan, type PlanCatalogEntry } from "@/lib/coach/plan-review";
+import type { Equipment } from "@/lib/domain/types";
 import { getUserPlan, requireUser } from "@/server/auth";
 import { activateProgram, createPrivateProgram } from "@/server/services/programs";
 import { getAiAllowance } from "@/server/services/ai-coach";
@@ -53,9 +55,14 @@ export async function applyProposalAction(messageId: string, activate: boolean):
   if (msg.proposal_status !== "proposed") return { ok: false, error: "This proposal was already handled." };
 
   // Re-validate before saving: never trust stored JSON blindly.
-  const { data: exRows } = await supabase.from("exercises").select("slug").eq("is_published", true);
+  const { data: exRows } = await supabase.from("exercises").select("slug, name, equipment").eq("is_published", true);
   const validation = validateAiPlan(msg.proposal, new Set((exRows ?? []).map((e) => e.slug as string)));
   if (!validation.ok) return { ok: false, error: "This plan no longer passes validation and can't be saved." };
+  // The blocking checks again (session length, weekly sets), on the plan as it will be saved. Warnings were shown on
+  // the card and don't stop a save.
+  const catalog = new Map<string, PlanCatalogEntry>((exRows ?? []).map((e) => [e.slug as string, { name: e.name as string, equipment: e.equipment as Equipment[] }]));
+  const reviewed = reviewAiPlan(validation.plan, catalog, NO_MEMBER);
+  if (reviewed.review.checks.some((c) => c.level === "block")) return { ok: false, error: "This plan no longer passes our checks and can't be saved." };
   const { data: answers } = await supabase.from("onboarding_answers").select("primary_goal").eq("user_id", user.id).maybeSingle();
 
   // Claim the proposal first, so a second tap (or another tab) can't save the same plan twice.
@@ -73,7 +80,8 @@ export async function applyProposalAction(messageId: string, activate: boolean):
   if (!claimed?.length) return { ok: false, error: "This proposal was already handled." };
 
   try {
-    const seed = aiPlanToProgramSeed(aiPlanStrictSchema.parse(validation.plan), answers?.primary_goal ? [answers.primary_goal as string] : []);
+    const names = new Map([...catalog].map(([slug, e]) => [slug, e.name]));
+    const seed = aiPlanToProgramSeed(aiPlanStrictSchema.parse(reviewed.plan), answers?.primary_goal ? [answers.primary_goal as string] : [], names);
     const programId = await createPrivateProgram(supabase, user.id, seed, "ai");
     if (activate) await activateProgram(supabase, user.id, programId);
     else {
