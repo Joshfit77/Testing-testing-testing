@@ -97,6 +97,20 @@ export function regionShares(primary: string[], secondary: string[] = []): Map<B
   return out;
 }
 
+/**
+ * Which exercises' sets count toward a region's weekly volume: strength training only. Owner decision, 2026-12-03:
+ * "count qualifying strength-training sets rather than automatically counting cardio, mobility or conditioning
+ * activities as strength sets." A stretch is not a training set for the muscle it lengthens, and one "set" of a
+ * 30-minute run is not comparable with a set of calf raises. Core exercises (planks, crunches, leg raises) are
+ * resistance work for the trunk and count; plyometrics (jumps, throws) are power work and, like cardio, conditioning
+ * and mobility, do not. The categories are the exercises table's own (category, required on every exercise).
+ */
+export const VOLUME_CATEGORIES: ReadonlySet<string> = new Set(["strength", "core"]);
+
+export function countsTowardVolume(category: string): boolean {
+  return VOLUME_CATEGORIES.has(category);
+}
+
 /** The regions an exercise mainly trains. */
 export function primaryRegions(primary: string[]): BodyRegion[] {
   return [...new Set(primary.map(regionOfMuscle).filter((r): r is BodyRegion => r != null))];

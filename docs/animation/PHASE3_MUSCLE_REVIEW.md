@@ -144,10 +144,15 @@ The replaced labels were `hips`, `ankles`, `spine`, `thoracic spine`, `full body
   and programs are untouched. **No production database was changed**; a database picks the new lists up the next time
   the seed is applied to it, and until then the app still filters the old labels out of what it shows.
 
-## A side effect to decide on: weekly set counting
+## Weekly set counting (decided 2026-12-03)
 
-The weekly training review and the muscle map count each logged set toward a body region: 1 for a primary muscle,
-0.5 for a secondary one. They do this for **every** logged exercise, whatever its category; a run or a stretch was
+**Decided by the owner on 2026-12-03:** weekly muscle volume counts qualifying strength-training sets only. Cardio,
+conditioning, plyometric and mobility exercises are no longer counted as sets for a muscle. The rule and what
+changed are at the end of this section; the table below is kept as the record of what the muscle corrections would
+have changed under the old rule.
+
+Before the decision, the weekly training review and the muscle map counted each logged set toward a body region: 1
+for a primary muscle, 0.5 for a secondary one. They did this for **every** logged exercise, whatever its category; a run or a stretch was
 already counted before this phase (jump rope counted toward calves, a couch stretch toward quadriceps). Because the
 lists changed, the credit for these exercises changed too:
 
@@ -184,15 +189,29 @@ half toward the others, and only for strength exercises. The box squat used to b
 listed quadriceps first, like the back squat, so the audit counts it as a quadriceps exercise first. All 5,599 unit
 tests, including the program audits, pass with the change.
 
-The counting rule itself was **not** changed in this phase, because it belongs to the training review, not to the
-animations, and changing it would alter numbers members already see.
+The counting rule was not changed during the animation work itself, because it belongs to the training review. The
+owner then decided it on 2026-12-03, and it was changed as a separate piece of work:
 
-**Founder decision needed (recommended):** count only strength-type sets toward weekly muscle volume, and stop
-counting cardio, conditioning and mobility sets. A stretch is not a training set for the muscle it lengthens, and one
-"set" of a 30-minute run is not comparable to a set of calf raises. The program audit already works this way
-(strength sets only); the weekly review and the muscle map do not. Until that is decided, the effect above is small
-(at most half a set more per logged set, on exercises usually logged once or twice a session), but it is in the
-direction of over-counting.
+- **The rule.** A logged set counts toward weekly muscle volume only when the exercise's category is `strength` or
+  `core` (`VOLUME_CATEGORIES` and `countsTowardVolume` in `src/lib/domain/body-regions.ts`). Sets of `cardio`,
+  `conditioning`, `plyometric` and `mobility` exercises add nothing. The category comes from the exercises table, not
+  from the exercise's name.
+- **Core is included** because loaded core work (cable crunch, Pallof press, ab wheel) is resistance training for
+  the abdominals. **Plyometric is excluded**, because a box jump or a medicine-ball throw trains power, not volume
+  for a muscle. These two readings are engineering's; the owner can change either by editing that one set.
+- **Where it applies.** The weekly training review (`adaptive-training.ts`, used by the coach's training review
+  tool) and the muscle map's "sets this week" and per-muscle exercise list (`body-map.ts`). The program audit already
+  counted strength sets only and is unchanged. Strength ranks are unaffected: they were already based only on loaded
+  lifts. Workout history and the logged sets themselves are untouched; only the count shown changes.
+- **What a member sees.** The muscle map's set-count legend now says "Counts strength and core sets. Cardio,
+  conditioning, jumps and stretches are not counted as sets for a muscle."
+- **Tests.** Unit tests show a run, a stretch, a box jump and a burpee add nothing while a squat and a cable crunch do
+  (`tests/unit/adaptive-training.test.ts`, `tests/unit/strength-ranks.test.ts`), and fail when the rule is switched
+  back to counting everything. An integration test logs the same mix against the isolated test database and checks
+  the muscle map reads the category from the database (`tests/integration/body-map.test.ts`).
+
+With the rule in place, of the credit changes in the table above only those for `cable-woodchop` (core) and
+`box-squat` (strength) reach a member's weekly numbers.
 
 ## What a qualified reviewer should check first
 

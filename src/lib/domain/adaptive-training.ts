@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { addDays } from "./dates";
-import { BODY_REGION_LABELS, LOWER_BODY, primaryRegions, regionShares, WEEKLY_SET_RANGES, type BodyRegion } from "./body-regions";
+import { BODY_REGION_LABELS, LOWER_BODY, countsTowardVolume, primaryRegions, regionShares, WEEKLY_SET_RANGES, type BodyRegion } from "./body-regions";
 import { estimateOneRepMax } from "./strength";
 import { displayWeight, KG_PER_LB, weightUnit } from "./units";
 import type { UnitSystem } from "./types";
@@ -26,6 +26,8 @@ export interface ReviewExercise {
   name: string;
   primaryMuscles: string[];
   secondaryMuscles: string[];
+  /** The exercise's category (exercises.category). Only strength and core sets count toward weekly volume. */
+  category: string;
   /** Dumbbells / kettlebells progress in smaller steps. */
   equipment: string[];
   /** Completed working sets (no warm-ups). */
@@ -263,6 +265,8 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
   const regionSets = new Map<BodyRegion, number>();
   for (const wo of workouts.filter((x) => x.date >= volWindowStart)) {
     for (const e of wo.exercises) {
+      // Strength training only: cardio, conditioning, plyometric and mobility sets are not muscle volume.
+      if (!countsTowardVolume(e.category)) continue;
       const shares = regionShares(e.primaryMuscles, e.secondaryMuscles);
       for (const [r, share] of shares) regionSets.set(r, (regionSets.get(r) ?? 0) + share * e.sets.length);
     }

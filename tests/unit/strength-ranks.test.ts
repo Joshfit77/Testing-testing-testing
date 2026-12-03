@@ -115,7 +115,7 @@ describe("strength rank rules", () => {
 describe("muscle map statistics", () => {
   const ex = (slug: string, sets: RankSet[]) => {
     const e = EXERCISES.find((x) => x.slug === slug)!;
-    return { slug, name: e.name, primary: e.primary, secondary: e.secondary, sets };
+    return { slug, name: e.name, primary: e.primary, secondary: e.secondary, category: e.category, sets };
   };
   const sessions: MapSession[] = [
     { id: "a", date: "2026-10-20", exercises: [ex("bench-press", [set(80, 5), set(80, 5), set(40, 10, { isWarmup: true })]), ex("dips", [set(0, 10)])] },
@@ -169,5 +169,36 @@ describe("which strength table the ranks use", () => {
     expect(effectiveStandardsTable("women", "male")).toBe("women"); // the member's own choice wins
     expect(effectiveStandardsTable(null, "unspecified")).toBeNull(); // asked only when they chose not to say
     expect(effectiveStandardsTable(null, null)).toBeNull();
+  });
+});
+
+/** Owner decision, 2026-12-03: the muscle map counts strength and core sets only (see body-regions.ts). */
+describe("the muscle map counts strength training only", () => {
+  const ex = (slug: string, n: number) => {
+    const e = EXERCISES.find((x) => x.slug === slug)!;
+    return { slug, name: e.name, primary: e.primary, secondary: e.secondary, category: e.category, sets: Array.from({ length: n }, () => set(60, 8)) };
+  };
+  const strengthOnly: MapSession[] = [{ id: "s1", date: TODAY, exercises: [ex("back-squat", 4)] }];
+  const withOthers: MapSession[] = [
+    { id: "s1", date: TODAY, exercises: [ex("back-squat", 4), ex("zone-2-run", 1), ex("worlds-greatest-stretch", 2)] },
+    { id: "s2", date: TODAY, exercises: [ex("box-jump", 5), ex("burpee", 4)] },
+  ];
+
+  it("sets, weekly bars, workouts, load volume and the exercise list ignore cardio, conditioning, plyometric and mobility work", () => {
+    for (const region of ["quadriceps", "calves", "glutes", "hamstrings"] as const) {
+      const a = regionStats(region, { sessions: strengthOnly, records: [], today: TODAY });
+      const b = regionStats(region, { sessions: withOthers, records: [], today: TODAY });
+      expect(b.setsThisWeek, region).toBe(a.setsThisWeek);
+      expect(b.weekly, region).toEqual(a.weekly);
+      expect(b.last28, region).toEqual(a.last28);
+      expect(b.exercises.map((e) => e.slug), region).toEqual(a.exercises.map((e) => e.slug));
+    }
+    expect(regionStats("quadriceps", { sessions: withOthers, records: [], today: TODAY }).setsThisWeek).toBe(4);
+    expect(regionStats("calves", { sessions: withOthers, records: [], today: TODAY }).setsThisWeek).toBe(0);
+  });
+
+  it("core exercises count toward the abdominals", () => {
+    const s: MapSession[] = [{ id: "c", date: TODAY, exercises: [ex("cable-crunch", 3)] }];
+    expect(regionStats("abdominals", { sessions: s, records: [], today: TODAY }).setsThisWeek).toBe(3);
   });
 });

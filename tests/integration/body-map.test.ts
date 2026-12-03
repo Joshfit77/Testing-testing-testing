@@ -92,6 +92,26 @@ describe.skipIf(!available)("muscle map and strength ranks", async () => {
     await other.client.from("profiles").update({ sex: null, strength_standards: null }).eq("id", other.id);
   });
 
+  it("counts strength and core sets only: a run, a stretch, a box jump and a burpee are not sets for a muscle", async () => {
+    // Owner decision, 2026-12-03. The category comes from the exercises table itself.
+    await logWorkout(other, 2, [
+      { slug: "back-squat", sets: [{ weight: 100, reps: 5 }, { weight: 100, reps: 5 }] },
+      { slug: "zone-2-run", sets: [{ weight: null, reps: 1 }] },
+      { slug: "worlds-greatest-stretch", sets: [{ weight: null, reps: 5 }] },
+      { slug: "box-jump", sets: [{ weight: null, reps: 5 }, { weight: null, reps: 5 }] },
+      { slug: "burpee", sets: [{ weight: null, reps: 10 }] },
+      { slug: "cable-crunch", sets: [{ weight: 30, reps: 12 }, { weight: 30, reps: 12 }] },
+    ]);
+    const map = await loadBodyMap(other.client, other.id);
+    const by = Object.fromEntries(map.stats.map((s) => [s.region, s]));
+    expect(by.quadriceps!.setsThisWeek).toBe(2); // the squat's two sets; the run, jump and burpee add nothing
+    expect(by.quadriceps!.exercises.map((e) => e.slug)).toEqual(["back-squat"]);
+    expect(by.calves!.setsThisWeek).toBe(0); // the run and the box jump would each have counted here before
+    // Core work counts: the crunch's 2 sets, plus half of each squat set (the squat lists core as a secondary muscle).
+    // The burpee also lists core, and adds nothing.
+    expect(by.abdominals!.setsThisWeek).toBe(3);
+  });
+
   it("sees nothing of another member", async () => {
     const map = await loadBodyMap(other.client, lifter.id);
     expect(map.sessionsCounted).toBe(0);

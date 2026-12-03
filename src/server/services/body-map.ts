@@ -23,7 +23,7 @@ type SetRow = { reps: number | null; weight_kg: number | string | null; duration
 type SessionRow = {
   id: string;
   started_at: string;
-  workout_exercises: { skipped: boolean | null; exercise: { slug: string; name: string; primary_muscles: string[] | null; secondary_muscles: string[] | null } | null; sets: SetRow[] }[];
+  workout_exercises: { skipped: boolean | null; exercise: { slug: string; name: string; category: string; primary_muscles: string[] | null; secondary_muscles: string[] | null } | null; sets: SetRow[] }[];
 };
 
 /** Everything the muscle map shows, from the member's own completed workouts in the last 12 months. */
@@ -37,7 +37,7 @@ export async function loadBodyMap(supabase: SupabaseClient, userId: string): Pro
     supabase
       .from("workout_sessions")
       .select(
-        "id, started_at, workout_exercises(skipped, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name, primary_muscles, secondary_muscles), sets:workout_sets(reps, weight_kg, duration_seconds, completed, is_warmup))",
+        "id, started_at, workout_exercises(skipped, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name, category, primary_muscles, secondary_muscles), sets:workout_sets(reps, weight_kg, duration_seconds, completed, is_warmup))",
       )
       .eq("user_id", userId)
       .eq("status", "completed")
@@ -64,6 +64,7 @@ export async function loadBodyMap(supabase: SupabaseClient, userId: string): Pro
         name: e.exercise!.name,
         primary: e.exercise!.primary_muscles ?? [],
         secondary: e.exercise!.secondary_muscles ?? [],
+        category: e.exercise!.category,
         sets: (e.sets ?? []).map((x) => ({
           reps: x.reps,
           weightKg: x.weight_kg == null ? null : Number(x.weight_kg),

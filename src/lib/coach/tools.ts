@@ -255,7 +255,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   {
     name: "get_training_review",
     description:
-      "Get the app's training review for this athlete: consistency against the plan, weekly working sets per muscle region against common ranges, estimated 1-rep-max trends and stalled lifts, recovery check-ins and logged effort versus plan, weeks since a lighter week, the app's own rule-based suggestions with their evidence, and what data is missing. Call this before recommending progression, a recovery week, volume or frequency changes, or plateau fixes.",
+      "Get the app's training review for this athlete: consistency against the plan, weekly working sets per muscle region (strength and core exercises only; cardio, conditioning, plyometric and mobility work is not counted) against common ranges, estimated 1-rep-max trends and stalled lifts, recovery check-ins and logged effort versus plan, weeks since a lighter week, the app's own rule-based suggestions with their evidence, and what data is missing. Call this before recommending progression, a recovery week, volume or frequency changes, or plateau fixes.",
     input_schema: obj({}),
   },
   {

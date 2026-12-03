@@ -251,14 +251,21 @@ function Legend({ mode }: { mode: "rank" | "sets" }) {
         ]
       : (Object.keys(VOLUME_LABELS) as VolumeBand[]).map((b) => ({ color: b === "none" ? null : VOLUME_COLORS[b], label: VOLUME_LABELS[b] }));
   return (
-    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Legend" data-testid="map-legend">
-      {items.map((i) => (
-        <li key={i.label} className="flex items-center gap-1.5">
-          <span className="size-3 rounded-sm border border-black/40" style={{ background: i.color ?? "repeating-linear-gradient(45deg,#1f1d19 0 3px,#4a4436 3px 5px)" }} aria-hidden />
-          {i.label}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-1">
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Legend" data-testid="map-legend">
+        {items.map((i) => (
+          <li key={i.label} className="flex items-center gap-1.5">
+            <span className="size-3 rounded-sm border border-black/40" style={{ background: i.color ?? "repeating-linear-gradient(45deg,#1f1d19 0 3px,#4a4436 3px 5px)" }} aria-hidden />
+            {i.label}
+          </li>
+        ))}
+      </ul>
+      {mode === "sets" && (
+        <p className="text-xs text-muted-foreground" data-testid="volume-rule">
+          Counts strength and core sets. Cardio, conditioning, jumps and stretches are not counted as sets for a muscle.
+        </p>
+      )}
+    </div>
   );
 }
 

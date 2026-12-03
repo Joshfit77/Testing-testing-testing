@@ -25,7 +25,7 @@ interface RawSession {
   workout_exercises: {
     exercise_id: string;
     skipped: boolean;
-    exercise: { slug: string; name: string; primary_muscles: string[]; secondary_muscles: string[]; equipment: string[] } | null;
+    exercise: { slug: string; name: string; category: string; primary_muscles: string[]; secondary_muscles: string[]; equipment: string[] } | null;
     sets: { reps: number | null; weight_kg: number | string | null; rpe: number | string | null; completed: boolean; is_warmup: boolean }[];
   }[];
 }
@@ -51,7 +51,7 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
     supabase
       .from("workout_sessions")
       .select(
-        "started_at, program_day_id, workout_exercises(exercise_id, skipped, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name, primary_muscles, secondary_muscles, equipment), sets:workout_sets(reps, weight_kg, rpe, completed, is_warmup))",
+        "started_at, program_day_id, workout_exercises(exercise_id, skipped, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name, category, primary_muscles, secondary_muscles, equipment), sets:workout_sets(reps, weight_kg, rpe, completed, is_warmup))",
       )
       .eq("user_id", userId)
       .eq("status", "completed")
@@ -85,6 +85,7 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
         name: e.exercise!.name,
         primaryMuscles: e.exercise!.primary_muscles ?? [],
         secondaryMuscles: e.exercise!.secondary_muscles ?? [],
+        category: e.exercise!.category,
         equipment: e.exercise!.equipment ?? [],
         sets: (e.sets ?? [])
           .filter((x) => x.completed && !x.is_warmup)

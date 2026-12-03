@@ -12,12 +12,13 @@ import {
   type ReviewProgram,
   type ReviewWorkout,
 } from "@/lib/domain/adaptive-training";
-import { primaryRegions, regionShares } from "@/lib/domain/body-regions";
+import { countsTowardVolume, primaryRegions, regionShares, VOLUME_CATEGORIES } from "@/lib/domain/body-regions";
+import { EXERCISES } from "@/data/exercises";
 import { addDays } from "@/lib/domain/dates";
 
 const TODAY = "2026-10-22"; // a Thursday
-const bench = { slug: "bench-press", name: "Bench Press", primaryMuscles: ["chest"], secondaryMuscles: ["triceps", "front delts"], equipment: ["barbell"] };
-const squat = { slug: "back-squat", name: "Back Squat", primaryMuscles: ["quadriceps", "glutes"], secondaryMuscles: ["hamstrings"], equipment: ["barbell"] };
+const bench = { slug: "bench-press", name: "Bench Press", primaryMuscles: ["chest"], secondaryMuscles: ["triceps", "front delts"], category: "strength", equipment: ["barbell"] };
+const squat = { slug: "back-squat", name: "Back Squat", primaryMuscles: ["quadriceps", "glutes"], secondaryMuscles: ["hamstrings"], category: "strength", equipment: ["barbell"] };
 
 const sets = (n: number, weightKg: number, reps: number, rpe: number | null = null) => Array.from({ length: n }, () => ({ weightKg, reps, rpe }));
 const wo = (daysAgo: number, exercises: ReviewWorkout["exercises"]): ReviewWorkout => ({ date: addDays(TODAY, -daysAgo), exercises });
@@ -231,5 +232,42 @@ describe("consistency sentence (count, plan and % over the same days)", () => {
     const c = analyzeTraining(input({ program: null, workouts: [wo(5, [{ ...bench, sets: sets(3, 80, 5) }])] })).consistency;
     expect(consistencyText(c, TODAY, null)).toBe("1 workout in the last 4 weeks. Last workout: Sat, Oct 17.");
     expect(friendlyDay(TODAY, TODAY)).toBe("today");
+  });
+});
+
+/**
+ * Owner decision, 2026-12-03: weekly muscle volume counts qualifying strength-training sets (strength and core
+ * exercises), not cardio, conditioning, plyometric or mobility work. Built from the real catalog entries.
+ */
+describe("weekly muscle volume counts strength training only", () => {
+  const rex = (slug: string, n: number) => {
+    const e = EXERCISES.find((x) => x.slug === slug)!;
+    return { slug, name: e.name, primaryMuscles: e.primary, secondaryMuscles: e.secondary, category: e.category, equipment: e.equipment, sets: sets(n, 0, 1) };
+  };
+  const vol = (workouts: ReviewWorkout[]) => Object.fromEntries(analyzeTraining(input({ workouts })).volume.map((v) => [v.region, v.setsPerWeek]));
+
+  it("the rule: strength and core count; cardio, conditioning, plyometric and mobility do not; every catalog category is decided", () => {
+    expect([...VOLUME_CATEGORIES].sort()).toEqual(["core", "strength"]);
+    for (const c of ["cardio", "conditioning", "plyometric", "mobility"]) expect(countsTowardVolume(c), c).toBe(false);
+    // A new category added to the catalog must be decided here, not counted or ignored by accident.
+    expect([...new Set(EXERCISES.map((e) => e.category))].sort()).toEqual(["cardio", "conditioning", "core", "mobility", "plyometric", "strength"]);
+  });
+
+  it("a run, a stretch, a box jump and a burpee add nothing to any muscle's weekly sets", () => {
+    const strengthOnly = [wo(2, [rex("back-squat", 4), rex("standing-calf-raise", 3)]), wo(9, [rex("back-squat", 4)])];
+    const withOthers = [
+      wo(2, [rex("back-squat", 4), rex("standing-calf-raise", 3), rex("zone-2-run", 1), rex("worlds-greatest-stretch", 2)]),
+      wo(5, [rex("box-jump", 5), rex("burpee", 4)]),
+      wo(9, [rex("back-squat", 4), rex("zone-2-run", 1)]),
+    ];
+    expect(vol(withOthers)).toEqual(vol(strengthOnly));
+    expect(vol(strengthOnly).quadriceps).toBeGreaterThan(0);
+    // Before the decision these four would have raised quadriceps, calves and glutes.
+    expect(vol([wo(2, [rex("zone-2-run", 1), rex("box-jump", 5), rex("burpee", 4), rex("worlds-greatest-stretch", 2)])])).toEqual(vol([]));
+  });
+
+  it("core exercises still count toward the abdominals", () => {
+    const v = vol([wo(2, [rex("cable-crunch", 3), rex("plank", 3)])]);
+    expect(v.abdominals).toBeGreaterThan(0);
   });
 });

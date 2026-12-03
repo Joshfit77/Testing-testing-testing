@@ -1,4 +1,4 @@
-import { BODY_REGIONS, WEEKLY_SET_RANGES, regionShares, type BodyRegion } from "./body-regions";
+import { BODY_REGIONS, WEEKLY_SET_RANGES, countsTowardVolume, regionShares, type BodyRegion } from "./body-regions";
 import { addDays, startOfWeek } from "./dates";
 import { estimateOneRepMax } from "./strength";
 import type { RankSession, RankSet } from "./strength-ranks";
@@ -8,6 +8,10 @@ import type { RankSession, RankSet } from "./strength-ranks";
  * counted once (sessions are de-duplicated by id). A set counts 1 toward a region the exercise trains as a primary
  * muscle and 0.5 toward a secondary one, the usual convention for weekly volume. Load volume (kg × reps) is counted
  * only for primary muscles, and only for sets with a logged load.
+ *
+ * Only strength training counts toward a region (countsTowardVolume: strength and core exercises): a run, a
+ * conditioning circuit, a jump or a stretch is not counted as sets for the muscles it uses, nor listed among the
+ * region's exercises. Strength ranks are unaffected; they come from the ranked lifts (strength-ranks.ts).
  */
 
 export interface MapExercise {
@@ -15,6 +19,8 @@ export interface MapExercise {
   name: string;
   primary: string[];
   secondary: string[];
+  /** The exercise's category (exercises.category). Only strength and core sets count (countsTowardVolume). */
+  category: string;
   sets: RankSet[];
 }
 
@@ -81,6 +87,7 @@ function period(sessions: MapSession[], region: BodyRegion, from: string, to: st
     if (s.date < from || s.date > to) continue;
     let touched = false;
     for (const e of s.exercises) {
+      if (!countsTowardVolume(e.category)) continue;
       const share = regionShares(e.primary, e.secondary).get(region);
       if (!share) continue;
       const done = e.sets.filter(working);
@@ -106,6 +113,7 @@ function strengthLift(sessions: MapSession[], region: BodyRegion, from: string):
   for (const s of sessions) {
     if (s.date < from) continue;
     for (const e of s.exercises) {
+      if (!countsTowardVolume(e.category)) continue;
       if (regionShares(e.primary, e.secondary).get(region) !== 1) continue;
       const loaded = e.sets.filter((x) => working(x) && (x.weightKg ?? 0) > 0 && (x.reps ?? 0) > 0 && (x.reps ?? 0) <= 12).length;
       if (!loaded) continue;
@@ -130,6 +138,7 @@ export function regionStats(region: BodyRegion, input: { sessions: MapSession[];
   for (const s of sessions) {
     if (s.date < yearFrom || s.date > today) continue;
     for (const e of s.exercises) {
+      if (!countsTowardVolume(e.category)) continue;
       const share = regionShares(e.primary, e.secondary).get(region);
       if (!share) continue;
       const n = e.sets.filter(working).length;
