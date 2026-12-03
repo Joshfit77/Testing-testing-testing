@@ -2,9 +2,9 @@
  * Prompt assembly for the AI coach (pure, unit-tested). Model choice is in `routing.ts`.
  *
  * Cache layout (render order is tools → system → messages): the tool list and `COACH_STATIC_PROMPT`
- * are identical for every user on a model, so the first breakpoint caches them for everyone. Faith
- * users get a second cached block (the verse list in the active translation). The per-user athlete context comes last and
- * is never cached across users.
+ * are identical for every user on a model, so the first breakpoint caches them for everyone. The app's Christian identity
+ * (with the verse list in the active translation) is a second cached block, also the same for every member. The per-user
+ * athlete context comes last and is never cached across users.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { COACH_STATIC_PROMPT, CHRISTIAN_IDENTITY_INSTRUCTIONS, PRO_PLAN_NOTE } from "./knowledge";

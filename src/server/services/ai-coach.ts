@@ -29,6 +29,7 @@ import { aiBudgetConfig, notifyBudgetAlerts, type BudgetAlert } from "@/server/s
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 import { detectProgramRequest } from "@/lib/coach/intent";
+import { plainNotice, screenCoachMessage, type SafetyScreen } from "@/lib/coach/safety-screen";
 import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export type AiErrorCode =
@@ -557,7 +558,7 @@ export async function resolveCoachMode(userId: string, plan: Plan, message: stri
   }
 }
 
-export async function coachTurn(params: {
+type CoachTurnParams = {
   supabase: SupabaseClient;
   userId: string;
   plan: Plan;
@@ -571,7 +572,28 @@ export async function coachTurn(params: {
   requestId?: string;
   onEvent?: (e: CoachEvent) => void;
   signal?: AbortSignal;
-}): Promise<CoachTurnResult> {
+};
+
+/** Told to the coach when a program request comes with a safety topic that comes first. */
+const HELD_DRAFT_NOTE =
+  "The athlete also asks for a new program. It wasn't drafted because the safety topic in this message comes first: don't write or outline a program in this reply. Once that's addressed, they can ask again.";
+
+/**
+ * One coach turn. The message is screened first (safety-screen.ts): an urgent message gets a fixed notice above the
+ * reply, and keeps that notice even when the coach can't answer (limits, consent, the provider failing), because the
+ * notice never depends on the AI.
+ */
+export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResult> {
+  const screen = screenCoachMessage(params.message);
+  try {
+    return await screenedCoachTurn(params, screen);
+  } catch (err) {
+    if (screen.notice && err instanceof AiError) err.message = `${plainNotice(screen.notice)}\n\n(The coach couldn't answer just now: ${err.message})`;
+    throw err;
+  }
+}
+
+async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen): Promise<CoachTurnResult> {
   const { supabase, userId, plan, message } = params;
   const requestId = params.requestId ?? null;
   const onEvent = params.onEvent ?? (() => {});
@@ -582,7 +604,12 @@ export async function coachTurn(params: {
     const replay = await replayRequest(supabase, userId, plan, requestId);
     if (replay) return replay;
   }
-  const resolved = params.mode === "auto" ? await resolveCoachMode(userId, plan, message) : { mode: params.mode, note: null };
+  // A safety topic that must come first (urgent, eating-disorder signals, under 18): answered in chat, never drafted.
+  const resolved = screen.holdDraft
+    ? { mode: "chat" as const, note: params.mode === "plan" || (params.mode === "auto" && detectProgramRequest(message)) ? HELD_DRAFT_NOTE : null }
+    : params.mode === "auto"
+      ? await resolveCoachMode(userId, plan, message)
+      : { mode: params.mode, note: null };
   const mode = resolved.mode;
   const usage = await assertAiAllowed(userId, plan, mode);
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
@@ -644,7 +671,7 @@ export async function coachTurn(params: {
   // The API requires a user turn first; drop a leading assistant message if present.
   while (messages.length && messages[0]!.role !== "user") messages.shift();
 
-  const route = routeCoachRequest({ mode, message, smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
+  const route = routeCoachRequest({ mode, message, careful: screen.level !== "none", smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
   let reservation: { usageId: string; tier: ModelTier; downgradeReason: DowngradeReason | null };
   try {
     reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
@@ -657,7 +684,7 @@ export async function coachTurn(params: {
   const memory = context.snapshot.memory;
   const system = buildSystemBlocks({
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
-    contextText: resolved.note ? `${context.text}\n\nThis request: ${resolved.note}` : context.text,
+    contextText: [context.text, resolved.note ? `This request: ${resolved.note}` : null, screen.instruction].filter(Boolean).join("\n\n"),
     memoryText: memory?.enabled
       ? formatMemoriesForContext(memory.items, { wellnessConsent: memory.wellnessConsent, chatMemoryOff })
       : "Coaching memory: switched off by the athlete. Don't offer to remember anything; they can turn it on in AI Coach → Memory.",
@@ -748,6 +775,8 @@ export async function coachTurn(params: {
   // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
   const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
   if (notice && reply) reply = `${reply}\n\n_${notice}_`;
+  // The urgent safety notice is written by the server and goes first: the model can neither write nor remove it.
+  if (screen.notice) reply = reply ? `${screen.notice}\n\n${reply}` : screen.notice;
   // Replies are written by the server (members can only insert their own questions).
   const { data: assistantRow, error: amErr } = await getServiceSupabase()
     .from("ai_messages")

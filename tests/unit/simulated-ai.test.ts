@@ -113,3 +113,18 @@ describe("simulated structured features", () => {
     expect(simulatedStructured({ model: "m", system: "Something else", messages: [{ role: "user", content: "x" }] })).toBeNull();
   });
 });
+
+describe("simulated coach and the safety screen", () => {
+  it("answers a screened message carefully instead of with a scripted training reply", async () => {
+    const { simulatedChat } = await import("@/lib/demo/simulated-ai");
+    const { screenCoachMessage } = await import("@/lib/coach/safety-screen");
+    const reply = (message: string) => {
+      const screen = screenCoachMessage(message);
+      const out = simulatedChat({ model: "test-model", system: [{ type: "text", text: `context\n\n${screen.instruction ?? ""}` }], messages: [{ role: "user", content: message }] });
+      return out.blocks.map((b) => ("text" in b ? String(b.text) : "")).join("");
+    };
+    expect(reply("I passed out after my deadlifts")).toMatch(/Simulated[\s\S]*put the note above first/i);
+    expect(reply("I'm on Ozempic, how do I keep my muscle?")).toMatch(/general and conservative/);
+    expect(reply("Review my training")).not.toMatch(/note above|conservative/);
+  });
+});

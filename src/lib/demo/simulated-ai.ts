@@ -51,6 +51,24 @@ export function simulatedChat(req: SimRequest): { blocks: SimBlock[]; stop: "end
     const summary = TOOL_SUMMARY[name] ?? "I've put a suggested change below. Nothing changes until you tap **Confirm**.";
     return { stop: "end_turn", blocks: [{ type: "text", text: labelled(summary) }] };
   }
+  // The server's safety screen flagged this message (safety-screen.ts): never a scripted training answer.
+  const system = systemText(req);
+  if (system.includes("Safety screen (a fixed server-side keyword check")) {
+    const urgent = /a fixed (safety |crisis )?notice (is already shown|above your reply|is shown above your reply)/.test(system);
+    return {
+      stop: "end_turn",
+      blocks: [
+        {
+          type: "text",
+          text: labelled(
+            urgent
+              ? "I'm sorry you're dealing with this. Please put the note above first: getting checked matters more than any session. When you've been seen and feel ready, I can help you plan a gentle return."
+              : "For questions that involve medication, pregnancy, a health condition, an illness, an allergy or a difficult relationship with food, the live coach keeps its advice general and conservative, follows the app's safety rules, and suggests checking with your doctor where it matters.",
+          ),
+        },
+      ],
+    };
+  }
   const text = textOf(last?.content).toLowerCase();
   const tool = (name: string, input: Record<string, unknown>): { blocks: SimBlock[]; stop: "tool_use" } => ({
     stop: "tool_use",

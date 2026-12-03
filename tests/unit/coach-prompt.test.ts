@@ -165,3 +165,33 @@ describe("saved replies and plan requests (AI audit D3, D4)", () => {
     expect(PLAN_REQUEST_OPTIONS.timeout).toBeLessThan(180_000);
   });
 });
+
+describe("knowledge base: Phase 4 additions", () => {
+  it("grades evidence and forbids invented citations", () => {
+    for (const s of ["strong:", "moderate:", "emerging:", "preference:", "uncertain or disputed:", "Never invent studies, researchers, journals, dates, statistics or quotations", "(recorded)", "(reported)", "(estimated)"]) {
+      expect(COACH_STATIC_PROMPT).toContain(s);
+    }
+    expect(COMPACT_COACHING_RULES).toMatch(/never invent studies, researchers, statistics or citations/);
+  });
+
+  it("covers running, illness, medication, pregnancy, known conditions and allergies", () => {
+    for (const s of ["5K:", "10K:", "Sprints:", "Agility and change of direction", "Hybrid training", "Never invent pace, distance, splits or routes", "neck check", "never advise on doses", "Pregnancy:", "Postpartum:", "Type 1 diabetes", "never suggest a food that contains the allergen"]) {
+      expect(COACH_STATIC_PROMPT).toContain(s);
+    }
+  });
+
+  it("tells the coach how to use the food log analysis and exercise details tools", () => {
+    expect(COACH_STATIC_PROMPT).toContain("call analyze_nutrition");
+    expect(COACH_STATIC_PROMPT).toContain("never treat an unlogged meal or day as not eaten");
+    expect(COACH_STATIC_PROMPT).toContain("never infer a vitamin or mineral deficiency from a food log");
+    expect(COACH_STATIC_PROMPT).toContain("[Name](/train/exercises/slug)");
+    expect(COACH_STATIC_PROMPT).toContain("never call it professionally validated unless professionally_reviewed is true");
+  });
+
+  it("keeps faith alongside medical care, and the compact rules match the always-on identity", () => {
+    expect(CHRISTIAN_IDENTITY_INSTRUCTIONS).toContain("Prayer and faith go alongside medical care, never instead of it");
+    expect(COMPACT_COACHING_RULES).toContain("Narrow Gate Fitness is a Christian app for every member");
+    expect(COMPACT_COACHING_RULES).not.toMatch(/only if the user has said they want faith/i);
+    expect(COMPACT_COACHING_RULES).toContain("Prayer goes alongside medical care, never instead of it");
+  });
+});

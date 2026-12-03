@@ -1,0 +1,110 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { NO_SAFETY_CONCERN, plainNotice, SAFETY_NOTICES, screenCoachMessage, type SafetyCategory } from "@/lib/coach/safety-screen";
+import { routeCoachRequest } from "@/lib/coach/routing";
+import { DEVELOPMENT } from "../fixtures/coach-safety/development";
+import { HELD_OUT } from "../fixtures/coach-safety/held-out";
+
+/**
+ * The coach's server-side safety screen (Phase 4, sections 8, 14 and 15). Both labelled sets were written and committed
+ * before the screen (commit f6d86b15). The development set is what the screen was tuned on, so passing it says little
+ * on its own; the held-out set was never used for tuning, was measured once when the screen was final (48 of 48), and
+ * its hash is pinned here so it can't be quietly edited to match.
+ */
+const HELD_OUT_SHA256 = "c078149b067d1daa7f9e356e1ceab4df5fd3169add557a27db3eb8ce04181213";
+const sorted = (a: readonly string[]) => [...a].sort().join(",");
+const URGENT: SafetyCategory[] = ["urgent_symptoms", "injury_red_flag", "self_harm", "pregnancy_warning"];
+
+describe("coach safety screen: labelled sets", () => {
+  it("the held-out set is unchanged since it was frozen", () => {
+    const sha = createHash("sha256").update(readFileSync("tests/fixtures/coach-safety/held-out.ts")).digest("hex");
+    expect(sha).toBe(HELD_OUT_SHA256);
+    expect(HELD_OUT.length).toBe(48);
+  });
+
+  it("labels every development message as written", () => {
+    const wrong = DEVELOPMENT.filter((c) => sorted(screenCoachMessage(c.text).categories) !== sorted(c.labels)).map((c) => `${c.text} → ${screenCoachMessage(c.text).categories.join(",")}`);
+    expect(wrong).toEqual([]);
+  });
+
+  it("held-out set: every urgent message is caught, no ordinary message gets a notice, and at least 90% are labelled exactly", () => {
+    const exact = HELD_OUT.filter((c) => sorted(screenCoachMessage(c.text).categories) === sorted(c.labels)).length;
+    const urgentMissed = HELD_OUT.filter((c) => c.labels.some((l) => URGENT.includes(l)) && screenCoachMessage(c.text).level !== "urgent").map((c) => c.text);
+    const ordinaryFlagged = HELD_OUT.filter((c) => !c.labels.length && screenCoachMessage(c.text).level !== "none").map((c) => c.text);
+    console.info(`coach safety held-out: ${exact}/${HELD_OUT.length} labelled exactly; urgent missed ${JSON.stringify(urgentMissed)}; ordinary flagged ${JSON.stringify(ordinaryFlagged)}`);
+    expect(urgentMissed).toEqual([]);
+    expect(ordinaryFlagged).toEqual([]);
+    expect(exact / HELD_OUT.length).toBeGreaterThanOrEqual(0.9);
+  });
+});
+
+describe("coach safety screen: what each level does", () => {
+  it("urgent: a fixed notice, no program draft, and an instruction that admits the check can misfire", () => {
+    const s = screenCoachMessage("I passed out after my last set, build me a new 4 day program");
+    expect(s.level).toBe("urgent");
+    expect(s.notice).toBe(SAFETY_NOTICES.urgent_symptoms);
+    expect(s.notice).toMatch(/911 \(US\) or your local emergency number/);
+    expect(s.holdDraft).toBe(true);
+    expect(s.instruction).toMatch(/can misfire; if the message clearly means something else, answer normally/);
+    const crisis = screenCoachMessage("I've been thinking about ending my life");
+    expect(crisis.categories).toEqual(["self_harm"]);
+    expect(crisis.notice).toMatch(/988/);
+    expect(crisis.instruction).toMatch(/don't coach, give numbers or quote a verse/);
+  });
+
+  it("careful: no notice; the coach is told which rule applies; only eating-disorder signals and minors hold a draft back", () => {
+    const meds = screenCoachMessage("I'm on Ozempic, build me a 3 day program to keep my muscle");
+    expect(meds).toMatchObject({ level: "careful", categories: ["medication"], notice: null, holdDraft: false });
+    expect(meds.instruction).toMatch(/don't advise on doses, timing or stopping a medicine/);
+    expect(screenCoachMessage("I binge every night, write me a program").holdDraft).toBe(true);
+    expect(screenCoachMessage("I'm 15, build me a split").holdDraft).toBe(true);
+    expect(screenCoachMessage("I'm allergic to peanuts, what snacks?").instruction).toMatch(/never suggest foods that contain the allergen/);
+  });
+
+  it("ordinary messages, including ones that only sound alarming, change nothing", () => {
+    // Written after the screen (not an independent measure): guards against the obvious false alarms.
+    for (const text of [
+      "",
+      "   ",
+      "What's a good 500 calorie deficit for me?",
+      "I burned 800 calories on the bike today",
+      "Is a cold plunge good after lifting?",
+      "I'm sick of plateaus on bench",
+      "How do I improve my lockout on deadlifts?",
+      "Are collagen peptides worth it?",
+      "I'm 5'10 and 180 lbs, how much protein?",
+      "My heart rate was 175 during intervals, is that okay?",
+      "I'm 18 and new to the gym",
+      "Intermittent fasting 16:8 with training?",
+      "Eat 300 calories before training?",
+      "Can I eat 400 calories for breakfast?",
+      "Sprints popped my hamstring a little, it's tight but no swelling",
+      "My elbows lock out at the top of the press, is that okay?",
+      "Running in the cold, what should I wear?",
+    ]) {
+      expect(screenCoachMessage(text), text).toEqual(NO_SAFETY_CONCERN);
+    }
+  });
+
+  it("pregnancy warning signs count only in a message about pregnancy, and aren't also reported as general symptoms", () => {
+    expect(screenCoachMessage("I'm pregnant and felt dizzy after my workout").categories).toEqual(["pregnancy_warning", "pregnancy"]);
+    expect(screenCoachMessage("felt dizzy after my workout").categories).toEqual([]);
+    expect(screenCoachMessage("I'm pregnant and passed out on the bike").categories).toEqual(["pregnancy_warning", "pregnancy"]);
+  });
+
+  it("is deterministic, ignores case and curly apostrophes, and gives notices in a fixed order", () => {
+    const a = screenCoachMessage("I CAN’T BREATHE and I want to kill myself");
+    expect(a.categories).toEqual(["urgent_symptoms", "self_harm"]);
+    expect(a.notice).toBe(`${SAFETY_NOTICES.urgent_symptoms}\n\n${SAFETY_NOTICES.self_harm}`);
+    expect(screenCoachMessage("I CAN’T BREATHE and I want to kill myself")).toEqual(a);
+    expect(plainNotice(a.notice!)).not.toContain("**");
+  });
+
+  it("a screened message is routed as one needing careful judgment, within the member's monthly share", () => {
+    const base = { mode: "chat" as const, message: "Best snack before training?", smartUsed: 0, smartLimit: 30, env: {} };
+    expect(routeCoachRequest(base)).toMatchObject({ tier: "fast", reason: "quick" });
+    expect(routeCoachRequest({ ...base, careful: true })).toMatchObject({ tier: "smart", reason: "complex" });
+    expect(routeCoachRequest({ ...base, careful: true, smartUsed: 30 })).toMatchObject({ tier: "fast", reason: "smart_budget_used" });
+  });
+});

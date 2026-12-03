@@ -47,6 +47,8 @@ export function classifyCoachMessage(message: string): CoachTaskKind {
 export interface RouteInput {
   mode: "chat" | "plan";
   message: string;
+  /** The safety screen found something in this message (safety-screen.ts): treated as needing careful judgment. */
+  careful?: boolean;
   /** Larger-model requests already used this month. */
   smartUsed: number;
   /** The plan's monthly cap on larger-model requests. */
@@ -68,7 +70,7 @@ export interface Route {
 export function routeCoachRequest(input: RouteInput): Route {
   const ids = coachModelIds(input.env);
   if (input.mode === "plan") return { model: ids.smart, tier: "smart", reason: "plan" };
-  if (classifyCoachMessage(input.message) === "quick") return { model: ids.fast, tier: "fast", reason: "quick" };
+  if (!input.careful && classifyCoachMessage(input.message) === "quick") return { model: ids.fast, tier: "fast", reason: "quick" };
   const chatBudget = Math.max(0, input.smartLimit - Math.min(PLAN_RESERVE, input.smartLimit));
   if (input.smartUsed < chatBudget) return { model: ids.smart, tier: "smart", reason: "complex" };
   return { model: ids.fast, tier: "fast", reason: "smart_budget_used" };
