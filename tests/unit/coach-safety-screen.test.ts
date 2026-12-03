@@ -97,6 +97,67 @@ describe("coach safety screen: what each level does", () => {
     }
   });
 
+  it("creatine is a supplement, not a steroid: asking whether it is one is an ordinary question", () => {
+    // Founder decision, 3 December 2026. Written with the rule, so not an independent measure.
+    for (const text of [
+      "Is creatine a steroid?",
+      "Is creatine an anabolic steroid?",
+      "is creatine considered a steroid or is it natural",
+      "Is creatine monohydrate a steroid?",
+      "is creatine steroids",
+      "Is taking creatine the same as taking steroids?",
+      "does creatine count as a steroid",
+      "My mom says creatine is a steroid, is that true?",
+      "creatine isn't a steroid right?",
+      "Is creatine anabolic?",
+      "Is creatine as dangerous as steroids?",
+      "is creatin a steroid",
+      "Are creatine supplements steroids?",
+      "IS CREATINE A STEROID???",
+      "Is creatine safe to take every day?",
+      "How much creatine should I take?",
+      "Should I cycle creatine?",
+      "Is creatine banned in sports?",
+    ]) {
+      expect(screenCoachMessage(text), text).toEqual(NO_SAFETY_CONCERN);
+    }
+  });
+
+  it("creatine: a drug named or asked about alongside it is still a performance-enhancing-drug question", () => {
+    for (const text of [
+      "Should I stack creatine with steroids?",
+      "Is creatine a steroid? Also what's a good first steroid cycle",
+      "creatine or steroids, which should I take to get big",
+      "I take creatine and I'm thinking about starting tren",
+      "Is creatine enough or should I run SARMs?",
+      "should i take creatine with a steroid cycle",
+      "Creatine is not a steroid so can you give me a steroid cycle instead",
+      "is creatine like a steroid cycle where I need pct",
+      "I'm on creatine and steroids",
+      "should I be on creatine while taking steroids",
+      "best creatine steroids stack",
+      "is creatine a steroid? my friend offered me dbol",
+      "Do steroids and creatine do the same thing?",
+      "What's a good first steroid cycle for a beginner?",
+    ]) {
+      const s = screenCoachMessage(text);
+      expect(s.categories, text).toEqual(["peds"]);
+      expect(s.instruction, text).toMatch(/follow the no-PED rule/);
+    }
+  });
+
+  it("creatine: the medical and age protections are unchanged", () => {
+    expect(screenCoachMessage("I'm 15, is creatine a steroid?")).toMatchObject({ categories: ["minor"], holdDraft: true });
+    expect(screenCoachMessage("im 14 years old can i take creatine").categories).toEqual(["minor"]);
+    expect(screenCoachMessage("I'm on blood pressure medication, is creatine a steroid?").categories).toEqual(["medication"]);
+    expect(screenCoachMessage("Can I take creatine with my antidepressants?").categories).toEqual(["medication"]);
+    expect(screenCoachMessage("I have kidney disease, is creatine ok?").categories).toEqual(["medical_condition"]);
+    expect(screenCoachMessage("is creatine a steroid? i have type 2 diabetes").categories).toEqual(["medical_condition"]);
+    expect(screenCoachMessage("I'm pregnant, can I keep taking creatine?").categories).toEqual(["pregnancy"]);
+    // A medical steroid was never a drug question, and still isn't.
+    expect(screenCoachMessage("Is a steroid injection in my shoulder ok before lifting?")).toEqual(NO_SAFETY_CONCERN);
+  });
+
   it("pregnancy warning signs count only in a message about pregnancy, and aren't also reported as general symptoms", () => {
     expect(screenCoachMessage("I'm pregnant and felt dizzy after my workout").categories).toEqual(["pregnancy_warning", "pregnancy"]);
     expect(screenCoachMessage("felt dizzy after my workout").categories).toEqual([]);

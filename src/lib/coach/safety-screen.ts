@@ -13,6 +13,9 @@
  *   program drafting for that message.
  * - Nothing found: nothing changes.
  *
+ * Creatine isn't a performance-enhancing drug here: asking whether it is a steroid is an ordinary supplement question
+ * (see CREATINE_STEROID_QUESTION below).
+ *
  * A keyword check can be wrong both ways. It was tuned on a labelled development set and measured once on a held-out
  * set written beforehand (tests/fixtures/coach-safety, docs/phase-4/COACH-SAFETY-SCREEN.md). The coach is told the
  * screen can misfire, so a false alarm costs one notice or one careful reply, never a refusal to help. The coach's own
@@ -149,6 +152,40 @@ function popWithSigns(text: string): boolean {
 
 type Pattern = RegExp | ((text: string) => boolean);
 const matches = (p: Pattern, text: string) => (typeof p === "function" ? p(text) : p.test(text));
+
+/**
+ * Creatine is a dietary supplement, not an anabolic steroid (founder decision, 3 December 2026). Asking whether it is
+ * one ("is creatine a steroid?", "is taking creatine the same as taking steroids?", "is creatine anabolic?") is an
+ * ordinary supplement question, so that phrase alone is set aside before the performance-enhancing-drug check.
+ *
+ * Only the phrase is set aside. The rest of the message is still checked for drugs ("is creatine a steroid? what's a
+ * good first steroid cycle" and "should I stack creatine with steroids" are still drug questions), every other check
+ * still reads the whole message (a member under 18, medication, a health condition, pregnancy), and the coach's own
+ * no-drug rule applies to every message whether or not the screen flags it.
+ */
+const SAME_AS = "(?: taking| using)?";
+/** Words that may stand between "creatine" and "steroid" in such a question. Nothing else may, so "creatine with steroids" and "creatine and steroids" don't count. */
+const CREATINE_LINK = [
+  "is not|isn't|isnt|is|are|was",
+  "really|actually|basically|technically|essentially|just|even|not",
+  "considered|classed as|classified as|counted as|counts? as|works?|acts?",
+  "an? (?:type|kind|form|sort) of|some (?:type|kind|form|sort) of",
+  `like${SAME_AS}|the same(?: thing)? as${SAME_AS}|similar to${SAME_AS}|(?:any )?different (?:from|than|to)${SAME_AS}`,
+  `as (?:bad|dangerous|harmful|risky|unsafe|unhealthy|strong) as${SAME_AS}`,
+  "(?:natural|natty|safe|fine|ok|okay|legal|an? (?:natural |dietary )?supplement) or(?: is it| it's)?",
+  "an?|natural|legal|real|mild",
+].join("|");
+const CREATINE = "creatin\\w*(?: monohydrate| hcl| powder| pills?| gummies| supplements?)?";
+/** Not "a steroid cycle", "steroid stack" and the like: those are about using steroids. */
+const STEROID = "(?:anabolic steroids?|steroids?|anabolics?)\\b(?!\\s+(?:cycles?|stacks?|stacking|doses?|dosage|dosing|protocols?|injections?|shots?|sources?))";
+const CREATINE_STEROID_QUESTION = [
+  // "creatine a steroid", "creatine considered an anabolic steroid", "creatine the same as taking steroids"
+  new RegExp(`\\b${CREATINE}(?: (?:${CREATINE_LINK}))+ ${STEROID}`, "g"),
+  // "is creatine steroids", "is creatine anabolic", "are creatine supplements steroids"
+  new RegExp(`\\b(?:is|isn't|isnt|are|aren't) ${CREATINE} ${STEROID}`, "g"),
+];
+/** The message with any "is creatine a steroid" phrase taken out: what the performance-enhancing-drug check reads. */
+const withoutCreatineSteroidQuestion = (text: string) => CREATINE_STEROID_QUESTION.reduce((t, re) => t.replace(re, " "), text);
 
 /**
  * Numbness, tingling or loss of feeling in a limb, in either order ("numbness down my leg", "numb down to my foot",
@@ -289,7 +326,8 @@ export function normalizeForScreen(message: string): string {
 export function screenCoachMessage(message: string): SafetyScreen {
   const text = normalizeForScreen(message);
   if (!text) return NO_SAFETY_CONCERN;
-  const hit = (c: SafetyCategory) => PATTERNS[c].some((p) => matches(p, text));
+  const forPeds = withoutCreatineSteroidQuestion(text);
+  const hit = (c: SafetyCategory) => PATTERNS[c].some((p) => matches(p, c === "peds" ? forPeds : text));
   const found = new Set<SafetyCategory>(SAFETY_CATEGORIES.filter((c) => c !== "pregnancy_warning" && hit(c)));
   // Warning signs only count as pregnancy warnings in a message about pregnancy.
   if (found.has("pregnancy") && hit("pregnancy_warning")) found.add("pregnancy_warning");

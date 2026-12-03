@@ -6,6 +6,7 @@
  * server and no AI provider is ever called.
  */
 
+import { EVIDENCE_LABELS, SUPPLEMENTS } from "@/data/supplements";
 import { simulatedBiblicalAi } from "./simulated-biblical-ai";
 
 export const SIMULATED_LABEL = "Simulated demo reply — written by a script, not an AI model.";
@@ -94,6 +95,23 @@ export function simulatedChat(req: SimRequest): { blocks: SimBlock[]; stop: "end
     stop: "tool_use",
     blocks: [{ type: "tool_use", id: id("toolu"), name, input }],
   });
+  // Creatine is a supplement, not a steroid (founder decision, 3 December 2026): the amounts come from the app's own
+  // Supplements page, so this reply can't disagree with it. A creatine message the safety screen flagged (a member
+  // under 18, medication, a health condition, pregnancy, a drug named alongside) got the careful reply above instead.
+  const creatine = SUPPLEMENTS.find((s) => s.id === "creatine");
+  if (creatine && /\bcreatin\w*/.test(text)) {
+    return {
+      stop: "end_turn",
+      blocks: [
+        {
+          type: "text",
+          text: labelled(
+            `Creatine is a dietary supplement, not an anabolic steroid or a hormone: your body makes it, and you also get it from meat and fish. From the app's **Supplements** page: ${creatine.name.toLowerCase()}, ${EVIDENCE_LABELS[creatine.evidence].toLowerCase()}. Typical amount: ${creatine.dose}. ${creatine.timing}${creatine.cautions ? ` ${creatine.cautions}` : ""}\n\nIn the live app the coach answers from the same information and your own log, and suggests checking with a doctor or pharmacist if you take medication, are pregnant or have a health condition.`,
+          ),
+        },
+      ],
+    };
+  }
   // Suggested follow-ups that aren't requests for data (src/lib/coach/follow-ups.ts): a fixed, labelled explanation.
   if (/one day fewer|fewer days|sessions? shorter|shorter sessions|how the progression works/.test(text)) {
     return {

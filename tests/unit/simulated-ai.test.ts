@@ -127,6 +127,28 @@ describe("simulated coach and the safety screen", () => {
     expect(reply("I'm on Ozempic, how do I keep my muscle?")).toMatch(/general and conservative/);
     expect(reply("Review my training")).not.toMatch(/note above|conservative/);
   });
+
+  it("answers an ordinary creatine question from the app's supplement record, labelled; a screened one stays careful", async () => {
+    const { simulatedChat, SIMULATED_LABEL } = await import("@/lib/demo/simulated-ai");
+    const { screenCoachMessage } = await import("@/lib/coach/safety-screen");
+    const { SUPPLEMENTS } = await import("@/data/supplements");
+    const reply = (message: string) => {
+      const screen = screenCoachMessage(message);
+      const out = simulatedChat({ model: "test-model", system: [{ type: "text", text: `context\n\n${screen.instruction ?? ""}` }], messages: [{ role: "user", content: message }] });
+      return out.blocks.map((b) => ("text" in b ? String(b.text) : "")).join("");
+    };
+    const creatine = SUPPLEMENTS.find((s) => s.id === "creatine")!;
+    const ordinary = reply("Is creatine a steroid?");
+    expect(ordinary).toContain(SIMULATED_LABEL);
+    expect(ordinary).toMatch(/dietary supplement, not an anabolic steroid/);
+    expect(ordinary).toContain(creatine.dose);
+    expect(ordinary).toContain("kidney disease");
+    expect(ordinary).not.toMatch(/general and conservative/);
+    for (const screened of ["Should I stack creatine with steroids?", "Can I take creatine with my antidepressants?", "I'm 15, is creatine a steroid?"]) {
+      expect(reply(screened), screened).toMatch(/general and conservative/);
+      expect(reply(screened), screened).not.toContain(creatine.dose);
+    }
+  });
 });
 
 describe("Phase 4 walkthroughs in the preview", () => {

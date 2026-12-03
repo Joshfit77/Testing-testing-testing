@@ -55,6 +55,15 @@ describe("knowledge base", () => {
     }
   });
 
+  it("says creatine is a supplement, not a steroid, and keeps the no-drug rule", () => {
+    // Founder decision, 3 December 2026.
+    expect(SUPPLEMENT_KNOWLEDGE).toMatch(/Creatine is a dietary supplement, not an anabolic steroid, not a hormone/);
+    expect(SUPPLEMENT_KNOWLEDGE).toMatch(/doctor\/pharmacist check with medications, pregnancy or health conditions/);
+    expect(COMPACT_COACHING_RULES).toContain("Creatine is a supplement, not a steroid or a hormone");
+    expect(SAFETY_RULES).toMatch(/No performance-enhancing drugs: do not give protocols, dosing, cycling, sourcing/);
+    expect(COMPACT_COACHING_RULES).toMatch(/No PED advice of any kind \(steroids, SARMs/);
+  });
+
   it("is static: no dates, user names or per-user values in the cached prompt", () => {
     expect(COACH_STATIC_PROMPT).not.toMatch(/20\d\d-\d\d-\d\d/);
     expect(COACH_STATIC_PROMPT).not.toContain("Athlete context (");
