@@ -2,13 +2,14 @@
 
 **Realistic 2D exercise demonstrations: a redrawn anatomical athlete, an audit of all 217 exercises, a muscle
 review, the demonstration player, room for filmed video later, and measured performance.**
-3 December 2026. Added the same day: section 16, the Cable Chest Fly redrawn after the owner's review.
+3 December 2026. Added the same day: section 16, the Cable Chest Fly redrawn after the owner's review; section 17,
+the preview branch moved to Phase 3, the secret scan resolved, and weekly muscle volume decided.
 
 ## 1. Outcome
 
 Phase 3 is complete on the development branch. The private preview was built from that branch and checked, here
-and on GitHub. **The branch your existing codespace follows has not been moved to it yet: that one step needs your
-go-ahead (section 15).** Nothing was merged into `main`, nothing was deployed, no production database was touched,
+and on GitHub. **With your approval of 3 December, the branch your existing codespace follows was moved forward to
+it, and GitHub's checks passed on it (section 17).** Nothing was merged into `main`, nothing was deployed, no production database was touched,
 and nothing was spent. Advanced Fitness AI, membership pricing and payments were not touched.
 
 What the directive asked to be reported:
@@ -54,14 +55,13 @@ Eight things to know before reading on:
    smaller in those pictures (section 3, "Framing").
 6. **The heart and lungs were listed as a muscle on 12 exercises.** They are now shown as a training focus, on
    their own line, and never as a muscle (section 4).
-7. **One decision about the app is yours.** The muscle corrections slightly change how sets of cardio, conditioning
-   and mobility exercises count toward weekly muscle volume. The counting rule was left alone; engineering
-   recommends counting strength sets only (section 8, item 1).
+7. **Weekly muscle volume: decided by you on 3 December.** It now counts strength and core sets only; cardio,
+   conditioning, plyometric and mobility sets are no longer counted as sets for a muscle (section 17).
 8. **GitHub's checks failed the first time they were run on this phase. None of the failures was in Phase 3's
    work.** Two were tests whose result depended on the hour they ran at, 04:23 UTC: an awards test written in
    Phase 2, and the preview's tour in Safari's engine. Both were reproduced, corrected in the tests and run again.
-   The third is the secret scan: it flags two made-up values in a test file written on 1 December, and stays red
-   until you allow them, as you did for four others on 20 November (section 9, "On GitHub").
+   The third was the secret scan, on two made-up values in a test file written on 1 December. With your approval it
+   was resolved on 3 December and now passes (section 17).
 
 ## 2. What was done, by section of the directive
 
@@ -359,11 +359,9 @@ change the picture, so it is reported here and not hidden.
 
 ## 8. Decisions engineering made that are yours to overrule
 
-1. **Weekly muscle volume.** The corrected muscle lists change, slightly, how a logged set of a cardio,
-   conditioning or mobility exercise counts toward a muscle's weekly total (at most half a set more per logged set,
-   in the direction of over-counting). The counting rule was not changed, because it belongs to the training review
-   and would alter numbers members already see. Recommended: count strength sets only. The measured effect is in
-   `docs/animation/PHASE3_MUSCLE_REVIEW.md`.
+1. **Weekly muscle volume. Decided by you on 3 December** (section 17): strength sets only. Two readings in carrying
+   it out are engineering's and yours to overrule: **core** exercises count (loaded ab work is resistance training),
+   and **plyometric** exercises (jumps, throws) do not.
 2. **The athlete is still the one male figure** of the owner's earlier reference, drawn without a shirt so that the
    worked muscles can be seen. No second athlete was drawn.
 3. **The look**: an anatomical illustration with flat shading. No gloss, blur or photographic texture, following the
@@ -473,7 +471,7 @@ test keeps the two in step. The app's own files are identical in `253c99a8` and 
 | Codespace container: killed and started again, the sample member's data is still there | 4 of 4 passed |
 | Codespace container: a codespace that is behind takes the latest version and leaves edited files alone | Passed |
 
-**The secret scan needs your decision.** Both findings are in `tests/unit/preview-front-door.test.ts`, a test that
+**The secret scan needed your decision; it was resolved on 3 December (section 17).** Both findings are in `tests/unit/preview-front-door.test.ts`, a test that
 checks the preview's waiting page never shows a key when a start fails. To check that, it feeds the page two
 made-up values shaped like keys: a token whose signature is the words "signature-signature", and a placeholder
 that ends in "abcdef123456". Neither opens anything. The scan reads every commit ever
@@ -570,12 +568,10 @@ demonstrations themselves need no database change. **Not run on any production o
 
 **For the founders**
 
-1. Whether to move the preview branch forward to this work (section 15). Until then your existing codespace
-   shows Phase 2.
-2. Whether to allow the two made-up test values in the secret scan (section 9, "On GitHub"). Until then that one
-   job on GitHub is red.
-3. Whether sets of cardio, conditioning and mobility exercises should keep counting toward weekly muscle volume
-   (section 8, item 1).
+1. ~~Whether to move the preview branch forward~~: approved and done on 3 December (section 17).
+2. ~~The two made-up test values in the secret scan~~: approved and resolved on 3 December (section 17).
+3. ~~Weekly muscle volume~~: decided on 3 December (section 17). Whether core should count and plyometric should
+   not (section 8, item 1) is still yours to overrule.
 4. The other ten judgement calls in section 8.
 5. Whether, and with whom, to arrange the qualified review.
 6. When to release, and when to apply migration 106 (only needed once reviewed media is to be added).
@@ -638,8 +634,8 @@ report, its eleven pictures and the last additions to the performance report are
 
 | Branch | Commit | What it is |
 |---|---|---|
-| `claude/sharp-cray-8y0uuv` | `83f0d462`, then `fc77a2fe` (this report), then the Cable Chest Fly correction (section 16) | The development branch. All of Phase 3 is here, pushed |
-| `claude/narrow-gate-biblical-ai` | `140ac580` | The branch your existing codespace follows. **Not moved: still the end of Phase 2**, waiting for your go-ahead (section 15) |
+| `claude/sharp-cray-8y0uuv` | `83f0d462`, then `fc77a2fe` (this report), then the commits of sections 16 and 17 | The development branch. All of Phase 3 is here, pushed |
+| `claude/narrow-gate-biblical-ai` | The same commit as the development branch | The branch your existing codespace follows. **Moved forward on 3 December with your approval**, from `140ac580` (the end of Phase 2), with no merge and nothing forced (section 17) |
 | `claude/premium-ux-refinement` | `15d621b1` | The earlier checkpoint from before Phase 2. Untouched |
 | `main` | `aad49a15` | Untouched |
 
@@ -655,23 +651,22 @@ No other branch was changed, and none was deleted.
 | `253c99a8` | Equipment beside the athlete kept whole, the visual regression record, the preview labelled Phase 3. **The last commit of the phase's own work that changes the app** |
 | `83f0d462` | Tests only: two checks no longer depend on the hour they run at |
 | `fc77a2fe` | Documents only: this report and its pictures |
-| The one after it | The Cable Chest Fly redrawn after your review (section 16). **Changes the app: one exercise's animation, and an option in the drawing code that only that exercise uses.** A report cannot contain its own commit's hash; it is in the hand-over message |
+| `af577d29` | The Cable Chest Fly redrawn after your review (section 16). **Changes the app: one exercise's animation, and an option in the drawing code that only that exercise uses** |
+| `60bdce73` | Tests and scan settings only: the secret scan resolved (section 17) |
+| `01ca8fba` | Weekly muscle volume counts strength and core sets only (section 17). **Changes the app** |
+| The one after it | A test's time allowance, and this report brought up to date (section 17). A report cannot contain its own commit's hash; it is in the hand-over message |
 
 There is no pull request.
 
 ## 15. The preview
 
-**Where it stands.** The preview of Phase 3 was built and checked from the development branch
-(`claude/sharp-cray-8y0uuv`), here and on GitHub (section 9). Your existing codespace follows a different branch,
-`claude/narrow-gate-biblical-ai`, and takes whatever is on it. That branch still holds Phase 2. In Phases 1 and 2
-it was moved forward at the end of the phase; this time the session's safety rules stopped that push, because this
-work is allowed onto the development branch only unless you say otherwise. The step was not forced or worked
-around. Nothing is wrong with the preview; one branch pointer is waiting for your go-ahead.
+**Where it stands (updated 3 December).** Your existing codespace follows `claude/narrow-gate-biblical-ai`. With your
+approval it was moved forward to Phase 3, with no merge and nothing overwritten, and GitHub's two preview checks ran
+on it and passed (section 17). Way 1 below is therefore ready; only its steps remain for you.
 
 No Terminal, nothing to install, nothing to pay for, either way:
 
-**Way 1 (recommended): say "update the preview branch".** It is then moved forward to this work, with no merge and
-nothing overwritten, and GitHub's two preview checks run on it by themselves. After that:
+**Way 1 (recommended; the branch has now been moved): open the preview.**
 
 1. Go to <https://github.com/codespaces>, open your codespace's **...** menu, choose **Stop codespace**, then open
    it again. It takes the new version by itself and rebuilds (about five minutes, shown on the waiting page).
@@ -690,7 +685,7 @@ toward the free storage that GitHub gives a personal account each month, so dele
 
 3. The app opens on Home as the sample member. The small chip in the bar at the top reads **Phase 3** and the
    first eight characters of the commit it was built from (given in the hand-over message). If it reads Phase 2,
-   the codespace is on the preview branch and that branch has not been moved yet.
+   the codespace has not taken the new version yet: stop it and open it again (step 1).
 4. Tap **Test guide**. Under **New in this update**, the exercise library entry says what changed, and seven
    entries beneath it open the seven reference demonstrations directly: Barbell Back Squat, Barbell Bench Press,
    Conventional Deadlift, Dumbbell Biceps Curl, Lat Pulldown, Medicine Ball Scoop Toss and 5-10-5 Pro Agility
@@ -770,4 +765,121 @@ result is in the hand-over message.
   and the Band Pull-Apart (at the start the arms point at the viewer and are drawn short). The depth drawing made
   for the chest fly can be switched on for each of them. That was not done here because each needs its own look
   and its own tests, and you asked about the chest fly.
-- The preview branch has still not been moved (section 15). When it is, it will carry this correction too.
+- The preview branch now carries this correction (section 17).
+
+## 17. Added after your approval: the preview moved, the secret scan resolved, weekly volume decided
+
+**What you said, on 3 December:** "I approve updating the designated private preview branch to include all
+completed Phase 3 improvements… Investigate the two values flagged by the GitHub secret scanner… For weekly
+muscle-volume analytics, count qualifying strength-training sets rather than automatically counting cardio,
+mobility or conditioning activities as strength sets… Do not merge into main, deploy to production or begin Phase 4
+until this work is verified."
+
+### The secret scan
+
+**The two values were checked independently and are not credentials.** Both are in
+`tests/unit/preview-front-door.test.ts`, written on 1 December, which checks that the preview's waiting page never
+shows a key when a start fails.
+
+| Finding | What it was | Why it is not a real credential |
+|---|---|---|
+| A token in the shape of a signed login token | Three parts. Decoded, they read `{"alg":"HS256","typ":"JWT"}`, `{"role":"service_role"}`, and the words "signature-signature" where a signature belongs | It names no issuer, no project and no expiry, and its "signature" is two words, so no server would accept it. It matches no key anywhere else in the repository, in any branch's history |
+| A value in the shape of a Supabase secret key | `sb_secret_` followed by "abcdef123456" | A real key of this kind is long and random. This is a counting sequence of twelve characters, and it appears nowhere else in the repository |
+
+**What was done.**
+
+1. **The values were replaced by clearly fake ones** that only have the shape the waiting page must hide, and say
+   what they are: `eyJ-FAKE-TEST-ONLY.NOT-A-REAL-TOKEN.NOT-SIGNED` and `sb_secret_FAKE-TEST-ONLY`. The test checks the
+   same thing as before, and passes.
+2. **The old values stay in one earlier commit**, because the scan reads every commit ever made and history on a
+   shared branch is never rewritten. For that one commit only, an exact exception was added to `.gitleaksignore`:
+   two lines, each naming the commit (`175de990`), the file, the rule and the line. It is dated, quotes your
+   approval and gives the reason. **The scan's rules were not changed and nothing else was excluded:** the same
+   values in any other commit or file, or a new key on the same line of a new commit, are still caught. That last
+   case was tried on purpose with a throwaway commit here (which was then removed): the scan caught it.
+3. **Result.** Here: 990 commits scanned on every branch, no leaks. On GitHub: the secret scan **passed** on both
+   branches (990 commits, no leaks), and the check of the production dependencies that runs after it found none.
+
+### Weekly muscle volume
+
+**The rule now:** a logged set counts toward a muscle's weekly sets only when the exercise is a **strength** or a
+**core** exercise. Cardio, conditioning, plyometric and mobility sets count for nothing there. The kind of exercise
+is read from the database, not guessed from its name.
+
+| | Counts toward weekly sets |
+|---|---|
+| Strength (89 exercises) | Yes, as before: 1 set for a primary muscle, half a set for a secondary one |
+| Core (12) | Yes. Loaded ab work such as a cable crunch is resistance training. **Engineering's reading; yours to overrule** |
+| Cardio (10), conditioning (21), mobility (11) | **No** (your decision) |
+| Plyometric (13): jumps and throws | **No.** They train power, not volume for a muscle. **Engineering's reading; yours to overrule** |
+
+**Where it applies:** the muscle map's "sets this week" and the list of exercises under each muscle, and the weekly
+training review used by the coach. The program audit already counted strength sets only. Strength ranks already used
+loaded lifts only. Nothing a member logged was changed; only what is counted. The muscle map now says under its
+legend: "Counts strength and core sets. Cardio, conditioning, jumps and stretches are not counted as sets for a
+muscle." The decision and the rule are also in `docs/animation/PHASE3_MUSCLE_REVIEW.md`.
+
+**Tested:** a squat counts and a run, a stretch, a box jump and a burpee do not, in the unit tests (which fail if the
+rule is switched back to counting everything), and the same mix logged against the isolated test database gives
+the expected numbers on the muscle map: quadriceps 2 sets from the squat only, calves 0, abdominals 3 (the crunch's
+2 sets plus half of each squat set, because the squat lists core as a secondary muscle; the burpee, which also lists
+core, adds nothing).
+
+### The preview branch
+
+`claude/narrow-gate-biblical-ai` was moved from `140ac580` (the end of Phase 2) to `01ca8fba`, and then to the
+commit that holds this report. Both moves were checked first to be pure fast-forwards: every earlier commit, of
+Phases 1, 2 and 3, is still on it, nothing was merged, nothing was forced, and `140ac580` stays a checkpoint you can
+return to. `main` (`aad49a15`) and every other branch were not touched. Nothing was deployed, no production database
+was touched, and nothing was spent.
+
+### Checks on `01ca8fba`
+
+**Here**, one check at a time:
+
+| Check | Result |
+|---|---|
+| Type check, lint | No errors |
+| Unit tests | 363 files, 5,713 tests passed, 1 skipped |
+| Integration tests, against the test database rebuilt from nothing | 109 files passed, 1 skipped; 763 tests passed, 1 skipped |
+| Production build | Built |
+| Browser tests: the muscle map and the demonstration player (three files, Chromium at phone size) | 8 of 8 passed |
+| Secret scan, every commit of every branch | 990 commits, no leaks |
+
+The first integration run here failed 3 tests that check AI features ship switched off. The cause was the test
+database itself: the preview had been started on it earlier, and the preview switches those features on for its
+sample member. Rebuilt from nothing, as GitHub always does, all 763 passed. Nothing in the app was changed for it.
+
+**On GitHub:**
+
+| Check | Branch | Result |
+|---|---|---|
+| CI: secret scan and production dependency audit | both | **Passed.** 990 commits, no leaks; no advisories in production dependencies |
+| CI: integration tests | both | Passed. 109 files passed, 1 skipped |
+| CI: type check, lint, unit tests, production build | preview branch | Passed. 363 files |
+| CI: type check, lint, unit tests, production build | development branch | **One test failed: it ran out of time**, 5.1 seconds against an allowance of 5, on the same commit that passed on the other branch. It is a Biblical AI retrieval test from an earlier phase; it builds the Scripture index on its first question. It takes 3.8 seconds here. It was given the same allowance as its neighbouring retrieval tests (120 seconds), in the commit that holds this report, and checked again |
+| Preview check: the tour in Chromium and Safari's engine, the version indicator, accessibility, recovery drill, the demo's own suite | preview branch (started by the move) and development branch | Passed: 22 of 22 tour, 6 of 6 accessibility, 40 passed and 2 skipped in the demo's suite |
+| Codespace container: built from nothing, the tour at phone and laptop size, the version indicator, restart, a codespace that is behind updating itself | preview branch | Passed: 22 of 22 and 11 of 11 tour; 4 of 4 restart |
+
+**The version indicator was read in the real codespace container:** it says **Phase 3: Realistic 2D exercise
+demonstrations**, names the branch, and shows the exact commit `01ca8fbafc42623aea4c19b6bb33010b770963be`, the one
+the container was built from. The tour test checks the same three things, and passed in Chromium, in Safari's engine
+and at laptop size.
+
+Runs: [CI, preview branch](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47109756477),
+[CI, development branch](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47109752433),
+[Preview check](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47109647642),
+[Codespace container](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47109647632),
+[Preview check, development branch](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47109760066).
+The runs on the commit that holds this report are in the hand-over message.
+
+**Known, and not changed here:** when GitHub installs every package, including the tools used only to build and test
+the app, npm reports 2 advisories, in `cross-spawn` and `tar`, which arrive indirectly through development tools.
+Neither is part of the app members use: the audit of production dependencies finds none. Updating them is a
+dependency change, left for when you choose.
+
+### Still true
+
+- Phase 4 was not started. Nothing was merged into `main` and nothing was deployed.
+- Biblical AI stays off for members; in the preview its answers are simulated and labelled.
+- **No qualified exercise professional has reviewed the 217 demonstrations or the muscle lists** (section 13).

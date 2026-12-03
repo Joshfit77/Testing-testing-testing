@@ -50,5 +50,7 @@ describe("Biblical AI evaluation set", () => {
     }
     expect(named).toBeGreaterThan(20);
     expect(misses).toEqual([]);
-  });
+    // Runs the full retrieval (and, on the first call, builds the Scripture index) for every named question; on a
+    // busy GitHub runner that took 5.1 s against the default 5 s on 3 December. Same allowance as the retrieval tests.
+  }, 120_000);
 });
