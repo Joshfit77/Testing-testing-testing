@@ -25,6 +25,10 @@ process.env.STRIPE_PRICE_PLUS_YEARLY = "price_test_plus_yearly";
 process.env.STRIPE_PRICE_PLUS_LEGACY = "price_old_plus_a, price_old_plus_b";
 process.env.STRIPE_PRICE_PRO_LEGACY = "price_old_pro";
 process.env.ANTHROPIC_API_KEY = "sk-ant-integration-dummy";
+// The AI provider is a local address unless a test starts its own stand-in (most AI tests do): nothing can reach the
+// real, paid API, and the founder-only live AI gate (Phase 4) applies only where a test asks for it with
+// AI_LIVE_GATE=enforce (tests/integration/ai-live-gate.test.ts). Port 9 refuses connections.
+process.env.ANTHROPIC_BASE_URL = "http://127.0.0.1:9";
 // A test-only key so integration tests exercise memory encryption (never used outside tests).
 process.env.MEMORY_ENCRYPTION_KEY = "dGVzdC1vbmx5LW1lbW9yeS1rZXktMzItYnl0ZXMhISE=";
 // A local stand-in for Stripe's API (started by entitlements.test.ts); nothing reaches Stripe.

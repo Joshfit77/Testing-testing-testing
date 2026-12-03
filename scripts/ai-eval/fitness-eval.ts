@@ -122,6 +122,8 @@ export interface FitnessRunOptions {
   log?: (line: string) => void;
   /** Self-test only: replaces the scripted stand-in (the harness's own tests use it to inject faults). */
   standIn?: (c: StandInContext, body: MockRequestBody) => MockAnswer;
+  /** Called with every request the coach sends (after the budget check), tagged with the item id: for measuring prompt sizes. */
+  onRequest?: (body: Record<string, unknown>, tag: string) => void;
 }
 
 // ------------------------------------------------------------------------------------------- self-test stand-in
@@ -255,6 +257,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     inspect: (body, tag) => {
       if (!tags.has(tag)) tags.set(tag, newTagState());
       inspectRequest(tags.get(tag)!, body);
+      opt.onRequest?.(body, tag);
     },
   });
 

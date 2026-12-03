@@ -85,6 +85,10 @@ These figures come from `channelEconomics()` and are checked by `tests/unit/ai-e
 
 ## What a request costs (expected, cold cache)
 
+> Phase 4 (2026-12-03): the coach's requests are larger, and the estimates are higher ($0.0044 Haiku chat, $0.099
+> Sonnet chat, $0.145 program draft, cold). See `docs/phase-4/COST-ESTIMATES.md`, including the decision it raises
+> about the heavy cold-cache case. The figures below are the amounts the server holds and were not changed.
+
 | Request | Model | Expected cost | Held while running |
 |---|---|---|---|
 | Chat, fast | Haiku 5.5 | $0.0034 | $0.0034 |

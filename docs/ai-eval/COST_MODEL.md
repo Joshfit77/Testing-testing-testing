@@ -1,5 +1,9 @@
 # AI coach cost and performance model
 
+> **Superseded for the Phase 4 coach (2026-12-03):** request sizes were re-measured and the estimates redone in
+> `docs/phase-4/COST-ESTIMATES.md`. The figures below are the 2026-11-02 model, kept as the baseline that the member
+> budget and the larger-model allowance were sized from.
+
 **What is measured and what is modelled.** Prices are verified, and so are the sizes of the prompts the app sends
 (measured on this branch, 2026-11-02). Output lengths, tool rounds and latency are **assumptions until a live run
 measures them**: there is no API key here, so no live call was made. After a live run,

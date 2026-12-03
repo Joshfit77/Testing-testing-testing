@@ -212,6 +212,9 @@ export function channelEconomics(aiMicros: number, prices?: { monthCents: number
  * Expected (not worst-case) cost of one request, used to hold budget while a request is running and to size the
  * allowance. Chat figures are the cold-cache costs from docs/ai-eval/COST_MODEL.md (1.5 rounds, 900/1,600 output
  * tokens per round); the rest are sized from each feature's max_tokens. The real cost replaces the hold afterwards.
+ * Phase 4's larger requests are estimated higher (docs/phase-4/COST-ESTIMATES.md: $0.0044 / $0.099 / $0.145 cold).
+ * These figures were left as they are: they also size the allowance check, so changing them is the founder's decision,
+ * best taken on measured costs.
  */
 export const EXPECTED_COST_MICROS = {
   chat_fast: 3_400,
