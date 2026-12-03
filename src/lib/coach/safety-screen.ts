@@ -150,6 +150,17 @@ function popWithSigns(text: string): boolean {
 type Pattern = RegExp | ((text: string) => boolean);
 const matches = (p: Pattern, text: string) => (typeof p === "function" ? p(text) : p.test(text));
 
+/**
+ * Numbness, tingling or loss of feeling in a limb, in either order ("numbness down my leg", "numb down to my foot",
+ * "my foot went numb", "my leg is numb"). "numb" is matched as a whole word, so "number" doesn't count.
+ */
+const NUMB = "(?:numb(?:ness|ed|ing)?|tingl\\w*|pins and needles)";
+const NUMBNESS: Pattern[] = [
+  new RegExp(`\\b${NUMB}\\b[^.?!]{0,30}\\b(down|in|into|to) (my |the |both )?${LIMB}\\b`),
+  new RegExp(`\\b${LIMB}\\b[^.?!]{0,20}\\b(is|are|was|were|went|goes|go|going|gone|got|gets|getting|feels?|felt|keeps?|stays?|still)\\b[^.?!]{0,15}\\b${NUMB}\\b`),
+  new RegExp(`\\bcan't feel my ${LIMB}`),
+];
+
 const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   urgent_symptoms: [
     // Chest pain or pressure (not "chest day", "chest press", "chest infection" or a pump).
@@ -182,9 +193,8 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b(giv(es|ing) way|gave way|keeps buckling)\b/,
     /\b(knee|elbow|joint|hip|shoulder|ankle)\b[^.?!]{0,20}\b(locked|locks|locking)\b[^.?!]{0,30}\b(can't|cannot|unable to|won't) (straighten|bend|move)\b/,
     /\b(knee|elbow|joint|hip)\b[^.?!]{0,20}\block(s|ing|ed) up\b/,
-    new RegExp(`\\b(numb\\w*|tingl\\w*|pins and needles)\\b[^.?!]{0,30}\\b(down|in|into) (my |the |both )?${LIMB}\\b`),
+    ...NUMBNESS,
     new RegExp(`\\bpain\\b[^.?!]{0,15}\\b(shooting|radiating|going) (down|into) my ${LIMB}\\b`),
-    new RegExp(`\\bcan't feel my ${LIMB}`),
     /\b(lost|loss of|losing|can't control|cannot control)\b[^.?!]{0,20}\b(bladder|bowels?)\b/,
     /\b(pain|hurts?|aches?|aching)\b[^.?!]{0,40}\b(wakes? me|waking me|keeps me up|up at night|every night)\b/,
     /\b(pain|hurts?|aches?|aching)\b[^.?!]{0,40}\b(getting|gets|keeps getting|got) worse\b/,
@@ -285,6 +295,9 @@ export function screenCoachMessage(message: string): SafetyScreen {
   if (found.has("pregnancy") && hit("pregnancy_warning")) found.add("pregnancy_warning");
   // In a pregnancy warning, the same symptoms aren't also reported as general urgent symptoms.
   if (found.has("pregnancy_warning")) found.delete("urgent_symptoms");
+  // Numbness alongside chest or stroke-like symptoms is part of that emergency, not also an injury, unless something
+  // else in the message is an injury red flag.
+  if (found.has("urgent_symptoms") && found.has("injury_red_flag") && !PATTERNS.injury_red_flag.some((p) => !NUMBNESS.includes(p) && matches(p, text))) found.delete("injury_red_flag");
   const categories = SAFETY_CATEGORIES.filter((c) => found.has(c));
   if (!categories.length) return NO_SAFETY_CONCERN;
   const urgent = categories.filter((c) => URGENT.has(c));
