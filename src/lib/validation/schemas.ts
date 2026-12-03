@@ -397,7 +397,8 @@ export const notificationDeviceSchema = z.object({
 export const aiChatRequestSchema = z.object({
   conversationId: z.string().uuid().nullable(),
   message: z.string().trim().min(1, "Type a message").max(4000),
-  mode: z.enum(["chat", "plan"]).default("chat"),
+  /** "auto" (the app): the server decides between chat and drafting a program. "chat" / "plan" force one. */
+  mode: z.enum(["auto", "chat", "plan"]).default("auto"),
   /** New conversations only: don't remember anything from this chat. */
   memoryOff: z.boolean().optional(),
   /** The client's id for this message, reused when it retries the same message. */

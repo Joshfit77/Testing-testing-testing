@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { Bot, Check, CheckCircle2, ClipboardList, Copy, Loader2, MessageSquare, RotateCcw, Search, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Bot, Check, CheckCircle2, ClipboardList, Copy, Loader2, RotateCcw, Search, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,7 @@ import { applyProposalAction, deleteConversationAction, dismissProposalAction } 
 import { setConversationMemoryOffAction } from "@/server/actions/coach-memory";
 import { chatCreated, initialChatKey, nextChatKey } from "@/lib/coach/chat-key";
 import { BEGINNER_QUESTIONS } from "@/lib/coach/context";
+import { detectProgramRequest } from "@/lib/coach/intent";
 
 /** A random id for one message (RFC 4122 v4), also where crypto.randomUUID isn't available. */
 export function newRequestId(): string {
@@ -254,7 +255,6 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
   const input = inputDraft.value;
   const setInput = inputDraft.setValue;
   const [restoredNotice, setRestoredNotice] = useState(false);
-  const [mode, setMode] = useState<"chat" | "plan">("chat");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -266,6 +266,8 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
   const [status, setStatus] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const starters = suggestions?.length ? suggestions : DEFAULT_SUGGESTIONS;
+  // The same rule the server uses, so the member sees what a program draft costs before sending one.
+  const draftingProgram = canGeneratePlans && detectProgramRequest(input);
   const pendingKey = "coach.pending";
   // The id of the message being sent, kept until it is answered: sending the same text again (after a dropped
   // connection, or after reopening the page) reuses it, so the server returns the reply it already saved instead
@@ -314,7 +316,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
     setError(null);
     setDraft("");
     setActivity([]);
-    setStatus(mode === "plan" ? "Drafting your plan — this can take a little while…" : "Thinking…");
+    setStatus("Thinking…");
     const optimistic: ChatMessage = { id: `tmp-${Date.now()}`, role: "user", content: message, proposal: null, proposal_status: null, created_at: new Date().toISOString() };
     setMessages((m) => [...m, optimistic]);
     const requestId = retryRef.current?.message === message ? retryRef.current.requestId : newRequestId();
@@ -334,7 +336,8 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
-        body: JSON.stringify({ conversationId, message, mode, requestId, ...(conversationId ? {} : { memoryOff }) }),
+        // One coach: the server decides whether this asks for a new program (drafted for review) or a chat answer.
+        body: JSON.stringify({ conversationId, message, mode: "auto", requestId, ...(conversationId ? {} : { memoryOff }) }),
       });
       if (!res.ok || !res.body) {
         const json = await res.json().catch(() => ({}));
@@ -395,29 +398,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
   return (
     <div className="flex min-h-[60dvh] flex-col rounded-2xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
-        {/* Plan mode only for members whose membership includes plan drafting; otherwise there is just the chat. */}
-        {canGeneratePlans ? (
-          <div className="flex gap-1 rounded-xl border border-border bg-background p-1" role="tablist" aria-label="Coach mode">
-            <button
-              role="tab"
-              aria-selected={mode === "chat"}
-              onClick={() => setMode("chat")}
-              className={cn("flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold", mode === "chat" ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}
-            >
-              <MessageSquare className="size-4" aria-hidden /> Ask
-            </button>
-            <button
-              role="tab"
-              aria-selected={mode === "plan"}
-              onClick={() => setMode("plan")}
-              className={cn("flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold", mode === "plan" ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}
-            >
-              <Sparkles className="size-4" aria-hidden /> Plan
-            </button>
-          </div>
-        ) : (
-          <span />
-        )}
+        <span />
         <div className="flex items-center gap-3">
           {usage.limit > 0 && (
             <Link href="/coach/usage" className="inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-4 hover:underline">
@@ -474,7 +455,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
                   <p className="font-display text-lg font-semibold">How can I help you train?</p>
                   <p className="mt-1 text-sm text-foreground/85">
                     I read your goals, program, workouts, food log and bodyweight to give specific advice, and I can suggest changes for you to confirm.{" "}
-                    {canGeneratePlans ? "Switch to Plan mode to draft a new program you can review before saving." : ""}
+                    {canGeneratePlans ? "Ask for a new program and I'll draft one for you to review before anything is saved." : ""}
                   </p>
                 </div>
                 <MessageTime />
@@ -574,7 +555,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
             />
           </div>
         )}
-        {mode === "plan" && advanced && advanced.limit > 0 && (
+        {draftingProgram && advanced && advanced.limit > 0 && (
           <p className="mb-2 text-center text-xs text-muted-foreground" data-testid="advanced-notice">
             {advanced.used >= advanced.limit
               ? "Program generation needs an advanced request, and this month's are used up. They renew on the 1st."
@@ -605,7 +586,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
             maxLength={4000}
             rows={1}
             className="max-h-40 min-h-11 resize-none border-0 bg-transparent px-0 py-2.5 text-base shadow-none focus-visible:ring-0"
-            placeholder={mode === "plan" ? "Describe the plan you want (goal, days, equipment, focus)…" : "Ask your coach…"}
+            placeholder="Ask about training, food, recovery, or ask for a new program…"
           />
           <Button type="submit" size="icon" className="size-11 shrink-0 rounded-full" disabled={!enabled || sending || !input.trim()} aria-label="Send message">
             {sending ? <Loader2 className="animate-spin" aria-hidden /> : <Send className="ml-0.5 size-5" aria-hidden />}

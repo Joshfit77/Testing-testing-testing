@@ -26,6 +26,7 @@ import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/
 import { aiBudgetConfig, notifyBudgetAlerts, type BudgetAlert } from "@/server/services/ai-budget";
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
+import { detectProgramRequest } from "@/lib/coach/intent";
 import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export type AiErrorCode =
@@ -525,13 +526,39 @@ async function replayRequest(supabase: SupabaseClient, userId: string, plan: Pla
   return { conversationId: question.conversation_id as string, userMessage: strip(question), assistantMessage: strip(answer), usage: { used: usage.chatUsed, limit: usage.chatLimit } };
 }
 
+/**
+ * One coach, no category to choose (Phase 4): with mode "auto" the server decides. A message asking for a new program
+ * (detectProgramRequest) is drafted as a structured program for the member to review, when their plan includes program
+ * drafting and this month's drafts aren't used up; anything else, or a program request when drafting isn't available,
+ * is answered in chat, with a note telling the coach why it isn't drafting. Explicit "chat" or "plan" (older clients,
+ * the API) is honoured as before.
+ */
+export async function resolveCoachMode(userId: string, plan: Plan, message: string): Promise<{ mode: "chat" | "plan"; note: string | null }> {
+  if (!detectProgramRequest(message)) return { mode: "chat", note: null };
+  const unavailable = (why: string) => ({
+    mode: "chat" as const,
+    note: `The athlete is asking for a new program, but it can't be drafted as a reviewable program right now (${why}). Say so briefly, help in chat (principles, a sample week they can build themselves, or "Build my program" in the Programs tab), and don't present a full program as if it had been checked and saved.`,
+  });
+  try {
+    const usage = await getAiUsage(userId, plan);
+    if (usage.planLimit <= 0) return unavailable("their membership doesn't include program drafting");
+    if (usage.planUsed >= usage.planLimit || usage.smartUsed >= usage.smartLimit) return unavailable("this month's program drafts are used up; they renew on the 1st");
+    if (!(await isFlagEnabled("ai_plan_generation"))) return unavailable("program drafting is switched off for now");
+    return { mode: "plan", note: null };
+  } catch (err) {
+    logError("ai.resolve_mode", err);
+    return unavailable("the app couldn't check their allowance");
+  }
+}
+
 export async function coachTurn(params: {
   supabase: SupabaseClient;
   userId: string;
   plan: Plan;
   conversationId: string | null;
   message: string;
-  mode: "chat" | "plan";
+  /** "auto": the server decides between chat and drafting a program (the app's default; no category to choose). */
+  mode: "auto" | "chat" | "plan";
   /** For a new conversation: don't remember anything from it (Pro coaching memory). */
   memoryOff?: boolean;
   /** The client's id for this message: a retry with the same id gets the saved reply instead of a second answer. */
@@ -539,7 +566,7 @@ export async function coachTurn(params: {
   onEvent?: (e: CoachEvent) => void;
   signal?: AbortSignal;
 }): Promise<CoachTurnResult> {
-  const { supabase, userId, plan, message, mode } = params;
+  const { supabase, userId, plan, message } = params;
   const requestId = params.requestId ?? null;
   const onEvent = params.onEvent ?? (() => {});
   // A retry of a message that was already answered (the reply was saved but never reached the device): the saved
@@ -549,6 +576,8 @@ export async function coachTurn(params: {
     const replay = await replayRequest(supabase, userId, plan, requestId);
     if (replay) return replay;
   }
+  const resolved = params.mode === "auto" ? await resolveCoachMode(userId, plan, message) : { mode: params.mode, note: null };
+  const mode = resolved.mode;
   const usage = await assertAiAllowed(userId, plan, mode);
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
   const { data: consent } = await supabase.from("profiles").select("ai_data_consent_at").eq("id", userId).maybeSingle();
@@ -622,7 +651,7 @@ export async function coachTurn(params: {
   const memory = context.snapshot.memory;
   const system = buildSystemBlocks({
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
-    contextText: context.text,
+    contextText: resolved.note ? `${context.text}\n\nThis request: ${resolved.note}` : context.text,
     memoryText: memory?.enabled
       ? formatMemoriesForContext(memory.items, { wellnessConsent: memory.wellnessConsent, chatMemoryOff })
       : "Coaching memory: switched off by the athlete. Don't offer to remember anything; they can turn it on in AI Coach → Memory.",
