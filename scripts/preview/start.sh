@@ -80,6 +80,16 @@ say "Starting the test database" "downloading and starting it (the longest step 
 start_database || fail "Starting the test database" "the database did not start"
 load_database_env || fail "Starting the test database" "refusing: not a local database"
 
+# An update can bring database changes: they are added to the test database this codespace already has, and what was
+# logged in it stays. If they can't be added, the test database is rebuilt from nothing and the sample member is
+# loaded again below, as in a new codespace (what was logged in this preview is lost in that one case).
+if ! database_up_to_date; then
+  say "Starting the test database" "rebuilding it for this version (the sample data is loaded again)"
+  echo "[preview] $(date -u +%FT%TZ) this version's database changes could not be added; the test database is rebuilt" >> .preview/database.log
+  { npx supabase db reset >> .preview/database.log 2>&1 && load_database_env; } || fail "Starting the test database" "the database could not be brought up to date"
+  rm -f .preview/seeded
+fi
+
 # The local key for stored-memory encryption: made once per codespace, never committed, never shown.
 [ -f .preview/memory.key ] || (umask 077; openssl rand -base64 32 > .preview/memory.key)
 

@@ -90,6 +90,19 @@ start_database() {
   return 1
 }
 
+# Database changes that came with an update, added to a test database an earlier version made (what was logged in it
+# stays). "supabase start" only applies them to a database it creates, so without this an updated codespace would run
+# the new app on the old tables. Only ever this local test database: "--local" never reaches a hosted project. A
+# database that is already up to date is left as it is (about a second).
+database_up_to_date() {
+  local try
+  for try in 1 2; do
+    npx supabase migration up --local >> .preview/database.log 2>&1 && return 0
+    sleep 5
+  done
+  return 1
+}
+
 load_database_env() {
   eval "$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
   case "${API_URL:-}" in http://127.0.0.1:* | http://localhost:*) ;; *) return 1 ;; esac

@@ -33,9 +33,10 @@ Only your GitHub account can open it.
 ## If something stops
 
 The preview repairs itself. When the codespace wakes, Docker's leftover lock files are cleared and Docker is started
-if it didn't start by itself, the test database's old containers are cleared and started again; if the sample member
-can't sign in, the sample data is loaded again; if the database can't be used at all, it is rebuilt and loaded (what
-was logged in the preview is lost in that one case). Each build of the app is checked before it is used: once (2
+if it didn't start by itself, the test database's old containers are cleared and started again; database changes that
+came with an update are added to the test database the codespace already has; if the sample member can't sign in,
+the sample data is loaded again; if the database can't be used at all, or an update's changes can't be added to it,
+it is rebuilt and loaded (what was logged in the preview is lost in that one case). Each build of the app is checked before it is used: once (2
 December 2026) a build finished without an error and still left one screen without one of its parts, so a build that
 fails the check is thrown away and made again from nothing, which adds a few minutes on the waiting page. A start
 that fails is tried again from the top, twice. While it runs, a watchdog restarts the front door, the app or the
@@ -53,6 +54,9 @@ The preview takes the latest version of the branch by itself every time the code
 1. Open <https://github.com/codespaces>, find the codespace, open its **…** menu and choose **Stop codespace**.
 2. Click the codespace's name to open it again. The waiting page shows while the app is rebuilt (about 5 minutes),
    then the app opens on Home. What you logged before is still there.
+
+You never need a new codespace for an update. The same codespace takes the new version, adds the update's database
+changes to its own test database, and rebuilds the app.
 
 The **Test guide** (the button in the bar at the top of every screen) opens with **New in this update**: the screens
 that changed, each with what to look for. Nothing you edited in the codespace is ever overwritten: if an edited file

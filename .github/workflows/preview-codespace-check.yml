@@ -6,9 +6,12 @@ name: Preview in the codespace container
 #   1. a fresh codespace: wait for the app, tour it at phone size (Chromium and WebKit) and laptop size;
 #   2. an existing codespace: the container is killed and started again (as when a codespace is stopped and reopened),
 #      and the app must come back by itself with its data and without a rebuild;
-#   3. a codespace that is behind: it must take the latest version by itself and start, leaving a file of the owner's
-#      and an edited file exactly as they were. It starts one commit behind, or, when the check is started by hand
-#      with "behind_from", from that commit (for example the commit the owner's codespace is on today);
+#   3. a codespace that is behind, as an earlier version left it: that version's code, its own test database (made
+#      from that version's files, so later database changes are not in it), its own build, something the owner logged,
+#      a file of the owner's and an edited file. It must take the latest version by itself: the code, the database
+#      changes (added to the database it has, with what was logged still there) and a new build, and leave the owner's
+#      files exactly as they were. It starts one commit behind, or, when the check is started by hand with
+#      "behind_from", from that commit (for example the commit the owner's codespace is on today);
 #   4. the copy sent on 1 December 2026: it updates itself only from an untouched folder, and must then start.
 # No secrets, no deployment, no paid service.
 on:
@@ -133,48 +136,108 @@ jobs:
         run: |
           $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
             npx playwright test e2e/preview-tour.spec.ts --project=mobile --trace off -g "opens Home as the sample member|tab bar|live workout|Free and Pro"
-      - name: "3. A codespace that is behind takes the latest version by itself, and nothing edited in it is touched"
+      - name: "3. A codespace that is behind takes the latest version by itself (code, database, build); nothing edited or logged in it is lost"
         env:
           BEHIND_FROM: ${{ inputs.behind_from }}
         run: |
           x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          # One query on the test database, asked inside its own container (the codespace has no database client).
+          sql() { x bash -c 'docker exec "$(docker ps -q --filter name=supabase_db_ | head -n 1)" psql -U postgres -Atc "$1"' _ "$1" | tr -d '\r'; }
+          wait_ready() {   # $1: what is starting (for the messages)
+            for i in $(seq 1 150); do
+              if grep -q '"ready":true' .preview/status.json; then echo "Ready about $((i * 10)) s after $1 started"; return 0; fi
+              if grep -q '"failed":true' .preview/status.json || [ "$i" = "150" ]; then
+                echo "::error::$1 did not start"
+                x curl -s http://localhost:3000/_preview/report || true
+                return 1
+              fi
+              sleep 10
+            done
+          }
+          stop_preview() { x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'; }
+          stamp() { x curl -s -H "accept: text/html" -H "cookie: ngf_preview_flows=1" http://localhost:3000/login | grep -o 'data-testid="preview-version" data-commit="[0-9a-f]*"' | head -n 1; }
+          newest_change() { sed 's#.*/##' | sort | tail -n 1 | cut -d_ -f1; }   # the newest database change in a list of files
+
           latest="$(git rev-parse HEAD)"
           branch="${GITHUB_REF_NAME}"
           from="$(git rev-parse --verify --quiet "${BEHIND_FROM:-$latest~1}^{commit}")" || { echo "::error::No such commit: $BEHIND_FROM"; exit 1; }
           git merge-base --is-ancestor "$from" "$latest" || { echo "::error::$from is not an earlier version of this branch"; exit 1; }
           [ "$from" != "$latest" ] || { echo "::error::$from is already the latest version"; exit 1; }
           echo "The codespace starts at $from, $(git rev-list --count "$from..$latest") commit(s) behind $latest"
-          x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'
-          # The codespace behind, with a file of its own and an edited file in it (as the codespace tools and its
-          # owner can leave): on the same branch, following the branch on GitHub.
+          schema_from="$(git ls-tree --name-only "$from" supabase/migrations/ | newest_change)"
+          schema_latest="$(git ls-tree --name-only "$latest" supabase/migrations/ | newest_change)"
+
+          # --- The codespace as that earlier version left it ---
+          # On the same branch, following the branch on GitHub. Its database is made again from that version's own
+          # files, and its sample member and its build are made by that version's own start-up, with no update.
+          stop_preview
           x git checkout -q -B "$branch" "$from"
           x git branch -q --set-upstream-to="origin/$branch" "$branch"
+          x bash -c 'npx supabase db reset > /tmp/narrow-gate-behind-reset.log 2>&1 || { tail -n 20 /tmp/narrow-gate-behind-reset.log; exit 1; }'
+          x rm -f .preview/seeded
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          x bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-before.log 2>&1 < /dev/null &) ; sleep 2'
+          wait_ready "the earlier version"
+          [ "$(git rev-parse HEAD)" = "$from" ] || { echo "::error::The earlier version updated itself when it was not asked to"; exit 1; }
+          stamp | tee "$RUNNER_TEMP/stamp-before.txt"
+          grep -q "data-commit=\"$from\"" "$RUNNER_TEMP/stamp-before.txt" || { echo "::error::The earlier version is not the one running ($from)"; exit 1; }
+          schema_before="$(sql "select max(version) from supabase_migrations.schema_migrations")"
+          [ "$schema_before" = "$schema_from" ] || { echo "::error::The earlier version's database is at $schema_before, not at its own newest change $schema_from"; exit 1; }
+          member="$(sql "select id from auth.users order by created_at limit 1")"
+          [ -n "$member" ] || { echo "::error::The earlier version has no sample member"; exit 1; }
+          # Something the owner logged while using it: 777 ml of water, today.
+          sql "insert into public.water_entries (user_id, recorded_on, amount_ml) values ('$member', current_date, 777)"
+          [ "$(sql "select count(*) from public.water_entries where amount_ml = 777")" = "1" ] || { echo "::error::The owner's entry was not saved"; exit 1; }
+          echo "Before the update: code $from, database at $schema_before, sample member $member, one entry logged by the owner"
+          stop_preview
+
+          # --- The owner stops the codespace and opens it again ---
+          # With a file of the owner's and an edited file in it (as the codespace tools and its owner can leave).
           echo "a note the owner left in the codespace" > owners-note.txt
           echo "<!-- edited in the codespace -->" >> README.md
           edited="$(git status --short | tee /dev/stderr | wc -l)"
           echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
           x env PREVIEW_SELF_UPDATE=1 bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-behind.log 2>&1 < /dev/null &) ; sleep 2'
-          for i in $(seq 1 150); do
-            if grep -q '"ready":true' .preview/status.json; then echo "Ready about $((i * 10)) s after the codespace that was behind started"; break; fi
-            if grep -q '"failed":true' .preview/status.json || [ "$i" = "150" ]; then
-              echo "::error::The codespace that was behind did not update and start"
-              x curl -s http://localhost:3000/_preview/report || true
-              exit 1
-            fi
-            sleep 10
-          done
+          wait_ready "the codespace that was behind"
+
+          # The code: the latest version, and nothing of the owner's touched.
           now="$(git rev-parse HEAD)"
           [ "$now" = "$latest" ] || { echo "::error::Still at $now, not the latest $latest"; cat .preview/update.log; exit 1; }
           [ "$(cat owners-note.txt)" = "a note the owner left in the codespace" ] || { echo "::error::The owner's file was touched"; exit 1; }
           [ "$(git status --short | wc -l)" = "$edited" ] || { echo "::error::The edited files changed"; git status --short; exit 1; }
           tail -n 1 README.md | grep -q "edited in the codespace" || { echo "::error::The owner's edit was lost"; exit 1; }
+          # The database: the same one (same sample member, the owner's entry still there), now with every change of
+          # the latest version in it. A database that was thrown away and made again would have a new sample member.
+          schema_after="$(sql "select max(version) from supabase_migrations.schema_migrations")"
+          [ "$schema_after" = "$schema_latest" ] || { echo "::error::After the update the database is at $schema_after, not at the latest change $schema_latest"; tail -n 30 .preview/database.log; exit 1; }
+          [ "$(sql "select id from auth.users order by created_at limit 1")" = "$member" ] || { echo "::error::The test database was made again: the sample member is not the same one"; tail -n 30 .preview/database.log; exit 1; }
+          [ "$(sql "select count(*) from public.water_entries where amount_ml = 777")" = "1" ] || { echo "::error::What the owner logged before the update is gone"; exit 1; }
+          if [ "$schema_before" = "$schema_after" ]; then echo "The database: no changes between the two versions; same sample member, the owner's entry still there"
+          else echo "The database: brought from $schema_before to $schema_after; same sample member, the owner's entry still there"; fi
+          # The build: made again for the latest version, and it is the one answering.
+          grep -q "$latest" .preview/built-for || { echo "::error::The app was not rebuilt for the latest version"; cat .preview/built-for; exit 1; }
           x curl -s http://localhost:3000/_preview/report | head -n 5
           x curl -s -o /dev/null -H "accept: text/html" -w "/signup -> %{http_code} %{redirect_url}\n" http://localhost:3000/signup | tee "$RUNNER_TEMP/behind.txt"
           grep -q "/demo/enter" "$RUNNER_TEMP/behind.txt" || { echo "::error::After the update a signed-out visitor was not sent to the sample member"; exit 1; }
           # The version indicator names the commit of the build that is answering, which is now the latest one.
-          x curl -s -H "accept: text/html" -H "cookie: ngf_preview_flows=1" http://localhost:3000/login | grep -o 'data-testid="preview-version" data-commit="[0-9a-f]*"' | head -n 1 | tee "$RUNNER_TEMP/stamp.txt"
+          stamp | tee "$RUNNER_TEMP/stamp.txt"
           grep -q "data-commit=\"$latest\"" "$RUNNER_TEMP/stamp.txt" || { echo "::error::The version indicator does not show the commit the running preview was built from ($latest)"; exit 1; }
-          rm -f owners-note.txt && git checkout -q -- . 
+          rm -f owners-note.txt && git checkout -q -- .
+      - name: After the update the app can be used on the database it kept, and the coach answers
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          sql() { x bash -c 'docker exec "$(docker ps -q --filter name=supabase_db_ | head -n 1)" psql -U postgres -Atc "$1"' _ "$1" | tr -d '\r'; }
+          x env E2E_DEMO=1 E2E_PREVIEW=1 E2E_BASE_URL=http://localhost:3000 CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=mobile --trace off -g "opens Home as the sample member|tab bar|live workout|Free and Pro|AI coach answers"
+          # The coach's request was recorded with what answered it. That record is written to columns the latest
+          # database change added, so it is only there when the update reached the database.
+          for i in 1 2 3 4 5 6; do
+            recorded="$(sql "select count(*) from public.ai_usage_events where answer_source = 'simulated' and latency_ms is not null")"
+            [ "${recorded:-0}" -ge 1 ] && break
+            sleep 5
+          done
+          echo "Coach requests recorded as simulated, with their time: ${recorded:-0}"
+          [ "${recorded:-0}" -ge 1 ] || { echo "::error::The coach's request was not recorded in the updated database"; x bash -c 'grep -c PGRST204 .preview/app.log' || true; exit 1; }
       - name: "4. The copy sent on 1 December: updates itself only from an untouched folder (why an old codespace can stay old)"
         run: |
           x() { $DEVCONTAINER exec --workspace-folder . "$@"; }

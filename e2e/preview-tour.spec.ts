@@ -243,6 +243,36 @@ test("Free and Pro: the switch changes what the member has, at once", async ({ p
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
 });
 
+// Added at the Phase 4 final checkpoint (2026-12-03): the tour opened the coach's screen but asked it nothing, so a
+// codespace whose database had missed an update's changes was not caught by it.
+test("the AI coach answers a question, and says the answer is simulated", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page);
+  await setPlan(page, "pro");
+  await page.goto("/coach");
+  const box = page.getByLabel("Message the AI coach");
+  const question = "Is creatine a steroid?";
+  await expect(async () => {
+    await box.fill(question);
+    await expect(box).toHaveValue(question, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  const replies = page.getByTestId("coach-reply");
+  const before = await replies.count();
+  // The coach takes a few messages a minute from each member; when the allowance is used it says so and keeps the
+  // message, and the test does what a member would: waits, and taps Try again.
+  const tooQuick = page.getByText("You're sending messages quickly");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(replies.nth(before).or(tooQuick)).toBeVisible({ timeout: 30_000 });
+  if (await tooQuick.isVisible()) {
+    await page.waitForTimeout(61_000);
+    await page.getByRole("button", { name: "Try again" }).click();
+  }
+  await expect(replies).toHaveCount(before + 1, { timeout: 30_000 });
+  await expect(replies.last()).toContainText("Simulated demo reply");
+  await expect(replies.last()).toContainText("not an anabolic steroid");
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+});
+
 /**
  * Found in the owner's second and third use (2026-12-01): the preview opened on Create account with no way on to
  * Home. Every way of arriving that isn't a deliberate sign-out has to end on the sample member's Home.
