@@ -1,6 +1,6 @@
 # One coach: how the server decides to draft a program
 
-Phase 4, directive section 3: members don't choose a category before asking. The Chat/Plan tabs are gone; the server
+Phase 4, directive section 3: members don't choose a category before asking. The Ask/Plan tabs are gone; the server
 reads each message and decides.
 
 ## The rule
