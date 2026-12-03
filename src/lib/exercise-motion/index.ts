@@ -12,7 +12,7 @@
 import { EXERCISE_MOTIONS, EXERCISE_MOTION_VIEWS, fallbackMotion } from "../../data/exercise-motions";
 import { mountMotion, type MotionController, type MountOptions } from "./mount";
 import { compileMotion, evaluate, motionBounds, stillFrame } from "./timeline";
-import { fitCamera, renderFrame, type FigureStyle } from "./render";
+import { createStageCache, fitCamera, releaseStageCache, renderFrame, type FigureStyle, type StageCache } from "./render";
 import { highlightFor, type Highlight } from "./athlete";
 import type { ExerciseMeta, MotionDef, View } from "./types";
 
@@ -99,5 +99,5 @@ export function drawExerciseStill(canvas: HTMLCanvasElement, slug: string, opts:
   renderFrame(ctx, frame, fitCamera(motionBounds(c), w, h, dpr, def.mirror), { floor: def.floor, style: opts.style, highlight: opts.highlight });
 }
 
-export { EXERCISE_MOTIONS, EXERCISE_MOTION_VIEWS, fallbackMotion, mountMotion, compileMotion, evaluate, motionBounds, renderFrame, fitCamera, highlightFor };
-export type { MotionController, MountOptions, MotionDef, ExerciseMeta, FigureStyle, Highlight };
+export { EXERCISE_MOTIONS, EXERCISE_MOTION_VIEWS, fallbackMotion, mountMotion, compileMotion, evaluate, motionBounds, renderFrame, fitCamera, highlightFor, createStageCache, releaseStageCache };
+export type { MotionController, MountOptions, MotionDef, ExerciseMeta, FigureStyle, Highlight, StageCache };

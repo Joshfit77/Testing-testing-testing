@@ -357,6 +357,58 @@ export function ExerciseThumb(props: { slug: string; name: string; meta?: Omit<E
   return <IllustrationThumb {...props} />;
 }
 
+/**
+ * The list's thumbnails are many small canvases (one per row, 217 exercises and more rows than that). Each rule here
+ * comes from a measurement (docs/animation/PERFORMANCE.md):
+ *
+ * - A row is drawn when it comes on screen, not before, and not at all if it has already left when the engine arrives.
+ * - A picture more than two screens away is given back, and drawn again when the row returns. Scrolling the whole list
+ *   otherwise left every row's pixels held (18 MB measured; about 3 MB with this rule).
+ * - Rows are drawn as they arrive, not spread over later frames. Spreading them was built and measured twice, and both
+ *   times scrolling had more slow frames, so it was taken out.
+ */
+const THUMB_KEEP_MARGIN = "200% 0px";
+
+/** One pair of observers for every thumbnail on the page: is the row on screen, and is it far enough away to let go. */
+interface ThumbHooks {
+  /** The row came on screen. */
+  show: () => void;
+  /** The row left the screen (it may still be near). */
+  leave: () => void;
+  /** The row is more than two screens away. */
+  release: () => void;
+}
+const thumbHooks = new WeakMap<Element, ThumbHooks>();
+let thumbNear: IntersectionObserver | null = null;
+let thumbFar: IntersectionObserver | null = null;
+function watchThumb(el: Element, hooks: ThumbHooks): () => void {
+  if (typeof IntersectionObserver === "undefined") {
+    hooks.show();
+    return () => {};
+  }
+  thumbNear ??= new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const h = thumbHooks.get(e.target);
+      if (e.isIntersecting) h?.show();
+      else h?.leave();
+    }
+  });
+  thumbFar ??= new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) if (!e.isIntersecting) thumbHooks.get(e.target)?.release();
+    },
+    { rootMargin: THUMB_KEEP_MARGIN },
+  );
+  thumbHooks.set(el, hooks);
+  thumbNear.observe(el);
+  thumbFar.observe(el);
+  return () => {
+    thumbNear?.unobserve(el);
+    thumbFar?.unobserve(el);
+    thumbHooks.delete(el);
+  };
+}
+
 function IllustrationThumb({
   slug,
   name,
@@ -376,41 +428,64 @@ function IllustrationThumb({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    let done = false;
-    const draw = () => {
-      if (done) return;
-      done = true;
-      void loadMotion().then(async (m) => {
-        const highlight = await highlightOf(slug, m, JSON.parse(musclesKey) ?? undefined);
-        if (!ref.current) return;
-        const r = canvas.getBoundingClientRect();
+    // visible: the row is on screen now. state: what the canvas holds, or that it is waiting for the engine.
+    let visible = false;
+    let state: "empty" | "pending" | "drawn" = "empty";
+    let gone = false;
+    let box = { width: 0, height: 0 };
+    const draw = (m: MotionModule, highlight: Highlight) => {
+      state = "empty";
+      // Scrolled past while the engine was on its way: not drawn. It is asked for again if the row comes back.
+      if (gone || !visible) return;
+      try {
         m.drawExerciseStill(canvas, slug, {
           meta: { slug, name, ...(JSON.parse(metaKey) as object) },
-          width: r.width || 96,
-          height: r.height || 72,
+          width: box.width || 96,
+          height: box.height || 72,
           style: "athlete",
           highlight,
         });
-      }).catch(() => {
+        state = "drawn";
+      } catch {
         // A decorative thumbnail: it stays blank, and the row's name and muscles still identify the exercise.
-      });
-    };
-    if (typeof IntersectionObserver === "undefined") {
-      draw();
-      return;
-    }
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        io.disconnect();
-        draw();
       }
+    };
+    const stop = watchThumb(canvas, {
+      show: () => {
+        visible = true;
+        if (state !== "empty") return;
+        state = "pending";
+        // Measured here, where the page's layout is already known, so that drawing does not ask for it again.
+        box = canvas.getBoundingClientRect();
+        loadMotion()
+          .then(async (m) => draw(m, await highlightOf(slug, m, JSON.parse(musclesKey) ?? undefined)))
+          .catch(() => {
+            state = "empty";
+          });
+      },
+      leave: () => {
+        visible = false;
+      },
+      release: () => {
+        visible = false;
+        if (state === "pending") return;
+        // An emptied canvas holds no pixels; its box on the page keeps its size from the stylesheet.
+        canvas.width = 0;
+        canvas.height = 0;
+        state = "empty";
+      },
     });
-    io.observe(canvas);
-    return () => io.disconnect();
+    return () => {
+      gone = true;
+      stop();
+    };
   }, [slug, name, metaKey, musclesKey]);
   return (
     <canvas
       ref={ref}
+      // Starts empty (not the browser's 300 x 150 default): the engine sizes it when it draws.
+      width={0}
+      height={0}
       className={cn("block bg-[#0a0a0a]", className)}
       role="img"
       aria-label={`${name} demonstration (still)`}

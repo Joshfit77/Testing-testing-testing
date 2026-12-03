@@ -68,13 +68,65 @@ export interface RenderOptions {
   style?: FigureStyle;
   /** Athlete look: the muscles that glow (see highlightFor). */
   highlight?: Highlight;
+  /**
+   * A player that draws frame after frame passes one of these (createStageCache). The stage behind the athlete never
+   * changes while a demonstration plays, so it is painted once into a spare canvas and copied in at the start of each
+   * frame; the copy is the same pixels at a fraction of the cost. A single still leaves it out.
+   */
+  stage?: StageCache;
+}
+
+/** The painted stage, kept between frames. Holds one canvas the size of the player's; release it when playback stops. */
+export interface StageCache {
+  canvas: HTMLCanvasElement | null;
+  key: string;
+}
+export function createStageCache(): StageCache {
+  return { canvas: null, key: "" };
+}
+/** Give the memory back (the canvas is emptied, so its pixels are freed even before it is collected). */
+export function releaseStageCache(cache: StageCache) {
+  if (cache.canvas) {
+    cache.canvas.width = 0;
+    cache.canvas.height = 0;
+  }
+  cache.canvas = null;
+  cache.key = "";
+}
+
+/** Copy the kept stage onto the canvas, painting it first if the size, floor or camera height changed. False: not possible here. */
+function blitStage(ctx: CanvasRenderingContext2D, cache: StageCache, cam: Camera, floor: boolean): boolean {
+  const pw = ctx.canvas.width;
+  const ph = ctx.canvas.height;
+  const key = `${pw}x${ph}|${cam.dpr}|${cam.w}|${cam.h}|${cam.oy}|${floor ? 1 : 0}`;
+  if (cache.key !== key || !cache.canvas) {
+    if (typeof document === "undefined" || pw < 1 || ph < 1) return false;
+    const canvas = cache.canvas ?? document.createElement("canvas");
+    canvas.width = pw;
+    canvas.height = ph;
+    const sctx = canvas.getContext("2d");
+    if (!sctx) return false;
+    sctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
+    drawStage(sctx, cam.w, cam.h, cam, floor);
+    cache.canvas = canvas;
+    cache.key = key;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(cache.canvas, 0, 0);
+  return true;
 }
 
 /** Draw one frame. The context is reset and the whole canvas repainted. */
 export function renderFrame(ctx: CanvasRenderingContext2D, frame: Frame, cam: Camera, opts: RenderOptions = {}) {
   const { dpr, w, h } = cam;
+  const floor = opts.floor !== "none";
+  if (!opts.stage || !blitStage(ctx, opts.stage, cam, floor)) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawStage(ctx, w, h, cam, floor);
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawBackdrop(ctx, w, h, cam, frame, opts.floor !== "none");
+  if (floor) drawFloorMarks(ctx, w, h, cam, frame);
 
   // World transform: y up, camera following.
   const sx = cam.scale * (cam.mirror ? -1 : 1);
@@ -169,7 +221,8 @@ function withAlpha(ctx: CanvasRenderingContext2D, a: number, draw: () => unknown
   ctx.globalAlpha = g;
 }
 
-function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camera, frame: Frame, floor: boolean) {
+/** The part of the stage that is the same in every frame: the pool of light, the floor's glow and the floor line. */
+function drawStage(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camera, floor: boolean) {
   const g = ctx.createRadialGradient(w * 0.5, h * 0.4, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
   // A dark stage with a soft warm pool of light behind the figure: the graphite athlete and its gold rim light read
   // against it, and the page's black frames it without a hard edge.
@@ -196,18 +249,20 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, cam: 
   ctx.moveTo(0, fy + 0.5);
   ctx.lineTo(w, fy + 0.5);
   ctx.stroke();
-  // Floor marks scroll with travelling movements so the ground reads as moving.
-  {
-    const spacing = 60 * cam.scale;
-    const shift = (((frame.cameraX * cam.scale * (cam.mirror ? -1 : 1)) % spacing) + spacing) % spacing;
-    ctx.strokeStyle = "rgba(212,170,60,0.16)";
-    ctx.lineWidth = 1;
-    for (let x = cam.ox % spacing - shift - spacing; x < w + spacing; x += spacing) {
-      ctx.beginPath();
-      ctx.moveTo(x, fy + 4);
-      ctx.lineTo(x - 10, h);
-      ctx.stroke();
-    }
+}
+
+/** Floor marks scroll with travelling movements so the ground reads as moving: drawn every frame, over the stage. */
+function drawFloorMarks(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camera, frame: Frame) {
+  const fy = cam.oy;
+  const spacing = 60 * cam.scale;
+  const shift = (((frame.cameraX * cam.scale * (cam.mirror ? -1 : 1)) % spacing) + spacing) % spacing;
+  ctx.strokeStyle = "rgba(212,170,60,0.16)";
+  ctx.lineWidth = 1;
+  for (let x = cam.ox % spacing - shift - spacing; x < w + spacing; x += spacing) {
+    ctx.beginPath();
+    ctx.moveTo(x, fy + 4);
+    ctx.lineTo(x - 10, h);
+    ctx.stroke();
   }
 }
 

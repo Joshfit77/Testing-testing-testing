@@ -1,4 +1,4 @@
-import { fitCamera, renderFrame, type Bounds, type Camera, type FigureStyle } from "./render";
+import { createStageCache, fitCamera, releaseStageCache, renderFrame, type Bounds, type Camera, type FigureStyle } from "./render";
 import type { Highlight } from "./athlete";
 import { compileMotion, evaluate, motionBounds, type CompiledMotion } from "./timeline";
 import type { ExerciseMeta, MotionDef } from "./types";
@@ -81,6 +81,12 @@ const FULL_SVG =
 const EXIT_SVG =
   '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
 
+// The step down from 3x to 2x pixel density (see `loop`): nothing counts during the first second of frames, a single
+// pause counts as at most a tenth of a second, and the player must be slow for this many frames in a row.
+const WARM_UP_FRAMES = 60;
+const MAX_GAP_COUNTED_MS = 100;
+const SLOW_FRAMES_TO_STEP_DOWN = 30;
+
 function prefersReducedMotion(): boolean {
   try {
     // OS setting, or an in-app preference exposed as <html data-motion="reduce">.
@@ -116,13 +122,13 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
   let cam: Camera | null = null;
 
   let style: FigureStyle = opts.style ?? "classic";
-  // Canvas pixel density. The soft-shaded figure looks the same at 2x as at 3x on a phone, and drawing cost grows with
-  // the pixel count, so the live player caps it at 2. If frames still run over budget on a slow device (an average draw
-  // over ~12 ms), it steps down once to 1.5x rather than dropping frames.
+  // Canvas pixel density: the screen's own, up to 3x. Drawing cost grows with the pixel count, so on a device that
+  // cannot keep up the player steps down once to 2x rather than dropping frames (the rule is in `loop`).
   let maxDpr = 3;
   let drawAvg = 0;
   let drawCount = 0;
   let frameAvg = 0;
+  let slowRun = 0;
   let fullscreen = false;
   const interactive = !still && opts.controls !== false;
 
@@ -365,30 +371,46 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
     draw();
   };
 
+  // The stage behind the athlete, kept as a picture while frames follow one another (it is the same in each) and given
+  // back the moment playback stops. A single draw (a scrub while paused, a resize) paints the stage directly.
+  const backdrop = createStageCache();
+  let looping = false;
   const draw = () => {
     if (!ctx || !cam) return;
     const frame = evaluate(compiled, clock);
-    renderFrame(ctx, frame, cam, { time: clock, floor: current.floor, style, highlight: opts.highlight });
+    renderFrame(ctx, frame, cam, { time: clock, floor: current.floor, style, highlight: opts.highlight, stage: looping ? backdrop : undefined });
     // The position bar follows the picture (unless the bar itself is being dragged).
     if (bar && doc.activeElement !== bar) bar.value = String(Math.round((clock / compiled.duration) * 1000));
   };
 
   const loop = (now: number) => {
     raf = 0;
-    if (!playing || !visible || destroyed) return;
+    if (!playing || !visible || destroyed) {
+      releaseStageCache(backdrop);
+      return;
+    }
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     // A running average of the time between frames actually shown (covers the browser's own painting, not only our draw).
-    if (last) frameAvg = frameAvg ? frameAvg * 0.92 + (now - last) * 0.08 : now - last;
+    // One pause counts as a tenth of a second at most, however long it was: a pause is not the picture drawing slowly.
+    if (last) {
+      const gap = Math.min(MAX_GAP_COUNTED_MS, now - last);
+      frameAvg = frameAvg ? frameAvg * 0.92 + gap * 0.08 : gap;
+    }
     last = now;
     clock = (clock + dt * speed) % compiled.duration;
     const t0 = performance.now();
+    looping = true;
     draw();
+    looping = false;
     // Adaptive quality: full Retina density (up to 3x) by default; if drawing stays slow or the shown frame rate stays
-    // under about 48 a second, step the pixel density down once to 2x so the movement stays smooth.
+    // under about 48 a second, step the pixel density down once to 2x so the movement stays smooth. "Stays" is half a
+    // second of frames in a row, after the first second: measured in the app, a single pause that had nothing to do
+    // with drawing (the page loading something, a memory clean-up) was otherwise enough to give up sharpness for good.
     const ms = performance.now() - t0;
     drawCount++;
     drawAvg = drawCount === 1 ? ms : drawAvg * 0.9 + ms * 0.1;
-    if (drawCount > 60 && (drawAvg > 12 || frameAvg > 21) && maxDpr > 2 && (win.devicePixelRatio || 1) > 2) {
+    slowRun = drawCount > WARM_UP_FRAMES && (drawAvg > 12 || frameAvg > 21) ? slowRun + 1 : 0;
+    if (slowRun >= SLOW_FRAMES_TO_STEP_DOWN && maxDpr > 2 && (win.devicePixelRatio || 1) > 2) {
       maxDpr = 2;
       wrap.setAttribute("data-quality", "reduced");
       resize();
@@ -398,11 +420,13 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
   const start = () => {
     if (raf || !playing || !visible || destroyed) return;
     last = 0;
+    slowRun = 0;
     raf = win.requestAnimationFrame(loop);
   };
   const stop = () => {
     if (raf) win.cancelAnimationFrame(raf);
     raf = 0;
+    releaseStageCache(backdrop);
   };
 
   let ro: ResizeObserver | null = null;

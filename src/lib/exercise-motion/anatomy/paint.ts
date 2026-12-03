@@ -223,17 +223,20 @@ export function paintItems(ctx: Ctx, items: readonly Item[], layer: LayerFn) {
     }
     ctx.fillStyle = it.tone.base;
     ctx.fill(it.outline);
+    const turn = it.turn ?? 0;
+    if (it.regions.length === 0 && turn <= 0) continue;
+    // Everything painted on the part stays inside its silhouette. The silhouette is set as the clip once for the whole
+    // part, not once per region: building a clip from a curved outline is the most expensive step of a frame when the
+    // picture is drawn on the processor, and the result is the same.
+    ctx.save();
+    ctx.clip(it.outline);
     for (const r of it.regions) {
       ctx.save();
-      ctx.clip(it.outline);
       if (r.clip) ctx.clip(r.clip);
       r.paint();
       ctx.restore();
     }
-    const turn = it.turn ?? 0;
     if (turn > 0) {
-      ctx.save();
-      ctx.clip(it.outline);
       ctx.lineJoin = "round";
       ctx.strokeStyle = `rgba(${it.tone.shade},${0.1 * turn})`;
       ctx.lineWidth = 5.2;
@@ -241,7 +244,7 @@ export function paintItems(ctx: Ctx, items: readonly Item[], layer: LayerFn) {
       ctx.strokeStyle = `rgba(${it.tone.shade},${0.16 * turn})`;
       ctx.lineWidth = 2.2;
       ctx.stroke(it.outline);
-      ctx.restore();
     }
+    ctx.restore();
   }
 }

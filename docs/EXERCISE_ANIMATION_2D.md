@@ -201,20 +201,24 @@ follow automatically. Adding a front view is one entry in `EXERCISE_MOTION_VIEWS
 offline. A new framework (WebGL, Lottie, Rive) would add a dependency and asset pipeline without fixing what was wrong
 (the motions and the look). Each frame is about 0.1 ms of maths; the rest is painting.
 
-**Performance safeguards added:** the live player caps canvas density at 2× (soft-shaded art looks the same as at 3× on
-a phone, at about 36% fewer pixels than the previous 2.5×). If the average draw still exceeds 12 ms, it steps down once
-to 1.5× rather than dropping frames (`data-quality="reduced"`). Existing safeguards: the player pauses off-screen and
-when the app is in the background, and reduced-motion users get a still frame.
+**Performance safeguards added (as they were at the time of this work):** the live player capped canvas density at 2×
+and stepped down once to 1.5× if the average draw exceeded 12 ms. That has since changed. The player now draws at the
+screen's own density, up to 3×, and steps down once to 2× only when drawing stays slow for half a second
+(`data-quality="reduced"`); the rule and the measurements behind it are in
+[`docs/animation/PERFORMANCE.md`](animation/PERFORMANCE.md), section 4. Unchanged: the player pauses off-screen and when
+the app is in the background, and reduced-motion users get a still frame.
 
-Measured in Chromium at iPhone 15 Pro size (software rendering, no GPU), five seconds of playback per exercise:
+Measured at the time, in Chromium at iPhone 15 Pro size (software rendering, no GPU), five seconds of playback per
+exercise, for the figure as it then was:
 
 | | fps (1× CPU) | slow frames > 33 ms | fps (CPU slowed 4×) | first play | JS heap |
 | --- | --- | --- | --- | --- | --- |
 | Before the DPR cap | 49–59 | up to 14 | 10–15 | 0.4–0.8 s | 7–10 MB |
 | After | 57–60 | 0–3 | 14–18 | 0.4–0.8 s | 7–10 MB |
 
-This browser paints canvas on the CPU, so the 4× numbers are pessimistic; iPhone web views paint canvas on the GPU.
-**The real iPhone frame rate has not been measured** (§8).
+This browser paints canvas on the processor. An iPhone's web view may paint canvas on its graphics chip, which would
+change these numbers; that has not been checked. **The real iPhone frame rate has not been measured** (§8). Current
+measurements for the Phase 3 athlete are in [`docs/animation/PERFORMANCE.md`](animation/PERFORMANCE.md).
 
 ## 7. Tests
 

@@ -3,8 +3,10 @@
 The existing 2D animation engine (`src/lib/exercise-motion`) has a second look for its figure: the black-and-gold
 muscular athlete of the owner's reference image (`assets/exercise-demos-src/_character/character-reference.png`).
 It draws the same skeleton as the classic gold figure, so every exercise keeps its movement; only the body and the
-equipment around the bones change. No images or videos: shaped paths drawn on a canvas, about 1.2–2 ms a frame in a
-software-rendered browser (phones draw canvases on the GPU).
+equipment around the bones change. No images or videos: shaped paths drawn on a canvas, about 1.2–2 ms of drawing
+calls a frame in a software-rendered browser when this was written. No phone has been measured, and the figure has
+since been redrawn: the current measurements, including the time to paint a frame, are in
+[`docs/animation/PERFORMANCE.md`](animation/PERFORMANCE.md).
 
 ## Status (2026-11-01): third version, in review on five exercises
 
