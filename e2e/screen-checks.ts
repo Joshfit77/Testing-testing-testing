@@ -102,6 +102,16 @@ export async function problems(page: Page, width: number): Promise<string[]> {
 }
 
 /**
+ * The sample member's saved time zone (TZ in src/server/demo-seed.ts). The specs that use the preview as the sample
+ * member give the browser this zone, as the member's own phone has. Left in the machine's zone (UTC on GitHub), the
+ * browser's date is a day ahead of the member's from midnight to 05:00 UTC (04:00 in summer). Home then refreshes
+ * itself once to show the new day, and a page the test opens while that refresh is still on its way is interrupted in
+ * WebKit: the refresh is cancelled, and the framework answers a refresh that failed by loading Home again. Run at
+ * 04:23 UTC, the tour failed that way; run at other hours, it passed.
+ */
+export const SAMPLE_MEMBER_ZONE = "America/New_York";
+
+/**
  * page.goto, once more if a navigation the app had already started (e.g. the welcome redirect after onboarding, which
  * WebKit can finish late) interrupts it. Each retry is recorded in `retries` so a run shows how often it happened; an
  * app that kept navigating on its own would still fail, on the second attempt.

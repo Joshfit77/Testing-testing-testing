@@ -2,13 +2,14 @@ import { EXERCISES } from "../src/data/exercises";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { PRESENTER_STEPS } from "../src/lib/demo/presenter";
 import { PASSWORD, answerOnboarding, uniqueEmail } from "./helpers";
-import { isCancelledPrefetch } from "./screen-checks";
+import { SAMPLE_MEMBER_ZONE, isCancelledPrefetch } from "./screen-checks";
 
 /**
  * The interactive demo, end to end, at iPhone and desktop sizes. Runs only against a demo server
  * (`npm run demo`, then E2E_DEMO=1 E2E_BASE_URL=http://localhost:3000 npx playwright test e2e/demo.spec.ts).
  */
 test.skip(!process.env.E2E_DEMO, "needs a demo server (npm run demo) and E2E_DEMO=1");
+test.use({ timezoneId: SAMPLE_MEMBER_ZONE });
 
 const { defaultBrowserType: _ignored, ...iPhone } = devices["iPhone 15"];
 const sizes = [

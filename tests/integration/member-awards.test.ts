@@ -11,7 +11,10 @@ import { anonClient, createTestUser, deleteTestUser, serviceClient, stackAvailab
  */
 const available = await stackAvailable();
 const TODAY = new Date().toISOString().slice(0, 10);
-const dayBefore = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+// Noon UTC, `n` days before today: the same whatever the hour the tests run at. (Taken from the clock, a run between
+// 04:00 and 07:00 UTC gave every workout an early-morning start, which also earns Early Bird, and the lists below
+// did not match.)
+const dayBefore = (n: number) => new Date(Date.parse(`${TODAY}T12:00:00Z`) - n * 86_400_000).toISOString();
 
 describe.skipIf(!available)("permanent awards", async () => {
   const { getMemberAwards, backfillMemberAwards, loadStoredAwards } = await import("@/server/services/awards");

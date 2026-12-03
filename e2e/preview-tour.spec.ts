@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { GUIDE } from "../src/lib/demo/guide";
-import { STATIC, detailPages, isCancelledPrefetch, visit, watch } from "./screen-checks";
+import { SAMPLE_MEMBER_ZONE, STATIC, detailPages, isCancelledPrefetch, visit, watch } from "./screen-checks";
 
 /**
  * The private preview, toured as its owner would use it (scripts/preview, docs/PREVIEW.md): the preview's address
@@ -11,6 +11,7 @@ import { STATIC, detailPages, isCancelledPrefetch, visit, watch } from "./screen
  */
 test.skip(!process.env.E2E_PREVIEW, "needs the private preview (E2E_PREVIEW=1)");
 test.describe.configure({ mode: "serial" });
+test.use({ timezoneId: SAMPLE_MEMBER_ZONE });
 
 /** Screens that are neither in the guide nor in the shared list: every other signed-in address without a parameter. */
 const MORE = [

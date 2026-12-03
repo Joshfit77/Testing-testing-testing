@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { answerOnboarding } from "./helpers";
+import { SAMPLE_MEMBER_ZONE } from "./screen-checks";
 
 /**
  * Accessibility of the screens changed in the December 2026 experience pass, in Phase 2 and in Phase 3 (the exercise
@@ -7,6 +8,7 @@ import { answerOnboarding } from "./helpers";
  * E2E_BASE_URL. axe-core comes from the existing dev dependencies, so nothing new is installed.
  */
 test.skip(!process.env.E2E_PREVIEW || !process.env.E2E_A11Y, "needs the private preview and E2E_A11Y=1");
+test.use({ timezoneId: SAMPLE_MEMBER_ZONE });
 
 const AXE = require.resolve("axe-core/axe.min.js");
 

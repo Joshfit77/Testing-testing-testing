@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { SAMPLE_MEMBER_ZONE } from "./screen-checks";
 
 /**
  * Pictures of the running preview, as evidence that the app itself is on screen: one of every main area, at phone
@@ -9,6 +10,7 @@ import { expect, test } from "@playwright/test";
  */
 test.skip(!process.env.E2E_PREVIEW || !process.env.E2E_SCREENS, "needs the private preview and E2E_SCREENS=1");
 test.describe.configure({ mode: "serial" });
+test.use({ timezoneId: SAMPLE_MEMBER_ZONE });
 
 const SCREENS: [name: string, address: string][] = [
   ["home", "/home"],
