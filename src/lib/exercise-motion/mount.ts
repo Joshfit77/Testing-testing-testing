@@ -1,4 +1,4 @@
-import { createStageCache, fitCamera, releaseStageCache, renderFrame, type Bounds, type Camera, type FigureStyle } from "./render";
+import { createStageCache, fitCamera, releaseStageCache, renderFrame, stageBounds, type Bounds, type Camera, type FigureStyle } from "./render";
 import type { Highlight } from "./athlete";
 import { compileMotion, evaluate, motionBounds, type CompiledMotion } from "./timeline";
 import type { ExerciseMeta, MotionDef } from "./types";
@@ -367,7 +367,10 @@ export function mountMotion(host: HTMLElement, def: MotionDef, opts: MountOption
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     }
-    cam = fitCamera(bounds, w, h, dpr, current.mirror, interactive ? (opts.controlsInset ?? 0) : 0);
+    // Fitted to the athlete and their equipment, and widened where that would cut a rack, tower or wall beside them in
+    // half at the side of the picture (stageBounds): on a phone held upright in full screen, most of all.
+    const inset = interactive ? (opts.controlsInset ?? 0) : 0;
+    cam = fitCamera(stageBounds(compiled, w, h, bounds, inset), w, h, dpr, current.mirror, inset);
     draw();
   };
 

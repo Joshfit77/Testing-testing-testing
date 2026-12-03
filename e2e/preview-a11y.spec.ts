@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { answerOnboarding } from "./helpers";
 
 /**
- * Accessibility of the screens changed in the December 2026 experience pass, checked with axe-core (WCAG 2.0/2.1 A
- * and AA rules) in the running private preview, as the sample member. Opt-in: E2E_PREVIEW=1 E2E_A11Y=1 with
+ * Accessibility of the screens changed in the December 2026 experience pass, in Phase 2 and in Phase 3 (the exercise
+ * demonstrations), checked with axe-core (WCAG 2.0/2.1 A and AA rules) in the running private preview, as the sample member. Opt-in: E2E_PREVIEW=1 E2E_A11Y=1 with
  * E2E_BASE_URL. axe-core comes from the existing dev dependencies, so nothing new is installed.
  */
 test.skip(!process.env.E2E_PREVIEW || !process.env.E2E_A11Y, "needs the private preview and E2E_A11Y=1");
@@ -75,6 +75,61 @@ test("the screens changed in the experience pass meet the WCAG A and AA checks",
   await page.getByTestId("demo-bar").getByTestId("preview-version").locator("summary").click();
   await expect(page.getByTestId("demo-bar").getByTestId("preview-version-commit")).toBeVisible();
   await audit("version indicator");
+  expect(found).toEqual([]);
+});
+
+test("the Phase 3 exercise demonstrations meet the WCAG A and AA checks: the library, the player playing, paused, in full screen and with Reduce Motion on", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.goto("/");
+  await page.waitForURL(/\/home/, { timeout: 30_000 });
+  const found: string[] = [];
+  const audited: string[] = [];
+  const audit = async (label: string) => {
+    await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    audited.push(label);
+    for (const v of await violations(page)) found.push(`${label}: ${v}`);
+  };
+  const playerReady = () => page.locator('[data-testid="exercise-demo"][data-demo-state="ready"]').first().waitFor({ state: "visible", timeout: 30_000 });
+
+  await page.goto("/train/exercises", { waitUntil: "load" });
+  await expect(page.locator('a[href^="/train/exercises/"]').first()).toBeVisible();
+  await audit("exercise library");
+
+  // The seven reference demonstrations, each with its player ready and playing.
+  const reference = ["back-squat", "bench-press", "conventional-deadlift", "dumbbell-curl", "lat-pulldown", "medicine-ball-scoop-toss", "pro-agility-shuttle"];
+  for (const slug of reference) {
+    await page.goto(`/train/exercises/${slug}`, { waitUntil: "load" });
+    await playerReady();
+    await expect(page.locator("[data-exercise-motion]").first()).toHaveAttribute("data-playing", "true");
+    await audit(`${slug}: playing`);
+  }
+
+  // The player's other states, on one exercise: paused, at half speed, and filling the screen.
+  await page.goto("/train/exercises/back-squat", { waitUntil: "load" });
+  await playerReady();
+  const player = page.locator("[data-exercise-motion]").first();
+  await player.getByRole("button", { name: "Pause demonstration" }).click();
+  await expect(player).toHaveAttribute("data-playing", "false");
+  await audit("player paused");
+  await player.getByRole("button", { name: /Playback speed/ }).click();
+  await expect(player).toHaveAttribute("data-speed", "0.5");
+  await audit("player at half speed");
+  await player.getByRole("button", { name: "Full screen" }).click();
+  await expect(player).toHaveAttribute("data-fullscreen", "true");
+  await audit("player full screen");
+  await player.getByRole("button", { name: "Exit full screen" }).click();
+  await expect(player).toHaveAttribute("data-fullscreen", "false");
+
+  // A member who has asked for less motion: the demonstration starts paused and says why.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/train/exercises/back-squat", { waitUntil: "load" });
+  await playerReady();
+  await expect(page.locator("[data-motion-reduced-note]").first()).toBeVisible();
+  await audit("player with Reduce Motion on");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  expect(audited).toHaveLength(1 + reference.length + 4);
   expect(found).toEqual([]);
 });
 

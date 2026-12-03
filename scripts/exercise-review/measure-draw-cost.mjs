@@ -56,6 +56,9 @@ async function engineScript(from, globalName) {
         export { compileMotion, evaluate, motionBounds } from "./src/lib/exercise-motion/timeline";
         export { fitCamera, renderFrame } from "./src/lib/exercise-motion/render";
         import * as render from "./src/lib/exercise-motion/render";
+        // Absent in a checkout from before the frame was widened for equipment beside the athlete (it then frames the
+        // athlete alone, as its own player did).
+        export const stageBounds = render["stageBounds"];
         // Absent in a checkout from before the stage was kept between frames; the frames are then drawn without it.
         export const createStageCache = render["createStageCache"];
         export { EXERCISES } from "./src/data/exercises";`,
@@ -105,7 +108,7 @@ if (compareRoot) {
           canvas.width = Math.round(W * dpr);
           canvas.height = Math.round(H * dpr);
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
-          const cam = E.fitCamera(E.motionBounds(c), W, H, dpr, def.mirror, 0);
+          const cam = E.fitCamera(E.stageBounds ? E.stageBounds(c, W, H) : E.motionBounds(c), W, H, dpr, def.mirror, 0);
           const t = (c.duration * k) / frames;
           E.renderFrame(ctx, E.evaluate(c, t), cam, { floor: def.floor, style: "athlete", highlight: E.highlightFor(e.primary, e.secondary), time: t });
           return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -174,7 +177,7 @@ if (checkStage) {
           };
           const a = mk();
           const b = mk();
-          const cam = EM.fitCamera(EM.motionBounds(c), W, H, dpr, def.mirror, 0);
+          const cam = EM.fitCamera(EM.stageBounds ? EM.stageBounds(c, W, H) : EM.motionBounds(c), W, H, dpr, def.mirror, 0);
           const opts = { floor: def.floor, style: "athlete", highlight: EM.highlightFor(e.primary, e.secondary) };
           const stage = EM.createStageCache();
           for (let k = 0; k < frames; k++) {
@@ -221,7 +224,7 @@ for (const slug of slugs) {
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         const ctx = canvas.getContext("2d");
-        const cam = EM.fitCamera(EM.motionBounds(c), W, H, dpr, def.mirror, 0);
+        const cam = EM.fitCamera(EM.stageBounds ? EM.stageBounds(c, W, H) : EM.motionBounds(c), W, H, dpr, def.mirror, 0);
         const stage = useStage && EM.createStageCache ? EM.createStageCache() : undefined;
         const opts = { floor: def.floor, style: "athlete", highlight: EM.highlightFor(e.primary, e.secondary), stage };
         const best = { pose: new Array(frames).fill(Infinity), paint: new Array(frames).fill(Infinity), shown: new Array(frames).fill(Infinity) };

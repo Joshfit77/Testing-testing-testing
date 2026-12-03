@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { EXERCISES } from "@/data/exercises";
-import { fitCamera, getMotion, getMotionViews } from "@/lib/exercise-motion";
-import { compileMotion, evaluate, motionBounds, sampleFrames } from "@/lib/exercise-motion/timeline";
+import { fitCamera, getMotion, getMotionViews, stageBounds } from "@/lib/exercise-motion";
+import { compileMotion, evaluate, sampleFrames } from "@/lib/exercise-motion/timeline";
 import { yawShift } from "@/lib/exercise-motion/skeleton";
 import type { ExerciseMeta, Frame, MotionDef, Pose, Vec } from "@/lib/exercise-motion/types";
 
@@ -175,7 +175,8 @@ describe("framing", () => {
       const b = d.props?.find((p) => p.kind === "barbell" && (!p.variant || p.variant === "axle"));
       if (!b) continue;
       const c = compileMotion(d);
-      const cam = fitCamera(motionBounds(c), W, H, 1, d.mirror);
+      // Framed as the player frames it (widened where a rack beside the athlete would be cut at the side).
+      const cam = fitCamera(stageBounds(c, W, H), W, H, 1, d.mirror);
       const r = b.size ?? 22.5;
       for (let i = 0; i < 48; i++) {
         const f = evaluate(c, (i / 48) * c.duration);

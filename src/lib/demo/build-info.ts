@@ -11,10 +11,10 @@
 import { demoModeOn } from "@/lib/demo/mode";
 
 /** The development phase this code belongs to. Changed by hand when a phase begins. */
-export const DEVELOPMENT_PHASE = { number: 2, name: "Christian identity, onboarding and Faith icons" } as const;
+export const DEVELOPMENT_PHASE = { number: 3, name: "Realistic 2D exercise demonstrations" } as const;
 
 export interface PreviewBuildInfo {
-  /** "Phase 2: Christian identity, onboarding and Faith icons" */
+  /** "Phase 3: Realistic 2D exercise demonstrations" */
   phase: string;
   branch: string;
   /** The full 40-character commit the build was made from. */

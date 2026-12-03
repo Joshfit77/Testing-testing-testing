@@ -31,7 +31,7 @@ const tmp = mkdtempSync(join(tmpdir(), "inventory-"));
 const file = join(tmp, "bundle.mjs");
 await build({
   stdin: {
-    contents: `export { getMotion, getMotionViews, hasExactMotion, compileMotion, evaluate, motionBounds, fitCamera, highlightFor } from "./src/lib/exercise-motion";
+    contents: `export { getMotion, getMotionViews, hasExactMotion, compileMotion, evaluate, motionBounds, stageBounds, fitCamera, highlightFor } from "./src/lib/exercise-motion";
 export { EXERCISES } from "./src/data/exercises";
 export { NON_MUSCLE_LABELS, trainingFocus } from "./src/lib/exercise-muscles";`,
     resolveDir: root,
@@ -63,8 +63,8 @@ const metaOf = (e) => ({ slug: e.slug, name: e.name, pattern: e.pattern, categor
 function measure(def) {
   const c = m.compileMotion(def);
   const n = Math.max(2, Math.round(c.duration * FPS));
-  const bounds = m.motionBounds(c);
-  const cam = m.fitCamera(bounds, STAGE.w, STAGE.h, 1, false);
+  // Framed as the player frames it (widened where a rack or tower beside the athlete would be cut at the side).
+  const cam = m.fitCamera(m.stageBounds(c, STAGE.w, STAGE.h), STAGE.w, STAGE.h, 1, false);
   // The stage's visible world rectangle (cm), relative to the camera.
   const vis = { x0: (0 - cam.ox) / cam.scale, x1: (STAGE.w - cam.ox) / cam.scale, y1: cam.oy / cam.scale, y0: (cam.oy - STAGE.h) / cam.scale };
   let maxStep = 0;

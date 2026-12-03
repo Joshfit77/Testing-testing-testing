@@ -3,6 +3,7 @@ import { drawProp } from "./props";
 import { drawAthlete, type Highlight } from "./athlete";
 import { athleteLayer, drawPropAthlete, extraLayer, propShift } from "./props-athlete";
 import { drawGearAthlete } from "./props-athlete-gear";
+import { motionBounds, sceneryReaches, type CompiledMotion } from "./timeline";
 import type { Frame, ResolvedProp, Vec } from "./types";
 
 export interface Palette {
@@ -53,6 +54,53 @@ export function fitCamera(b: Bounds, w: number, h: number, dpr: number, mirror =
   const ox = w / 2 - cx * scale * (mirror ? -1 : 1);
   const oy = h - padBottom + Math.min(0, b.y0) * scale;
   return { scale, ox, oy, w, h, dpr, mirror };
+}
+
+/**
+ * A piece of equipment whose reach comes less than this far (cm) into the side of a picture counts as outside it: its
+ * reach has 2 cm to spare (timeline.ts sceneryReach), so this is a piece of which at most 2 cm would be drawn there.
+ */
+const SLIVER = 4;
+
+/**
+ * What to fit into a stage of this size: the athlete and the measured equipment (`figure`, the motion's bounds), widened
+ * where the picture that gives would cut a piece of fixed equipment in half at its side.
+ *
+ * A picture fitted to the athlete is usually wide enough that the rack, cable tower or wall beside them is in it anyway,
+ * and then nothing changes. Where it is not (a cable station wider than the picture; any rack on a phone held upright in
+ * full screen), a piece that shows in part is brought wholly in, by widening the picture just as far as that takes. A
+ * piece wholly outside stays outside: the cable simply leads out of the picture to it. Only the sides are treated this
+ * way: tall uprights may leave the top of a picture, as a wall does.
+ *
+ * A motion with a frame of its own (def.frame) keeps it.
+ */
+export function stageBounds(c: CompiledMotion, w: number, h: number, figure: Bounds = motionBounds(c), insetBottom = 0): Bounds {
+  if (!(w > 0) || !(h > 0) || c.def.frame) return figure;
+  const pieces = sceneryReaches(c);
+  if (!pieces.length) return figure;
+  const cam = fitCamera(figure, w, h, 1, false, insetBottom);
+  const half = w / cam.scale / 2;
+  const cx = (figure.x0 + figure.x1) / 2;
+  const seen0 = cx - half;
+  const seen1 = cx + half;
+  let v0 = seen0;
+  let v1 = seen1;
+  // Widening the picture for one piece can bring the edge of another into it, so go round until nothing is cut.
+  for (let pass = 0; pass < 4; pass++) {
+    let grew = false;
+    for (const [a, b] of pieces) {
+      if (a >= v0 && b <= v1) continue;
+      if (b <= v0 + SLIVER || a >= v1 - SLIVER) continue;
+      v0 = Math.min(v0, a);
+      v1 = Math.max(v1, b);
+      grew = true;
+    }
+    if (!grew) break;
+  }
+  if (v0 === seen0 && v1 === seen1) return figure;
+  // fitCamera keeps 5% of the width clear at each side: bounds this much narrower than the picture give exactly it.
+  const pad = 0.05 * (v1 - v0);
+  return { ...figure, x0: v0 + pad, x1: v1 - pad };
 }
 
 export type FigureStyle = "classic" | "athlete";

@@ -1,6 +1,6 @@
 # Master engineering roadmap
 
-Updated 2 December 2026, at the end of Phase 2. This is the one place that says where the work stands, what is
+Updated 3 December 2026, at the end of Phase 3. This is the one place that says where the work stands, what is
 waiting on someone outside engineering, and what has not been started.
 
 **How to read the status words.** *Done*: built, tested and on the development branch. *Built, switched off*: the
@@ -15,7 +15,8 @@ done*: nobody has done it. An external review is never marked done here unless t
 | Biblical AI | Built, switched off for members | `docs/biblical-ai/READINESS.md` |
 | Private preview (GitHub Codespaces, test data, simulated AI) | Running | `docs/PREVIEW.md` |
 | Phase 1: premium application refinement | Done (checkpoint `15d621b1`) | `docs/premium-ux/ACCEPTANCE-REPORT.md` |
-| **Phase 2: Christian identity, professional onboarding, Faith iconography, and founder approvals A to G** | **Done on the development branch; not merged, not deployed** | `docs/phase-2/ACCEPTANCE-REPORT.md` |
+| Phase 2: Christian identity, professional onboarding, Faith iconography, and founder approvals A to G | Done on the development branch; not merged, not deployed | `docs/phase-2/ACCEPTANCE-REPORT.md` |
+| **Phase 3: realistic 2D exercise demonstrations (anatomical athlete, audit of all 217 exercises, muscle review, player, room for filmed video, measured performance)** | **Done on the development branch; not merged, not deployed. Reviewed by engineering only: no exercise professional has reviewed any of it (section 3, item 11)** | `docs/phase-3/ACCEPTANCE-REPORT.md` |
 
 Nothing has been merged into `main` or deployed to production, and no production database has been changed.
 
@@ -43,10 +44,12 @@ None of these is done. Each row says what it blocks and what has been prepared.
 | 4 | Confirmation of the rank Scripture choices (three replaced passages, the new Faith rank 9 caption) and a view on seven points left open | The founders; a theological reviewer | Nothing in the preview; it should be settled before public release | `docs/phase-2/SCRIPTURE-REVIEW.md` | **Not done** |
 | 5 | Review of additive classes and of the 22 health statements covering 48 additives; review of the Food IQ method | A food scientist, registered dietitian or regulatory-affairs specialist | Showing the Food IQ rating in production; confidence in the ingredient notes | `docs/phase-2/ADDITIVE-REVIEW.md`, `docs/FOOD_IQ_METHOD.md`, `docs/ADDITIVE_EVIDENCE_SOURCES.md` | **Not done** |
 | 6 | Approval to spend on a live AI evaluation | The founders | A live check of the coach's revised instructions (Phase 2) and of Biblical AI's final wording. All AI in the preview is simulated | `docs/LIVE_AI_TEST_PLAN.md`, `docs/biblical-ai/RUN_LIVE_EVAL.md` | **Not authorised** |
-| 7 | Testing on real phones | Someone with an iPhone and an Android phone and the installed app | Production release; the street map in production | Checklists: `docs/premium-ux/MAP-PROVIDERS.md` (map), `docs/production-consolidation/IPHONE_DEVICE_TESTING.md`, `docs/production-consolidation/ANDROID_DEVICE_TESTING.md`; Phase 2 additions in the acceptance report | **Not done** |
+| 7 | Testing on real phones | Someone with an iPhone and an Android phone and the installed app | Production release; the street map in production; any statement about how smoothly the exercise demonstrations play, or what they cost in battery, on a phone | Checklists: `docs/premium-ux/MAP-PROVIDERS.md` (map), `docs/production-consolidation/IPHONE_DEVICE_TESTING.md`, `docs/production-consolidation/ANDROID_DEVICE_TESTING.md`; Phase 2 additions in its acceptance report; for the demonstrations, what was measured without a phone and what was not is in `docs/animation/PERFORMANCE.md` | **Not done** |
 | 8 | Accounts and services: Apple Developer, Google Play, production Supabase, hosting, RevenueCat, Stripe, an AI provider key | The founders | Any release | `docs/production-consolidation/FOUNDER_ACTION_ITEMS.md` | See that document |
-| 9 | Approval to change the production database (three Phase 2 migrations and the awards backfill, after the earlier ones) | The founders | Releasing Phase 2 | `docs/phase-2/DATABASE.md` (order of release, backup, rollback, rehearsal results) | **Not run on any hosted database** |
+| 9 | Approval to change the production database (three Phase 2 migrations and the awards backfill, after the earlier ones; one Phase 3 migration that makes room for reviewed exercise media) | The founders | Releasing Phase 2; adding filmed or licensed exercise media in production (the Phase 3 demonstrations themselves need no database change) | `docs/phase-2/DATABASE.md` (order of release, backup, rollback, rehearsal results); `docs/animation/EXERCISE_MEDIA_ARCHITECTURE.md` | **Not run on any hosted database** |
 | 10 | OpenFreeMap has no contract and no uptime promise | Nobody to ask; a risk to watch | Nothing: the route is drawn without it | Exit route (self-hosted map file) in `docs/premium-ux/MAP-PROVIDERS.md` | Accepted by decision B |
+| 11 | Review of the exercise demonstrations and the muscle lists: all 217 animations (technique as drawn, the limits stated under 18 of them, the 12 corrected) and the 45 exercises whose muscle lists changed | A qualified exercise professional: a certified strength and conditioning coach, physiotherapist or exercise scientist | Describing the exercise library, or any part of it, as professionally reviewed or validated. The app says under each demonstration that no qualified coach has reviewed it, and that wording stays until this is done | `docs/animation/PHASE3_EXERCISE_INVENTORY.md` (every exercise, verdict and finding), `docs/animation/PHASE3_MUSCLE_REVIEW.md` (every change, its source, and what to check first) | **Not done: 0 of 217 reviewed by a qualified person** |
+| 12 | A decision on whether cardio, conditioning and mobility sets should keep counting toward weekly muscle volume in the training review and the muscle map | The founders | Nothing in the preview. Until it is decided the count errs slightly toward over-counting | `docs/animation/PHASE3_MUSCLE_REVIEW.md`, "A side effect to decide on: weekly set counting" (engineering recommends counting strength sets only) | **Not decided** |
 
 ## 4. Not started
 
@@ -55,7 +58,6 @@ them; no scope has been written.
 
 | Phase | Depends on, as known today |
 |---|---|
-| Exercise animation overhaul | Nothing outside engineering identified yet |
 | Advanced Fitness AI | Item 6 (a live evaluation costs money) |
 | Membership redesign | Items 1 and 5 affect what a membership may promise |
 | Payment integration (RevenueCat and Stripe) | Item 8 |

@@ -186,11 +186,12 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
               href={formVideoSearchUrl(ex.name)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="flex min-h-11 w-fit items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
               <Search className="size-3.5" aria-hidden /> Search YouTube for more <ExternalLink className="size-3" aria-hidden />
             </a>
-            <span className="text-xs text-muted-foreground"> — other creators&apos; videos, not reviewed by us.</span>
+            {/* On its own line: beside the link (a 44px touch target) it wrapped with a gap under its first words. */}
+            <p className="-mt-1.5 pb-1 text-xs text-muted-foreground">Other creators&apos; videos, not reviewed by us.</p>
           </div>
         </section>
 

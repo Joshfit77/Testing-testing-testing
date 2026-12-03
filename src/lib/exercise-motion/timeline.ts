@@ -708,6 +708,69 @@ function propExtent(p: ResolvedProp, view: View = "side"): [number, number, numb
   }
 }
 
+/**
+ * How far to each side a piece of fixed equipment beside the athlete reaches: [x0, x1] in cm, as the athlete look draws
+ * it (props-athlete.ts, props-athlete-gear.ts; yaw included) with 2 cm to spare. null for what is not a piece of
+ * equipment standing in the picture:
+ *   - a cable, band or rope: a line that leads to its anchor, in the picture or out of it;
+ *   - a thin mat seen from the side and a mat floor (a floorMat with seams): the ground the athlete is on;
+ *   - the floor markings of a drill, which scroll past a camera that follows the athlete.
+ */
+function sceneryReach(p: ResolvedProp, view: View): [number, number] | null {
+  const { def, at } = p;
+  const x = at[0];
+  switch (def.kind) {
+    case "rack":
+      // Base 72 cm long; the safety pins, where fitted (def.h), 87 cm.
+      return def.h ? [x - 46, x + 46] : [x - 38, x + 38];
+    case "cableTower":
+      return [x - 26, x + 26];
+    case "pullupBar":
+      // The frame stands behind the bar; the bar itself runs toward and away from the viewer.
+      return view === "side" ? [x - (def.w ?? 45), x + 19] : [x - (def.w ?? 45) - 4, x + 5];
+    case "wall":
+      // The face of the wall and a little of the wall itself (it fades out behind that).
+      return def.variant === "left" ? [x - 8, x] : [x, x + 8];
+    case "floorMat": {
+      if (def.size) return null;
+      const a = ((def.angle ?? 0) * Math.PI) / 180;
+      const half = (Math.abs((def.w ?? 200) * Math.cos(a)) + Math.abs((def.h ?? 80) * Math.sin(a))) / 2 + 2;
+      return [x - half, x + half];
+    }
+    default:
+      return null;
+  }
+}
+
+const reachCache = new WeakMap<CompiledMotion, [number, number][]>();
+
+/**
+ * The sideways reach of each piece of fixed equipment beside the athlete over the loop (relative to the camera, like
+ * motionBounds): a rack, a cable tower, a pull-up frame, the face of a wall, a mat seen from above. The frame is not
+ * fitted to these (motionBounds leaves them out: a tower is taller than the athlete, and fitting to it would only make
+ * the athlete small); render.ts stageBounds uses them so that none is cut in half by the side of a picture.
+ */
+export function sceneryReaches(c: CompiledMotion, samples = 24): [number, number][] {
+  const kept = reachCache.get(c);
+  if (kept) return kept;
+  const byId = new Map<string, [number, number]>();
+  for (let s = 0; s < samples; s++) {
+    const f = evaluate(c, (s / samples) * c.duration);
+    f.props.forEach((pr, i) => {
+      const r = sceneryReach(pr, f.view);
+      if (!r) return;
+      const key = pr.def.id ?? String(i);
+      const had = byId.get(key);
+      const a = r[0] - f.cameraX;
+      const b = r[1] - f.cameraX;
+      byId.set(key, had ? [Math.min(had[0], a), Math.max(had[1], b)] : [a, b]);
+    });
+  }
+  const out = [...byId.values()];
+  reachCache.set(c, out);
+  return out;
+}
+
 /** Utility for tests / previews: sample the loop at `n` evenly spaced times. */
 export function sampleFrames(c: CompiledMotion, n: number, opts?: EvalOptions): Frame[] {
   return Array.from({ length: n }, (_, k) => evaluate(c, (k / n) * c.duration, opts));

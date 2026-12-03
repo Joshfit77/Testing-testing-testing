@@ -1,5 +1,12 @@
 # The athlete look for the 2D exercise animations
 
+> **History, kept for reference.** This document describes the athlete as it stood in November 2026 (a look in
+> review on five exercises, 157 exercises in the library). In Phase 3 (December 2026) the athlete was redrawn as
+> anatomy and is the look the app shows on all 217 exercises (the classic gold figure's drawing code is still in
+> the engine, but no screen uses it). The current state is in
+> [`phase-3/ACCEPTANCE-REPORT.md`](phase-3/ACCEPTANCE-REPORT.md), with the exercise-by-exercise record in
+> [`animation/PHASE3_EXERCISE_INVENTORY.md`](animation/PHASE3_EXERCISE_INVENTORY.md).
+
 The existing 2D animation engine (`src/lib/exercise-motion`) has a second look for its figure: the black-and-gold
 muscular athlete of the owner's reference image (`assets/exercise-demos-src/_character/character-reference.png`).
 It draws the same skeleton as the classic gold figure, so every exercise keeps its movement; only the body and the

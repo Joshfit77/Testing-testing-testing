@@ -1,5 +1,10 @@
 # Premium 2D exercise demonstrations (2026-11-10)
 
+> **Mostly history.** The engine, the player and the architecture described here are still in use, but the athlete
+> was redrawn and the whole library audited in Phase 3 (December 2026); the parts added then are marked. Where this
+> document and the Phase 3 record disagree, the Phase 3 record is current:
+> [`phase-3/ACCEPTANCE-REPORT.md`](phase-3/ACCEPTANCE-REPORT.md).
+
 Owner direction: 2D only, permanently. No 3D models, now or later. This document covers the audit, the character, the
 five priority exercises, the player and screens, the architecture, measured results, what still needs a physical
 iPhone, and the plan for the rest of the library. Earlier history (the retired 3D system, the character's development)
@@ -289,3 +294,26 @@ face, a bent-over rear-delt fly seen from the side, an *Above* view for the flat
 framing that keeps a side-view barbell's plates inside the picture. Regression checks:
 `tests/unit/exercise-motion-biomechanics.test.ts`. The audit lists 64 exercises that still need review by a qualified
 strength coach or physiotherapist.
+
+## 13. Framing the equipment beside the athlete (2026-12-03, Phase 3)
+
+A picture is fitted to the athlete and the equipment they move (`timeline.ts` `motionBounds`). The fixed equipment
+beside them (a rack, a cable tower, a pull-up frame, a wall, a mat seen from above) is left out of that fit on purpose:
+a tower is taller than the athlete, and fitting to it would only make the athlete small. Most pictures are wide enough
+to hold that equipment anyway. Some were not: on its page the standing cable row showed half a tower at the edge, and
+in full screen on a phone held upright the back squat's rack was cut down to the stub of its foot.
+
+`render.ts` `stageBounds` now decides what a stage of a given size is fitted to. It starts from the same fit; if that
+picture would show a piece of fixed equipment only in part, the picture is widened just far enough to hold the whole
+piece (sides only: tall uprights may still leave the top, as a wall does). A piece wholly outside the picture stays
+outside, with the cable or band leading out to it. A picture that already held its equipment is not changed at all.
+The player (`mount.ts`), single stills (`drawExerciseStill`) and the review tools all go through it.
+
+What it changed, measured on all 223 views of the 217 exercises: 44 views have such equipment. On an exercise's page on
+a phone 15 of them are re-framed (the athlete drawn at between 73% and 97% of the earlier size); in full screen on a
+phone held upright, 19; in the 4:3 pop-up, 8; on a phone held sideways, none. Regression checks:
+`tests/unit/exercise-stage-framing.test.ts` (no piece cut by the side of any picture shape the app uses, for every
+exercise and view) and the stored drawings in `tests/unit/exercise-drawing-fingerprints.test.ts`.
+
+Not covered: cables, bands and ropes (lines that lead to their anchor), a thin mat seen from the side and a mat floor
+(the ground), and a drill's floor markings (they scroll past a camera that follows the athlete).
