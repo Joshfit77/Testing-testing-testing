@@ -142,6 +142,8 @@ export const NOT_EXPORTED: Record<string, string> = {
     "Administrators' audit trail of source approvals; changed_by is set to null when that admin is deleted. Not data the member provided.",
   onboarding_drafts:
     "An unfinished first-time questionnaire, kept only until the plan is built and then deleted. A member reaches the export only after that, so there is never a row to export; the answers themselves are exported as the profile and onboarding_answers.",
+  ai_live_testers:
+    "Staff allow-list of accounts that get answers from the real AI provider while live AI is closed to members: an administrator's note and an optional end date, not data the member provided. Not readable by members; deleted with the account.",
   sandbox_testers:
     "Staff allow-list that lets an account's free App Store / Google Play sandbox (test) purchases count: an administrator's note and an optional end date, not data the member provided. Not readable by members; deleted with the account.",
 };

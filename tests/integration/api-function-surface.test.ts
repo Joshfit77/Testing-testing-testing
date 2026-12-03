@@ -133,6 +133,7 @@ describe.skipIf(!available)("database functions reachable through the public API
       ["finish_webhook_event", { p_provider: "stripe", p_event_id: `evt_${id}`, p_ok: true, p_error: null }],
       ["plan_of", { p_user_id: other.id }],
       ["is_sandbox_tester", { p_user_id: member.id }],
+      ["is_ai_live_tester", { p_user_id: member.id }],
       ["rate_limit_hit", { p_key: `signin:email:${id}`, p_limit: 1, p_window_seconds: 86_400 }],
       ["reserve_ai_usage", { p_user_id: member.id, p_kind: "chat", p_tier: "smart", p_chat_limit: 100_000, p_plan_limit: 100_000, p_smart_limit: 100_000, p_per_minute: 100_000, p_estimate_micros: 0, p_user_budget_micros: 1_000_000_000, p_global_budget_micros: 1_000_000_000_000, p_max_inflight_user: 1000, p_max_inflight_global: 100_000, p_inflight_seconds: 180, p_fast_estimate_micros: 0 }],
       ["reserve_bible_ai_usage", { p_user_id: member.id, p_per_minute: 100_000, p_daily: 100_000, p_monthly: 100_000 }],

@@ -25,6 +25,8 @@ import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCache
 import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/domain/ai-allowance";
 import { aiBudgetConfig, notifyBudgetAlerts, type BudgetAlert } from "@/server/services/ai-budget";
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
+import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
+import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export type AiErrorCode =
   | "not_configured"
@@ -40,7 +42,9 @@ export type AiErrorCode =
   | "budget_member"
   | "budget_global"
   | "busy"
-  | "provider";
+  | "provider"
+  /** Live AI isn't open to members yet and this account isn't on the live AI tester list (Phase 4). */
+  | "not_open";
 
 export class AiError extends Error {
   constructor(
@@ -74,6 +78,7 @@ export const AI_ERROR_STATUS: Record<AiErrorCode, number> = {
   budget_global: 503,
   busy: 503,
   provider: 502,
+  not_open: 403,
 };
 
 const PLAN_INSTRUCTIONS = `Plan mode: create a training plan for this athlete as structured output.
@@ -167,6 +172,9 @@ export async function assertAiAllowed(userId: string, plan: Plan, mode: "chat" |
     if (allowance.planLimit <= 0) throw new AiError("plan_not_entitled", "Personalized plan generation is included with Pro All Access.");
     if (!(await isFlagEnabled("ai_plan_generation"))) throw new AiError("disabled", "Plan generation is temporarily unavailable.");
   }
+  // Founder-only live testing: a request to the real, paid provider needs the founder to have opened live AI to
+  // members, or this account on the live AI tester list. Simulated answers and local test stand-ins aren't affected.
+  if (!(await liveAiAllowed(userId))) throw new AiError("not_open", LIVE_AI_NOT_OPEN);
   // Durable metering requires the service role (users cannot write their own usage rows).
   if (!isServiceRoleConfigured()) throw new AiError("metering_unavailable", "AI usage metering isn't configured on this server.");
   const burst = await rateLimit(`ai:${userId}`, aiPerMinute(), 60_000);
@@ -265,7 +273,7 @@ async function reserveUsage(
  * Record what a reserved request actually used and cost, and alert operators when this month's global budget passes
  * 50/75/90/100% (the database decides, so each threshold alerts once).
  */
-async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, cost: number) {
+async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, cost: number, startedAt?: number) {
   const { data, error } = await getServiceSupabase().rpc("finalize_ai_usage", {
     p_usage_id: usageId,
     p_model: model,
@@ -282,8 +290,20 @@ async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, 
     logError("ai.usage_record", error);
     return;
   }
+  if (startedAt !== undefined) await recordTiming(usageId, startedAt);
   const alerts = (data as BudgetAlert[] | null) ?? [];
   if (alerts.length) await notifyBudgetAlerts(alerts);
+}
+
+/**
+ * How long the request took (from just before the first provider call to the recorded answer, every tool round
+ * included) and what answered (live, simulated or a test stand-in), for the founder's view of recent requests. Never throws: the
+ * request has already been counted.
+ */
+async function recordTiming(usageId: string, startedAt: number) {
+  const latency = Math.max(0, Math.round(Date.now() - startedAt));
+  const { error } = await getServiceSupabase().from("ai_usage_events").update({ latency_ms: latency, answer_source: currentAnswerSource() }).eq("id", usageId);
+  if (error) logError("ai.usage_timing", error);
 }
 
 /** Record (once) that the global day or month budget is used up, and alert operators. Never throws. */
@@ -598,6 +618,7 @@ export async function coachTurn(params: {
     throw err;
   }
   const model = reservation.tier === route.tier ? route.model : coachModelIds(process.env)[reservation.tier];
+  const startedAt = Date.now();
   const memory = context.snapshot.memory;
   const system = buildSystemBlocks({
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
@@ -678,7 +699,7 @@ export async function coachTurn(params: {
   }
 
   // Counted before anything else can fail.
-  await finalizeUsage(reservation.usageId, model, turnUsage, cost);
+  await finalizeUsage(reservation.usageId, model, turnUsage, cost, startedAt);
   // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
   const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
   if (notice && reply) reply = `${reply}\n\n_${notice}_`;
@@ -737,6 +758,7 @@ export async function withAiRequest<T>(
   const usage = await assertAiAllowed(params.userId, params.plan, "chat", params.allowance);
   const reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, "feature", params.allowance?.memberBudgetMicros);
   const model = coachModelIds(process.env)[reservation.tier];
+  const startedAt = Date.now();
   let result: { value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null };
   try {
     result = await run({ client: getClient(), model, tier: reservation.tier });
@@ -751,7 +773,7 @@ export async function withAiRequest<T>(
     const soFar = Number(params.billedSoFar?.() ?? 0);
     const billed = Math.max(reported, Number.isFinite(soFar) ? Math.max(0, soFar) : 0);
     const charge = billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0);
-    if (charge > 0 && params.chargeMember?.(err)) await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge);
+    if (charge > 0 && params.chargeMember?.(err)) await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt);
     else await releaseUsage(reservation.usageId, charge);
     if (err instanceof AiError) throw err;
     if (unreadable) {
@@ -775,6 +797,6 @@ export async function withAiRequest<T>(
   // priced as uncached input (an over-estimate, never an under-estimate).
   const tokens: TokenUsage = result.usage ? tokenUsage(result.usage) : { input: result.inputTokens, cacheWrite: 0, cacheRead: 0, output: result.outputTokens };
   const cost = result.usage ? costMicros(model, tokens) : (result.costMicros ?? costMicros(model, tokens));
-  await finalizeUsage(reservation.usageId, model, tokens, cost);
+  await finalizeUsage(reservation.usageId, model, tokens, cost, startedAt);
   return result.value;
 }

@@ -18,6 +18,8 @@ import { suggestedQuestions } from "@/lib/coach/context";
 import { loadAthleteSnapshot } from "@/server/coach/snapshot";
 import { demoAiSimulated } from "@/server/demo";
 import { Notice } from "@/components/common/states";
+import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
+import { liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export const metadata = { title: "AI Coach" };
 
@@ -114,6 +116,8 @@ export default async function CoachPage({
   let disabledReason: string | null = null;
   if (!entitled) disabledReason = "AI coaching is included with Pro All Access.";
   else if (!isAiConfigured() || !flag || !isServiceRoleConfigured()) disabledReason = unavailable;
+  // Founder-only live testing (the server checks it again on every request).
+  else if (!(await liveAiAllowed(user.id))) disabledReason = LIVE_AI_NOT_OPEN;
   else if (usage.chatUsed >= usage.chatLimit)
     disabledReason = `You've used all ${usage.chatLimit} AI requests for this month. They renew on ${allowanceRenewsOn(new Date())}; everything else in the app keeps working.`;
 

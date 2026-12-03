@@ -28,4 +28,16 @@ test("an admin sees AI costs and the app-wide limits", async ({ page }) => {
   await expect(page.getByText("Couldn't load the AI cost report.")).toHaveCount(0);
   const warning = page.getByTestId("ai-budget-short");
   if (await warning.count()) await expect(warning).toContainText("AI_GLOBAL_MONTHLY_BUDGET_USD");
+
+  // Phase 4: founder-only live AI. The switch ships closed; the admin puts their own account on the tester list.
+  await page.goto("/admin/ai-live");
+  await expect(page.getByRole("heading", { name: "Live AI", exact: true })).toBeVisible();
+  await expect(page.getByTestId("live-ai-public")).toContainText("closed");
+  await expect(page.getByTestId("recent-ai-requests")).toBeVisible();
+  await page.getByLabel("Account email or user id").fill(email);
+  await page.getByLabel("Who and why").fill("Founder: e2e test account");
+  await page.getByRole("button", { name: "Add tester" }).click();
+  await expect(page.getByRole("list", { name: "Live AI testers" })).toContainText("Founder: e2e test account");
+  await page.getByRole("button", { name: /Remove .* from live AI testers/ }).click();
+  await expect(page.getByRole("list", { name: "Live AI testers" })).not.toContainText("Founder: e2e test account");
 });

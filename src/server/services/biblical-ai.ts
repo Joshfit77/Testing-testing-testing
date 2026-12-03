@@ -173,7 +173,7 @@ function codeOf(err: AiError): BiblicalAiCode {
   if (err.code === "consent_required") return "consent_required";
   if (err.code === "rate_limited" || err.code === "in_progress" || err.code === "busy") return "rate_limited";
   if (err.code === "quota" || err.code === "budget_member") return "quota";
-  if (err.code === "not_configured" || err.code === "disabled" || err.code === "budget_global") return "unavailable";
+  if (err.code === "not_configured" || err.code === "disabled" || err.code === "budget_global" || err.code === "not_open") return "unavailable";
   return "error";
 }
 

@@ -180,7 +180,7 @@ function bibleCode(code: AiError["code"]): Extract<BibleAskResult, { ok: false }
   if (code === "consent_required") return "consent_required";
   if (code === "rate_limited" || code === "in_progress" || code === "busy") return "rate_limited";
   if (code === "quota" || code === "budget_member") return "quota";
-  if (code === "not_configured" || code === "disabled" || code === "budget_global") return "unavailable";
+  if (code === "not_configured" || code === "disabled" || code === "budget_global" || code === "not_open") return "unavailable";
   return "error";
 }
 

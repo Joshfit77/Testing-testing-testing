@@ -277,6 +277,8 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     await seed("sandbox_testers", { user_id: u, note: "Closure test account", added_by: otherAdmin.id });
     // The member, an administrator, enrolled the other admin: that row stays, with added_by set to null.
     await seed("sandbox_testers", { user_id: otherAdmin.id, note: "Closure: enrolled by the member", added_by: u });
+    await seed("ai_live_testers", { user_id: u, note: "Closure test account", added_by: otherAdmin.id });
+    await seed("ai_live_testers", { user_id: otherAdmin.id, note: "Closure: enrolled by the member", added_by: u });
 
     // Administrator audit log: one entry written by the member (as an admin), one written about the member.
     const byMember = await seed("admin_audit_logs", { actor_id: u, action: "flag.update", entity_type: "feature_flag", entity_id: "closure-flag", details: { enabled: true } });
@@ -367,7 +369,7 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     expect(publicFks.filter((f) => f.onDelete !== "cascade" && f.onDelete !== "set null").map((f) => `${f.table}.${f.column} ${f.onDelete}`)).toEqual([]);
     // Only the staff-side columns are nulled; everything else cascades.
     expect(publicFks.filter((f) => f.onDelete === "set null").map((f) => `${f.table}.${f.column}`).sort()).toEqual(
-      ["admin_audit_logs.actor_id", "biblical_ai_source_audit.changed_by", "biblical_ai_sources.updated_by", "sandbox_testers.added_by"].sort(),
+      ["admin_audit_logs.actor_id", "ai_live_testers.added_by", "biblical_ai_source_audit.changed_by", "biblical_ai_sources.updated_by", "sandbox_testers.added_by"].sort(),
     );
     const withFk = new Set(publicFks.map((f) => f.table));
     const without = sql(`select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by 1`)
@@ -466,6 +468,7 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     }
     // The other admin's sandbox entry, which the member added, stays with added_by nulled.
     expect(sql(`select note, coalesce(added_by::text, 'null') from public.sandbox_testers where user_id = ${lit(otherAdmin.id)}::uuid`)).toEqual([["Closure: enrolled by the member", "null"]]);
+    expect(sql(`select note, coalesce(added_by::text, 'null') from public.ai_live_testers where user_id = ${lit(otherAdmin.id)}::uuid`)).toEqual([["Closure: enrolled by the member", "null"]]);
   });
 
   it("finds the member's ID, email or hashed email nowhere except the two documented logs", () => {
