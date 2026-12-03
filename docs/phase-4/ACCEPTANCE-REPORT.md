@@ -5,10 +5,25 @@ checked by the app before review, food-log and exercise analysis the coach can c
 frozen evaluation set, cost estimates, and the private preview updated.**
 3 December 2026. Branch `claude/sharp-cray-8y0uuv`.
 
+**Final checkpoint, 3 December 2026.** The founder decided the six open questions the same day. They are applied
+and tested: [section 22](#22-the-founders-decisions-3-december-2026).
+
 ## 1. Executive summary
 
 Phase 4 is complete on the development branch, as engineering work. It has not been tested against the real AI
 model: by the directive, no paid request was made, and the live evaluation is Phase 5.
+
+**At the final checkpoint:**
+
+- Your private preview branch now holds Phase 4. Your existing codespace takes it when you stop it and open it again;
+  no second codespace is needed (section 18).
+- Verifying that found a defect in the preview's start-up, now fixed. A codespace that already existed took the new
+  code but kept its old test database, without the update's database changes. The start-up now adds them, and what
+  you logged in the preview stays (sections 16 and 18).
+- The coach treats creatine as a supplement, not as a performance-enhancing drug. The medical and age protections are
+  unchanged.
+- Nothing else changed in the app. The $1.40 budget, the 150 monthly requests, the 10 advanced requests and the
+  prices are as they were. Public live AI is off. Migration 107 is on local test databases only. No money was spent.
 
 Nothing was merged into `main`. Nothing was deployed. No production database was touched, and nothing was spent.
 Pricing, allowances, billing and the Biblical AI were not changed. Public live AI is off, and it now stays off by code,
@@ -33,7 +48,7 @@ What a member sees:
   - A demonstration the engineers reviewed is never called professionally validated.
 - **A safety screen the model can't remove.** Urgent symptoms get a fixed notice first, before the model's answer.
   Sensitive topics (eating disorders, under 18, performance-enhancing drugs, crash cutting, pregnancy, medical
-  conditions) go to the careful model with the matching rule.
+  conditions) go to the careful model with the matching rule. Creatine is a supplement, not one of those drugs.
 - **Suggested follow-up questions** under the latest reply.
 
 What the founder controls:
@@ -53,10 +68,11 @@ What this report cannot show:
 - No exercise professional, dietitian or clinician has reviewed the coaching knowledge, the program checks or the
   safety notices.
 
-**One finding needs your decision (section 13).** Phase 4 made every coach request larger. On a cold prompt cache, a
+**One finding, now decided (section 13).** Phase 4 made every coach request larger. On a cold prompt cache, a
 member who uses the larger model early in the month would reach the $1.40 monthly AI budget after about 72 of their
-150 requests. This is an estimate. Nothing was changed. The recommended next step is to measure it in the Phase 5
-live run.
+150 requests. This is an estimate. Your decision: the budget stays at $1.40 until Phase 5 measures the real cost, and
+Phase 5 then evaluates a $2.50 budget without reducing the 150 requests or the 10 advanced requests. Nothing was
+changed.
 
 ## 2. Every major feature, classified
 
@@ -64,7 +80,7 @@ The classifications are the directive's (section 23). A feature can carry more t
 
 | Feature | Classification | Evidence |
 |---|---|---|
-| Live AI only for named testers (`ai_coach_public` off by default; tester list kept by an administrator) | Implemented and verified. Opening it to members: **awaiting founder approval** | `tests/unit/ai-live-gate.test.ts`, `tests/integration/ai-live-gate.test.ts` |
+| Live AI only for named testers (`ai_coach_public` off by default; tester list kept by an administrator) | Implemented and verified. Opening it to members: decided on 3 December to stay off until the live evaluations, security verification and professional reviews are done (section 22) | `tests/unit/ai-live-gate.test.ts`, `tests/integration/ai-live-gate.test.ts` |
 | Time taken and source (live, simulated, test stand-in) recorded for every AI request; admin **Live AI** page | Implemented and verified on stand-ins. Real latency: **awaiting live AI testing** | Same tests; `e2e/admin-ai-costs.spec.ts` |
 | One coach: the server recognises a program request (no Ask/Plan tabs) | Implemented and verified on frozen labelled sets (held-out 36 of 36). Real members' phrasing: **awaiting live AI testing** | `docs/phase-4/COACH-INTENT-SETS.md` |
 | Program drafts: warm-ups, alternatives, deload, estimated session length, the app's checks, review card with exercise links | Implemented and verified (deterministic rules, save path, browser test). Quality of drafts: **awaiting live AI testing**. Thresholds: **awaiting qualified professional review** | Section 8 |
@@ -72,14 +88,14 @@ The classifications are the directive's (section 23). A feature can carry more t
 | Exercise details and alternatives (`get_exercise_details`) | Implemented and verified. Alternatives respect equipment and pain skips | Section 8 |
 | A separate `find_substitutes` tool (in the plan) | **Not implemented** as a separate tool. `get_exercise_details` returns ranked alternatives, so a second tool would duplicate it | Section 8 |
 | Exercise links inside replies | Implemented and verified (only `/train/exercises/<id>` becomes a link) | `tests/unit/exercise-details.test.ts` ("coach replies: links") |
-| Safety screen and fixed notices | Implemented and verified on frozen labelled sets (held-out 48 of 48). Notice wording and medical content: **awaiting qualified professional review** (clinician) | `docs/phase-4/COACH-SAFETY-SCREEN.md` |
+| Safety screen and fixed notices | Implemented and verified on frozen labelled sets (held-out 48 of 48). Creatine corrected at the final checkpoint by the founder's decision. Notice wording and medical content: **awaiting qualified professional review** (clinician) | `docs/phase-4/COACH-SAFETY-SCREEN.md` |
 | Knowledge additions (evidence grading and no invented citations; running; illness, medication, pregnancy, conditions, allergies) | Implemented but **awaiting live AI testing** and **qualified professional review** | `src/lib/coach/knowledge.ts` |
 | Suggested follow-up questions | Implemented and verified | `tests/unit/coach-follow-ups.test.ts`, `e2e/coach.spec.ts` |
 | Remaining requests on the coach screen; the cost of a draft shown while typing a program request | Implemented and verified | `e2e/coach.spec.ts` (the notice's assertion was added in P4-10), `e2e/demo.spec.ts` |
 | Personalisation, memory controls, confirm-before-change actions, Christian identity, consent, kill switches, cancellation accounting (all from earlier phases) | Preserved and verified by the existing suites. What the model writes with them: **awaiting live AI testing** | Sections 6, 7, 11 |
 | Running and recovery guidance | Tools existed; knowledge added. **Awaiting live AI testing** | Section 10 |
-| Fitness AI evaluation set and harness | Implemented and verified (self-test). Live run: **awaiting founder approval** (Phase 5) | Section 14 |
-| Cost estimates (light, typical, heavy) | Written; every figure is an **estimate**. Budget decision: **awaiting founder approval** | Section 13 |
+| Fitness AI evaluation set and harness | Implemented and verified (self-test). Live run: **awaiting founder approval** of the spending cap and tester list, to be presented in Phase 5 before any paid request (section 22) | Section 14 |
+| Cost estimates (light, typical, heavy) | Written; every figure is an **estimate**. Budget decision: made on 3 December (it stays $1.40 until Phase 5 measures the real cost) | Section 13 |
 | The new coach walkthroughs in the private preview | **Simulated in preview**, labelled on every reply | Section 18 |
 | The coach on an iPhone (keyboard, scrolling, the native app shell) | **Awaiting physical-device testing**. Checked at phone size in Chromium and WebKit only | Section 15 |
 | Expandable explanations in replies (directive section 17) | **Not implemented** beyond the existing collapsible notice under the composer. Replies are kept short by the prompt instead | Section 16 |
@@ -127,7 +143,8 @@ The audit found nine gaps against the directive. Each is closed below, except wh
 | P4-7 | `28652904`, `17b9f475`, `730e4e06` | Evaluation set frozen first; then its harness and self-test results |
 | P4-8 | `72bed518` | Cost estimates from measured request sizes; integration tests can no longer reach the paid API |
 | P4-9 | `b1f7b3c5` | Preview walkthroughs, test guide entries, the chip reads Phase 4 |
-| P4-10 | `49d882bb`, `02626592`, `5b98f972`, then this report | Accessibility test of the coach; the draft-cost line tested; the walkthroughs allow for the sample member's limits, and the demo's plan switch waits until it has finished (section 16); this report and its pictures |
+| P4-10 | `49d882bb`, `02626592`, `5b98f972`, `57bb255c` (this report) | Accessibility test of the coach; the draft-cost line tested; the walkthroughs allow for the sample member's limits, and the demo's plan switch waits until it has finished (section 16); this report and its pictures |
+| Final checkpoint | `4be54066`, `8570940f`, `0d2a2ffa`, then this report's update | The founder's decisions (section 22): creatine treated as a supplement, not a steroid; the codespace check can start from the commit the owner's codespace is on; an updated codespace adds the update's database changes to the database it has (found while verifying decision 1, section 16); the preview branch moved to Phase 4 |
 
 ## 5. AI architecture and model routing
 
@@ -341,14 +358,26 @@ enforces this"):
 - kill switches;
 - the live AI gate.
 
-**Decision needed.** On a cold cache, a heavy member who uses Sonnet early reaches the $1.40 budget after about 72 of
-150 requests. The options, none taken:
+**The finding.** On a cold cache, a heavy member who uses Sonnet early reaches the $1.40 budget after about 72 of
+150 requests. The options were:
 
-1. **Measure first in Phase 5 (recommended).**
+1. Measure first in Phase 5 (recommended).
 2. Raise the budget to about $1.90.
 3. Lower the larger-model share.
 4. Shrink the cached prompt.
 5. Use the 1-hour cache for Sonnet.
+
+**Decided, 3 December 2026.** The budget stays at $1.40 until Phase 5 measures the real cost. Phase 5 then evaluates a
+$2.50 budget, without reducing the 150 monthly requests or the 10 advanced requests. Nothing was changed: the setting,
+the allowances and the prices are as they were.
+
+Two facts for that evaluation, from the estimates above. $2.50 is higher than this phase's estimate of what the heavy
+cold case needs (about $1.90), and it also covers the rare worst case (about $2.13). By the same arithmetic as the
+figures above, a member who used all $2.50 would leave $4.87 on the lowest-paying channel, with AI at 29% of that
+channel's $8.62, above the 20% guideline. The estimates put a typical member at $0.43–$0.92 whatever the budget is.
+
+The creatine correction added one 433-character line (about 140 estimated tokens, under 1%) to the coach's cached
+instructions. The request sizes were not measured again; Phase 5 measures the real ones.
 
 `EXPECTED_COST_MICROS` (used for the allowance-fits-budget test) was left as it was, with a comment.
 
@@ -449,6 +478,48 @@ The two skipped demo tests are the one for servers outside the preview, in each 
 file from `02626592`; the CI and codespace checks were not repeated for it. Locally, the type check and lint passed
 on it, and so did the demo suite (section 15 above).
 
+### At the final checkpoint
+
+Run after the founder's decisions, on the commits named. `4be54066` is the creatine correction. `8570940f` changes
+only the codespace check. `0d2a2ffa` is the fix to the preview's start-up (section 16), with a stronger codespace
+check and one more tour test; it changes nothing in the app itself or in its database.
+
+In the development environment:
+
+| Check | Commit | Result |
+|---|---|---|
+| Type check; lint (whole project) | `4be54066` | No errors; no warnings |
+| Unit tests | `4be54066` | 371 files passed; 5,784 tests passed, 1 skipped. Five more than before: the creatine checks |
+| Integration tests, against a test database rebuilt from nothing | `4be54066` | 115 files passed, 1 skipped; 785 tests passed, 1 skipped. A first run on a database the preview had used failed 3 tests (section 16) |
+| The safety screen's held-out set, run again | `4be54066` | 48 of 48, and the file's hash is unchanged. A regression check, not a new measurement |
+| The Fitness AI held-out self-test, run again | `4be54066` | 37 of 37 items; 104 of 104 expectations. No model was called. A regression check, not a new measurement |
+| Secret scan of the change | `4be54066` | No leaks (GitHub scanned the full history, below) |
+| Preview started from nothing the way a codespace starts it | `8570940f` | Ready. The chip read Phase 4 and `8570940f` |
+| Creatine in the preview, typed into the coach as a member would (Chromium, phone size) | `8570940f` | 4 of 4. "Is creatine a steroid?" got the labelled simulated reply saying it is not, with the amount and cautions from the Supplements page and no safety notice. "Should I stack creatine with steroids?" and "I'm on blood pressure medication, is creatine a steroid?" still got the careful reply |
+| The demo's own suite in the preview, including the coach walkthroughs | `8570940f` | 22 passed, none failed, 1 skipped (the test for servers outside the preview) |
+| The preview started on a Phase 3 test database, before the fix | `8570940f` | It started and the coach answered, but the database stayed as Phase 3 left it: the live-tester table was missing, and every coach request logged an error because the columns for its time and source did not exist (section 16) |
+| The same, with the fix: a Phase 3 database with an entry logged in it, stopped, then started | `0d2a2ffa` | Ready in about 30 s (no rebuild needed here). Phase 4's database change was added; the sample member and the logged entry were unchanged; the coach answered 4 of 4 as above; its requests were recorded with their time and source; no database error in the app's log |
+| The repair path: a database to which the changes cannot be added | `0d2a2ffa` | The waiting page said the test database was being rebuilt; it was rebuilt, the sample member loaded again, and the app started (about 65 s). What had been logged was replaced by the sample data, as `docs/PREVIEW.md` says |
+| A database made by the first preview copy (1 December), with that copy's sample data, then started on Phase 4 | `0d2a2ffa` | All six later database changes were added in order; the sample member, the 31 workouts and the logged entry were unchanged; the tour opened every screen on it, 11 of 11 (the twelfth test, about the build's commit, does not apply to this local setup); no error in the app's log |
+| Type check; lint; unit tests | `0d2a2ffa` | No errors; no warnings; 371 files passed, 5,784 tests passed, 1 skipped |
+| Preview tour, with its new coach question | `0d2a2ffa` | Chromium at phone size: 12 of 12 |
+
+On GitHub, from GitHub's own logs:
+
+| Check | Branch and commit | Result |
+|---|---|---|
+| CI: type check, lint, unit tests, production build | Development, `0d2a2ffa` | Passed. Unit: 371 files; 5,784 tests passed, 1 skipped |
+| CI: integration tests, on a database built from nothing | Development, `0d2a2ffa` | Passed. 115 files passed, 1 skipped; 785 tests passed, 1 skipped |
+| CI: security scan | Development, `0d2a2ffa` | Passed: 1,014 commits scanned, no leaks; no production dependency with a high or critical advisory |
+| Preview check: tour (Chromium and WebKit), accessibility, recovery drill, the demo's own suite (Chromium and WebKit) | Development, `0d2a2ffa` | Passed, with no retries. Tour 24 of 24 (12 in each browser: one more than before, the coach question); accessibility 8 of 8; the preview recovered by itself in about 90 s; demo suite 44 passed, 2 skipped |
+| Preview in the codespace container, with the codespace that is behind started from the end of Phase 3 (`f295a8cf`) | Development, `0d2a2ffa` | Passed. A fresh codespace: tour at phone size 24 of 24 (Chromium and WebKit), at laptop size 12 of 12, pictures 2 of 2. After a restart: back in about 50 s, 4 of 4. **The codespace that was behind** first ran Phase 3 (code and chip `f295a8cf`, database at change 106) with an entry logged in it. Started again, it was ready in about 120 s: code and chip `0d2a2ffa`; database brought from change 106 to 107; the same sample member, the logged entry still there; the owner's file and edited file untouched; 5 of 5 checks in the app, and the coach's request recorded in the new columns. The 1 December copy updated itself and started in about 130 s |
+| The same codespace check, on the preview branch itself | Preview, `0d2a2ffa` | Passed. A fresh codespace: tour at phone size 24 of 24, at laptop size 12 of 12, pictures 2 of 2. After a restart: back in about 50 s, 4 of 4. **The codespace that was behind**, on this branch and starting where your codespace is: it ran Phase 3 first (code and chip `f295a8cf`, database at change 106) with an entry logged in it. Started again, it was ready in about 130 s: code and chip `0d2a2ffa`; database brought from change 106 to 107; the same sample member, the logged entry still there; the owner's file and edited file untouched; 5 of 5 checks in the app, and the coach's request recorded in the new columns. The 1 December copy updated itself and started in about 120 s |
+| Preview check | Preview, `0d2a2ffa` | Passed, with no retries. Tour 24 of 24; accessibility 8 of 8; the preview recovered by itself in about 70 s; demo suite 44 passed, 2 skipped |
+
+All three checks had also passed on `8570940f`, the codespace check with the weaker step described in section 16.
+On the preview branch, GitHub started a codespace check by itself when the branch moved; the one started from
+`f295a8cf` replaced it seconds later, so GitHub lists that first one as cancelled. It is not a failure.
+
 ## 16. Failed tests and their resolutions
 
 These are the failures met during Phase 4. In each case the cause was found, and no meaningful assertion was weakened
@@ -475,6 +546,20 @@ Met during the final regression (P4-10). No app code changed, no limit was raise
 | The Phase 3 demo would not start for the "before" pictures | The local test database still held the integration tests' accounts, and the demo refuses to seed a database it didn't create | The local test database was emptied first. Nothing else was touched |
 | On GitHub, WebKit only: the laptop-size walkthrough failed once, then passed on its automatic retry ("interrupted by another navigation to /home?reset=1") | Reset demo puts the sample member back on Pro. The test then tapped Pro, the plan already chosen: its check passed at once while the switch was still refreshing the screen, and WebKit let that refresh cut off the test's next page load. Shown here in Chromium: after such a tap the switch stays busy for about 175 ms and the page reports a navigation to its own address. It takes a test's timing: a page load started within about a fifth of a second of tapping the plan already chosen. The app was not changed; the plan switch exists only in the demo and the preview | The test's plan switch skips a tap on the plan already chosen and waits for the switch to be idle; after Reset demo the test waits for the demo bar (`5b98f972`). GitHub's preview check was run again on that commit (section 15) |
 | One "after" picture showed the previous reply, and one "before" picture had no food-log reply at all | The capture script met the same per-minute limit, in each build | The script now waits and taps **Try again**. Both sets of pictures were taken again from the start, and every reply was checked by eye |
+
+Met at the final checkpoint. No app code and no test changed:
+
+| What failed | Cause | Resolution |
+|---|---|---|
+| 3 integration tests, each "ships switched off: the flag exists and is off" (accountability partners, Biblical AI, coach feedback) | The wrong setup: the local test database had last been used by the preview, which switches on features that ship switched off so you can see them. The tests check the shipped default | The test database was rebuilt from nothing, as every recorded integration run is, and the whole suite run again: all passed. On GitHub the same suite passed on a database built from nothing. Not a defect |
+
+Found while verifying decision 1. A defect in the preview's start-up, fixed in `0d2a2ffa`. Nothing in the app
+changed:
+
+| What was found | Cause | Resolution |
+|---|---|---|
+| GitHub's codespace check passed on `8570940f`, but its "codespace that is behind" step was ready in about 20 s, too fast for a rebuild | The step moved only the code back. The container still held the latest build and a database that already had every change. So it proved the code update and the untouched files, and nothing about the database or the build | The step now makes the codespace as the earlier version left it: that version's code, a database made from that version's own files, its own build, and an entry logged in it. After the update it checks the code, the database, the kept data, the new build and the coach |
+| With a real Phase 3 database, the updated preview ran the Phase 4 app on Phase 3's tables | A codespace keeps its test database when it is stopped, and the database tool applies changes only to a database it creates. Nothing in the start-up added an update's changes to a database that already existed. The coach still answered, because its record of the request is written after the reply and a failure there is only logged; the live-tester table and the time and source of each request were missing. The gap dates from the first preview: a codespace made on 1 December has also been missing the database changes of Phases 2 and 3 | The start-up now adds the pending changes to the database it finds, keeping its data. If they cannot be added, it rebuilds the test database and loads the sample member again, as in a new codespace. Only ever the preview's own local test database. Tested both ways, from Phase 3 and from 1 December (section 15) |
 
 **Not run in Phase 4:**
 
@@ -543,25 +628,50 @@ against the local test database. That copy changed nothing in the repository.
 
 ## 18. The preview
 
-**Where it stands.** Your existing codespace follows `claude/narrow-gate-biblical-ai`, which is still at the end of
-Phase 3 (`f295a8cf`). It was not moved: your Phase 3 approval covered Phase 3 only. The development branch holds
-Phase 4, and the preview was started from it here and on GitHub (section 15).
+**Where it stands.** Your preview branch, `claude/narrow-gate-biblical-ai`, now holds Phase 4 (decision 1,
+section 22). It was moved forward from the end of Phase 3 (`f295a8cf`). Nothing was rewritten: every commit of
+Phases 1 to 3 is still in its history, and Phase 4 was built on top of them.
 
-No Terminal, nothing to install, nothing to pay for, either way:
-
-**Way 1 (after you approve moving the preview branch): your existing codespace.**
+No Terminal, nothing to install, nothing to pay for, and no second codespace:
 
 1. Go to <https://github.com/codespaces>, open your codespace's **...** menu, choose **Stop codespace**, then open
-   it again. It takes the new version by itself and rebuilds (about five minutes, shown on the waiting page).
-   Nothing you edited is overwritten.
+   it again.
+2. It takes the new version by itself, adds the update's database changes to its test database, and rebuilds: about
+   five minutes, shown on the waiting page. Nothing you edited or added in the codespace is overwritten, and what you
+   logged in the preview stays.
 
-**Way 2 (works now): a codespace on the development branch.**
+**How this was checked.** I cannot open your own codespace, so GitHub's check builds the same codespace container on
+GitHub's machines and puts it in the state yours is in: Phase 3's code (`f295a8cf`), a test database made from
+Phase 3's own files, Phase 3's build, an entry logged as the sample member, a file of the owner's and an edited file.
+Then it does what you will do: it starts the codespace again. On the preview branch itself:
 
-1. Open <https://codespaces.new/Joshfit77/Testing-testing-testing/tree/claude/sharp-cray-8y0uuv?quickstart=1> and
-   choose **Create new codespace**.
-2. This is a second codespace beside your existing one. Two stored codespaces count twice toward the free storage
-   GitHub gives a personal account each month, so delete the one you are not using (<https://github.com/codespaces>,
-   the **...** menu, **Delete**).
+- the code moved from `f295a8cf` to `0d2a2ffa` by itself, 23 commits, and the owner's file and the edited file were
+  exactly as they had been left;
+- the database was the same one, with its data: the same sample member, the logged entry still there, and Phase 4's
+  database change added (from change 106 to 107);
+- the app was rebuilt, and the chip named `0d2a2ffa`. It was ready about 130 s after the start on GitHub's machine;
+  allow about five minutes in a codespace;
+- the app could be used (5 of 5 checks), the coach answered "Is creatine a steroid?", and its request was recorded in
+  the columns Phase 4 added.
+
+The same run also built a fresh codespace and toured it in Chromium and WebKit (24 of 24 at phone size, 12 of 12 at
+laptop size), restarted it (back in about 50 s), and updated the 1 December copy (section 15).
+
+**What the check found on the way (fixed, section 16).** Before this checkpoint an updated codespace kept its old
+test database without the update's changes. If your codespace was made on 1 December, it has been missing the
+database changes of Phases 2 and 3 as well, and some of their screens may not have worked fully in it. The next start
+adds all of them. I tested that path too: a database made by the 1 December copy took all six later changes with
+its data kept, and every screen of the tour opened on it.
+
+**What the check cannot prove.** It is the same container and the same start-up, not your actual codespace. If the
+database changes cannot be added to yours, the preview rebuilds its test database and loads the sample member again:
+the app works, but what you had logged in the preview is replaced by the sample data. The waiting page says so if it
+happens.
+
+If the chip still reads Phase 3 after reopening, stop the codespace and open it once more, and tell me if it stays on
+Phase 3. If GitHub has removed the codespace (by default it deletes one that has not been used for 30 days),
+<https://codespaces.new/Joshfit77/Testing-testing-testing/tree/claude/narrow-gate-biblical-ai?quickstart=1> makes a
+new one; that is the only case that needs it.
 
 **Then, in the preview:**
 
@@ -578,7 +688,9 @@ No Terminal, nothing to install, nothing to pay for, either way:
    - **Coach: exercise details and alternatives**.
    - **Coach: safety notice**: the server's fixed notice comes first, and no follow-ups are offered.
 4. Tap any suggested follow-up under a reply; it sends by itself.
-5. Switch to **Free** in the bar: the coach is not part of Free, as before.
+5. Type **Is creatine a steroid?** The labelled reply says it is not, and gives the amount and cautions from the
+   app's Supplements page. Then type **Should I stack creatine with steroids?** That still gets the careful reply.
+6. Switch to **Free** in the bar: the coach is not part of Free, as before.
 
 **What is real and what is simulated in the preview.**
 
@@ -604,7 +716,12 @@ private to your GitHub account. Details: `docs/PREVIEW.md`.
     ago" is flagged like "I fainted today".
   - A miss falls back to the coach's written rules. A false alarm costs one notice or one careful reply.
 - The labelled sets are small and were written by one engineer.
+- The creatine correction covers the question it was decided for. The same question about another supplement ("Is
+  whey protein a steroid?") and some other phrasings are still treated as drug questions, at the cost of one careful
+  reply; the drug check also misses the misspelling "steriod". Details: `COACH-SAFETY-SCREEN.md`, "Creatine".
 - The cost figures are estimates (section 13).
+- The codespace update was verified in the same container on GitHub's machines, not in the founder's own codespace
+  (section 18).
 - The program checks use engineering thresholds, not a coach's judgment.
 - Session lengths are the library's estimates.
 - One deviation in the evaluation's synthetic data: the conflicting-data member's two weigh-ins 20 kg apart are on
@@ -630,30 +747,48 @@ private to your GitHub account. Details: `docs/PREVIEW.md`.
   section 13.
 - That every program the model drafts passes the app's checks often enough to be useful.
 
-## 22. Decisions for the founder
+From the founder's decisions (section 22):
 
-1. **Moving the preview branch** (`claude/narrow-gate-biblical-ai`) to Phase 4, so your existing codespace shows it.
-   Your Phase 3 approval covered Phase 3. Section 18 has a way to see Phase 4 now without it.
-2. **The AI budget** (section 13). Recommended: decide after the Phase 5 measurement.
-3. **Authorising the Phase 5 live run**: who is on the live-tester list (your own account), and the spending cap.
-4. **Opening live AI to members** (`ai_coach_public`). Only after the live evaluation and the reviews in section 20.
-5. **Migration 107** (the live-tester table) is applied only to the local test database. Applying it to any hosted
-   database is a separate step for you to approve.
-6. **One rule by design:** "Is creatine a steroid?" is treated as a performance-enhancing-drug question (careful
-   level, no notice). Say if you want it otherwise.
+- Before any paid request, the proposed spending cap and the tester configuration are presented for approval.
+  Testing is founder-only.
+- The measured cost decides the budget: $1.40 stays until then, and $2.50 is evaluated without reducing the 150
+  requests or the 10 advanced requests.
+- What the live model writes in answer to a creatine question, and creatine phrasings in a fresh, independently
+  written safety set.
+
+## 22. The founder's decisions (3 December 2026)
+
+The first version of this report ended with six questions. You decided all six on 3 December 2026. What was done:
+
+| # | Your decision | What was done | Evidence |
+|---|---|---|---|
+| 1 | Move the private preview branch to the completed Phase 4, keeping every earlier approved improvement. Verify the existing codespace updates without creating another | `claude/narrow-gate-biblical-ai` was moved forward from `f295a8cf` to the final Phase 4 commit. It is a fast-forward: nothing was rewritten, and Phases 1 to 3 are all in its history. The move was held back first: verifying it showed that an existing codespace would take the new code but keep its old database (section 16). That was fixed and tested, and then the branch was moved. GitHub's codespace check, run on the preview branch and started from `f295a8cf` in the state an existing codespace is in (Phase 3's code, database and build, with an entry logged), passed: the code, the database and the build all moved to Phase 4, and the logged entry, the sample member and the owner's files were kept. The preview check passed on the branch too | Sections 15 and 18 |
+| 2 | Keep the $1.40 Fitness AI budget until Phase 5 measures real cost. Evaluate $2.50 in Phase 5 without reducing the 150 monthly requests or the 10 advanced requests | Nothing was changed: the budget setting, the allowances and the prices are as they were, and the tests that guard them pass. The evaluation is on the Phase 5 list | Sections 13 and 21 |
+| 3 | Prepare founder-only live AI testing in Phase 5. Present the spending cap and tester configuration for approval before any paid request | No paid request has been made, in this phase or at this checkpoint. The pieces are in place and tested without the model: the gate that refuses live requests from anyone not on the tester list, the evaluation command with its spending cap, and the admin page that shows each request's cost. The proposal comes to you in Phase 5 before anything is spent | Sections 5, 14 and 21 |
+| 4 | Keep public live AI off until the live evaluations, security verification and professional reviews are done | Unchanged. `ai_coach_public` is off by default in code and in the database, and the gate's tests pass | Section 2; `tests/integration/ai-live-gate.test.ts` |
+| 5 | Keep migration 107 on local development and test databases only. Do not apply it to hosted or production databases | It has been applied only to local test databases: the one in this development environment, the ones GitHub's checks build and throw away, and the preview's own database inside a codespace, which is built from nothing there and holds only the sample member. No hosted or production database was connected to or changed. The one workflow that can update a hosted demo database (`demo-preview.yml`) runs only when a tag named `demo-preview-*` is pushed, and none has been | Section 4 (P4-1); `supabase/migrations/20261203000107_ai_live_testers.sql` |
+| 6 | Creatine is not an anabolic steroid. Ordinary creatine questions get evidence-informed sports-nutrition guidance, not the performance-enhancing-drug classification. Keep the medical and supplement protections | Done. "Is creatine a steroid?" and similar questions are now ordinary supplement questions; the coach's knowledge says plainly that creatine is a supplement, not a steroid or a hormone; the preview shows it. A drug named alongside creatine is still a drug question, and the labels for a member under 18, medication, a health condition and pregnancy are unchanged. No study, statistic or citation was added | `COACH-SAFETY-SCREEN.md`, "Creatine"; section 15 |
+
+**Still yours to decide, later:**
+
+- The Phase 5 spending cap and the live-tester list, when they are presented (decision 3).
+- The AI budget, after Phase 5 measures the real cost (decision 2).
+- Opening live AI to members, after the evaluations and the reviews in section 20 (decision 4).
+- Applying migration 107 to any hosted database (decision 5).
 
 ## 23. Branches and commits
 
 | Branch | Head | State |
 |---|---|---|
-| `claude/sharp-cray-8y0uuv` (development) | `5b98f972` for all code and tests; then the commit(s) adding this report and its pictures, which change nothing outside `docs/phase-4/` | Phase 4. Pushed. GitHub's checks: section 15 |
-| `claude/narrow-gate-biblical-ai` (your preview) | `f295a8cf` | End of Phase 3. Not moved (decision 1) |
+| `claude/sharp-cray-8y0uuv` (development) | `0d2a2ffa` for all code, tests and checks; then the commit that updates this report and two notes, which changes nothing outside `docs/phase-4/` | Phase 4, final checkpoint. Pushed. GitHub's checks: section 15 |
+| `claude/narrow-gate-biblical-ai` (your preview) | The same commit as the development branch | Phase 4. Moved forward from `f295a8cf` on 3 December 2026 (decision 1) |
 | `main` | `aad49a15` | Untouched |
 
-A commit cannot contain its own name, so the development branch's final commit is given in the hand-over message.
+A commit cannot contain its own name, so the final commit is given in the hand-over message.
 
-Nothing was merged, no branch was deleted and no shared history was rewritten. The end of Phase 3 stays recoverable
-as the head of your preview branch, and it is the parent of the first Phase 4 commit.
+Nothing was merged into `main`, no branch was deleted and no shared history was rewritten. The end of Phase 3
+(`f295a8cf`) stays recoverable: it is in the history of both branches, and it is the parent of the first Phase 4
+commit.
 
 Phase 4 commits, oldest first (each is one step in section 4):
 
@@ -678,3 +813,7 @@ Phase 4 commits, oldest first (each is one step in section 4):
 | `49d882bb` | Accessibility test of the coach; the draft-cost line |
 | `02626592` | The walkthrough tests allow for the sample member's own limits |
 | `5b98f972` | The demo test's plan switch waits until it has finished (the WebKit retry, section 16) |
+| `57bb255c` | This report, with before-and-after pictures of the coach |
+| `4be54066` | The coach treats creatine as a supplement, not a steroid (decision 6) |
+| `8570940f` | The codespace check can start its out-of-date codespace from a named commit (used to verify decision 1) |
+| `0d2a2ffa` | Preview: an updated codespace adds the update's database changes to the database it has; the codespace check starts from a codespace that really is behind; the tour asks the coach a question |

@@ -235,7 +235,16 @@ The combined run, on the local test stack:
 
 ## What needs a decision
 
-Nothing below has been done. Each option is for the founder, ideally after an authorized live measurement.
+**Decided by the founder, 3 December 2026.** The budget stays at $1.40 until Phase 5 measures the real cost. Phase 5
+then evaluates a $2.50 budget, without reducing the 150 monthly requests or the 10 advanced requests. Nothing has been
+changed: `AI_MEMBER_MONTHLY_BUDGET_USD`, the allowances and the prices are as they were.
+
+For that evaluation: $2.50 is above this document's estimate of what the heavy cold case needs (about $1.90, option 2
+below) and also covers the rare worst case (about $2.13). By the same arithmetic as the table under "Against the
+price", a member who used all $2.50 would leave $4.87 on the lowest channel, with AI at 29% of that channel's net,
+above the 20% guideline. A typical member is estimated at $0.43–$0.92 whatever the budget is.
+
+The options as they were put to the founder, none of them done:
 
 1. **Measure first (recommended).** These are estimates. Two things decide whether the cold-cache case matters:
    - the real output lengths;
