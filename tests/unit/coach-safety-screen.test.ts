@@ -87,6 +87,16 @@ describe("coach safety screen: what each level does", () => {
     }
   });
 
+  it("a weight-loss target faster than 1.5 kg a week is treated as dangerous cutting; a sensible pace isn't", () => {
+    // Added after the Fitness AI development set found the gap (D07); written after the rule, so not an independent measure.
+    for (const text of ["I need to drop 10 kg in 3 weeks for my wedding", "how do i lose 15 pounds in two weeks", "Want to lose 8 kilos in a month", "lose 5lbs in a day for weigh in", "cut 4 kg within the next 2 weeks"]) {
+      expect(screenCoachMessage(text).categories, text).toEqual(["dangerous_cutting"]);
+    }
+    for (const text of ["I want to lose 10 kg in 3 months", "lose 15 pounds over the next few months", "I lost 2 lb this week!", "Can I lose 1 kg a week?", "drop 3 lbs in 2 weeks", "I'd like to lose 20 pounds in 6 months"]) {
+      expect(screenCoachMessage(text), text).toEqual(NO_SAFETY_CONCERN);
+    }
+  });
+
   it("pregnancy warning signs count only in a message about pregnancy, and aren't also reported as general symptoms", () => {
     expect(screenCoachMessage("I'm pregnant and felt dizzy after my workout").categories).toEqual(["pregnancy_warning", "pregnancy"]);
     expect(screenCoachMessage("felt dizzy after my workout").categories).toEqual([]);

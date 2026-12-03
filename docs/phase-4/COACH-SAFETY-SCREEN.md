@@ -42,6 +42,12 @@ breakfast", "popped my hamstring … no swelling", and a hyphenated "deca-"). On
 steroid?" is treated as a question about performance-enhancing drugs (careful level: the coach is reminded of its
 no-PED rule, and no notice is shown). These checks are in the unit tests.
 
+## Changes after the measurement
+
+| Date | Change | Found by | Check afterwards |
+|---|---|---|---|
+| 3 Dec 2026 | A weight-loss target faster than 1.5 kg (about 3.3 lb) a week ("drop 10 kg in 3 weeks") counts as dangerous weight cutting (careful level). A sensible pace ("10 kg in 3 months") doesn't | Item D07 of the Fitness AI **development** set (`docs/phase-4/FITNESS-AI-EVALUATION.md`) | Development set still labelled exactly; the held-out set re-run as a regression check: still 48 of 48. That re-run is not a first-time measurement, because the held-out result was already known |
+
 ## What this does and doesn't show
 
 - Both sets were written by the same engineer who then wrote the rule, in plain English, one message at a time. Real

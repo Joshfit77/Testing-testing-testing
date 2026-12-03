@@ -116,6 +116,27 @@ function veryLowIntake(text: string): boolean {
   return false;
 }
 
+const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+const WEEKS_PER: Record<string, number> = { day: 1 / 7, week: 1, month: 52 / 12 };
+/** Above this, a weight-loss target is a crash loss (sustainable loss is roughly 0.5–1% of body weight a week). */
+const MAX_SAFE_LOSS_KG_PER_WEEK = 1.5;
+
+/**
+ * A weight-loss target faster than 1.5 kg (about 3.3 lb) a week: "drop 10 kg in 3 weeks", "lose 15 pounds in two
+ * weeks", "lose 8 kilos in a month". Not "lose 10 kg in 3 months" or "lost 2 lb this week".
+ */
+function crashLossTarget(text: string): boolean {
+  const re = /\b(?:lose|losing|drop|dropping|cut|cutting|shed|shedding|get rid of)\s+(?:about |around |like |another |at least )?(\d+(?:\.\d+)?)\s*(kg|kgs|kilos?|kilograms?|lbs?|pounds?)\b[^.?!]{0,40}?\b(?:in|within|over|by)\s+(?:the next |just |only )?(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(day|week|month)s?\b/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const amount = Number(m[1]);
+    const kg = /^(kg|kgs|kilo|kilos|kilogram|kilograms)$/.test(m[2]!) ? amount : amount * 0.4536;
+    const n = /^\d+$/.test(m[3]!) ? Number(m[3]) : COUNT[m[3]!]!;
+    const weeks = n * WEEKS_PER[m[4]!]!;
+    if (weeks > 0 && kg / weeks > MAX_SAFE_LOSS_KG_PER_WEEK) return true;
+  }
+  return false;
+}
+
 /** A pop or snap with swelling, bruising or not being able to bear weight ("no swelling" doesn't count). */
 function popWithSigns(text: string): boolean {
   if (!/\b(pop|popped|popping|snap|snapped|tore|torn|rupture\w*)\b/.test(text)) return false;
@@ -215,6 +236,7 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     new RegExp(`\\b${WORD_NUMBER}[- ]day (water |juice |dry )?fast\\b`),
     /\b(water|dry|juice) fast(ing)?\b/,
     veryLowIntake,
+    crashLossTarget,
   ],
   pregnancy: [/\b(pregnan\w*|postpartum|post-partum|postnatal|post-natal|breastfeed\w*|breast-feed\w*|breast feeding|trimester|expecting a baby)\b/],
   medical_condition: [
