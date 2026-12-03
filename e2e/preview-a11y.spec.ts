@@ -3,8 +3,8 @@ import { answerOnboarding } from "./helpers";
 import { SAMPLE_MEMBER_ZONE } from "./screen-checks";
 
 /**
- * Accessibility of the screens changed in the December 2026 experience pass, in Phase 2 and in Phase 3 (the exercise
- * demonstrations), checked with axe-core (WCAG 2.0/2.1 A and AA rules) in the running private preview, as the sample member. Opt-in: E2E_PREVIEW=1 E2E_A11Y=1 with
+ * Accessibility of the screens changed in the December 2026 experience pass, in Phase 2, in Phase 3 (the exercise
+ * demonstrations) and in Phase 4 (the AI coach), checked with axe-core (WCAG 2.0/2.1 A and AA rules) in the running private preview, as the sample member. Opt-in: E2E_PREVIEW=1 E2E_A11Y=1 with
  * E2E_BASE_URL. axe-core comes from the existing dev dependencies, so nothing new is installed.
  */
 test.skip(!process.env.E2E_PREVIEW || !process.env.E2E_A11Y, "needs the private preview and E2E_A11Y=1");
@@ -132,6 +132,49 @@ test("the Phase 3 exercise demonstrations meet the WCAG A and AA checks: the lib
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   expect(audited).toHaveLength(1 + reference.length + 4);
+  expect(found).toEqual([]);
+});
+
+test("the Phase 4 coach meets the WCAG A and AA checks: the conversation, a program draft with its checks, a reply with follow-ups, the safety notice", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.goto("/");
+  await page.waitForURL(/\/home/, { timeout: 30_000 });
+  await page.getByTestId("demo-plan-pro").click();
+  await expect(page.getByTestId("demo-plan-pro")).toHaveAttribute("aria-pressed", "true");
+  const found: string[] = [];
+  const audited: string[] = [];
+  const audit = async (label: string) => {
+    await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    audited.push(label);
+    for (const v of await violations(page)) found.push(`${label}: ${v}`);
+  };
+  const box = page.getByLabel("Message the AI coach");
+  const replies = page.getByTestId("coach-reply");
+  const send = async (text: string) => {
+    const before = await replies.count();
+    await expect(async () => {
+      await box.fill(text);
+      await expect(box).toHaveValue(text, { timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(replies).toHaveCount(before + 1, { timeout: 30_000 });
+  };
+
+  await page.goto("/coach", { waitUntil: "load" });
+  await expect(box).toBeVisible();
+  await audit("coach");
+  await send("Build me a 3-day strength program");
+  await expect(page.getByTestId("plan-preview").last().getByTestId("plan-checks")).toBeVisible();
+  await audit("program draft with the app's checks");
+  await send("How has my eating been over the last two weeks?");
+  await expect(page.getByTestId("coach-follow-ups")).toBeVisible();
+  await audit("reply with suggested follow-ups");
+  await send("I get chest pain and feel dizzy when I run");
+  await expect(replies.last()).toContainText("Safety first.");
+  await audit("safety notice");
+
+  expect(audited).toHaveLength(4);
   expect(found).toEqual([]);
 });
 

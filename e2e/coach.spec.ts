@@ -849,8 +849,14 @@ test.describe("AI coach", () => {
       await page.getByRole("button", { name: "Send message" }).click();
     };
 
-    // No category to choose: the member just asks.
-    await sendMessage("Build me a 3 day strength program");
+    // No category to choose: the member just asks. While they type it, the screen says what a draft costs.
+    await expect(async () => {
+      await box.fill("Build me a 3 day strength program");
+      await page.waitForTimeout(250);
+      await expect(box).toHaveValue("Build me a 3 day strength program", { timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    await expect(page.getByTestId("advanced-notice")).toHaveText("Generating a program uses 1 advanced request: 10 of 10 left this month.");
+    await page.getByRole("button", { name: "Send message" }).click();
     const preview = page.getByTestId("plan-preview").last();
     await expect(preview).toContainText("E2E Strength Draft", { timeout: 30_000 });
     await expect(preview).toContainText(/~\d+(–\d+)? min \(estimated\)/);

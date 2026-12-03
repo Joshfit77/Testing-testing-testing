@@ -190,6 +190,7 @@ for (const size of sizes) {
       await page.goto(`/coach?q=${encodeURIComponent("Build me a 3-day strength program")}`);
       await expect(page.getByTestId("demo-ai-simulated")).toBeVisible();
       await expect(box).toHaveValue("Build me a 3-day strength program", { timeout: 15_000 });
+      await expect(page.getByTestId("advanced-notice")).toContainText("advanced request");
       await page.getByRole("button", { name: "Send message" }).click();
       const preview = page.getByTestId("plan-preview").last();
       await expect(preview).toContainText("Demo Strength Plan", { timeout: 30_000 });
