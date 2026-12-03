@@ -6,6 +6,7 @@ import type { UnitSystem } from "@/lib/domain/types";
 import { analyzeLiftProgress, windowStart, type AnalysisSet, type CheckinInput, type SleepNightInput } from "@/lib/coach/lift-analysis";
 import { summarizeRunning, type RunRecord } from "@/lib/coach/running-summary";
 import { summarizeRecovery } from "@/lib/coach/recovery-summary";
+import { analyzeNutrition, WEIGHT_WINDOW_DAYS, type FoodLogItem, type MealType, type NutritionAnalysisInput } from "@/lib/coach/nutrition-analysis";
 import type { ActivitySource } from "@/lib/domain/activities";
 import { healthAiSharingAllowed, WELLNESS_SHARING_OFF_NOTE, wellnessAiAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { listSleepSessions } from "@/server/services/sleep";
@@ -148,4 +149,46 @@ export async function loadRecoverySummary(ctx: AnalysisContext, days: number) {
   }));
   const summary = summarizeRecovery({ today: ctx.today, days, checkins: recovery.checkins, sleep: recovery.sleep, sleepGoalMinutes: recovery.goalMinutes, sessions });
   return recovery.withheld ? { ...summary, wellness_data: WELLNESS_SHARING_OFF_NOTE } : summary;
+}
+
+/** Food log, water and weigh-ins for analyze_nutrition; the numbers are worked out by analyzeNutrition. */
+export async function loadNutritionAnalysis(ctx: AnalysisContext, days: number, targets: NutritionAnalysisInput["targets"]) {
+  const start = addDays(ctx.today, -(days - 1));
+  const weightFrom = addDays(ctx.today, -(Math.max(days, WEIGHT_WINDOW_DAYS) - 1));
+  const [{ data: items, error }, { data: water, error: wErr }, { data: weights, error: kgErr }, { data: latest }] = await Promise.all([
+    ctx.supabase
+      .from("meal_items")
+      .select("name, calories, protein_g, carbs_g, fat_g, meal:meals!inner(eaten_on, meal_type, status, is_template)")
+      .eq("user_id", ctx.userId)
+      .eq("meal.is_template", false)
+      .eq("meal.status", "logged")
+      .gte("meal.eaten_on", start)
+      .lte("meal.eaten_on", ctx.today)
+      .limit(5000),
+    ctx.supabase.from("water_entries").select("recorded_on, amount_ml").eq("user_id", ctx.userId).gte("recorded_on", start).lte("recorded_on", ctx.today).limit(2000),
+    ctx.supabase.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", ctx.userId).gte("recorded_on", weightFrom).lte("recorded_on", ctx.today).order("recorded_on").limit(400),
+    // The latest weigh-in even if it is older than the window (for protein per kg).
+    ctx.supabase.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", ctx.userId).lte("recorded_on", ctx.today).order("recorded_on", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (error || wErr || kgErr) throw error ?? wErr ?? kgErr;
+  const food: FoodLogItem[] = ((items ?? []) as unknown as { name: string; calories: number; protein_g: number; carbs_g: number; fat_g: number; meal: { eaten_on: string; meal_type: string } }[]).map((i) => ({
+    date: i.meal.eaten_on,
+    mealType: i.meal.meal_type as MealType,
+    name: i.name,
+    calories: Number(i.calories),
+    protein: Number(i.protein_g),
+    carbs: Number(i.carbs_g),
+    fat: Number(i.fat_g),
+  }));
+  const kg = (weights ?? []).map((w) => ({ date: w.recorded_on as string, kg: Number(w.weight_kg) }));
+  if (latest && !kg.some((w) => w.date === latest.recorded_on)) kg.unshift({ date: latest.recorded_on as string, kg: Number(latest.weight_kg) });
+  return analyzeNutrition({
+    today: ctx.today,
+    days,
+    units: ctx.units,
+    items: food,
+    targets,
+    water: (water ?? []).map((w) => ({ date: w.recorded_on as string, ml: Number(w.amount_ml) })),
+    weights: kg,
+  });
 }

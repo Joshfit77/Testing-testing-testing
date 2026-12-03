@@ -118,10 +118,16 @@ export const TOOL_INPUT_SCHEMAS = {
     program_slug: slug,
     reason: z.string().trim().min(3).max(300),
   }),
+  analyze_nutrition: z.strictObject({
+    days: z.number().int().min(3).max(30).nullable(),
+  }),
+  get_exercise_details: z.strictObject({
+    exercise: z.string().trim().min(2).max(80),
+  }),
 } as const;
 
 /** Defaults for the analysis tools' optional windows (null in the input). */
-export const ANALYSIS_DEFAULTS = { liftWeeks: 12, runWeeks: 8, recoveryDays: 14 } as const;
+export const ANALYSIS_DEFAULTS = { liftWeeks: 12, runWeeks: 8, recoveryDays: 14, nutritionDays: 14 } as const;
 
 export type ToolName = keyof typeof TOOL_INPUT_SCHEMAS;
 export type ToolInput<N extends ToolName> = z.infer<(typeof TOOL_INPUT_SCHEMAS)[N]>;
@@ -353,6 +359,18 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
       reason: str("One or two sentences the athlete will see on the card: why this program fits them."),
     }),
   },
+  {
+    name: "analyze_nutrition",
+    description:
+      "Analyze the athlete's nutrition over N days from what they logged: which days are fully logged, partly logged or have no entries (unknown, never zero), average intake on fully logged days against their targets (with where each target came from), protein per kg of their latest recorded weight, water logged against their target, food variety, their weight trend from recorded weigh-ins, rule-based findings with evidence, and missing data. Call this before commenting on patterns, shortfalls, protein, hydration or weight change. Never treat an unlogged meal or day as not eaten, and never call a shortfall on partly logged days a deficiency.",
+    input_schema: obj({ days: nullable(int("Days to analyze including today, 3–30; null = 14.")) }),
+  },
+  {
+    name: "get_exercise_details",
+    description:
+      "Get one exercise exactly as the app records it: the link to its page, muscles, equipment, form cues and common mistakes, what its demonstration is and who has reviewed it, whether the athlete's equipment allows it and whether they recently skipped it for pain, and ranked alternatives (each with its link and why it fits). Call this to explain an exercise, check technique cues, or find a substitute before suggesting or proposing a swap. Link exercises you mention with the link it returns.",
+    input_schema: obj({ exercise: str("Exercise slug (preferred, e.g. 'back-squat') or a name like 'squat'.") }),
+  },
 ];
 
 /** Tool list for the Messages API (strict schemas, eager input streaming for streamed requests). */
@@ -418,6 +436,10 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Preparing a note to remember, for you to approve…";
     case "propose_forget_memory":
       return "Finding that memory…";
+    case "analyze_nutrition":
+      return `Analyzing your food log from the last ${Number(i.days) || 14} days…`;
+    case "get_exercise_details":
+      return `Looking up ${String(i.exercise ?? "that exercise").replace(/-/g, " ").slice(0, 40)}…`;
     default:
       return "Working…";
   }

@@ -48,6 +48,8 @@ const READ_TOOLS: { name: string; input: Record<string, unknown> }[] = [
   { name: "get_program_week", input: { week: null } },
   { name: "get_program_recommendations", input: {} },
   { name: "recall_conversations", input: { query: null } },
+  { name: "analyze_nutrition", input: { days: 14 } },
+  { name: "get_exercise_details", input: { exercise: "bench press" } },
 ];
 const hasToolResults = (body: MockRequestBody) => {
   const last = body.messages.at(-1);

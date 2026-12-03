@@ -25,7 +25,9 @@ import { buildProgramProposal, programRecommendationsForCoach } from "@/lib/coac
 import { planFromEntitlement } from "@/lib/domain/plans";
 import type { GeneratorAnswers } from "@/lib/domain/program-generator";
 import { buildSleepSummary } from "./sleep-summary";
-import { loadLiftAnalysis, loadRecoverySummary, loadRunningSummary, type AnalysisContext } from "./analysis";
+import { loadLiftAnalysis, loadNutritionAnalysis, loadRecoverySummary, loadRunningSummary, type AnalysisContext } from "./analysis";
+import { describeExercise, type ExerciseRecord } from "@/lib/coach/exercise-details";
+import { planMemberFromSnapshot } from "@/lib/coach/plan-review";
 import { getActiveProgramRef, loadProgramWeek, mapWorkouts, WORKOUT_SELECT } from "./snapshot";
 
 /**
@@ -572,6 +574,25 @@ async function recallConversations(ctx: ToolContext, input: ToolInput<"recall_co
   return ok({ conversations: found, note: "What was said at the time; check current data before relying on it." });
 }
 
+const EXERCISE_RECORD_SELECT = "id, slug, name, equipment, primary_muscles, secondary_muscles, movement_pattern, category, difficulty, form_cues, common_mistakes";
+
+async function getExerciseDetails(ctx: ToolContext, input: ToolInput<"get_exercise_details">): Promise<ToolOutcome> {
+  const found = await resolveExercise(ctx, input.exercise);
+  if (!found) return fail(`No exercise matches "${input.exercise}". Try search_exercises to find the slug.`);
+  const [{ data, error }, { data: altRows }] = await Promise.all([
+    ctx.supabase.from("exercises").select(EXERCISE_RECORD_SELECT).eq("is_published", true),
+    ctx.supabase.from("exercise_alternatives").select("alternative_id").eq("exercise_id", found.id),
+  ]);
+  if (error) return fail("Couldn't load the exercise catalog.");
+  const catalog = (data ?? []) as (ExerciseRecord & { id: string })[];
+  const target = catalog.find((e) => e.slug === found.slug);
+  if (!target) return fail(`"${found.name}" isn't in the published catalog.`);
+  const slugById = new Map(catalog.map((e) => [e.id, e.slug]));
+  const listed = (altRows ?? []).map((a) => slugById.get(a.alternative_id as string)).filter((x): x is string => Boolean(x));
+  const member = planMemberFromSnapshot(ctx.snapshot);
+  return ok(describeExercise(target, catalog, { listed, equipment: member.equipment, painSkipped: member.painSkipped }));
+}
+
 export async function executeCoachTool(ctx: ToolContext, name: string, rawInput: unknown): Promise<ToolOutcome> {
   if (!isToolName(name)) return fail(`Unknown tool "${name}".`);
   const v = validateToolInput(name as ToolName, rawInput);
@@ -626,6 +647,13 @@ export async function executeCoachTool(ctx: ToolContext, name: string, rawInput:
         return await getProgramRecommendations(ctx);
       case "propose_program":
         return await proposeProgram(ctx, input as ToolInput<"propose_program">);
+      case "analyze_nutrition": {
+        const t = ctx.snapshot.targets;
+        const targets = t ? { calories: t.calories, protein_g: t.protein_g, water_ml: t.water_ml, isEstimate: t.isEstimate } : null;
+        return ok(await loadNutritionAnalysis(analysisCtx(ctx), (input as ToolInput<"analyze_nutrition">).days ?? ANALYSIS_DEFAULTS.nutritionDays, targets));
+      }
+      case "get_exercise_details":
+        return await getExerciseDetails(ctx, input as ToolInput<"get_exercise_details">);
     }
   } catch (err) {
     if (err instanceof Error && / is required for /.test(err.message)) return fail(err.message);

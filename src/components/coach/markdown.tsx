@@ -1,17 +1,26 @@
 import { Fragment, type ReactNode } from "react";
+import Link from "next/link";
 
 /**
  * Small, safe markdown renderer for AI replies. No HTML is ever injected: everything is rendered as
  * React text. Supports headings, paragraphs, bullet/numbered lists, blockquotes, fenced code, tables,
- * horizontal rules, **bold**, *italic*, `code` and [links](https://…) (https only, opened safely).
+ * horizontal rules, **bold**, *italic*, `code` and [links](https://…) (https only, opened safely). The one in-app
+ * link allowed is an exercise page, [Name](/train/exercises/<slug>), so the coach can point to an exercise's record.
  */
 export function inline(text: string, keyPrefix: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\(https:\/\/[^)\s]+\))/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\(https:\/\/[^)\s]+\)|\[[^\]]+\]\(\/train\/exercises\/[a-z0-9-]{1,80}\))/g);
   return parts.map((p, i) => {
     const k = `${keyPrefix}-${i}`;
     if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={k}>{inline(p.slice(2, -2), k)}</strong>;
     if (/^\*[^*]+\*$/.test(p) || /^_[^_]+_$/.test(p)) return <em key={k}>{p.slice(1, -1)}</em>;
     if (/^`[^`]+`$/.test(p)) return <code key={k} className="rounded bg-elevated px-1 text-[0.9em]">{p.slice(1, -1)}</code>;
+    const exercise = p.match(/^\[([^\]]+)\]\((\/train\/exercises\/[a-z0-9-]{1,80})\)$/);
+    if (exercise)
+      return (
+        <Link key={k} href={exercise[2]!} className="text-gold-highlight underline">
+          {exercise[1]}
+        </Link>
+      );
     const link = p.match(/^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/);
     if (link)
       return (
