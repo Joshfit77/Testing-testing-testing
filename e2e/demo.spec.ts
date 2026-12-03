@@ -171,27 +171,56 @@ for (const size of sizes) {
       const shot = async (name: string) => {
         if (process.env.E2E_SCREENS) await page.screenshot({ path: `test-results/phase4-coach/${size.name}/${name}.png` });
       };
+      // Room for the waits on the coach's per-minute limit (below).
+      test.setTimeout(240_000);
       await enterDemo(page);
       await setPlan(page, "pro");
       const replies = page.getByTestId("coach-reply");
       const box = page.getByLabel("Message the AI coach");
-      const send = async (text: string) => {
+      // The coach takes a few messages a minute from each member (AI_RATE_LIMIT_PER_MINUTE, 6 by default), and every
+      // test in this file is the same sample member. When earlier tests have used this minute's allowance, the coach
+      // says so and keeps the message in the box; the test then does what a member would: waits, and taps Try again.
+      const tooQuick = page.getByText("You're sending messages quickly");
+      const submit = async () => {
         const before = await replies.count();
+        await page.getByRole("button", { name: "Send message" }).click();
+        await expect(replies.nth(before).or(tooQuick)).toBeVisible({ timeout: 30_000 });
+        if (await tooQuick.isVisible()) {
+          await page.waitForTimeout(61_000);
+          await page.getByRole("button", { name: "Try again" }).click();
+        }
+        await expect(replies).toHaveCount(before + 1, { timeout: 30_000 });
+        return replies.last();
+      };
+      const send = async (text: string) => {
         await expect(async () => {
           await box.fill(text);
           await expect(box).toHaveValue(text, { timeout: 500 });
         }).toPass({ timeout: 15_000 });
-        await page.getByRole("button", { name: "Send message" }).click();
-        await expect(replies).toHaveCount(before + 1, { timeout: 30_000 });
-        return replies.last();
+        return submit();
       };
 
       // The guide's link fills in the question; the member sends it. No category to choose.
-      await page.goto(`/coach?q=${encodeURIComponent("Build me a 3-day strength program")}`);
-      await expect(page.getByTestId("demo-ai-simulated")).toBeVisible();
-      await expect(box).toHaveValue("Build me a 3-day strength program", { timeout: 15_000 });
-      await expect(page.getByTestId("advanced-notice")).toContainText("advanced request");
-      await page.getByRole("button", { name: "Send message" }).click();
+      const openDraftLink = async () => {
+        await page.goto(`/coach?q=${encodeURIComponent("Build me a 3-day strength program")}`);
+        await expect(page.getByTestId("demo-ai-simulated")).toBeVisible();
+        await expect(box).toHaveValue("Build me a 3-day strength program", { timeout: 15_000 });
+      };
+      await openDraftLink();
+      // A draft takes one of the member's ten advanced requests a month, and every run of the preview's tests drafts
+      // several with the same sample member. When this month's are used up, the line above the box says so; Reset demo
+      // (which also clears the sample member's AI usage) gives a fresh month, as the founder would do.
+      const notice = page.getByTestId("advanced-notice");
+      await expect(notice).toContainText("advanced request");
+      if ((await notice.innerText()).includes("used up")) {
+        await page.getByTestId("demo-reset").click();
+        await page.getByRole("dialog").getByRole("button", { name: "Reset demo" }).click();
+        await page.waitForURL(/\/home\?reset=1/, { timeout: 90_000 });
+        await setPlan(page, "pro");
+        await openDraftLink();
+      }
+      await expect(notice).toContainText(/Generating a program uses 1 advanced request: \d+ of \d+ left this month\./);
+      await submit();
       const preview = page.getByTestId("plan-preview").last();
       await expect(preview).toContainText("Demo Strength Plan", { timeout: 30_000 });
       await expect(replies.last()).toContainText("Simulated demo reply");
@@ -218,6 +247,10 @@ for (const size of sizes) {
       expect((await urgent.innerText()).trimStart().startsWith("Safety first.")).toBe(true);
       await expect(page.getByTestId("coach-follow-ups")).toHaveCount(0);
       await shot("04-safety-notice");
+
+      // The coach and photo tests that follow draw on the same per-minute allowance (one limit for all of a member's AI
+      // requests, a 60-second sliding window kept in the database). Leave it as they expect to find it: unused.
+      await page.waitForTimeout(61_000);
     });
   });
 }
