@@ -11,10 +11,13 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$P
   echo "Port $P is already serving (a stale server?); stop it or set E2E_PORT."; exit 1
 fi
 LOG=$(mktemp -t ngf-e2e-server.XXXXXX)
-AUTH_RATE_LIMIT_SCALE=50 ANTHROPIC_API_KEY=e2e-test-key ANTHROPIC_BASE_URL=http://127.0.0.1:$A OFF_API_BASE_URL=http://127.0.0.1:$O \
+# In its own process group where setsid exists, so the exit trap stops the whole server: `next start` runs the actual
+# server as a grandchild, which killing npx alone leaves running on the port.
+LAUNCH=(); command -v setsid > /dev/null && LAUNCH=(setsid)
+${LAUNCH[@]+"${LAUNCH[@]}"} env AUTH_RATE_LIMIT_SCALE=50 ANTHROPIC_API_KEY=e2e-test-key ANTHROPIC_BASE_URL=http://127.0.0.1:$A OFF_API_BASE_URL=http://127.0.0.1:$O \
   npx next start -p "$P" > "$LOG" 2>&1 &
 SRV=$!
-trap 'kill $SRV 2>/dev/null; pkill -P $SRV 2>/dev/null' EXIT
+trap 'kill -- -$SRV 2>/dev/null; kill $SRV 2>/dev/null; pkill -P $SRV 2>/dev/null' EXIT
 for _ in $(seq 1 60); do
   sleep 1
   [ "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$P/" || true)" = 200 ] && break

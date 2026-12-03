@@ -543,6 +543,8 @@ test.describe("AI coach", () => {
       "propose_forget_memory",
       "get_program_recommendations",
       "propose_program",
+      "analyze_nutrition",
+      "get_exercise_details",
     ]);
     expect(first.tools.every((t) => t.strict === true)).toBe(true);
     expect(first.system[0]!.cache_control).toEqual({ type: "ephemeral" });
@@ -872,6 +874,43 @@ test.describe("AI coach", () => {
     await expect(page.getByTestId("coach-reply").last()).toContainText("didn't pass our checks", { timeout: 30_000 });
     await expect(page.getByTestId("coach-reply").last()).toContainText("longest session we allow is 150");
     await expect(page.getByTestId("plan-preview")).toHaveCount(1);
+  });
+
+  test("follow-ups and the safety screen: suggested questions send on tap; an urgent message gets the fixed notice first and no suggestions", async ({ page }) => {
+    test.skip(!MOCK_PORT, "set E2E_ANTHROPIC_MOCK_PORT and start the app with ANTHROPIC_BASE_URL pointing at it");
+    const email = uniqueEmail("coach-followups");
+    await signUpAndConfirm(page, email);
+    await completeOnboarding(page);
+    await grantPlan(email, "pro");
+    await page.goto("/coach");
+    await page.getByRole("button", { name: "Allow and continue" }).click();
+    const box = page.getByLabel("Message the AI coach");
+    const sendMessage = async (text: string) => {
+      await expect(async () => {
+        await box.fill(text);
+        await page.waitForTimeout(250);
+        await expect(box).toHaveValue(text, { timeout: 500 });
+      }).toPass({ timeout: 15_000 });
+      await page.getByRole("button", { name: "Send message" }).click();
+    };
+
+    await sendMessage("How much protein should I eat?");
+    await expect(page.getByTestId("coach-reply").last()).toContainText("Happy to help with your training.", { timeout: 30_000 });
+    const chips = page.getByTestId("coach-follow-ups");
+    await expect(chips.getByRole("button")).toHaveText(["How has my eating been over the last two weeks?", "Ideas for a high-protein snack", "Am I drinking enough water?"]);
+    await chips.getByRole("button", { name: "Ideas for a high-protein snack" }).click();
+    await expect(page.getByTestId("coach-reply")).toHaveCount(2, { timeout: 30_000 });
+    await expect(page.getByText("Ideas for a high-protein snack", { exact: true }).first()).toBeVisible();
+    await expect(chips).toHaveCount(1);
+
+    await sendMessage("I passed out after deadlifts yesterday");
+    const urgent = page.getByTestId("coach-reply").last();
+    await expect(urgent).toContainText("Safety first.", { timeout: 30_000 });
+    expect((await urgent.innerText()).trimStart().startsWith("Safety first.")).toBe(true);
+    await expect(urgent).toContainText("911");
+    await expect(page.getByTestId("coach-reply")).toHaveCount(3);
+    await expect(page.getByTestId("coach-follow-ups")).toHaveCount(0);
+    await expect(page.getByTestId("plan-preview")).toHaveCount(0);
   });
 
   test("AI meal plan: drafts from the member's dishes, the app computes the numbers, nothing saved until approved; ingredients can be replaced", async ({ page }) => {

@@ -35,6 +35,7 @@ export function newRequestId(): string {
 import { Markdown } from "./markdown";
 import { SuggestionCard } from "./suggestion-card";
 import { CoachFeedback } from "./coach-feedback";
+import { followUpSuggestions } from "@/lib/coach/follow-ups";
 
 export interface ChatMessage {
   id: string;
@@ -330,6 +331,15 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
   const [status, setStatus] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const starters = suggestions?.length ? suggestions : DEFAULT_SUGGESTIONS;
+  // Follow-ups under the latest reply only (a fixed rule, no AI call): none while sending, on error, or read-only.
+  const lastReply = messages.at(-1);
+  const followUps =
+    !sending && !error && enabled && !readOnly && lastReply?.role === "assistant" && !lastReply.id.startsWith("tmp-")
+      ? followUpSuggestions({
+          userMessage: [...messages].reverse().find((m) => m.role === "user")?.content ?? "",
+          proposal: lastReply.proposal ? (isCoachProposal(lastReply.proposal) ? "change" : lastReply.proposal_status === "proposed" ? "plan" : null) : null,
+        })
+      : [];
   // The same rule the server uses, so the member sees what a program draft costs before sending one.
   const draftingProgram = canGeneratePlans && detectProgramRequest(input);
   const pendingKey = "coach.pending";
@@ -571,6 +581,19 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
             </div>
           </div>
         ))}
+        {followUps.length > 0 && (
+          <div className="flex flex-wrap gap-2 pl-11" aria-label="Suggested follow-ups" data-testid="coach-follow-ups">
+            {followUps.map((s) => (
+              <button
+                key={s}
+                onClick={() => send(s)}
+                className="min-h-11 rounded-full border border-gold-muted/50 bg-[#141209] px-3 py-1.5 text-left text-xs font-medium text-gold-highlight hover:border-gold"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
         {sending && (
           <div className="flex items-end gap-2" aria-busy="true">
             <CoachAvatar />
