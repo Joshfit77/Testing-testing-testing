@@ -7417,12 +7417,12 @@
    "measured": {
     "duration": 4,
     "keyframes": 16,
-    "maxJointStepDeg": 10.8,
+    "maxJointStepDeg": 5.1,
     "maxJointStepKey": "elL",
     "belowFloorCm": 0,
     "outsidePictureCm": 0,
     "athleteHeightPctOfStage": 59,
-    "movement": "d85b32c80996"
+    "movement": "2fd56a50e6c3"
    },
    "muscles": {
     "primary": [
@@ -7447,7 +7447,7 @@
    },
    "review": {
     "verdict": "limited",
-    "note": "Stated under the animation: \"Seen from the front, the forward part of the arc is flattened: the hands finish in front of the lower chest, not beside it.\""
+    "note": "Redrawn after the owner's review of 2026-12-03 (the hands were hard to find): the arms are now drawn with depth, the hands hold visible handles and finish together. Stated under the animation: \"Seen from the front, the arms come toward you as they close, so they look shorter at the squeeze: the hands finish together at arm's length in front of the lower chest, not against it.\""
    },
    "identicalTo": []
   },

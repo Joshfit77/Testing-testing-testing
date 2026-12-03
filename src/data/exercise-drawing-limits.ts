@@ -19,5 +19,5 @@ export const EXERCISE_DRAWING_LIMITS: Record<string, string> = {
   "reverse-grip-curl": "The figure cannot show which way the palms face: here the grip is overhand (knuckles up) all the way.",
   "cable-rope-hammer-curl": "The rope and the thumbs-up grip are not drawn: hold one rope end in each hand with the palms facing each other throughout.",
   "pallof-press": "The press travels straight toward the camera, so the arms appear to shorten rather than reach: the hands go from the breastbone to full arm's length in front of the chest.",
-  "cable-chest-fly": "Seen from the front, the forward part of the arc is flattened: the hands finish in front of the lower chest, not beside it.",
+  "cable-chest-fly": "Seen from the front, the arms come toward you as they close, so they look shorter at the squeeze: the hands finish together at arm's length in front of the lower chest, not against it.",
 };

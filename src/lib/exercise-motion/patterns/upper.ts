@@ -1267,12 +1267,12 @@ export function rearDeltFly(id: string, label: string): MotionDef {
 export const CHEST_FLY = {
   /** The hand's horizontal angle round the shoulder from straight out to the side (negative = behind the body). */
   openDeg: -12,
-  closeDeg: 99,
+  closeDeg: 101.5,
   /** How far the hand's arc drops below the shoulder's height (degrees below horizontal) at the stretch and squeeze. */
   dipOpenDeg: 4,
-  dipCloseDeg: 15,
+  dipCloseDeg: 23,
   /** The fixed elbow bend (0 = straight arm). */
-  elbowDeg: 30,
+  elbowDeg: 25,
   /** Where the elbow points: out to the side and down, as when hugging a barrel (unnormalised: outward x, up y, forward z). */
   elbowPole: [1, -0.35, 0] as const,
   /** Tower centres (± x); each pulley rides the tower's inner post. */
@@ -1322,6 +1322,7 @@ export function frontArms(o: FrontArmOpts): MotionDef {
   let specs: KeySpec[] = [];
   let props: PropDef[] = [];
   let still = 0.45;
+  let armDepth = false;
   switch (o.kind) {
     case "lateral-raise":
       specs = [k(F({ ...both({ sh: 12, el: 14 }) }), 1, 0.3), k(F({ ...both({ sh: 88, el: 16 }) }), 2, 0.3)];
@@ -1341,21 +1342,29 @@ export function frontArms(o: FrontArmOpts): MotionDef {
       // Standing mid-cable fly (pulleys at about shoulder height, as the instructions set them), seen from the front.
       // Each arm is posed in 3D and projected. The hand travels on an arc round the shoulder, a fixed distance from it
       // (the elbow keeps one slight bend: a hug, not a press), from out to the side and a little behind the body (the
-      // stretch) to in front of the lower chest, the hands closing toward each other (the squeeze). The elbows point out
+      // stretch) to in front of the lower chest, the handles coming together (the squeeze). The elbows point out
       // and down, as when hugging a barrel, so the bend shows from the front and the forearms never cross. A raised
       // camera was tried and dropped: from above, hands reaching forward look as if they drop to the hips.
-      // Soft knees and a slight forward lean of the trunk.
-      const base = F({ ...both({ hip: 7, knee: 9, ankle: 4 }), trunkD: 12 });
+      // Soft knees and a forward lean of the trunk from the hips (about 20 degrees), so that arms held out in front of
+      // the lower chest point a little downward and stay clear of the chest in the picture.
+      //
+      // Owner review, 2026-12-03 ("where's his hands"): drawn flat, arms that reach toward the camera shrank to stubs
+      // folded against the chest, the fists were small and the handles and cables were painted behind the arms. The
+      // arms are now drawn with depth (armDepth), the fists close on stirrup handles drawn in front of them, and the
+      // cables run in front of the arms, as they do for hands held out in front of the body.
+      const base = F({ ...both({ hip: 7, knee: 9, ankle: 4 }), trunkD: 20 });
       const W0 = worldPts(base, root, "front");
       const flyAt = (t: number): Pose => {
         let p = base;
         for (const side of ["L", "R"] as const) {
           const k = side === "L" ? 1 : -1;
           const sh = W0[`shoulder${side}`];
-          const { elbow, hand } = chestFlyArm(t, k);
+          const { elbow, hand, elbow3, hand3 } = chestFlyArm(t, k);
           const E: Vec = [sh[0] + elbow[0], sh[1] + elbow[1]];
           const H: Vec = [sh[0] + hand[0], sh[1] + hand[1]];
           p = armThrough(p, side, toLocal(p, root, E, "front"), toLocal(p, root, H, "front"), "front");
+          // armThrough gives the size of each out-of-plane angle; the fly knows its direction (toward the camera: +).
+          p = { ...p, [`armD${side}`]: Math.sign(elbow3[2]) * p[`armD${side}`], [`foreD${side}`]: Math.sign(hand3[2] - elbow3[2]) * p[`foreD${side}`] };
         }
         return p;
       };
@@ -1365,10 +1374,13 @@ export function frontArms(o: FrontArmOpts): MotionDef {
       props = [
         { id: "tL", kind: "cableTower", at: [CHEST_FLY.towerX, 0], h: 210, layer: "back" },
         { id: "tR", kind: "cableTower", at: [-CHEST_FLY.towerX, 0], h: 210, layer: "back" },
-        { id: "cL", kind: "cable", at: [CHEST_FLY.towerX - 14, pulleyY], to: { lm: "handL" }, layer: "near" },
-        { id: "cR", kind: "cable", at: [-(CHEST_FLY.towerX - 14), pulleyY], to: { lm: "handR" }, layer: "near" },
+        // In front of the athlete: a cable to a hand held out in front of the chest passes in front of that arm.
+        { id: "cL", kind: "cable", at: [CHEST_FLY.towerX - 14, pulleyY], to: { lm: "handL" }, layer: "front", variant: "stirrup" },
+        { id: "cR", kind: "cable", at: [-(CHEST_FLY.towerX - 14), pulleyY], to: { lm: "handR" }, layer: "front", variant: "stirrup" },
       ];
-      still = 0.3;
+      armDepth = true;
+      // The still picture: arms wide and a little forward, both cables in view (the squeeze, end-on, is the harder one to read).
+      still = 0.24;
       break;
     }
     case "pull-apart":
@@ -1426,6 +1438,7 @@ export function frontArms(o: FrontArmOpts): MotionDef {
     footGrounded: true,
     planted: ["L", "R"],
     stillPhase: still,
+    ...(armDepth ? { armDepth: true } : {}),
   };
 }
 

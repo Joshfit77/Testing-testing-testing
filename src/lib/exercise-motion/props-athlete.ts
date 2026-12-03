@@ -4,7 +4,7 @@
  * (props.ts). A side-view barbell (barAcross) shows a short length of bar with the plates at both ends beside the
  * lifter and the hands on the bar, instead of one plate face hiding the head and hands.
  */
-import { add, landmarkDepth, len, sub, yawShift } from "./skeleton";
+import { add, armDepthOf, depthScale, landmarkDepth, len, sub, yawShift } from "./skeleton";
 import { drawKitProp } from "./props-athlete-kit";
 import { drawDrillProp } from "./props-drills";
 import type { Frame, PropDef, ResolvedProp, Vec } from "./types";
@@ -549,6 +549,52 @@ function pulley(ctx: Ctx, c: Vec, r = 4.2) {
   ctx.fill();
 }
 
+/**
+ * A stirrup handle in a fist, seen with the cable running off to one side of the picture (a front-view fly): the grip
+ * bar across the cable's line, showing at both sides of the fist that closes over its middle, the two straps from its
+ * ends meeting at the swivel, and the cable from there to the pulley. Drawn over the athlete, since a cable to a hand
+ * held out in front of the body passes in front of that arm. `s`: the hand's size on screen (depthScale); `along`: how
+ * much of the stirrup's length shows (a cable that also runs away from the camera is seen shortened).
+ */
+function stirrupTo(ctx: Ctx, from: Vec, to: Vec, s: number, along: number) {
+  const d = sub(from, to);
+  const L = len(d) || 0.001;
+  const u: Vec = [d[0] / L, d[1] / L];
+  const n: Vec = [-u[1], u[0]];
+  const apex = add(to, u, Math.min(L * 0.5, 11.5 * s * along));
+  ctx.strokeStyle = "#c3c8ce";
+  ctx.lineWidth = 0.55;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(from[0], from[1]);
+  ctx.lineTo(apex[0], apex[1]);
+  ctx.stroke();
+  pulley(ctx, from);
+  const half = 6.6 * s;
+  const ends = [add(to, n, half), add(to, n, -half)] as const;
+  // The straps, each from an end of the bar to the swivel.
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass ? `rgba(${GOLD},0.45)` : "#1c1d21";
+    ctx.lineWidth = (pass ? 0.25 : 0.95) * s;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(ends[0][0], ends[0][1]);
+    ctx.lineTo(apex[0], apex[1]);
+    ctx.lineTo(ends[1][0], ends[1][1]);
+    ctx.stroke();
+  }
+  // The grip bar's two ends, beside the fist.
+  for (const k of [1, -1]) tube(ctx, add(to, n, k * 4.6 * s), add(to, n, k * (half + 0.3 * s)), 2.0 * s);
+  // The swivel the cable clips to.
+  ctx.fillStyle = "#1c1d21";
+  ctx.beginPath();
+  ctx.arc(apex[0], apex[1], 1.15 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(${GOLD},0.6)`;
+  ctx.lineWidth = 0.3;
+  ctx.stroke();
+}
+
 /** Steel cable from a pulley to a handle held in the hands (a D-handle). */
 function cableTo(ctx: Ctx, from: Vec, to: Vec, handle: "d" | "v" | "rope" | "none" = "d") {
   ctx.strokeStyle = "#c3c8ce";
@@ -735,7 +781,13 @@ export function drawPropAthlete(ctx: Ctx, p: ResolvedProp, f: Frame, pass: "main
       cableTower(ctx, at, def.h ?? 210);
       return true;
     case "cable":
-      if (p.to) cableTo(ctx, at, p.to, def.variant === "rope" ? "rope" : "d");
+      if (p.to && def.variant === "stirrup") {
+        // The hand the cable runs to: its depth sets the handle's size and how much of the stirrup's length shows.
+        const lm = typeof def.to === "object" && !Array.isArray(def.to) ? def.to.lm : "";
+        const z = f.armDepth && (lm === "handL" || lm === "handR") ? armDepthOf(f.pose, lm === "handL" ? "L" : "R").hand : 0;
+        const flat = len(sub(at, p.to));
+        stirrupTo(ctx, at, p.to, depthScale(z), flat / (Math.hypot(flat, z) || 1));
+      } else if (p.to) cableTo(ctx, at, p.to, def.variant === "rope" ? "rope" : "d");
       return true;
     case "cableRowSeat":
       rowStation(ctx, at, f, p.to);

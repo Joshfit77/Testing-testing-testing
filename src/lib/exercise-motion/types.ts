@@ -300,6 +300,12 @@ export interface MotionDef {
    * over the other, knees bent toward the camera while lying on one side).
    */
   legsInFront?: boolean;
+  /**
+   * Front view only, opt-in: the arms reach toward the camera, and the keyframes give armD / foreD their sign (positive:
+   * toward the camera, negative: away). The arm is then drawn with depth: the nearer it comes the larger it is drawn,
+   * so a hand held out in front of the chest reads as in front of it, not folded against it.
+   */
+  armDepth?: boolean;
   /** Joint-limit checks to skip for deliberately stylised poses (documented in the definition). */
   allowLimits?: PoseKey[];
   /**
@@ -338,6 +344,8 @@ export interface Frame {
   lifted?: number;
   /** Copied from MotionDef.legsInFront (front view: legs drawn in front of the torso). */
   legsInFront?: boolean;
+  /** Copied from MotionDef.armDepth (front view: arms drawn with depth from the signed armD / foreD). */
+  armDepth?: boolean;
   /** Perspective scale of the figure (only for motions whose keyframes set `zoom`): drawn s times its size about (x, 0). */
   zoom?: { s: number; x: number };
   /** Set when the figure faces -x (keyframe `facing`): the pelvis x it is mirrored about. `pts` are already mirrored. */

@@ -125,6 +125,23 @@ export function landmarkDepth(lm: string): number {
   return side * (/^(elbow|hand|wrist|shoulder)/.test(lm) ? BODY.shoulderHalf : BODY.hipHalf);
 }
 
+/**
+ * Front view, for motions that opt in with `armDepth`: how far an arm's elbow and hand are toward the camera from its
+ * shoulder, in cm (negative: away), from the signed out-of-plane angles of the upper arm and the forearm.
+ */
+export function armDepthOf(p: Pose, s: "L" | "R"): { elbow: number; hand: number } {
+  const elbow = BODY.upperArm * Math.sin(p[`armD${s}`] * RAD);
+  return { elbow, hand: elbow + BODY.forearm * Math.sin(p[`foreD${s}`] * RAD) };
+}
+/**
+ * The depth camera of those drawings stands this far in front of the shoulders, in cm: something `z` cm nearer is drawn
+ * DEPTH_CAMERA / (DEPTH_CAMERA - z) times its size. About 2.5 m, where a person filming a lifter would stand: a fist
+ * held out at arm's length is drawn about a third larger. Positions are not moved (hands held out near the midline
+ * would move by about a centimetre), only sizes.
+ */
+export const DEPTH_CAMERA = 250;
+export const depthScale = (z: number) => DEPTH_CAMERA / (DEPTH_CAMERA - Math.max(-80, Math.min(80, z)));
+
 export const add = (p: Vec, v: Vec, k = 1): Vec => [p[0] + v[0] * k, p[1] + v[1] * k];
 export const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1]];
 export const len = (v: Vec) => Math.hypot(v[0], v[1]);

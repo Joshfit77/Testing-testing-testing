@@ -4,7 +4,7 @@
  * -1 the inner (medial) side. Lengths come from the rig (BODY in skeleton.ts); widths here are in centimetres for a
  * lean, trained adult about 180 cm tall.
  */
-import { BODY } from "../skeleton";
+import { BODY, depthScale } from "../skeleton";
 import type { Vec } from "../types";
 import type { Highlight, MuscleRegion } from "../athlete";
 import { at, clamp, dot, flipProfile, jointHalf, limbOutline, limbSurface, seg, smooth, union, widthsAt, type Profile, type Seg, type Surface } from "./geometry";
@@ -199,7 +199,19 @@ export interface LimbOpts {
   flip?: boolean;
   /** Side view only: the limb on the far side of the body, seen from its inner face. */
   far?: boolean;
+  /**
+   * Front-view arm only: how far its elbow and hand are toward the camera from the shoulder, in cm. The arm is drawn
+   * with depth: each part as many times its size as it is nearer (skeleton.ts: depthScale), so an arm held out toward
+   * the viewer widens toward its fist instead of reading as a short arm folded against the chest.
+   */
+  depth?: { elbow: number; hand: number };
 }
+
+/** A profile widened along its length, from `s0` times at its start to `s1` times at its end. */
+const widen = (p: Profile, s0: number, s1: number): Profile => p.map(([t, f, b]) => {
+  const k = s0 + (s1 - s0) * clamp(t, 0, 1);
+  return [t, f * k, b * k] as const;
+});
 
 /** Shoulder to fist as one silhouette: deltoid, upper arm, forearm and the closed hand. */
 export function arm(ctx: Ctx, sh: Vec, el: Vec, hd: Vec, tone: Tone, hl: Highlight, o: LimbOpts = {}): Group {
@@ -210,19 +222,39 @@ export function arm(ctx: Ctx, sh: Vec, el: Vec, hd: Vec, tone: Tone, hl: Highlig
   // The biceps rounds up and the triceps flattens a little as the elbow bends (continuous in the elbow angle).
   const flex = clamp(1 - (dot(upper.d, fore.d) + 1) / 1.6, 0, 1);
   const swell = (t: number) => (t > 0.3 && t < 0.86 ? Math.sin(((t - 0.3) / 0.56) * Math.PI) : 0);
-  const ua: Profile = o.front
+  // Depth (front view, opt-in): the elbow's and the hand's size on screen; 1 and 1 for an arm in the picture plane.
+  const sE = o.depth ? depthScale(o.depth.elbow) : 1;
+  const sH = o.depth ? depthScale(o.depth.hand) : 1;
+  const ua0: Profile = o.front
     ? UPPER_ARM_F.map(([t, f, b]) => [t, f + flex * 0.5 * swell(t), b + flex * 0.5 * swell(t)] as const)
     : UPPER_ARM.map(([t, f, b]) => [t, f + flex * 1.5 * swell(t), b - flex * 0.3 * swell(t)] as const);
-  const fa = o.front ? FOREARM_F : FOREARM;
+  const ua = o.depth ? widen(ua0, 1, sE) : ua0;
+  const fa0 = o.front ? FOREARM_F : FOREARM;
+  const fa = o.depth ? widen(fa0, sE, sH) : fa0;
   const out = (s: Seg, p: Profile, a: number, b: number) => limbOutline(s, flip ? flipProfile(p) : p, a, b);
   const SU = limbSurface(upper, ua, flip);
   const SF = limbSurface(fore, fa, flip);
   // The fist around the grip point: the back of the hand from the wrist to the knuckles, the fingers curled under.
   const g = fore.b;
   const fn: Vec = [fore.n[0] * sgn, fore.n[1] * sgn];
-  const P = (x: number, y: number): Vec => [g[0] + fore.d[0] * x + fn[0] * y, g[1] + fore.d[1] * x + fn[1] * y];
-  const fist = [P(-6.6, 2.5), P(-3, 3.5), P(0.8, 4.1), P(3.4, 3.6), P(4.6, 1.6), P(4.6, -1.2), P(3.2, -3.2), P(-0.5, -3.6), P(-3.4, -3.0), P(-6.6, -2.4)];
-  const outline = union(out(fore, fa, 3.2, 1.4), fist, out(upper, ua, o.front ? 1.0 : 5.2, 3.0), disc(el, o.front ? 3.9 : 4.1));
+  // With depth: a forearm that points at the camera shows its fist end-on, so the fist's length along the forearm is
+  // seen shortened (not to nothing: a fist is as deep as it is long), and it is drawn at the hand's size on screen.
+  const fx = o.depth ? 0.5 + 0.5 * clamp(fore.L / BODY.forearm, 0, 1) : 1;
+  const P = (x: number, y: number): Vec => [g[0] + (fore.d[0] * x * fx + fn[0] * y) * sH, g[1] + (fore.d[1] * x * fx + fn[1] * y) * sH];
+  // The thumb closes over the fingers on the side of the fist that is up on screen (a handle that stands upright in
+  // the hand). `th`: +1 or -1 for that side, shrinking to nothing as the forearm comes to hang straight down or up, where
+  // neither side is up, so the thumb never jumps from one side to the other.
+  const th = clamp(fn[1] * 2.5, -1, 1);
+  const fist = o.depth
+    ? // Seen from the front, closed round an upright handle: the four fingers stacked across the forearm, each knuckle
+      // its own bump on the far edge, the thumb lying over the top.
+      [
+        P(-6.4, 2.9), P(-3.2, 3.9 + 0.5 * Math.max(0, th)), P(0.2, 4.4 + 1.3 * Math.max(0, th)), P(2.8, 4.4 + 0.9 * Math.max(0, th)), P(4.1, 4.0),
+        P(5.0, 3.2), P(4.3, 2.12), P(5.15, 1.08), P(4.4, 0.02), P(5.1, -1.02), P(4.3, -2.08), P(4.8, -3.1),
+        P(4.0, -4.0), P(2.8, -4.4 + 0.9 * Math.min(0, th)), P(0.2, -4.4 + 1.3 * Math.min(0, th)), P(-3.2, -3.9 + 0.5 * Math.min(0, th)), P(-6.4, -2.9),
+      ]
+    : [P(-6.6, 2.5), P(-3, 3.5), P(0.8, 4.1), P(3.4, 3.6), P(4.6, 1.6), P(4.6, -1.2), P(3.2, -3.2), P(-0.5, -3.6), P(-3.4, -3.0), P(-6.6, -2.4)];
+  const outline = union(out(fore, fa, 3.2 * sE, 1.4 * sH), fist, out(upper, ua, o.front ? 1.0 : 5.2, 3.0 * sE), disc(el, (o.front ? 3.9 : 4.1) * sE));
   const [uf, ub] = widthsAt(ua, 0.5);
   return {
     outline,
@@ -236,11 +268,24 @@ export function arm(ctx: Ctx, sh: Vec, el: Vec, hd: Vec, tone: Tone, hl: Highlig
           form(ctx, outline, flip ? { ...fore, n: fn } : fore, 5, 4.6, tone);
           // The ulna's edge down the forearm, the wrist crease, the knuckles, the thumb lying over the fingers.
           inkS(ctx, SF, [[0.04, 0.06], [0.3, 0.02], [0.62, 0.04]], tone, 0.3);
-          ink(ctx, [P(-6.0, 2.3), P(-6.3, 0), P(-6.0, -2.1)], tone, 0.35);
-          ink(ctx, [P(1.0, 3.9), P(3.3, 3.1), P(4.3, 0.9)], tone, 0.55);
-          ink(ctx, [P(4.4, -0.2), P(2.4, -0.5)], tone, 0.45, 0.26);
-          ink(ctx, [P(3.9, -1.9), P(2.0, -1.9)], tone, 0.4, 0.26);
-          ink(ctx, [P(-3.6, 0.9), P(-0.8, 2.2), P(1.9, 1.7), P(2.5, 0.4)], tone, 0.5);
+          if (o.depth) {
+            // The wrist crease, the grooves between the four fingers, the line of the knuckles' first joints, and the
+            // thumb's edge where it lies over the index finger.
+            const w = 0.3 * sH;
+            ink(ctx, [P(-5.6, 2.6), P(-5.9, 0), P(-5.6, -2.6)], tone, 0.35, w);
+            for (const y of [2.12, 0.02, -2.08]) ink(ctx, [P(4.4, y), P(2.6, y * 0.98), P(0.6, y * 0.94)], tone, 0.62, w);
+            ink(ctx, [P(0.9, 3.4), P(0.5, 1.1), P(0.5, -1.1), P(0.9, -3.4)], tone, 0.3, w);
+            const k = Math.abs(th);
+            const sg2 = th >= 0 ? 1 : -1;
+            ink(ctx, [P(-3.4, sg2 * 3.0), P(-0.6, sg2 * 3.5), P(2.2, sg2 * 3.45), P(3.6, sg2 * 3.9)], tone, 0.6 * k, w);
+            ink(ctx, [P(2.9, sg2 * 5.0), P(3.5, sg2 * 4.4), P(3.2, sg2 * 3.8)], tone, 0.45 * k, w);
+          } else {
+            ink(ctx, [P(-6.0, 2.3), P(-6.3, 0), P(-6.0, -2.1)], tone, 0.35);
+            ink(ctx, [P(1.0, 3.9), P(3.3, 3.1), P(4.3, 0.9)], tone, 0.55);
+            ink(ctx, [P(4.4, -0.2), P(2.4, -0.5)], tone, 0.45, 0.26);
+            ink(ctx, [P(3.9, -1.9), P(2.0, -1.9)], tone, 0.4, 0.26);
+            ink(ctx, [P(-3.6, 0.9), P(-0.8, 2.2), P(1.9, 1.7), P(2.5, 0.4)], tone, 0.5);
+          }
         },
       },
       {

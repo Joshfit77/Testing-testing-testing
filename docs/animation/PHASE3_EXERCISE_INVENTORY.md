@@ -135,7 +135,7 @@ An exercise can be in more than one row.
 | Log Clean & Press (`log-press`) | overheadPress | Side | Accurate |  |
 | Yoke Carry (`yoke-carry`) | carry | Side | Accurate |  |
 | Atlas Stone Load (`atlas-stone-load`) | loadObject | Side | Accurate |  |
-| Cable Chest Fly (`cable-chest-fly`) | frontArms | Front | Accurate with a stated limit | Stated under the animation: "Seen from the front, the forward part of the arc is flattened: the hands finish in front of the lower chest, not beside it." |
+| Cable Chest Fly (`cable-chest-fly`) | frontArms | Front | Accurate with a stated limit | Redrawn after the owner's review of 2026-12-03 (the hands were hard to find): the arms are now drawn with depth, the hands hold visible handles and finish together. Stated under the animation: "Seen from the front, the arms come toward you as they close, so they look shorter at the squeeze: the hands finish together at arm's length in front of the lower chest, not against it." |
 | Rear Delt Fly (`rear-delt-fly`) | rearDeltFly | Side, Front | Accurate |  |
 | Overhead Triceps Extension (`overhead-triceps-extension`) | armIsolation | Side | Accurate |  |
 | Axle Clean & Press (`axle-clean-and-press`) | overheadPress | Side | Accurate |  |

@@ -2,7 +2,7 @@
 
 **Realistic 2D exercise demonstrations: a redrawn anatomical athlete, an audit of all 217 exercises, a muscle
 review, the demonstration player, room for filmed video later, and measured performance.**
-3 December 2026.
+3 December 2026. Added the same day: section 16, the Cable Chest Fly redrawn after the owner's review.
 
 ## 1. Outcome
 
@@ -389,7 +389,8 @@ Everything in these tables was run, on the commit named. What was not run is in 
 
 ### In the development environment
 
-The last commit that changes the app is `253c99a8`. `83f0d462` follows it and changes tests only ("On GitHub",
+The last commit of the phase's own work that changes the app is `253c99a8` (one correction made after your review
+changes it again, with its own checks: section 16). `83f0d462` follows it and changes tests only ("On GitHub",
 below, says why); the app's own files are identical in the two. Every row below ran on `83f0d462`, one check at a
 time with nothing else running, unless the row names another commit. The same checks had passed on `253c99a8`
 about an hour and a half earlier.
@@ -637,7 +638,7 @@ report, its eleven pictures and the last additions to the performance report are
 
 | Branch | Commit | What it is |
 |---|---|---|
-| `claude/sharp-cray-8y0uuv` | `83f0d462`, then the commit that adds this report | The development branch. All of Phase 3 is here, pushed |
+| `claude/sharp-cray-8y0uuv` | `83f0d462`, then `fc77a2fe` (this report), then the Cable Chest Fly correction (section 16) | The development branch. All of Phase 3 is here, pushed |
 | `claude/narrow-gate-biblical-ai` | `140ac580` | The branch your existing codespace follows. **Not moved: still the end of Phase 2**, waiting for your go-ahead (section 15) |
 | `claude/premium-ux-refinement` | `15d621b1` | The earlier checkpoint from before Phase 2. Untouched |
 | `main` | `aad49a15` | Untouched |
@@ -651,9 +652,10 @@ No other branch was changed, and none was deleted.
 | `15bbc91c` | The muscle review: only muscles listed, the cardiovascular aim shown as a training focus |
 | `1d90223d` | The player and the exercise media: honest states, reviewed-media labels, room for filmed video |
 | `35b4f349` | Performance: measured, and acted on |
-| `253c99a8` | Equipment beside the athlete kept whole, the visual regression record, the preview labelled Phase 3. **The last commit that changes the app** |
+| `253c99a8` | Equipment beside the athlete kept whole, the visual regression record, the preview labelled Phase 3. **The last commit of the phase's own work that changes the app** |
 | `83f0d462` | Tests only: two checks no longer depend on the hour they run at |
-| The next one | Documents only: this report and its pictures. A report cannot contain its own commit's hash; it is in the hand-over message |
+| `fc77a2fe` | Documents only: this report and its pictures |
+| The one after it | The Cable Chest Fly redrawn after your review (section 16). **Changes the app: one exercise's animation, and an option in the drawing code that only that exercise uses.** A report cannot contain its own commit's hash; it is in the hand-over message |
 
 There is no pull request.
 
@@ -699,3 +701,73 @@ toward the free storage that GitHub gives a personal account each month, so dele
 
 Free and Pro switch from the bar; **Reset demo** puts the sample member back. Payments are off, AI replies are
 simulated and labelled, and the preview is private to your GitHub account. Details: `docs/PREVIEW.md`.
+
+## 16. Added after your review: the Cable Chest Fly
+
+**What you said, on 3 December: "Where's his hands the chest fly looks awful."** You were right, and the audit in
+section 3 should have caught it. It had rated this animation "accurate with a stated limit". It checked the path of
+the movement, the feet, the framing and the cables; it did not ask whether a member could make out the hands. That
+question is now a test for this exercise (below). It is also one more reason for item 1 of section 1: nobody
+qualified has reviewed these animations, and an engineering review misses things a coach or an owner sees at once.
+
+![The Cable Chest Fly before and after: the stretch, the closing and the squeeze, and the squeeze close up](images/chest-fly-before-after.jpg)
+
+**What was wrong.**
+
+| Fault | Cause |
+|---|---|
+| At the squeeze the arms were short stubs folded against the chest | The exercise is drawn from the front, and the arms come toward the viewer as they close. The drawing had no way to show "toward the viewer": a limb pointing at the camera was only made shorter |
+| The hands were small rounded shapes with nothing in them | The hand was one plain outline, and no handle was drawn at all: the cable simply ended at the wrist |
+| What there was of the cable's end sat behind the arm | The cables were painted before the arms |
+| The hands stopped apart | They finished 17.6 cm from each other, which is not how the movement is taught or done |
+
+**What changed.**
+
+1. **The arms are drawn with depth.** As a hand comes toward the viewer it is drawn larger, by the rule a camera
+   two and a half metres away would give (a hand 55 cm nearer is drawn about 1.3 times the size). Positions are not
+   moved, only sizes. The exercise states which way each arm leaves the picture, so the drawing no longer guesses.
+2. **The hands are fists with fingers:** four knuckles, the grooves between the fingers and a thumb on the upper
+   side.
+3. **Each hand holds a handle.** A stirrup handle is drawn through the fist, with its two straps meeting at the
+   cable, and the handle and cable are painted over the arm, not under it.
+4. **The movement itself was corrected.** The athlete leans a little further forward (20 degrees, was 12), the arms
+   stay a little straighter (elbows bent 25 degrees, was 30), and the hands finish together, 13 cm between their
+   centres, at arm's length in front of the lower chest. They never cross.
+5. **The note under the animation was rewritten** to say what a front view still cannot show: "Seen from the front,
+   the arms come toward you as they close, so they look shorter at the squeeze: the hands finish together at arm's
+   length in front of the lower chest, not against it."
+
+The depth drawing is switched on for this one exercise only. The other 216 are drawn exactly as before, and that
+was checked two ways (below).
+
+**What was checked, on the code of this section's commit, one check at a time with nothing else running.**
+
+| Check | Result |
+|---|---|
+| Type check | No errors |
+| Lint | No errors, no warnings |
+| The chest fly's own tests | 12 of 12 passed. Four are new: each hand is behind the shoulders at the stretch and 45 to 63 cm in front of them at the squeeze, in agreement with the arm as posed in three dimensions; the rule that sizes a limb by its depth; the fist is drawn larger as it comes forward; the handles and cables are painted after the arms. One earlier test was tightened: the hands finish together and never cross |
+| Unit tests | 363 files, 5,708 tests passed, 1 skipped |
+| Visual regression: every drawing instruction of every exercise against the stored record | Before the record was updated, exactly 1 of 217 differed: the Cable Chest Fly. Its record was updated; 217 of 217 then matched |
+| Visual regression in a real browser, against `fc77a2fe` | 217 exercises, 20,832 frames compared pixel by pixel. The Cable Chest Fly differs in all 96 of its frames, as intended. The other 216 exercises are identical in every frame |
+| Exercise inventory rebuilt | Only the Cable Chest Fly's entry changed. Its largest joint movement between two frames fell from 10.8 to 5.1 degrees. Nothing outside the picture, nothing below the floor |
+| Production build | Built |
+| The demonstration's own browser tests (four files, Chromium at phone size) | 10 of 10 passed |
+| Drawing cost of this exercise, three runs of each version | At full sharpness 10.15 to 10.83 ms a frame before and 10.12 to 11.09 ms after; at reduced sharpness 6.46 to 6.90 ms before and 6.38 to 7.14 ms after. No difference beyond the variation from one run to the next. Measured on the test machine, not on a phone |
+
+Not run again for this correction: the integration tests and the database checks (no database or server code
+changed), the full browser suite, and the preview tour. GitHub's checks run all of them on the pushed commit; their
+result is in the hand-over message.
+
+**What is still true.**
+
+- **Nobody qualified has reviewed this animation**, like the other 216. It is engineering's correction of a fault
+  the owner found.
+- It is still a front view of a movement that travels toward the viewer. Depth is suggested by size, not shown from
+  the side, and the note under the animation says so.
+- **Two neighbours have a milder form of the same weakness and were looked at again but not changed:** the Pallof
+  Press (the press toward the viewer reads as shortened arms; its hands are visible, and it carries a stated limit)
+  and the Band Pull-Apart (at the start the arms point at the viewer and are drawn short). The depth drawing made
+  for the chest fly can be switched on for each of them. That was not done here because each needs its own look
+  and its own tests, and you asked about the chest fly.
+- The preview branch has still not been moved (section 15). When it is, it will carry this correction too.

@@ -617,6 +617,7 @@ export function evaluate(c: CompiledMotion, time: number, opts: EvalOptions = {}
     t,
     lifted,
     ...(def.legsInFront ? { legsInFront: true } : {}),
+    ...(def.armDepth ? { armDepth: true } : {}),
     ...(zoom ? { zoom } : {}),
     ...(flipX !== undefined ? { flipX } : {}),
     ...(A.turn !== undefined || B.turn !== undefined ? { turn: lerp(A.turn ?? 1, B.turn ?? 1, w) } : {}),

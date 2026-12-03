@@ -6,7 +6,7 @@
  * Layers, back to front. Side view: far leg, far arm, equipment ("far", "mid"), torso and head, near leg, shorts,
  * equipment ("near"), near arm. Front view: legs, equipment, torso, shorts, head, equipment, arms.
  */
-import { BODY, yawShift } from "../skeleton";
+import { BODY, armDepthOf, yawShift } from "../skeleton";
 import type { Frame, Vec } from "../types";
 import type { Highlight } from "../athlete";
 import { smooth } from "./geometry";
@@ -48,7 +48,10 @@ function drawFront(ctx: Ctx, f: Frame, layer: LayerFn, hl: Highlight) {
   const legs = (["L", "R"] as const).map((s) => leg(ctx, p[`hip${s}`], p[`knee${s}`], p[`ankle${s}`], 0, SKIN_NEAR, SHOE_NEAR, hl, { front: true, flip: s === "R" }));
   const shorts = shortsFront(ctx, P, right, hl, [legs[0]!.sleeve, legs[1]!.sleeve], [legs[0]!.sleevePaint, legs[1]!.sleevePaint]);
   const legItems: Item[] = [legs[0]!.skin, legs[1]!.skin, legs[0]!.shoe, legs[1]!.shoe];
-  const arms = (["L", "R"] as const).map((s) => arm(ctx, p[`shoulder${s}`], p[`elbow${s}`], p[`hand${s}`], SKIN_NEAR, hl, { front: true, flip: s === "R" }));
+  // Opt-in (MotionDef.armDepth): arms that reach toward the camera are drawn with depth.
+  const arms = (["L", "R"] as const).map((s) =>
+    arm(ctx, p[`shoulder${s}`], p[`elbow${s}`], p[`hand${s}`], SKIN_NEAR, hl, { front: true, flip: s === "R", depth: f.armDepth ? armDepthOf(f.pose, s) : undefined }),
+  );
   const head = headFront(ctx, f);
   // Opt-in (MotionDef.legsInFront): a body seen from above with its thighs raised toward the viewer has its legs, and
   // the shorts over them, in front of the torso.
