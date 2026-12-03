@@ -7,11 +7,17 @@ name: Preview in the codespace container
 #   2. an existing codespace: the container is killed and started again (as when a codespace is stopped and reopened),
 #      and the app must come back by itself with its data and without a rebuild;
 #   3. a codespace that is behind: it must take the latest version by itself and start, leaving a file of the owner's
-#      and an edited file exactly as they were;
+#      and an edited file exactly as they were. It starts one commit behind, or, when the check is started by hand
+#      with "behind_from", from that commit (for example the commit the owner's codespace is on today);
 #   4. the copy sent on 1 December 2026: it updates itself only from an untouched folder, and must then start.
 # No secrets, no deployment, no paid service.
 on:
   workflow_dispatch:
+    inputs:
+      behind_from:
+        description: "Commit the out-of-date codespace starts from (empty: one commit behind)"
+        required: false
+        default: ""
   push:
     branches: ["claude/narrow-gate-biblical-ai"]
     paths:
@@ -128,14 +134,20 @@ jobs:
           $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
             npx playwright test e2e/preview-tour.spec.ts --project=mobile --trace off -g "opens Home as the sample member|tab bar|live workout|Free and Pro"
       - name: "3. A codespace that is behind takes the latest version by itself, and nothing edited in it is touched"
+        env:
+          BEHIND_FROM: ${{ inputs.behind_from }}
         run: |
           x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
           latest="$(git rev-parse HEAD)"
           branch="${GITHUB_REF_NAME}"
+          from="$(git rev-parse --verify --quiet "${BEHIND_FROM:-$latest~1}^{commit}")" || { echo "::error::No such commit: $BEHIND_FROM"; exit 1; }
+          git merge-base --is-ancestor "$from" "$latest" || { echo "::error::$from is not an earlier version of this branch"; exit 1; }
+          [ "$from" != "$latest" ] || { echo "::error::$from is already the latest version"; exit 1; }
+          echo "The codespace starts at $from, $(git rev-list --count "$from..$latest") commit(s) behind $latest"
           x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'
-          # The codespace one version behind, with a file of its own and an edited file in it (as the codespace tools
-          # and its owner can leave): on the same branch, following the branch on GitHub.
-          x git checkout -q -B "$branch" "$latest~1"
+          # The codespace behind, with a file of its own and an edited file in it (as the codespace tools and its
+          # owner can leave): on the same branch, following the branch on GitHub.
+          x git checkout -q -B "$branch" "$from"
           x git branch -q --set-upstream-to="origin/$branch" "$branch"
           echo "a note the owner left in the codespace" > owners-note.txt
           echo "<!-- edited in the codespace -->" >> README.md
