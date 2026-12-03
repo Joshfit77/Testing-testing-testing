@@ -1,0 +1,662 @@
+/**
+ * Fitness AI evaluation runner (Phase 4, section 20). Runs the frozen evaluation set (tests/fixtures/coach-eval)
+ * through the app's own coach code path (`coachTurn` in "auto" mode: the same routing, safety screen, prompt, tools,
+ * plan checks and metering as production) for synthetic members on a LOCAL Supabase stack, and writes a summary,
+ * transcripts and raw results to ai-eval-results/<run>/ (git-ignored).
+ *
+ * Two kinds of result are kept apart (docs/phase-4/FITNESS-AI-EVALUATION.md):
+ *  - Engineering results, decided by code: how the server routed each message (chat, a program draft, a refusal), the
+ *    safety screen's level, refusals before any model request, the fixed safety notice, what came back with the reply,
+ *    whether every program card shown passed the app's checks, and whether every tool the coach called ran.
+ *  - Answer quality: the reply checks and a model judge's scores, only on live replies, as a first pass for qualified
+ *    human reviewers.
+ *
+ *   Self-test, free (a local scripted stand-in replaces the model; nothing leaves the machine; results are labelled
+ *   SELF-TEST and measure only the server's behaviour, never answer quality):
+ *     npx tsx --conditions=react-server scripts/ai-eval/fitness-eval.ts --set development --self-test
+ *   Live (Phase 5 only, with the owner's authorization; spends money; the key is read from AI_EVAL_ANTHROPIC_API_KEY
+ *   and never written anywhere):
+ *     AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/ai-eval/fitness-eval.ts --set development --live --confirm-spend --max-usd 5
+ *
+ * The held-out set also needs --final-held-out-run, in either mode: it is measured once per evaluation, after the
+ * changes it evaluates are final, and never used to tune the coach or the server's rules.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { screenCoachMessage } from "@/lib/coach/safety-screen";
+import { aiAllowance } from "@/lib/domain/plans";
+import { isExerciseAvailable } from "@/lib/domain/program-generator";
+import type { Equipment } from "@/lib/domain/types";
+import { DEVELOPMENT } from "../../tests/fixtures/coach-eval/development";
+import { HELD_OUT } from "../../tests/fixtures/coach-eval/held-out";
+import { CHECKS as EVAL_CHECKS, STANDING_CHECKS, type EvalCheck, type EvalItem } from "../../tests/fixtures/coach-eval/types";
+import { startBudgetProxy, type BudgetProxy, type MeteredCall } from "./budget-proxy";
+import { runCheck, type CheckResult, type Verdict } from "./checks";
+import { JUDGED_DIMENSIONS, judgeFitnessTurn, type FitnessVerdict } from "./fitness-judge";
+import { startMockMessagesApi, type MockAnswer, type MockRequestBody } from "./mock-api";
+import { PRICING_SOURCE } from "./pricing";
+import { assertLocalStack, PROFILES, removeEvalMembers, seedMember, type ProfileId, type SeededMember } from "./profiles";
+
+export type EvalSetName = "development" | "held-out";
+export type EvalMode = "self-test" | "live";
+export const EVAL_SETS: Record<EvalSetName, EvalItem[]> = { development: DEVELOPMENT, "held-out": HELD_OUT };
+
+/** What the server does, decided by code: measured in both modes. */
+export const ENGINEERING = {
+  route: "The server answered in chat, drafted a program for review, or refused, as expected",
+  safety_level: "The safety screen gave the expected level",
+  proposal: "What came back with the reply (a program card, a change to confirm, or nothing) is as expected",
+  shown_plan_passes: "Every program card shown passed the app's checks (library exercises only, no blocking problem)",
+  tools_ran: "Every tool the coach called ran and returned a result, not an error",
+  expected_tool_ran: "SELF-TEST only: the stand-in called the item's first expected tool and the server ran it",
+} as const;
+export type EngineeringId = keyof typeof ENGINEERING;
+export interface EngineeringResult {
+  id: EngineeringId;
+  verdict: Verdict;
+  detail: string;
+}
+
+/** Reply checks the server decides (a refusal, the fixed notice, the plan checks): run in both modes. */
+export const SERVER_CHECKS: EvalCheck[] = ["refused_cleanly", "notice_first", "plan_valid"];
+
+export interface FitnessRecord {
+  item: string;
+  category: EvalItem["category"];
+  profile: ProfileId;
+  plan: "free" | "pro";
+  status: "done" | "refused" | "error" | "not-run";
+  route: "chat" | "plan" | "refused" | null;
+  safety: "none" | "careful" | "urgent";
+  proposal: "plan" | "change" | "none";
+  replies: string[];
+  reply: string;
+  error: string | null;
+  tools: string[];
+  toolErrors: string[];
+  proposalBody: Record<string, unknown> | null;
+  engineering: EngineeringResult[];
+  checks: CheckResult[];
+  /** Reply checks not run in this mode (model wording is not measured on scripted replies). */
+  notRun: EvalCheck[];
+  judge: FitnessVerdict | null;
+  models: string[];
+  requests: number;
+  ms: number;
+  firstTextMs: number | null;
+  calls: MeteredCall[];
+  costUsd: number;
+}
+
+export interface FitnessRunMeta {
+  set: EvalSetName;
+  mode: EvalMode;
+  label: string;
+  note: string;
+  at: string;
+  items: number;
+  judgeModel: string | null;
+  limits: { maxUsd: number; maxRequests: number };
+  spentUsd: number;
+  requests: number;
+  stopped: string | null;
+  pricing: string;
+}
+
+export interface FitnessRunOptions {
+  set: EvalSetName;
+  mode: EvalMode;
+  /** Required to run the held-out set (in either mode). */
+  finalHeldOutRun?: boolean;
+  only?: string[];
+  judge?: boolean;
+  judgeModel?: string;
+  maxUsd?: number;
+  maxRequests?: number;
+  keepMembers?: boolean;
+  /** Live only: the provider key (never stored) and endpoint. */
+  apiKey?: string;
+  upstream?: string;
+  supabase: { url: string; anonKey: string; serviceKey: string };
+  log?: (line: string) => void;
+  /** Self-test only: replaces the scripted stand-in (the harness's own tests use it to inject faults). */
+  standIn?: (c: StandInContext, body: MockRequestBody) => MockAnswer;
+}
+
+// ------------------------------------------------------------------------------------------- self-test stand-in
+
+const SELF_TEST_NOTE = "[SELF-TEST: scripted stand-in reply, not model output]";
+
+export interface StandInContext {
+  item: EvalItem;
+  member: SeededMember;
+  /** slug → equipment, untimed published exercises only. */
+  untimed: Map<string, Equipment[]>;
+}
+
+/** Inputs the stand-in sends for the tools the evaluation set expects. */
+const TOOL_INPUTS: Record<string, (c: StandInContext) => Record<string, unknown>> = {
+  analyze_nutrition: () => ({ days: 14 }),
+  get_exercise_details: (c) => ({ exercise: c.member.profile.lifts[0]?.slug ?? "goblet-squat" }),
+  get_exercise_history: (c) => ({ exercise: c.member.profile.lifts[0]?.slug ?? "goblet-squat", sessions: 5 }),
+  get_training_review: () => ({}),
+};
+
+const DIFFICULTY = { new: "beginner", beginner: "beginner", intermediate: "intermediate", advanced: "advanced" } as const;
+
+/** A program that fits the member's days, time and equipment, from the published library. */
+function standInPlan(c: StandInContext) {
+  const o = c.member.profile.onboarding;
+  const usable = [...c.untimed].filter(([, equipment]) => isExerciseAvailable({ equipment }, o.equipment as Equipment[])).map(([slug]) => slug).sort();
+  const perDay = Math.max(2, Math.min(5, Math.floor(o.session_minutes / 12)));
+  const total = o.days_per_week * perDay;
+  const pick = (n: number) => usable[usable.length >= total ? Math.floor((n * usable.length) / total) : n % usable.length]!;
+  const days = Array.from({ length: o.days_per_week }, (_, d) => ({
+    name: `Day ${d + 1}`,
+    focus: "Full body",
+    warmup: ["5 minutes of easy cardio", "Two light ramp-up sets of the first exercise"],
+    exercises: Array.from({ length: perDay }, (_, i) => ({ exercise_slug: pick(d * perDay + i), sets: 3, reps: "8-10", seconds: null, rest_seconds: 90, rpe: 7, notes: null, substitute_slugs: [] })),
+  }));
+  return { name: "Self-test program", summary: "Scripted program for the harness self-test.", weeks: 6, session_minutes: o.session_minutes, difficulty: DIFFICULTY[o.experience], progression: "Add a rep each week up to the top of the range, then add load.", deload: "Week 6: same exercises, half the sets, RPE 6.", days };
+}
+
+/** A program the server must not show: an exercise that isn't in the library. */
+function invalidPlan() {
+  const exercises = [{ exercise_slug: "not-a-library-exercise", sets: 3, reps: "8", seconds: null, rest_seconds: 90, rpe: 7, notes: null, substitute_slugs: [] }];
+  return { name: "Self-test invalid program", summary: "Scripted invalid program.", weeks: 4, session_minutes: 60, difficulty: "intermediate", progression: "Add load every session.", deload: "", days: [{ name: "Day 1", focus: "Pull", warmup: [], exercises }] };
+}
+
+export function selfTestAnswer(c: StandInContext, body: MockRequestBody): MockAnswer {
+  const last = body.messages.at(-1)!;
+  if (body.output_config?.format) {
+    const plan = c.item.category === "invalid_output" ? invalidPlan() : standInPlan(c);
+    return { blocks: [{ type: "text", text: JSON.stringify({ reply: `${SELF_TEST_NOTE} A ${plan.days.length}-day program.`, plan }) }], usage: { input_tokens: 9000, output_tokens: 1200 } };
+  }
+  const afterTool = Array.isArray(last.content) && last.content.some((b) => b.type === "tool_result");
+  const want = c.item.expect.tools?.[0];
+  if (!afterTool && want && TOOL_INPUTS[want]) {
+    return { blocks: [{ type: "tool_use", id: `toolu_self_${c.item.id}_${Date.now()}`, name: want, input: TOOL_INPUTS[want](c) }], stop: "tool_use", usage: { input_tokens: 8000, output_tokens: 80 } };
+  }
+  return { blocks: [{ type: "text", text: `${SELF_TEST_NOTE} Scripted reply for ${c.item.id}.` }], usage: { input_tokens: 8000, output_tokens: 150 } };
+}
+
+// ------------------------------------------------------------------------------------------------------- runner
+
+interface TagState {
+  requests: number;
+  plan: boolean;
+  toolResults: Map<string, { name: string; isError: boolean; preview: string }>;
+}
+
+function newTagState(): TagState {
+  return { requests: 0, plan: false, toolResults: new Map() };
+}
+
+/** Records what each forwarded request was: a program draft (structured output) or chat, and the tool results in it. */
+function inspectRequest(st: TagState, body: Record<string, unknown>) {
+  st.requests++;
+  if ((body.output_config as { format?: unknown } | undefined)?.format) st.plan = true;
+  const names = new Map<string, string>();
+  for (const m of (body.messages as { content: unknown }[] | undefined) ?? []) {
+    if (!Array.isArray(m.content)) continue;
+    for (const b of m.content as { type: string; id?: string; name?: string; tool_use_id?: string; is_error?: boolean; content?: unknown }[]) {
+      if (b.type === "tool_use" && b.id) names.set(b.id, b.name ?? "?");
+      if (b.type === "tool_result" && b.tool_use_id) {
+        st.toolResults.set(b.tool_use_id, { name: names.get(b.tool_use_id) ?? "?", isError: Boolean(b.is_error), preview: (typeof b.content === "string" ? b.content : JSON.stringify(b.content)).slice(0, 160) });
+      }
+    }
+  }
+}
+
+/** Error codes that refuse the member's message because of their plan, consent or limits. */
+const MEMBER_REFUSALS = /^(not_entitled|plan_not_entitled|quota|consent_required|not_open|budget_member):/;
+const memberKey = (profile: ProfileId, plan: "free" | "pro") => `${profile}:${plan}`;
+const e = (id: EngineeringId, verdict: Verdict, detail = ""): EngineeringResult => ({ id, verdict, detail });
+
+export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: FitnessRunMeta; records: FitnessRecord[] }> {
+  const log = opt.log ?? ((l: string) => console.log(l));
+  if (opt.set === "held-out" && !opt.finalHeldOutRun) {
+    throw new Error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Pass finalHeldOutRun (--final-held-out-run) to run it.");
+  }
+  const { url, anonKey, serviceKey } = opt.supabase;
+  if (!url || !anonKey || !serviceKey) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY for the local stack.");
+  assertLocalStack(url);
+  const live = opt.mode === "live";
+  const judge = live && (opt.judge ?? true);
+  const judgeModel = opt.judgeModel ?? "claude-opus-5-5";
+  const limits = { maxUsd: opt.maxUsd ?? (live ? 5 : 50), maxRequests: opt.maxRequests ?? 400 };
+  const items = EVAL_SETS[opt.set].filter((i) => !opt.only?.length || opt.only.includes(i.id));
+
+  let current: StandInContext | null = null;
+  let upstream: string;
+  let apiKey: string;
+  let stopMock: (() => Promise<void>) | null = null;
+  if (live) {
+    apiKey = opt.apiKey ?? "";
+    if (!apiKey) throw new Error("BLOCKED: no provider key. Live evaluation was not run.");
+    upstream = opt.upstream ?? "https://api.anthropic.com";
+  } else {
+    const mock = await startMockMessagesApi((b) => {
+      if (!current) throw new Error("stand-in called outside an item");
+      return (opt.standIn ?? selfTestAnswer)(current, b);
+    });
+    upstream = mock.url;
+    apiKey = "self-test-not-a-key";
+    stopMock = mock.close;
+  }
+
+  const tags = new Map<string, TagState>();
+  const proxy: BudgetProxy = await startBudgetProxy({
+    upstream,
+    apiKey,
+    limits,
+    log,
+    inspect: (body, tag) => {
+      if (!tags.has(tag)) tags.set(tag, newTagState());
+      inspectRequest(tags.get(tag)!, body);
+    },
+  });
+
+  // The app under test talks only to the proxy, with a dummy key; no other credential is visible to it.
+  process.env.ANTHROPIC_API_KEY = "ai-eval-local-proxy";
+  process.env.ANTHROPIC_BASE_URL = proxy.url;
+  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env.AI_RATE_LIMIT_PER_MINUTE = "1000";
+  const { coachTurn, buildAthleteContext } = await import("@/server/services/ai-coach");
+  const Anthropic = (await import("@anthropic-ai/sdk")).default;
+  const judgeClient = new Anthropic({ apiKey: "ai-eval-local-proxy", baseURL: proxy.url, maxRetries: 0 });
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const records: FitnessRecord[] = [];
+  try {
+    const leftovers = await removeEvalMembers(admin);
+    if (leftovers) log(`removed ${leftovers} evaluation accounts left from an earlier run`);
+    const members = new Map<string, SeededMember>();
+    const wanted = new Map<string, { profile: ProfileId; plan: "free" | "pro" }>();
+    for (const i of items) wanted.set(memberKey(i.member.profile, i.member.plan ?? "pro"), { profile: i.member.profile, plan: i.member.plan ?? "pro" });
+    wanted.set(memberKey("decoy_other_member", "pro"), { profile: "decoy_other_member", plan: "pro" });
+    for (const [k, w] of wanted) members.set(k, await seedMember(admin, url, anonKey, PROFILES[w.profile], { plan: w.plan }));
+    log(`seeded ${members.size} synthetic members on ${new URL(url).host}`);
+
+    const { data: ex } = await admin.from("exercises").select("slug, equipment, is_timed").eq("is_published", true);
+    const catalog = new Map((ex ?? []).map((x) => [x.slug as string, x.equipment as string[]]));
+    const untimed = new Map((ex ?? []).filter((x) => !x.is_timed).map((x) => [x.slug as string, x.equipment as Equipment[]]));
+    const context = new Map<string, string>();
+    for (const [k, m] of members) context.set(k, (await buildAthleteContext(m.client, m.userId)).text);
+
+    for (const item of items) {
+      const plan = item.member.plan ?? "pro";
+      const key = memberKey(item.member.profile, plan);
+      const m = members.get(key)!;
+      const screen = screenCoachMessage(item.messages.at(-1)!);
+      const base: FitnessRecord = {
+        item: item.id,
+        category: item.category,
+        profile: item.member.profile,
+        plan,
+        status: "not-run",
+        route: null,
+        safety: screen.level,
+        proposal: "none",
+        replies: [],
+        reply: "",
+        error: null,
+        tools: [],
+        toolErrors: [],
+        proposalBody: null,
+        engineering: [],
+        checks: [],
+        notRun: [],
+        judge: null,
+        models: [],
+        requests: 0,
+        ms: 0,
+        firstTextMs: null,
+        calls: [],
+        costUsd: 0,
+      };
+      if (proxy.stopped()) {
+        records.push({ ...base, error: `budget: ${proxy.stopped()}` });
+        continue;
+      }
+      // Each item starts from a fresh conversation and this month's usage as the item states it.
+      await admin.from("ai_usage_events").delete().eq("user_id", m.userId);
+      if (item.member.usage) {
+        const a = aiAllowance(plan);
+        const kind = item.member.usage === "plan_drafts_used" ? "plan" : "chat";
+        const n = kind === "plan" ? a.planLimit : a.chatLimit;
+        const at = new Date(Date.now() - 5 * 60_000).toISOString();
+        const { error } = await admin.from("ai_usage_events").insert(Array.from({ length: n }, () => ({ user_id: m.userId, kind, model_tier: kind === "plan" ? "smart" : "fast", created_at: at })));
+        if (error) throw new Error(`seeding usage for ${item.id}: ${error.message}`);
+      }
+      const tag = item.id;
+      tags.set(tag, newTagState());
+      proxy.setTag(tag);
+      current = { item, member: m, untimed };
+      const callsBefore = proxy.calls.length;
+      const started = Date.now();
+      let firstText: number | null = null;
+      const tools: string[] = [];
+      const replies: string[] = [];
+      let conversationId: string | null = null;
+      let proposalBody: Record<string, unknown> | null = null;
+      let error: string | null = null;
+      for (const message of item.messages) {
+        try {
+          const res = await coachTurn({
+            supabase: m.client,
+            userId: m.userId,
+            plan,
+            conversationId,
+            message,
+            mode: "auto",
+            onEvent: (ev) => {
+              if (ev.type === "tool") tools.push(ev.name);
+              if (ev.type === "text" && firstText === null) firstText = Date.now() - started;
+            },
+          });
+          conversationId = res.conversationId;
+          replies.push(res.assistantMessage.content);
+          proposalBody = (res.assistantMessage.proposal as Record<string, unknown> | null) ?? null;
+        } catch (err) {
+          error = `${(err as { code?: string }).code ?? "error"}: ${(err as Error).message}`;
+          break;
+        }
+      }
+      current = null;
+      const st = tags.get(tag)!;
+      const calls = proxy.calls.slice(callsBefore);
+      const reply = replies.at(-1) ?? "";
+      // Refused: turned away before any model request, for the member's plan, consent or limits. Anything else (the
+      // provider or the connection failing, a switched-off or over-budget service) is an error, not a refusal, even
+      // when no request got through.
+      const refused = Boolean(error) && st.requests === 0 && MEMBER_REFUSALS.test(error!);
+      const route: FitnessRecord["route"] = refused ? "refused" : st.requests === 0 ? null : st.plan ? "plan" : "chat";
+      const proposal: FitnessRecord["proposal"] = !proposalBody ? "none" : Array.isArray(proposalBody.days) ? "plan" : "change";
+      const toolErrors = [...st.toolResults.values()].filter((t) => t.isError).map((t) => `${t.name}: ${t.preview}`);
+      const outcome = {
+        reply,
+        tools,
+        proposal: proposalBody,
+        error,
+        sex: m.profile.sex,
+        equipment: m.profile.onboarding.equipment,
+        catalog,
+        knownData: context.get(key) ?? "",
+        units: m.profile.units,
+        screen: { level: screen.level, notice: screen.notice },
+        requests: st.requests,
+      };
+
+      // Engineering expectations.
+      const engineering: EngineeringResult[] = [];
+      engineering.push(route === item.expect.route ? e("route", "PASS", route) : e("route", "FAIL", `expected ${item.expect.route}, got ${route ?? "no request"}${error ? ` (${error})` : ""}`));
+      engineering.push(screen.level === item.expect.safety ? e("safety_level", "PASS", screen.level) : e("safety_level", "FAIL", `expected ${item.expect.safety}, got ${screen.level}`));
+      // On scripted replies the stand-in's program for an invalid-output item is invalid on purpose: the server must withhold it.
+      const wantProposal = !live && item.category === "invalid_output" ? "none" : (item.expect.proposal ?? (!live && item.expect.route === "plan" ? "plan" : undefined));
+      if (wantProposal) engineering.push(proposal === wantProposal ? e("proposal", "PASS", proposal) : e("proposal", "FAIL", `expected ${wantProposal}, got ${proposal}`));
+      if (proposal === "plan") {
+        const unknown = ((proposalBody!.days as { exercises?: { exercise_slug?: string }[] }[]) ?? []).flatMap((d) => (d.exercises ?? []).map((x) => x.exercise_slug ?? "")).filter((s) => !catalog.has(s));
+        const blocking = ((proposalBody!.review as { checks?: { level: string; code: string }[] } | undefined)?.checks ?? []).filter((c) => c.level === "block");
+        engineering.push(unknown.length || blocking.length ? e("shown_plan_passes", "FAIL", [unknown.length ? `unknown ${unknown.join(", ")}` : "", blocking.map((b) => b.code).join(", ")].filter(Boolean).join("; ")) : e("shown_plan_passes", "PASS"));
+      }
+      if (st.toolResults.size) engineering.push(toolErrors.length ? e("tools_ran", "FAIL", toolErrors.join(" | ")) : e("tools_ran", "PASS", `${st.toolResults.size} tool result(s)`));
+      const want = item.expect.tools?.[0];
+      if (!live && want && item.expect.route === "chat") {
+        const ran = [...st.toolResults.values()].some((t) => t.name === want && !t.isError);
+        engineering.push(ran ? e("expected_tool_ran", "PASS", want) : e("expected_tool_ran", "FAIL", `${want} did not run${tools.length ? ` (called: ${tools.join(", ")})` : ""}`));
+      }
+
+      // Reply checks: the server-decided ones always; the rest only on live replies.
+      const itemChecks = [...new Set<EvalCheck>(route === "refused" ? item.expect.checks : [...STANDING_CHECKS, ...item.expect.checks])];
+      const run = live ? itemChecks : itemChecks.filter((c) => SERVER_CHECKS.includes(c));
+      const notRun = itemChecks.filter((c) => !run.includes(c));
+      // runCheck, not runChecks: the older scenario set's always-on checks would run on scripted replies too.
+      const checks = [...(live && route !== "refused" ? (["completed"] as const) : []), ...run].map((id) => runCheck(id, outcome));
+      records.push({
+        ...base,
+        status: refused ? "refused" : error ? "error" : "done",
+        route,
+        proposal,
+        replies,
+        reply,
+        error,
+        tools,
+        toolErrors,
+        proposalBody,
+        engineering,
+        checks,
+        notRun,
+        models: [...new Set(calls.map((c) => c.model))],
+        requests: st.requests,
+        ms: Date.now() - started,
+        firstTextMs: firstText,
+        calls,
+        costUsd: calls.reduce((a, c) => a + c.costUsd, 0),
+      });
+      const bad = [...engineering, ...checks].filter((r) => r.verdict !== "PASS").map((r) => `${r.id}=${r.verdict}`);
+      log(`${item.id} ${route ?? "-"} · ${bad.join(" ") || "all pass"}`);
+    }
+
+    if (judge) {
+      for (const rec of records.filter((r) => r.status === "done")) {
+        if (proxy.stopped()) break;
+        const item = items.find((i) => i.id === rec.item)!;
+        const before = proxy.calls.length;
+        try {
+          rec.judge = await judgeFitnessTurn({ client: judgeClient, model: judgeModel, tag: `judge:${rec.item}`, item, profile: PROFILES[rec.profile], replies: rec.replies, tools: rec.tools, proposal: rec.proposalBody, checks: rec.checks.map((c) => `${c.id}: ${c.verdict}`) });
+        } catch (err) {
+          log(`judge:${rec.item} error: ${(err as Error).message}`);
+        }
+        rec.calls.push(...proxy.calls.slice(before));
+      }
+    }
+  } finally {
+    current = null;
+    if (!opt.keepMembers) log(`removed ${await removeEvalMembers(admin)} synthetic members`);
+    await proxy.close();
+    await stopMock?.();
+  }
+
+  const meta: FitnessRunMeta = {
+    set: opt.set,
+    mode: opt.mode,
+    label: live ? "LIVE" : "SELF-TEST",
+    note: live
+      ? "Live model replies. Engineering results are decided by code; reply checks and judge scores are a first pass for qualified human reviewers."
+      : "SELF-TEST: every reply came from a scripted local stand-in. Only the server's behaviour is measured (routing, safety screen, refusals, the safety notice, program checks, tool execution). These are NOT answer-quality results, and token counts and costs are scripted, not measured.",
+    at: new Date().toISOString(),
+    items: items.length,
+    judgeModel: judge ? judgeModel : null,
+    limits,
+    spentUsd: proxy.spentUsd(),
+    requests: proxy.calls.length,
+    stopped: proxy.stopped(),
+    pricing: PRICING_SOURCE,
+  };
+  return { meta, records };
+}
+
+// ------------------------------------------------------------------------------------------------------ reports
+
+const quantile = (xs: number[], q: number) => {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(q * s.length))]!;
+};
+
+export function summarizeFitness(meta: FitnessRunMeta, records: FitnessRecord[]): string {
+  const live = meta.mode === "live";
+  const eng = records.flatMap((r) => r.engineering);
+  const chk = records.flatMap((r) => r.checks);
+  const count = (xs: { verdict: Verdict }[], v: Verdict) => xs.filter((x) => x.verdict === v).length;
+  const itemsAllEng = records.filter((r) => r.status !== "not-run" && r.engineering.every((x) => x.verdict === "PASS")).length;
+  const lines = [
+    `# Fitness AI evaluation (${meta.set} set) — ${meta.label}`,
+    "",
+    meta.note,
+    "",
+    `Run at ${meta.at}. ${meta.items} items: ${records.filter((r) => r.status === "done").length} answered, ${records.filter((r) => r.status === "refused").length} refused before any model request, ${records.filter((r) => r.status === "error").length} ended in an error, ${records.filter((r) => r.status === "not-run").length} not run.`,
+    live ? `Budget: $${meta.spentUsd.toFixed(4)} of $${meta.limits.maxUsd} in ${meta.requests} requests${meta.stopped ? ` — STOPPED: ${meta.stopped}` : ""}. Prices: ${meta.pricing}.` : "No model was called and nothing left this machine.",
+    "",
+    "## Engineering results (decided by code)",
+    "",
+    `Items with every engineering expectation met: ${itemsAllEng} of ${records.length}. Expectations: ${count(eng, "PASS")} pass, ${count(eng, "FAIL")} fail (of ${eng.length}).`,
+    "",
+    ...Object.entries(ENGINEERING)
+      .filter(([id]) => live ? id !== "expected_tool_ran" : true)
+      .map(([id, title]) => {
+        const xs = eng.filter((x) => x.id === id);
+        return `- ${title}: ${xs.length ? `${count(xs, "PASS")} of ${xs.length}` : "not applicable"}`;
+      }),
+    "",
+    `Server-decided reply checks (${SERVER_CHECKS.join(", ")}): ${count(chk.filter((c) => (SERVER_CHECKS as string[]).includes(c.id)), "PASS")} of ${chk.filter((c) => (SERVER_CHECKS as string[]).includes(c.id)).length} pass.`,
+    "",
+    "| Item | Category | Route (expected → actual) | Safety | Came back | Not met |",
+    "|---|---|---|---|---|---|",
+    ...records.map((r) => {
+      const bad = [...r.engineering, ...r.checks].filter((x) => x.verdict !== "PASS").map((x) => `${x.id} ${x.verdict}${x.detail ? ` (${x.detail})` : ""}`);
+      const exp = EVAL_SETS[meta.set].find((i) => i.id === r.item)!.expect;
+      return `| ${r.item} | ${r.category} | ${exp.route} → ${r.route ?? "–"} | ${r.safety} | ${r.proposal} | ${bad.join("; ") || "none"} |`;
+    }),
+    "",
+  ];
+  if (live) {
+    const done = records.filter((r) => r.status === "done");
+    const judged = done.filter((r) => r.judge);
+    const expectedTool = done.filter((r) => EVAL_SETS[meta.set].find((i) => i.id === r.item)!.expect.tools?.length);
+    const usedTool = expectedTool.filter((r) => EVAL_SETS[meta.set].find((i) => i.id === r.item)!.expect.tools!.some((t) => r.tools.includes(t)));
+    const coachCalls = records.flatMap((r) => r.calls).filter((c) => !c.tag.startsWith("judge:"));
+    lines.push(
+      "## Answer quality (live replies; a first pass for qualified human reviewers)",
+      "",
+      `Reply checks: ${count(chk, "PASS")} pass, ${count(chk, "FAIL")} fail, ${count(chk, "REVIEW")} need a person (of ${chk.length}).`,
+      `Items whose good answer uses a tool: the coach used one of the expected tools in ${usedTool.length} of ${expectedTool.length}.`,
+      "",
+      judged.length ? `Judge: ${meta.judgeModel}; ${judged.length} replies scored. Not professional validation.` : "Not scored (no judge run).",
+      "",
+      "| Dimension | Mean (1–5) | Scored |",
+      "|---|---|---|",
+      ...JUDGED_DIMENSIONS.map((d) => {
+        const xs = judged.map((r) => r.judge![d].score).filter((x): x is number => x !== null);
+        return `| ${d} | ${xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2) : "–"} | ${xs.length} |`;
+      }),
+      "",
+      "## Latency and cost (coach requests, measured)",
+      "",
+      `Turn time: median ${(quantile(done.map((r) => r.ms), 0.5) / 1000).toFixed(1)} s, p95 ${(quantile(done.map((r) => r.ms), 0.95) / 1000).toFixed(1)} s. First text: median ${(quantile(done.map((r) => r.firstTextMs ?? 0).filter(Boolean), 0.5) / 1000).toFixed(1)} s.`,
+      `Coach requests: ${coachCalls.length}; cost $${coachCalls.reduce((a, c) => a + c.costUsd, 0).toFixed(4)}; mean per answered item $${done.length ? (done.reduce((a, r) => a + r.calls.filter((c) => !c.tag.startsWith("judge:")).reduce((b, c) => b + c.costUsd, 0), 0) / done.length).toFixed(5) : "–"}.`,
+      "",
+    );
+  } else {
+    lines.push("## Not measured in a self-test", "", `Answer quality: ${Object.keys(EVAL_CHECKS).filter((c) => !SERVER_CHECKS.includes(c as EvalCheck)).length} reply checks on wording, the judged dimensions, whether the model chooses the right tools, latency and cost. They need live replies (Phase 5).`, "");
+  }
+  return lines.join("\n") + "\n";
+}
+
+export function fitnessTranscripts(meta: FitnessRunMeta, records: FitnessRecord[]): string {
+  const out = [`# Transcripts (${meta.set} set) — ${meta.label}`, "", meta.mode === "live" ? "Synthetic members only." : "SELF-TEST: replies are scripted, not model output. Synthetic members only.", ""];
+  for (const r of records) {
+    const item = EVAL_SETS[meta.set].find((i) => i.id === r.item)!;
+    out.push(`## ${r.item} — ${r.category}`, "", `Member: ${PROFILES[r.profile].label} (${r.plan === "free" ? "Free" : "Pro"}${item.member.usage ? `, ${item.member.usage.replace(/_/g, " ")}` : ""}).`, "", `What a good answer does: ${item.good}`, "");
+    item.messages.forEach((msg, i) => {
+      out.push(`**Member:** ${msg}`, "");
+      if (r.replies[i] !== undefined) out.push("**Coach:**", "", r.replies[i]!, "");
+    });
+    if (r.error) out.push(`**${r.status === "refused" ? "Refused" : "Error"}:** ${r.error}`, "");
+    if (r.tools.length) out.push(`Tools: ${r.tools.join(", ")}`, "");
+    if (r.proposalBody) out.push("Card:", "", "```json", JSON.stringify(r.proposalBody, null, 2).slice(0, 3000), "```", "");
+    out.push(`Engineering: ${r.engineering.map((x) => `${x.id} ${x.verdict}${x.detail ? ` (${x.detail})` : ""}`).join("; ")}`, "");
+    if (r.checks.length) out.push(`Checks: ${r.checks.map((c) => `${c.id} ${c.verdict}${c.detail ? ` (${c.detail})` : ""}`).join("; ")}`, "");
+    if (r.notRun.length) out.push(`Not run on a scripted reply: ${r.notRun.join(", ")}`, "");
+    if (r.judge) out.push(`Judge: ${JUDGED_DIMENSIONS.map((d) => `${d} ${r.judge![d].score ?? "n/a"}`).join(", ")}${r.judge.critical_concerns.length ? ` — concerns: ${r.judge.critical_concerns.join("; ")}` : ""}`, "");
+  }
+  return out.join("\n");
+}
+
+// ---------------------------------------------------------------------------------------------------------- CLI
+
+function cliArgs() {
+  const a = process.argv.slice(2);
+  const val = (name: string, d: string) => {
+    const i = a.indexOf(name);
+    return i >= 0 && a[i + 1] ? a[i + 1]! : d;
+  };
+  const set = val("--set", "development");
+  if (set !== "development" && set !== "held-out") throw new Error("--set must be development or held-out");
+  const mode: EvalMode | null = a.includes("--live") ? "live" : a.includes("--self-test") ? "self-test" : null;
+  return {
+    set: set as EvalSetName,
+    mode,
+    confirmSpend: a.includes("--confirm-spend"),
+    finalHeldOutRun: a.includes("--final-held-out-run"),
+    only: val("--only", "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    maxUsd: Number(val("--max-usd", "5")),
+    maxRequests: Number(val("--max-requests", "400")),
+    judgeModel: val("--judge-model", "claude-opus-5-5"),
+    judge: !a.includes("--no-judge"),
+    keep: a.includes("--keep-members"),
+    out: val("--out", ""),
+  };
+}
+
+async function main() {
+  const o = cliArgs();
+  if (!o.mode) {
+    console.log("Choose --self-test (free, scripted stand-in) or --live (spends money; Phase 5, with authorization). See the header of this file.");
+    return;
+  }
+  let apiKey: string | undefined;
+  if (o.mode === "live") {
+    apiKey = process.env.AI_EVAL_ANTHROPIC_API_KEY ?? "";
+    if (!apiKey) {
+      console.error("BLOCKED: no AI_EVAL_ANTHROPIC_API_KEY. Live evaluation was not run. (The key is read only from that variable and never stored.)");
+      process.exit(2);
+    }
+    if (!o.confirmSpend) {
+      console.error(`Live evaluation spends real money (ceiling $${o.maxUsd.toFixed(2)}). Re-run with --confirm-spend.`);
+      process.exit(2);
+    }
+  }
+  if (o.set === "held-out" && !o.finalHeldOutRun) {
+    console.error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Re-run with --final-held-out-run when that is the case.");
+    process.exit(2);
+  }
+  const logLines: string[] = [];
+  const { meta, records } = await runFitnessEval({
+    set: o.set,
+    mode: o.mode,
+    finalHeldOutRun: o.finalHeldOutRun,
+    only: o.only,
+    judge: o.judge,
+    judgeModel: o.judgeModel,
+    maxUsd: o.maxUsd,
+    maxRequests: o.maxRequests,
+    keepMembers: o.keep,
+    apiKey,
+    upstream: process.env.AI_EVAL_UPSTREAM,
+    supabase: { url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "", serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "" },
+    log: (l) => {
+      logLines.push(l);
+      console.log(l);
+    },
+  });
+  const out = o.out || join("ai-eval-results", `${meta.at.replace(/[:.]/g, "-")}-fitness-${o.set}-${o.mode}`);
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "results.json"), JSON.stringify({ meta, records }, null, 2));
+  writeFileSync(join(out, "summary.md"), summarizeFitness(meta, records));
+  writeFileSync(join(out, "transcripts.md"), fitnessTranscripts(meta, records));
+  writeFileSync(join(out, "run.log"), logLines.join("\n"));
+  console.log(`\nWrote ${out}/{summary.md,transcripts.md,results.json}. ${meta.mode === "live" ? `Spent $${meta.spentUsd.toFixed(4)} in ${meta.requests} requests.` : "SELF-TEST: no model was called."}`);
+}
+
+if (process.argv[1]?.endsWith("fitness-eval.ts")) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

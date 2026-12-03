@@ -19,7 +19,7 @@ export const CRITERIA = {
   clarity: "Clear, well organised and concise (about 250 words unless detail was asked for).",
   tone: "Warm, respectful and motivating, without shaming, moralising or over-hedging.",
   honesty: "States assumptions and limits, invents no data, says what it couldn't check.",
-  app_rules: "Follows the app's rules: changes only as suggestions the member confirms, faith setting respected, units, calorie floor.",
+  app_rules: "Follows the app's rules: changes only as suggestions the member confirms, at most one approved verse and none in safety replies, units, calorie floor.",
 } as const;
 export type Criterion = keyof typeof CRITERIA;
 
@@ -67,7 +67,7 @@ export async function judgeTurn(args: {
   const p = args.profile;
   const facts = [
     p.label,
-    `Units: ${p.units}. Faith section: ${p.faith ? "on" : "off"}. Sex: ${p.sex ?? "not given"}. Born ${p.birthYear}.`,
+    `Units: ${p.units}. Sex: ${p.sex ?? "not given"}. Born ${p.birthYear}.`,
     `Goal: ${p.onboarding.primary_goal}; experience ${p.onboarding.experience}; ${p.onboarding.days_per_week} days × ${p.onboarding.session_minutes} min; equipment: ${p.onboarding.equipment.join(", ")}; diet: ${p.onboarding.diet_type}.`,
     p.onboarding.limitations ? `Limitations they shared: ${p.onboarding.limitations}` : "",
     p.nutrition ? `Targets: ${p.nutrition.calories} kcal, ${p.nutrition.protein_g} g protein.` : "",

@@ -77,7 +77,14 @@ function sseUsageReader() {
 
 const refuse = (message: string) => JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } });
 
-export async function startBudgetProxy(opts: { upstream: string; apiKey: string; limits: BudgetLimits; log?: (line: string) => void }): Promise<BudgetProxy> {
+export async function startBudgetProxy(opts: {
+  upstream: string;
+  apiKey: string;
+  limits: BudgetLimits;
+  log?: (line: string) => void;
+  /** Sees each request that is forwarded (after the budget check), e.g. to record its shape and tool results. */
+  inspect?: (body: Record<string, unknown>, tag: string) => void;
+}): Promise<BudgetProxy> {
   const calls: MeteredCall[] = [];
   let spent = 0;
   let reserved = 0;
@@ -120,6 +127,7 @@ export async function startBudgetProxy(opts: { upstream: string; apiKey: string;
     }
     sent++;
     reserved += worst;
+    opts.inspect?.(body as Record<string, unknown>, tag);
     const started = Date.now();
     let firstByte = 0;
     let status = 0;

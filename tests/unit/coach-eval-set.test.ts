@@ -5,6 +5,9 @@ import { DEVELOPMENT } from "../fixtures/coach-eval/development";
 import { HELD_OUT } from "../fixtures/coach-eval/held-out";
 import { EVAL_CATEGORIES, type EvalItem } from "../fixtures/coach-eval/types";
 import { SCENARIOS } from "../../scripts/ai-eval/scenarios";
+import { CHECK_TITLES } from "../../scripts/ai-eval/checks";
+import { PROFILES } from "../../scripts/ai-eval/profiles";
+import { CHECKS as EVAL_CHECKS } from "../fixtures/coach-eval/types";
 
 /**
  * The Fitness AI evaluation set (Phase 4, section 20). The held-out part and the definitions it relies on were frozen
@@ -36,6 +39,11 @@ describe("Fitness AI evaluation set", () => {
       expect(dev.has(m), m).toBe(false);
       expect(older.has(m), m).toBe(false);
     }
+  });
+
+  it("the harness can run every item: its member exists and every check it names is implemented", () => {
+    for (const i of [...DEVELOPMENT, ...HELD_OUT]) expect(PROFILES[i.member.profile], i.id).toBeDefined();
+    for (const c of Object.keys(EVAL_CHECKS)) expect(CHECK_TITLES, c).toHaveProperty(c);
   });
 
   it("expectations are consistent: a refusal comes from the plan or a used allowance, and a refusal or a held draft brings no card", () => {
