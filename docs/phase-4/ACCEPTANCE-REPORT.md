@@ -69,8 +69,9 @@ What this report cannot show:
   safety notices.
 
 **One finding, now decided (section 13).** Phase 4 made every coach request larger. On a cold prompt cache, a
-member who uses the larger model early in the month would reach the $1.40 monthly AI budget after about 72 of their
-150 requests. This is an estimate. Your decision: the budget stays at $1.40 until Phase 5 measures the real cost, and
+member who uses the larger model early in the month would reach the $1.40 monthly AI budget after about 114 of their
+150 requests. This is an estimate. (**Corrected on 3 December 2026, in Phase 5.** This report first said 72: the cost
+model followed a budget rule the server does not apply. Section 13 has the correction.) Your decision: the budget stays at $1.40 until Phase 5 measures the real cost, and
 Phase 5 then evaluates a $2.50 budget without reducing the 150 requests or the 10 advanced requests. Nothing was
 changed.
 
@@ -165,7 +166,9 @@ A coach turn on the server, in order:
    - Sonnet 5.5 handles program drafts, program design, multi-week reviews, pain, injury and medical topics, and
      anything the safety screen marks careful.
    - Larger-model requests are capped at 10 a month on Pro, with 2 held back for drafts.
-   - A member who has used 75% of their money budget moves to Haiku.
+   - A larger-model request is granted only while the member's money budget still covers it and a standard request
+     for everything left in their allowance. Otherwise a chat moves to Haiku and a draft is refused. (Corrected on
+     3 December 2026: this line first described a switch at 75% of the budget, which the server does not apply.)
    - Every downgrade is announced.
 6. **Reservation** (`reserve_ai_usage`, under a per-member lock). It checks:
    - the monthly request limit and the larger-model limit;
@@ -340,10 +343,10 @@ the cache warmth are assumed.
 | Light (18 requests) | $0.16 – $0.32 |
 | Typical (54 requests) | $0.43 – $0.92 |
 | Heavy (all 150) | $0.89 – $1.84 before the budget; the server stops at $1.40 |
-| Rare worst case | About $2.13 |
+| Rare worst case | About $2.32 (corrected; first given as $2.13) |
 
 On the lowest-paying channel (App Store yearly at 30% commission, $8.62 a member-month), a typical member leaves
-$6.45–$6.95. The worst case leaves $5.25.
+$6.45–$6.95. The worst case leaves $5.06 (corrected; first given as $5.25).
 
 The controls that bound this are all on the server and were all tested in this phase (`COST-ESTIMATES.md`, "What
 enforces this"):
@@ -358,8 +361,8 @@ enforces this"):
 - kill switches;
 - the live AI gate.
 
-**The finding.** On a cold cache, a heavy member who uses Sonnet early reaches the $1.40 budget after about 72 of
-150 requests. The options were:
+**The finding.** On a cold cache, a heavy member who uses Sonnet early reaches the $1.40 budget after about 114 of
+150 requests (corrected; first given as 72). The options were:
 
 1. Measure first in Phase 5 (recommended).
 2. Raise the budget to about $1.90.
@@ -372,9 +375,31 @@ $2.50 budget, without reducing the 150 monthly requests or the 10 advanced reque
 the allowances and the prices are as they were.
 
 Two facts for that evaluation, from the estimates above. $2.50 is higher than this phase's estimate of what the heavy
-cold case needs (about $1.90), and it also covers the rare worst case (about $2.13). By the same arithmetic as the
-figures above, a member who used all $2.50 would leave $4.87 on the lowest-paying channel, with AI at 29% of that
-channel's $8.62, above the 20% guideline. The estimates put a typical member at $0.43–$0.92 whatever the budget is.
+cold case needs (about $1.90). By the same arithmetic as the figures above, a member who used all $2.50 would leave
+$4.87 on the lowest-paying channel, with AI at 29% of that channel's $8.62, above the 20% guideline. The estimates put
+a typical member at $0.43–$0.92 whatever the budget is. (Corrected: this paragraph first said $2.50 "also covers the
+rare worst case (about $2.13)". No budget covers the worst case, because the worst case is the budget plus about
+$0.92: about $3.42 at a $2.50 budget.)
+
+**Correction, 3 December 2026 (found by Phase 5's audit).** The first version of this section, and the cost model
+behind it, described a rule the server does not apply: that the larger model stops being used once a member has spent
+75% of their budget. That was the rule in migration 066; migration 068 replaced it, and migration 081 carries the
+replacement. The server grants a larger-model request only while the member's spending, plus what is held for that
+request, plus a standard hold for every request left in their allowance, fits the budget
+(`reserve_ai_usage`, pinned by `tests/integration/ai-budget.test.ts`). The cost model now follows that rule
+(`scripts/ai-eval/cost-model.ts`), and `tests/unit/ai-cost-model.test.ts` holds it to the server's figures.
+
+| Figure (all estimates) | First reported | Corrected |
+|---|---|---|
+| Heavy member, cold cache, larger model first: requests served before the $1.40 budget stops AI | about 72 of 150 | about 114 of 150 |
+| The same member, mixed cache | 150 served for $1.33; 1 larger-model chat ran on Haiku | 150 served for $1.14; 3 larger-model chats ran on Haiku |
+| Rare worst month for one member at a $1.40 budget | about $2.13 | about $2.32 |
+| What that month leaves on the lowest-paying channel | $5.25 | $5.06 |
+
+What did not change: the estimates per request and per member, the server's controls, and the tests of those
+controls. The server was right; the description of one of its rules, and the figures worked out from that
+description, were wrong. The founder's decision above was taken on the first figures. Nothing has been changed because
+of the correction. It is reported to the founder in Phase 5 (`docs/phase-5/ARCHITECTURE-AUDIT-AND-PLAN.md`).
 
 The creatine correction added one 433-character line (about 140 estimated tokens, under 1%) to the coach's cached
 instructions. The request sizes were not measured again; Phase 5 measures the real ones.

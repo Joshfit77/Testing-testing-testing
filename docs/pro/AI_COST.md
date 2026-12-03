@@ -21,7 +21,7 @@ provider is only called after it succeeds.
 | Requests running at once, whole app | 20 | `AI_MAX_CONCURRENT` | "The AI coach is busy right now. Please try again in a minute." (HTTP 503) |
 | Request count allowance (unchanged) | 150 a month on Pro | `PLAN_PRO_AI_MONTHLY_LIMIT` | as before |
 | Larger-model share | **10 a month (was 15)** | `PLAN_PRO_AI_SMART_MONTHLY_LIMIT` | requests run on the fast model; plan generation (which needs the larger model) stops |
-| Automatic switch to the fast model | when a member has used 75% of their budget, or the app 90% of the global monthly budget or 90% of today's | migrations 066, 081 | chat continues on Haiku instead of Sonnet, with a line saying why; plan generation is refused rather than downgraded |
+| Automatic switch to the fast model | when the member's budget no longer covers a larger-model request plus a standard request for everything left in their allowance, or the app has used 90% of the global monthly budget or 90% of today's (corrected 3 December 2026: this row first said "when a member has used 75% of their budget", migration 066's rule, which migration 068 replaced) | migrations 068, 081 | chat continues on Haiku instead of Sonnet, with a line saying why; plan generation is refused rather than downgraded |
 | Per-request cost ceiling (chat) | $0.015 on the fast model, $0.40 on the larger | `REQUEST_CEILING_MICROS`, `roundOutputBudget` | each round's output is limited to what is left under the ceiling (after the expected input); near it, the round is a short final answer (2,000 tokens, no tools). The most a request can go over is that one short round |
 | Per-minute rate limit (unchanged) | per route | `reserve_ai_usage`, route limits | as before |
 | Request length (unchanged, reviewed) | chat message ≤ 4,000 characters; history ≤ 24,000 characters; ≤ 6 tool rounds; output ≤ 12,000 tokens (chat), 16,000 (plan), 8,000 (meal plan), 2,000–2,500 (photos), 1,500 (weekly report), 1,200 (food explain), 2,000 (Bible helper, question ≤ 600 characters) | `schemas.ts`, `ai-coach.ts`, each service | the request is refused (too long) or the answer is marked "shortened" |
@@ -110,7 +110,8 @@ complex questions, within the member's larger-model share and only while the bud
 | Light (≈20 fast chats) | $0.07–0.24 | 1–3% | $7.13–7.30 |
 | Typical (≈60 fast chats, 3 larger-model) | $0.37–0.70 | 4–8% | $6.67–7.00 |
 | Heavy (all 150 requests, 10 larger-model) | about $1.28 at expected sizes | 15% | $6.09 |
-| Most a member can be charged in AI before being stopped | $1.40 budget, plus at most the overshoot of the requests already running (≤ $0.04 each on Haiku; ≤ about $0.58 each on Sonnet, which stops being used at 75% of the budget) | ≤ about 26% in the rare worst case (about $2.21) | ≥ about $5.15 |
+| Most a member can be charged in AI before being stopped | $1.40 budget, plus at most the overshoot of the requests already running (≤ $0.04 each on Haiku; ≤ about $0.58 each on Sonnet) | ≤ about 26% in the rare worst case (about $2.21) | ≥ about $5.15 |
+| Correction, 3 December 2026 | The row above first said Sonnet "stops being used at 75% of the budget". It does not: see the switch rule above. With Phase 4's request ceilings the rare worst case is about $2.32 (`docs/phase-4/COST-ESTIMATES.md`) | about 27% | about $5.06 |
 
 Before this change the worst case (every request at the output cap) was about $22 a member-month, more than the price.
 It is now bounded by the money budget.

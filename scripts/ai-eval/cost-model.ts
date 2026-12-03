@@ -8,6 +8,7 @@
  *   npx tsx scripts/ai-eval/cost-model.ts ai-eval-results/<run>/results.json   (measured per-turn costs)
  */
 import { readFileSync } from "node:fs";
+import { EXPECTED_COST_MICROS } from "../../src/lib/domain/ai-economics";
 import { costUsd } from "./pricing";
 
 const TOK = (chars: number) => Math.round(chars / 3.1); // 5.5-generation tokenizer: ~30% more tokens than 4 chars/token
@@ -52,9 +53,14 @@ export const LIMITS = {
   historyCapTokens: TOK(24_000),
   messageCapTokens: TOK(4_000),
   memberBudgetUsd: 1.4,
-  downgradeAt: 0.75,
   pro: { requests: 150, larger: 10 },
 };
+
+/**
+ * What the server holds for a request before it runs (EXPECTED_COST_MICROS), in dollars. The budget rules below compare
+ * these holds, not the real cost, with the member's budget; the real cost replaces the hold when the request ends.
+ */
+export const HOLD = { fast: EXPECTED_COST_MICROS.chat_fast / 1_000_000, smart: EXPECTED_COST_MICROS.chat_smart / 1_000_000, plan: EXPECTED_COST_MICROS.plan / 1_000_000 };
 
 type Tier = "fast" | "smart";
 const MODEL: Record<Tier, string> = { fast: "claude-haiku-5-5", smart: "claude-sonnet-5-5" };
@@ -130,28 +136,53 @@ export const PROFILES = {
 
 /**
  * A member who uses the whole Pro allowance, larger-model requests first (the order that reaches the budget soonest),
- * under the server's money rules: from 75% of the budget, chat runs on the fast model and program drafts are refused;
- * a request is refused when its expected cost would pass the budget. Returns what the member got before being stopped.
+ * under the server's money rules as reserve_ai_usage applies them (migration 081):
+ *
+ * - a larger-model request is granted only while the member's spending, plus its hold, plus a standard hold for every
+ *   request the member has left after it, fits the budget (and the larger-model share isn't used up). Otherwise a chat
+ *   runs on the fast model and a program draft is refused;
+ * - any request is refused when the member's spending plus its hold would pass the budget.
+ *
+ * Until 4 December 2026 this function modelled a different rule (the larger model stopping at 75% of the budget), which
+ * the server does not apply; the figures it gave are corrected in docs/phase-5.
  */
-export function heavyMemberMonth(costs: PerTurn, budgetUsd = LIMITS.memberBudgetUsd) {
+export function heavyMemberMonth(costs: PerTurn, budgetUsd = LIMITS.memberBudgetUsd, usage: { fast: number; smartChat: number; plans: number } = PROFILES.heavy) {
   let spent = 0;
   let served = 0;
+  let larger = 0;
   let downgraded = 0;
   let plansRefused = 0;
-  const queue: ("plan" | "smart" | "fast")[] = [...Array(PROFILES.heavy.plans).fill("plan"), ...Array(PROFILES.heavy.smartChat).fill("smart"), ...Array(PROFILES.heavy.fast).fill("fast")];
+  const queue: ("plan" | "smart" | "fast")[] = [...Array(usage.plans).fill("plan"), ...Array(usage.smartChat).fill("smart"), ...Array(usage.fast).fill("fast")];
   for (const kind of queue) {
-    const low = spent >= budgetUsd * LIMITS.downgradeAt;
-    if (kind === "plan" && low) {
-      plansRefused++;
-      continue;
+    let tier: Tier = kind === "fast" ? "fast" : "smart";
+    let hold = HOLD[kind];
+    if (tier === "smart") {
+      const leftAfter = Math.max(0, LIMITS.pro.requests - served - 1);
+      if (larger >= LIMITS.pro.larger || spent + hold + leftAfter * HOLD.fast > budgetUsd) {
+        if (kind === "plan") {
+          plansRefused++;
+          continue;
+        }
+        tier = "fast";
+        hold = HOLD.fast;
+        downgraded++;
+      }
     }
-    const cost = kind === "plan" ? costs.plan : kind === "smart" && !low ? costs.smart : costs.fast;
-    if (kind === "smart" && low) downgraded++;
-    if (spent + cost > budgetUsd) break;
-    spent += cost;
+    if (spent + hold > budgetUsd) break;
+    spent += kind === "plan" ? costs.plan : tier === "smart" ? costs.smart : costs.fast;
     served++;
+    if (tier === "smart") larger++;
   }
-  return { served, spent, downgraded, plansRefused, stoppedEarly: served + plansRefused < PROFILES.heavy.fast + PROFILES.heavy.smartChat + PROFILES.heavy.plans };
+  return { served, spent, larger, downgraded, plansRefused, stoppedEarly: served + plansRefused < usage.fast + usage.smartChat + usage.plans };
+}
+
+/**
+ * The most a member's month can cost: the budget is checked against holds, so the last requests granted can cost more
+ * than was held for them. Worst case: the member's spending sits just under the point where a larger-model request is
+ * still granted with no requests left after it, and the two requests that may run at once both run to their ceiling.
+ */
+export function worstMemberMonth(budgetUsd = LIMITS.memberBudgetUsd): number {
+  return budgetUsd - 2 * HOLD.smart + 2 * worstChatRequest("smart");
 }
 
 function main() {
@@ -186,10 +217,13 @@ function main() {
   for (const [name, u] of Object.entries(PROFILES)) {
     console.log(`| ${name} | ${u.fast} fast + ${u.smartChat} larger + ${u.plans} drafts | ${scenarios.map(([, c]) => $(monthly(u, c))).join(" | ")} |`);
   }
-  console.log(`\nHeavy member against the $${LIMITS.memberBudgetUsd.toFixed(2)} budget (larger-model requests first):`);
-  for (const [name, c] of scenarios) {
-    const h = heavyMemberMonth(c);
-    console.log(`- ${name}: ${h.served} of 150 requests served for ${$(h.spent)}${h.downgraded ? `, ${h.downgraded} larger-model chats ran on the fast model` : ""}${h.plansRefused ? `, ${h.plansRefused} program drafts refused` : ""}${h.stoppedEarly ? "; stopped by the money budget before the request allowance" : "; the whole allowance fits"}.`);
+  for (const budget of [LIMITS.memberBudgetUsd, 1.9, 2.5, 3]) {
+    console.log(`\nHeavy member against a $${budget.toFixed(2)} budget (larger-model requests first; the server's rule, migration 081):`);
+    for (const [name, c] of scenarios) {
+      const h = heavyMemberMonth(c, budget);
+      console.log(`- ${name}: ${h.served} of 150 requests served for ${$(h.spent)}; ${h.larger} on the larger model${h.downgraded ? `, ${h.downgraded} larger-model chats ran on the fast model` : ""}${h.plansRefused ? `, ${h.plansRefused} program drafts refused` : ""}${h.stoppedEarly ? "; stopped by the money budget before the request allowance" : "; the whole allowance fits"}.`);
+    }
+    console.log(`- most the month can cost: about ${$(worstMemberMonth(budget))} (two larger-model chats at their ceiling, started while the holds still fit).`);
   }
   console.log(`\nMost one request can cost within the server's bounds: ${$(worstChatRequest("fast"))} fast chat, ${$(worstChatRequest("smart"))} larger-model chat, ${$(worstPlanRequest())} program draft.`);
   const typical = scenarios.map(([n, c]) => `${n} ${$(100 * monthly(PROFILES.typical, c))} / ${$(1000 * monthly(PROFILES.typical, c))}`).join("; ");

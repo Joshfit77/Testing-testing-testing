@@ -2,6 +2,13 @@
 
 2026-12-03, branch `claude/sharp-cray-8y0uuv`. Covers section 16 of the Phase 4 directive.
 
+> **Corrected on 3 December 2026, in Phase 5.** The first version of this note modelled a budget rule the server does
+> not apply (the larger model stopping at 75% of a member's budget; migration 066's rule, replaced by migration 068).
+> The figures that came from it were wrong: "72 of 150 requests" is about **114 of 150**, the mixed-cache month is
+> **$1.14** rather than $1.33, and the rare worst month is about **$2.32** rather than $2.13. They are corrected in
+> place below and marked. Everything else stands. The cost model was corrected with them
+> (`scripts/ai-eval/cost-model.ts`, tested by `tests/unit/ai-cost-model.test.ts`).
+
 **Every dollar figure here is an estimate.** No live model call was made in Phase 4: paid evaluation runs need the
 founder's authorization (section 19). What is measured and what is assumed:
 
@@ -40,12 +47,13 @@ $149.99 a year. The Pro AI policy also stays as it is:
 - **Light member: $0.16–0.32 a month.**
 - **Heavy member (all 150 requests): $0.89–1.84 a month before the budget.** The server stops AI spending at the $1.40
   member budget whatever happens.
-- **Rare worst case per member: about $2.13 a month.** Two expensive larger-model requests can start just before the
-  budget's 75% mark. Even then the lowest channel still leaves $5.25 a member-month.
+- **Rare worst case per member: about $2.32 a month** (corrected; first given as $2.13). Two expensive larger-model
+  requests can start while what is held for them still fits the budget. Even then the lowest channel still leaves
+  $5.06 a member-month.
 - **Founder decision needed (section 16: allowances are not changed silently).**
   - Phase 4 made every coach request larger.
   - On a cold cache, a member who uses the larger model early in the month now reaches the $1.40 budget after
-    about **72 of their 150 requests**.
+    about **114 of their 150 requests** (corrected; first given as 72).
   - With the earlier request sizes, the whole allowance fit at about $1.38 on a cold cache.
   - Nothing has been changed. The options are under
     [What needs a decision](#what-needs-a-decision).
@@ -138,17 +146,22 @@ For comparison, the 2026-11-02 model had a typical member at $0.70 cold and $0.3
 
 The heavy member uses the larger model first, which reaches the budget soonest. The server's rules for that case:
 
-- from 75% of the budget, chat runs on Haiku and program drafts are refused;
-- a request is refused when its expected cost would pass the budget.
+- a larger-model request is granted only while the member's spending, plus what is held for that request ($0.08 for
+  a chat, $0.10 for a draft), plus a standard hold ($0.0034) for every request left in their allowance, fits the
+  budget. Otherwise a chat runs on Haiku and a program draft is refused;
+- any request is refused when the member's spending plus what would be held for it passes the budget.
+
+(Corrected: this list first said "from 75% of the budget, chat runs on Haiku and program drafts are refused".)
 
 | Cache | Requests served (of 150) | AI spend | What happened |
 | --- | --- | --- | --- |
-| Cold | 72 | $1.40 | All 5 program drafts and 4 Sonnet chats ran; the 5th Sonnet chat ran on Haiku; then the money budget stopped AI for the month |
-| Mixed | 150 | $1.33 | One Sonnet chat ran on Haiku after 75% of the budget; the whole allowance fit |
-| Warm | 150 | $0.89 | The whole allowance fit |
+| Cold | 114 (corrected; first given as 72) | $1.40 | All 5 program drafts and 2 Sonnet chats ran; 3 Sonnet chats ran on Haiku; then the money budget stopped AI for the month |
+| Mixed | 150 | $1.14 (corrected; first given as $1.33) | All 5 program drafts and 2 Sonnet chats ran; 3 Sonnet chats ran on Haiku; the whole allowance fit |
+| Warm | 150 | $0.89 | The whole allowance fit, with all 10 larger-model requests |
 
-When the budget stops a member, they see "You've reached this month's AI allowance… everything else in the app keeps
-working". Everything that isn't AI keeps working.
+When the budget stops a member, they see "This month's AI capacity is used up early, because of several unusually long
+requests. It renews on [date]; nothing extra is charged and everything else in the app keeps working." Everything that
+isn't AI keeps working. (Corrected: this note first quoted a different wording, which is not in the app.)
 
 ## Against the price
 
@@ -160,7 +173,7 @@ payment fees, 2% for refunds and $1.00 of other operating cost (an estimate).
 | Typical, warm ($0.43) | $6.95 left (AI 5.0% of net) | $21.86 left (1.8%) |
 | Typical, cold ($0.92) | $6.45 left (10.7%) | $21.37 left (3.9%) |
 | At the $1.40 member budget | $5.97 left (16.2%) | $20.89 left (5.9%) |
-| Rare worst case (about $2.13) | $5.25 left (24.6%) | $20.17 left (8.9%) |
+| Rare worst case (about $2.32; corrected, first given as $2.13) | $5.06 left (26.8%) | $19.98 left (9.7%) |
 
 Only the rare worst case passes the guideline that AI should take at most 20% of the lowest net, and only on the
 lowest channel.
@@ -188,8 +201,12 @@ long-context price.
 Most one member can cost in a month:
 
 - The $1.40 budget, plus what the member's requests already running can add. At most 2 run at once.
-- Sonnet stops being used at 75% of the budget ($1.05).
-- So the worst case is two Sonnet chats started just before that point: about $1.05 + 2 × $0.54 ≈ **$2.13**.
+- A Sonnet chat can start while the member's spending plus its $0.08 hold fits the budget. Two can be running at
+  once, so both can start when the member has spent up to $1.40 − 2 × $0.08 = $1.24.
+- So the worst case is two Sonnet chats started at that point, each running to its ceiling: about
+  $1.24 + 2 × $0.54 ≈ **$2.32**.
+- (Corrected: this first said Sonnet stops at 75% of the budget, giving $2.13.) The same arithmetic applies to any
+  budget: the worst month is the budget plus about $0.92.
 
 ## Across members
 
@@ -240,9 +257,10 @@ then evaluates a $2.50 budget, without reducing the 150 monthly requests or the 
 changed: `AI_MEMBER_MONTHLY_BUDGET_USD`, the allowances and the prices are as they were.
 
 For that evaluation: $2.50 is above this document's estimate of what the heavy cold case needs (about $1.90, option 2
-below) and also covers the rare worst case (about $2.13). By the same arithmetic as the table under "Against the
-price", a member who used all $2.50 would leave $4.87 on the lowest channel, with AI at 29% of that channel's net,
-above the 20% guideline. A typical member is estimated at $0.43–$0.92 whatever the budget is.
+below). By the same arithmetic as the table under "Against the price", a member who used all $2.50 would leave $4.87
+on the lowest channel, with AI at 29% of that channel's net, above the 20% guideline. A typical member is estimated at
+$0.43–$0.92 whatever the budget is. (Corrected: this first said $2.50 "also covers the rare worst case (about $2.13)".
+No budget covers the worst case: at a $2.50 budget it is about $3.42.)
 
 The options as they were put to the founder, none of them done:
 

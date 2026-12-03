@@ -262,9 +262,16 @@ export function sustainableAllowance(budgetMicros: number, opts: { smartRequests
 /** Share of a budget at which operators are alerted (each once per month). */
 export const ALERT_THRESHOLDS = [50, 75, 90, 100] as const;
 
-/** From this share of a member's own monthly budget, requests run on the fast model only. */
-export const MEMBER_DOWNGRADE_PERCENT = 75;
-/** From this share of the global monthly budget, every request runs on the fast model only. */
+/**
+ * From this share of the global monthly budget (and of today's), every request runs on the fast model only. The rule
+ * itself runs in the database (reserve_ai_usage, migration 081), which holds the same figure; this constant is for
+ * documents and reports.
+ *
+ * There is no such percentage for a member's own budget. A larger-model request is granted only while the member's
+ * spending, plus what is held for that request, plus a standard hold for every request left in their allowance, fits
+ * their budget (migrations 068 and 081). A constant here once said "75%", which was migration 066's rule and has not
+ * applied since migration 068; it was removed on 3 December 2026 because documents kept quoting it.
+ */
 export const GLOBAL_DOWNGRADE_PERCENT = 90;
 
 export function percentOf(spent: number, budget: number): number {
