@@ -25,9 +25,16 @@ async function enterDemo(page: Page) {
   await expect(page.getByTestId("demo-bar")).toBeVisible();
 }
 
+/**
+ * Choose Free or Pro in the demo bar, as a member would, and wait until the switch has finished. A tap on the plan
+ * already chosen (the sample member starts on Pro, and Reset demo puts Pro back) is skipped: it would only start the
+ * switch's refresh of the screen, and in WebKit that refresh, still running, cut off the test's next page load.
+ */
 async function setPlan(page: Page, plan: "free" | "pro") {
-  await page.getByTestId(`demo-plan-${plan}`).click();
-  await expect(page.getByTestId(`demo-plan-${plan}`)).toHaveAttribute("aria-pressed", "true");
+  const button = page.getByTestId(`demo-plan-${plan}`);
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Demo membership" })).toHaveAttribute("aria-busy", "false");
 }
 
 /** No horizontal scrolling: the page fits the screen. */
@@ -216,6 +223,7 @@ for (const size of sizes) {
         await page.getByTestId("demo-reset").click();
         await page.getByRole("dialog").getByRole("button", { name: "Reset demo" }).click();
         await page.waitForURL(/\/home\?reset=1/, { timeout: 90_000 });
+        await expect(page.getByTestId("demo-bar")).toBeVisible();
         await setPlan(page, "pro");
         await openDraftLink();
       }
