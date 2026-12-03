@@ -190,10 +190,13 @@ describe("the preview always opens on the sample member's Home", () => {
  */
 describe("a start that fails says what failed, without any key or password", () => {
   const READY = JSON.stringify({ step: "Opening the app", detail: "ready", ready: true, failed: false });
-  const JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.c2lnbmF0dXJlLXNpZ25hdHVyZQ";
+  // Made-up values that only have the shape the redaction looks for: three dot-separated parts starting "eyJ", and a
+  // Supabase-style "sb_secret_" prefix. They say what they are, and they are not real tokens or keys of any kind.
+  const JWT = "eyJ-FAKE-TEST-ONLY.NOT-A-REAL-TOKEN.NOT-SIGNED";
+  const SB_SECRET = "sb_secret_FAKE-TEST-ONLY";
 
   it("shows the failing step, the version and the end of the logs on the waiting page and at /_preview/report", async () => {
-    writeFileSync(path.join(dir, "database.log"), ["pulling images", `service_role key: ${JWT}`, "SERVICE_ROLE_KEY=sb_secret_abcdef123456", "DB URL: postgresql://postgres:hunter2pass@127.0.0.1:54322/postgres", "failed to start: supabase_auth container is not ready: unhealthy"].join("\n"));
+    writeFileSync(path.join(dir, "database.log"), ["pulling images", `service_role key: ${JWT}`, `SERVICE_ROLE_KEY=${SB_SECRET}`, `started with ${JWT} and ${SB_SECRET}`, "DB URL: postgresql://postgres:hunter2pass@127.0.0.1:54322/postgres", "failed to start: supabase_auth container is not ready: unhealthy"].join("\n"));
     writeFileSync(path.join(dir, "update-problem"), "This codespace could not take the latest version (see the end of the update log).\n");
     writeFileSync(path.join(dir, "status.json"), JSON.stringify({ step: "Starting the test database", detail: "the database did not start", ready: false, failed: true }));
     try {
@@ -205,7 +208,7 @@ describe("a start that fails says what failed, without any key or password", () 
         expect(body).toContain("abc1234, 1 Dec 2026 12:00 UTC");
         expect(body).toContain("supabase_auth container is not ready: unhealthy");
         expect(body).toContain("could not take the latest version");
-        for (const secret of [JWT, "sb_secret_abcdef123456", "hunter2pass"]) expect(body).not.toContain(secret);
+        for (const secret of [JWT, SB_SECRET, "hunter2pass"]) expect(body).not.toContain(secret);
       }
       expect(text.headers["content-type"]).toContain("text/plain");
       // Everything else waits or is told to try again: nothing reaches the app while it isn't ready.
