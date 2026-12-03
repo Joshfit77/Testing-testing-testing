@@ -65,7 +65,7 @@ test("the version indicator names the build that is running: phase, branch, exac
   await expect(chip).toHaveAttribute("data-commit", head);
   await expect(chip.locator("summary")).toContainText(head.slice(0, 8));
   await chip.locator("summary").click();
-  await expect(chip.getByTestId("preview-version-phase")).toHaveText(/^Phase 3: /);
+  await expect(chip.getByTestId("preview-version-phase")).toHaveText(/^Phase 4: /);
   await expect(chip.getByTestId("preview-version-branch")).toHaveText(/\S/);
   await expect(chip.getByTestId("preview-version-commit")).toContainText(head);
   const built = Date.parse((await chip.getByTestId("preview-version-built").locator("time").getAttribute("datetime")) ?? "");

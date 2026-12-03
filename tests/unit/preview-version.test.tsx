@@ -69,7 +69,7 @@ describe("reading the stamp", () => {
   it("gives phase, branch, the full commit and the build time", () => {
     const info = readBuildInfo(GOOD)!;
     expect(info.phase).toBe(`Phase ${DEVELOPMENT_PHASE.number}: ${DEVELOPMENT_PHASE.name}`);
-    expect(info.phase).toMatch(/^Phase 3: /);
+    expect(info.phase).toMatch(/^Phase 4: /);
     expect(info).toMatchObject({ branch: "claude/narrow-gate-biblical-ai", commit: COMMIT, shortCommit: "01234567", builtAt: "2026-12-02T15:20:31.000Z", modified: false });
     expect(formatBuiltAt(info.builtAt)).toBe("2 Dec 2026, 15:20 UTC");
     expect(readBuildInfo({ ...GOOD, modified: "true" })!.modified).toBe(true);
@@ -116,7 +116,7 @@ describe("the indicator", () => {
     render(<PreviewVersion info={readBuildInfo(GOOD)} />);
     const box = screen.getByTestId("preview-version");
     expect(box.getAttribute("data-commit")).toBe(COMMIT);
-    expect(screen.getByTestId("preview-version-phase").textContent).toBe("Phase 3: Realistic 2D exercise demonstrations");
+    expect(screen.getByTestId("preview-version-phase").textContent).toBe("Phase 4: Advanced Fitness AI Coach");
     expect(screen.getByTestId("preview-version-branch").textContent).toBe("claude/narrow-gate-biblical-ai");
     expect(screen.getByTestId("preview-version-commit").textContent).toBe(COMMIT);
     expect(screen.getByTestId("preview-version-built").textContent).toBe("2 Dec 2026, 15:20 UTC");
@@ -128,7 +128,7 @@ describe("the indicator", () => {
     const chip = screen.getByTestId("preview-version");
     expect(chip.tagName).toBe("DETAILS");
     // What is spoken contains what is shown (WCAG 2.5.3): the visible text, with two hidden words in front of it.
-    expect(chip.querySelector("summary")!.textContent).toBe("Preview version: Phase 3 · 01234567");
+    expect(chip.querySelector("summary")!.textContent).toBe("Preview version: Phase 4 · 01234567");
     expect(chip.querySelector("summary")!.hasAttribute("aria-label")).toBe(false);
     expect(chip.querySelector("summary .sr-only")!.textContent).toBe("Preview version: ");
     expect(screen.getByTestId("preview-version-commit").textContent).toBe(`${COMMIT} (with changes made in this copy)`);

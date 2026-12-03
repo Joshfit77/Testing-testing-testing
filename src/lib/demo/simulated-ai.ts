@@ -38,7 +38,27 @@ const TOOL_SUMMARY: Record<string, string> = {
     "I checked your food log against your targets. The **Food** tab shows today's calories and macros and what's left.",
   get_recent_workouts: "I looked over your recent workouts. Your training calendar on **Train** shows each session.",
   get_program_week: "I looked at this week of your program on **Train**.",
+  get_running_summary:
+    "I checked your logged runs: weekly distance and how quickly it has changed, pace on similar runs, and your longest run. The **Run** tab shows the same numbers. In the live app the coach suggests how to build your distance from them; here this paragraph is fixed text.",
+  analyze_nutrition:
+    "I ran the app's food log analysis on your last two weeks. It separates fully logged days, partly logged days and days with no entries: a day without entries is unknown, never counted as zero, so averages use fully logged days only. It compares those days with your targets and where each target came from, works out protein per kg from your latest recorded weigh-in, and lists what's missing. In the live app the coach explains what it found in plain words; here this paragraph is fixed text.",
+  get_exercise_details:
+    "I opened the exercise as the app records it: muscles, equipment, form cues and common mistakes, what its demonstration is and who has reviewed it, and alternatives ranked for your equipment, each with a link to its page. The demonstrations have not yet been reviewed by an exercise professional. In the live app the coach picks the cues and alternatives that matter for you; here this paragraph is fixed text.",
 };
+
+/** Exercises the demo recognises by name in a question, most specific first: [words, slug]. */
+const NAMED_EXERCISES: [RegExp, string][] = [
+  [/romanian deadlift|\brdl\b/, "romanian-deadlift"],
+  [/goblet squat/, "goblet-squat"],
+  [/front squat/, "front-squat"],
+  [/overhead press|shoulder press/, "overhead-press"],
+  [/pull-?up/, "pull-up"],
+  [/lat pulldown/, "lat-pulldown"],
+  [/barbell row|bent-over row/, "barbell-row"],
+  [/deadlift/, "conventional-deadlift"],
+  [/squat/, "back-squat"],
+  [/bench/, "bench-press"],
+];
 
 /** Streamed chat: a scripted reply, or a tool call the app runs for real (read tools) or shows as a card (proposals). */
 export function simulatedChat(req: SimRequest): { blocks: SimBlock[]; stop: "end_turn" | "tool_use" } {
@@ -74,6 +94,45 @@ export function simulatedChat(req: SimRequest): { blocks: SimBlock[]; stop: "end
     stop: "tool_use",
     blocks: [{ type: "tool_use", id: id("toolu"), name, input }],
   });
+  // Suggested follow-ups that aren't requests for data (src/lib/coach/follow-ups.ts): a fixed, labelled explanation.
+  if (/one day fewer|fewer days|sessions? shorter|shorter sessions|how the progression works/.test(text)) {
+    return {
+      stop: "end_turn",
+      blocks: [
+        {
+          type: "text",
+          text: labelled(
+            "In the live app the coach redrafts the program with that change and shows a new card to review: the app checks it again and estimates the new session length, and nothing is saved until you choose. The sample program here progresses by adding 2.5 kg to upper-body lifts and 5 kg to lower-body lifts once every set reaches the top of its rep range, with a lighter week in week 6.",
+          ),
+        },
+      ],
+    };
+  }
+  if (/why this change|anything else you'?d adjust|snack/.test(text)) {
+    return {
+      stop: "end_turn",
+      blocks: [
+        {
+          type: "text",
+          text: labelled(
+            "In the live app the coach answers this from your own log and says which numbers it used and what it couldn't check. This demo can't write a personal answer: try **How has my eating been over the last two weeks?** or **How do I do a Romanian deadlift?** to see the app's analysis run on the sample data.",
+          ),
+        },
+      ],
+    };
+  }
+  if (/how has my eating|eating been|food log|analy[sz]e my (food|eating|nutrition|diet)|drinking enough|enough water|enough protein/.test(text)) return tool("analyze_nutrition", { days: 14 });
+  if (/alternative|how do i (do|perform)|form cues|technique|explain (the |a )?[a-z -]*(squat|deadlift|press|row|pull|lunge|curl)/.test(text)) {
+    const named = NAMED_EXERCISES.find(([words]) => words.test(text))?.[1];
+    const next = systemText(req).match(/← next: [^[]*\[([a-z0-9-]+)\]/)?.[1];
+    return tool("get_exercise_details", { exercise: named ?? next ?? "back-squat" });
+  }
+  if (/this lift/.test(text)) {
+    const next = systemText(req).match(/← next: [^[]*\[([a-z0-9-]+)\]/)?.[1];
+    return tool("get_exercise_history", { exercise: next ?? "bench-press", sessions: 6 });
+  }
+  if (/focus on this week|this week'?s (plan|workouts?|program)/.test(text)) return tool("get_program_week", { week: null });
+  if (/\b(run|runs|running|weekly distance|speed session|pace)\b/.test(text)) return tool("get_running_summary", { weeks: 8 });
   if (/review|how am i doing|progress/.test(text)) return tool("get_training_review", {});
   if (/sleep|tired|rest/.test(text)) return tool("get_sleep_summary", { days: 14 });
   if (/recovery week|deload|lighter week/.test(text)) {
@@ -89,7 +148,7 @@ export function simulatedChat(req: SimRequest): { blocks: SimBlock[]; stop: "end
       reason: "Simulated demo suggestion: a joint-friendly option for today.",
     });
   }
-  if (/target|macro|calorie|protein/.test(text)) {
+  if (/target|macro|calorie|protein goal/.test(text)) {
     return tool("propose_nutrition_targets", { calories: 2600, protein_g: 185, carbs_g: 290, fat_g: 78, reason: "Simulated demo suggestion: fuel for building strength." });
   }
   if (/food|eat|meal/.test(text)) return tool("get_nutrition_summary", { days: 7 });
@@ -103,7 +162,7 @@ export function simulatedChat(req: SimRequest): { blocks: SimBlock[]; stop: "end
       {
         type: "text",
         text: labelled(
-          "In the live app, the AI coach answers questions about your training, food, sleep and recovery using your own log, and suggests changes you approve. In this demo, try:\n\n- **Review my training**\n- **How did I sleep?**\n- **Swap my next exercise**\n- **Set new macro targets**\n- **Plan a recovery week**\n- **Remember that I train at 6 am**",
+          "In the live app, the AI coach answers questions about your training, food, sleep and recovery using your own log, drafts programs for you to review, and suggests changes you approve. In this demo, try:\n\n- **Build me a 3-day strength program**\n- **How has my eating been over the last two weeks?**\n- **How do I do a Romanian deadlift?**\n- **Review my training**\n- **How did I sleep?**\n- **Swap my next exercise**\n- **Set new macro targets**\n- **Plan a recovery week**\n- **Remember that I train at 6 am**",
         ),
       },
     ],

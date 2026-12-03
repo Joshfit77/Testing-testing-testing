@@ -128,3 +128,76 @@ describe("simulated coach and the safety screen", () => {
     expect(reply("Review my training")).not.toMatch(/note above|conservative/);
   });
 });
+
+describe("Phase 4 walkthroughs in the preview", () => {
+  const call = (text: string) => {
+    const r = simulatedChat(ask(text));
+    return r.stop === "tool_use" ? (r.blocks[0] as { name: string; input: Record<string, unknown> }) : null;
+  };
+  const textOf = (text: string) => simulatedChat(ask(text)).blocks.map((b) => ("text" in b ? b.text : "")).join("");
+
+  it("runs the new analysis tools with input the app accepts", () => {
+    expect(call("How has my eating been over the last two weeks?")).toMatchObject({ name: "analyze_nutrition", input: { days: 14 } });
+    expect(call("Am I drinking enough water?")?.name).toBe("analyze_nutrition");
+    expect(call("How do I do a Romanian deadlift?")).toMatchObject({ name: "get_exercise_details", input: { exercise: "romanian-deadlift" } });
+    expect(call("Show me an alternative exercise")?.name).toBe("get_exercise_details");
+    expect(call("How did my last run go?")?.name).toBe("get_running_summary");
+    for (const text of ["How has my eating been over the last two weeks?", "How do I do a Romanian deadlift?", "Show me an alternative exercise", "How did my last run go?"]) {
+      const c = call(text)!;
+      expect(isToolName(c.name) && validateToolInput(c.name, c.input).ok, text).toBe(true);
+    }
+  });
+
+  it("says plainly what the new tools did, labelled, without claiming professional review", () => {
+    for (const name of ["analyze_nutrition", "get_exercise_details", "get_running_summary"]) {
+      const r = simulatedChat({
+        model: "m",
+        messages: [
+          { role: "user", content: "q" },
+          { role: "assistant", content: [{ type: "tool_use", id: "t1", name, input: {} }] },
+          { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "{}" }] },
+        ],
+      });
+      const text = (r.blocks[0] as { text: string }).text;
+      expect(text, name).toContain(SIMULATED_LABEL);
+      expect(text, name).toMatch(/fixed text/);
+      expect(text, name).not.toMatch(/professionally (validated|reviewed)/i);
+    }
+    const nutrition = simulatedChat({ model: "m", messages: [{ role: "user", content: "q" }, { role: "assistant", content: [{ type: "tool_use", id: "t", name: "analyze_nutrition", input: {} }] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "t", content: "{}" }] }] });
+    expect((nutrition.blocks[0] as { text: string }).text).toMatch(/never counted as zero/);
+  });
+
+  it("answers every suggested follow-up with a tool the app accepts or a labelled reply, never the generic help", async () => {
+    const { followUpSuggestions } = await import("@/lib/coach/follow-ups");
+    const offered = new Set([
+      ...["protein", "my run", "I slept badly", "bench press", "hello"].flatMap((m) => followUpSuggestions({ userMessage: m, proposal: null })),
+      ...followUpSuggestions({ userMessage: "x", proposal: "plan" }),
+      ...followUpSuggestions({ userMessage: "x", proposal: "change" }),
+    ]);
+    expect(offered.size).toBeGreaterThanOrEqual(12);
+    for (const s of offered) {
+      const c = call(s);
+      if (c) expect(isToolName(c.name) && validateToolInput(c.name, c.input).ok, s).toBe(true);
+      else {
+        expect(textOf(s), s).toContain(SIMULATED_LABEL);
+        expect(textOf(s), s).not.toContain("In this demo, try:");
+      }
+    }
+    // A snack idea isn't a request to change the member's targets.
+    expect(call("Ideas for a high-protein snack")).toBeNull();
+  });
+
+  it("the test guide's coach prompts reach the path they describe", async () => {
+    const { GUIDE } = await import("@/lib/demo/guide");
+    const { detectProgramRequest } = await import("@/lib/coach/intent");
+    const { screenCoachMessage } = await import("@/lib/coach/safety-screen");
+    const prompts = GUIDE.flatMap((s) => s.items).filter((i) => i.href.startsWith("/coach?q=")).map((i) => ({ label: i.label, q: new URL(i.href, "http://x").searchParams.get("q")! }));
+    expect(prompts.map((p) => p.label)).toEqual(["Coach: ask for a program", "Coach: food log analysis", "Coach: exercise details and alternatives", "Coach: safety notice"]);
+    const [program, food, exercise, safety] = prompts.map((p) => p.q);
+    expect(detectProgramRequest(program!)).toBe(true);
+    expect(call(food!)?.name).toBe("analyze_nutrition");
+    expect(call(exercise!)?.name).toBe("get_exercise_details");
+    expect(screenCoachMessage(safety!).level).toBe("urgent");
+    for (const q of [food!, exercise!]) expect(detectProgramRequest(q), q).toBe(false);
+  });
+});

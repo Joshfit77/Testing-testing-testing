@@ -164,6 +164,60 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Send message" }).click();
       await expect(page.getByTestId("coach-reply").last()).toContainText("Simulated demo reply", { timeout: 30_000 });
     });
+
+    // Phase 4: the test guide's coach walkthroughs. The app's own checks and analysis run on the sample data; every
+    // reply is scripted and says so. With E2E_SCREENS=1 the steps are photographed to test-results/phase4-coach/.
+    test("coach walkthroughs: program draft, food log, exercise details and the safety notice, each labelled", async ({ page }) => {
+      const shot = async (name: string) => {
+        if (process.env.E2E_SCREENS) await page.screenshot({ path: `test-results/phase4-coach/${size.name}/${name}.png` });
+      };
+      await enterDemo(page);
+      await setPlan(page, "pro");
+      const replies = page.getByTestId("coach-reply");
+      const box = page.getByLabel("Message the AI coach");
+      const send = async (text: string) => {
+        const before = await replies.count();
+        await expect(async () => {
+          await box.fill(text);
+          await expect(box).toHaveValue(text, { timeout: 500 });
+        }).toPass({ timeout: 15_000 });
+        await page.getByRole("button", { name: "Send message" }).click();
+        await expect(replies).toHaveCount(before + 1, { timeout: 30_000 });
+        return replies.last();
+      };
+
+      // The guide's link fills in the question; the member sends it. No category to choose.
+      await page.goto(`/coach?q=${encodeURIComponent("Build me a 3-day strength program")}`);
+      await expect(page.getByTestId("demo-ai-simulated")).toBeVisible();
+      await expect(box).toHaveValue("Build me a 3-day strength program", { timeout: 15_000 });
+      await page.getByRole("button", { name: "Send message" }).click();
+      const preview = page.getByTestId("plan-preview").last();
+      await expect(preview).toContainText("Demo Strength Plan", { timeout: 30_000 });
+      await expect(replies.last()).toContainText("Simulated demo reply");
+      await expect(preview).toContainText(/min \(estimated\)/);
+      await expect(preview.getByTestId("plan-checks")).toContainText("not a review by a qualified coach");
+      await expect(page.getByTestId("coach-follow-ups")).toBeVisible();
+      await preview.scrollIntoViewIfNeeded();
+      await shot("01-program-draft");
+
+      const food = await send("How has my eating been over the last two weeks?");
+      await expect(food).toContainText("Simulated demo reply");
+      await expect(food).toContainText("never counted as zero");
+      await expect(page.getByTestId("coach-follow-ups")).toBeVisible();
+      await shot("02-food-log");
+
+      const lift = await send("How do I do a Romanian deadlift?");
+      await expect(lift).toContainText("Simulated demo reply");
+      await expect(lift).toContainText("have not yet been reviewed by an exercise professional");
+      await shot("03-exercise-details");
+
+      // The safety screen is the app's own fixed text, shown first, with no suggested follow-ups.
+      const urgent = await send("I get chest pain and feel dizzy when I run");
+      await expect(urgent).toContainText("Safety first.");
+      expect((await urgent.innerText()).trimStart().startsWith("Safety first.")).toBe(true);
+      await expect(page.getByTestId("coach-follow-ups")).toHaveCount(0);
+      await shot("04-safety-notice");
+    });
   });
 }
 
