@@ -1,5 +1,5 @@
 {
- "note": "Measurements behind docs/animation/PERFORMANCE.md. Chromium, no graphics chip. Two cloud machines were used; nothing is compared across them.",
+ "note": "Measurements behind docs/animation/PERFORMANCE.md. Chromium, no graphics chip. Two cloud machines were used; nothing is compared across them. The key afterTheFramingCorrection holds a later sitting (3 December) on the second machine: the commit before the framing correction and the commit with it, measured one after the other.",
  "secondMachine": {
   "perFrame": {
    "phase2": {
@@ -2120,6 +2120,255 @@
    "exercises": 217,
    "framesCompared": 20832,
    "exercisesWithAnyDifference": 0
+  }
+ },
+ "afterTheFramingCorrection": {
+  "note": "One sitting, both commits measured back to back with scripts/exercise-review/measure-draw-cost.mjs (--frames=24 --rounds=2, 390x468). 'before' is the same code as secondMachine.perFrame.phase3Now, measured some hours later: the difference between those two is how much this machine varies between sittings. The pixel comparison is each exercise's main view at 48 moments and two sharpness levels.",
+  "before_35b4f349": {
+   "engineBundle": {
+    "minifiedBytes": 405353,
+    "gzipBytes": 128716
+   },
+   "framesPerExercise": 24,
+   "rounds": 2,
+   "exercises": 217,
+   "summary": {
+    "dpr3": {
+     "megapixels": 1.64,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.08,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.58,
+      "p90": 0.7,
+      "worst": 1.52,
+      "mean": 0.61
+     },
+     "shownMeanMs": {
+      "median": 12.39,
+      "p90": 14.82,
+      "worst": 20.05,
+      "mean": 12.44
+     },
+     "shownP95Ms": {
+      "median": 12.8,
+      "p90": 15.8,
+      "worst": 24.5,
+      "mean": 13.01
+     },
+     "exercisesOver16msMean": 9,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "deep-squat-hold 20.05 ms",
+      "chest-supported-row 19.06 ms",
+      "thoracic-open-book 17.65 ms",
+      "seated-leg-curl 17.48 ms",
+      "couch-stretch 17.26 ms"
+     ]
+    },
+    "dpr2": {
+     "megapixels": 0.73,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.07,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.59,
+      "p90": 0.7,
+      "worst": 1.26,
+      "mean": 0.61
+     },
+     "shownMeanMs": {
+      "median": 8.66,
+      "p90": 10.44,
+      "worst": 14.37,
+      "mean": 8.59
+     },
+     "shownP95Ms": {
+      "median": 9,
+      "p90": 10.9,
+      "worst": 14.9,
+      "mean": 8.98
+     },
+     "exercisesOver16msMean": 0,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "trap-bar-jump 14.37 ms",
+      "deep-squat-hold 13.07 ms",
+      "chest-supported-row 12.27 ms",
+      "incline-dumbbell-curl 11.82 ms",
+      "incline-hammer-curl 11.62 ms"
+     ]
+    },
+    "listThumbnail": {
+     "median": 3.8,
+     "p90": 5.2,
+     "worst": 8.8,
+     "mean": 4,
+     "allOfThemMs": 868.7,
+     "scriptTimeOnly": {
+      "median": 1.8,
+      "p90": 2.7,
+      "worst": 5.2,
+      "mean": 1.94
+     },
+     "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+    }
+   },
+   "reframedAgainstOthers": {
+    "dpr3": {
+     "reframedMeanMs": 13.58,
+     "reframedCount": 16,
+     "otherMeanMs": 12.35,
+     "otherCount": 201
+    },
+    "dpr2": {
+     "reframedMeanMs": 9.27,
+     "reframedCount": 16,
+     "otherMeanMs": 8.53,
+     "otherCount": 201
+    }
+   }
+  },
+  "after_253c99a8": {
+   "engineBundle": {
+    "minifiedBytes": 406602,
+    "gzipBytes": 129275
+   },
+   "framesPerExercise": 24,
+   "rounds": 2,
+   "exercises": 217,
+   "summary": {
+    "dpr3": {
+     "megapixels": 1.64,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.1,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.59,
+      "p90": 0.75,
+      "worst": 1.54,
+      "mean": 0.63
+     },
+     "shownMeanMs": {
+      "median": 12.42,
+      "p90": 15.26,
+      "worst": 21.35,
+      "mean": 12.55
+     },
+     "shownP95Ms": {
+      "median": 12.9,
+      "p90": 16.3,
+      "worst": 22.6,
+      "mean": 13.2
+     },
+     "exercisesOver16msMean": 11,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "yoke-carry 21.35 ms",
+      "deep-squat-hold 20.22 ms",
+      "chest-supported-row 18.54 ms",
+      "atlas-stone-load 18.02 ms",
+      "incline-hammer-curl 17.89 ms"
+     ]
+    },
+    "dpr2": {
+     "megapixels": 0.73,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.11,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.6,
+      "p90": 0.81,
+      "worst": 1.32,
+      "mean": 0.63
+     },
+     "shownMeanMs": {
+      "median": 8.66,
+      "p90": 10.77,
+      "worst": 15.07,
+      "mean": 8.72
+     },
+     "shownP95Ms": {
+      "median": 9,
+      "p90": 11.4,
+      "worst": 18,
+      "mean": 9.17
+     },
+     "exercisesOver16msMean": 0,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "yoke-carry 15.07 ms",
+      "acceleration-sprint 14.37 ms",
+      "deep-squat-hold 13.95 ms",
+      "incline-plank 13.55 ms",
+      "flying-sprint 13.53 ms"
+     ]
+    },
+    "listThumbnail": {
+     "median": 4,
+     "p90": 5.6,
+     "worst": 10.8,
+     "mean": 4.28,
+     "allOfThemMs": 928.9,
+     "scriptTimeOnly": {
+      "median": 2,
+      "p90": 3.3,
+      "worst": 8,
+      "mean": 2.23
+     },
+     "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+    }
+   },
+   "reframedAgainstOthers": {
+    "dpr3": {
+     "reframedMeanMs": 13.09,
+     "reframedCount": 16,
+     "otherMeanMs": 12.51,
+     "otherCount": 201
+    },
+    "dpr2": {
+     "reframedMeanMs": 9.01,
+     "reframedCount": 16,
+     "otherMeanMs": 8.7,
+     "otherCount": 201
+    }
+   }
+  },
+  "samePixels_253c99a8_against_1d90223d": {
+   "exercises": 217,
+   "framesCompared": 20832,
+   "exercisesWithAnyDifference": 16,
+   "different": [
+    "back-squat",
+    "bench-press",
+    "cable-chest-fly",
+    "cable-crunch",
+    "cable-lateral-raise",
+    "cable-woodchop",
+    "close-grip-bench-press",
+    "decline-bench-press",
+    "face-pull",
+    "incline-barbell-bench-press",
+    "paused-bench-press",
+    "pin-press",
+    "standing-cable-row",
+    "straight-arm-pulldown",
+    "tempo-bench-press",
+    "thoracic-open-book"
+   ],
+   "note": "The 16 are the exercises the framing correction re-frames at this size; the other 201 are identical in every frame."
   }
  }
 }

@@ -21,6 +21,12 @@ no table mixes them; section 1 says which is which.
 - **Moving between exercises does not pile up memory.** After 72 different exercises and then 72 visits back and forward
   between two of them, script memory was 7.98 MB, against 6.41 MB at the start and 8.73 MB at its highest reading.
 - **The exercise list holds about 3.1 MB of pictures after scrolling through everything, down from 18.0 MB.**
+- **One more change came after these measurements, and was measured too.** A picture now widens to hold a rack, a
+  cable tower or a mat whole. Measured back to back with the commit before it, a typical frame costs the same
+  (12.42 ms against 12.39 ms); a list thumbnail's first drawing costs about 0.2 ms more (section 10).
+- **The same code measured in two sittings differed by 4% for a typical frame, and far more in the count of slow
+  exercises (24 in one sitting, 9 in the other).** Comparisons in this document hold inside one table, which is one
+  sitting. They do not hold between tables (section 10).
 - **No phone was measured.** The machine used has no graphics chip. These numbers compare one version of the code
   with another; they are not an iPhone's or an Android phone's frame rate, and battery use was not measured at all.
 
@@ -263,7 +269,62 @@ When a phone is available, the same in-app measurement can be pointed at it by a
 are whether the player steps down to 2× (the attribute `data-quality="reduced"` on the player) and the frame rate
 while playing.
 
-## 10. Repeating the measurements
+## 10. After the framing correction, and how much the machine itself varies
+
+Everything above was measured on commit `35b4f349`. One more change to the engine followed, in `253c99a8`: a picture
+now widens to hold a rack, a cable tower or a mat whole (`docs/EXERCISE_ANIMATION_2D.md`, section 13). It adds one pass
+over 24 moments of a movement, made once for each movement and kept, and it draws the athlete smaller in the pictures
+it re-frames. Both commits were then measured one after the other in a single sitting on 3 December, exactly as in
+section 2 (every exercise, 24 frames, 2 rounds, 390 × 468).
+
+| At 3× (full sharpness) | `35b4f349`, before | `253c99a8`, after |
+| --- | --- | --- |
+| Typical exercise (median) | 12.39 ms | 12.42 ms |
+| 9 in 10 exercises are under | 14.82 ms | 15.26 ms |
+| Slowest exercise | 20.05 ms | 21.35 ms |
+| Exercises averaging over 16.7 ms | 9 | 11 |
+| The 16 exercises re-framed at this size, mean | 13.58 ms | 13.09 ms |
+| The other 201, mean | 12.35 ms | 12.51 ms |
+
+| At 2× (reduced sharpness) | `35b4f349`, before | `253c99a8`, after |
+| --- | --- | --- |
+| Typical exercise (median) | 8.66 ms | 8.66 ms |
+| 9 in 10 exercises are under | 10.44 ms | 10.77 ms |
+| Slowest exercise | 14.37 ms | 15.07 ms |
+| Exercises averaging over 16.7 ms | 0 | 0 |
+| The 16 exercises re-framed at this size, mean | 9.27 ms | 9.01 ms |
+| The other 201, mean | 8.53 ms | 8.70 ms |
+
+| Also | Before | After |
+| --- | --- | --- |
+| A list thumbnail, first drawing (median) | 3.8 ms | 4.0 ms |
+| All 217 thumbnails, first drawing | 869 ms | 929 ms |
+| Engine and catalog as bundled by the measuring tool | 405,353 bytes (128,716 compressed) | 406,602 bytes (129,275 compressed) |
+
+**What this shows.** A typical frame costs the same. The re-framed exercises cost about 4% less, as a smaller athlete
+would. The other 201 read 1% to 2% higher, which is inside what this machine varies by (below). A thumbnail's first
+drawing costs about 0.2 ms more, and that one is expected to be real: each still now makes one extra pass over its
+movement to find the equipment, including for the exercises that have none. It could be skipped for those; it was
+left, because the change would have come after the tests had run. The in-app measurements of section 5 (frames per
+second, memory, drawing calls off screen) were not repeated after this change.
+
+**How much the machine itself varies.** The "before" column is the same code as "Phase 3 now" in section 2,
+measured some hours apart:
+
+| The same code, `35b4f349`, at 3× | Section 2's sitting | This sitting |
+| --- | --- | --- |
+| Typical exercise (median) | 12.96 ms | 12.39 ms |
+| 9 in 10 exercises are under | 17.12 ms | 14.82 ms |
+| Slowest exercise | 23.92 ms | 20.05 ms |
+| Exercises averaging over 16.7 ms | 24 | 9 |
+
+So a difference of a few per cent between two sittings means nothing, and a count of exercises above a line moves a
+great deal when many exercises sit close to that line. Within one sitting a single exercise also moves: between the two
+columns of the first table, exercises whose drawing did not change at all read from 30% lower to 56% higher. Each
+comparison in this document was therefore made inside one sitting, the two versions one after the other, and should be
+read only inside its own table. The Phase 2 to Phase 3 comparison in section 2 was made that way.
+
+## 11. Repeating the measurements
 
 ```bash
 # What one frame costs, every exercise, this checkout
