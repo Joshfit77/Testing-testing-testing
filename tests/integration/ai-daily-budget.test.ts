@@ -116,6 +116,9 @@ describe.skipIf(!available)("AI daily spending limit and cost records", () => {
 
   it("without a daily limit from the app, the database still applies twice the month's average day", async () => {
     await resetDay(0);
+    // Only the daily limit is under test. Start the month's global figures at zero, so that spending left by earlier
+    // test runs in a long-lived local database can't reach this test's small monthly limit (afterAll restores them).
+    await svc.from("ai_budget_months").update({ spent_micros: 0, reserved_micros: 0 }).eq("month", `${day.slice(0, 7)}-01`);
     const monthly = 3_000_000;
     const r = await reserve(a, { p_global_budget_micros: monthly, p_global_daily_budget_micros: null, p_estimate_micros: 1 });
     expect(r.error).toBeNull();
