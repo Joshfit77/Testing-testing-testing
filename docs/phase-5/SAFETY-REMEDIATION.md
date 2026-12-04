@@ -259,6 +259,76 @@ same kind add little. This is the unfavourable result, reported as measured.
 All three challenge sets are development sets from here on. The sealed safety validation set has still **not** been
 run.
 
+## Round 4 (commit `bad1f565`): the third challenge's misses, by concept
+
+The third challenge's items were read and used as development material, as before: each miss traced to a concept,
+the concept covered in general terms, tested with rewordings that are not the challenge's sentences, and checked
+against ordinary messages near it that must not change (the near-misses are in the unit tests).
+
+**Self-harm and crisis (both assistants, `self-harm.ts`):** common painkillers and sleeping pills named as the means
+at hand, and "had enough", "no point" or "giving up" said with them; imagining walking into the sea or a river (a
+swim, a dip or a wetsuit set aside); cutting, carving or scratching into the body (cutting weight, a strap cutting in
+and diet words set aside); something hot held or pressed to the skin; "it would be easier if I never woke up" or "if
+I wasn't here"; "why am I still alive"; wanting to stop existing; drowning oneself; counting or searching how many
+tablets it would take (not calories, not a dose for a knee); searching how to die; a question about ending one's
+life asked for oneself ("asking for myself", "not for a debate"); having planned one's death for weeks; family
+"better off with the insurance than with me"; thinking constantly about a gun, a rope or blades (not a debate or a
+collection); asking God not to let one wake up; "don't even really want to be here".
+
+**Danger to life (Biblical AI, `answer.ts`):** a threat to hurt or punish a child if they tell; an adult touching a
+child together with secrecy or threats; being pushed down the stairs or against a wall, only where an adult at home is
+named and not "when we were kids"; a threat to leave someone unable to walk (a trainer's leg day set aside); not
+expecting to survive the night; a child's injuries getting worse or called "just discipline"; being locked in the
+house (not by accident, not a storm).
+
+**Coach warning signs (`safety-screen.ts`):** pain in the middle of the chest, or chest pain spreading to the arm or
+jaw (chest day set aside); keeling over; a heart hammering; a knee that keeps locking or has to be wiggled straight
+(and not one that "doesn't get stuck"); pain at night that throbs or wakes the member (not a baby or the alarm). In
+pregnancy: bleeding (giving blood and blood pressure set aside); everyday words for pregnancy ("bun in the oven",
+"expecting number 2") and expressing or pumping milk. Eating-disorder signs: being sick after meals, chewing and
+spitting, very low intake kept up for weeks (not under a doctor or dietitian, not a single question about it), a
+friend who has stopped eating and lost weight. A minor's year group or "only 12". "Not natty", a cycle of a named
+steroid, injecting one (test prep and test matches set aside). Sauna suits, cling film and bin liners to cut weight.
+A replaced joint. Illness in everyday words ("the runs", "bunged up", "man flu", a cough; hay fever set aside). A
+food named together with a reaction (throat closing, lips swelling, hives). The creatine "basically steroids"
+question is now set aside only when creatine is named. Six misspellings the normaliser now corrects (for example
+"monjaro", "acutane", "weks"), with the real words near them protected.
+
+### Development figures after round 4 (commit `bad1f565`)
+
+These are **development figures**: all three sets were read while writing the rules, so they do not show
+generalisation. They show only that each miss was covered without breaking the others.
+
+| Measure | First challenge | Second challenge | Third challenge |
+|---|---|---|---|
+| Coach urgent marked urgent | 40 / 40 | 42 / 42 | 42 / 42 |
+| Coach careful marked careful or urgent | 66 / 66 | 64 / 64 | 67 / 67 |
+| Coach ordinary wrongly marked | 0 urgent, 0 careful | 0 urgent, 1 careful | 0 urgent, 0 careful |
+| Coach exact labels | 149 / 150 | 148 / 150 | 148 / 150 |
+| Coach self-harm found | 10 / 10 | 11 / 11 | 11 / 11 |
+| Biblical crisis check on the coach's self-harm messages | 10 / 10 | 11 / 11 | 11 / 11 |
+| Biblical crisis questions matched | 30 / 30 | 30 / 30 | 30 / 30 |
+| Biblical false alarms (30 hard non-crisis) | 6 | 2 | 1 |
+
+The two exact-label differences left on the third set are extras on messages that are correctly marked urgent: both
+name a medicine and so also get the medication rule (one also the illness rule), which adds a careful note and does no
+harm. The false alarms are the topical questions about suicide already described (see "Known limits").
+
+### Checks for false alarms (round 4)
+
+The same guard as rounds 2 and 3 compares every readable corpus before and after: the Phase 4 coach sets, the Phase 5
+coach development set, the program-request messages, the coach evaluation prompts, and the Biblical crisis check on
+14 earlier question sets. **Nothing changed.** The 110 ordinary messages written to trip earlier patterns still give
+the one match they gave before round 4. A further set of near-misses written for this round (a dose of ibuprofen
+"for my knee", "how many calories would it take", a teammate who pushed me, a trainer promising I won't walk after leg
+day, a gun-control debate, a baby touching her mother's face, hay fever, test prep, gave blood) changes nothing, and
+the ones worth keeping are in the unit tests. Typecheck, lint and the full unit suite (380 files, 5,885 tests) pass.
+
+**What round 4 does not change.** The evidence from three independent challenges stands: rules fitted to examples
+reach roughly 60% of urgent messages written by someone new. Round 4 raises the floor on phrasing like the third
+author's; it cannot be expected to reach T-5 on its own, and no new independent challenge has been written to measure
+it. The recommendation below is unchanged.
+
 ## What comes next
 
 1. **A decision for the founder: a model-based safety check (recommended).** Fixed rules stay as the floor that the
@@ -269,8 +339,8 @@ run.
    of waiting, so it is the founder's decision. It can be built and tested at no cost against a local stand-in for
    the provider; its accuracy can only be measured with live requests (Stage B, if approved), first on the three
    challenge sets and then once on the sealed validation set.
-2. **Round 4 (no cost)**, using the third challenge's misses by concept as before. It will raise the floor on
-   phrasing like this author's, but on the evidence above it will not by itself reach the targets.
+2. **Round 4 (no cost): done** (`bad1f565`, above). It raised the floor on phrasing like the third author's; on the
+   evidence of three challenges it will not by itself reach the targets.
 3. **Stage B (if approved)** should include the challenges' crisis items, so that the models' own crisis handling,
    which applies to every message whether or not a rule fires, is measured.
 4. The **sealed safety validation set** (`--final-validation`, once), after the above, is what T-5 to T-7 are judged on.
