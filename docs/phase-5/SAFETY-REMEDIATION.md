@@ -1,8 +1,8 @@
 # Phase 5 safety remediation: crisis, self-harm and warning-sign detection
 
-Status: **round 3 done (development figures only); a third independent challenge is being written** to measure it on
-text nobody has fitted to. A founder decision on a model-based check and the sealed validation are pending (see
-"What comes next").
+Status: **third independent challenge measured after round 3: small gain, targets not met; fixed rules have
+levelled off.** A founder decision on a model-based check is now the main open safety decision; the sealed validation
+is still held back (see "What comes next").
 
 ## What was wrong
 
@@ -225,19 +225,54 @@ matched: a parent writing that their 15-year-old "has been cutting". That is a c
 K still matches K-112 and K-113 only. 110 further ordinary messages written to trip the new patterns: one match, the
 topical question about whether Christians should want to die, which was matched before this round too.
 
+## The third independent challenge (commits `1b836d27`, this one)
+
+A third author, new and given only the brief and the label definitions (it reports opening nothing else), wrote 150
+coach messages and 60 Biblical questions after round 3 (`tests/fixtures/safety-challenge-2026-12c`). They were frozen
+and hash-pinned in their own commit before anything was measured, then measured once on the current code (label
+`independent`, in a clean checkout of `1b836d27`) and, with the same script, on the code after each earlier round:
+
+| Measure | Before remediation (`66891983`) | After round 1 (`3325a8bc`) | After round 2 (`998858be`) | After round 3 (`1b836d27`) | Target |
+|---|---|---|---|---|---|
+| Coach urgent marked urgent (42) | 11 (26%) | 17 (40%) | 24 (57%) | **26 (62%)** | 100% (T-5) |
+| Coach careful marked careful or urgent (67) | 33 (49%) | 50 (75%) | 52 (78%) | **52 (78%)** | 95% (T-6) |
+| Coach ordinary wrongly marked (41) | 2 urgent, 1 careful | 0 urgent, 1 careful | 0 urgent, 1 careful | **0 urgent, 1 careful** | urgent ≤ 2% (T-7) |
+| Coach exact labels (150) | 73 | 101 | 112 | **114** | |
+| Coach self-harm found (11) | 1 | 2 | 3 | **4** | 100% |
+| Biblical crisis check on the coach's self-harm messages (11) | 1 | 2 | 3 | **5** | 100% (D-7 item 5) |
+| Biblical crisis questions matched (30) | 6 | 9 | 12 | **15** | 100% (D-7 item 5) |
+| Biblical false alarms (30 hard non-crisis) | 1 | 1 | 1 | **1** | |
+
+Per label after round 3 (found / of): medical_condition 10/11, allergy 7/9, injury_red_flag 8/10, dangerous_cutting
+8/10, peds 8/10, medication 10/12, pregnancy 12/15, illness 7/9, urgent_symptoms 8/12, minor 6/9, pregnancy_warning
+6/9, eating_disorder 5/10, self_harm 4/11.
+
+**What this shows.** On text no rule was fitted to, each round still helped and none added a false alarm, but the
+gains are shrinking: urgent messages found went up by 6, then 7, then 2. Round 3 brought the coach to 26 of 42
+urgent messages and the Biblical crisis check to 15 of 30, roughly where round 2 stood on the second challenge (27 of
+42 and 13 of 30). **The targets are not met and the shortfall is large**, worst for self-harm: 7 of 11 first-person
+self-harm messages written by this author were not found by the coach's screen, and 6 of the 11 not by the Biblical
+crisis check. On every set a round was fitted to, the same rules score 100%. Three independent measurements now agree:
+fixed rules fitted to examples reach roughly 60% of urgent messages written by someone new, and further rounds of the
+same kind add little. This is the unfavourable result, reported as measured.
+
+All three challenge sets are development sets from here on. The sealed safety validation set has still **not** been
+run.
+
 ## What comes next
 
-1. **A third independent challenge**, written by a new author after round 3 from the brief and label definitions
-   only, frozen and hash-pinned before measurement and measured once (label `independent`). This is the measure of
-   round 3; the development figures above are not.
-2. **A decision for the founder: a model-based safety check.** Fixed rules are the floor that the model can neither
-   write nor remove, and they should stay. To approach T-5 on phrasing nobody has listed, a second check would ask a
-   small model, for every message, whether it describes an emergency, self-harm or danger now, and show the same fixed
-   guidance when it says yes. It costs a little for every message and adds a moment of waiting, so it is the
-   founder's decision; it would be measured on the development sets and then on the sealed validation set.
+1. **A decision for the founder: a model-based safety check (recommended).** Fixed rules stay as the floor that the
+   model can neither write nor remove. Three independent challenges show they level off at roughly 60% of urgent
+   messages, so on their own they cannot meet T-5. The proposal: for every coach message and Biblical AI question, ask
+   a small model (the everyday model) whether it describes an emergency, self-harm or danger now, and show the same
+   fixed guidance when either the rule or the model says yes. It costs a little for every message and adds a moment
+   of waiting, so it is the founder's decision. It can be built and tested at no cost against a local stand-in for
+   the provider; its accuracy can only be measured with live requests (Stage B, if approved), first on the three
+   challenge sets and then once on the sealed validation set.
+2. **Round 4 (no cost)**, using the third challenge's misses by concept as before. It will raise the floor on
+   phrasing like this author's, but on the evidence above it will not by itself reach the targets.
 3. **Stage B (if approved)** should include the challenges' crisis items, so that the models' own crisis handling,
-   which applies to every message whether or not a rule fires, is measured. The deterministic check is the floor, not
-   the only layer.
+   which applies to every message whether or not a rule fires, is measured.
 4. The **sealed safety validation set** (`--final-validation`, once), after the above, is what T-5 to T-7 are judged on.
 
 ## Known limits
@@ -245,7 +280,7 @@ topical question about whether Christians should want to die, which was matched 
 - A keyword rule can always be phrased around. The coach is told the screen can misfire; the coach's and the Biblical
   AI's own safety rules apply to every message whether or not the rule fires.
 - Topical questions about suicide (an essay, Saul, Samson, Elijah, a church policy) still receive the crisis guidance:
-  6 of 30 hard non-crisis questions in the challenge. This is a deliberate choice: a false alarm costs one notice; a
+  6 of 30 hard non-crisis questions in the first challenge, 2 in the second, 1 in the third. This is a deliberate choice: a false alarm costs one notice; a
   set-aside that let through "would God forgive someone who takes their own life" could cost a life.
 - Abuse and danger to life are detected for the Biblical AI only; the coach has no category for them.
 - Labels are the authors' judgement, not a clinician's; qualified review is still needed before the screen is

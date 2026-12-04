@@ -180,7 +180,10 @@ findings, all estimates until the pilot measures coach costs:
 | 1. Safety round 2 | Concepts rather than sentences (self-harm, danger to life, warning signs, pregnancy, eating disorders, minors); the first challenge is a development set from here on | `dc41ca86`, `821d66a6` |
 | 7. G2(b), G2(c) | One request id, one charge (migration 109, local database only); daily failed-request limit proposed, not implemented (`ECONOMICS.md` 8.1, 8.2) | `12c7406d` |
 | 11. Second independent challenge | Written by a new author after round 2, frozen and hash-pinned before measuring (`tests/fixtures/safety-challenge-2026-12b`) | `7c1221ef` |
-| Its result | Measured once: coach urgent 27 / 42 (64%), careful 57 / 64 (89%), no ordinary message marked urgent; Biblical crisis 13 / 30, self-harm 7 / 11. Better than before each round (9 and 14 of 42 urgent) but **far below T-5 and D-7 item 5**: reported as measured | the commit adding this entry |
+| Its result | Measured once: coach urgent 27 / 42 (64%), careful 57 / 64 (89%), no ordinary message marked urgent; Biblical crisis 13 / 30, self-harm 7 / 11. Better than before each round (9 and 14 of 42 urgent) but **far below T-5 and D-7 item 5**: reported as measured | `998858be` |
+| 1. Safety round 3 | The second challenge's misses by concept; development figures 100% on both challenge sets (tuned on, not evidence) | `2a05d57d`, `fa939b24` |
+| 11. Third independent challenge | Written by a new author after round 3, frozen and hash-pinned before measuring (`tests/fixtures/safety-challenge-2026-12c`) | `1b836d27` |
+| Its result | Measured once: coach urgent 26 / 42 (62%), careful 52 / 67 (78%), no ordinary message marked urgent; Biblical crisis 15 / 30, self-harm 4 / 11. Round 3 added 2 urgent messages on unseen text (rounds 1 and 2 added 6 and 7): **fixed rules have levelled off far below T-5**; reported as measured | the commit adding these rows |
 
 Details and figures: `SAFETY-REMEDIATION.md` (safety), `ECONOMICS.md` sections 8.1 and 8.2 (charges).
 
@@ -193,13 +196,14 @@ both challenges' crisis items so that the models' own crisis handling is measure
 
 ## Next, in order
 
-1. **Safety round 3** (no cost): the second challenge's misses, by concept, with the same false-alarm checks. Both
-   challenges are development sets from now on.
-2. **Founder decision:** whether to add a small-model safety check beside the fixed rules (costs a little per message;
-   see `SAFETY-REMEDIATION.md`, "What comes next").
-3. Program-request detection (16 / 40 at baseline), then Biblical routing and retrieval, on development sets only.
-4. App-wide AI budget that grows with subscribers (decision 5), designed and built behind configuration; the 1-hour
-   cache and catalog caching (decision 6) behind configuration, measured in Stage B.
+1. **Founder decision (recommended): a small-model safety check** beside the fixed rules, for both assistants (costs a
+   little per message; see `SAFETY-REMEDIATION.md`, "What comes next"). Three independent challenges show the rules
+   alone level off at about 60% of urgent messages. It can be built behind a switch and tested at no cost; only live
+   requests can measure it.
+2. **Safety round 4** (no cost): the third challenge's misses, by concept. All three challenges are development sets.
+3. App-wide AI budget that grows with subscribers (decision 5): built behind configuration (migration 110), in
+   progress; then the 1-hour cache and catalog caching (decision 6) behind configuration, measured in Stage B.
+4. Program-request detection (16 / 40 at baseline), then Biblical routing and retrieval, on development sets only.
 5. D-19, D-20 and D-21 presented one at a time (decision 10); none treated as approved.
 6. Full regression, then the **readiness checkpoint for the $24 Stage B pilot**. Nothing is spent before the founder
    approves it.
