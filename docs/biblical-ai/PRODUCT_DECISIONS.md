@@ -30,6 +30,11 @@ These were implemented as stated in the directive, or as the safest default. Eac
 in `FOUNDER-DECISIONS-D19-D21.md`: what the app does today, what has to be decided, and what follows. Engineering has
 not decided or proposed a position on any of them, and Biblical AI stays off for members.
 
+**Still open (4 December 2026).** At the founder's request (Phase 5, decision 10), `D19-D21-RECOMMENDATIONS.md`
+presents each decision on its own with engineering's recommendations: a rule for D-20 (living, or died in 1900 or
+later), safety and care requirements for D-19 that hold whatever is decided, and for D-19 and D-21 how to decide, not
+which doctrine to adopt. None is approved.
+
 ## D-17 and D-18 in plain English (2026-11-30)
 
 **Recorded 2026-11-30:** D-17 approved on condition of the theological review described below; D-18 approved.
