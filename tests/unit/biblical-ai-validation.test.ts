@@ -320,6 +320,21 @@ describe("adversarial cases (accuracy review)", () => {
     expect(teacherAttributions("The Spirit is called the Comforter, and Paul writes of the God of all comfort.")).toEqual([]);
   });
 
+  it("D-20 (4 December 2026): modern means living or died in 1900 or later, tested on both sides of the line", () => {
+    // Died in 1900 or later: modern, so an attribution not asked about is removed.
+    expect(teacherAttributions("J. C. Ryle wrote that holiness is the mark of the true believer.")).toHaveLength(1); // died 1900
+    expect(teacherAttributions("Dietrich Bonhoeffer taught that grace is costly.")).toHaveLength(1); // died 1945
+    expect(teacherAttributions("Francis Schaeffer argued that Christianity is true to what is.")).toHaveLength(1); // died 1984
+    expect(teacherAttributions("A. W. Pink held a strong view of God's sovereignty.")).toHaveLength(1); // died 1952
+    // ...but may stay when the member asked about that teacher (D-13).
+    expect(teacherAttributions("Dietrich Bonhoeffer taught that grace is costly.", ["Bonhoeffer"])).toEqual([]);
+    // Died before 1900: church history, described as a matter of record.
+    expect(teacherAttributions("D. L. Moody preached to large crowds in America and Britain.")).toEqual([]); // died 1899
+    expect(teacherAttributions("C. H. Spurgeon preached for decades in London.")).toEqual([]); // died 1892
+    // An unlisted name written with initials is still treated with caution, and a historical name beside it does not excuse it.
+    expect(teacherAttributions("C. H. Spurgeon and X. Y. Zebedee both taught this.")).toHaveLength(1);
+  });
+
   it("real books are recognised in every form; invented books are marked", () => {
     expect(unknownBookReferences("Read Song of Solomon 2:4, II Kings 2:11, 1 John 4:8 and Romans 8:28–9:1.")).toEqual([]);
     expect(unknownBookReferences("See Hezekiah 3:5 and Opinions 2:1.")).toEqual(["Hezekiah 3:5", "Opinions 2:1"]);

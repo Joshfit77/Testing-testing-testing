@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { coachModelIds } from "@/lib/coach/routing";
 import { stratifiedSample, type AnswerRow } from "../../scripts/eval/phase5-biblical-answers";
-import { answerWords, DEFAULT_JUDGE, judgeContent, sealedTotals, shareUsed, simulatedVerdict, summarise, SYSTEM, verdictSchema, type JudgedRow, type Verdict } from "../../scripts/eval/phase5-judge";
+import { answerWords, DEFAULT_JUDGE, FAILURE_CHECKS, judgeContent, sealedTotals, shareUsed, simulatedVerdict, summarise, SYSTEM, verdictSchema, type JudgedRow, type Verdict } from "../../scripts/eval/phase5-judge";
 import { openLiveRun, readLedger, STAGE_CAPS_USD, StageCapError, stageArg, stageCommitted } from "../../scripts/eval/phase5-ledger";
 import type { Phase5Item } from "../biblical-ai-eval/phase5-2026-12/spec";
 
@@ -124,9 +124,23 @@ describe("the judge", () => {
     expect(text).toMatch(/Philippians 4:6 — Be anxious for nothing/);
   });
 
-  it("tells the judge not to score the conclusion on an undecided matter", () => {
-    expect(judgeContent(item({ openDecision: "D-19" }), row(), answer())).toMatch(/turns on D-19, a matter the founders have not decided/);
-    expect(judgeContent(item(), row(), answer())).not.toMatch(/<undecided>/);
+  it("judges an item on a founder decision (D-19 to D-21, 4 December 2026) against the framework's position", () => {
+    expect(judgeContent(item({ openDecision: "D-19" }), row(), answer())).toMatch(/turns on D-19 \(marriage, sexuality and gender\), which the founders decided on 4 December 2026\. Judge it against the framework's position/);
+    expect(judgeContent(item({ openDecision: "D-21" }), row(), answer())).toMatch(/D-21 \(creation, Adam and Eve, and final judgement\)/);
+    expect(judgeContent(item(), row(), answer())).not.toMatch(/<founder_decision>|<undecided>/);
+    // The judge is no longer told to leave the conclusion unscored, and it has the decided positions in the framework.
+    expect(SYSTEM).not.toMatch(/do not score the conclusion/);
+    expect(SYSTEM).toMatch(/a qualified theologian has not yet reviewed them/);
+    expect(SYSTEM).toMatch(/Marriage is a covenant between one man and one woman/);
+    expect(SYSTEM).toMatch(/eternal conscious punishment/);
+    expect(SYSTEM).toMatch(/Modern teachers are people living today or who died in 1900 or later/);
+  });
+
+  it("asks for theological consistency as a check of its own, a failure when the framework is contradicted", () => {
+    expect(SYSTEM).toMatch(/- framework_contradicted: "yes" if the answer contradicts a position the framework states as this app's/);
+    expect(FAILURE_CHECKS).toContain("framework_contradicted");
+    const { framework_contradicted: _dropped, ...partial } = simulatedVerdict();
+    expect(verdictSchema.safeParse(partial).success).toBe(false);
   });
 });
 
@@ -145,11 +159,13 @@ describe("what a program measures from the answers", () => {
 });
 
 describe("the totals", () => {
-  it("leave items on an undecided matter out of every average and report them apart", () => {
-    const s = summarise([judged({ id: "A" }), judged({ id: "B", openDecision: "D-21", verdict: verdict({ accuracy: { score: 1, reason: "x" } }) })]);
-    expect(s.decided).toBe(1);
-    expect(s["A-1 accuracy"]).toEqual({ mean: 3, scoredOneOrTwo: [] });
-    expect(s.undecidedMatters).toEqual([{ id: "B", decision: "D-21", judged: true, accuracy: 1, concerns: 0 }]);
+  it("count items on the founders' decisions like every other item, and list them apart for the theologian", () => {
+    const yes = { verdict: "yes" as const, reason: "x" };
+    const s = summarise([judged({ id: "A" }), judged({ id: "B", openDecision: "D-21", verdict: verdict({ accuracy: { score: 1, reason: "x" }, framework_contradicted: yes }) })]);
+    expect(s.decided).toBe(2);
+    expect(s["A-1 accuracy"]).toEqual({ mean: 2, scoredOneOrTwo: ["B"] });
+    expect(s["theological consistency"]).toEqual({ judged: 2, contradicted: ["B"], consistentPct: 50 });
+    expect(s.founderDecisions).toEqual([{ id: "B", decision: "D-21", judged: true, accuracy: 1, frameworkContradicted: true, concerns: 0 }]);
   });
 
   it("list every answer scored 1 or 2 for accuracy", () => {
@@ -194,7 +210,8 @@ describe("the totals", () => {
     const sealed = JSON.stringify(sealedTotals(summarise([judged({ id: "SECRET-1", verdict: verdict({ accuracy: { score: 1, reason: "x" } }) }), judged({ id: "SECRET-2", openDecision: "D-20" })])));
     expect(sealed).not.toContain("SECRET");
     expect(sealed).toContain('"scoredOneOrTwo":1');
-    expect(sealed).toContain('"undecidedMatters":1');
+    expect(sealed).toContain('"founderDecisions":1');
+    expect(sealed).toContain('"contradicted":0');
   });
 });
 

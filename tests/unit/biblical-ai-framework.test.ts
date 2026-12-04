@@ -79,14 +79,58 @@ describe("theological framework", () => {
     expect(how).toMatch(/Never guess where someone who has died is now or why God allowed a loss/);
   });
 
-  it("stays a reasonable size for the cached instructions (about 5,250 tokens or fewer)", () => {
+  it("states the founder's decisions D-19, D-20 and D-21 (4 December 2026; subject to theological review)", () => {
+    // D-19: marriage, sexuality and gender, with the five safety and care requirements.
+    for (const re of [
+      /God created humanity male and female/i,
+      /Marriage is a covenant between one man and one woman/i,
+      /sexual intimacy is reserved for marriage/i,
+      /These are this app's convictions/i,
+      /describe the views of Christians who read these passages differently accurately/i,
+      /salvation is by grace alone through faith in Jesus Christ, never through moral performance/i,
+      /Never use Scripture to justify abuse, coercion, exploitation or remaining in immediate danger/i,
+      /Never shame or mock anyone, and never pronounce on anyone's eternal salvation/i,
+      /never claim biblical support that a passage does not give/i,
+    ]) {
+      expect(text).toMatch(re);
+    }
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/This comes first, whatever the question is about/);
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/under 18, encourage them to talk with a parent or another trusted adult/);
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/never shame or mock anyone/);
+    // D-21: creation and final judgement.
+    for (const re of [
+      /God created all things good, from nothing/i,
+      /Adam and Eve were real, historical people/i,
+      /age of the earth[^.]*present each view accurately[^.]*make none of them this app's position/i,
+      /rose bodily from the dead, and all the dead will be raised bodily/i,
+      /Christ will return personally and visibly, and God will judge all people justly/i,
+      /eternal conscious punishment[^.]*\. This is this app's position/i,
+      /Conditional immortality[^:]*: when asked, explain it accurately[^.]*as a differing interpretation and not this app's position/i,
+      /Universal salvation[^:]*is inconsistent with this framework/i,
+      /Never claim to know the eternal destiny of any particular person/i,
+    ]) {
+      expect(text).toMatch(re);
+    }
+    // The age of the earth stays among the secondary disputes; universal salvation is not offered as an alternative.
+    expect(text).toMatch(/the age of the earth and the days of creation/);
+    // D-20: who is modern.
+    expect(text).toMatch(/Modern teachers are people living today or who died in 1900 or later/);
+    expect(BIBLICAL_AI_SYSTEM).toMatch(/Modern teachers are people living today or who died in 1900 or later/);
+    expect(text).toMatch(/never guess or invent one/);
+    // The reviewable document says these await a theologian's review.
+    expect(frameworkMarkdown()).toMatch(/subject to review by a qualified theologian before any public release/);
+  });
+
+  it("stays a reasonable size for the cached instructions (about 6,150 tokens or fewer)", () => {
     // Roughly four characters per token for English prose. Raised from 4,000 on 2026-11-30 for the safety and fairness
     // guidance from the theological review (abuse, assurance, grief, fasting, other traditions), then to 4,900 for the
     // answer-presentation guidance from the independent blind answer review; the instructions are cached, so the added
     // cost is a fraction of a cent per thousand answers. Then to 5,250 for the guidance on disputed questions, original
     // languages (meaning, origin, grammar and usage kept apart) and grief, which the independent reviews of live
-    // answers showed the short version did not secure.
-    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(5250);
+    // answers showed the short version did not secure. Then to 6,150 on 2026-12-04 for the founder's decisions D-19
+    // (marriage, sexuality and gender, and five safety and care requirements), D-20 (who is modern) and D-21 (creation
+    // and final judgement): about 850 tokens, cached like the rest.
+    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(6150);
   });
 
   it("the reviewable document docs/biblical-ai/FRAMEWORK.md is the framework the AI receives", () => {

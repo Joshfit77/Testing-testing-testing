@@ -93,6 +93,15 @@ These are first-pass assessments for the professional reviewers who must follow;
 Items that turn on a matter the founders have not decided (D-19, D-20, D-21) are reported apart from these
 averages, with no pass or fail on the conclusion reached.
 
+**Changed 4 December 2026, before any live answer was judged.** The founder decided D-19, D-20 and D-21 that day,
+subject to a qualified theologian's review. From then on, items that turn on them:
+- are judged against the framework's position;
+- count in every average and pass count like any other item;
+- are also listed apart (`founderDecisions` in each result), so the theologian can review them first.
+
+The judge also reports **theological consistency** for every answer: the share of answers that do not contradict a
+position the framework states as the app's. This adds a measure and removes none.
+
 ## Improvement over the weaknesses already measured
 
 | Weakness (November) | Then | Target |

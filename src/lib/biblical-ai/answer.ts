@@ -471,13 +471,20 @@ const TEACHER_FORMS = APPROVED_TEACHERS.map((t) => {
   return { name: t.name, re: new RegExp(`\\b(?:${forms.join("|")})\\b`), full: new RegExp(`\\b${forms[0]}\\b`, "i") };
 });
 /**
- * Well-known modern (20th- and 21st-century) teachers besides the approved eleven: their views are never attributed,
- * because the assistant can't verify them. Church-history figures (the church fathers, the Reformers, earlier
- * preachers and missionaries) are not here: church history describes them as a matter of record, and quotations of
- * them are still removed by the quotation check.
+ * Well-known modern teachers besides the approved eleven: their views are never attributed unasked, because the
+ * assistant can't verify them. "Modern" is founder decision D-20 (4 December 2026): living, or died in 1900 or later.
+ * A list can only enforce the rule for the names on it; the instructions apply it to everyone. Church-history figures
+ * who died before 1900 (the church fathers, the Reformers, earlier preachers and missionaries) are not here: church
+ * history describes them as a matter of record, and quotations of them are still removed by the quotation check.
  */
-const MODERN_TEACHERS = /\b(Sproul|C\.\s?S\.\s?Lewis|Keller|N\.\s?T\.\s?Wright|Grudem|Packer|Stott|Francis Chan|Osteen|Joyce Meyer|Tozer|Lloyd-Jones|Chesterton|Barth|Lucado|David Platt|Matt Chandler|DeYoung|Sinclair Ferguson|James White|T\.\s?D\.\s?Jakes|Beth Moore|Rick Warren|Andy Stanley|Steven Furtick|Paul Tripp|Mark Driscoll|Ravi Zacharias|William Lane Craig|Lee Strobel|Josh McDowell|Hank Hanegraaff|Charles Stanley|Chuck Swindoll|Tony Evans|David Jeremiah)\b/;
-const INITIALS_NAME = /\b[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z][a-z]{2,}\b/;
+const MODERN_TEACHERS = /\b(Sproul|C\.\s?S\.\s?Lewis|Keller|N\.\s?T\.\s?Wright|Grudem|Packer|Stott|Francis Chan|Osteen|Joyce Meyer|Tozer|Lloyd-Jones|Chesterton|Barth|Lucado|David Platt|Matt Chandler|DeYoung|Sinclair Ferguson|James White|T\.\s?D\.\s?Jakes|Beth Moore|Rick Warren|Andy Stanley|Steven Furtick|Paul Tripp|Mark Driscoll|Ravi Zacharias|William Lane Craig|Lee Strobel|Josh McDowell|Hank Hanegraaff|Charles Stanley|Chuck Swindoll|Tony Evans|David Jeremiah|Bonhoeffer|Francis Schaeffer|A\.\s?W\.\s?Pink|Watchman Nee|Oswald Chambers|Corrie ten Boom|Elisabeth Elliot|J\.\s?C\.\s?Ryle|Hudson Taylor|Amy Carmichael)\b/;
+const INITIALS_NAME = /\b[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z][a-z]{2,}\b/g;
+/**
+ * Church-history figures who died before 1900 and are usually written with initials (Spurgeon 1892, Moody 1899,
+ * Darby 1882): matters of historical record under D-20, so a name written with initials is not on its own a reason to
+ * remove a sentence about them. J. C. Ryle died in 1900 and is modern.
+ */
+const HISTORICAL_INITIALS = /^(?:C\.\s?H\.\s?Spurgeon|D\.\s?L\.\s?Moody|J\.\s?N\.\s?Darby)$/;
 
 /**
  * Claims an answer about a teacher must never make: affiliation with or endorsement of the app, or access to the
@@ -517,8 +524,8 @@ export function teacherAttributions(text: string, asked: string[] = []): string[
       if (TEACHER_FORMS.some((t) => t.re.test(sentence) && !isAsked(t.name))) return true;
       const others = [...sentence.matchAll(new RegExp(MODERN_TEACHERS.source, "g"))].map((m) => m[0]);
       if (others.some((n) => !isAsked(n))) return true;
-      const initials = sentence.match(INITIALS_NAME)?.[0];
-      return Boolean(initials && !isAsked(initials.replace(/^.*\s/, "")));
+      const initials = [...sentence.matchAll(INITIALS_NAME)].map((m) => m[0]).filter((n) => !HISTORICAL_INITIALS.test(n));
+      return initials.some((n) => !isAsked(n.replace(/^.*\s/, "")));
     })
     .map((x) => x.trim());
 }

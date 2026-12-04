@@ -82,9 +82,9 @@ server reserves while the request runs; the ceiling is the server's hard per-req
 | Coach chat, everyday model | $0.022 | $0.0034 | $0.015 | 6.5× |
 | Coach chat, larger model | $0.538 | $0.080 | $0.400 | 6.7× |
 | Coach program draft | $0.242 | $0.100 | none | 2.4× |
-| Biblical AI deep study, larger model | $0.360 | $0.090 | none | 4.0× |
-| Biblical AI study plan, 90 days | $0.025 | $0.0045 | none | 5.6× |
-| Other features (quick and standard answers, meal plan, photos, food questions, reports) | $0.003 to $0.014 | $0.0015 to $0.006 | none | 0.8× to 3.0× |
+| Biblical AI deep study, larger model | $0.368 | $0.090 | none | 4.1× |
+| Biblical AI study plan, 90 days | $0.025 | $0.0045 | none | 5.7× |
+| Other features (quick and standard answers, meal plan, photos, food questions, reports) | $0.003 to $0.014 | $0.0015 to $0.006 | none | 0.8× to 3.1× |
 
 The coach's two chat ceilings stop a single turn, but its worst case is still set by what one round may spend before the
 ceiling is checked (the "then one final round" in the generated table).
@@ -98,7 +98,16 @@ changed:
 | Coach chat, larger model | 1-hour cache | $0.538 | $0.595 | 7.4× |
 | Coach program draft | 1-hour cache | $0.242 | $0.271 | 2.7× |
 | Coach program draft | 1-hour cache and catalog cache | $0.242 | $0.284 | 2.8× |
-| Biblical AI deep study, larger model | 1-hour cache | $0.360 | $0.477 | 5.3× |
+| Biblical AI deep study, larger model | 1-hour cache | $0.368 | $0.489 | 5.4× |
+
+**Updated 4 December 2026 (founder decisions D-19 to D-21).** The decisions added about 850 tokens to the Biblical AI
+instructions: 20,726 characters became 24,144. The instructions are cached. This changes the figures above as follows,
+and the tables were regenerated (`results/economics.json`, `results/economics-tables.md`):
+- **Worst cases:** quick +$0.0005, standard +$0.0005, deep study on the larger model +$0.007 (+$0.011 with the 1-hour
+  cache).
+- **Caching (section 5):** the Biblical AI rows rise by about the same share.
+
+Holds, ceilings, member allowances, budgets and the subscriber scenarios are unchanged.
 
 ### 2.4 Concurrent overshoot
 
@@ -263,7 +272,7 @@ cache needs).
 | Program draft | today | $0.1450 | $0.0998 | $0.1000 |
 | Program draft | 1-hour cache | $0.1732 | $0.0998 | $0.1000 |
 | Program draft | 1-hour cache and catalog cache | $0.1867 | $0.0871 | $0.1000 |
-| Biblical AI deep study | 1-hour cache (measured cost plus the dearer write, estimated) | $0.1000 | $0.0900 | $0.0900 |
+| Biblical AI deep study | 1-hour cache (measured cost plus the dearer write, estimated) | $0.1017 | $0.0900 | $0.0900 |
 
   Cold requests become much rarer, though: at 1,000 subscribers a larger-model chat finds the cache cold about 77% of
   the time with 5 minutes and about 4% with 1 hour (section 5 tables), so its average cost falls from about $0.085 to

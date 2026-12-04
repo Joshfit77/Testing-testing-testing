@@ -19,8 +19,9 @@ file; this log records what has been done against them, what is in progress and 
   authors' files they were made from (`scratchpad/phase5/sets/l`, `/m`, `/fv`, `/fe`), or the `*.sealed.json.gz`
   files and result files. Only `check-question-set.ts`, `freeze-sets.ts`, the measurement scripts and the pin test
   touch them, and they print counts and totals only. Avoid repository-wide searches that would print their text.
-- Decisions D-19, D-20 and D-21 are not decided; D-17 is approved on condition of a theologian's review that has not
-  happened. Nothing in Phase 5 settles them (audit document, section 7).
+- Decisions D-19, D-20 and D-21 were decided by the founder on 4 December 2026 and are written into the framework,
+  the instructions, the modern-teacher check and the judge. D-19 and D-21, like D-17, are subject to a qualified
+  theologian's review that has not happened yet. Biblical AI stays off for members until it has.
 - Commits carry the session trailer. No model names in anything committed.
 
 ## 3 December 2026

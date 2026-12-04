@@ -2,6 +2,13 @@
 
 Phase 2, founder approval F. Written 2 December 2026.
 
+> **Status, 4 December 2026: decided by the founder.**
+> - D-20: option B, with 1900 as the cutoff.
+> - D-19: the five safety and care requirements and the listed positions.
+> - D-21: the listed positions.
+>
+> D-19 and D-21 are subject to a qualified theologian's review before any public release. What was decided, and where it is enforced, is in `PRODUCT_DECISIONS.md` and `FRAMEWORK.md`. This paper is kept unchanged below as the record of the questions.
+
 This paper sets out each open decision so the founders, with a qualified theologian, can make it. **It decides
 nothing and proposes no theological position.** Where it lists the forms an answer could take, that is to show what
 has to be specified, not to recommend one.

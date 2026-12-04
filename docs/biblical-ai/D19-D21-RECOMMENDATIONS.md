@@ -3,7 +3,14 @@
 Phase 5, founder decision 10 (4 December 2026): "Present decisions D-19 through D-21 individually, with clear
 explanations and recommendations, before treating them as approved."
 
-**Status: none of the three is approved.** This paper recommends; it decides nothing. The Phase 2 paper
+**Status, 4 December 2026: decided by the founder** after reading this paper:
+- D-20: option B, with 1900 as the cutoff.
+- D-19: the five safety and care requirements and the listed positions.
+- D-21: the listed positions.
+
+D-19 and D-21 are subject to a qualified theologian's review before any public release. The decisions are recorded in `PRODUCT_DECISIONS.md`.
+
+The paper is kept below as it was presented. As written then: "none of the three is approved." This paper recommends; it decides nothing. The Phase 2 paper
 (`FOUNDER-DECISIONS-D19-D21.md`) sets out the questions; this one adds engineering's recommendations and the facts
 behind them. Where a decision is doctrinal, the recommendation is about how to decide it, what must hold whatever is
 decided, and how it will be enforced and tested. It does not choose a doctrinal position: that is for the founders
