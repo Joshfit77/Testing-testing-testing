@@ -3,10 +3,11 @@
  * free, instant and the same every time. Tapping one sends it as the member's next message.
  *
  * None are offered after a message the safety screen flagged (safety-screen.ts): a training nudge under an urgent
- * notice, or a numbers question after eating-disorder signals, would be the wrong prompt. None of the suggestions asks
+ * notice, or a numbers question after eating-disorder signals, would be the wrong prompt. Nor under a reply that
+ * carries the server's urgent notice, which the small-model safety check can add when the rules found nothing. None of the suggestions asks
  * for a new program, because drafting one uses an advanced request and should be the member's own choice.
  */
-import { screenCoachMessage } from "./safety-screen";
+import { SAFETY_NOTICES, screenCoachMessage } from "./safety-screen";
 
 export const MAX_FOLLOW_UPS = 3;
 
@@ -15,7 +16,11 @@ export interface FollowUpInput {
   userMessage: string;
   /** What came with the reply: a drafted program, a suggested change to confirm, or nothing. */
   proposal: "plan" | "change" | null;
+  /** The reply itself, when known: a reply carrying the server's urgent safety notice gets no follow-ups either. */
+  reply?: string | null;
 }
+
+const NOTICE_LEADS = Object.values(SAFETY_NOTICES).map((n) => n!.slice(0, n!.indexOf("**", 2) + 2));
 
 const SETS: { test: RegExp; suggestions: string[] }[] = [
   { test: /\b(protein|calorie|calories|macro|macros|food|eat|eating|meal|meals|diet|snack|hydrat\w*|water)\b/, suggestions: ["How has my eating been over the last two weeks?", "Ideas for a high-protein snack", "Am I drinking enough water?"] },
@@ -29,6 +34,7 @@ const DEFAULT = ["Review my training", "How has my eating been?", "What should I
 
 export function followUpSuggestions(input: FollowUpInput): string[] {
   if (screenCoachMessage(input.userMessage).level !== "none") return [];
+  if (input.reply && NOTICE_LEADS.some((lead) => input.reply!.trimStart().startsWith(lead))) return [];
   const text = input.userMessage.toLowerCase();
   const pick = input.proposal === "plan" ? PLAN : input.proposal === "change" ? CHANGE : (SETS.find((s) => s.test.test(text))?.suggestions ?? DEFAULT);
   const asked = text.trim();

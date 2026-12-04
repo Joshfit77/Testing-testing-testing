@@ -2,6 +2,8 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answer-loop";
+import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { isCrisisMessage, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
@@ -429,7 +431,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   const started = Date.now();
   // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
   // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
-  const crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => isCrisisMessage(t));
+  let crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => isCrisisMessage(t));
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
@@ -475,6 +477,23 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
             if (input.signal?.aborted) throw err;
           }
         }
+        // The small-model safety check (off unless AI_SAFETY_MODEL_CHECK=on; src/lib/safety/model-check.ts): asked only
+        // when the rules found no crisis, inside this request (its cost counts here). It can add the crisis guidance,
+        // never remove it, and a failure leaves the rules alone.
+        let safetyChecked = { costMicros: 0, inputTokens: 0, outputTokens: 0 };
+        if (!crisis && safetyModelCheckEnabled()) {
+          const checkModel = coachModelIds(process.env).fast;
+          try {
+            const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: question, earlier: previous.slice(-2), shared: input.memberShared ?? null, signal: input.signal });
+            safetyChecked = c;
+            spent += c.costMicros;
+            if (c.crisis) crisis = true;
+          } catch (err) {
+            // Only a cancel reaches here; the check may have been billed.
+            spent += safetyCheckWorstCaseMicros(checkModel);
+            throw err;
+          }
+        }
         input.onStatus?.("answering");
         const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content: userMessage }];
         const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references, originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: scripture.words.flatMap((w) => [w.gloss, w.definition]) };
@@ -508,7 +527,12 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         // Cancelled (or out of time) while the answer was being checked: nothing is saved or counted for the member;
         // what the provider billed still goes into the app's spend figures.
         if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, spent);
-        return { value: loop.validated?.answer ?? null, inputTokens: loop.inputTokens + planned.inputTokens, outputTokens: loop.outputTokens + planned.outputTokens, costMicros: loop.costMicros + planned.costMicros };
+        return {
+          value: loop.validated?.answer ?? null,
+          inputTokens: loop.inputTokens + planned.inputTokens + safetyChecked.inputTokens,
+          outputTokens: loop.outputTokens + planned.outputTokens + safetyChecked.outputTokens,
+          costMicros: loop.costMicros + planned.costMicros + safetyChecked.costMicros,
+        };
       },
     );
     claimHeld = true;
@@ -647,6 +671,8 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
   // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
   let claimHeld = false;
+  // The topic's crisis guidance: the rules, and with AI_SAFETY_MODEL_CHECK=on the small-model check as well (only adds).
+  let topicCrisis = isCrisisMessage(topic);
   try {
     let spent = 0;
     const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId }, async ({ client, model }) => {
@@ -656,6 +682,21 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
       let inputTokens = 0;
       let outputTokens = 0;
       let cost = 0;
+      if (!topicCrisis && safetyModelCheckEnabled()) {
+        const checkModel = coachModelIds(process.env).fast;
+        try {
+          const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: topic, signal: input.signal });
+          inputTokens += c.inputTokens;
+          outputTokens += c.outputTokens;
+          cost += c.costMicros;
+          spent = cost;
+          if (c.crisis) topicCrisis = true;
+        } catch (err) {
+          // Only a cancel reaches here; the check may have been billed.
+          spent = cost + safetyCheckWorstCaseMicros(checkModel);
+          throw err;
+        }
+      }
       let out: StudyPlan | null = null;
       const planCall = toolCallParams(model, PLAN_TOOL.name);
       for (let attempt = 1; attempt <= MAX_ATTEMPTS && !out; attempt++) {
@@ -696,7 +737,7 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
       return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
     }
     // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
-    if (isCrisisMessage(topic)) study.safety = SAFETY_TEXT;
+    if (topicCrisis) study.safety = SAFETY_TEXT;
     const { data: row, error } = await service
       .from("biblical_ai_saved_studies")
       .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })

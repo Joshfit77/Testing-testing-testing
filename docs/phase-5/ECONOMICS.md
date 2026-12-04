@@ -111,6 +111,26 @@ Both assistants draw on the same 150 requests, the same 10 larger-model requests
 who uses Biblical AI heavily therefore has fewer coach requests in the same month, and the reverse. The combined
 heavy member (2.2) is the profile that reaches the budget first.
 
+### 2.7 The small-model safety check, if switched on (built, OFF by default; estimates, not measurements)
+
+`AI_SAFETY_MODEL_CHECK=on` adds one small request to the everyday model for each coach message and each Biblical AI
+question or study topic (SAFETY-REMEDIATION.md). It runs inside the member's own request: it uses no request from the
+allowance, but its cost comes out of the member's money budget and the app's.
+
+| Figure | Estimate | Rests on |
+|---|---|---|
+| Input per check | about 1,500 to 2,000 tokens | instructions and tool about 5,300 characters, plus the message |
+| Output per check | about 20 to 40 tokens | a tool call listing category names (usually none) |
+| One check, instructions not cached | about $0.0002 | $0.10 / $0.50 per million tokens (everyday model) |
+| One check, instructions read from the cache | about $0.00005 | cache reads at a tenth of the input price |
+| Most one check is ever counted at (lost answer) | under $0.0015 | `safetyCheckWorstCaseMicros` |
+| 150 requests in a month | about $0.01 to $0.03 a member | between all cached and none cached |
+
+At $1.40 that is about 0.5% to 2% of a member's money budget, so it moves Finding E-1 slightly: a heavy member with a
+cold cache would reach the $1.40 budget a few requests sooner. It does not change the comparison of $1.90, $2.50 and
+$3.00. None of these figures is measured: Stage B (if approved) would measure the check's real tokens, cache reads,
+cost and waiting time on the development challenge sets.
+
 ## 3. Lowest-revenue channel (section 28)
 
 The App Store yearly plan at Apple's standard 30% (first year, no Small Business Program) leaves **$8.62 a

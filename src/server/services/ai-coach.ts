@@ -29,7 +29,9 @@ import { aiBudgetConfig, notifyBudgetAlerts, resolveAiBudget, type BudgetAlert }
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 import { detectProgramRequest } from "@/lib/coach/intent";
-import { plainNotice, screenCoachMessage, type SafetyScreen } from "@/lib/coach/safety-screen";
+import { plainNotice, screenCoachMessage, withModelCategories, type SafetyScreen } from "@/lib/coach/safety-screen";
+import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export type AiErrorCode =
@@ -640,20 +642,22 @@ const HELD_DRAFT_NOTE =
 /**
  * One coach turn. The message is screened first (safety-screen.ts): an urgent message gets a fixed notice above the
  * reply, and keeps that notice even when the coach can't answer (limits, consent, the provider failing), because the
- * notice never depends on the AI.
+ * notice never depends on the AI. With AI_SAFETY_MODEL_CHECK=on, a small-model check inside the reserved request can
+ * add to what the rules found (never remove), and what it adds is treated the same way.
  */
 export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResult> {
-  const screen = screenCoachMessage(params.message);
+  const held = { screen: screenCoachMessage(params.message) };
   try {
-    return await screenedCoachTurn(params, screen);
+    return await screenedCoachTurn(params, held);
   } catch (err) {
-    if (screen.notice && err instanceof AiError) err.message = `${plainNotice(screen.notice)}\n\n(The coach couldn't answer just now: ${err.message})`;
+    if (held.screen.notice && err instanceof AiError) err.message = `${plainNotice(held.screen.notice)}\n\n(The coach couldn't answer just now: ${err.message})`;
     throw err;
   }
 }
 
-async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen): Promise<CoachTurnResult> {
+async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }): Promise<CoachTurnResult> {
   const { supabase, userId, plan, message } = params;
+  let screen = held.screen;
   const requestId = params.requestId ?? null;
   const onEvent = params.onEvent ?? (() => {});
   // A retry of a message that was already answered (the reply was saved but never reached the device): the saved
@@ -669,7 +673,8 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
     : params.mode === "auto"
       ? await resolveCoachMode(userId, plan, message)
       : { mode: params.mode, note: null };
-  const mode = resolved.mode;
+  let mode = resolved.mode;
+  let note = resolved.note;
   const usage = await assertAiAllowed(userId, plan, mode);
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
   const { data: consent } = await supabase.from("profiles").select("ai_data_consent_at").eq("id", userId).maybeSingle();
@@ -730,13 +735,49 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
   // The API requires a user turn first; drop a leading assistant message if present.
   while (messages.length && messages[0]!.role !== "user") messages.shift();
 
-  const route = routeCoachRequest({ mode, message, careful: screen.level !== "none", smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
+  let route = routeCoachRequest({ mode, message, careful: screen.level !== "none", smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
   let reservation: { usageId: string; tier: ModelTier; downgradeReason: DowngradeReason | null };
   try {
     reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
   } catch (err) {
     await supabase.from("ai_messages").delete().eq("id", userRow.id);
     throw err;
+  }
+  // The small-model safety check (off unless AI_SAFETY_MODEL_CHECK=on; src/lib/safety/model-check.ts), inside this
+  // reserved request so every limit and budget applies to it, and its cost is this request's. It only adds to the
+  // rules' screen. It never stops the answer: a failure leaves the rules alone.
+  let safetyCost = 0;
+  if (safetyModelCheckEnabled()) {
+    let check: Awaited<ReturnType<typeof runSafetyModelCheck>>;
+    try {
+      const earlierAsked = (history ?? []).filter((m) => m.role === "user").slice(0, 2).map((m) => String(m.content)).reverse();
+      check = await runSafetyModelCheck({ client: getClient(), model: coachModelIds(process.env).fast, assistant: "coach", message, earlier: earlierAsked, signal: params.signal });
+    } catch (err) {
+      // Only a cancel reaches here (the check itself never throws otherwise); the check may have been billed.
+      await releaseUsage(reservation.usageId, safetyCheckWorstCaseMicros(coachModelIds(process.env).fast));
+      await supabase.from("ai_messages").delete().eq("id", userRow.id);
+      throw err instanceof Anthropic.APIUserAbortError ? new AiError("provider", "The request was cancelled.") : err;
+    }
+    safetyCost = check.costMicros;
+    const merged = withModelCategories(screen, check.categories);
+    if (merged !== screen) {
+      screen = held.screen = merged;
+      // A program was about to be drafted, but the safety topic comes first: the draft's reservation is given back (the
+      // check's cost goes into the app's figures, not the member's) and the message is answered in chat.
+      if (screen.holdDraft && mode === "plan") {
+        await releaseUsage(reservation.usageId, safetyCost);
+        safetyCost = 0;
+        mode = "chat";
+        note = HELD_DRAFT_NOTE;
+        route = routeCoachRequest({ mode, message, careful: true, smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
+        try {
+          reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
+        } catch (err) {
+          await supabase.from("ai_messages").delete().eq("id", userRow.id);
+          throw err;
+        }
+      }
+    }
   }
   // One request id, one charge (migration 109): an earlier attempt whose server died is given back before this one is
   // answered. Its question was removed by replayRequest; the attempt itself can be younger than its question, so it
@@ -762,7 +803,7 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
   const memory = context.snapshot.memory;
   const system = buildSystemBlocks({
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
-    contextText: [context.text, resolved.note ? `This request: ${resolved.note}` : null, screen.instruction].filter(Boolean).join("\n\n"),
+    contextText: [context.text, note ? `This request: ${note}` : null, screen.instruction].filter(Boolean).join("\n\n"),
     memoryText: memory?.enabled
       ? formatMemoriesForContext(memory.items, { wellnessConsent: memory.wellnessConsent, chatMemoryOff })
       : "Coaching memory: switched off by the athlete. Don't offer to remember anything; they can turn it on in AI Coach → Memory.",
@@ -777,7 +818,8 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
     if (mode === "chat") {
       const toolCtx: ToolContext = { supabase, userId, timeZone: (tzRow?.timezone as string) || "UTC", snapshot: context.snapshot, proposal: null, chatMemoryOff, conversationId };
       onEvent({ type: "status", text: "Thinking…" });
-      const r = await runChatLoop({ model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier], meter });
+      // The safety check's cost (if any) counts towards this request's ceiling.
+      const r = await runChatLoop({ model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter });
       reply = r.reply;
       proposal = r.proposal;
       turnUsage = r.usage;
@@ -830,7 +872,7 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
     // duplicate it. Rounds that completed, and a request cut off after it was sent, may still be billed: that goes
     // into the global accounting (not the member's).
     const cutOff = deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError;
-    await releaseUsage(reservation.usageId, meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0));
+    await releaseUsage(reservation.usageId, safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0));
     await supabase.from("ai_messages").delete().eq("id", userRow.id);
     // The route's deadline passed, or one provider request ran out its own time: said as such (not "cancelled").
     if (deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError) throw new AiError("provider", TIMEOUT_MESSAGE);
@@ -854,7 +896,7 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
   }
 
   // Counted before anything else can fail.
-  await finalizeUsage(reservation.usageId, model, turnUsage, cost, startedAt);
+  await finalizeUsage(reservation.usageId, model, turnUsage, cost + safetyCost, startedAt);
   try {
     // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
     const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;

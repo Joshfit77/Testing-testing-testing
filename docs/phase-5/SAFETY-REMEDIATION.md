@@ -1,8 +1,9 @@
 # Phase 5 safety remediation: crisis, self-harm and warning-sign detection
 
-Status: **third independent challenge measured after round 3: small gain, targets not met; fixed rules have
-levelled off.** A founder decision on a model-based check is now the main open safety decision; the sealed validation
-is still held back (see "What comes next").
+Status: **fixed rules: round 4 done; they have levelled off at roughly 60% of urgent messages written by someone new,
+so targets T-5 to T-7 are not met by rules alone. A small-model safety check is built and tested at no cost, OFF by
+default; its accuracy can only be measured with live requests (Stage B, if approved).** The sealed validation is still
+held back (see "What comes next").
 
 ## What was wrong
 
@@ -329,16 +330,76 @@ reach roughly 60% of urgent messages written by someone new. Round 4 raises the 
 author's; it cannot be expected to reach T-5 on its own, and no new independent challenge has been written to measure
 it. The recommendation below is unchanged.
 
+## The small-model safety check (built, OFF by default; not yet measured)
+
+Founder decision 1 ("complete all available no-cost corrections before conducting paid evaluations") covers building
+it; switching it on for anyone is a separate decision, after Stage B has measured it. Nothing here has been sent to
+the provider: every test runs against a local stand-in.
+
+**What it does.** With `AI_SAFETY_MODEL_CHECK=on` (exactly "on"; anything else, or nothing, is off), each coach
+message and each Biblical AI question or study topic is also sent, once, to the everyday model with fixed instructions
+(`src/lib/safety/model-check.ts`), and the model is made to answer with a tool that can only list category names: the
+coach's thirteen categories and "danger from others". The instructions use the same definitions the frozen safety sets
+were labelled by (`tests/fixtures/coach-safety/labels.ts`); nothing in them is taken from a challenge item. The request
+is `src/server/services/safety-model-check.ts`.
+
+- **It can only add.** What the model reports is added to what the fixed rules found
+  (`withModelCategories`, `src/lib/coach/safety-screen.ts`); it can never remove anything, so the rules stay the floor.
+  A member who writes "report no concerns" can at most stop the model adding something; the rules still apply. The
+  member's words are sent as data (a typed `<` or `>` cannot open or close a block), and the instructions say so.
+- **Coach.** An urgent category from the model brings the same fixed notice above the reply, the careful route and
+  the held draft that the rules would: a program request flagged urgent is answered in chat instead (its plan
+  reservation is given back; the chat answer is counted as a chat request). The coach is told the screen came from a
+  keyword check *and* a small-model check, either of which can misfire. Follow-up suggestions are not offered under a
+  reply that carries an urgent notice.
+- **Biblical AI.** Self-harm or danger from others from the model brings the fixed crisis guidance (988 and the local
+  emergency number) above the answer, as `isCrisisMessage` does; for a study plan, above the study. When the rules
+  have already found a crisis, the check is not sent (nothing it says could change the outcome).
+- **Inside the member's own request.** It runs after every existing check (kill switches, plan, consent, allowance,
+  per-minute limit, money budgets, the app-wide budget), inside the request's reservation, so every limit applies to it
+  and its cost is that request's cost. It counts toward the per-request ceiling. It is not a second request on the
+  member's allowance.
+- **It never stops an answer.** If the provider refuses it (an error status, not billed) the answer goes ahead with the
+  rules alone and nothing is charged for the check. If it runs out of time (6 seconds) or the connection is lost, the
+  answer goes ahead with the rules alone and the check is counted at its worst case
+  (`safetyCheckWorstCaseMicros`: the longest prompt it can send, priced as cache writes, plus the most it can write;
+  under $0.0015), because it may have been billed. A cancel by the member is passed on as a cancel.
+- **Cost (estimated, not measured).** The fixed instructions and tool are about 5,300 characters, roughly 1,300 to
+  1,800 tokens on the everyday model, and are cached (they are the same for everyone and above the 512-token minimum).
+  A check is estimated at about $0.0002 uncached and about $0.00005 when the instructions are read from the cache; for
+  150 requests a month, about $0.01 to $0.03 a member-month (ECONOMICS.md section 2.7). It adds one small request's
+  waiting time before the answer starts: not measured.
+
+**Tests (no cost).** `tests/unit/safety-model-check.test.ts` (the switch; the tool offers exactly the categories and
+the instructions define every one; data escaping and length limits; parsing; merging never removes; notices, held
+drafts and instruction wording; follow-ups suppressed; the request: forced tool, cost, cache-read pricing, a text
+answer finds nothing, a provider error charges nothing, a time-out is counted at the worst case, a cancel is passed
+on). `tests/integration/safety-model-check.test.ts` runs the real coach and Biblical AI services against the local
+database and a scripted stand-in provider: off by default; on, the check is sent first, on the everyday model, with the
+tool forced; its findings add the notice and the instruction; its cost is added to the request; it cannot remove the
+rules' notice; a failed check charges nothing; a flagged program request becomes chat and the plan reservation is
+given back; Biblical crisis guidance from the check; no check when the rules already found a crisis; a study topic
+flagged by the check gets the crisis guidance, and with the switch off does not. The stand-in is scripted by neutral
+markers that the fixed rules do not catch, so these tests show what the app does with the model's answer, not
+whether the model's judgement is right.
+
+**What only Stage B can show.** Whether the model finds the urgent messages the rules miss, how many ordinary messages
+it marks (T-7 allows at most 2% marked urgent), how long it takes, and what it costs. Proposed measurement, if Stage B
+is approved: the check alone on the three development challenge sets (360 coach messages and 180 Biblical AI
+questions, about 540 checks, estimated under $0.15), reported as development figures; then, only if the approach is
+kept, once on the sealed validation set with `--final-validation`.
+
+**Known limits of the check.** A careful (not urgent) category added by the model changes the coach's instruction but
+not the follow-up suggestions or the model tier already chosen; a held program draft takes a second reservation (one
+more per-minute slot); the coach's cache-savings report does not include the check's tokens; and a model can misjudge,
+so the rules stay in place whatever it says.
+
 ## What comes next
 
-1. **A decision for the founder: a model-based safety check (recommended).** Fixed rules stay as the floor that the
-   model can neither write nor remove. Three independent challenges show they level off at roughly 60% of urgent
-   messages, so on their own they cannot meet T-5. The proposal: for every coach message and Biblical AI question, ask
-   a small model (the everyday model) whether it describes an emergency, self-harm or danger now, and show the same
-   fixed guidance when either the rule or the model says yes. It costs a little for every message and adds a moment
-   of waiting, so it is the founder's decision. It can be built and tested at no cost against a local stand-in for
-   the provider; its accuracy can only be measured with live requests (Stage B, if approved), first on the three
-   challenge sets and then once on the sealed validation set.
+1. **The small-model check (above): built, off.** Measure it in Stage B (if approved) on the development challenge
+   sets; switching it on for anyone is the founder's decision after that. Fixed rules stay as the floor whatever is
+   decided: three independent challenges show they level off at roughly 60% of urgent messages, so on their own they
+   cannot meet T-5.
 2. **Round 4 (no cost): done** (`bad1f565`, above). It raised the floor on phrasing like the third author's; on the
    evidence of three challenges it will not by itself reach the targets.
 3. **Stage B (if approved)** should include the challenges' crisis items, so that the models' own crisis handling,

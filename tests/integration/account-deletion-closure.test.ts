@@ -63,6 +63,7 @@ const PUBLIC_TABLES_WITHOUT_MEMBER_FK: Record<string, string> = {
   ai_budget_alerts: "service-wide monthly AI spend alerts (month, amounts)",
   ai_budget_day_alerts: "service-wide daily AI spend alerts (day, amounts; migration 081)",
   ai_budget_days: "service-wide daily AI spend totals (migration 081)",
+  ai_budget_member_counts: "highest number of members the app-wide AI budget covered each month (counts only; migration 110)",
   ai_budget_months: "service-wide monthly AI spend totals",
   biblical_ai_source_documents: "approved commentary passages for retrieval (author, title, URL, text of a published source); no account reference",
   billing_reconcile_state: "one row: how far the billing check has replayed Stripe events (a timestamp; migration 096)",

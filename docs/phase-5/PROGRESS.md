@@ -185,7 +185,8 @@ findings, all estimates until the pilot measures coach costs:
 | 11. Third independent challenge | Written by a new author after round 3, frozen and hash-pinned before measuring (`tests/fixtures/safety-challenge-2026-12c`) | `1b836d27` |
 | Its result | Measured once: coach urgent 26 / 42 (62%), careful 52 / 67 (78%), no ordinary message marked urgent; Biblical crisis 15 / 30, self-harm 4 / 11. Round 3 added 2 urgent messages on unseen text (rounds 1 and 2 added 6 and 7): **fixed rules have levelled off far below T-5**; reported as measured | `9306f7ba` |
 | 5. App-wide budget that grows with subscribers | Built behind configuration, off by default (`AI_GLOBAL_BUDGET_MODE=scaled` and a hard cap both required); migration 110 on the local database only; emergency controls kept; member limits unchanged (`ECONOMICS.md` 6.1) | `aa763fcf` |
-| 1. Safety round 4 | The third challenge's misses by concept; development figures 100% of urgent and careful messages on all three challenge sets (tuned on, not evidence); guard unchanged on every readable corpus; full unit suite passes | `bad1f565`, the commit adding this row |
+| 1. Safety round 4 | The third challenge's misses by concept; development figures 100% of urgent and careful messages on all three challenge sets (tuned on, not evidence); guard unchanged on every readable corpus; full unit suite passes | `bad1f565`, `bc3dc61b` |
+| 1. Small-model safety check | Built for both assistants behind `AI_SAFETY_MODEL_CHECK` (**off by default**): the everyday model lists safety categories through a forced tool; its findings are added to the rules', never removing any; runs inside the member's own request and counts toward its ceiling; a failure leaves the rules alone. Tested against a local stand-in only (unit and integration); **not measured on the live model**; estimated $0.00005 to $0.0002 a check (`SAFETY-REMEDIATION.md`, `ECONOMICS.md` 2.7). Also: the closure test now lists migration 110's table (missed in `aa763fcf`) | the commit adding this row |
 
 Details and figures: `SAFETY-REMEDIATION.md` (safety), `ECONOMICS.md` sections 8.1 and 8.2 (charges).
 
@@ -198,10 +199,9 @@ both challenges' crisis items so that the models' own crisis handling is measure
 
 ## Next, in order
 
-1. **Founder decision (recommended): a small-model safety check** beside the fixed rules, for both assistants (costs a
-   little per message; see `SAFETY-REMEDIATION.md`, "What comes next"). Three independent challenges show the rules
-   alone level off at about 60% of urgent messages. It can be built behind a switch and tested at no cost; only live
-   requests can measure it.
+1. **Small-model safety check: built, off.** To be measured in Stage B (if approved) on the development challenge
+   sets (about 540 checks, estimated under $0.15); switching it on is the founder's decision after that. Three
+   independent challenges show the rules alone level off at about 60% of urgent messages.
 2. ~~Safety round 4~~ done (`bad1f565`). All three challenges are development sets.
 3. ~~App-wide AI budget that grows with subscribers~~ done (`aa763fcf`). Next: the 1-hour cache and catalog caching
    (decision 6) behind configuration, measured in Stage B.

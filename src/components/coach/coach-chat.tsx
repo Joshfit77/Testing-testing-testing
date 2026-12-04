@@ -338,6 +338,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
       ? followUpSuggestions({
           userMessage: [...messages].reverse().find((m) => m.role === "user")?.content ?? "",
           proposal: lastReply.proposal ? (isCoachProposal(lastReply.proposal) ? "change" : lastReply.proposal_status === "proposed" ? "plan" : null) : null,
+          reply: lastReply.content,
         })
       : [];
   // The same rule the server uses, so the member sees what a program draft costs before sending one.

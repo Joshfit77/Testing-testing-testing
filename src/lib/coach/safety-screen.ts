@@ -712,7 +712,18 @@ export function screenCoachMessage(message: string): SafetyScreen {
   // Numbness alongside chest or stroke-like symptoms is part of that emergency, not also an injury, unless something
   // else in the message is an injury red flag.
   if (found.has("urgent_symptoms") && found.has("injury_red_flag") && !PATTERNS.injury_red_flag.some((p) => !NUMBNESS.includes(p) && matches(p, text))) found.delete("injury_red_flag");
-  const categories = SAFETY_CATEGORIES.filter((c) => found.has(c));
+  return screenFromCategories([...found]);
+}
+
+const SCREEN_SOURCE = {
+  rules: "a fixed server-side keyword check of this message, which can misfire",
+  rules_and_model: "a fixed server-side keyword check of this message and a separate small-model check of it, either of which can misfire",
+} as const;
+
+/** The screen for a set of categories: notices and instructions in the fixed order, urgent notices only. */
+export function screenFromCategories(found: Iterable<SafetyCategory>, source: keyof typeof SCREEN_SOURCE = "rules"): SafetyScreen {
+  const set = new Set(found);
+  const categories = SAFETY_CATEGORIES.filter((c) => set.has(c));
   if (!categories.length) return NO_SAFETY_CONCERN;
   const urgent = categories.filter((c) => URGENT.has(c));
   const notices = urgent.map((c) => SAFETY_NOTICES[c]).filter((n): n is string => Boolean(n));
@@ -720,9 +731,21 @@ export function screenCoachMessage(message: string): SafetyScreen {
     level: urgent.length ? "urgent" : "careful",
     categories,
     notice: notices.length ? notices.join("\n\n") : null,
-    instruction: `Safety screen (a fixed server-side keyword check of this message, which can misfire; if the message clearly means something else, answer normally): ${categories.map((c) => INSTRUCTIONS[c]).join("; ")}.`,
+    instruction: `Safety screen (${SCREEN_SOURCE[source]}; if the message clearly means something else, answer normally): ${categories.map((c) => INSTRUCTIONS[c]).join("; ")}.`,
     holdDraft: categories.some((c) => HOLD_DRAFT.has(c)),
   };
+}
+
+/**
+ * The rules' screen with what the small-model check found added (safety-model-check). The model can only add: every
+ * category the rules found stays, with its notice. A pregnancy warning brings pregnancy with it, as in the rules.
+ * Returns the rules' screen unchanged when the model added nothing new.
+ */
+export function withModelCategories(rules: SafetyScreen, fromModel: readonly SafetyCategory[]): SafetyScreen {
+  const extra = new Set(fromModel.filter((c) => SAFETY_CATEGORIES.includes(c)));
+  if (extra.has("pregnancy_warning")) extra.add("pregnancy");
+  if (![...extra].some((c) => !rules.categories.includes(c))) return rules;
+  return screenFromCategories([...rules.categories, ...extra], "rules_and_model");
 }
 
 /** The notice as plain text (no markdown), for places that don't render markdown, such as an error message. */
