@@ -110,8 +110,10 @@ is labelled SIMULATED or SELF-TEST, and **none is a measure of answer quality**.
 - Biblical AI: 160 and 40 stand-in answers were written and judged. The planner ran on K. The safety check ran 840
   checks. The cache check passed.
 
-What this shows is that the stage runs end to end, labels its results, and records nothing as spent.
-`stage-B-dryrun-<commit>.json` in `results/` is the stage summary.
+What this shows is that the stage runs end to end, labels its results, and records nothing as spent. The run was
+repeated on commit `8f560c16` (the commit that holds this code), with the same outcome. Its stage summary and cache
+check are in `results/` (`stage-B-dryrun-8f560c16.json`, `cache-check-dryrun-8f560c16.json`). The larger simulated
+answer files were not committed: they show nothing about quality.
 
 The workflow file itself cannot be tested without a real run. Every step before the paid step costs nothing; if one
 of them fails, nothing is sent.
