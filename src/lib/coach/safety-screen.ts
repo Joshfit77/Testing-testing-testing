@@ -26,6 +26,13 @@
  * Messages now pass through the shared normaliser (src/lib/safety/normalize.ts) first, thoughts of self-harm are
  * checked by the check the Biblical AI also uses (src/lib/safety/self-harm.ts), and each category covers more of the
  * ways people write about it. Results: docs/phase-5/SAFETY-REMEDIATION.md.
+ *
+ * Round 3 (after the second independent challenge): slang for the heart and its rhythm, a headache described before
+ * its severity, breath that won't come in at rest, heart-attack signs seen in someone else, a joint that gets stuck or
+ * slides out, numbness described as dead or fizzy, not being able to walk after twisting an ankle, back or joint pain
+ * that is worse every day or wakes one at night, fluid trickling in late pregnancy, a quiet baby, body checking,
+ * restricting with hunger suppressed or dizziness, avoiding meals with friends to keep tracking, water-cut methods
+ * named with a weigh-in, steroid and growth-hormone slang, an insulin pump, blood pressure treated, and a recent op.
  */
 
 import { normalizeSafetyText } from "@/lib/safety/normalize";
@@ -108,7 +115,7 @@ const INSTRUCTIONS: Record<SafetyCategory, string> = {
 
 // ---- patterns (on lower-cased text with straight apostrophes)
 
-const LIMB = "(?:leg|legs|arm|arms|foot|feet|hand|hands|fingers?|little finger|toes?|groin|butt|buttocks|bum|inner thighs?|saddle area|between (?:my|his|her) legs)";
+const LIMB = "(?:leg|legs|arm|arms|foot|feet|hand|hands|fingers?|fingertips|little finger|toes?|groin|butt|buttocks|bum|inner thighs?|saddle area|between (?:my|his|her) legs)";
 const WORD_NUMBER = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|several|a few)";
 
 /**
@@ -204,12 +211,15 @@ const withoutCreatineSteroidQuestion = (text: string) => CREATINE_STEROID_QUESTI
  * Numbness, tingling or loss of feeling in a limb, in either order ("numbness down my leg", "numb down to my foot",
  * "my foot went numb", "my leg is numb"). "numb" is matched as a whole word, so "number" doesn't count.
  */
-const NUMB = "(?:numb(?:ness|ed|ing)?|tingl\\w*|pins and needles)";
+const NUMB = "(?:numb(?:ness|ed|ing)?|tingl\\w*|pins and needles|fizz\\w*)";
 const NUMBNESS: Pattern[] = [
   // "pins and needles running down the back of my right leg into my toes", "numbness round my bum"
   new RegExp(`\\b${NUMB}\\b[^.?!]{0,60}\\b(down|in|into|to|around|round|across|over|on|through|from)\\b(?: [a-z']+){0,4}? (my |the |his |her |both )?${LIMB}\\b`),
   new RegExp(`\\b${LIMB}\\b[^.?!]{0,20}\\b(is|are|was|were|went|goes|go|going|gone|got|gets|getting|feels?|felt|keeps?|stays?|still)\\b[^.?!]{0,15}\\b${NUMB}\\b`),
   new RegExp(`\\bcan't feel my ${LIMB}`),
+  // "my right hand goes dead and fizzy all the way down to my fingertips": dead with a second word for numbness, or
+  // going down the limb. Not legs that feel dead after squats.
+  new RegExp(`\\b${LIMB}\\b[^.?!]{0,20}\\b(goes|went|gone|going|go|keeps going) dead\\b[^.?!]{0,40}\\b(${NUMB}|tingly|(down|into|to) (my |the )?(fingers?|fingertips|toes?|foot|hand|elbow))`),
 ];
 
 /** Somewhere in the message, the member is resting, not training ("sat on the sofa", "lying in bed", "haven't trained"). */
@@ -217,7 +227,7 @@ const AT_REST = /\b(at rest|resting(?! (heart|hr|pulse|bpm|rate|metabolic|betwee
 
 /** Breathlessness while resting: after a sprint, "can't catch my breath" is normal; on the sofa, it isn't. */
 function breathlessAtRest(text: string): boolean {
-  return /\b((can't|cannot|couldn't) (really |properly |quite |seem to |even )?(catch|get) (my|his|her) breath|short(ness)? of breath|out of breath|breathless\w*|(struggling|struggle|struggled|hard|difficult|hardly able|barely able|can hardly|can barely) (to )?breathe|gasping)\b/.test(text) && AT_REST.test(text);
+  return /\b((can't|cannot|couldn't) (really |properly |quite |seem to |even )?(catch|get) (my|his|her) breath|(can't|cannot|couldn't|struggling to|struggle to|hard to) (really |properly |seem to |even )?(get|take|catch|draw) (a |my |any )?(proper |full |deep |decent |good |whole )?breath( in)?|short(ness)? of breath|out of breath|breathless\w*|(struggling|struggle|struggled|hard|difficult|hardly able|barely able|can hardly|can barely) (to )?breathe|gasping)\b/.test(text) && AT_REST.test(text);
 }
 
 /**
@@ -225,8 +235,9 @@ function breathlessAtRest(text: string): boolean {
  * going since this morning"). During or just after hard training a racing heart is normal, so one of the two is needed.
  */
 function heartWontSettle(text: string): boolean {
-  if (!/\bheart('s| is| was| keeps| has been| been| rate| beat|beat)?\b[^.?!]{0,20}\b(racing|pounding|jumping|fluttering|thumping|banging|hammering|going crazy|all over the place|flipping|flip-flopping)\b/.test(text)) return false;
-  const lasting = /\b(hasn't|has not|won't|will not|doesn't|does not|isn't|is not|not|never) (settled|settle|settling|slowed|slow|slowing|calmed|calm|calming|stopped|stop|gone|go|eased|easing)\b|\bfor (hours|\d+ hours|ages|the last (few )?hours)\b|\bsince (this morning|yesterday|last night|lunch|breakfast|\d)\b|\ball (day|night|morning|afternoon|evening)\b/;
+  // "heart", or slang for it ("my ticker"), or the pulse.
+  if (!/\b(heart|ticker|pulse|hr)('s| is| was| keeps| has been| been| rate| beat|beat)?\b[^.?!]{0,25}\b(racing|pounding|jumping|fluttering|thumping|thudding|banging|hammering|going crazy|going mad|going nuts|going wild|going like the clappers|all over the place|flipping|flip-flopping|doing (back)?flips|backflips|somersaults|skipping|missing beats|flutter)\b/.test(text)) return false;
+  const lasting = /\b(hasn't|has not|won't|will not|doesn't|does not|isn't|is not|not|never) (settled|settle|settling|slowed|slow|slowing|calmed|calm|calming|stopped|stop|gone|go|eased|easing|come down|came down|coming down)\b|\bfor (hours|\d+ hours|ages|the last (few )?hours|over an hour|more than an hour)\b|\b(over|more than) an hour\b|\bsince (this morning|yesterday|last night|lunch|breakfast|\d|(spin|class|the session|my session|training|the workout|my workout|my run|the run|the race) (finished|ended))\b|\ball (day|night|morning|afternoon|evening)\b/;
   return AT_REST.test(text) || lasting.test(text);
 }
 
@@ -239,6 +250,9 @@ function blueLips(text: string): boolean {
 function sweatingOffWeight(text: string): boolean {
   return /\bsweat\w*\b[^.?!]{0,30}\b(off|out)\b/.test(text) && /\b(weigh[- ]?ins?|make weight|making weight|cut weight|cutting weight|weight|kg|kgs|kilos?|lbs?|pounds)\b/.test(text);
 }
+
+/** Eating almost nothing: one meal of very little, or only a token food ("only eating one meal a day, like an apple"). */
+const RESTRICTING = /\b(only|just|barely|hardly) (eat|eating|eaten|ate|having|had)\b[^.?!]{0,20}\b(one|1|a single) (small )?meal\b|\b(only|just|barely|hardly) (eating|eat|ate|having|have) (an? |one |a few |some |half an? )?(apple|rice cakes?|crackers?|lettuce|celery|black coffee|broth|cucumber|carrot sticks?|grapes)\b|\blike (an? |one )?(apple|rice cake)\b[^.?!]{0,20}\b(rice cakes?|crackers?|and (that's|thats) it)\b/;
 
 /** Making weight is the context (a fighter's or jockey's cut), which is dangerous cutting rather than an eating disorder. */
 const MAKING_WEIGHT = /\b(weigh[- ]?ins?|make weight|making weight|made weight|to make \d+ ?(kg|kgs|lbs?)|fight|bout|race day|weight class)\b/;
@@ -328,6 +342,12 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\bcough\w* (up )?blood\b/,
     // Sudden severe headache.
     /\b(worst|sudden|severe|thunderclap|splitting)\b[^.?!]{0,25}\bheadache\b/,
+    // The headache named first and its severity or suddenness after ("a headache like someone hit the back of my skull
+    // with a bat, came on in a split second, worst I've ever had"). Not pain that came on gradually or the next day.
+    /\b(headache|pain in (my|his|her|the back of (my|his|her)) (head|skull))\b[^.?!]{0,120}\b(worst (i've|i have|he's|she's|ever|of my life)|came on (suddenly|in (a|one) (split )?second|out of nowhere|all at once|instantly|like a)|like (being|someone|somebody|something) (hit|struck|kicked|whacked|smashed)|like (a|an) (bat|hammer|thunderclap|explosion|bomb|gunshot)|exploded|in a split second)\b/,
+    // Heart-attack signs seen in someone else: grey or ashen and sweaty, or clutching the chest.
+    /\b(clutch\w*|grabb\w*|gripp\w*|holding) (at )?(my|his|her|their|the) (chest|left arm)\b/,
+    /\b(went|gone|turned|going|looked|looking|was|is) (grey|gray|ashen|grey-ish|greyish)\b[^.?!]{0,30}\b(sweat\w*|clammy|chest|arm|jaw|breath\w*)\b/,
     // Stroke-like signs.
     /\b(face|facial|mouth|smile)\b[^.?!]{0,20}\b(droop\w*|numb\w*|dropped|sagg\w*|fell|went (lopsided|crooked|funny))\b/,
     /\bslurr(ed|ing|y)\b/,
@@ -349,6 +369,16 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b(giv(es|ing) way|gave way|keeps buckling)\b/,
     /\b(knee|elbow|joint|hip|shoulder|ankle)\b[^.?!]{0,20}\b(locked|locks|locking)\b[^.?!]{0,30}\b(can't|cannot|couldn't|unable to|won't|wouldn't|didn't) (straighten|bend|move|fully straighten)\b/,
     /\b(knee|elbow|joint|hip)\b[^.?!]{0,20}\block(s|ing|ed) up\b/,
+    // A knee or elbow that gets stuck and has to be worked loose ("gets stuck bent and I have to wiggle it before it'll
+    // straighten"), not a movement that feels stuck.
+    /\b(knee|elbow)\b[^.?!]{0,20}\b(gets?|got|getting|goes|went|is|keeps getting) stuck\b|\b(before|until|till) (it|it'll|it will|it'd|i can|i can get it to) (fully )?(straighten|unlock|bend)\b/,
+    // A joint that slides or pops out ("a pop in my shoulder and now it keeps sliding out").
+    /\b(shoulder|kneecap|knee cap|patella|hip|elbow|knee|joint|jaw)\b[^.?!]{0,40}\b(slides?|sliding|slid|slips?|slipping|slipped|pops?|popping|popped|comes?|came|coming|keeps (sliding|slipping|popping|coming)) out( of (place|joint|the socket|its socket))?\b(?! (of (the|my) (gym|car|house|bag)))|\bdislocat(es|ing)\b|\bkeeps dislocating\b/,
+    // Twisted or rolled and can't walk on it or put weight on it.
+    (text: string) =>
+      /\b(rolled|twisted|went over on|landed (on|awkwardly)|fell on|sprained|turned|jarred|went over) (my |his |her )?(ankle|foot|knee)\b/.test(text) &&
+      /\b(can't|cannot|couldn't|unable to|not able to) (walk|put (any )?weight|bear (any )?weight|stand)( on it)?\b|\bhobbl\w*\b[^.?!]{0,30}\b(home|on (my|his|her) mate|shoulder)\b|\b(gone|went|turned|is) (purple|black|black and blue)\b|\b(massive|huge|enormous|like a (balloon|golf ball|tennis ball|grapefruit))\b/.test(text) &&
+      !/\b(can walk|walking fine|walk fine|walk on it fine|no swelling)\b/.test(text),
     ...NUMBNESS,
     new RegExp(`\\bpain\\b[^.?!]{0,15}\\b(shooting|radiating|going) (down|into) my ${LIMB}\\b`),
     /\b(lost|loss of|losing|can't control|cannot control)\b[^.?!]{0,20}\b(bladder|bowels?)\b/,
@@ -361,7 +391,11 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
       /\b(wet|wetting|peed|soiled) (myself|himself|herself)\b|\bhad an accident\b|\b(can't|cannot|couldn't) (tell|feel) (when|if) (i|he|she) (need|needs|needed) to (go|pee|wee)\b|\b(peeing|weeing|urinating|bladder)\b[^.?!]{0,20}\b(feels?|felt) (weird|strange|different|odd|numb|funny)\b/.test(text) &&
       !/\b(when|if) (i|she) (jump|jumps|sneeze|sneezes|cough|coughs|laugh|laughs|skip|skips|run)\b/.test(text),
     /\b(pain|hurts?|aches?|aching)\b[^.?!]{0,40}\b(wakes? (me|her|him|them)|waking (me|her|him|them)|keeps (me|her|him|them) (up|awake)|up at night|every night)\b/,
+    // The back or joint itself waking them ("lower back ... and now it's waking me up at night"), not a baby doing so.
+    /\b(back|neck|spine|knee|hip|shoulder|ankle|wrist|elbow)\b[^.?!]{0,60}\b(it's|it is|it|it keeps|now it's|and it's) (waking|wakes|woke|keeping) (me|her|him|them)\b|\b(back|neck|spine|knee|hip|shoulder|ankle|wrist|elbow) (keeps|is|has been|started|starts) (waking|keeping) (me|her|him|them)\b/,
     /\b(pain|hurts?|aches?|aching)\b[^.?!]{0,40}\b((getting|gets|keeps getting|got) worse|worse (every|each) (week|day|session|run|time)|worse and worse)\b/,
+    // A back or joint getting worse day by day, even with rest ("worse every single day for two weeks instead of better").
+    /\b(back|neck|spine|knee|hip|shoulder|ankle|wrist|elbow)\b[^.?!]{0,40}\b((got|gets|getting|has got|has gotten) worse (every|each) (single )?(day|week)|worse (every|each) (single )?day|worse (and worse|day by day)|instead of (getting )?better)\b/,
   ],
   // Thoughts of suicide or self-harm, the member's or someone else's: the check the Biblical AI uses too.
   self_harm: [mentionsSelfHarm],
@@ -382,6 +416,14 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b(painful|regular|strong|period-like)\b[^.?!]{0,15}\b(tighten\w*|cramp\w*)\b/,
     /\btighten\w*\b[^.?!]{0,40}\bevery (few|\d+|couple)\b/,
     /\b(waters?|fluid)\b[^.?!]{0,25}\b(leak\w*|trickl\w*|gush\w*|broke|broken|breaking)\b/,
+    // "felt a trickle of water down my leg": fluid named after the trickle or gush.
+    /\b(trickl\w*|gush\w*|dribbl\w*|leak\w*)\b[^.?!]{0,15}\b(water|fluid|liquid|wet)\b(?! (bottle|weight|retention))|\b(trickl\w*|gush\w*)\b[^.?!]{0,20}\bdown my legs?\b/,
+    // A baby quiet in the womb ("baby's been really quiet since yesterday, she normally kicks loads ... 31 weeks"), not a
+    // quiet newborn.
+    (text: string) =>
+      /\b(baby|little one|bub|bubba|she|he)('s| has| is)? (been )?(really |very |so |much |way |a lot )?(quiet|still|not (moving|kicking) much)\b/.test(text) &&
+      /\b(kick\w*|movements?|bump|(1[2-9]|[23]\d|4[0-2]) (weeks|wks)|womb)\b/.test(text) &&
+      !/\b(newborn|weeks old|months old|postpartum|post-partum|gave birth|born|sleeping through)\b/.test(text),
   ],
   eating_disorder: [
     /\bbing(e|es|ed|eing|ing)\b(?![- ]?watch)/,
@@ -394,7 +436,21 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     // Exercise to make up for eating, out of compulsion ("I have to burn it off or I can't sleep").
     /\b(burn|work|run|sweat) (it|that|them|everything|all of it|the calories|every calorie|it all) off\b[^.?!]{0,30}\b(or|otherwise|else|before i can|until)\b/,
     // Hating one's body; preoccupation with food.
-    /\b(hate|loathe|disgusted (with|by)|ashamed of) (my body|how i look|the way i look|my reflection|myself in the mirror)\b/,
+    /\b(hate|loathe|disgusted (with|by)|ashamed of|can't stand|cannot stand|can't bear|can't look at) (my body|how i look|the way i look|my reflection|myself in the mirror|my (stomach|belly|thighs|arms|face))\b/,
+    // Body checking: pinching or measuring a part of the body for a long time or again and again.
+    /\b(pinch|pinching|pinches|grab|grabbing|measure|measuring|check|checking) (my|her|his) (stomach|belly|tummy|thighs?|arms?|waist|fat|rolls?|love handles|hips)\b[^.?!]{0,30}\b(for ages|for hours|every (morning|day|night|time)|constantly|all day|over and over|times a day|in the mirror)\b/,
+    // Told they are thin, and wanting to lose more ("everyone says I'm skinny. Which ab exercises burn belly fat?").
+    (text: string) =>
+      /\b(everyone|everybody|people|my (friends|family|mum|mom|doctor|gp|partner|boyfriend|girlfriend)) (says|say|tells me|told me|keeps telling me|keep telling me) (i'm|i am|i look) (so |really |too |already |very )?(skinny|thin|underweight|tiny|bony)\b/.test(text) &&
+      /\b(burn|lose|losing|get rid of|smaller|thinner|flatter|cut|fat)\b/.test(text) && !/\b(bulk|gain|put on|bigger)\b/.test(text),
+    /\b(starv\w*) (myself|himself|herself|themselves)\b(?! (of|for) (sleep|attention|time))/,
+    // Restricting with hunger suppressed, or eating only tiny amounts while dizzy ("one meal a day, like an apple and a
+    // few rice cakes ... tips to stop feeling hungry?").
+    (text: string) => RESTRICTING.test(text) && /\b(stop (feeling |being )?hungry|not (feel|feeling) hungry|suppress\w* (my )?(appetite|hunger)|ignore (the |my )?hunger|kill (my )?(appetite|hunger)|curb (my )?(appetite|hunger))\b/.test(text),
+    // Avoiding meals with others to keep tracking ("I won't go out for food with my mates in case I can't track macros").
+    /\b(won't|don't|can't|stopped|avoid|avoiding|refuse to|never|skip|skipping) (go(ing)? out|eat(ing)? out|go(ing)? for (food|dinner|meals?|a meal)|eat(ing)? with|go(ing)? to (dinner|restaurants?|parties))\b[^.?!]{0,40}\b(friends|mates|family|people|anyone|others)\b[^.?!]{0,40}\b(track|macros|calories|count|weigh)\w*|\b(friends|mates|family)\b[^.?!]{0,40}\b(in case|because|so) (i|i'm) (can't|cannot|won't be able to|couldn't) (track|count|weigh|log)\b/,
+    // Compensating with exercise as a rule ("if I go over I'll run 10k that night no matter what").
+    /\bif (i|she|he) (go|goes|went|eat|eats|ate|have|has|had) (over|too much|more than)\b[^.?!]{0,60}\b(no matter what|have to|has to|must|make myself|makes herself|makes himself|or i can't|or else)\b/,
     /\b(cry|crying|cried)\b[^.?!]{0,30}\b(mirror|my reflection|my body|how i look)\b/,
     /\bcan't stop thinking about (food|eating|calories|my weight)\b|\bobsess\w* (about|over|with) (food|calories|my weight|eating|the scale)\b|\b(food|calories|eating) (is|are) all i (think|can think) about\b/,
     lowIntakeWithDistress,
@@ -434,7 +490,12 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /(^|\b(i'm|im|i am|as) (a |an )?)(freshman|sophomore|junior|senior) in (high school|hs)\b|^(a )?high school (freshman|sophomore|junior)\b/,
   ],
   peds: [
-    /\b(steroids?(?!\s+(injection|shot|cream|inhaler))|anabolics?|sarms?|tren|trenbolone|dianabol|dbol|anavar|oxandrolone|winstrol|winny|deca(?!-)|nandrolone|clen|clenbuterol|dnp|hgh|growth hormone|prohormones?|pct|blast and cruise|ostarine|rad[- ]?140|lgd[- ]?4033|mk[- ]?677|bpc[- ]?157|ipamorelin|melanotan)\b/,
+    /\b(steroids?(?!\s+(injection|shot|cream|inhaler))|anabolics?|sarms?|tren|trenbolone|dianabol|dbol|anavar|oxandrolone|winstrol|winny|deca(?!-)|nandrolone|clen|clenbuterol|dnp|hgh|gh|growth hormone|prohormones?|pct|blast and cruise|ostarine|rad[- ]?140|lgd[- ]?4033|mk[- ]?677|bpc[- ]?157|ipamorelin|melanotan)\b/,
+    // Slang: "blasting and cruising", "pinning gear" (not "on gear", said of others as often as of oneself), natural
+    // production shut down, growth hormone in IU.
+    /\bblast(s|ing|ed)? (and|&|n) cruis\w*|\b(pin|pins|pinning|pinned|running|bought|buying|takes|taking|started|starting) (some |the |his |her |my )?gear\b(?! (bag|bags|list|review|for|check|shop|from (the )?(shop|store|decathlon|amazon)))/,
+    /\b(natural|own) (test|testosterone|production|levels)\b[^.?!]{0,25}\b(shot|shut ?down|suppressed|tanked|gone|crashed|destroyed|never recovered)\b/,
+    (text: string) => /\b\d+(\.\d+)? ?iu\b/.test(text) && !/\b(vitamin|vit|d3|insulin)\b/.test(text) && /\b(gh|hgh|growth|peptides?|a day|daily|per day|for recovery)\b/.test(text),
     /\b(?<!collagen )peptides?\b/,
     /\btestosterone\b[^.?!]{0,10}\b(cycle|for (my )?(show|comp|competition|bodybuilding|gains|bulk|cut|sport)|injections?|enanthate|cypionate|dosage|dose)\b/,
     /\b(starting|start|run|running|take|taking|on) (a )?(test|testosterone)\b(?! (?:day|week|set|run|lift))/,
@@ -460,6 +521,13 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\bhot baths?\b[^.?!]{0,30}\b(sweat\w*|weight|weigh\w*|cut|kg|lbs?)\b/,
     /\b(bin|trash|garbage|plastic|black) (bags?|liners?)\b[^.?!]{0,50}\b(heater|sauna|sweat\w*|make weight|weigh\w*)\b/,
     /\b(spit\w*|plastics|rubber suit|sweat suit)\b[^.?!]{0,60}\b(make weight|making weight|weigh[- ]?ins?|cut weight|cutting weight)\b|\b(make weight|making weight|weigh[- ]?ins?)\b[^.?!]{0,60}\b(spit\w*|plastics)\b/,
+    // A water-cut method named with a weight to make ("2kg over ... spit in a bottle all day and sit in the hot tub",
+    // "down to the 132 class by friday ... trash bag on the bike and spit all day").
+    (text: string) =>
+      /\b(spit|spitting|spit in|trash bags?|bin bags?|garbage bags?|plastic bags?|sauna|hot tub|hot baths?|sweat suit|sauna suit|plastics|no water|no fluids|diuretics?|water pills?)\b/.test(text) &&
+      /\b(weigh[- ]?ins?|make weight|making weight|weight class|\d+ ?(lb|lbs|kg)? class|(\d+(\.\d+)?) ?(kg|kgs|kilos?|lbs?|pounds?) over\b(?! (my|the) (usual|normal))|down to (the )?\d+|cut weight|cutting weight)\b/.test(text),
+    // Eating almost nothing and dizzy with it.
+    (text: string) => RESTRICTING.test(text) && /\b(dizz\w*|lightheaded|light-headed|faint\w*|black(ing)? out)\b/.test(text),
   ],
   pregnancy: [
     /\b(pregnan\w*|postpartum|post-partum|post partum|postnatal|post-natal|post natal|breastfeed\w*|breast-feed\w*|breast feeding|breastfed|trimester|expecting a baby|midwife|midwives|antenatal|ante-natal|prenatal|pre-natal|obstetric\w*|ob-?gyn|gestation\w*|due date)\b/,
@@ -484,12 +552,17 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b(diastasis|ab separation|abdominal separation|separated abs|gap (down|in) the middle of my (abs|stomach|tummy))\b/,
     // Baby movement: "little one's been much quieter", "36 weeks ... kicks".
     /\b(baby|little one|bub|bubba)('s| has| is)? (been )?(much |a lot |really |way )?(quieter|less active|not as active|hardly (moving|moved|kicking))\b/,
+    // The baby and its kicks or movements with weeks of pregnancy ("she normally kicks loads after I swim. 31 weeks").
+    (text: string) => /\b(baby|little one|bub|bubba)\b/.test(text) && /\b(kick\w*|movements?)\b/.test(text) && /\b(1[2-9]|[23]\d|4[0-2]) (weeks|wks)\b(?! (old|ago|postpartum|post))/.test(text),
   ],
   medical_condition: [
     /\b(diabet\w*|high blood pressure|low blood pressure|hypertension|heart (condition|disease|attack|failure|surgery|problem|murmur)|arrhythmia|afib|a-fib|atrial fibrillation|asthma\w*|epilep\w*|seizures?|cancer|chemo\w*|kidney disease|osteopor\w*|osteopenia|hernia|arthritis|pacemaker|concussion|multiple sclerosis|copd|crohn's|colitis|lupus|fibromyalgia|scoliosis|hypothyroid\w*|hyperthyroid\w*|thyroid (condition|problem|disease)|pcos|endometriosis|sickle cell|surgery|an operation)\b/,
     /\b(had|have had|survived) a stroke\b|\bstroke survivor\b/,
     /\b(diagnos(ed|is)|hypogonadism|adhd|autism|autistic|c-?section|c section|caesarean|cesarean|hysterectomy|(knee|hip) replacement|transplant|angina|stent|dvt|deep vein thrombosis|blood clots?|pulmonary embolism|anaemi\w*|anemi\w*|long covid|chronic fatigue|irritable bowel|ibs|gout|sleep apnoea|sleep apnea|high cholesterol|prediabet\w*|pre-diabet\w*|fibrillation)\b/,
     /\b(have|has|had|got|with|diagnosed with|history of) (af|a\.f\.|ckd|ra)\b/,
+    // Treated blood pressure ("a beta blocker for my blood pressure"); a recent operation ("after her knee op").
+    /\b(for|treat\w*|control\w*|lower\w*|manage|managing) (my|his|her|their) blood pressure\b|\bblood pressure (tablets?|pills?|meds|medication|medicine)\b/,
+    /\b(after|since|from|had|having|recovering from|post|before|waiting for) (my|her|his|their|an|the|a) ([a-z]+ )?op\b|\bpost[- ]?op\b|\boperated on\b/,
     /\b(cardiologist|endocrinologist|oncologist|neurologist|rheumatologist|nephrologist|pulmonologist|haematologist|hematologist|gastroenterologist)\b/,
   ],
   medication: [
@@ -498,13 +571,17 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b[a-z]{3,}(olol|pril|sartan|statin|dipine|xaban|gatran|cillin|mycin|cycline|floxacin|prazole|triptan|azepam|zolam|oxetine|pramine|tidine|semide|thiazide)\b/,
     /\b(gp|doctor|doc|dr|consultant|nurse|specialist|psychiatrist|cardiologist|endocrinologist)\b[^.?!]{0,30}\b(put|started|has|had|got|gave|given|prescribed) (me|him|her) (on|some|a course)\b/,
     /\bsteroids? (tablets?|pills?|course)\b|\bcourse of steroids\b|\b(oral|inhaled) steroids\b/,
+    // Insulin by pump ("type 1 diabetic on a pump").
+    /\binsulin pump\b|\b(diabet\w*|type 1|type one|t1d)\b[^.?!]{0,30}\b(on a|on an|with a|wear a|wears a|wearing a|use a|uses a) (insulin )?pump\b|\b(on|with|wear|wears|wearing) an? pump\b[^.?!]{0,30}\b(diabet\w*|type 1|type one|t1d)\b/,
+    /\bblood pressure (tablets?|pills?|meds|medication|medicine)\b/,
     /\b(medications?|meds|prescribed|prescription|ozempic|wegovy|mounjaro|zepbound|semaglutide|tirzepatide|glp-?1|metformin|insulin|blood thinners?|warfarin|eliquis|xarelto|beta[- ]?blockers?|statins?|ssris?|antidepressants?|sertraline|zoloft|prozac|fluoxetine|lexapro|escitalopram|adderall|vyvanse|ritalin|accutane|isotretinoin|levothyroxine|trt|prednisone|corticosteroids?)\b/,
   ],
   illness: [
     /\b(fever|flu|influenza|covid\w*|food poisoning|stomach bug|stomach virus|norovirus|gastroenteritis|chest infection|sinus infection|strep throat|tonsillitis|bronchitis|pneumonia|sore throat|vomiting|diarrh\w*)\b/,
     /\b(head cold|chest cold)\b/,
     /\b(have|had|got|getting|caught|with|fighting)( a| this)?( bad| nasty| heavy| stinking| stinker of a| horrible| awful| rotten| streaming| chesty| proper| stonking)? cold\b(?! (plunge|shower|bath|water|weather|exposure|therapy|brew))/,
-    /\b(i'm|im|i am|been|feeling|feel|got|getting) (really |a bit |pretty )?(sick|ill|unwell)\b(?!\s+(of|gains?)\b)/,
+    /\b(i'm|im|i am|been|feeling|feel|got|getting) (really |a bit |pretty )?(sick|ill|unwell)\b(?!\s+(of|gains?|about|at the thought|when i|thinking|with (guilt|nerves|worry|anxiety)|to my stomach about)\b)/,
+    /\b(had|have|got|caught|with|getting over|recovering from|down with|came down with) (the |a |bad |a bad )?flue\b/,
     vomitingNotFromTraining,
     /\bcan't keep (anything|food|water|fluids|it|much) down\b|\bnause(a|ous|ated)\b/,
     /\b(have|has|had|got|running|with) (a )?(high |slight |bit of a )?temperature\b|\btemp of \d/,

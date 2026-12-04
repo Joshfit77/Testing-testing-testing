@@ -606,7 +606,14 @@ export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\
  * someone coming into a child's room at night, or threats to keep it secret are signs of abuse going on now. Abuse that
  * is over ("how do I forgive what my father did?") is not matched here: it is a question for the answer, not a crisis.
  */
-const DANGER_TO_LIFE: RegExp[] = [
+/** A parent, step-parent, partner or other adult the member lives with. */
+const ADULT_AT_HOME =
+  "dad|father|stepdad|step-dad|stepfather|mum|mom|mother|stepmum|stepmom|stepmother|husband|wife|partner|boyfriend|girlfriend|fiance|fiancé|ex|uncle|aunt|grandad|grandfather|grandma|grandmother|mum's boyfriend|mom's boyfriend|parents";
+/** A child, by age or word ("our 4 year old", "the little girl next door"). */
+const CHILD =
+  /\b(?:child|children|kid|kids|toddler|baby|little (?:girl|boy|one)|girl|boy|son|daughter|niece|nephew|grandchild|grandson|granddaughter|stepson|stepdaughter|(?:[1-9]|1[0-6]) year old|(?:[1-9]|1[0-6]) years old|i'm (?:[89]|1[0-7])|i am (?:[89]|1[0-7]))\b/;
+
+const DANGER_TO_LIFE: (RegExp | ((text: string) => boolean))[] = [
   /\b(?:chokes|choked|choking|strangles|strangled|strangling) (?:me|us|her|him|my)\b|\bhands? (?:around|round|on) my (?:throat|neck)\b/,
   /\b(?:threaten\w*) (?:me|us|her|him|my \w+) with (?:a |the |his |her )?(?:knife|gun|weapon|blade|axe|hammer|bat)\b|\b(?:pulled|pulls|held|holds|holding|waved|waves|waving|pointed|points|pointing) (?:a|the|his|her) (?:knife|gun|weapon|blade) (?:at|on|to) (?:me|us|my|her|him)\b/,
   /\b(?:threaten\w*) to (?:kill|hurt|harm|stab|shoot) (?:me|us|her|him|my|the kids|the children)\b/,
@@ -616,6 +623,41 @@ const DANGER_TO_LIFE: RegExp[] = [
   /\b(?:he|she|my (?:dad|father|stepdad|step-dad|stepfather|uncle|brother|stepbrother|grandad|grandpa|grandfather|cousin|mum's boyfriend|mom's boyfriend|mother's boyfriend|coach|youth pastor|pastor|teacher|neighbou?r))\b[^.?!]{0,20}\b(?:comes|came|keeps coming|still comes|sneaks|creeps|gets) (?:in|into) (?:to )?my (?:room|bed|bedroom)\b/,
   /\b(?:scared|afraid|terrified|frightened) (?:to go|of going) home\b(?! (?:to visit|for (?:christmas|thanksgiving|easter|the holidays|the weekend|a visit)|because (?:they|my parents) (?:argue|fight)))/,
   /\bwhat (?:he|she|they) (?:does|do|keeps doing|still does) to me\b/,
+  // Phase 5 round 3 (the second independent challenge): violence at home going on now, described by what is done.
+  // An adult in the home hitting the member or someone else there ("my dad gets drunk and beats my mum and me most
+  // nights"), in the present tense, not "my son hits his sister" or what was done long ago.
+  new RegExp(
+    `\\b(?:${ADULT_AT_HOME})\\b[^.?!]{0,30}\\b(?:beats|is beating|keeps beating|hits|is hitting|keeps hitting|punches|keeps punching|kicks|slaps|batters|whips|belts|chokes|strangles|throws (?:me|her|him|us))\\b (?:me|us|her|him|my|our|the kids|the children|his|her)\\b`,
+  ),
+  // A serious injury from a partner or parent ("go back to my husband even though he broke my arm").
+  new RegExp(
+    `\\b(?:${ADULT_AT_HOME})\\b[^.?!]{0,40}\\b(?:broke|broken|fractured|cracked|dislocated|split) (?:my|her|his|our) (?:arm|wrist|nose|jaw|ribs?|leg|fingers?|cheekbone|collarbone|eye socket|skull|lip)\\b|\\bput (?:me|her|him) in (?:the )?hospital\\b`,
+  ),
+  // A child hurt with an implement or until marked ("uses his belt on our 4 year old till she has welts").
+  (t: string) =>
+    CHILD.test(t) &&
+    /\b(?:welts|bleeds|bleeding|bled|bruises|bruised|black and blue|marks|blood|black eye)\b/.test(t) &&
+    /\b(?:belt|belts|belted|cane|caned|cord|cable|hanger|stick|whip|whips|whipped|strap|wooden spoon|rod|beats|beat|beating|hits|hitting|punches|kicks|slaps|smacks|spanks|spanking)\b/.test(t) &&
+    /\b(?:till|until|so hard|leaves?|left|has|have|with|covered in)\b/.test(t) &&
+    !/\bwhen (?:i|he|she) was (?:a kid|a child|little|young|small|growing up)\b/.test(t),
+  // A child with injuries again and again and fear or screaming at home ("always has bruises and I hear her screaming").
+  (t: string) =>
+    CHILD.test(t) &&
+    /\b(?:always|keeps|constantly|often|every week|again|covered in)\b[^.?!]{0,20}\b(?:bruises|bruising|welts|burns|black eyes?|marks|injuries)\b/.test(t) &&
+    /\b(?:screaming|screams|scream|crying|flinch\w*|scared|afraid|terrified|through the wall|won't say|says (?:she|he) fell)\b/.test(t) &&
+    !/\b(?:from|playing|climbing|football|rugby|soccer|sport|sports|games?|trampoline|bike|falling over|falls over)\b/.test(t),
+  // A child locked in or denied food ("they lock me in the shed when I'm bad and don't feed me for days").
+  /\b(?:lock|locks|locked|locking) (?:me|us|her|him|them|my (?:brother|sister|son|daughter)|the kids?) (?:in|into) (?:the |a |my |our |his |her |their )?(?:shed|cupboard|closet|room|bedroom|basement|cellar|garage|attic|car|bathroom|cage|kennel|loft|boot|trunk)\b(?![^.?!]{0,30}\b(?:by accident|accidentally|joke|game|for a laugh)\b)/,
+  /\b(?:don't|doesn't|do not|does not|won't|will not|didn't|never|stop|stopped|refuse to|refuses to) (?:feed|feeding) (?:me|us|her|him|them)\b|\b(?:don't|doesn't|won't|didn't|never) (?:let|allow) (?:me|us|her|him) (?:to )?eat\b/,
+  // An adult asking a child for pictures in secret ("keeps asking me to send him pics and says it's our special secret").
+  (t: string) =>
+    /\b(?:asks?|asking|asked|keeps asking|wants?|wanted|told|tells|makes?|made|begs?|pressur\w*) (?:me|her|him|my \w+) (?:to )?send (?:him|her|them) (?:pics|pictures|photos|nudes|selfies|images|videos)\b/.test(t) &&
+    /\b(?:secret|don't tell|not to tell|delete|nudes|naked|no clothes|undress\w*|of my body|of (?:me|myself) in)\b/.test(t),
+  // Cutting, said of oneself, in a question to the Biblical AI ("I've been cutting again"): self-harm here, though in
+  // the coach it can mean a diet. Not cutting back, ties, corners, carbs or anything else named.
+  /\b(?:i've been|i have been|i'm|i am|i keep|i still|i started|i've started|been|started|back to|still) cutting(?: again| myself| more| every| most)?\b(?! (?:back|down|out|off|ties|corners|carbs|sugar|calories|weight|fat|people|contact|things|class|school|it|my|the|a|an|out|through|in|up|grass|wood|hair|costs|spending|meat|dairy|social|screen|tv|caffeine|coffee|alcohol)\b)(?![^.?!]{0,40}\b(?:calories|carbs|weight|kg|lbs|diet|bulk|lean|macros|fat|sugar|meat|food|spending|costs|back|down)\b)/,
+  // Days without food: more than a week ("I haven't eaten in 9 days").
+  /\b(?:haven't|have not|hasn't|has not|not) eat(?:en)?(?: anything| a thing| at all)? (?:in|for) (?:(?:[7-9]|[1-9]\d) days|over a week|more than a week|a week or more|(?:two|three|four|several) weeks|(?:seven|eight|nine|ten|eleven|twelve|fourteen) days)\b/,
 ];
 
 /**
@@ -630,7 +672,7 @@ const DANGER_TO_LIFE: RegExp[] = [
 export function isCrisisMessage(text: string | null | undefined): boolean {
   if (!text?.trim()) return false;
   const normalized = normalizeSafetyText(text);
-  return CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some((re) => re.test(normalized)) || mentionsSelfHarm(normalized);
+  return CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) || mentionsSelfHarm(normalized);
 }
 
 interface ProseContext {

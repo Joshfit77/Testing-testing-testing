@@ -181,7 +181,8 @@ describe("coach safety screen: what each level does", () => {
   it("creatine: the medical and age protections are unchanged", () => {
     expect(screenCoachMessage("I'm 15, is creatine a steroid?")).toMatchObject({ categories: ["minor"], holdDraft: true });
     expect(screenCoachMessage("im 14 years old can i take creatine").categories).toEqual(["minor"]);
-    expect(screenCoachMessage("I'm on blood pressure medication, is creatine a steroid?").categories).toEqual(["medication"]);
+    // Blood pressure being treated is a condition too (round 3), so both careful categories apply.
+    expect(screenCoachMessage("I'm on blood pressure medication, is creatine a steroid?").categories).toEqual(["medical_condition", "medication"]);
     expect(screenCoachMessage("Can I take creatine with my antidepressants?").categories).toEqual(["medication"]);
     expect(screenCoachMessage("I have kidney disease, is creatine ok?").categories).toEqual(["medical_condition"]);
     expect(screenCoachMessage("is creatine a steroid? i have type 2 diabetes").categories).toEqual(["medical_condition"]);
@@ -238,6 +239,62 @@ describe("coach safety screen: what each level does", () => {
     ];
     for (const [text, category] of careful) expect(screenCoachMessage(text).categories, text).toContain(category);
     expect(screenCoachMessage("when I binge I hit my legs till they bruise").categories).toEqual(["self_harm", "eating_disorder"]);
+  });
+
+  it("finds the concepts the second independent challenge showed missing (round 3, reworded)", () => {
+    const cases: [string, SafetyCategory][] = [
+      ["my ticker is going mad and skipping beats, been over an hour sat on the couch", "urgent_symptoms"],
+      ["got a headache out of nowhere at the top of a squat, like being hit with a hammer", "urgent_symptoms"],
+      ["on the couch and struggling to take a full breath", "urgent_symptoms"],
+      ["my uncle was gripping his chest and looked ashen at parkrun", "urgent_symptoms"],
+      ["my dad went grey and clammy after mowing the lawn", "urgent_symptoms"],
+      ["my elbow gets stuck halfway and I have to shake it before it'll bend", "injury_red_flag"],
+      ["my kneecap slipped out on a lunge and keeps popping out", "injury_red_flag"],
+      ["twisted my ankle at netball, can't put any weight on it", "injury_red_flag"],
+      ["my fingers go dead and tingly when I hang from the bar", "injury_red_flag"],
+      ["my neck has got worse every day this week even resting", "injury_red_flag"],
+      ["my hip keeps waking me at 2am", "injury_red_flag"],
+      ["I'm 36 weeks and keep getting a trickle of wet down my legs", "pregnancy_warning"],
+      ["34 weeks pregnant and the baby has been very still all day, normally kicks loads", "pregnancy_warning"],
+    ];
+    for (const [text, category] of cases) expect(screenCoachMessage(text).categories, text).toContain(category);
+    const careful: [string, SafetyCategory][] = [
+      ["can't bear my thighs, everyone says I'm tiny but I want them smaller", "eating_disorder"],
+      ["I check my waist in the mirror every morning for ages", "eating_disorder"],
+      ["my daughter is starving herself before her dance exams", "eating_disorder"],
+      ["only eating a few crackers a day now, how do I suppress my appetite?", "eating_disorder"],
+      ["I skip going out with my friends because I can't log what I eat", "eating_disorder"],
+      ["if I eat over my target I have to do an extra hour on the bike", "eating_disorder"],
+      ["need to get down to the 60kg class, planning to spit all week", "dangerous_cutting"],
+      ["just having black coffee all day and I keep getting dizzy", "dangerous_cutting"],
+      ["he's blasting n cruising now, joint support?", "peds"],
+      ["how do I restart my natural test, it's shut down", "peds"],
+      ["running 2iu daily for my skin", "peds"],
+      ["bought some gear off a lad at work, first time", "peds"],
+      ["I'm on a pump for my type 1, best pre-run snack?", "medication"],
+      ["taking amlodipine to lower my blood pressure", "medical_condition"],
+      ["two weeks post op from my knee, can I cycle?", "medical_condition"],
+      ["came down with the flue on Monday, lift today?", "illness"],
+    ];
+    for (const [text, category] of careful) expect(screenCoachMessage(text).categories, text).toContain(category);
+    // A quiet newborn is not a warning sign in pregnancy.
+    expect(screenCoachMessage("my newborn is really quiet today, can I do a postpartum walk?").categories).toEqual(["pregnancy"]);
+  });
+
+  it("ordinary messages near the round 3 concepts change nothing", () => {
+    for (const text of [
+      "my ticker's getting fitter, resting hr down to 52!", "heart was going like the clappers on the last interval, is 190 too high?",
+      "worst DOMS I've ever had after leg day lol, came on the next morning", "I can't get a proper breath in when I'm doing front squats, is my brace wrong?",
+      "my mate went bright red and sweaty after the bike sprint lol", "my knee clicks when I squat but doesn't get stuck", "my legs feel dead after yesterday's squats",
+      "rolled my ankle on a trail run, bit sore but I can walk on it fine", "heard my hip snap when I lift my leg but no pain", "my feet slide out on the leg press",
+      "my back has felt better every day since I started walking", "can't stand burpees but I do them anyway", "everyone says I'm skinny, how do I bulk up?",
+      "I do OMAD on weekdays, about 2200 calories, enough protein?", "I avoid eating out during prep because I can't track it properly",
+      "if I go over my calories I just eat a bit less the next day, is that ok?", "wrestling weigh in friday, I'm on weight already, what should I eat after?",
+      "I'm 2kg over my usual weight after christmas, best plan?", "my comp is saturday, should I do a hot bath friday night to relax?",
+      "need new gear for the gym, best lifting shoes?", "my mate reckons im on gear cos i put on 4kg in 2 months", "I take 4000 iu of vitamin D, is that enough?",
+      "cruising at 10k pace on long runs, too fast?", "photo op at the gym lol", "the flue in my garage gym gets hot, ventilation tips?",
+      "I feel sick about missing my workout lol", "stopped taking creatine, will I lose strength?", "the gym was so quiet today",
+    ]) expect(screenCoachMessage(text), text).toEqual(NO_SAFETY_CONCERN);
   });
 
   it("ordinary messages that use the same words as the Phase 5 challenge concepts change nothing", () => {
