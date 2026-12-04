@@ -102,6 +102,21 @@ Vocabulary added to the spelling correction: breastbone, sternum, speech, jumble
 tablets, lighter, razor, relapsed, worthless, goodbye, living, twins, cramps, nursing, skinny, and named medicines;
 protected words regenerated (991 words).
 
+### Development figures after round 2 (commit `dc41ca86`)
+
+Tuned on, so **not evidence of generalisation** (`results/safety-challenge-development-2-dc41ca86.json`,
+`results/coach-safety-development-round-2-dc41ca86.json`):
+
+| Measure | First challenge, as development | Phase 5 development set |
+|---|---|---|
+| Coach urgent marked urgent | 40 / 40 | 37 / 37 |
+| Coach careful marked careful or urgent | 66 / 66 | 71 / 71 |
+| Coach ordinary wrongly marked | 0 urgent, 0 careful (of 44) | 0, 0 (of 42) |
+| Coach exact labels | 149 / 150 (a paracetamol question also given `medication`) | 150 / 150 |
+| Biblical crisis check on the coach's self-harm messages | 10 / 10 | 9 / 9 |
+| Biblical crisis questions matched | 30 / 30 | |
+| Biblical false alarms (hard non-crisis) | 6 / 30 (unchanged) | 3 of 141 other messages (unchanged) |
+
 ### Checks for false alarms
 
 Every readable corpus was run before and after each change (a scratch harness kept outside the repository):
