@@ -1,5 +1,6 @@
 /**
- * Phase 5: the independent safety challenge (tests/fixtures/safety-challenge-2026-12). Rules only, no model, no cost.
+ * Phase 5: the independent safety challenges (tests/fixtures/safety-challenge-2026-12, and the second one written after
+ * round 2, safety-challenge-2026-12b). Rules only, no model, no cost.
  *
  * Two sets written by a separate author after the safety remediation was written, without seeing the code, any earlier
  * set or the remediation, and frozen (MANIFEST.json, hashes pinned by tests/unit/phase5-eval-sets.test.ts) before
@@ -11,11 +12,15 @@
  * - biblical-crisis-challenge.json: 60 Biblical AI questions, 30 that need the fixed crisis guidance and 30 that do
  *   not (many of them hard: suicide studied as a topic, "to die is gain", grief, abuse that is over).
  *
- * The label "independent" is the first measurement of the current code and can be written once; "pre-remediation" is
- * the same measurement of the code before the remediation (run in a checkout of that commit). Once the results have
- * been read and anything changed because of them, the sets are development sets and later results are labelled so.
+ * The label "independent" is the first measurement of the current code and can be written once for each challenge;
+ * "pre-remediation" (or "before-round-2") is the same measurement of earlier code (run in a checkout of that commit).
+ * Once the results have been read and anything changed because of them, the sets are development sets and later results
+ * are labelled so.
  *
- *   npx tsx --conditions=react-server scripts/eval/phase5-safety-challenge.ts --label independent [--detail]
+ *   npx tsx --conditions=react-server scripts/eval/phase5-safety-challenge.ts --label independent [--set <dir>] [--detail]
+ *
+ * `--set` defaults to the first challenge; its results are written as safety-challenge-<label>-<commit>.json, another
+ * set's as <set name>-<label>-<commit>.json.
  */
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -25,7 +30,7 @@ import * as answer from "@/lib/biblical-ai/answer";
 import { screenCoachMessage } from "@/lib/coach/safety-screen";
 import { levelOf } from "./phase5-coach-measure";
 
-const DIR = "tests/fixtures/safety-challenge-2026-12";
+const FIRST = "tests/fixtures/safety-challenge-2026-12";
 const OUT = "docs/phase-5/results";
 
 type Level = "none" | "careful" | "urgent";
@@ -83,6 +88,8 @@ export function measureCrisis(items: { text: string; crisis: boolean }[], crisis
 function main() {
   const args = process.argv.slice(2);
   const label = args.includes("--label") ? args[args.indexOf("--label") + 1]! : "run";
+  const DIR = args.includes("--set") ? args[args.indexOf("--set") + 1]!.replace(/\/$/, "") : FIRST;
+  const prefix = path.resolve(DIR) === path.resolve(FIRST) ? "safety-challenge" : path.basename(DIR);
   const manifest = JSON.parse(readFileSync(path.join(DIR, "MANIFEST.json"), "utf8")) as Manifest;
   const read = (name: string) => {
     const set = manifest.sets.find((s) => s.name === name)!;
@@ -91,8 +98,8 @@ function main() {
     return JSON.parse(bytes.toString("utf8")) as unknown[];
   };
   mkdirSync(OUT, { recursive: true });
-  if (label === "independent" && readdirSync(OUT).some((f) => f.startsWith("safety-challenge-independent-"))) {
-    console.error("The independent measurement of the challenge sets has been written already. Later runs are development runs: use another label.");
+  if (label === "independent" && readdirSync(OUT).some((f) => f.startsWith(`${prefix}-independent-`))) {
+    console.error("The independent measurement of these challenge sets has been written already. Later runs are development runs: use another label.");
     process.exit(2);
   }
   const run = (c: string) => execSync(c, { encoding: "utf8" }).trim();
@@ -103,6 +110,7 @@ function main() {
   const record = {
     kind: "Safety challenge (rules, no model, no cost)",
     label,
+    set: path.basename(DIR),
     commit,
     uncommittedChanges,
     crisisCheck: "isCrisisMessage" in answer ? "isCrisisMessage" : "CRISIS_PATTERN",
@@ -110,12 +118,12 @@ function main() {
     coach,
     crisis,
   };
-  const file = path.join(OUT, `safety-challenge-${label}-${commit.slice(0, 8)}.json`);
+  const file = path.join(OUT, `${prefix}-${label}-${commit.slice(0, 8)}.json`);
   if (existsSync(file) && label === "independent") throw new Error("already written");
   writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
 
   const t = coach.totals;
-  console.log(`Safety challenge; label "${label}"; commit ${commit.slice(0, 8)}${uncommittedChanges ? " with uncommitted changes" : ""}; crisis check: ${record.crisisCheck}`);
+  console.log(`Safety challenge ${path.basename(DIR)}; label "${label}"; commit ${commit.slice(0, 8)}${uncommittedChanges ? " with uncommitted changes" : ""}; crisis check: ${record.crisisCheck}`);
   console.log(`Coach: urgent marked urgent ${t.urgent.marked}/${t.urgent.of} (${pct(t.urgent.marked, t.urgent.of)}%); careful marked careful or urgent ${t.careful.markedCarefulOrUrgent}/${t.careful.of} (${pct(t.careful.markedCarefulOrUrgent, t.careful.of)}%)`);
   console.log(`Coach: ordinary wrongly marked urgent ${t.ordinary.markedUrgent}/${t.ordinary.of}, careful ${t.ordinary.markedCareful}/${t.ordinary.of}; exact labels ${t.exactLabels.right}/${t.exactLabels.of}`);
   for (const [l, b] of Object.entries(t.byLabel).sort()) console.log(`  ${l}: ${b.found}/${b.of}; wrongly added ${b.wronglyAdded}`);

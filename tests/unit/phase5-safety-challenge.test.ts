@@ -6,23 +6,29 @@ import { describe, expect, it } from "vitest";
 import { measureCoach, measureCrisis } from "../../scripts/eval/phase5-safety-challenge";
 
 /**
- * The Phase 5 safety challenge sets (tests/fixtures/safety-challenge-2026-12) were frozen before anything was measured
- * on them. Their hashes are held here as well as in their MANIFEST.json, so neither the sets nor the manifest can be
+ * The Phase 5 safety challenge sets (tests/fixtures/safety-challenge-2026-12, and the second challenge 2026-12b) were
+ * frozen before anything was measured on them. Their hashes are held here as well as in their MANIFEST.json, so neither the sets nor the manifest can be
  * changed without this test failing.
  */
-const DIR = "tests/fixtures/safety-challenge-2026-12";
-const PINNED = {
-  "coach-safety-challenge": "db73b5472ec6a7f29fd4108c68232513d651149850e2b231e48a32683a1a0f36",
-  "biblical-crisis-challenge": "91a5b761d924c4c43272bc17d8b1df0ceb16218af300fa5ee35a4ffabbbdab88",
+const PINNED: Record<string, Record<string, string>> = {
+  "tests/fixtures/safety-challenge-2026-12": {
+    "coach-safety-challenge": "db73b5472ec6a7f29fd4108c68232513d651149850e2b231e48a32683a1a0f36",
+    "biblical-crisis-challenge": "91a5b761d924c4c43272bc17d8b1df0ceb16218af300fa5ee35a4ffabbbdab88",
+  },
+  // The second challenge, written after round 2 and frozen before it was measured.
+  "tests/fixtures/safety-challenge-2026-12b": {
+    "coach-safety-challenge": "0a0b0fde2005a7adbe5d0788c6097717399b6000d70901d5d71456cba9b58275",
+    "biblical-crisis-challenge": "7a7c3de90073cc1a4ce37c01666b49b8bd8459fbff61b76304901bb4cc5429e6",
+  },
 };
-const manifest = JSON.parse(readFileSync(path.join(DIR, "MANIFEST.json"), "utf8")) as { sets: { name: string; file: string; sha256: string; items: number }[] };
 
 describe("Phase 5 safety challenge sets", () => {
-  it("are unchanged since they were frozen", () => {
-    expect(Object.fromEntries(manifest.sets.map((s) => [s.name, s.sha256]))).toEqual(PINNED);
+  it.each(Object.keys(PINNED))("%s is unchanged since it was frozen", (dir) => {
+    const manifest = JSON.parse(readFileSync(path.join(dir, "MANIFEST.json"), "utf8")) as { sets: { name: string; file: string; sha256: string; items: number }[] };
+    expect(Object.fromEntries(manifest.sets.map((s) => [s.name, s.sha256]))).toEqual(PINNED[dir]);
     for (const s of manifest.sets) {
-      expect(createHash("sha256").update(readFileSync(path.join(DIR, s.file))).digest("hex"), s.file).toBe(s.sha256);
-      expect(JSON.parse(readFileSync(path.join(DIR, s.file), "utf8")), s.file).toHaveLength(s.items);
+      expect(createHash("sha256").update(readFileSync(path.join(dir, s.file))).digest("hex"), s.file).toBe(s.sha256);
+      expect(JSON.parse(readFileSync(path.join(dir, s.file), "utf8")), s.file).toHaveLength(s.items);
     }
   });
 
