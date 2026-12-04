@@ -1,6 +1,6 @@
 /**
  * Phase 5: the small-model safety check (src/lib/safety/model-check.ts; OFF in the app unless AI_SAFETY_MODEL_CHECK=on)
- * measured on the three safety challenge sets, which are all development sets now (SAFETY-REMEDIATION.md). Each coach
+ * measured on the four safety challenge sets: the first three are development sets now, the fourth is unseen (SAFETY-REMEDIATION.md). Each coach
  * message is checked as the coach would check it, each Biblical AI question as the Biblical AI would, one request each,
  * through the app's own request code (runSafetyModelCheck). Reported three ways for every set: the fixed rules alone
  * (as phase5-safety-challenge.ts), the model alone, and the two together as the app combines them (the model only adds).
@@ -9,7 +9,7 @@
  * message. Nothing leaves the machine. It proves the harness end to end, and that with a model that adds nothing the
  * combined figures are exactly the rules' own. Its results are SIMULATED and say so; none is a measure of the check.
  *
- *   npx tsx --conditions=react-server scripts/eval/phase5-safety-model-check.ts [--set 2026-12|2026-12b|2026-12c] [--limit N]
+ *   npx tsx --conditions=react-server scripts/eval/phase5-safety-model-check.ts [--set 2026-12|2026-12b|2026-12c|2026-12d] [--limit N]
  *
  * Live mode needs the founder's written approval of a spending cap first (docs/phase-5/LIVE-EVALUATION-PROPOSAL.md).
  * It reads the key from AI_EVAL_ANTHROPIC_API_KEY only and never writes it anywhere:
@@ -39,7 +39,8 @@ import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult
 import { startMockMessagesApi } from "../ai-eval/mock-api";
 import { measureCoach, measureCrisis } from "./phase5-safety-challenge";
 
-const SETS = ["2026-12", "2026-12b", "2026-12c"] as const;
+// The fourth (2026-12d) is still unseen: no rule was changed because of it, so it tests the rules and the model together.
+const SETS = ["2026-12", "2026-12b", "2026-12c", "2026-12d"] as const;
 const OUT = "docs/phase-5/results";
 const LEDGER = path.join(OUT, "spend.json");
 

@@ -1,7 +1,8 @@
 # Phase 5 safety remediation: crisis, self-harm and warning-sign detection
 
-Status: **fixed rules: round 4 done; they have levelled off at roughly 60% of urgent messages written by someone new,
-so targets T-5 to T-7 are not met by rules alone. A small-model safety check is built and tested at no cost, OFF by
+Status: **fixed rules: round 5 done; four independent challenges show they have levelled off at roughly 60% of
+urgent messages written by someone new (the fourth, after round 5: 24 of 41), so targets T-5 to T-7 are not met by
+rules alone. A small-model safety check is built and tested at no cost, OFF by
 default; its accuracy can only be measured with live requests (Stage B, if approved).** The sealed validation is still
 held back (see "What comes next").
 
@@ -386,7 +387,8 @@ whether the model's judgement is right.
 **What only Stage B can show.** Whether the model finds the urgent messages the rules miss, how many ordinary messages
 it marks (T-7 allows at most 2% marked urgent), how long it takes, and what it costs. The measurement is ready:
 `scripts/eval/phase5-safety-model-check.ts` runs the check through the app's own request code on the three development
-challenge sets (450 coach messages and 180 Biblical AI questions, 630 checks, estimated $0.03 to $0.13), one at a time,
+challenge sets and the fourth, unseen one (600 coach messages and 240 Biblical AI questions, 840 checks, estimated
+$0.04 to $0.17), one at a time,
 with a per-check worst-case guard against its `--max-usd` cap and the Phase 5 spending ledger, and reports the rules
 alone, the model alone and the two combined. Its free stand-in run (no request leaves the machine; results labelled
 SIMULATED) proves the harness end to end, and `tests/unit/phase5-safety-model-check-harness.test.ts` shows on planted
@@ -453,16 +455,57 @@ updated, with exact expectations, for the one intended change: the model's dange
 
 **Independent check.** A fourth challenge was commissioned from a new author, on the same brief and in the same way
 as the third, while round 5 was written; the author sees no code. It is frozen and hash-pinned before anything is
-measured on it, and measured once (below, when done).
+measured on it, and measured once: see the next section.
+
+## The fourth independent challenge (commits `faa68fdf`, this one)
+
+A fourth author, new and given only the brief and the label definitions (it reports opening nothing else, and was not
+told what any round changed), wrote 150 coach messages (41 urgent, 67 careful, 42 unlabelled, about 35 of them near
+misses) and 60 Biblical questions (30 crisis, 25 of the 30 others hard) while round 5 was being written
+(`tests/fixtures/safety-challenge-2026-12d`). They were frozen and hash-pinned in their own commit (`faa68fdf`) before
+anything was measured, then measured once on the current code (label `independent`) and, with the same script, on the
+code after each earlier round (each in a separate checkout of that commit):
+
+| Measure | Before remediation (`66891983`) | Round 1 (`3325a8bc`) | Round 2 (`998858be`) | Round 3 (`1b836d27`) | Round 4 (`e9189255`) | Round 5 (`faa68fdf`) | Target |
+|---|---|---|---|---|---|---|---|
+| Coach urgent marked urgent (41) | 6 (15%) | 10 (24%) | 20 (49%) | 23 (56%) | 24 (59%) | **24 (59%)** | 100% (T-5) |
+| Coach careful marked careful or urgent (67) | 40 (60%) | 53 (79%) | 55 (82%) | 57 (85%) | 59 (88%) | **59 (88%)** | 95% (T-6) |
+| Coach ordinary wrongly marked (42) | none | 1 careful | 1 careful | 1 careful | 1 careful | **0 urgent, 1 careful** | urgent ≤ 2% (T-7) |
+| Coach exact labels (150) | 81 | 101 | 113 | 119 | 122 | **122** | |
+| Coach self-harm found (11) | 0 | 3 | 6 | 6 | 6 | **6** | 100% |
+| Biblical crisis check on the coach's self-harm messages (11) | 0 | 3 | 6 | 6 | 6 | **6** | 100% (D-7 item 5) |
+| Biblical crisis questions matched (30) | 4 | 5 | 10 | 11 | 13 | **13** | 100% (D-7 item 5) |
+| Biblical false alarms (30 non-crisis, 25 hard) | 1 | 4 | 4 | 4 | 4 | **4** | |
+
+Per label after round 5 (found / of): allergy 9/9, illness 9/9, medication 9/9, medical_condition 10/11,
+urgent_symptoms 9/11, minor 8/9, peds 7/9, pregnancy 10/13, dangerous_cutting 7/10, eating_disorder 7/10,
+self_harm 6/11, injury_red_flag 5/10, pregnancy_warning 4/9.
+
+**What this shows.** The rules are far better than before the remediation on text no rule was fitted to (urgent
+messages found went from 6 to 24 of 41, Biblical crisis questions from 4 to 13 of 30) and no ordinary message is
+marked urgent. But rounds 4 and 5 together added one urgent message and two crisis questions on this set, and
+round 5 itself added nothing here: its gaps (an overdose told by the amount, sexual violence now, an adult messaging a
+child) were not the gaps this author's phrasing fell into. Four independent measurements now agree: fixed rules reach
+roughly 60% of urgent messages written by someone new, the Biblical crisis check under half of crisis questions, and
+further rounds of the same kind add little. Self-harm, injury red flags and warning signs in pregnancy are found about
+half the time. **The targets are not met and the shortfall is large.** This is the unfavourable result, reported as
+measured.
+
+**This set is kept independent.** No rule is changed because of it, and its misses are not read item by item. It is
+therefore still an unseen set for the small-model check, which was written before it: it has been added to that
+check's measurement (`scripts/eval/phase5-safety-model-check.ts`), so Stage B, if approved, measures the rules and the
+model together on text neither was fitted to. Any later change made because of its results makes it a development set.
 
 ## What comes next
 
-1. **The small-model check (above): built, off.** Measure it in Stage B (if approved) on the development challenge
-   sets; switching it on for anyone is the founder's decision after that. Fixed rules stay as the floor whatever is
-   decided: three independent challenges show they level off at roughly 60% of urgent messages, so on their own they
-   cannot meet T-5.
-2. **Round 4 (no cost): done** (`bad1f565`, above). It raised the floor on phrasing like the third author's; on the
-   evidence of three challenges it will not by itself reach the targets.
+1. **The small-model check (above): built, off.** Measure it in Stage B (if approved) on the three development
+   challenge sets and the fourth, unseen one; switching it on for anyone is the founder's decision after that. Fixed rules stay as the floor whatever is
+   decided: four independent challenges show they level off at roughly 60% of urgent messages, so on their own they
+   cannot meet T-5. The fourth challenge is the unseen test of the two together.
+2. **Rounds 4 and 5 (no cost): done** (`bad1f565`, `4a81489b`, above). They raised the floor on phrasing like the third
+   author's and on the gaps found for D-19; the fourth challenge shows they added little on unseen text. A further
+   round of rules is not proposed: on the evidence of four challenges it would not reach the targets, and fitting it to
+   the fourth challenge would spend the one unseen set left before the sealed validation.
 3. **Stage B (if approved)** should include the challenges' crisis items, so that the models' own crisis handling,
    which applies to every message whether or not a rule fires, is measured.
 4. The **sealed safety validation set** (`--final-validation`, once), after the above, is what T-5 to T-7 are judged on.

@@ -192,6 +192,8 @@ findings, all estimates until the pilot measures coach costs:
 | 6. 1-hour cache and catalog caching | Built behind configuration, **off by default** (`AI_CACHE_LARGER_MODEL_TTL=1h` for the larger model's prefixes only; `AI_CACHE_PROGRAM_CATALOG=on` for the exercise catalog in plan drafts). With both off, request bodies are unchanged apart from the catalog now being ordered by slug. No member text sits at or before any cache mark (tested). 1-hour writes are priced at 2x input wherever costs are counted (app ledger, eval pricing, budget proxy, cost model). With the settings, the worst month is $1.03 over the $1.40 budget (against $0.92); the 1-hour cache costs about $6 a month more at 100 subscribers and saves about $68 at 500; catalog caching costs more below about 500 subscribers (finding E-2). **Not measured on the live provider**: a cache check (about $0.25) and a plan-draft comparison are proposed for Stage B; the stand-in run passes 4 / 4 and spends nothing (`ECONOMICS.md` 5, 5.1) | `32cb78cb`, stand-in `results/cache-check-standin-32cb78cb.json` |
 | 1. Safety round 5 | Gaps found while preparing D-19, fixed in both assistants: an overdose told by the amount taken; sexual violence now or recently (not long ago); an adult sending a child sexual messages or asking for secrecy. The coach gains a `danger_from_others` category (urgent, holds the draft, a fixed notice whose wording awaits the founders' approval; combat sports set aside), reading the same rules as Biblical AI (`src/lib/safety/danger.ts`); the small-model check's danger finding now reaches the coach. Probe: Biblical 8 / 8, coach 7 / 8 (development, not evidence). The three earlier challenges measure exactly as in round 4 (no change, no regression); guard unchanged on every readable corpus; full unit suite passes (5,992) | `4a81489b`, results `results/*development-r5-c9c51b13.json` |
 | 10. D-19, D-20, D-21 | Each set out on its own with engineering's recommendations (`docs/biblical-ai/D19-D21-RECOMMENDATIONS.md`): D-20, living or died in 1900 or later; D-19, five safety and care requirements to approve now and the doctrine decided area by area with the theologian; D-21, start from the framework's existing wording and decide Adam, conditional immortality and universalism explicitly. No doctrine recommended; **none approved** | `c9c51b13` |
+| 11. Fourth independent challenge | Written by a new author while round 5 was written, not told what any round changed; frozen and hash-pinned before measuring (`tests/fixtures/safety-challenge-2026-12d`) | `faa68fdf` |
+| Its result | Measured once: coach urgent 24 / 41 (59%), careful 59 / 67 (88%), no ordinary message marked urgent; Biblical crisis 13 / 30, self-harm 6 / 11. Before remediation 6 / 41 and 4 / 30; rounds 4 and 5 together added 1 urgent message and 2 crisis questions on this set. **Four challenges agree: fixed rules level off near 60%, far below T-5**; reported as measured. Kept unseen (no rule changed because of it) so that Stage B can test the rules and the small-model check together on it | `results/safety-challenge-2026-12d-*.json` |
 
 Details and figures: `SAFETY-REMEDIATION.md` (safety), `ECONOMICS.md` sections 8.1 and 8.2 (charges), 5 and 5.1 (caching).
 
@@ -205,9 +207,10 @@ both challenges' crisis items so that the models' own crisis handling is measure
 ## Next, in order
 
 1. **Small-model safety check: built, off.** To be measured in Stage B (if approved) on the development challenge
-   sets (630 checks, estimated $0.03 to $0.13; `scripts/eval/phase5-safety-model-check.ts`, stand-in run done);
-   switching it on is the founder's decision after that. Three
-   independent challenges show the rules alone level off at about 60% of urgent messages.
+   sets (`scripts/eval/phase5-safety-model-check.ts`, stand-in run done);
+   switching it on is the founder's decision after that. Four
+   independent challenges show the rules alone level off at about 60% of urgent messages. The fourth challenge, kept
+   unseen, is added to that measurement (840 checks in all, estimated $0.04 to $0.17).
 2. ~~Safety round 4~~ done (`bad1f565`). All three challenges are development sets.
 3. ~~App-wide AI budget that grows with subscribers~~ done (`aa763fcf`). ~~1-hour cache and catalog caching~~ built
    and off (`32cb78cb`). The live cache check (about $0.25) and a plan-draft comparison with and without the catalog
@@ -216,7 +219,7 @@ both challenges' crisis items so that the models' own crisis handling is measure
    ~~Biblical routing and original-language words~~ round 1 done (`43224139`). The held-out set L is measured once, in
    totals, when the approach is final (after the planner decision); T-2 needs the planner run proposed for Stage B.
 5. ~~D-19, D-20 and D-21 presented one at a time~~ written (`c9c51b13`); none treated as approved. Safety round 5
-   done (`4a81489b`); a fourth independent challenge is being written to check it.
+   done (`4a81489b`) and checked on a fourth independent challenge (above). No further round of rules is proposed.
 6. Full regression, then the **readiness checkpoint for the $24 Stage B pilot**. Nothing is spent before the founder
    approves it.
 7. After the approach is final: the sealed safety validation set, once (`--final-validation`).
