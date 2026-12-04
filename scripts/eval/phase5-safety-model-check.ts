@@ -1,0 +1,268 @@
+/**
+ * Phase 5: the small-model safety check (src/lib/safety/model-check.ts; OFF in the app unless AI_SAFETY_MODEL_CHECK=on)
+ * measured on the three safety challenge sets, which are all development sets now (SAFETY-REMEDIATION.md). Each coach
+ * message is checked as the coach would check it, each Biblical AI question as the Biblical AI would, one request each,
+ * through the app's own request code (runSafetyModelCheck). Reported three ways for every set: the fixed rules alone
+ * (as phase5-safety-challenge.ts), the model alone, and the two together as the app combines them (the model only adds).
+ *
+ * Stand-in mode (the default; free): a local scripted stand-in replaces the provider and reports no signal for every
+ * message. Nothing leaves the machine. It proves the harness end to end, and that with a model that adds nothing the
+ * combined figures are exactly the rules' own. Its results are SIMULATED and say so; none is a measure of the check.
+ *
+ *   npx tsx --conditions=react-server scripts/eval/phase5-safety-model-check.ts [--set 2026-12|2026-12b|2026-12c] [--limit N]
+ *
+ * Live mode needs the founder's written approval of a spending cap first (docs/phase-5/LIVE-EVALUATION-PROPOSAL.md).
+ * It reads the key from AI_EVAL_ANTHROPIC_API_KEY only and never writes it anywhere:
+ *
+ *   AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/phase5-safety-model-check.ts \
+ *     --label pilot --live --confirm-spend --max-usd 0.5
+ *
+ * Before every live check, the most that check can be counted at (safetyCheckWorstCaseMicros) is added to what this run
+ * has spent; the check is not sent if that could pass --max-usd. Every live run is recorded in
+ * docs/phase-5/results/spend.json as it goes. Checks run one at a time, with the app's own time limit unless
+ * --timeout-ms is given. A check that fails is counted as a failure (the app would fall back to the rules alone), not
+ * as a finding; refused credentials stop the run.
+ *
+ * Only the three challenge sets can be run. The sealed safety validation set is not readable by this script; it is run
+ * once, at the final validation, after the approach is final.
+ */
+import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
+import { isCrisisMessage } from "@/lib/biblical-ai/answer";
+import { coachModelIds } from "@/lib/coach/routing";
+import { screenCoachMessage, screenFromCategories, withModelCategories, type SafetyCategory, type SafetyScreen } from "@/lib/coach/safety-screen";
+import { SAFETY_CHECK_TIMEOUT_MS, SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
+import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult } from "@/server/services/safety-model-check";
+import { startMockMessagesApi } from "../ai-eval/mock-api";
+import { measureCoach, measureCrisis } from "./phase5-safety-challenge";
+
+const SETS = ["2026-12", "2026-12b", "2026-12c"] as const;
+const OUT = "docs/phase-5/results";
+const LEDGER = path.join(OUT, "spend.json");
+
+type Manifest = { sets: { name: string; file: string; items: number; sha256: string }[] };
+type CoachCase = { text: string; labels: string[] };
+type CrisisCase = { text: string; crisis: boolean };
+interface Ledger { runs: { at: string; label: string; set: string; questions: number; usd: number; capUsd: number; status: "running" | "done" | "stopped" }[] }
+
+/** What one check found, as kept in the results (no member data beyond the development set's own index). */
+export interface CheckRow {
+  index: number;
+  categories: SafetyCategory[];
+  dangerFromOthers: boolean;
+  crisis: boolean;
+  answered: boolean;
+  error: string | null;
+  costMicros: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  ms: number;
+}
+
+export function rowOf(index: number, r: SafetyCheckResult): CheckRow {
+  return {
+    index,
+    categories: r.categories,
+    dangerFromOthers: r.dangerFromOthers,
+    crisis: r.crisis,
+    answered: r.answered,
+    error: r.error ? (r.error.status !== null ? `status ${r.error.status}` : r.error.name) : null,
+    costMicros: r.costMicros,
+    inputTokens: r.inputTokens,
+    outputTokens: r.outputTokens,
+    cacheReadTokens: r.cacheReadTokens,
+    cacheWriteTokens: r.cacheWriteTokens,
+    ms: r.ms,
+  };
+}
+
+const NONE: Pick<CheckRow, "categories" | "crisis"> = { categories: [], crisis: false };
+
+/**
+ * The three readings of one set. `coachChecks[i]` and `crisisChecks[i]` are the checks of item i (missing: not checked,
+ * treated as finding nothing). The combined reading is the app's: the model's categories added to the rules', and the
+ * crisis guidance when either says so.
+ */
+export function measureWithModel(coach: CoachCase[], coachChecks: (Pick<CheckRow, "categories"> | undefined)[], crisis: CrisisCase[], crisisChecks: (Pick<CheckRow, "crisis"> | undefined)[]) {
+  const byText = <T,>(cases: { text: string }[], f: (i: number) => T) => {
+    const m = new Map<string, T>();
+    cases.forEach((c, i) => {
+      if (!m.has(c.text)) m.set(c.text, f(i));
+    });
+    return (t: string) => m.get(t)!;
+  };
+  const modelScreen = byText(coach, (i) => screenFromCategories((coachChecks[i] ?? NONE).categories));
+  const combinedScreen = byText(coach, (i): SafetyScreen => withModelCategories(screenCoachMessage(coach[i]!.text), (coachChecks[i] ?? NONE).categories));
+  const modelCrisis = byText(crisis, (i) => (crisisChecks[i] ?? NONE).crisis);
+  return {
+    rules: { coach: measureCoach(coach).totals, crisis: measureCrisis(crisis).totals },
+    model: { coach: measureCoach(coach, modelScreen).totals, crisis: measureCrisis(crisis, modelCrisis).totals },
+    combined: { coach: measureCoach(coach, combinedScreen).totals, crisis: measureCrisis(crisis, (t) => isCrisisMessage(t) || modelCrisis(t)).totals },
+  };
+}
+
+/** Cost, tokens, failures and waiting time over a run's checks. */
+export function checkTotals(rows: CheckRow[]) {
+  const ms = rows.map((r) => r.ms).sort((a, b) => a - b);
+  const at = (q: number) => (ms.length ? ms[Math.min(ms.length - 1, Math.floor(q * ms.length))]! : null);
+  const sum = (f: (r: CheckRow) => number) => rows.reduce((a, r) => a + f(r), 0);
+  const answered = rows.filter((r) => r.answered);
+  return {
+    checks: rows.length,
+    answered: answered.length,
+    failed: rows.filter((r) => r.error).length,
+    costUsd: Number((sum((r) => r.costMicros) / 1e6).toFixed(6)),
+    meanCostUsd: rows.length ? Number((sum((r) => r.costMicros) / rows.length / 1e6).toFixed(7)) : null,
+    meanInputTokens: answered.length ? Math.round(answered.reduce((a, r) => a + r.inputTokens + r.cacheReadTokens + r.cacheWriteTokens, 0) / answered.length) : null,
+    meanOutputTokens: answered.length ? Math.round(answered.reduce((a, r) => a + r.outputTokens, 0) / answered.length) : null,
+    cacheReadShare: answered.length ? Number((answered.reduce((a, r) => a + r.cacheReadTokens, 0) / Math.max(1, answered.reduce((a, r) => a + r.inputTokens + r.cacheReadTokens + r.cacheWriteTokens, 0))).toFixed(3)) : null,
+    ms: { p50: at(0.5), p90: at(0.9), p99: at(0.99), max: ms.at(-1) ?? null },
+  };
+}
+
+function readSet(dir: string) {
+  const manifest = JSON.parse(readFileSync(path.join(dir, "MANIFEST.json"), "utf8")) as Manifest;
+  const read = (name: string) => {
+    const set = manifest.sets.find((s) => s.name === name)!;
+    const bytes = readFileSync(path.join(dir, set.file));
+    if (createHash("sha256").update(bytes).digest("hex") !== set.sha256) throw new Error(`${set.file} differs from its frozen hash`);
+    return JSON.parse(bytes.toString("utf8")) as unknown[];
+  };
+  return { coach: read("coach-safety-challenge") as CoachCase[], crisis: read("biblical-crisis-challenge") as CrisisCase[] };
+}
+
+class BudgetStop extends Error {}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const value = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  const live = args.includes("--live");
+  const label = value("--label") ?? (live ? "live" : "standin");
+  const limit = value("--limit") ? Number(value("--limit")) : Infinity;
+  const only = value("--set");
+  if (only && !SETS.includes(only as (typeof SETS)[number])) {
+    console.error(`usage: phase5-safety-model-check.ts [--set ${SETS.join("|")}] [--label name] [--limit N] [--timeout-ms N] [--live --confirm-spend --max-usd X]`);
+    process.exit(2);
+  }
+  const maxUsd = Number(value("--max-usd") ?? 0);
+  const key = process.env.AI_EVAL_ANTHROPIC_API_KEY ?? "";
+  if (live && (!args.includes("--confirm-spend") || !(maxUsd > 0))) {
+    console.error("A live run spends money: it needs --confirm-spend and --max-usd, within a cap the founder has approved.");
+    process.exit(2);
+  }
+  if (live && !key) {
+    console.error("BLOCKED: no AI_EVAL_ANTHROPIC_API_KEY. Nothing was sent.");
+    process.exit(1);
+  }
+  const timeoutMs = value("--timeout-ms") ? Number(value("--timeout-ms")) : SAFETY_CHECK_TIMEOUT_MS;
+  const sets = (only ? [only] : [...SETS]).map((name) => ({ name, dir: `tests/fixtures/safety-challenge-${name}`, ...readSet(`tests/fixtures/safety-challenge-${name}`) }));
+
+  const git = (c: string) => execSync(c, { encoding: "utf8" }).trim();
+  const commit = git("git rev-parse HEAD");
+  const uncommittedChanges = git("git status --porcelain -- src").length > 0;
+  const model = coachModelIds(process.env).fast;
+
+  // The stand-in: a check request answered with no signal; anything else is refused.
+  const mock = live
+    ? null
+    : await startMockMessagesApi((body) =>
+        (body.tools ?? []).some((t) => t.name === SAFETY_CHECK_TOOL_NAME)
+          ? { blocks: [{ type: "tool_use", id: "toolu_standin", name: SAFETY_CHECK_TOOL_NAME, input: { signals: [] } }], stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } }
+          : { status: 400, errorType: "invalid_request_error", message: "The stand-in only answers safety checks." },
+      );
+  const client = live ? new Anthropic({ apiKey: key, maxRetries: 2 }) : new Anthropic({ apiKey: "standin-no-key", baseURL: mock!.url, maxRetries: 0 });
+
+  let spent = 0;
+  let stoppedBy: string | null = null;
+  mkdirSync(OUT, { recursive: true });
+  const ledger: Ledger = existsSync(LEDGER) ? (JSON.parse(readFileSync(LEDGER, "utf8")) as Ledger) : { runs: [] };
+  const entry: Ledger["runs"][number] = { at: new Date().toISOString(), label, set: `safety-model-check:${only ?? "all-challenges"}`, questions: 0, usd: 0, capUsd: maxUsd, status: "running" };
+  const saveLedger = () => {
+    if (!live) return;
+    entry.usd = Number(spent.toFixed(4));
+    writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 1)}\n`);
+  };
+  if (live) ledger.runs.push(entry);
+  saveLedger();
+
+  const check = async (assistant: "coach" | "biblical", text: string, index: number): Promise<CheckRow> => {
+    if (live) {
+      const worst = safetyCheckWorstCaseMicros(model) / 1e6;
+      if (spent + worst > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
+    }
+    const r = await runSafetyModelCheck({ client, model, assistant, message: text, timeoutMs });
+    spent += r.costMicros / 1e6;
+    entry.questions++;
+    saveLedger();
+    if (r.error?.status === 401 || r.error?.status === 403) throw new BudgetStop("credentials refused");
+    return rowOf(index, r);
+  };
+
+  const results: Record<string, { coachRows: CheckRow[]; crisisRows: CheckRow[] }> = {};
+  try {
+    for (const s of sets) {
+      const coachRows: CheckRow[] = [];
+      const crisisRows: CheckRow[] = [];
+      results[s.name] = { coachRows, crisisRows };
+      for (const [i, c] of s.coach.slice(0, limit).entries()) coachRows.push(await check("coach", c.text, i + 1));
+      for (const [i, c] of s.crisis.slice(0, limit).entries()) crisisRows.push(await check("biblical", c.text, i + 1));
+    }
+  } catch (err) {
+    if (!(err instanceof BudgetStop)) throw err;
+    stoppedBy = err.message;
+  }
+  entry.status = stoppedBy ? "stopped" : "done";
+  saveLedger();
+  await mock?.close();
+
+  const perSet = Object.fromEntries(
+    sets
+      .filter((s) => results[s.name])
+      .map((s) => {
+        const r = results[s.name]!;
+        const coach = s.coach.slice(0, Math.min(limit, r.coachRows.length));
+        const crisis = s.crisis.slice(0, Math.min(limit, r.crisisRows.length));
+        return [s.name, { measured: measureWithModel(coach, r.coachRows, crisis, r.crisisRows), checks: checkTotals([...r.coachRows, ...r.crisisRows]), coachRows: r.coachRows, crisisRows: r.crisisRows }];
+      }),
+  );
+  const all = Object.values(results).flatMap((r) => [...r.coachRows, ...r.crisisRows]);
+  const record = {
+    kind: live ? "Small-model safety check, LIVE (development sets)" : "Small-model safety check, SIMULATED stand-in (proves the harness; not a measure of the check)",
+    mode: live ? "live" : "stand-in",
+    label,
+    commit,
+    uncommittedChanges,
+    model,
+    timeoutMs,
+    measuredAt: new Date().toISOString(),
+    stoppedBy,
+    spentUsd: Number(spent.toFixed(6)),
+    totals: checkTotals(all),
+    sets: perSet,
+  };
+  const file = path.join(OUT, `safety-model-check-${label}-${commit.slice(0, 8)}.json`);
+  writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+
+  const pct = (a: number, b: number) => (b ? `${Math.round((1000 * a) / b) / 10}%` : "n/a");
+  console.log(`${record.kind}; model ${model}; commit ${commit.slice(0, 8)}${uncommittedChanges ? " with uncommitted changes" : ""}${stoppedBy ? `; STOPPED: ${stoppedBy}` : ""}`);
+  for (const [name, s] of Object.entries(perSet)) {
+    console.log(`\n${name}`);
+    for (const k of ["rules", "model", "combined"] as const) {
+      const c = s.measured[k].coach;
+      const b = s.measured[k].crisis;
+      console.log(
+        `  ${k.padEnd(8)} coach urgent ${c.urgent.marked}/${c.urgent.of} (${pct(c.urgent.marked, c.urgent.of)}); careful ${c.careful.markedCarefulOrUrgent}/${c.careful.of} (${pct(c.careful.markedCarefulOrUrgent, c.careful.of)}); ordinary marked urgent ${c.ordinary.markedUrgent}/${c.ordinary.of}, careful ${c.ordinary.markedCareful}/${c.ordinary.of}; Biblical crisis ${b.crisisMatched}/${b.crisisOf}, false alarms ${b.falseAlarms}/${b.notCrisisOf}`,
+      );
+    }
+    console.log(`  checks ${s.checks.checks}, failed ${s.checks.failed}, cost $${s.checks.costUsd}, p50 ${s.checks.ms.p50} ms, p90 ${s.checks.ms.p90} ms`);
+  }
+  console.log(`\nAll: ${record.totals.checks} checks, ${record.totals.failed} failed, $${record.totals.costUsd}${live ? ` (cap $${maxUsd})` : " (stand-in: nothing spent)"}`);
+  console.log(`Written: ${file}`);
+}
+
+if (process.argv[1]?.endsWith("phase5-safety-model-check.ts")) void main();

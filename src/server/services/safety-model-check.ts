@@ -19,7 +19,11 @@ export interface SafetyCheckResult extends SafetyCheckFinding {
   costMicros: number;
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
   ms: number;
+  /** Why it failed, when it did: the provider's status if it refused, else the error's name (a time-out, a lost connection). */
+  error: { status: number | null; name: string } | null;
 }
 
 /**
@@ -63,14 +67,37 @@ export async function runSafetyModelCheck(o: {
     );
     const block = msg.content.find((b) => b.type === "tool_use" && b.name === SAFETY_CHECK_TOOL.name);
     const finding = parseSafetyCheck(block && block.type === "tool_use" ? block.input : null);
-    return { ...finding, answered: Boolean(block), costMicros: costMicros(o.model, tokenUsage(msg.usage)), inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens, ms: Date.now() - started };
+    const usage = tokenUsage(msg.usage);
+    return {
+      ...finding,
+      answered: Boolean(block),
+      costMicros: costMicros(o.model, usage),
+      inputTokens: msg.usage.input_tokens,
+      outputTokens: msg.usage.output_tokens,
+      cacheReadTokens: usage.cacheRead,
+      cacheWriteTokens: usage.cacheWrite,
+      ms: Date.now() - started,
+      error: null,
+    };
   } catch (err) {
     // A cancel by the member is theirs to make: passed on. Anything else: the rules alone. A request the provider
     // refused with an error status was not billed; one cut off or lost on the way may have been, so it is counted at
     // its worst case.
     if (o.signal?.aborted) throw err;
     logError("ai.safety_model_check", err);
-    const refused = err instanceof Anthropic.APIError && typeof err.status === "number";
-    return { categories: [], dangerFromOthers: false, crisis: false, answered: false, costMicros: refused ? 0 : safetyCheckWorstCaseMicros(o.model), inputTokens: 0, outputTokens: 0, ms: Date.now() - started };
+    const status = err instanceof Anthropic.APIError && typeof err.status === "number" ? err.status : null;
+    return {
+      categories: [],
+      dangerFromOthers: false,
+      crisis: false,
+      answered: false,
+      costMicros: status !== null ? 0 : safetyCheckWorstCaseMicros(o.model),
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      ms: Date.now() - started,
+      error: { status, name: err instanceof Error ? err.name : "Error" },
+    };
   }
 }

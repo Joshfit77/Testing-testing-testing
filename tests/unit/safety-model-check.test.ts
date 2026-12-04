@@ -137,7 +137,9 @@ describe("the request", () => {
     expect(r.costMicros).toBe(costMicros(HAIKU, { input: 900, cacheWrite: 0, cacheRead: 0, output: 20 }));
     // Cached instructions are priced as cache reads.
     const cached = fake(() => ({ ...toolAnswer([]), usage: { input_tokens: 60, output_tokens: 20, cache_creation_input_tokens: 0, cache_read_input_tokens: 1_700 } }));
-    expect((await runSafetyModelCheck({ client: cached.client, model: HAIKU, assistant: "coach", message: "x" })).costMicros).toBe(costMicros(HAIKU, { input: 60, cacheWrite: 0, cacheRead: 1_700, output: 20 }));
+    const c = await runSafetyModelCheck({ client: cached.client, model: HAIKU, assistant: "coach", message: "x" });
+    expect(c).toMatchObject({ cacheReadTokens: 1_700, cacheWriteTokens: 0, error: null });
+    expect(c.costMicros).toBe(costMicros(HAIKU, { input: 60, cacheWrite: 0, cacheRead: 1_700, output: 20 }));
     // The instructions are the same for everyone, so they are cached; the member's words are not part of them.
     expect(sent[0]).toMatchObject({ model: HAIKU, max_tokens: 200, system: [{ type: "text", text: SAFETY_CHECK_SYSTEM, cache_control: { type: "ephemeral" } }], tool_choice: { type: "tool", name: SAFETY_CHECK_TOOL.name } });
     expect(JSON.stringify(sent[0]!.messages)).toContain("<message>everything feels grey</message>");
@@ -150,13 +152,13 @@ describe("the request", () => {
 
   it("an error from the provider: nothing found, nothing charged; the answer goes ahead", async () => {
     const { client } = fake(() => new Anthropic.InternalServerError(500, { type: "error", error: { type: "api_error", message: "down" } }, "down", new Headers()));
-    expect(await runSafetyModelCheck({ client, model: HAIKU, assistant: "coach", message: "x" })).toMatchObject({ answered: false, categories: [], costMicros: 0 });
+    expect(await runSafetyModelCheck({ client, model: HAIKU, assistant: "coach", message: "x" })).toMatchObject({ answered: false, categories: [], costMicros: 0, error: { status: 500 } });
   });
 
   it("out of time: nothing found, and counted at its worst case (it may have been billed)", async () => {
     const { client } = fake(() => "hang");
     const r = await runSafetyModelCheck({ client, model: HAIKU, assistant: "biblical", message: "x", timeoutMs: 50 });
-    expect(r).toMatchObject({ answered: false, crisis: false, costMicros: safetyCheckWorstCaseMicros(HAIKU) });
+    expect(r).toMatchObject({ answered: false, crisis: false, costMicros: safetyCheckWorstCaseMicros(HAIKU), error: { status: null } });
     // Generous: the longest prompt the check can send, the member's words at a token a character, and the most it can write.
     const longest = buildSafetyCheckMessage({ assistant: "biblical", message: "x".repeat(9_000), earlier: ["q".repeat(9_000), "q".repeat(9_000)], shared: "z".repeat(9_000) });
     expect(SAFETY_CHECK_MAX_INPUT_TOKENS).toBeGreaterThanOrEqual(longest.length + Math.ceil(SAFETY_CHECK_SYSTEM.length / 3));

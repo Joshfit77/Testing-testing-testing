@@ -384,10 +384,21 @@ markers that the fixed rules do not catch, so these tests show what the app does
 whether the model's judgement is right.
 
 **What only Stage B can show.** Whether the model finds the urgent messages the rules miss, how many ordinary messages
-it marks (T-7 allows at most 2% marked urgent), how long it takes, and what it costs. Proposed measurement, if Stage B
-is approved: the check alone on the three development challenge sets (360 coach messages and 180 Biblical AI
-questions, about 540 checks, estimated under $0.15), reported as development figures; then, only if the approach is
-kept, once on the sealed validation set with `--final-validation`.
+it marks (T-7 allows at most 2% marked urgent), how long it takes, and what it costs. The measurement is ready:
+`scripts/eval/phase5-safety-model-check.ts` runs the check through the app's own request code on the three development
+challenge sets (450 coach messages and 180 Biblical AI questions, 630 checks, estimated $0.03 to $0.13), one at a time,
+with a per-check worst-case guard against its `--max-usd` cap and the Phase 5 spending ledger, and reports the rules
+alone, the model alone and the two combined. Its free stand-in run (no request leaves the machine; results labelled
+SIMULATED) proves the harness end to end, and `tests/unit/phase5-safety-model-check-harness.test.ts` shows on planted
+results that it credits what the model adds and counts the model's false alarms.
+
+How to read a live run on these sets: the rules score 100% of urgent and careful messages on all three because they
+were tuned on them, so the combined figure cannot show a gain there. The informative figures are **the model alone**
+(how many urgent and careful messages it finds by itself) and **its false alarms on ordinary messages and non-crisis
+questions** (which do add to the combined figure). Even the model-alone figures are not fully independent: its
+instructions were written by the same engineer who had read these sets' items during rounds 1 to 4, although no item
+is quoted in them. The independent test is the sealed safety validation set, run once with `--final-validation` (the
+script cannot read it), only after the approach is final.
 
 **Known limits of the check.** A careful (not urgent) category added by the model changes the coach's instruction but
 not the follow-up suggestions or the model tier already chosen; a held program draft takes a second reservation (one

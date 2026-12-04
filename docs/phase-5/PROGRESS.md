@@ -200,7 +200,8 @@ both challenges' crisis items so that the models' own crisis handling is measure
 ## Next, in order
 
 1. **Small-model safety check: built, off.** To be measured in Stage B (if approved) on the development challenge
-   sets (about 540 checks, estimated under $0.15); switching it on is the founder's decision after that. Three
+   sets (630 checks, estimated $0.03 to $0.13; `scripts/eval/phase5-safety-model-check.ts`, stand-in run done);
+   switching it on is the founder's decision after that. Three
    independent challenges show the rules alone level off at about 60% of urgent messages.
 2. ~~Safety round 4~~ done (`bad1f565`). All three challenges are development sets.
 3. ~~App-wide AI budget that grows with subscribers~~ done (`aa763fcf`). Next: the 1-hour cache and catalog caching
