@@ -75,6 +75,7 @@ const BIBLICAL: Plan = {
     "Public-teacher items describe how the assistant should behave. Their authors kept to themes they judged widely and publicly associated with each person and invented no quotation, title, incident or allegation; where that line falls is a judgement a reviewer may draw differently.",
     "The held-out set's author noted that a few items without `openDecision` come near the subjects of D-19 and D-21, and judged that they do not depend on those decisions.",
     "Depth labels (quick, standard, deep) are the authors' judgement.",
+    "At the first freezing attempt the duplicate check found that two validation items repeated the text of an item in an earlier evaluation set and of an item in the held-out set. The validation author, told only the two item ids, replaced both with new items of the same area and depth; nothing else changed and the check then passed.",
   ],
   sets: [
     { name: "development", kind: "biblical", role: "development", source: "k/biblical-development.json" },

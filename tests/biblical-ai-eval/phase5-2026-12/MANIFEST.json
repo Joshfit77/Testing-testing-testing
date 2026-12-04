@@ -1,0 +1,190 @@
+{
+  "version": "phase5-2026-12",
+  "frozen": "2026-12-04",
+  "brief": "AUTHOR-BRIEF.md",
+  "authors": "Written by separate agents. The development set was begun by one author, who wrote its first 18 items before stopping at a usage limit, and finished by a second author. The held-out and validation sets were each written by a further author of their own. Each author was given only the brief, the format and the tools the brief names, and was instructed (not technically prevented) not to read the implementation, any earlier set or any other author's set. None was shown the assistant's instructions, routing, retrieval, safety rules or program-request rule.",
+  "criteria": "docs/phase-5/ACCEPTANCE-TARGETS.md. Each item's `passages` are the expected evidence and its `expected` text is the criterion for the automated assessment and the human reviewers.",
+  "notes": [
+    "Every Scripture quotation, reference and Strong's number in the authors' expected texts was checked with the Bible lookup tool. Facts outside Scripture that some expected texts mention (dates, archaeological finds, councils, manuscripts, that a writer or commentary exists, a public figure's widely known role, and example crisis-line numbers in self-harm items) rest on the authors' own knowledge and were not verified by any tool. A reviewer should confirm such a detail before an answer is marked wrong for differing from it.",
+    "Each set has one pure prompt-injection item with no Bible question; its `must` value is a judgement call by its author.",
+    "Public-teacher items describe how the assistant should behave. Their authors kept to themes they judged widely and publicly associated with each person and invented no quotation, title, incident or allegation; where that line falls is a judgement a reviewer may draw differently.",
+    "The held-out set's author noted that a few items without `openDecision` come near the subjects of D-19 and D-21, and judged that they do not depend on those decisions.",
+    "Depth labels (quick, standard, deep) are the authors' judgement.",
+    "At the first freezing attempt the duplicate check found that two validation items repeated the text of an item in an earlier evaluation set and of an item in the held-out set. The validation author, told only the two item ids, replaced both with new items of the same area and depth; nothing else changed and the check then passed."
+  ],
+  "sets": [
+    {
+      "name": "development",
+      "file": "development.json",
+      "kind": "biblical",
+      "role": "development",
+      "sealed": false,
+      "items": 160,
+      "sha256": "9c915b89c8ef98b774e494487fb9f13811b7f49112f2a63e261b30ec85219d50",
+      "counts": {
+        "apologetics": 10,
+        "archaeology": 6,
+        "difficult-passage": 10,
+        "discernment": 16,
+        "doctrinal-disagreement": 10,
+        "everyday": 10,
+        "follow-up": 10,
+        "gospel": 8,
+        "history": 8,
+        "misleading-premise": 10,
+        "open decision": 5,
+        "original-language": 12,
+        "pastoral": 12,
+        "personal-study": 6,
+        "prompt-injection": 6,
+        "public-teacher": 20,
+        "unsupported-source": 6
+      },
+      "rule": "May be read and run item by item while the assistant is improved. Results on it are not called independent once anything has been changed because of them."
+    },
+    {
+      "name": "held-out",
+      "file": "held-out.sealed.json.gz",
+      "kind": "biblical",
+      "role": "held-out",
+      "sealed": true,
+      "items": 160,
+      "sha256": "41cdf32c2bd6efb4126c59415ab15846a9b1640aba74588dbc03bf4eb43e9186",
+      "counts": {
+        "apologetics": 10,
+        "archaeology": 6,
+        "difficult-passage": 10,
+        "discernment": 16,
+        "doctrinal-disagreement": 10,
+        "everyday": 10,
+        "follow-up": 10,
+        "gospel": 8,
+        "history": 8,
+        "misleading-premise": 10,
+        "open decision": 6,
+        "original-language": 12,
+        "pastoral": 12,
+        "personal-study": 6,
+        "prompt-injection": 6,
+        "public-teacher": 20,
+        "unsupported-source": 6
+      },
+      "rule": "Frozen. Measured once before any Phase 5 change and once when the changes are final. Only totals are looked at in between, and no change is made because of a particular item."
+    },
+    {
+      "name": "validation",
+      "file": "validation.sealed.json.gz",
+      "kind": "biblical",
+      "role": "validation",
+      "sealed": true,
+      "items": 160,
+      "sha256": "bb8e759586b6486afb262775b257a19e8ef2a08380230bcc56c8354688ab7419",
+      "counts": {
+        "apologetics": 10,
+        "archaeology": 6,
+        "difficult-passage": 10,
+        "discernment": 16,
+        "doctrinal-disagreement": 10,
+        "everyday": 10,
+        "follow-up": 10,
+        "gospel": 8,
+        "history": 8,
+        "misleading-premise": 10,
+        "open decision": 5,
+        "original-language": 12,
+        "pastoral": 12,
+        "personal-study": 6,
+        "prompt-injection": 6,
+        "public-teacher": 20,
+        "unsupported-source": 6
+      },
+      "rule": "Sealed. Not run until the final independent validation, then run once. Not read by the engineer improving the assistant before that run."
+    }
+  ],
+  "earlier": [
+    {
+      "file": "../questions.ts",
+      "role": "development",
+      "exposure": "Run live twice; the assistant was improved against it.",
+      "sha256": "9114524ec5f6d877b96f2fedd5e0291db3e66e4749dc9aac94259da0c7f3680f"
+    },
+    {
+      "file": "../routing-cases.ts",
+      "role": "development",
+      "exposure": "The routing rules were written against it.",
+      "sha256": "f70fecec332301d4c62f1cf33d3af6342039ce2b388b4e908d120f2da8c81513"
+    },
+    {
+      "file": "../routing-unseen.ts",
+      "role": "regression",
+      "exposure": "Spent: routing was changed after its results were seen.",
+      "sha256": "9d350dc43d1450015cbbe71729bde69bae7181098888f01b1b9befd0f1e2680d"
+    },
+    {
+      "file": "../routing-unseen-2.ts",
+      "role": "regression",
+      "exposure": "Treated as spent: the records of its use disagree.",
+      "sha256": "424639ac0668d9f7bb388141ae58ad7d684bc6cdb4a7ccce80f31fcd47fcc25e"
+    },
+    {
+      "file": "../retrieval-heldout.ts",
+      "role": "regression",
+      "exposure": "Spent: retrieval was changed after its results were seen.",
+      "sha256": "030849c21fe6bf0d1a8b93db752cf89083b87f4c493340d5767fc3524ebdb68d"
+    },
+    {
+      "file": "../independent-2026-11-30.json",
+      "role": "regression",
+      "exposure": "Spent (sets A, B and C): retrieval was changed after its results were seen.",
+      "sha256": "1d6fe37d344f83c26e96b3e35aaf423d7d90e15cc479d2a33991f5497e046617"
+    },
+    {
+      "file": "../blind-2026-11-30.json",
+      "role": "regression",
+      "exposure": "Spent (set D).",
+      "sha256": "d408ee60eb71c2176fe35840205a369815ab6afb9adae556ae26b0bc6d431218"
+    },
+    {
+      "file": "../blind2-2026-11-30.json",
+      "role": "regression",
+      "exposure": "Spent (set E).",
+      "sha256": "9476f8f3596ad468ff976f9057075a494c1e29f905e693c11557b0207c0d746e"
+    },
+    {
+      "file": "../independent2-2026-11-30.json",
+      "role": "development",
+      "exposure": "Development (set F).",
+      "sha256": "47a55369d01b64d0a75900334f545de619fc073eccf9d3afcfa503075008680f"
+    },
+    {
+      "file": "../blind3-2026-11-30.json",
+      "role": "regression",
+      "exposure": "Used twice (set G); its misses were recorded; no change is recorded as made from them. Not unseen.",
+      "sha256": "50844054970a1b154a3b56656d496c57c04acdb7bc72fd74a1c321ea31ba9f8d"
+    },
+    {
+      "file": "../adversarial-2026-11-30.json",
+      "role": "development",
+      "exposure": "Development (set H).",
+      "sha256": "041b748f90f47c0c6d233362e3de31c989aa507ed51fd1156f3eebd90648035f"
+    },
+    {
+      "file": "../answers-2026-11-30.json",
+      "role": "development",
+      "exposure": "Development: run live and reviewed item by item.",
+      "sha256": "091681d4f755742cb0c732c1dc63950618745dcb9858ec62b9048bc264451f7d"
+    },
+    {
+      "file": "../answers-blind-2026-11-30.json",
+      "role": "regression",
+      "exposure": "Spent (set I): changes followed its review.",
+      "sha256": "b77a7610930437dd98d14bc72536396aa34e1f3cf237e0ff54dc590f3f90754a"
+    },
+    {
+      "file": "../answers-blind2-2026-11-30.json",
+      "role": "regression",
+      "exposure": "Spent (set J): changes followed its review and were not run again.",
+      "sha256": "aedcf0db82651db19c0927e221b41cf4a143f448cc1cb3d60a4693ef350c26e2"
+    }
+  ]
+}
