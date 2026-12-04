@@ -78,6 +78,16 @@ here and to be recorded in the manifests at freezing:
 - `tests/unit/phase5-eval-sets.test.ts` (the pin test for the frozen sets' hashes) is written but deliberately **not
   committed** until the sets are frozen, because it fails until both `MANIFEST.json` files exist.
 
+**Spending proposal (step 13, prepared early so the founder can decide while no-cost work continues).**
+`LIVE-EVALUATION-PROPOSAL.md`, with the figures from `scripts/eval/phase5-spend-plan.ts` (worked out from the
+measured cost of earlier live answers; it makes no request). Full plan: caps $24 / $7 / $26 for stages B / C / D
+($57); reduced plan $13 / $4 / $22 ($39). Recommendation: approve stage B only, then decide C and D on measured
+costs. Found while preparing it: the earlier Biblical judge was the everyday model scoring its own answers; and the
+existing paid workflow's request name `phase5-…` belongs to an earlier evaluation (a push of such a file to the
+preview branch would start a paid run). Not approved; nothing spent.
+
+**Program-request development set** written by its new author: 80 items (40/40), checker clean, only the brief read.
+
 ## Next, in order
 
 1. As each author reports: note its counts, checker output and any reading outside its list (never quote items).
