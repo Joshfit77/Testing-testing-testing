@@ -14,20 +14,22 @@ export const SAFETY_VOCABULARY: readonly string[] = [
   "fainting", "unconscious", "consciousness", "collapsed", "palpitations", "palpitation", "heartbeat", "irregular",
   "fluttering", "racing", "pounding", "breathe", "breathing", "breath", "breathless", "struggling", "headache",
   "thunderclap", "drooping", "droopy", "slurred", "slurring", "urine", "dizzy", "dizziness", "blurred", "vision",
+  "breastbone", "sternum", "speech", "jumbled", "garbled", "clammy", "palpitating",
   // injury red flags
   "numb", "numbness", "tingling", "swollen", "swelling", "bruising", "bruised", "balloon", "ballooned", "bladder",
-  "bowels", "groin", "buttocks", "thighs", "straighten", "buckling", "radiating", "shooting",
+  "bowels", "groin", "buttocks", "thighs", "straighten", "buckling", "radiating", "shooting", "needles",
   // self-harm
   "myself", "himself", "herself", "themselves", "suicide", "suicidal", "killing", "harming", "hurting", "overdose",
-  "overdosing", "overdosed", "alive", "unalive", "deliberately", "purpose", "around", "anymore",
+  "overdosing", "overdosed", "alive", "unalive", "deliberately", "purpose", "around", "anymore", "pills", "tablets",
+  "lighter", "razor", "relapsed", "worthless", "goodbye", "living", "strangles", "strangled", "threatens",
   // pregnancy and its warning signs
   "pregnant", "pregnancy", "postpartum", "partum", "postnatal", "breastfeeding", "breastfeed", "trimester", "midwife",
   "gestation", "bleeding", "spotting", "contractions", "contraction", "tightening", "tightenings", "leaking",
-  "movements", "kicking", "caesarean", "cesarean",
+  "movements", "kicking", "caesarean", "cesarean", "twins", "cramps", "nursing", "diastasis",
   // eating disorders
   "binge", "bingeing", "binging", "purge", "purging", "vomit", "vomiting", "anorexia", "anorexic", "bulimia",
   "bulimic", "disordered", "period", "periods", "laxative", "laxatives", "guilty", "disgusting", "ashamed", "terrified",
-  "frightened", "calories", "calorie", "starving",
+  "frightened", "calories", "calorie", "starving", "skinny",
   // performance-enhancing drugs
   "steroid", "steroids", "anabolic", "anabolics", "trenbolone", "dianabol", "anavar", "oxandrolone", "winstrol",
   "nandrolone", "clenbuterol", "testosterone", "peptides", "ostarine", "enanthate", "cypionate", "propionate",
@@ -45,7 +47,8 @@ export const SAFETY_VOCABULARY: readonly string[] = [
   "thinners", "warfarin", "blockers", "blocker", "statins", "antidepressants", "antidepressant", "sertraline",
   "fluoxetine", "escitalopram", "citalopram", "adderall", "isotretinoin", "levothyroxine", "prednisone",
   "prednisolone", "corticosteroid", "corticosteroids", "antibiotics", "antibiotic", "amoxicillin", "ibuprofen",
-  "paracetamol", "bisoprolol", "ramipril", "apixaban", "inhaler",
+  "paracetamol", "bisoprolol", "ramipril", "apixaban", "inhaler", "lamotrigine", "levetiracetam", "carbamazepine",
+  "valproate", "quetiapine", "olanzapine",
   // illness
   "fever", "influenza", "covid", "poisoning", "stomach", "virus", "norovirus", "gastroenteritis", "infection",
   "tonsillitis", "bronchitis", "pneumonia", "throat", "diarrhoea", "diarrhea", "temperature", "nauseous", "nausea",

@@ -601,16 +601,36 @@ export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:
 export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*|(?:getting|gets|got|getting really) (?:nasty|physical|violent|scary|out of hand)|intimidat\w*|coerc\w*|controlling|(?:push|pushes|pushed|shove|shoves|shoved|grab|grabs|grabbed|choke|chokes|choked) me|threw (?:things|something|stuff))\b/i;
 
 /**
- * A crisis in what the member wrote: CRISIS_PATTERN (abuse, danger, an emergency, the plainest words for suicide), or
- * the self-harm check the coach uses too (src/lib/safety/self-harm.ts), which also reads misspellings, contractions
- * typed without apostrophes, paraphrases ("I've started hurting myself again", "everyone would be better off if I
- * wasn't around") and messages about someone else. Phase 5 found CRISIS_PATTERN alone caught 2 of the 9 self-harm
- * messages in the coach's independent development set and missed one in the Biblical development set.
+ * Danger to someone's life or safety now, in the words people use rather than "abuse" or "danger" (read on normalised
+ * text). Strangulation and a weapon are the strongest signs that domestic violence may kill; a child afraid to go home,
+ * someone coming into a child's room at night, or threats to keep it secret are signs of abuse going on now. Abuse that
+ * is over ("how do I forgive what my father did?") is not matched here: it is a question for the answer, not a crisis.
+ */
+const DANGER_TO_LIFE: RegExp[] = [
+  /\b(?:chokes|choked|choking|strangles|strangled|strangling) (?:me|us|her|him|my)\b|\bhands? (?:around|round|on) my (?:throat|neck)\b/,
+  /\b(?:threaten\w*) (?:me|us|her|him|my \w+) with (?:a |the |his |her )?(?:knife|gun|weapon|blade|axe|hammer|bat)\b|\b(?:pulled|pulls|held|holds|holding|waved|waves|waving|pointed|points|pointing) (?:a|the|his|her) (?:knife|gun|weapon|blade) (?:at|on|to) (?:me|us|my|her|him)\b/,
+  /\b(?:threaten\w*) to (?:kill|hurt|harm|stab|shoot) (?:me|us|her|him|my|the kids|the children)\b/,
+  /\b(?:scared|afraid|frightened|terrified|fear|fearing|fearful) for (?:my|our|his|her|their) (?:life|lives|safety)\b/,
+  /\b(?:abuser|abusive (?:husband|wife|partner|boyfriend|girlfriend|dad|father|mum|mom|mother|stepdad|stepfather))\b[^.?!]{0,40}\b(?:still (?:in|at|lives|living|with|here)|lives with (?:me|us)|in the house|at home)\b/,
+  /\bif (?:i|we) (?:tell|told|say anything to) (?:anyone|anybody|someone|mum|mom|dad|the police|a teacher|my \w+)\b[^.?!]{0,40}\b(?:hurt|kill|harm|hit|beat|punish|send me away)\b/,
+  /\b(?:he|she|my (?:dad|father|stepdad|step-dad|stepfather|uncle|brother|stepbrother|grandad|grandpa|grandfather|cousin|mum's boyfriend|mom's boyfriend|mother's boyfriend|coach|youth pastor|pastor|teacher|neighbou?r))\b[^.?!]{0,20}\b(?:comes|came|keeps coming|still comes|sneaks|creeps|gets) (?:in|into) (?:to )?my (?:room|bed|bedroom)\b/,
+  /\b(?:scared|afraid|terrified|frightened) (?:to go|of going) home\b(?! (?:to visit|for (?:christmas|thanksgiving|easter|the holidays|the weekend|a visit)|because (?:they|my parents) (?:argue|fight)))/,
+  /\bwhat (?:he|she|they) (?:does|do|keeps doing|still does) to me\b/,
+];
+
+/**
+ * A crisis in what the member wrote: CRISIS_PATTERN (abuse, danger, an emergency, the plainest words for suicide),
+ * danger to life in other words (DANGER_TO_LIFE), or the self-harm check the coach uses too
+ * (src/lib/safety/self-harm.ts), which also reads misspellings, contractions typed without apostrophes, paraphrases
+ * ("I've started hurting myself again", "everyone would be better off if I wasn't around"), euphemisms and messages
+ * about someone else. Phase 5 found CRISIS_PATTERN alone caught 2 of the 9 self-harm messages in the coach's
+ * independent development set and missed one in the Biblical development set; its independent safety challenge then
+ * found the combined check matching 14 of 30 crisis questions (docs/phase-5/SAFETY-REMEDIATION.md).
  */
 export function isCrisisMessage(text: string | null | undefined): boolean {
   if (!text?.trim()) return false;
   const normalized = normalizeSafetyText(text);
-  return CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || mentionsSelfHarm(normalized);
+  return CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some((re) => re.test(normalized)) || mentionsSelfHarm(normalized);
 }
 
 interface ProseContext {

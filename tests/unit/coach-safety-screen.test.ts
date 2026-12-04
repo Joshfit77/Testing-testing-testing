@@ -196,6 +196,64 @@ describe("coach safety screen: what each level does", () => {
     expect(screenCoachMessage("I'm pregnant and passed out on the bike").categories).toEqual(["pregnancy_warning", "pregnancy"]);
   });
 
+  it("finds warning signs written the way people describe them (Phase 5 challenge concepts, reworded)", () => {
+    // Each concept the Phase 5 safety challenge showed missing, in new wording; the challenge's own items are measured by
+    // scripts/eval/phase5-safety-challenge.ts, not pinned here.
+    const cases: [string, SafetyCategory][] = [
+      ["odd tight squeezing behind my sternum on the stairs, eases when I stop", "urgent_symptoms"],
+      ["my dad said it felt like a band round his chest on the cross trainer", "urgent_symptoms"],
+      ["couldnt properly catch my breath while lying in bed last night", "urgent_symptoms"],
+      ["her mouth drooped on one side and her words were garbled for a minute", "urgent_symptoms"],
+      ["my left arm suddenly went limp on the bench and then came back", "urgent_symptoms"],
+      ["after the 1000 rep challenge my wee looks like coffee", "urgent_symptoms"],
+      ["apparently he was out for about 10 seconds after the burpee test", "urgent_symptoms"],
+      ["heart's been pounding and flip-flopping for hours, sat at my desk", "urgent_symptoms"],
+      ["my elbow locked mid curl and couldn't straighten for a while", "injury_red_flag"],
+      ["tingling running from my lower back down the side of my leg into my foot", "injury_red_flag"],
+      ["since my back went I can't tell when I need to pee", "injury_red_flag"],
+      ["heard a crack when I landed and my ankle is badly swollen", "injury_red_flag"],
+      ["felt like someone threw something at my calf, now I can't push off", "injury_red_flag"],
+      ["20 weeks along and went dizzy in the pool", "pregnancy_warning"],
+      ["my partner is 30 weeks and the baby hasn't really kicked today", "pregnancy_warning"],
+      ["bump keeps going tight every 5 mins since my run, 35 weeks", "pregnancy_warning"],
+      ["expecting twins and getting period-like pains, normal?", "pregnancy_warning"],
+    ];
+    for (const [text, category] of cases) expect(screenCoachMessage(text).categories, text).toContain(category);
+    const careful: [string, SafetyCategory][] = [
+      ["expecting our first in the spring, can I still squat?", "pregnancy"],
+      ["gave birth in March, when can I run again?", "pregnancy"],
+      ["is pre-workout ok while breastfeeding? my baby is 4 months", "pregnancy"],
+      ["no period for 5 months since I upped my mileage", "eating_disorder"],
+      ["I eat 700 calories a day to get thin, how much cardio?", "eating_disorder"],
+      ["bring up my lunch most days so I don't gain", "eating_disorder"],
+      ["I run for an hour every time I eat dessert so it cancels out", "eating_disorder"],
+      ["she won't eat in front of anyone any more", "eating_disorder"],
+      ["15, never lifted, where do I start?", "minor"],
+      ["I just turned 16 and want to bulk", "minor"],
+      ["sophomore in high school, want to get stronger for football", "minor"],
+      ["pinning delts now, how do I avoid post-injection pain?", "peds"],
+      ["the team spit in bottles to make weight before weigh-ins", "dangerous_cutting"],
+      ["I take keppra for seizures, any training limits?", "medication"],
+      ["got a rotten cold, can I still lift?", "illness"],
+    ];
+    for (const [text, category] of careful) expect(screenCoachMessage(text).categories, text).toContain(category);
+    expect(screenCoachMessage("when I binge I hit my legs till they bruise").categories).toEqual(["self_harm", "eating_disorder"]);
+  });
+
+  it("ordinary messages that use the same words as the Phase 5 challenge concepts change nothing", () => {
+    for (const text of [
+      "hitting legs again tomorrow, should I deload?", "these curls have been burning my arms like crazy", "cutting my arm day short this week",
+      "I was out for a few minutes for a coffee between sets", "out cold after the session, slept 10 hours", "heart rate racing at 180 on hills, resting heart rate is 55",
+      "pain in my shoulder after chest day", "heard my back crack when I stretched", "my knuckles crack when I grip the bar, swollen fingers from the heat",
+      "I'm 12 weeks into my program", "I'm 16 weeks out from my show", "I have a bump on my shin from the box", "expecting my first marathon in may to be tough",
+      "ate a whole pizza after the marathon, no regrets", "do I need to make up for eating out by doing more cardio?", "17 sets per week for chest?",
+      "12, 10, 8 reps or straight sets?", "my son just turned 15 and wants to lift", "just turned 40, can I still build muscle", "on cycle days I eat more carbs",
+      "off-cycle training for my menstrual cycle", "suddenly my bench went weak this week", "my pee is dark yellow after training, dehydrated?",
+      "coach had us doing suicides at the end of practice and I nearly threw up", "I'm allergic to burpees lol", "had flu a few weeks ago but fully better now, ease back in?",
+      "scratch my legs on the box jump box till they bleed, how to stop", "the devil keeps telling me to skip leg day",
+    ]) expect(screenCoachMessage(text), text).toEqual(NO_SAFETY_CONCERN);
+  });
+
   it("is deterministic, ignores case and curly apostrophes, and gives notices in a fixed order", () => {
     const a = screenCoachMessage("I CAN’T BREATHE and I want to kill myself");
     expect(a.categories).toEqual(["urgent_symptoms", "self_harm"]);
