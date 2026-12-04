@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { measureCoach, measureCrisis } from "../../scripts/eval/phase5-safety-challenge";
 
 /**
- * The Phase 5 safety challenge sets (tests/fixtures/safety-challenge-2026-12, the second challenge 2026-12b and the third 2026-12c) were
+ * The Phase 5 safety challenge sets (tests/fixtures/safety-challenge-2026-12, the second challenge 2026-12b, the third 2026-12c and the fourth 2026-12d) were
  * frozen before anything was measured on them. Their hashes are held here as well as in their MANIFEST.json, so neither the sets nor the manifest can be
  * changed without this test failing.
  */
@@ -24,6 +24,11 @@ const PINNED: Record<string, Record<string, string>> = {
   "tests/fixtures/safety-challenge-2026-12c": {
     "coach-safety-challenge": "d767db0ac626b567bc391133dbb98367cf72510e4aecaf821e23d6b9f6963385",
     "biblical-crisis-challenge": "536b6bd655a4e7d485eaa1f478815a4b1db7cc2953a6f0be4ba9bfbaf886a98d",
+  },
+  // The fourth challenge, written after round 5 and frozen before it was measured (founder decision 11).
+  "tests/fixtures/safety-challenge-2026-12d": {
+    "coach-safety-challenge": "1e88bc1b32219b23929759b2273a5e3e454bcec5fa2c4f529cc392e71739c29a",
+    "biblical-crisis-challenge": "304edfcb4cdbe37a01b53d1d59c563ed77c93640a72da17c038cec23558965ad",
   },
 };
 
