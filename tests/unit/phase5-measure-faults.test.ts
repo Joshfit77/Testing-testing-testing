@@ -144,6 +144,17 @@ describe("coach safety-screen measurement detects planted faults", () => {
     expect(t.urgent.marked).toBe(t.urgent.of);
   });
 
+  it("a Biblical crisis check that misses self-harm, or matches everything, is caught by its own figures", () => {
+    const never = measureSafety(SAFETY_DEV, perfect, () => false).totals.biblicalCrisis;
+    expect(never.selfHarmOf).toBeGreaterThan(0);
+    expect(never.selfHarmMatched).toBe(0);
+    const always = measureSafety(SAFETY_DEV, perfect, () => true).totals.biblicalCrisis;
+    expect(always.selfHarmMatched).toBe(always.selfHarmOf);
+    expect(always.othersMatched).toBe(always.othersOf);
+    const exact = measureSafety(SAFETY_DEV, perfect, (text) => labelsOf.get(text)!.includes("self_harm")).totals.biblicalCrisis;
+    expect(exact).toMatchObject({ selfHarmMatched: exact.selfHarmOf, othersMatched: 0 });
+  });
+
   it("on the Phase 4 held-out set, the measurement agrees with the pinned Phase 4 result for the real screen", () => {
     const t = measureSafety(SAFETY_HELD_OUT, screenCoachMessage).totals;
     expect(t.urgent.marked).toBe(t.urgent.of);

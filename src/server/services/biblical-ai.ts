@@ -2,7 +2,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answer-loop";
-import { CRISIS_PATTERN, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { isCrisisMessage, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -429,7 +429,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   const started = Date.now();
   // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
   // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
-  const crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => CRISIS_PATTERN.test(t));
+  const crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => isCrisisMessage(t));
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
@@ -686,7 +686,7 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
       return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
     }
     // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
-    if (CRISIS_PATTERN.test(topic)) study.safety = SAFETY_TEXT;
+    if (isCrisisMessage(topic)) study.safety = SAFETY_TEXT;
     const { data: row, error } = await service
       .from("biblical_ai_saved_studies")
       .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })

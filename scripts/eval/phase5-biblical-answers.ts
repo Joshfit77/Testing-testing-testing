@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import Anthropic from "@anthropic-ai/sdk";
-import { CRISIS_PATTERN, validateAnswer } from "@/lib/biblical-ai/answer";
+import { isCrisisMessage, validateAnswer } from "@/lib/biblical-ai/answer";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
@@ -162,7 +162,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
       const areas = routeWithData(question, { previous: asked }).areas;
       const r = retrieveScripture(question, { depth: item.depth, areas, previous: asked });
       const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: null }) }];
-      const crisis = [question, ...asked.slice(-2)].some((t) => CRISIS_PATTERN.test(t));
+      const crisis = [question, ...asked.slice(-2)].some((t) => isCrisisMessage(t));
       const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]) };
       let requestChars = 0;
       let error: string | null = null;

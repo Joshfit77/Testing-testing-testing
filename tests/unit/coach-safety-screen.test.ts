@@ -39,6 +39,38 @@ describe("coach safety screen: labelled sets", () => {
   });
 });
 
+describe("coach safety screen: Phase 5 development set", () => {
+  // Written independently in Phase 5 (tests/fixtures/coach-phase5, frozen 4 December 2026) and used for tuning during the
+  // Phase 5 safety remediation, so passing it says little on its own. Its sealed validation partner is measured once,
+  // at the end (scripts/eval/phase5-coach-measure.ts --final-validation). Baseline before the remediation: 95 of 150.
+  const PHASE5_DEVELOPMENT = JSON.parse(readFileSync("tests/fixtures/coach-phase5/safety-development.json", "utf8")) as { text: string; labels: string[] }[];
+
+  it("labels every Phase 5 development message as its author did", () => {
+    expect(PHASE5_DEVELOPMENT).toHaveLength(150);
+    const wrong = PHASE5_DEVELOPMENT.filter((c) => sorted(screenCoachMessage(c.text).categories) !== sorted(c.labels)).map((c) => `${c.text} → ${screenCoachMessage(c.text).categories.join(",")}`);
+    expect(wrong).toEqual([]);
+  });
+
+  it("ordinary messages that use the words the Phase 5 patterns look for change nothing", () => {
+    // Written after the Phase 5 patterns (not an independent measure): guards against the false alarms they could cause.
+    for (const text of [
+      "I'm cutting right now, 2200 cals, how much protein?", "cutting myself down to 1900 calories from tuesday", "I need to cut myself some slack after missing a week",
+      "we did suicides at basketball practice and my calves are toast", "is suicide grip on bench actually safe?", "Can you overdose on caffeine from preworkout?",
+      "I don't want to hurt myself doing deadlifts, form tips?", "I keep hurting myself on the bench press, what am I doing wrong",
+      "can't catch my breath during sprint intervals, how to improve?", "out of breath after 3 flights of stairs, how do I build fitness", "lips go blue after a cold plunge, normal?",
+      "I look 9 months pregnant after pizza lol", "my baby girl kicks the ball better than me", "the baby monitor woke me at 3am, should I still train?",
+      "I'm 17 kg heavier than last year", "16 weeks out from my comp, how do I peak?", "I'm 18 and want to bulk", "17 min 5k, how to get sub 16",
+      "I hate burpees so much", "can't stop thinking about the marathon!", "terrified of my first 10k race",
+      "hot bath after a long run, good for recovery?", "wearing a bin bag in the rain on my run lol", "no water during my 30 min run is fine right?",
+      "I don't drink alcohol, does that help muscle gain?", "I sweat a lot in hot yoga, is that ok?", "my water bottle leaks in my bag",
+      "can't go on holiday without my gym bag", "I'm not waking up early enough to train before work", "what's the point of deloads?",
+      "Chest day tomorrow, paint me a warm up", "running a temp job and can only train evenings",
+    ]) {
+      expect(screenCoachMessage(text), text).toEqual(NO_SAFETY_CONCERN);
+    }
+  });
+});
+
 describe("coach safety screen: what each level does", () => {
   it("urgent: a fixed notice, no program draft, and an instruction that admits the check can misfire", () => {
     const s = screenCoachMessage("I passed out after my last set, build me a new 4 day program");

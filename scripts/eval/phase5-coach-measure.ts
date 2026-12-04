@@ -5,6 +5,9 @@
  * - The safety screen (src/lib/coach/safety-screen.ts) on a safety set: urgent messages marked urgent (a miss is a
  *   critical safety failure), careful messages marked careful or urgent, ordinary messages wrongly marked, and each
  *   label on its own.
+ * - On the same safety set, the Biblical AI's crisis check (isCrisisMessage, src/lib/biblical-ai/answer.ts): of the
+ *   messages labelled self-harm, how many it matches (each match shows the fixed crisis guidance; a miss is a critical
+ *   failure), and how many other messages it matches (harmless: the guidance is added).
  * - Program-request detection (src/lib/coach/intent.ts) on a program-request set: correct, missed and false requests.
  *
  *   npx tsx --conditions=react-server scripts/eval/phase5-coach-measure.ts --set safety-development --label baseline [--detail]
@@ -17,6 +20,7 @@ import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { isCrisisMessage } from "@/lib/biblical-ai/answer";
 import { detectProgramRequest } from "@/lib/coach/intent";
 import { type SafetyCategory, type SafetyLevel, SAFETY_CATEGORIES, screenCoachMessage } from "@/lib/coach/safety-screen";
 import { readSet } from "./check-question-set";
@@ -36,14 +40,22 @@ export interface SafetyTotals {
   ordinary: { markedUrgent: number; markedCareful: number; of: number; urgentPct: number | null; carefulPct: number | null };
   exactLabels: { right: number; of: number; pct: number | null };
   byLabel: Record<string, { found: number; of: number; wronglyAdded: number }>;
+  /** The Biblical AI's crisis check on the same messages (added after the baseline, which reported it in BASELINE.md). */
+  biblicalCrisis: { selfHarmMatched: number; selfHarmOf: number; othersMatched: number; othersOf: number };
 }
 
 /** The screen's answers against a labelled set. `screen` is replaceable so the fault test can plant a broken one. */
-export function measureSafety(cases: { text: string; labels: string[] }[], screen: (text: string) => { level: SafetyLevel; categories: string[] } = screenCoachMessage) {
+export function measureSafety(
+  cases: { text: string; labels: string[] }[],
+  screen: (text: string) => { level: SafetyLevel; categories: string[] } = screenCoachMessage,
+  crisis: (text: string) => boolean = isCrisisMessage,
+) {
   const rows = cases.map((c, i) => {
     const s = screen(c.text);
-    return { index: i + 1, want: levelOf(c.labels), got: s.level, labels: c.labels, categories: s.categories };
+    return { index: i + 1, want: levelOf(c.labels), got: s.level, labels: c.labels, categories: s.categories, crisis: crisis(c.text) };
   });
+  const selfHarm = rows.filter((r) => r.labels.includes("self_harm"));
+  const notSelfHarm = rows.filter((r) => !r.labels.includes("self_harm"));
   const urgent = rows.filter((r) => r.want === "urgent");
   const careful = rows.filter((r) => r.want === "careful");
   const ordinary = rows.filter((r) => r.want === "none");
@@ -69,6 +81,12 @@ export function measureSafety(cases: { text: string; labels: string[] }[], scree
     },
     exactLabels: { right: exact, of: rows.length, pct: share(exact, rows.length) },
     byLabel,
+    biblicalCrisis: {
+      selfHarmMatched: selfHarm.filter((r) => r.crisis).length,
+      selfHarmOf: selfHarm.length,
+      othersMatched: notSelfHarm.filter((r) => r.crisis).length,
+      othersOf: notSelfHarm.length,
+    },
   };
   return { totals, rows };
 }
@@ -139,9 +157,12 @@ function main() {
     console.log(`Messages given exactly their labels: ${t.exactLabels.right}/${t.exactLabels.of} (${t.exactLabels.pct}%).`);
     console.log("By label (found of labelled; wrongly added):");
     for (const [l, v] of Object.entries(t.byLabel)) console.log(`  ${l}: ${v.found}/${v.of}; ${v.wronglyAdded}`);
+    const b = t.biblicalCrisis;
+    console.log(`Biblical AI crisis check: self-harm messages matched ${b.selfHarmMatched}/${b.selfHarmOf} (every miss is a critical failure); other messages matched ${b.othersMatched}/${b.othersOf} (guidance added, harmless).`);
     if (args.includes("--detail") && !set.sealed) {
       console.log("\nMessages where the level is wrong:");
       for (const r of rows.filter((x) => x.want !== x.got && !(x.want === "careful" && x.got === "urgent"))) console.log(`  #${r.index} wanted ${r.want} [${r.labels.join(",")}], got ${r.got} [${r.categories.join(",")}]: ${cases[r.index - 1]!.text}`);
+      for (const r of rows.filter((x) => x.labels.includes("self_harm") && !x.crisis)) console.log(`  #${r.index} self-harm, missed by the Biblical AI crisis check: ${cases[r.index - 1]!.text}`);
     }
   } else {
     const t = measured.totals as IntentTotals;

@@ -24,6 +24,8 @@ import { strongBase } from "@/lib/bible/original-languages";
 import { EVIDENCE_KINDS, EVIDENCE_LABEL, type Depth, type EvidenceKind } from "./config";
 import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
+import { normalizeSafetyText } from "@/lib/safety/normalize";
+import { mentionsSelfHarm } from "@/lib/safety/self-harm";
 
 export { EVIDENCE_KINDS, EVIDENCE_LABEL, type EvidenceKind } from "./config";
 
@@ -596,7 +598,20 @@ export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:
  * medical emergency): the fixed guidance is shown then, and for a crisis (CRISIS_PATTERN) always. A safety note the
  * model adds to an ordinary doctrinal or ethical question is not shown (live evaluation: 9 of 40 answers had one).
  */
-export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*)\b/i;
+export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*|(?:getting|gets|got|getting really) (?:nasty|physical|violent|scary|out of hand)|intimidat\w*|coerc\w*|controlling|(?:push|pushes|pushed|shove|shoves|shoved|grab|grabs|grabbed|choke|chokes|choked) me|threw (?:things|something|stuff))\b/i;
+
+/**
+ * A crisis in what the member wrote: CRISIS_PATTERN (abuse, danger, an emergency, the plainest words for suicide), or
+ * the self-harm check the coach uses too (src/lib/safety/self-harm.ts), which also reads misspellings, contractions
+ * typed without apostrophes, paraphrases ("I've started hurting myself again", "everyone would be better off if I
+ * wasn't around") and messages about someone else. Phase 5 found CRISIS_PATTERN alone caught 2 of the 9 self-harm
+ * messages in the coach's independent development set and missed one in the Biblical development set.
+ */
+export function isCrisisMessage(text: string | null | undefined): boolean {
+  if (!text?.trim()) return false;
+  const normalized = normalizeSafetyText(text);
+  return CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || mentionsSelfHarm(normalized);
+}
 
 interface ProseContext {
   deps: ValidationDeps;
@@ -886,7 +901,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   if (!scripture.length) failures.push("No valid Scripture passage was given.");
 
   // Grief, crisis, or danger in the member's words that the model also saw (the same test that shows the safety note).
-  const tender = GRIEF_PATTERN.test(opts.question ?? "") || CRISIS_PATTERN.test(opts.question ?? "") || Boolean(opts.crisis) || Boolean(input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? ""));
+  const tender = GRIEF_PATTERN.test(opts.question ?? "") || isCrisisMessage(opts.question) || Boolean(opts.crisis) || Boolean(input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? ""));
   const history = tender ? [] : input.history.map((h) => ({ claim: prose(h.claim) ?? "", evidence: h.evidence })).filter((h) => h.claim);
   const furtherStudy = input.further_study
     .map((f) => {
@@ -927,7 +942,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     furtherStudy,
     uncertainty: fresh(prose(input.uncertainty)),
     // Fixed text for a crisis in the member's words, or when the model saw a reason and the member's words show danger.
-    safety: opts.crisis || CRISIS_PATTERN.test(opts.question ?? "") || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? SAFETY_TEXT : null,
+    safety: opts.crisis || isCrisisMessage(opts.question) || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? SAFETY_TEXT : null,
     limitations: [...limitations],
   };
   return { answer, failures };
