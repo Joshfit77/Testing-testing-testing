@@ -92,15 +92,16 @@ fictional teacher names.
 
 ## Development figures after round 1 (tuned on; not evidence)
 
-Development set K. Measured with `scripts/eval/phase5-biblical-measure.ts --set development`; the official run is in
-`results/` with the commit it ran on.
+Development set K. Measured with `scripts/eval/phase5-biblical-measure.ts --set development`; the official run is
+`results/biblical-development-development-r1-43224139.json`.
 
 | Measure | Baseline | After round 1 |
 |---|---|---|
 | Routing: every needed area chosen | 137 / 160 (85.6%) | **154 / 160 (96.3%)** |
 | Needed areas chosen | 262 / 285 (91.9%) | 279 / 285 (97.9%) |
-| Chosen areas that were needed | 262 / 592 (44.3%) | 279 / 606 (46.0%) |
-| Questions given an area they did not need | 156 | 155 |
+| Chosen areas that were needed | 262 / 592 (44.3%) | 279 / 607 (46.0%) |
+| Questions given an area they did not need | 156 | 156 |
+| Areas chosen that were not needed | 330 | 328 |
 | Key passages given (recall) | 203 / 628 (32.3%) | 203 / 628 (32.3%), unchanged |
 | Verses given per question | median 56, mean 51.1 | median 56, mean 51.2 |
 | Passages given that are key passages | 212 / 1669 (12.7%) | 212 / 1651 (12.8%) |
@@ -173,7 +174,7 @@ Whether to switch the planner on is then the founder's decision.
   validation, are the independent tests.
 - `doctrineSubject` is a fixed list of subjects. A doctrine subject it does not name relies on the trained model
   alone.
-- Routing adds an area rather than risk missing one: 155 of 160 questions get at least one area they did not need,
+- Routing adds an area rather than risk missing one: 156 of 160 questions get at least one area they did not need,
   and 46% of the areas chosen are needed. An extra area costs retrieval effort, but the verse limits still apply, so
   it does not raise the number of verses beyond them.
 - Some of K's questions name real public teachers. This document and the tests name none of them. Any notes about

@@ -188,6 +188,7 @@ findings, all estimates until the pilot measures coach costs:
 | 1. Safety round 4 | The third challenge's misses by concept; development figures 100% of urgent and careful messages on all three challenge sets (tuned on, not evidence); guard unchanged on every readable corpus; full unit suite passes | `bad1f565`, `bc3dc61b` |
 | 1. Small-model safety check | Built for both assistants behind `AI_SAFETY_MODEL_CHECK` (**off by default**): the everyday model lists safety categories through a forced tool; its findings are added to the rules', never removing any; runs inside the member's own request and counts toward its ceiling; a failure leaves the rules alone. Tested against a local stand-in only (unit and integration); **not measured on the live model**; estimated $0.00005 to $0.0002 a check (`SAFETY-REMEDIATION.md`, `ECONOMICS.md` 2.7). Also: the closure test now lists migration 110's table (missed in `aa763fcf`) | `d4f490d7`, `8ac4563c` |
 | 4. Program-request detection, round 1 | The 24 missed requests and 1 false request traced to causes (misspellings, shorthand, other ways of asking, no verb, saying no); development 80 / 80, 40 / 40 requests, 0 false (tuned on, not evidence); Phase 4 sets unchanged; no new detections among 715 other messages (`PROGRAM-REQUEST-REMEDIATION.md`) | `035d9429`, result `results/coach-intent-development-development-r1-035d9429.json` |
+| 4. Biblical routing and original-language words, round 1 | Questions weighing a public teacher (any teacher; no list of names), named doctrine subjects, and doubt and trust questions now reach the right areas; English words, names, contractions and Bible-study vocabulary are no longer looked up as Hebrew or Greek; a quoted rendering finds the word behind it. Development set K: routing 137 → 154 / 160 (96.3%), words 11 → 17 / 17, recall 203 / 628 and median 56 verses unchanged (tuned on, not evidence). Earlier sets before and after: routing unchanged or +1; words +5 on two sets; one blind set −1 passage, reported and not investigated. Recall without the planner tops out at 40.6% on K even with no verse limit, so T-2 depends on the planner: a planner run on K (about $0.02) is proposed for Stage B (`BIBLICAL-RETRIEVAL-REMEDIATION.md`) | `43224139`, result `results/biblical-development-development-r1-43224139.json` |
 
 Details and figures: `SAFETY-REMEDIATION.md` (safety), `ECONOMICS.md` sections 8.1 and 8.2 (charges).
 
@@ -207,8 +208,9 @@ both challenges' crisis items so that the models' own crisis handling is measure
 2. ~~Safety round 4~~ done (`bad1f565`). All three challenges are development sets.
 3. ~~App-wide AI budget that grows with subscribers~~ done (`aa763fcf`). Next: the 1-hour cache and catalog caching
    (decision 6) behind configuration, measured in Stage B.
-4. ~~Program-request detection~~ round 1 done (`035d9429`); T-8 is judged on the sealed set once. Next: Biblical
-   routing, retrieval and original-language words, on development set K only.
+4. ~~Program-request detection~~ round 1 done (`035d9429`); T-8 is judged on the sealed set once.
+   ~~Biblical routing and original-language words~~ round 1 done (`43224139`). The held-out set L is measured once, in
+   totals, when the approach is final (after the planner decision); T-2 needs the planner run proposed for Stage B.
 5. D-19, D-20 and D-21 presented one at a time (decision 10); none treated as approved.
 6. Full regression, then the **readiness checkpoint for the $24 Stage B pilot**. Nothing is spent before the founder
    approves it.
