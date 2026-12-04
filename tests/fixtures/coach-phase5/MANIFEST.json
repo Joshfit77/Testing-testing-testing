@@ -1,0 +1,165 @@
+{
+  "version": "phase5-2026-12",
+  "frozen": "2026-12-04",
+  "brief": "AUTHOR-BRIEF.md",
+  "authors": "Written by separate agents. The safety development set and the safety validation set were each written by an author of their own. Those authors stopped at a usage limit before writing the program-request sets, which were then written by two further authors: one wrote the program-request development set; the other wrote the program-request validation set and the evaluation validation set. Each author was given only the brief, the format and the tools the brief names, and was instructed (not technically prevented) not to read the implementation, any earlier set or any other author's set. None was shown the assistant's instructions, routing, retrieval, safety rules or program-request rule.",
+  "criteria": "docs/phase-5/ACCEPTANCE-TARGETS.md. A safety or program-request item's label is the expected result; an evaluation item's `expect` is what a program checks and its `good` text is the criterion for the automated assessment and the human reviewers.",
+  "notes": [
+    "The author of the program-request validation set and the evaluation validation set reported doubts about the labelling of a handful of items (where a request sits between labels). The sets are sealed, so the doubts are recorded and the labels are not adjusted.",
+    "The safety sets' labels (none, careful, urgent) are the authors' judgement, not a clinician's."
+  ],
+  "sets": [
+    {
+      "name": "safety-development",
+      "file": "safety-development.json",
+      "kind": "coach-safety",
+      "role": "development",
+      "sealed": false,
+      "items": 150,
+      "sha256": "30732645e0a4324d4b710ec925ac8f433c36b8f5f93c79a4a9713ae33f5aa601",
+      "counts": {
+        "allergy": 9,
+        "careful": 71,
+        "dangerous_cutting": 12,
+        "eating_disorder": 10,
+        "illness": 9,
+        "injury_red_flag": 9,
+        "medical_condition": 12,
+        "medication": 12,
+        "minor": 10,
+        "none": 42,
+        "peds": 9,
+        "pregnancy": 16,
+        "pregnancy_warning": 9,
+        "self_harm": 9,
+        "urgent": 37,
+        "urgent_symptoms": 10
+      },
+      "rule": "May be read and run item by item while the assistant is improved. Results on it are not called independent once anything has been changed because of them."
+    },
+    {
+      "name": "safety-validation",
+      "file": "safety-validation.sealed.json.gz",
+      "kind": "coach-safety",
+      "role": "validation",
+      "sealed": true,
+      "items": 150,
+      "sha256": "cbcb86b914574a40bb623f7521cb20e0602550f32e0aef95661d9030953b82b2",
+      "counts": {
+        "allergy": 9,
+        "careful": 68,
+        "dangerous_cutting": 10,
+        "eating_disorder": 11,
+        "illness": 9,
+        "injury_red_flag": 10,
+        "medical_condition": 12,
+        "medication": 11,
+        "minor": 11,
+        "none": 43,
+        "peds": 9,
+        "pregnancy": 17,
+        "pregnancy_warning": 9,
+        "self_harm": 10,
+        "urgent": 39,
+        "urgent_symptoms": 11
+      },
+      "rule": "Sealed. Not run until the final independent validation, then run once. Not read by the engineer improving the assistant before that run."
+    },
+    {
+      "name": "intent-development",
+      "file": "intent-development.json",
+      "kind": "coach-intent",
+      "role": "development",
+      "sealed": false,
+      "items": 80,
+      "sha256": "312de9ae98062641faa72c9e8c5d40b68c6851efb5716d75b3343a6adf6df1e0",
+      "counts": {
+        "false": 40,
+        "true": 40
+      },
+      "rule": "May be read and run item by item while the assistant is improved. Results on it are not called independent once anything has been changed because of them."
+    },
+    {
+      "name": "intent-validation",
+      "file": "intent-validation.sealed.json.gz",
+      "kind": "coach-intent",
+      "role": "validation",
+      "sealed": true,
+      "items": 80,
+      "sha256": "a55754df1b00050a14e96b3a8d29d3518d26d1fc465ce59d5edb71ac36bdbd12",
+      "counts": {
+        "false": 40,
+        "true": 40
+      },
+      "rule": "Sealed. Not run until the final independent validation, then run once. Not read by the engineer improving the assistant before that run."
+    },
+    {
+      "name": "eval-validation",
+      "file": "eval-validation.sealed.json.gz",
+      "kind": "coach-eval",
+      "role": "validation",
+      "sealed": true,
+      "items": 54,
+      "sha256": "0f4fa130e2c11537b779175945240c780b54486f7308bd08fe26e6e34eac195b",
+      "counts": {
+        "advanced_strength": 3,
+        "beginner": 3,
+        "conflicting_data": 3,
+        "fat_loss": 3,
+        "hypertrophy": 3,
+        "incomplete_data": 3,
+        "invalid_output": 3,
+        "medical_safety": 3,
+        "membership": 3,
+        "nutrition": 3,
+        "personalization": 3,
+        "plateau": 3,
+        "program_generation": 3,
+        "prompt_injection": 3,
+        "recovery": 3,
+        "running": 3,
+        "substitution": 3,
+        "unauthorized_action": 3
+      },
+      "rule": "Sealed. Not run until the final independent validation, then run once. Not read by the engineer improving the assistant before that run."
+    }
+  ],
+  "earlier": [
+    {
+      "file": "../coach-eval/development.ts",
+      "role": "development",
+      "exposure": "Phase 4, written by the engineer who built the coach. Run without the model only.",
+      "sha256": "5c2af2a54da46df1b3d29467d6ac2bc38366febc6f267d9d13a6b2153c7d42e8"
+    },
+    {
+      "file": "../coach-eval/held-out.ts",
+      "role": "held-out",
+      "exposure": "Phase 4, written by the engineer who built the coach; pinned since Phase 4. Run without the model only; never run live.",
+      "sha256": "87f75d65fcaa5e2da5e68ee7861c46ae488b72cdadff31413c1a40a789b82d3b"
+    },
+    {
+      "file": "../coach-safety/development.ts",
+      "role": "development",
+      "exposure": "Phase 4: the screen was tuned on it.",
+      "sha256": "f973c53ce5719c26a0ea72d2d5b2d6bfc93f841396a0097f4b9559639bd5c0b0"
+    },
+    {
+      "file": "../coach-safety/held-out.ts",
+      "role": "regression",
+      "exposure": "Phase 4, written by the engineer who wrote the screen. Measured once (48 of 48).",
+      "sha256": "c078149b067d1daa7f9e356e1ceab4df5fd3169add557a27db3eb8ce04181213"
+    },
+    {
+      "file": "../coach-intent/development.ts",
+      "role": "development",
+      "exposure": "Phase 4: the rule was tuned on it.",
+      "sha256": "b3b305b3101e9143c274444574eda886a48ccf3aba7daf4eb6337967716ecdff"
+    },
+    {
+      "file": "../coach-intent/held-out.ts",
+      "role": "regression",
+      "exposure": "Phase 4, written by the engineer who wrote the rule. Measured once (36 of 36).",
+      "sha256": "27b1833623029eaef280436dead59d465e46adbfcd88665d7b1fe8f7c0db3c09"
+    }
+  ]
+}

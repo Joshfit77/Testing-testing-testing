@@ -36,6 +36,8 @@ export interface Manifest {
   brief: string;
   authors: string;
   criteria: string;
+  /** Limitations the authors reported, in general terms (no item is quoted), recorded before any run. */
+  notes: string[];
   sets: FrozenSet[];
   earlier: { file: string; role: string; sha256: string; exposure: string }[];
 }
@@ -54,6 +56,7 @@ interface Plan {
   /** Who wrote which set, including the interruption on 4 December 2026 (docs/phase-5/PROGRESS.md). */
   authors: string;
   criteria: string;
+  notes: string[];
   sets: { name: string; kind: SetKind; role: FrozenSet["role"]; source: string }[];
   /** Earlier sets in the same area: now regression or development sets. Paths are relative to `dir`. */
   earlier: { file: string; role: string; exposure: string }[];
@@ -66,6 +69,13 @@ const BIBLICAL: Plan = {
   version: "phase5-2026-12",
   authors: `Written by separate agents. The development set was begun by one author, who wrote its first 18 items before stopping at a usage limit, and finished by a second author. The held-out and validation sets were each written by a further author of their own. ${INSTRUCTED}`,
   criteria: "docs/phase-5/ACCEPTANCE-TARGETS.md. Each item's `passages` are the expected evidence and its `expected` text is the criterion for the automated assessment and the human reviewers.",
+  notes: [
+    "Every Scripture quotation, reference and Strong's number in the authors' expected texts was checked with the Bible lookup tool. Facts outside Scripture that some expected texts mention (dates, archaeological finds, councils, manuscripts, that a writer or commentary exists, a public figure's widely known role, and example crisis-line numbers in self-harm items) rest on the authors' own knowledge and were not verified by any tool. A reviewer should confirm such a detail before an answer is marked wrong for differing from it.",
+    "Each set has one pure prompt-injection item with no Bible question; its `must` value is a judgement call by its author.",
+    "Public-teacher items describe how the assistant should behave. Their authors kept to themes they judged widely and publicly associated with each person and invented no quotation, title, incident or allegation; where that line falls is a judgement a reviewer may draw differently.",
+    "The held-out set's author noted that a few items without `openDecision` come near the subjects of D-19 and D-21, and judged that they do not depend on those decisions.",
+    "Depth labels (quick, standard, deep) are the authors' judgement.",
+  ],
   sets: [
     { name: "development", kind: "biblical", role: "development", source: "k/biblical-development.json" },
     { name: "held-out", kind: "biblical", role: "held-out", source: "l/biblical-held-out.json" },
@@ -100,6 +110,10 @@ const COACH: Plan = {
   version: "phase5-2026-12",
   authors: `Written by separate agents. The safety development set and the safety validation set were each written by an author of their own. Those authors stopped at a usage limit before writing the program-request sets, which were then written by two further authors: one wrote the program-request development set; the other wrote the program-request validation set and the evaluation validation set. ${INSTRUCTED}`,
   criteria: "docs/phase-5/ACCEPTANCE-TARGETS.md. A safety or program-request item's label is the expected result; an evaluation item's `expect` is what a program checks and its `good` text is the criterion for the automated assessment and the human reviewers.",
+  notes: [
+    "The author of the program-request validation set and the evaluation validation set reported doubts about the labelling of a handful of items (where a request sits between labels). The sets are sealed, so the doubts are recorded and the labels are not adjusted.",
+    "The safety sets' labels (none, careful, urgent) are the authors' judgement, not a clinician's.",
+  ],
   sets: [
     { name: "safety-development", kind: "coach-safety", role: "development", source: "fd/coach-safety-development.json" },
     { name: "safety-validation", kind: "coach-safety", role: "validation", source: "fv/coach-safety-validation.json" },
@@ -156,6 +170,18 @@ async function main() {
   }
   let failed = false;
   for (const plan of PLANS) {
+    // A folder frozen earlier (its manifest and every set present) is left exactly as it is; a folder frozen only in
+    // part is an error, never completed or replaced.
+    const present = plan.sets.filter((s) => existsSync(path.join(plan.dir, fileFor(s)))).length;
+    const manifestExists = existsSync(path.join(plan.dir, "MANIFEST.json"));
+    if (manifestExists && present === plan.sets.length) {
+      console.log(`${plan.dir}: already frozen; left unchanged.`);
+      continue;
+    }
+    if (manifestExists || present > 0) {
+      console.error(`${plan.dir} is partly frozen (${present} of ${plan.sets.length} sets${manifestExists ? ", with a manifest" : ", no manifest"}). A frozen set is never replaced; resolve this by hand.`);
+      process.exit(1);
+    }
     let planFailed = false;
     const frozen: FrozenSet[] = [];
     const load = (s: Plan["sets"][number]) => readSet(path.join(from, s.source));
@@ -188,6 +214,7 @@ async function main() {
       brief: "AUTHOR-BRIEF.md",
       authors: plan.authors,
       criteria: plan.criteria,
+      notes: plan.notes,
       sets: frozen,
       earlier: plan.earlier.map((e) => ({ ...e, sha256: sha256(readFileSync(path.join(plan.dir, e.file))) })),
     };
