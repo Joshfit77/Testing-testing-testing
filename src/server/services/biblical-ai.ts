@@ -27,7 +27,7 @@ import { SIMULATED_STUDY_NOTICE } from "@/lib/demo/simulated-biblical-ai";
 import { isAiConfigured } from "@/server/env";
 import { isFlagOn } from "@/server/flags";
 import { logError, logInfo } from "@/server/log";
-import { AiError, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
+import { AiError, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import type { DowngradeReason } from "@/lib/domain/ai-allowance";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
@@ -438,6 +438,8 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   // A deep study answered by the everyday model because this month's larger-model share is used: the member is told.
   let everydayModelForDeep = false;
   let deepDowngrade: DowngradeReason | null = null;
+  // The request id's claim on the counted request (migration 109), let go once the answer is saved or can't be.
+  let claimHeld = false;
   try {
     const result = await withAiRequest(
       {
@@ -449,6 +451,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         allowance: allowanceFor(limits),
         billedSoFar: () => spent,
         chargeMember: (err) => stoppedByMember(input.signal, err),
+        requestId: input.requestId,
       },
       async ({ client, model, tier, downgradeReason }) => {
         modelUsed = model;
@@ -508,6 +511,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         return { value: loop.validated?.answer ?? null, inputTokens: loop.inputTokens + planned.inputTokens, outputTokens: loop.outputTokens + planned.outputTokens, costMicros: loop.costMicros + planned.costMicros };
       },
     );
+    claimHeld = true;
 
     // Nothing usable even after a retry: a Scripture-centered fallback from the passages found, never an unchecked answer.
     const usable = Boolean(result && result.answer && result.scripture.length);
@@ -582,6 +586,8 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
     }
     logError("biblical_ai.ask", err);
     return { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+  } finally {
+    if (claimHeld) await forgetRequestId(input.userId, input.requestId);
   }
 }
 
@@ -638,9 +644,12 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   const started = Date.now();
   let usageId: number | null = null;
   let modelUsed = "";
+  // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
+  // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
+  let claimHeld = false;
   try {
     let spent = 0;
-    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err) }, async ({ client, model }) => {
+    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId }, async ({ client, model }) => {
       modelUsed = model;
       usageId = await reserveQuestion(input.userId, pre.limits);
       const messages: Anthropic.MessageParam[] = [{ role: "user", content: userMessage }];
@@ -679,6 +688,7 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
       }
       return { value: out, inputTokens, outputTokens, costMicros: cost };
     });
+    claimHeld = true;
     if (!study) {
       if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
       // Not counted as a Biblical AI question; it still used one request from the month's AI allowance (the provider
@@ -713,9 +723,13 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     if (input.signal?.aborted) return abortedResult(input.signal, counted && usageId !== null);
     if (err instanceof AiError) {
       if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't create a study on that topic. Try another topic." };
+      // The same study sent again while the first is still being prepared: not generated or counted a second time.
+      if (err.code === "in_progress" && err.message === SAME_REQUEST_RUNNING) return { ok: false, code: "rate_limited", error: "This study is already being prepared. Please wait a moment.", retryAfter: err.retryAfterSeconds };
       return { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
     }
     logError("biblical_ai.plan", err);
     return { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
+  } finally {
+    if (claimHeld) await forgetRequestId(input.userId, input.requestId);
   }
 }

@@ -405,15 +405,53 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Something refused", days: 7, requestId: crypto.randomUUID() })).toMatchObject({ ok: false, code: "refused" });
     const after = await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id).eq("status", "cancelled");
     expect((after.count ?? 0) - (before.count ?? 0)).toBe(1);
-    // Two identical requests at once: one study, both get it.
+    // Two identical requests at once (G2(b), migration 109): generated and counted once. The second is told the study
+    // is being prepared, and the same id sent again afterwards gets the saved study.
     queue = [{ title: "Prayer", objective: "Learn to pray.", days, __delay: 300 }];
     const requestId = crypto.randomUUID();
+    const sentBefore = requests.length;
+    const countedBefore = (await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0;
     const [a, b] = await Promise.all([1, 2].map(() => svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Prayer twice", days: 7, requestId })));
-    expect(a).toMatchObject({ ok: true });
-    expect(b).toMatchObject({ ok: true });
-    if (a?.ok && b?.ok) expect(a.studyId).toBe(b.studyId);
+    expect(requests.length - sentBefore).toBe(1);
+    expect(((await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0) - countedBefore).toBe(1);
+    const both = [a!, b!];
+    const made = both.find((r) => r.ok);
+    expect(made).toMatchObject({ ok: true, replayed: false });
+    expect(both.find((r) => !r.ok)).toMatchObject({ ok: false, code: "rate_limited", error: expect.stringMatching(/already being prepared/) });
+    const again = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Prayer twice", days: 7, requestId });
+    expect(again).toMatchObject({ ok: true, replayed: true });
+    if (again.ok && made?.ok) expect(again.studyId).toBe(made.studyId);
+    expect(requests.length - sentBefore).toBe(1);
     const { count } = await svc.from("biblical_ai_saved_studies").select("id", { count: "exact", head: true }).eq("request_id", requestId);
     expect(count).toBe(1);
+  });
+
+  it("a question re-sent after its server died mid-answer is answered and charged once (G2(c), migration 109)", async () => {
+    await setFlag(true);
+    queue = [GOOD];
+    const requestId = crypto.randomUUID();
+    const old = new Date(Date.now() - 5 * 60_000).toISOString();
+    // The first attempt: its question saved and its hold claimed, then its server died (no answer, hold still open).
+    const { data: convo } = await svc.from("biblical_ai_conversations").insert({ user_id: pro.id, title: "What does John 3:16 mean?", category: "scripture" }).select("id").single();
+    await svc.from("biblical_ai_messages").insert({ conversation_id: convo!.id, user_id: pro.id, role: "user", content: "What does John 3:16 mean?", depth: "standard", request_id: requestId, created_at: old });
+    const { data: held, error: holdError } = await svc.rpc("reserve_ai_usage", {
+      p_user_id: pro.id, p_kind: "bible_study", p_tier: "fast", p_chat_limit: 150, p_plan_limit: 4, p_smart_limit: 10, p_per_minute: 1000, p_estimate_micros: 2_000,
+      p_user_budget_micros: 1_400_000, p_global_budget_micros: 1_000_000_000, p_max_inflight_user: 2, p_max_inflight_global: 1_000, p_inflight_seconds: 180,
+      p_fast_estimate_micros: 3_400, p_global_daily_budget_micros: 1_000_000_000, p_route_reason: "feature",
+    });
+    expect(holdError).toBeNull();
+    const dead = String((held as { usage_id: string }[])[0]!.usage_id);
+    await svc.from("ai_usage_events").update({ request_id: requestId, created_at: new Date(Date.now() - 290_000).toISOString() }).eq("id", dead);
+    const sentBefore = requests.length;
+    const r = await ask(pro, "pro", { requestId });
+    expect(r).toMatchObject({ ok: true, replayed: false });
+    expect(requests.length - sentBefore).toBe(1);
+    // The dead attempt was given back (kept a day for the per-minute limit); the answered one let its claim go.
+    expect((await svc.from("ai_usage_events").select("id").eq("id", dead)).data).toEqual([]);
+    expect((await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id).eq("request_id", requestId)).count).toBe(0);
+    expect((await svc.from("ai_returned_requests").select("charge_micros").eq("user_id", pro.id).eq("charge_micros", 2_000)).data?.length).toBeGreaterThanOrEqual(1);
+    expect(await ask(pro, "pro", { requestId })).toMatchObject({ ok: true, replayed: true });
+    expect(requests.length - sentBefore).toBe(1);
   });
 
   it("a reservation left behind by a request that died stops counting after ten minutes", async () => {

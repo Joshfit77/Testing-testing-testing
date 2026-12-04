@@ -226,7 +226,7 @@ changed. Five defects needed no founder decision and are fixed, with tests that 
 | | Claim | Verified | Outcome |
 |---|---|---|---|
 | G1 | A billed request given back to the member (a refusal, an unreadable or cut-off answer) was deleted, so it also left the per-minute and 20-photos-a-day limits: one member could repeat billed failures until the app-wide daily budget paused AI for everyone | Yes | **Fixed** (migration 108): such requests are kept for about a day (then deleted) and count toward both limits; the member's requests and money budget are unchanged. The record is server-only, deleted with the account, and excluded from the member's data export with a stated reason (it holds the app's internal cost). Integration tests: 3 of 4 fail on migration 081's functions. **Residual, founder decision below** |
-| G2 | Counted twice: (a) a cancelled Biblical question re-sent; (b) the same study plan sent twice at once; (c) the server dies and the client re-sends after four minutes | (a) the member's own two requests, both billed: correct, but a code comment said otherwise; (b) yes, the screen prevents it; (c) yes, rare | (a) comment corrected; (b) and (c) not changed (low severity) and listed below |
+| G2 | Counted twice: (a) a cancelled Biblical question re-sent; (b) the same study plan sent twice at once; (c) the server dies and the client re-sends after four minutes | (a) the member's own two requests, both billed: correct, but a code comment said otherwise; (b) yes, the screen prevents it; (c) yes, rare | (a) comment corrected. **(b) and (c) fixed** at the founder's instruction (migration 109, section 8.1) |
 | G3 | The SDK re-sent timed-out requests up to twice; each may be billed, only the last was recorded, and re-sends could outrun the route's time limit | Yes | **Fixed**: every feature request now has a time limit the SDK does not retry; overloaded and rate-limit errors are still retried. A local stand-in shows the three sends before and the single send after |
 | G4 | A member who moved from Pro to Free mid-month was shown Biblical AI questions the server would refuse | Yes | **Fixed**: the count shown follows the server's checks |
 | G5 | Inaccurate messages: a deep study answered by the everyday model was always "used up", also when an app-wide limit was the reason; a failed study plan "wasn't counted" though it used an AI request | Yes | **Fixed**: each now says what happened; no amounts disclosed |
@@ -238,11 +238,73 @@ changed. Five defects needed no founder decision and are fixed, with tests that 
 **Automatic internal retries (section 32's first question).** Each feature reserves one request and makes every
 internal retry inside it: the coach's corrective rounds (metered since `c2db8aff`), the Biblical AI planner, answer
 attempts and fallback, the study plan's second attempt, and the SDK's retries after overloaded and rate-limit errors.
-A member is not charged a second request for any of these. The two exceptions are G2(b) and G2(c) above.
+A member is not charged a second request for any of these. The two exceptions were G2(b) and G2(c) above, now fixed
+(section 8.1).
 
 **Members are never shown** an amount of money, the app's budget or its cost figures. When an app-wide limit is
 reached, the messages say so (for example "AI features are paused for everyone for the rest of today"), without
 amounts; saying it is honest and tells the member it is not their own allowance. The founder may prefer other wording.
+
+### 8.1 One request id, one charge (G2(b) and G2(c), migration 109)
+
+Every device request carries an id it reuses when it retries. The id is now written on the request's hold in
+`ai_usage_events` ("claimed", by `claim_ai_request`) after the hold is made and before the AI provider is called, under
+the member's own lock and a unique index:
+
+- **Another attempt with the same id still running** (younger than 210 s; every AI route stops at 180 s): the new
+  attempt gives its hold back uncharged and the member is told the request is already being answered (a study plan:
+  "already being prepared"). The provider is not called a second time. This fixes G2(b).
+- **An earlier attempt with the same id that died** (older than 210 s, no saved result): it is given back to the
+  member the way a billed failure is (migration 108): taken off their requests and money budget, its cost kept in the
+  app's spend figures, and kept a day so the per-minute and photo limits count it. Then the retry is answered and
+  counted once. This fixes G2(c), for the coach and for Biblical AI questions alike.
+- **Every attempt whose server sees it end lets its claim go**: given back, the row is deleted; answered, charged
+  without a result (a cancelled or declined Biblical request, G2(a)), or its result could not be saved, the server
+  clears the id. Only a request whose server died keeps its claim, so a delivered answer is never given back (for
+  example after the member deleted the conversation and sent the same id again).
+
+Tests (`tests/integration/ai-request-claims.test.ts`, `tests/integration/biblical-ai.test.ts`): the function's
+outcomes, a dead open hold and a dead hold closed by the stale cleanup each given back once, a claim let go never given
+back, members unable to call the function or write the column, and the coach, Biblical question and study plan paths
+end to end against a local stand-in for the provider. Four of these fail on the code before this change.
+
+### 8.2 Proposed: a daily limit on billed failures given back (G1 residual; not implemented)
+
+A billed request that fails for the member (the provider answered and billed, but the answer was cut off, unreadable or,
+outside Biblical AI, declined) is given back: the app pays for it. Today only the per-minute limit (6), the 20 photos a
+day and the app-wide daily budget bound how many a member can cause.
+
+**Proposal.** The first **10 billed failures given back in any 24 hours** stay free for the member, as now. From the
+11th, a billed failure counts as an ordinary request (against the 150, the money budget and, on the larger model, the 10
+larger-model requests). Nobody is ever refused because of it, and requests that fail without being billed (the provider
+unreachable, an outage error) never count toward it. An operator setting raises or suspends the limit during a provider
+incident, when many members see cut-off answers through no doing of their own.
+
+**Why 10.** A legitimate member almost never reaches it. Taking a very heavy day of 30 requests:
+
+| Share of requests that end in a billed failure | Chance of 10 or more in that day |
+|---|---|
+| 2% | 2 in 10 billion |
+| 5% | about 1 in a million |
+| 10% (a poor provider day) | about 1 in 2,200 |
+| 20% (a provider incident: use the operator setting) | about 6 in 100 |
+
+(Binomial tail, 30 requests; at 50 requests and 5%, about 1.6 in 10,000.) Even then the member loses only the requests
+that failed beyond the tenth, never access.
+
+**What it bounds.** At most 10 given-back failures a member a day are paid by the app: up to $0.15 a day on the
+everyday model (10 × the $0.015 request ceiling) and, in the unlikely case that all ten were on the larger model, up to
+$4 (10 × $0.40). Beyond that the member's own budget pays. Today the bound is the per-minute limit alone (about $56 a day
+on meal plans, section 9 item 5, and more on the larger model).
+
+**Alternatives.** A lower number (3 to 5) bounds abuse more tightly but reaches legitimate heavy members on poor
+provider days (5 or more of 30 at 10%: about 1 in 6). A money cap ($0.20 a day) is tighter on the larger model but can
+be reached by one legitimate long request. Refusing AI after the limit was rejected: it penalises the member, where
+counting the failures only stops the free part.
+
+Implementing it is a small change to `release_ai_usage` (count the member's records in `ai_returned_requests` for the
+last 24 hours; from the 11th, charge instead of giving back), a migration and tests. It changes what members receive,
+so it waits for the founder's decision.
 
 ## 9. Decisions for the founder (recommendations only; nothing has been implemented)
 
@@ -258,14 +320,14 @@ amounts; saying it is honest and tells the member it is not their own allowance.
    growth.
 4. **Caching.** Use the 1-hour cache for the three larger-model prefixes, and cache the program catalog (F-9). To be
    confirmed in the pilot by reading the cache-write and cache-read token counts.
-5. **G1 residual.** Billed failures given back are still bounded only by 6 a minute (and 20 photos a day). If a member
+5. **G1 residual (proposal in section 8.2: 10 billed failures given back a day, then counted, never refused).**
+   Billed failures given back are still bounded only by 6 a minute (and 20 photos a day). If a member
    could make meal plans fail repeatedly (not demonstrated), each at most $0.0065, that is up to about $56 a day, and at
    the default app-wide daily budget about three hours of continuous failures would pause AI for everyone for the rest
    of the day. Options: a per-member daily cap on given-back billed requests (recommended: genuine failures are rare,
    so legitimate members would not notice it), or counting them against the member's money budget (this reverses the
    earlier decision that the member gets the request back).
-6. **G2(b) and G2(c).** Accept as is, or claim the request before a study plan is generated (b) and make the coach's
-   re-send idempotent after a server restart (c).
+6. **G2(b) and G2(c).** Decided by the founder (fix both): done, section 8.1.
 7. **Free members.** A Free member at the 60-question Biblical AI limit costs about $0.23 a month (capped at $0.30):
    about $228 a month for 1,000 such members, paid from subscribers' revenue. Biblical AI stays disabled for public
    members until the theological review and answer-quality requirements are met, so this applies only after that.

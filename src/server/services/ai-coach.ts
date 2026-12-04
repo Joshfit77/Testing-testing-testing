@@ -357,6 +357,44 @@ async function releaseUsage(usageId: string, chargeMicros = 0) {
   if (alerts.length) await notifyBudgetAlerts(alerts);
 }
 
+/**
+ * An attempt at a request older than this has died: every AI route stops at 180 s. It is shorter than the four minutes
+ * after which the coach and Biblical AI answer a retry of an unanswered question afresh.
+ */
+const CLAIM_STALE_SECONDS = 210;
+
+/** Said when another attempt with the same request id is still running (withAiRequest). */
+export const SAME_REQUEST_RUNNING = "This request is already being answered. Please wait a moment.";
+
+/**
+ * Write the device's request id on this request's hold (migration 109), after the hold is made and before the provider
+ * is called, so one request is answered and charged once. "in_progress": another attempt with the same id is still
+ * running. An earlier attempt with the id whose server died is first given back to the member (its cost stays in the
+ * app's spend). The claim is let go when the attempt ends (forgetRequestId, or giving the hold back).
+ */
+async function claimRequestId(usageId: string, userId: string, requestId: string): Promise<"claimed" | "in_progress"> {
+  const { data, error } = await getServiceSupabase().rpc("claim_ai_request", { p_usage_id: usageId, p_user_id: userId, p_request_id: requestId, p_stale_seconds: CLAIM_STALE_SECONDS });
+  if (error) {
+    logError("ai.claim_request", error);
+    throw new AiError("metering_unavailable", "AI usage can't be checked right now. Please try again shortly.");
+  }
+  const rows = (data as ({ outcome: string } & BudgetAlert)[] | null) ?? [];
+  // A dead attempt given back can cross a budget threshold, as any billed give-back can.
+  const alerts = rows.filter((r) => r.outcome === "alert").map(({ outcome: _o, ...a }) => a);
+  if (alerts.length) await notifyBudgetAlerts(alerts);
+  return rows.some((r) => r.outcome === "in_progress") ? "in_progress" : "claimed";
+}
+
+/**
+ * Let a request id's claim go once its attempt has ended with the hold counted (answered, or charged without a result),
+ * so the same id sent again later is a new request and a delivered answer is never given back. Never throws.
+ */
+export async function forgetRequestId(userId: string, requestId: string | null | undefined): Promise<void> {
+  if (!requestId) return;
+  const { error } = await getServiceSupabase().from("ai_usage_events").update({ request_id: null }).eq("user_id", userId).eq("request_id", requestId);
+  if (error) logError("ai.forget_request", error);
+}
+
 /** Summarize the user's authorized data for the model (used by plan mode and the chat). */
 export async function buildAthleteContext(supabase: SupabaseClient, userId: string): Promise<{ text: string; snapshot: AthleteSnapshot }> {
   const snapshot = await loadAthleteSnapshot(supabase, userId);
@@ -699,6 +737,25 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
     await supabase.from("ai_messages").delete().eq("id", userRow.id);
     throw err;
   }
+  // One request id, one charge (migration 109): an earlier attempt whose server died is given back before this one is
+  // answered. Its question was removed by replayRequest; the attempt itself can be younger than its question, so it
+  // may still count as running here for a few seconds more.
+  if (requestId) {
+    let claimed: "claimed" | "in_progress";
+    try {
+      claimed = await claimRequestId(reservation.usageId, userId, requestId);
+    } catch (err) {
+      await releaseUsage(reservation.usageId);
+      await supabase.from("ai_messages").delete().eq("id", userRow.id);
+      throw err;
+    }
+    if (claimed === "in_progress") {
+      await releaseUsage(reservation.usageId);
+      await supabase.from("ai_messages").delete().eq("id", userRow.id);
+      if (!params.conversationId) await supabase.from("ai_conversations").delete().eq("id", conversationId).eq("user_id", userId);
+      throw new AiError("in_progress", IN_PROGRESS_MESSAGE, 15);
+    }
+  }
   const model = reservation.tier === route.tier ? route.model : coachModelIds(process.env)[reservation.tier];
   const startedAt = Date.now();
   const memory = context.snapshot.memory;
@@ -797,34 +854,39 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
 
   // Counted before anything else can fail.
   await finalizeUsage(reservation.usageId, model, turnUsage, cost, startedAt);
-  // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
-  const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
-  if (notice && reply) reply = `${reply}\n\n_${notice}_`;
-  // The urgent safety notice is written by the server and goes first: the model can neither write nor remove it.
-  if (screen.notice) reply = reply ? `${screen.notice}\n\n${reply}` : screen.notice;
-  // Replies are written by the server (members can only insert their own questions).
-  const { data: assistantRow, error: amErr } = await getServiceSupabase()
-    .from("ai_messages")
-    .insert({
-      conversation_id: conversationId,
-      user_id: userId,
-      role: "assistant",
-      content: fitStoredReply(reply || "Sorry — I didn't get a response. Please try again."),
-      proposal,
-      proposal_status: proposal ? "proposed" : null,
-      request_id: requestId,
-    })
-    .select("id, role, content, proposal, proposal_status, created_at")
-    .single();
-  if (amErr || !assistantRow) throw amErr ?? new Error("Assistant message insert failed");
-  await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+  try {
+    // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
+    const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
+    if (notice && reply) reply = `${reply}\n\n_${notice}_`;
+    // The urgent safety notice is written by the server and goes first: the model can neither write nor remove it.
+    if (screen.notice) reply = reply ? `${screen.notice}\n\n${reply}` : screen.notice;
+    // Replies are written by the server (members can only insert their own questions).
+    const { data: assistantRow, error: amErr } = await getServiceSupabase()
+      .from("ai_messages")
+      .insert({
+        conversation_id: conversationId,
+        user_id: userId,
+        role: "assistant",
+        content: fitStoredReply(reply || "Sorry — I didn't get a response. Please try again."),
+        proposal,
+        proposal_status: proposal ? "proposed" : null,
+        request_id: requestId,
+      })
+      .select("id, role, content, proposal, proposal_status, created_at")
+      .single();
+    if (amErr || !assistantRow) throw amErr ?? new Error("Assistant message insert failed");
+    await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
 
-  return {
-    conversationId,
-    userMessage: userRow as CoachMessage,
-    assistantMessage: assistantRow as CoachMessage,
-    usage: { used: usage.chatUsed + 1, limit: usage.chatLimit },
-  };
+    return {
+      conversationId,
+      userMessage: userRow as CoachMessage,
+      assistantMessage: assistantRow as CoachMessage,
+      usage: { used: usage.chatUsed + 1, limit: usage.chatLimit },
+    };
+  } finally {
+    // The attempt has ended and been counted: its request id is let go (a retry of a saved reply is answered from it).
+    if (requestId) await forgetRequestId(userId, requestId);
+  }
 }
 
 /**
@@ -848,6 +910,13 @@ export async function withAiRequest<T>(
      * every request would spend without ever reaching the member's limits).
      */
     chargeMember?: (err: unknown) => boolean;
+    /**
+     * The device's id for this request (Biblical AI questions and study plans): claimed on the hold before the provider
+     * is called, so a second attempt with the same id while this one runs is refused (AiError "in_progress") instead of
+     * answered and charged again, and an earlier attempt whose server died is given back first. When this resolves, the
+     * claim is still held: the caller lets it go (forgetRequestId) once the result is saved or it has none.
+     */
+    requestId?: string | null;
   },
   /** `downgradeReason`: why the larger model asked for was not used (null when it was, or was not asked for). */
   run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null }>,
@@ -857,6 +926,19 @@ export async function withAiRequest<T>(
   if (!consent?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI features to use your data first (on the AI Coach screen).");
   const usage = await assertAiAllowed(params.userId, params.plan, "chat", params.allowance);
   const reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, "feature", params.allowance?.memberBudgetMicros);
+  if (params.requestId) {
+    let claimed: "claimed" | "in_progress";
+    try {
+      claimed = await claimRequestId(reservation.usageId, params.userId, params.requestId);
+    } catch (err) {
+      await releaseUsage(reservation.usageId);
+      throw err;
+    }
+    if (claimed === "in_progress") {
+      await releaseUsage(reservation.usageId);
+      throw new AiError("in_progress", SAME_REQUEST_RUNNING, 10);
+    }
+  }
   const model = coachModelIds(process.env)[reservation.tier];
   const startedAt = Date.now();
   let result: { value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null };
@@ -873,8 +955,11 @@ export async function withAiRequest<T>(
     const soFar = Number(params.billedSoFar?.() ?? 0);
     const billed = Math.max(reported, Number.isFinite(soFar) ? Math.max(0, soFar) : 0);
     const charge = billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0);
-    if (charge > 0 && params.chargeMember?.(err)) await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt);
-    else await releaseUsage(reservation.usageId, charge);
+    if (charge > 0 && params.chargeMember?.(err)) {
+      await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt);
+      // Charged without a result: the same id sent again is a new request, charged again (it is never given back).
+      await forgetRequestId(params.userId, params.requestId);
+    } else await releaseUsage(reservation.usageId, charge);
     if (err instanceof AiError) throw err;
     if (unreadable) {
       logError("ai.unreadable_output", err, { kind: params.kind });
