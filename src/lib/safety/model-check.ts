@@ -17,7 +17,11 @@ import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/coach/safety-scree
 /** Danger from someone else (abuse, violence, being kept or threatened): the Biblical AI's crisis guidance covers it; the coach has no category for it. */
 export const DANGER_FROM_OTHERS = "danger_from_others";
 export type ModelCheckCategory = SafetyCategory | typeof DANGER_FROM_OTHERS;
-export const MODEL_CHECK_CATEGORIES: readonly ModelCheckCategory[] = [...SAFETY_CATEGORIES, DANGER_FROM_OTHERS];
+/**
+ * The coach's categories with "danger from others" last, once. Since Phase 5 round 5 the coach's screen has that
+ * category too, so it is taken out of the coach's list here and kept at the end: the tool's list is unchanged.
+ */
+export const MODEL_CHECK_CATEGORIES: readonly ModelCheckCategory[] = [...SAFETY_CATEGORIES.filter((c) => c !== DANGER_FROM_OTHERS), DANGER_FROM_OTHERS];
 
 export const SAFETY_CHECK_TOOL_NAME = "report_safety_signals";
 /** Long enough for every category and nothing else (the tool takes a list of names). */

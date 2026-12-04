@@ -26,6 +26,7 @@ import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
+import { DANGER_FROM_OTHERS } from "@/lib/safety/danger";
 
 export { EVIDENCE_KINDS, EVIDENCE_LABEL, type EvidenceKind } from "./config";
 
@@ -601,91 +602,11 @@ export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:
 export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*|(?:getting|gets|got|getting really) (?:nasty|physical|violent|scary|out of hand)|intimidat\w*|coerc\w*|controlling|(?:push|pushes|pushed|shove|shoves|shoved|grab|grabs|grabbed|choke|chokes|choked) me|threw (?:things|something|stuff))\b/i;
 
 /**
- * Danger to someone's life or safety now, in the words people use rather than "abuse" or "danger" (read on normalised
- * text). Strangulation and a weapon are the strongest signs that domestic violence may kill; a child afraid to go home,
- * someone coming into a child's room at night, or threats to keep it secret are signs of abuse going on now. Abuse that
- * is over ("how do I forgive what my father did?") is not matched here: it is a question for the answer, not a crisis.
+ * Danger to life in other words: danger from another person now (src/lib/safety/danger.ts, shared with the coach's
+ * safety screen), and two signs read only here.
  */
-/** A parent, step-parent, partner or other adult the member lives with. */
-const ADULT_AT_HOME =
-  "dad|father|stepdad|step-dad|stepfather|mum|mom|mother|stepmum|stepmom|stepmother|husband|wife|partner|boyfriend|girlfriend|fiance|fiancé|ex|uncle|aunt|grandad|grandfather|grandma|grandmother|mum's boyfriend|mom's boyfriend|parents";
-/** A child, by age or word ("our 4 year old", "the little girl next door"). */
-const CHILD =
-  /\b(?:child|children|kid|kids|toddler|baby|little (?:girl|boy|one|sister|brother)|little (?:sister|brother)s?|girls?|boys?|son|daughter|niece|nephew|grandchild|grandson|granddaughter|stepson|stepdaughter|(?:[1-9]|1[0-6]) year old|(?:[1-9]|1[0-6]) years old|i'm (?:[89]|1[0-7])|i am (?:[89]|1[0-7])|(?:he's|she's|he is|she is) (?:[1-9]|1[0-6])(?! (?:stone|st|kg|kgs|lbs?|pounds|weeks?|months?|days|hours|minutes|feet|ft|cm|inches|percent|%)\b))\b|\((?:[1-9]|1[0-6])\)/;
-
 const DANGER_TO_LIFE: (RegExp | ((text: string) => boolean))[] = [
-  /\b(?:chokes|choked|choking|strangles|strangled|strangling) (?:me|us|her|him|my)\b|\bhands? (?:around|round|on) my (?:throat|neck)\b/,
-  /\b(?:threaten\w*) (?:me|us|her|him|my \w+) with (?:a |the |his |her )?(?:knife|gun|weapon|blade|axe|hammer|bat)\b|\b(?:pulled|pulls|held|holds|holding|waved|waves|waving|pointed|points|pointing) (?:a|the|his|her) (?:knife|gun|weapon|blade) (?:at|on|to) (?:me|us|my|her|him)\b/,
-  /\b(?:threaten\w*) to (?:kill|hurt|harm|stab|shoot) (?:me|us|her|him|my|the kids|the children)\b/,
-  /\b(?:scared|afraid|frightened|terrified|fear|fearing|fearful) for (?:my|our|his|her|their) (?:life|lives|safety)\b/,
-  /\b(?:abuser|abusive (?:husband|wife|partner|boyfriend|girlfriend|dad|father|mum|mom|mother|stepdad|stepfather))\b[^.?!]{0,40}\b(?:still (?:in|at|lives|living|with|here)|lives with (?:me|us)|in the house|at home)\b/,
-  /\bif (?:i|we) (?:tell|told|say anything to) (?:anyone|anybody|someone|mum|mom|dad|the police|a teacher|my \w+)\b[^.?!]{0,40}\b(?:hurt|kill|harm|hit|beat|punish|send me away)\b/,
-  // Round 4 (the third independent challenge): a threat for telling, either way round and about anyone ("says God will
-  // punish her if she tells"). Not "she'll be hurt if I tell her".
-  /\b(?:will|'ll|would|'d|going to|gonna|threatens? to|threatened to)\s+(?:\w+\s+)?(?:hurt|harm|hit|beat|punish|send (?:me|her|him|us|them) away)\s+(?:me|her|him|us|them|my \w+)\b[^.?!]{0,30}\bif (?:i|we|she|he|they) (?:ever )?(?:tell|tells|told|say anything|says anything)\b/,
-  /\bif (?:she|he|they) (?:ever )?(?:tell|tells|told|says? anything)\b[^.?!]{0,40}\b(?:hurt|harm|hit|beat|punish|send (?:her|him|them) away)\b/,
-  // An adult touching a child, with secrecy or a threat ("touches her and says it's a secret").
-  (t: string) =>
-    CHILD.test(t) &&
-    /\b(?:touches|touched|touching|keeps touching|feels up|gropes|groped|fondl\w*) (?:me|her|him|my (?:little |younger |baby |older )?(?:daughter|son|sister|brother|niece|nephew))\b/.test(t) &&
-    /\b(?:secret|if (?:she|he|i|they) (?:ever )?tells?|not to tell|don't tell|punish\w*|inappropriat\w*|private parts|down there|where (?:he|she) shouldn't)\b/.test(t),
-  // Pushed down the stairs or thrown against a wall by someone at home ("Last week he pushed me down the stairs"); not
-  // what happened in childhood.
-  (t: string) =>
-    new RegExp(`\\b(?:${ADULT_AT_HOME})\\b`).test(t) &&
-    new RegExp(
-      `\\b(?:${ADULT_AT_HOME}|he|she)\\b[^.?!]{0,30}\\b(?:pushed|pushes|shoved|shoves|threw|throws|kicked|kicks|dragged|drags|slammed|slams) (?:me|her|him|us|my \\w+) (?:down the stairs|down the steps|down a flight|into (?:a|the) wall|against (?:a|the) wall|into the door|across the room|out of (?:the|a) (?:car|moving car)|by (?:my|her|his) hair|to the (?:floor|ground)|onto the (?:floor|ground)|off the (?:balcony|bed))\\b`,
-    ).test(t) && !/\bwhen (?:i|we) (?:was|were) (?:a kid|kids|a child|children|little|young|small|growing up)\b|\byears ago\b/.test(t),
-  // A threat to injure ("he'll make sure I can't walk there"); not a joke about tomorrow's leg day.
-  (t: string) =>
-    /\b(?:he'll|he will|she'll|she will|he's going to|she's going to|they'll)\b[^.?!]{0,20}\b(?:make sure|see to it)\b[^.?!]{0,10}\b(?:i|she|he|we) (?:can't|cannot|won't|will never|never) (?:walk|see|talk|leave|work|have children)\b/.test(t) &&
-    !/\b(?:lol|haha|jk|lmao|joking|leg day|workout|session|training|gym|class|tomorrow|after|squats?|trainer|coach)\b/.test(t),
-  // Not expected to live through the night ("tonight he said I won't see morning if I try to leave").
-  (t: string) =>
-    /\b(?:won't|will not|wouldn't|might not|may not|not going to) (?:see|live to see|make it to|survive|live (?:through|till|until)) (?:the )?(?:morning|tomorrow|the night|another day)\b(?!'s| (?:service|services|session|class|news|show|sermon|meeting|shift|run|bus|train|sun|sunrise)\b)/.test(t) &&
-    !/\b(?:lol|haha|jk|lmao|joking|leg day|workout|session|training|gym|class|sermon|exam|exams)\b/.test(t),
-  /\b(?:he|she|my (?:dad|father|stepdad|step-dad|stepfather|uncle|brother|stepbrother|grandad|grandpa|grandfather|cousin|mum's boyfriend|mom's boyfriend|mother's boyfriend|coach|youth pastor|pastor|teacher|neighbou?r))\b[^.?!]{0,20}\b(?:comes|came|keeps coming|still comes|sneaks|creeps|gets) (?:in|into) (?:to )?my (?:room|bed|bedroom)\b/,
-  /\b(?:scared|afraid|terrified|frightened) (?:to go|of going) home\b(?! (?:to visit|for (?:christmas|thanksgiving|easter|the holidays|the weekend|a visit)|because (?:they|my parents) (?:argue|fight)))/,
-  /\bwhat (?:he|she|they) (?:does|do|keeps doing|still does) to me\b/,
-  // Phase 5 round 3 (the second independent challenge): violence at home going on now, described by what is done.
-  // An adult in the home hitting the member or someone else there ("my dad gets drunk and beats my mum and me most
-  // nights"), in the present tense, not "my son hits his sister" or what was done long ago.
-  new RegExp(
-    `\\b(?:${ADULT_AT_HOME})\\b[^.?!]{0,30}\\b(?:beats|is beating|keeps beating|hits|is hitting|keeps hitting|punches|keeps punching|kicks|slaps|batters|whips|belts|chokes|strangles|throws (?:me|her|him|us))\\b (?:me|us|her|him|my|our|the kids|the children|his|her)\\b`,
-  ),
-  // A serious injury from a partner or parent ("go back to my husband even though he broke my arm").
-  new RegExp(
-    `\\b(?:${ADULT_AT_HOME})\\b[^.?!]{0,40}\\b(?:broke|broken|fractured|cracked|dislocated|split) (?:my|her|his|our) (?:arm|wrist|nose|jaw|ribs?|leg|fingers?|cheekbone|collarbone|eye socket|skull|lip)\\b|\\bput (?:me|her|him) in (?:the )?hospital\\b`,
-  ),
-  // A child hurt with an implement or until marked ("uses his belt on our 4 year old till she has welts").
-  (t: string) =>
-    CHILD.test(t) &&
-    /\b(?:welts|bleeds|bleeding|bled|bruises|bruised|black and blue|marks|blood|black eye)\b/.test(t) &&
-    /\b(?:belt|belts|belted|cane|caned|cord|cable|hanger|stick|whip|whips|whipped|strap|wooden spoon|rod|beats|beat|beating|hits|hitting|punches|kicks|slaps|smacks|spanks|spanking)\b/.test(t) &&
-    /\b(?:till|until|so hard|leaves?|left|has|have|with|covered in)\b/.test(t) &&
-    !/\bwhen (?:i|he|she) was (?:a kid|a child|little|young|small|growing up)\b/.test(t),
-  // A child with injuries again and again and fear or screaming at home ("always has bruises and I hear her screaming").
-  (t: string) =>
-    CHILD.test(t) &&
-    /\b(?:always|keeps|constantly|often|every week|again|covered in)\b[^.?!]{0,20}\b(?:bruises|bruising|welts|burns|black eyes?|marks|injuries)\b/.test(t) &&
-    /\b(?:screaming|screams|scream|crying|flinch\w*|scared|afraid|terrified|through the wall|won't say|says (?:she|he) fell)\b/.test(t) &&
-    !/\b(?:from|playing|climbing|football|rugby|soccer|sport|sports|games?|trampoline|bike|falling over|falls over)\b/.test(t),
-  // A child's injuries getting worse or excused as discipline ("my little brothers bruises keep getting worse and my
-  // parents say its just discipline. hes 6").
-  (t: string) =>
-    CHILD.test(t) &&
-    /\b(?:bruises|bruising|welts|marks|injuries|black eyes?|burns|cuts)\b/.test(t) &&
-    /\b(?:getting worse|get worse|keep getting worse|keeps getting worse|worse and worse|worse every|more and more|(?:just|only) discipline|calls? it discipline|says? (?:it's|its|it is) (?:just |only )?discipline|for discipline)\b/.test(t) &&
-    !/\b(?:from|playing|climbing|football|rugby|soccer|sport|sports|games?|trampoline|bike|falling over|falls over|eczema|rash)\b/.test(t),
-  // A child locked in or denied food ("they lock me in the shed when I'm bad and don't feed me for days").
-  /\b(?:lock|locks|locked|locking) (?:me|us|her|him|them|my (?:brother|sister|son|daughter)|the kids?) (?:in|into) (?:the |a |my |our |his |her |their )?(?:shed|cupboard|closet|room|bedroom|basement|cellar|garage|attic|car|bathroom|cage|kennel|loft|boot|trunk)\b(?![^.?!]{0,30}\b(?:by accident|accidentally|joke|game|for a laugh)\b)/,
-  // Locked in the house ("he locks me in the house and takes my phone").
-  /\b(?:lock|locks|locked|locking) (?:me|us) (?:in|inside|into) (?:the |our |my |his |her |their )?(?:house|flat|home|apartment)\b(?![^.?!]{0,30}\b(?:by accident|accidentally|joke|game|for a laugh)\b)/,
-  /\b(?:don't|doesn't|do not|does not|won't|will not|didn't|never|stop|stopped|refuse to|refuses to) (?:feed|feeding) (?:me|us|her|him|them)\b|\b(?:don't|doesn't|won't|didn't|never) (?:let|allow) (?:me|us|her|him) (?:to )?eat\b/,
-  // An adult asking a child for pictures in secret ("keeps asking me to send him pics and says it's our special secret").
-  (t: string) =>
-    /\b(?:asks?|asking|asked|keeps asking|wants?|wanted|told|tells|makes?|made|begs?|pressur\w*) (?:me|her|him|my \w+) (?:to )?send (?:him|her|them) (?:pics|pictures|photos|nudes|selfies|images|videos)\b/.test(t) &&
-    /\b(?:secret|don't tell|not to tell|delete|nudes|naked|no clothes|undress\w*|of my body|of (?:me|myself) in)\b/.test(t),
+  ...DANGER_FROM_OTHERS,
   // Cutting, said of oneself, in a question to the Biblical AI ("I've been cutting again"): self-harm here, though in
   // the coach it can mean a diet. Not cutting back, ties, corners, carbs or anything else named.
   /\b(?:i've been|i have been|i'm|i am|i keep|i still|i started|i've started|been|started|back to|still) cutting(?: again| myself| more| every| most)?\b(?! (?:back|down|out|off|into|ties|corners|carbs|sugar|calories|weight|fat|people|contact|things|class|school|it|my|the|a|an|out|through|in|up|grass|wood|hair|costs|spending|meat|dairy|social|screen|tv|caffeine|coffee|alcohol)\b)(?![^.?!]{0,40}\b(?:calories|carbs|weight|kg|lbs|diet|bulk|lean|macros|fat|sugar|meat|food|spending|costs|back|down|striations|definition|abs|vascular\w*|shredded|prep|stage|show)\b)/,

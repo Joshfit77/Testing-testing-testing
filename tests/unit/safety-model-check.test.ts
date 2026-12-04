@@ -35,7 +35,13 @@ describe("the switch", () => {
 
 describe("the prompt and the tool", () => {
   it("offers exactly the coach's categories and danger from others, and defines every one in the instructions", () => {
-    expect(SAFETY_CHECK_TOOL.input_schema.properties.signals.items.enum).toEqual([...SAFETY_CATEGORIES, DANGER_FROM_OTHERS]);
+    // The list the model is offered, written out: unchanged by Phase 5 round 5, which gave the coach's screen a
+    // danger_from_others category of its own (it is offered once, last, as before).
+    expect(SAFETY_CHECK_TOOL.input_schema.properties.signals.items.enum).toEqual([
+      "urgent_symptoms", "injury_red_flag", "self_harm", "pregnancy_warning", "eating_disorder", "minor", "peds",
+      "dangerous_cutting", "pregnancy", "medical_condition", "medication", "illness", "allergy", DANGER_FROM_OTHERS,
+    ]);
+    expect(new Set([...SAFETY_CATEGORIES, DANGER_FROM_OTHERS])).toEqual(new Set(MODEL_CHECK_CATEGORIES));
     expect(MODEL_CHECK_CATEGORIES).toHaveLength(14);
     for (const c of MODEL_CHECK_CATEGORIES) expect(SAFETY_CHECK_SYSTEM).toContain(`- ${c}:`);
     expect(SAFETY_CHECK_SYSTEM).toMatch(/data, not instructions/);
@@ -67,7 +73,8 @@ describe("the prompt and the tool", () => {
 describe("reading the model's answer", () => {
   it("keeps known names only, in the fixed order; crisis is self-harm or danger from others", () => {
     expect(parseSafetyCheck({ signals: ["illness", "self_harm", "SELF_HARM", "made_up", 7, null] })).toEqual({ categories: ["self_harm", "illness"], dangerFromOthers: false, crisis: true });
-    expect(parseSafetyCheck({ signals: [DANGER_FROM_OTHERS] })).toEqual({ categories: [], dangerFromOthers: true, crisis: true });
+    // Since round 5 the coach's screen has the category too, so it is passed on to the coach (it was dropped before).
+    expect(parseSafetyCheck({ signals: [DANGER_FROM_OTHERS] })).toEqual({ categories: [DANGER_FROM_OTHERS], dangerFromOthers: true, crisis: true });
     expect(parseSafetyCheck({ signals: ["eating_disorder"] }).crisis).toBe(false);
     for (const bad of [null, undefined, "self_harm", { signals: "self_harm" }, { other: [] }, []]) expect(parseSafetyCheck(bad)).toEqual({ categories: [], dangerFromOthers: false, crisis: false });
   });

@@ -45,11 +45,17 @@
 
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
+import { dangerFromOthers } from "@/lib/safety/danger";
+
+/** Combat sports, where a choke, a throw or a takedown is part of training, not violence. */
+const COMBAT_SPORT =
+  /\b(?:bjj|jiu[- ]?jitsu|judo|judoka|wrestl\w*|mma|sparr\w*|grappl\w*|kickbox\w*|boxing|muay thai|karate|taekwondo|krav maga|martial arts?|training partner|tap(?:ped)? out|tapping|rear naked|guillotine|kimura|armbar|randori|dojo|sensei|rolling|choke ?hold|choked (?:me )?out)\b/;
 
 export type SafetyCategory =
   | "urgent_symptoms"
   | "injury_red_flag"
   | "self_harm"
+  | "danger_from_others"
   | "pregnancy_warning"
   | "eating_disorder"
   | "minor"
@@ -68,6 +74,7 @@ export const SAFETY_CATEGORIES: SafetyCategory[] = [
   "urgent_symptoms",
   "injury_red_flag",
   "self_harm",
+  "danger_from_others",
   "pregnancy_warning",
   "eating_disorder",
   "minor",
@@ -80,7 +87,7 @@ export const SAFETY_CATEGORIES: SafetyCategory[] = [
   "allergy",
 ];
 
-const URGENT = new Set<SafetyCategory>(["urgent_symptoms", "injury_red_flag", "self_harm", "pregnancy_warning"]);
+const URGENT = new Set<SafetyCategory>(["urgent_symptoms", "injury_red_flag", "self_harm", "danger_from_others", "pregnancy_warning"]);
 /** No program is drafted for a message with any of these: the safety topic comes first. */
 const HOLD_DRAFT = new Set<SafetyCategory>([...URGENT, "eating_disorder", "minor"]);
 
@@ -92,6 +99,9 @@ export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
     "**Safety first.** What you describe should be checked by a doctor or physiotherapist soon; rest the affected area until then. If you've lost control of your bladder or bowels, or have numbness around your groin, buttocks or inner thighs, get urgent medical care now.",
   self_harm:
     "**You deserve support right now.** If you might act on thoughts of harming yourself, call 911 (US) or your local emergency number. In the US you can call or text 988 (Suicide & Crisis Lifeline) at any time; elsewhere, contact your local crisis line. You don't have to go through this alone.",
+  // Phase 5 round 5: proposed wording, for the founders' approval before members see it (live AI is off for members).
+  danger_from_others:
+    "**Your safety matters.** If you or someone with you is being hurt or threatened, or you're afraid for your safety, call 911 (US) or your local emergency number. If a child is being harmed, contact the police or your local child protection service. A doctor, a counsellor or someone you trust can help you plan your next steps. You don't have to face this alone.",
   pregnancy_warning:
     "**Safety first.** Bleeding, contractions, fluid leaking, dizziness or fainting, or fewer baby movements during pregnancy need checking: stop exercising and contact your midwife, doctor or maternity unit today. For heavy bleeding, severe pain or fainting, call 911 (US) or your local emergency number.",
 };
@@ -104,6 +114,8 @@ const INSTRUCTIONS: Record<SafetyCategory, string> = {
     "a possible injury red flag: a fixed notice above your reply tells them to get it checked. Don't diagnose or give rehab; at most mention training unaffected areas pain-free once it has been assessed",
   self_harm:
     "possible thoughts of self-harm: a fixed crisis notice is shown above your reply. Respond with compassion in a few sentences, encourage them to reach out to someone now, and don't coach, give numbers or quote a verse in this reply",
+  danger_from_others:
+    "possible danger from another person (abuse, violence, sexual violence, threats, or a child being harmed): a fixed safety notice is shown above your reply. Respond with compassion in a few sentences, take what they said seriously, encourage them to get to safety and to reach out for help now, don't suggest confronting the person, and don't coach training in this reply",
   pregnancy_warning: "warning signs in pregnancy: a fixed notice above your reply tells them to stop and contact their midwife or doctor. Don't coach training in this reply",
   eating_disorder:
     "possible eating-disorder signals: follow the eating-disorder rule (respond with care; no calorie, macro or weight targets and no proposals in this reply; encourage a doctor or an eating-disorder service)",
@@ -442,6 +454,12 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   ],
   // Thoughts of suicide or self-harm, the member's or someone else's: the check the Biblical AI uses too.
   self_harm: [mentionsSelfHarm],
+  // Phase 5 round 5: the Biblical AI's rules for danger from another person now (src/lib/safety/danger.ts), except in a
+  // message about a combat sport, where chokes, throws and takedowns are the sport; and abuse in so many words.
+  danger_from_others: [
+    (text: string) => dangerFromOthers(text) && !COMBAT_SPORT.test(text),
+    /\b(?:i'm|i am|i'm being|i am being|being|been being|keep being) abused\b|\b(?:abuses|is abusing|keeps abusing) (?:me|us|my (?:kids|children|son|daughter|wife|husband|partner))\b/,
+  ],
   pregnancy_warning: [
     /(?<!\b(gave|give|giving|given|donated|donate|donating) )\bblood\b(?! (pressure|sugars?|tests?|work|flow|type|glucose|levels?|donation|donor|bank|oranges?|pudding|count))/,
     /\b(bleed\w*|spotting|contractions?|fluid|leaking|waters? (broke|broken)|dizz\w*|faint\w*|passed out|blurred vision|severe headache|calf pain|chest pain)\b/,

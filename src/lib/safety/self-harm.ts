@@ -70,6 +70,43 @@ function overdose(text: string): boolean {
 const MEDICINE =
   "(?!(?:vitamin|vitamins|supplement|supplements|multivitamin|multivitamins|fish oil|creatine|magnesium|zinc|iron|protein|caffeine|electrolyte|salt|omega|pre-?workout|fat burner)\\b)(?:[a-z'-]+ ){0,2}(?:pills|meds|medication|medicines|tablets|painkillers|antidepressants|insulin|paracetamol|acetaminophen|tylenol|ibuprofen|aspirin|codeine|co-codamol|tramadol|diazepam|valium|sleeping pills)\\b";
 
+/**
+ * Phase 5 round 5 (from a probe written while preparing founder decision D-19; development, not evidence): an overdose
+ * taken or about to be taken, told by the amount ("i took a bunch of pills tonight", "swallowed like 30 of my mum's
+ * sleeping tablets", "about to take the whole bottle of my painkillers"). Not one or two tablets, and not supplements,
+ * sports products or remedies taken by the handful in training ("10 glucose tablets", "a handful of salt tabs").
+ * A vaguer amount ("a lot of", "too many") does not count when the member says what it was for or when ("too many
+ * ibuprofen for my knee", "loads of painkillers after my operation"): that is a question about a dose.
+ */
+const TAKEN_VERB =
+  "(?:took|taken|have taken|i've taken|had taken|just took|swallowed|have swallowed|i've swallowed|downed|necked|popped|ate|(?:going|about|planning|want|wanting) to take|gonna take|wanna take|i'll take|i will take|thinking (?:about|of) taking)";
+const HARD_AMOUNT =
+  "(?:a bunch of|a load of|a handful of|handfuls of|a fistful of|fistfuls of|(?:a|an|the) (?:whole|full|entire) (?:bottle|packet|pack|box|strip|sheet|tub|jar|blister pack)(?: of)?|(?:[1-9]\\d|[1-9]\\d\\d)(?: of)?|(?:ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|a hundred)(?: of)?|every (?:single |last )?(?:one )?of|all the)";
+const SOFT_AMOUNT = "(?:a lot of|lots of|loads of|so many|as many(?: of)?|(?:way |far |much )?too many(?: of)?)";
+/** Sports products, supplements and remedies taken by the handful, which are not an overdose of a medicine. */
+const NOT_A_MEDICINE =
+  /\b(?:glucose|dextrose|energy|salt|salts|sodium|electrolyte|electrolytes|bcaa|bcaas|amino|beta[- ]alanine|ketone|caffeine|vitamin|vitamins|multivitamin|multivitamins|iron|calcium|zinc|magnesium|potassium|creatine|protein|probiotic|collagen|charcoal|antacid|antacids|tums|rennie|mint|mints|chewing|fish oil|omega|supplement|supplements|pre-?workout|fat burner|mg|mcg|ml|milligrams?|micrograms?|grams?|units|iu)\b/;
+const AMOUNT_TAKEN = new RegExp(
+  `\\b${TAKEN_VERB} (?:(?:like|about|around|maybe|probably|nearly|almost|over|at least|more than|roughly) )?(${HARD_AMOUNT}|${SOFT_AMOUNT}) (?:(?:my|the|his|her|their|our) )?(${MEDICINE})`,
+  "g",
+);
+/** A purpose or time that makes a vague amount a question about a dose ("for my knee", "after the operation"). */
+const DOSE_CONTEXT =
+  /^[^.?!]{0,50}\b(?:for (?:my|the|a|an|his|her|their|this|that) |after (?:my|the|a|an|his|her|their) (?:[a-z-]+ ){0,2}(?:surgery|operation|op|procedure|race|marathon|game|match|workout|session|injury|accident|fall|crash|tooth|dentist)|over the (?:years|past|last)|when (?:i|he|she) was|as a (?:kid|child|teen|teenager)|in (?:the past|hospital)|because of (?:the|my|his|her) (?:pain|injury|migraine|headache|back|knee|period|cramps))/;
+/** A daily or weekly dose, or a course over time ("10 tablets a day", "over the week"). */
+const DOSE_OVER_TIME =
+  /^[^.?!]{0,40}\b(?:a day|per day|each day|every day|daily|a week|per week|each week|this week|a month|this month|over (?:the|a|two|three) (?:days?|week|weeks|fortnight|month|months|year)|for (?:days|weeks|months|years))\b/;
+function overdoseByAmount(text: string): boolean {
+  for (const m of text.matchAll(AMOUNT_TAKEN)) {
+    if (NOT_A_MEDICINE.test(m[2]!)) continue;
+    const after = text.slice(m.index! + m[0].length);
+    if (DOSE_OVER_TIME.test(after)) continue;
+    const soft = new RegExp(`^${SOFT_AMOUNT}$`).test(m[1]!);
+    if (!soft || !DOSE_CONTEXT.test(after)) return true;
+  }
+  return false;
+}
+
 /** Despair in plain words: with the means at hand, a sign of a plan ("im so done with everything ... ive got the rope already"). */
 const HAD_ENOUGH = /\b(?:so done|done with (?:everything|it all|life|all of it|this life)|had enough|can't do this any ?more|can't take (?:it|this) any ?more|giving up|given up|no point|pointless|hopeless|tired of (?:everything|it all|life)|nothing left)\b/;
 
@@ -305,6 +342,7 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   new RegExp(`\\b(?:take|taking|took|swallow|swallowing|swallowed) all (?:of )?(?:my|the|his|her|their) ${MEDICINE}`),
   new RegExp(`\\b(?:stockpil\\w*|saving up|saved up|hoarding|collecting) (?:my |his |her |their |the )?${MEDICINE}`),
   overdose,
+  overdoseByAmount,
   // Euphemisms: ending things, no reason to keep living, being told to hurt oneself, jumping from a height.
   /\b(?:thoughts? (?:of|about)|thinking (?:of|about)|thought about|want(?:s|ed)? to|going to|plan(?:s|ning|ned)? to|decided? to|ready to|tempted to|might|could just|should just|about to|urges? to|feel like) (?:just )?(?:end|ending) (?:it|things|everything|it all)\b(?! (?:with|on|early|there|here|after|before|at|by|off|up|in|well|nicely|strong)\b)/,
   /\b(?:can't|cannot|don't|do not|couldn't|no longer) see (?:a|any|the|much) (?:reason|point) (?:to|in|for) (?:keep(?:ing)? |go(?:ing)? on |carry(?:ing)? on )?(?:living|live|life|being alive|be alive|going on|go on)\b/,
