@@ -196,16 +196,26 @@ on these assumptions (coach durations assumed, Biblical AI durations measured).
 
 ## 7. Fees (section 31)
 
-| Fee | Value used | Status |
-|---|---|---|
-| Apple, Small Business Program | 15% | **Confirmed** on Apple's page, 4 December 2026 |
-| Apple, standard rate on subscriptions | 30% in a subscriber's first year, 15% after | Unconfirmed this time (recorded 13 November 2026; EU terms differ) |
-| Google Play, auto-renewing subscriptions | 15% | Unconfirmed: secondary summaries only; Google's pages could not be read from this environment |
-| Stripe card payment (US) | 2.9% + 30¢ | Unconfirmed today (confirmed on Stripe's page 13 November 2026) |
-| Stripe Billing | 0.7% | Unconfirmed: secondary sources only |
-| RevenueCat | 1% above $2,500 a month | Unconfirmed; counted at 1% throughout (conservative) |
+Every fee the model uses was read on the provider's own page on 4 December 2026. None of the figures changed.
 
-The founder should confirm the five unconfirmed fees on the providers' own pages before relying on sections 3 and 4.
+| Fee | Value used | Provider's own wording | Page |
+|---|---|---|---|
+| Apple, Small Business Program | 15% | "a reduced commission rate of 15% on paid apps and Apple In-App Purchases"; "If a participating developer surpasses the 1 million USD threshold in the current calendar year, the standard commission rate will apply to future sales." | developer.apple.com/app-store/small-business-program |
+| Apple, auto-renewable subscriptions | 30% in a subscriber's first year, 15% after | "During a subscriber's first year of service, you receive 70% of the subscription price at each billing cycle"; "After a subscriber accumulates one year of paid service, your net revenue increases to 85%" | developer.apple.com/app-store/subscriptions |
+| Google Play, auto-renewing subscriptions | 15% | For users in the US, EEA and UK from 30 June 2026 (Australia and Japan from 30 September 2026): "10% + 5% billing fee" for auto-renewing subscriptions, new and existing installs; in the other markets, "15% for automatically renewing subscription products ... regardless of revenue earned" | support.google.com/googleplay/android-developer/answer/112622 |
+| Stripe, cards | 2.9% + 30¢ | "2.9% + 30¢ per successful transaction for domestic cards"; "+ 1.5% for international cards"; "+ 1% if currency conversion is required" | stripe.com/pricing |
+| Stripe Billing | 0.7% | Pay as you go: "0.7% of Billing volume" | stripe.com/billing/pricing |
+| RevenueCat | 1% | "Pay nothing for up to $2,500 in monthly tracked revenue. Then pay 1% of what you track"; "For $2.5K, we'll charge you $25." | revenuecat.com/pricing |
+
+Not modelled, so the figures in sections 3 and 4 are slightly favourable where they apply:
+
+- Stripe charges 1.5% more for international cards, and 1% more when currency is converted. The web channel is
+  counted as if every web subscriber paid with a US card.
+- Apple's 10% rate for developers on the EU's alternative terms is not used. The model's Apple figures are the
+  higher, standard ones, so leaving it out is conservative.
+
+RevenueCat charges 1% of *all* tracked revenue once a month reaches $2,500, and nothing below that. The model counts
+1% throughout, which is exact above the threshold and conservative below it.
 
 ## 8. Limits audit (section 32)
 
@@ -259,6 +269,7 @@ amounts; saying it is honest and tells the member it is not their own allowance.
 7. **Free members.** A Free member at the 60-question Biblical AI limit costs about $0.23 a month (capped at $0.30):
    about $228 a month for 1,000 such members, paid from subscribers' revenue. Biblical AI stays disabled for public
    members until the theological review and answer-quality requirements are met, so this applies only after that.
-8. **Fees.** Confirm the five unconfirmed fees (section 7).
+8. **Fees.** All confirmed on the providers' own pages (section 7). Stripe's surcharges for international cards and
+   currency conversion are not modelled; they matter only if many web subscribers pay from outside the US.
 
 No new allowance structure has been implemented and none will be without approval.

@@ -41,37 +41,37 @@
       "fee": "Apple App Store, Small Business Program",
       "value": "15%",
       "basis": "fee, confirmed",
-      "note": "developer.apple.com/app-store/small-business-program (read 4 Dec 2026): 15% for developers with up to $1M proceeds in the prior calendar year; standard rate applies to future sales once $1M is passed in the current year"
+      "note": "developer.apple.com/app-store/small-business-program: 15% for developers with up to $1M proceeds in the prior calendar year; the standard rate applies to future sales once $1M is passed in the current year"
     },
     {
       "fee": "Apple App Store, standard rate on subscriptions",
       "value": "30% in a subscriber's first year, 15% after",
-      "basis": "fee, unconfirmed",
-      "note": "Not re-read on Apple's own page this time; matches the figure recorded on 13 Nov 2026 and secondary summaries. EU terms differ"
+      "basis": "fee, confirmed",
+      "note": "developer.apple.com/app-store/subscriptions: 70% of the price to the developer in a subscriber's first year, 85% after one year of paid service; 85% from the first billing cycle in the Small Business Program"
     },
     {
       "fee": "Google Play, auto-renewing subscriptions",
       "value": "15%",
-      "basis": "fee, unconfirmed",
-      "note": "Secondary summaries: from 30 June 2026 in the US, EEA and UK a 10% service fee plus a 5% Google Play Billing fee (15% in total) on subscriptions. Google's own pages could not be read here"
+      "basis": "fee, confirmed",
+      "note": "support.google.com/googleplay/android-developer/answer/112622: 10% plus a 5% billing fee in the US, EEA and UK from 30 June 2026 (Australia and Japan from 30 September 2026); 15% in the other markets until the new fees roll out"
     },
     {
       "fee": "Stripe card payment (US, domestic)",
       "value": "2.9% + 30¢",
-      "basis": "fee, unconfirmed",
-      "note": "Confirmed on Stripe's page in an earlier session (13 Nov 2026); not readable from here today"
+      "basis": "fee, confirmed",
+      "note": "stripe.com/pricing: 2.9% + 30¢ per successful transaction for domestic cards; +1.5% for international cards and +1% if currency conversion is required (not modelled)"
     },
     {
       "fee": "Stripe Billing (pay as you go)",
       "value": "0.7% of billing volume",
-      "basis": "fee, unconfirmed",
-      "note": "Secondary sources only"
+      "basis": "fee, confirmed",
+      "note": "stripe.com/billing/pricing: 0.7% of Billing volume, pay as you go"
     },
     {
       "fee": "RevenueCat",
-      "value": "1% of tracked revenue above $2,500 a month",
-      "basis": "fee, unconfirmed",
-      "note": "Counted at 1% throughout (the conservative case); recorded 13 Nov 2026"
+      "value": "1% of monthly tracked revenue once it reaches $2,500",
+      "basis": "fee, confirmed",
+      "note": "revenuecat.com/pricing: nothing below $2,500 monthly tracked revenue, then 1% of what is tracked ($25 at $2,500); counted at 1% throughout, which is exact above the threshold and conservative below it"
     }
   ],
   "biblicalSizes": {
