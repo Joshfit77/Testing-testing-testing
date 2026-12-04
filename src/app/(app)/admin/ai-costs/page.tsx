@@ -6,7 +6,7 @@ import { DOWNGRADE_REASON_LABEL, ROUTE_REASON_LABEL, summarizeCostReport, usdPre
 import { globalBudgetCoverage } from "@/lib/domain/ai-economics";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireAdmin } from "@/server/auth";
-import { aiBudgetConfig } from "@/server/services/ai-budget";
+import { resolveAiBudget } from "@/server/services/ai-budget";
 
 export const metadata = { title: "Admin · AI costs" };
 
@@ -41,7 +41,7 @@ export default async function AdminAiCostsPage({ searchParams }: { searchParams:
   const { data, error } = await supabase.rpc("admin_ai_cost_report", { p_from: from.toISOString(), p_to: to.toISOString() });
   const report = (data as AiCostReportData | null) ?? null;
   const s = report ? summarizeCostReport(report) : null;
-  const budget = aiBudgetConfig(now);
+  const budget = await resolveAiBudget(now);
   const thisMonth = report?.budget_months.find((m) => m.month === `${now.toISOString().slice(0, 7)}-01`);
   const today = report?.today ?? null;
   const monthBudgetMicros = Number(thisMonth?.budget_micros ?? budget.globalMonthlyMicros);
@@ -115,11 +115,23 @@ export default async function AdminAiCostsPage({ searchParams }: { searchParams:
                 <span data-testid="ai-budget-short">
                   The app-wide limit ({usdPrecise(monthBudgetMicros)} a month) covers {n(coverage.coversMembers)} members using their full{" "}
                   {usdPrecise(budget.memberMonthlyMicros)} allowance, and there are {n(s.proMembers)} Pro members now ({usdPrecise(coverage.fullAllowanceMicros)} at
-                  their full allowance). When the limit is reached, the AI stops for every member until the month ends. Consider setting
-                  AI_GLOBAL_MONTHLY_BUDGET_USD to about {usdPrecise(coverage.suggestedMicros)} (and AI_GLOBAL_DAILY_BUDGET_USD to match).
+                  their full allowance). When the limit is reached, the AI stops for every member until the month ends.{" "}
+                  {budget.mode === "scaled"
+                    ? `The scaled budget is held down by AI_GLOBAL_HARD_CAP_USD; consider raising it to about ${usdPrecise(budget.scaling?.neededMicros ?? coverage.suggestedMicros)}.`
+                    : `Consider setting AI_GLOBAL_MONTHLY_BUDGET_USD to about ${usdPrecise(coverage.suggestedMicros)} (and AI_GLOBAL_DAILY_BUDGET_USD to match), or the scaled budget (AI_GLOBAL_BUDGET_MODE=scaled with AI_GLOBAL_HARD_CAP_USD).`}
                 </span>
               </Notice>
             )}
+            <p className="text-sm" data-testid="ai-budget-mode">
+              {budget.mode === "scaled" && budget.scaling
+                ? `Scaled budget: ${usdPrecise(budget.globalMonthlyMicros)} this month, for ${n(budget.scaling.aiPlanMembers)} members with AI in their plan and ${n(budget.scaling.freeAiMembers)} other members who used AI (the month's highest counts), with ${budget.scaling.headroom}× headroom; never below ${usdPrecise(budget.scaling.floorMicros)} or above the hard cap of ${usdPrecise(budget.scaling.hardCapMicros)}.${budget.scaling.capped ? " Held at the hard cap." : ""}${budget.scaling.stale ? " The member count could not be refreshed; the last count this month is used." : ""}`
+                : budget.fallback === "no_hard_cap"
+                  ? "Fixed budget: scaled mode was asked for, but AI_GLOBAL_HARD_CAP_USD is not set."
+                  : budget.fallback === "count_unavailable"
+                    ? "Fixed budget: scaled mode was asked for, but the member count could not be read."
+                    : "Fixed budget (AI_GLOBAL_MONTHLY_BUDGET_USD)."}{" "}
+              At most {n(budget.maxInflightGlobal)} AI requests at once.
+            </p>
             <p className="text-sm">
               This month: {usdPrecise(Number(thisMonth?.spent_micros ?? 0))} spent of {usdPrecise(monthBudgetMicros)}
               {thisMonth?.reserved_micros ? ` (${usdPrecise(Number(thisMonth.reserved_micros))} held by requests in progress)` : ""}.

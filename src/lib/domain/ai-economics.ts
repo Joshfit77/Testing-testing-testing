@@ -333,6 +333,47 @@ export function globalBudgetCoverage(opts: { globalMonthlyMicros: number; member
   };
 }
 
+export interface ScaledGlobalBudgetInput {
+  /** The app-wide monthly budget never goes below this (AI_GLOBAL_MONTHLY_BUDGET_USD). */
+  floorMicros: number;
+  /** Nor above this, whatever the member count (AI_GLOBAL_HARD_CAP_USD): the owner's absolute ceiling. */
+  hardCapMicros: number;
+  /** Each member's monthly money budget (AI_MEMBER_MONTHLY_BUDGET_USD). */
+  memberMonthlyMicros: number;
+  /** Members whose plan includes AI (Pro, and Plus with kept AI terms): the month's highest count. */
+  aiPlanMembers: number;
+  /** A Free member's own monthly money budget for Biblical AI. */
+  freeMemberMonthlyMicros: number;
+  /** Other members who used AI this month: the month's highest count. */
+  freeAiMembers: number;
+  /** Multiplier kept above the members' combined budgets (AI_GLOBAL_BUDGET_HEADROOM, default 1.2). */
+  headroom: number;
+}
+
+export interface ScaledGlobalBudget {
+  /** The app-wide monthly budget to enforce. */
+  micros: number;
+  /** What the members' combined budgets plus headroom come to, rounded up to whole dollars. */
+  neededMicros: number;
+  /** True when the hard cap is below what the members need: the AI could stop for everyone before the month ends. */
+  capped: boolean;
+}
+
+/**
+ * The app-wide monthly budget in scaled mode (AI_GLOBAL_BUDGET_MODE=scaled): every member it covers spending their whole
+ * monthly budget, plus headroom, never below the fixed floor and never above the hard cap. Sized to the worst case
+ * (most members use far less), so it does not stop legitimate members while the cap still bounds what the app can
+ * spend. A hard cap of 0 stops AI for everyone (an emergency control).
+ */
+export function scaledGlobalBudget(i: ScaledGlobalBudgetInput): ScaledGlobalBudget {
+  const nonNeg = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const headroom = Number.isFinite(i.headroom) && i.headroom >= 1 ? i.headroom : GLOBAL_BUDGET_HEADROOM;
+  const combined = nonNeg(i.memberMonthlyMicros) * Math.floor(nonNeg(i.aiPlanMembers)) + nonNeg(i.freeMemberMonthlyMicros) * Math.floor(nonNeg(i.freeAiMembers));
+  const neededMicros = Math.ceil((combined * headroom) / MICROS_PER_USD) * MICROS_PER_USD;
+  const cap = nonNeg(i.hardCapMicros);
+  return { micros: Math.min(cap, Math.max(nonNeg(i.floorMicros), neededMicros)), neededMicros, capped: neededMicros > cap };
+}
+
 /** Thresholds newly crossed when spend moves from `before` to `after`. */
 export function crossedThresholds(beforeMicros: number, afterMicros: number, budgetMicros: number): number[] {
   const b = percentOf(beforeMicros, budgetMicros);

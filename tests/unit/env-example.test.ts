@@ -19,12 +19,12 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Names read as process.env.X / env.X, env["X"], or through the small parsing helpers (usdEnv("X"), intEnv("X"), ids("X")). */
+/** Names read as process.env.X / env.X, env["X"], or through the small parsing helpers (usdEnv("X"), intEnv("X"), numberEnv("X"), ids("X")). */
 export function envNamesIn(text: string): string[] {
   const names = new Set<string>();
   for (const m of text.matchAll(/\benv\.([A-Z][A-Z0-9_]{2,})\b/g)) names.add(m[1]!);
   for (const m of text.matchAll(/\benv\[\s*["']([A-Z][A-Z0-9_]{2,})["']\s*\]/g)) names.add(m[1]!);
-  for (const m of text.matchAll(/\b(?:usdEnv|intEnv|ids)\(\s*["']([A-Z][A-Z0-9_]{2,})["']/g)) names.add(m[1]!);
+  for (const m of text.matchAll(/\b(?:usdEnv|intEnv|numberEnv|ids)\(\s*["']([A-Z][A-Z0-9_]{2,})["']/g)) names.add(m[1]!);
   return [...names];
 }
 
@@ -35,8 +35,8 @@ function documentedNames(): Set<string> {
 
 describe(".env.example", () => {
   it("finds names however the code reads them", () => {
-    expect(envNamesIn('process.env.A_ONE; env.B_TWO; env["C_THREE"]; usdEnv("D_FOUR", 1); intEnv(\'E_FIVE\', 2); ids("F_SIX", "x")').sort()).toEqual(
-      ["A_ONE", "B_TWO", "C_THREE", "D_FOUR", "E_FIVE", "F_SIX"],
+    expect(envNamesIn('process.env.A_ONE; env.B_TWO; env["C_THREE"]; usdEnv("D_FOUR", 1); intEnv(\'E_FIVE\', 2); ids("F_SIX", "x"); numberEnv("G_SEVEN", 2, 1, 3)').sort()).toEqual(
+      ["A_ONE", "B_TWO", "C_THREE", "D_FOUR", "E_FIVE", "F_SIX", "G_SEVEN"],
     );
     expect(envNamesIn("someEnv.lower; ENV_NOT_READ")).toEqual([]);
   });

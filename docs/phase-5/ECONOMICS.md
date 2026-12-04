@@ -194,6 +194,57 @@ the daily default is twice the month's average day ($6.67 in a 30-day month, $6.
 five days. The concurrency cap (`AI_MAX_CONCURRENT`, 20) is passed in the busiest hour at roughly 12,700 subscribers
 on these assumptions (coach durations assumed, Biblical AI durations measured).
 
+### 6.1 A budget that grows with subscribers (founder decision 5; built, off by default)
+
+A fixed app-wide budget has to be raised by hand as members join, and if it is not, the AI stops for every member
+part-way through the month. With `AI_GLOBAL_BUDGET_MODE=scaled` **and** a hard cap, the server instead works the
+monthly budget out on every request (`resolveAiBudget`, `src/server/services/ai-budget.ts`):
+
+> budget = 1.2 × (member budget × members with AI in their plan + Free Biblical AI budget × other members who used AI
+> this month), rounded up to whole dollars, never below `AI_GLOBAL_MONTHLY_BUDGET_USD` and never above
+> `AI_GLOBAL_HARD_CAP_USD`.
+
+- **Who is counted** (migration 110, `count_ai_budget_members`): members whose plan includes the AI coach, by the
+  database's own rule (`has_ai_coach`: Pro, or kept AI terms from before the October 2026 plan change while their
+  subscription is active), plus members without such a plan who used AI this month (Free members' Biblical AI, at
+  their own $0.30 budget, once it is open to them). Free accounts that never use AI add nothing. Counts only; no
+  member is identified, and only the server can read them.
+- **Never shrinks within a month.** Each count is the month's highest, so members cancelling mid-month do not pull the
+  budget below what members were already allowed to spend. Each server reads the count at most every five minutes
+  (one read at a time); if a read fails it keeps this month's last count, and if it has none, the fixed budget.
+- **The daily budget follows**: twice the month's average day of the scaled figure (`AI_GLOBAL_DAILY_MULTIPLIER`), or
+  an owner's explicit `AI_GLOBAL_DAILY_BUDGET_USD` as given.
+- **Concurrency** may grow too, only if `AI_MAX_CONCURRENT_CAP` is set: 3 per thousand members (about twice the
+  assumed busiest hour above), never below `AI_MAX_CONCURRENT` or above the cap. Unset, it stays at 20. The cap must
+  not exceed the Anthropic organization's own rate limits.
+- **The member's own limits do not change** in either mode: $1.40 a month, 150 requests, 10 larger-model requests.
+
+| Subscribers (Pro) | Scaled monthly budget | Daily budget (30-day month) | Expected spend (table above) | Concurrency (cap set high enough) |
+|---|---|---|---|---|
+| 100 | $168 | $11.20 | $76 (45%) | 20 |
+| 1,000 | $1,680 | $112 | $642 (38%) | 20 |
+| 10,000 | $16,800 | $1,120 | $5,221 (31%) | 30 |
+| 25,000 | $42,000 | $2,800 | $13,007 (31%) | 75 |
+
+The budget is sized to the worst case, every member spending their whole allowance, so legitimate use cannot use it
+up; what the app actually spends is what members use (the expected column). **The hard cap is what bounds spending**,
+and it is the owner's figure: the most the owner is willing to spend on AI in a month, reviewed as subscribers grow.
+
+**Emergency controls, all kept:** the AI kill switches (fail closed); a hard cap of 0 stops AI for everyone; lowering
+the cap or the floor takes effect within five minutes; the daily budget; the per-request ceiling; every per-member
+limit; alerts at 50/75/90/100% of the month and 80/100% of the day, now of the scaled figure; and a server log line
+(`ai.budget_scaled_capped`) plus a notice on the admin AI page whenever the cap holds the budget below what members
+need. Without a hard cap, scaled mode does nothing (an unbounded budget is never the result of a missing setting).
+
+**Known limit:** Free accounts that use Biblical AI each raise the budget by $0.36 (1.2 × $0.30). Many new accounts
+created to use it would raise spending up to the hard cap; the per-member limits (3 questions a day, $0.30 a month)
+still apply to each account.
+
+Not enabled anywhere: the default remains the fixed budget, and turning scaled mode on (with its hard cap) is the
+founder's decision. Tests: `tests/unit/ai-budget-scaled.test.ts` (the calculation, defaults, cap, fallbacks, cache),
+`tests/integration/ai-budget-scaled.test.ts` (the count, its peak, that members cannot read or call it, and that the
+coach passes the scaled figures to the database).
+
 ## 7. Fees (section 31)
 
 Every fee the model uses was read on the provider's own page on 4 December 2026. None of the figures changed.
@@ -315,7 +366,8 @@ so it waits for the founder's decision.
    cold-cache cost (fewer larger-model requests when the budget is tight, but the 150 kept); that changes what members
    receive and is the founder's choice.
 2. **App-wide monthly budget.** The $100 default must be raised before any launch: suggested 1.2 × (members × member
-   budget), e.g. $1,680 a month at 1,000 subscribers at $1.40.
+   budget), e.g. $1,680 a month at 1,000 subscribers at $1.40. Or turn on the scaled budget (section 6.1), which
+   works that figure out continuously, with a hard cap the founder sets.
 3. **Concurrency.** `AI_MAX_CONCURRENT` (20) is enough to about 12,700 subscribers on these assumptions; review it with
    growth.
 4. **Caching.** Use the 1-hour cache for the three larger-model prefixes, and cache the program catalog (F-9). To be

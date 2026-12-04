@@ -25,7 +25,7 @@ import { logError } from "@/server/log";
 import { anthropicBaseUrl } from "@/server/test-overrides";
 import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCacheCostMicros, receivedUsage, REQUEST_CEILING_MICROS, roundOutputBudget, tokenUsage, totalInputTokens, ZERO_USAGE, type ProviderUsage, type TokenUsage } from "@/lib/domain/ai-economics";
 import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/domain/ai-allowance";
-import { aiBudgetConfig, notifyBudgetAlerts, type BudgetAlert } from "@/server/services/ai-budget";
+import { aiBudgetConfig, notifyBudgetAlerts, resolveAiBudget, type BudgetAlert } from "@/server/services/ai-budget";
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 import { detectProgramRequest } from "@/lib/coach/intent";
@@ -219,7 +219,8 @@ async function reserveUsage(
   /** A feature's own, smaller per-member money budget (AllowanceOverride). */
   memberBudgetMicros?: number,
 ): Promise<{ usageId: string; tier: ModelTier; downgradeReason: DowngradeReason | null }> {
-  const budget = aiBudgetConfig();
+  // Fixed by default; with AI_GLOBAL_BUDGET_MODE=scaled the app-wide figures follow the number of members (ai-budget.ts).
+  const budget = await resolveAiBudget();
   const { data, error } = await getServiceSupabase().rpc("reserve_ai_usage", {
     p_user_id: userId,
     p_kind: kind,
