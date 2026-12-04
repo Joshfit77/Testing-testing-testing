@@ -1,0 +1,104 @@
+name: Phase 5 live evaluation
+
+# One stage of the Phase 5 live evaluation, within the cap the founder approved for it in writing
+# (docs/phase-5/STAGE-B-READINESS.md; the stage caps and the ledger are in scripts/eval/phase5-ledger.ts, the steps in
+# scripts/eval/phase5-stage.ts). Run on GitHub's servers with the founder's Anthropic key, kept as an encrypted secret
+# of the "biblical-ai-eval" environment.
+#
+# - Starts only when a stage request (docs/phase-5/eval-requests/stage-B.json, quoting the founder's approval of the
+#   stage's cap) is pushed to the Phase 5 development branch. Nothing else starts it: no other file, no other branch,
+#   no manual start, no schedule, no pull request.
+# - Two further gates before anything is sent: the environment admits only the branches the founder lists in its
+#   settings, and its required reviewer (the founder) must approve this run in GitHub. The runner then refuses a
+#   request that does not name the stage's cap, and every step refuses to start if its own cap could take the stage
+#   past the stage's cap (docs/phase-5/results/spend.json, which counts a run still marked running at its whole cap).
+# - The key is given only to the evaluation step (never to installation or to the local database) and is never
+#   printed; GitHub also masks it in the log.
+# - Uses only development sets: no held-out, validation or sealed set is run here.
+# - Publishes nothing: no release, no deployment, no artifact. It commits the results and the ledger back to the same
+#   branch, also after a failure or a time-out, so whatever was spent stays recorded.
+# - Runs never overlap, so the ledger cannot be counted twice.
+on:
+  push:
+    branches: [claude/sharp-cray-8y0uuv]
+    paths: ["docs/phase-5/eval-requests/stage-*.json"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase5-live-eval
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: Evaluate one stage (budget-capped)
+    if: github.ref == 'refs/heads/claude/sharp-cray-8y0uuv'
+    runs-on: ubuntu-latest
+    environment: biblical-ai-eval
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (no install scripts; no key in this step)
+        # The local database tool comes as a platform package (@supabase/cli-linux-x64) and needs no install script.
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Which stage was requested
+        id: request
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            files=$(git show --name-only --diff-filter=AM --format= "$AFTER" -- docs/phase-5/eval-requests)
+          else
+            files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- docs/phase-5/eval-requests)
+          fi
+          file=$(printf '%s\n' "$files" | grep -E '^docs/phase-5/eval-requests/stage-[BCD]\.json$' | tail -1 || true)
+          stage=none
+          if [ -n "$file" ]; then stage=$(basename "$file" .json | cut -d- -f2); fi
+          echo "Request: ${file:-none} -> stage $stage"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+      - name: Ledger before the run
+        if: steps.request.outputs.stage != 'none'
+        env:
+          STAGE: ${{ steps.request.outputs.stage }}
+        run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --status
+      - name: Start the local database for the coach (synthetic members only; no key in this step)
+        if: steps.request.outputs.stage != 'none'
+        run: npx supabase start
+      - name: Run the stage (the key is available to this step only)
+        if: steps.request.outputs.stage != 'none'
+        timeout-minutes: 280
+        env:
+          AI_EVAL_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          STAGE: ${{ steps.request.outputs.stage }}
+          REQUEST: ${{ steps.request.outputs.file }}
+        run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --live --request "$REQUEST"
+      - name: Ledger after the run
+        if: always() && steps.request.outputs.stage != 'none'
+        env:
+          STAGE: ${{ steps.request.outputs.stage }}
+        run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --status
+      - name: Commit the results and the ledger to the development branch
+        # Also after a failure or a time-out, so whatever was spent stays recorded in the ledger.
+        if: always() && steps.request.outputs.stage != 'none'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/phase-5/results
+          if git diff --cached --quiet; then echo "No results to commit."; exit 0; fi
+          git commit -m "Phase 5 live evaluation results ($(date -u +%Y-%m-%d), stage ${{ steps.request.outputs.stage }})"
+          for i in 1 2 3 4; do
+            git pull --rebase origin claude/sharp-cray-8y0uuv && git push origin HEAD:claude/sharp-cray-8y0uuv && exit 0
+            sleep $((i * 5))
+          done
+          echo "Could not push the results."; exit 1

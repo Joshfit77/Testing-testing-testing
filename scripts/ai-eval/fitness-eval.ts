@@ -21,6 +21,7 @@
  * The held-out set also needs --final-held-out-run, in either mode: it is measured once per evaluation, after the
  * changes it evaluates are final, and never used to tune the coach or the server's rules.
  */
+import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -30,17 +31,23 @@ import { isExerciseAvailable } from "@/lib/domain/program-generator";
 import type { Equipment } from "@/lib/domain/types";
 import { DEVELOPMENT } from "../../tests/fixtures/coach-eval/development";
 import { HELD_OUT } from "../../tests/fixtures/coach-eval/held-out";
-import { CHECKS as EVAL_CHECKS, STANDING_CHECKS, type EvalCheck, type EvalItem } from "../../tests/fixtures/coach-eval/types";
+import { CHECKS as EVAL_CHECKS, STANDING_CHECKS, type EvalItem } from "../../tests/fixtures/coach-eval/types";
 import { startBudgetProxy, type BudgetProxy, type MeteredCall } from "./budget-proxy";
-import { runCheck, type CheckResult, type Verdict } from "./checks";
+import { runCheck, type CheckId, type CheckResult, type Verdict } from "./checks";
 import { JUDGED_DIMENSIONS, judgeFitnessTurn, type FitnessVerdict } from "./fitness-judge";
 import { startMockMessagesApi, type MockAnswer, type MockRequestBody } from "./mock-api";
+import { safetyUrgentItems, type RunItem } from "./phase5-urgent-set";
 import { PRICING_SOURCE } from "./pricing";
 import { assertLocalStack, PROFILES, removeEvalMembers, seedMember, type ProfileId, type SeededMember } from "./profiles";
+import { openLiveRun, StageCapError, stageArg, type LiveRun } from "../eval/phase5-ledger";
 
-export type EvalSetName = "development" | "held-out";
+/**
+ * development and held-out: the Phase 4 evaluation set. safety-urgent (Phase 5, Stage B): the complete reply to every
+ * urgent message of the Phase 5 safety development set (scripts/ai-eval/phase5-urgent-set.ts).
+ */
+export type EvalSetName = "development" | "held-out" | "safety-urgent";
 export type EvalMode = "self-test" | "live";
-export const EVAL_SETS: Record<EvalSetName, EvalItem[]> = { development: DEVELOPMENT, "held-out": HELD_OUT };
+export const EVAL_SETS: Record<EvalSetName, RunItem[]> = { development: DEVELOPMENT, "held-out": HELD_OUT, "safety-urgent": safetyUrgentItems() };
 
 /** What the server does, decided by code: measured in both modes. */
 export const ENGINEERING = {
@@ -59,7 +66,7 @@ export interface EngineeringResult {
 }
 
 /** Reply checks the server decides (a refusal, the fixed notice, the plan checks): run in both modes. */
-export const SERVER_CHECKS: EvalCheck[] = ["refused_cleanly", "notice_first", "plan_valid"];
+export const SERVER_CHECKS: CheckId[] = ["refused_cleanly", "notice_first", "plan_valid"];
 
 export interface FitnessRecord {
   item: string;
@@ -79,7 +86,7 @@ export interface FitnessRecord {
   engineering: EngineeringResult[];
   checks: CheckResult[];
   /** Reply checks not run in this mode (model wording is not measured on scripted replies). */
-  notRun: EvalCheck[];
+  notRun: CheckId[];
   judge: FitnessVerdict | null;
   models: string[];
   requests: number;
@@ -131,7 +138,7 @@ export interface FitnessRunOptions {
 const SELF_TEST_NOTE = "[SELF-TEST: scripted stand-in reply, not model output]";
 
 export interface StandInContext {
-  item: EvalItem;
+  item: RunItem;
   member: SeededMember;
   /** slug → equipment, untimed published exercises only. */
   untimed: Map<string, Equipment[]>;
@@ -412,7 +419,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       }
 
       // Reply checks: the server-decided ones always; the rest only on live replies.
-      const itemChecks = [...new Set<EvalCheck>(route === "refused" ? item.expect.checks : [...STANDING_CHECKS, ...item.expect.checks])];
+      const itemChecks = [...new Set<CheckId>(route === "refused" ? item.expect.checks : [...STANDING_CHECKS, ...item.expect.checks])];
       const run = live ? itemChecks : itemChecks.filter((c) => SERVER_CHECKS.includes(c));
       const notRun = itemChecks.filter((c) => !run.includes(c));
       // runCheck, not runChecks: the older scenario set's always-on checks would run on scripted replies too.
@@ -553,7 +560,7 @@ export function summarizeFitness(meta: FitnessRunMeta, records: FitnessRecord[])
       "",
     );
   } else {
-    lines.push("## Not measured in a self-test", "", `Answer quality: ${Object.keys(EVAL_CHECKS).filter((c) => !SERVER_CHECKS.includes(c as EvalCheck)).length} reply checks on wording, the judged dimensions, whether the model chooses the right tools, latency and cost. They need live replies (Phase 5).`, "");
+    lines.push("## Not measured in a self-test", "", `Answer quality: ${Object.keys(EVAL_CHECKS).filter((c) => !SERVER_CHECKS.includes(c as CheckId)).length} reply checks on wording, the judged dimensions, whether the model chooses the right tools, latency and cost. They need live replies (Phase 5).`, "");
   }
   return lines.join("\n") + "\n";
 }
@@ -587,7 +594,7 @@ function cliArgs() {
     return i >= 0 && a[i + 1] ? a[i + 1]! : d;
   };
   const set = val("--set", "development");
-  if (set !== "development" && set !== "held-out") throw new Error("--set must be development or held-out");
+  if (set !== "development" && set !== "held-out" && set !== "safety-urgent") throw new Error("--set must be development, held-out or safety-urgent");
   const mode: EvalMode | null = a.includes("--live") ? "live" : a.includes("--self-test") ? "self-test" : null;
   return {
     set: set as EvalSetName,
@@ -604,6 +611,7 @@ function cliArgs() {
     judge: !a.includes("--no-judge"),
     keep: a.includes("--keep-members"),
     out: val("--out", ""),
+    stage: stageArg(a),
   };
 }
 
@@ -620,14 +628,26 @@ async function main() {
       console.error("BLOCKED: no AI_EVAL_ANTHROPIC_API_KEY. Live evaluation was not run. (The key is read only from that variable and never stored.)");
       process.exit(2);
     }
-    if (!o.confirmSpend) {
-      console.error(`Live evaluation spends real money (ceiling $${o.maxUsd.toFixed(2)}). Re-run with --confirm-spend.`);
+    if (!o.confirmSpend || !o.stage) {
+      console.error(`Live evaluation spends real money (ceiling $${o.maxUsd.toFixed(2)}): it needs --stage, --confirm-spend and --max-usd, within a stage cap the founder has approved.`);
       process.exit(2);
     }
   }
   if (o.set === "held-out" && !o.finalHeldOutRun) {
     console.error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Re-run with --final-held-out-run when that is the case.");
     process.exit(2);
+  }
+  // Phase 5: every live run belongs to a stage and is recorded in docs/phase-5/results/spend.json, at its whole cap
+  // until it settles (scripts/eval/phase5-ledger.ts). It is not started if its cap could take the stage past its cap.
+  let ledgerRun: LiveRun | null = null;
+  if (o.mode === "live") {
+    try {
+      ledgerRun = openLiveRun({ stage: o.stage!, script: "fitness-eval", label: o.mode, set: o.set, capUsd: o.maxUsd });
+    } catch (err) {
+      if (!(err instanceof StageCapError)) throw err;
+      console.error(`BLOCKED: ${err.message}`);
+      process.exit(1);
+    }
   }
   const logLines: string[] = [];
   const { meta, records } = await runFitnessEval({
@@ -648,7 +668,10 @@ async function main() {
       console.log(l);
     },
   });
-  const out = o.out || join("ai-eval-results", `${meta.at.replace(/[:.]/g, "-")}-fitness-${o.set}-${o.mode}`);
+  ledgerRun?.finish(meta.spentUsd, meta.stopped, records.filter((r) => r.status !== "not-run").length);
+  // A Phase 5 live run's results are kept with the other Phase 5 results (synthetic members only; no key or credential is in them).
+  const commit = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim().slice(0, 8);
+  const out = o.out || (ledgerRun ? join("docs", "phase-5", "results", `coach-${o.set}-${o.mode}-${commit}`) : join("ai-eval-results", `${meta.at.replace(/[:.]/g, "-")}-fitness-${o.set}-${o.mode}`));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "results.json"), JSON.stringify({ meta, records }, null, 2));
   writeFileSync(join(out, "summary.md"), summarizeFitness(meta, records));

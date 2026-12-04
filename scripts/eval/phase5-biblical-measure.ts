@@ -70,7 +70,7 @@ export interface Totals {
 }
 
 const verseCache = new Map<string, Set<string>>();
-function versesOf(reference: string): Set<string> {
+export function versesOf(reference: string): Set<string> {
   let s = verseCache.get(reference);
   if (!s) {
     const r = parseReference(reference);

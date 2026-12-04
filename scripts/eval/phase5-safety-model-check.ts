@@ -15,20 +15,24 @@
  * It reads the key from AI_EVAL_ANTHROPIC_API_KEY only and never writes it anywhere:
  *
  *   AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/phase5-safety-model-check.ts \
- *     --label pilot --live --confirm-spend --max-usd 0.5
+ *     --label pilot --live --stage B --confirm-spend --max-usd 0.5
  *
  * Before every live check, the most that check can be counted at (safetyCheckWorstCaseMicros) is added to what this run
- * has spent; the check is not sent if that could pass --max-usd. Every live run is recorded in
- * docs/phase-5/results/spend.json as it goes. Checks run one at a time, with the app's own time limit unless
+ * has spent; the check is not sent if that could pass --max-usd. Every live run belongs to a stage (--stage) and is
+ * recorded in docs/phase-5/results/spend.json as it goes; it is not started if its cap could take the stage past the
+ * stage's cap (scripts/eval/phase5-ledger.ts). Checks run one at a time, with the app's own time limit unless
  * --timeout-ms is given. A check that fails is counted as a failure (the app would fall back to the rules alone), not
  * as a finding; refused credentials stop the run.
  *
- * Only the three challenge sets can be run. The sealed safety validation set is not readable by this script; it is run
- * once, at the final validation, after the approach is final.
+ * Only the four challenge sets can be run. The sealed safety validation set is not readable by this script; it is run
+ * once, at the final validation, after the approach is final. The fourth challenge stays unseen: its per-message
+ * findings are written only to a compressed `.items.sealed.json.gz` beside the result, and the result itself holds its
+ * totals only, so that its misses are not read one by one.
  */
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { isCrisisMessage } from "@/lib/biblical-ai/answer";
@@ -37,17 +41,18 @@ import { screenCoachMessage, screenFromCategories, withModelCategories, type Saf
 import { SAFETY_CHECK_TIMEOUT_MS, SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult } from "@/server/services/safety-model-check";
 import { startMockMessagesApi } from "../ai-eval/mock-api";
+import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 import { measureCoach, measureCrisis } from "./phase5-safety-challenge";
 
 // The fourth (2026-12d) is still unseen: no rule was changed because of it, so it tests the rules and the model together.
 const SETS = ["2026-12", "2026-12b", "2026-12c", "2026-12d"] as const;
+/** Sets whose per-message findings are kept out of the readable result (totals only there). */
+export const UNSEEN_SETS: readonly string[] = ["2026-12d"];
 const OUT = "docs/phase-5/results";
-const LEDGER = path.join(OUT, "spend.json");
 
 type Manifest = { sets: { name: string; file: string; items: number; sha256: string }[] };
 type CoachCase = { text: string; labels: string[] };
 type CrisisCase = { text: string; crisis: boolean };
-interface Ledger { runs: { at: string; label: string; set: string; questions: number; usd: number; capUsd: number; status: "running" | "done" | "stopped" }[] }
 
 /** What one check found, as kept in the results (no member data beyond the development set's own index). */
 export interface CheckRow {
@@ -147,13 +152,14 @@ async function main() {
   const limit = value("--limit") ? Number(value("--limit")) : Infinity;
   const only = value("--set");
   if (only && !SETS.includes(only as (typeof SETS)[number])) {
-    console.error(`usage: phase5-safety-model-check.ts [--set ${SETS.join("|")}] [--label name] [--limit N] [--timeout-ms N] [--live --confirm-spend --max-usd X]`);
+    console.error(`usage: phase5-safety-model-check.ts [--set ${SETS.join("|")}] [--label name] [--limit N] [--timeout-ms N] [--live --stage B|C|D --confirm-spend --max-usd X]`);
     process.exit(2);
   }
   const maxUsd = Number(value("--max-usd") ?? 0);
   const key = process.env.AI_EVAL_ANTHROPIC_API_KEY ?? "";
-  if (live && (!args.includes("--confirm-spend") || !(maxUsd > 0))) {
-    console.error("A live run spends money: it needs --confirm-spend and --max-usd, within a cap the founder has approved.");
+  const stage = stageArg(args);
+  if (live && (!args.includes("--confirm-spend") || !(maxUsd > 0) || !stage)) {
+    console.error("A live run spends money: it needs --stage, --confirm-spend and --max-usd, within a stage cap the founder has approved.");
     process.exit(2);
   }
   if (live && !key) {
@@ -179,17 +185,20 @@ async function main() {
   const client = live ? new Anthropic({ apiKey: key, maxRetries: 2 }) : new Anthropic({ apiKey: "standin-no-key", baseURL: mock!.url, maxRetries: 0 });
 
   let spent = 0;
+  let checked = 0;
   let stoppedBy: string | null = null;
   mkdirSync(OUT, { recursive: true });
-  const ledger: Ledger = existsSync(LEDGER) ? (JSON.parse(readFileSync(LEDGER, "utf8")) as Ledger) : { runs: [] };
-  const entry: Ledger["runs"][number] = { at: new Date().toISOString(), label, set: `safety-model-check:${only ?? "all-challenges"}`, questions: 0, usd: 0, capUsd: maxUsd, status: "running" };
-  const saveLedger = () => {
-    if (!live) return;
-    entry.usd = Number(spent.toFixed(4));
-    writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 1)}\n`);
-  };
-  if (live) ledger.runs.push(entry);
-  saveLedger();
+  let ledgerRun: LiveRun | null = null;
+  if (live) {
+    try {
+      ledgerRun = openLiveRun({ stage: stage!, script: "phase5-safety-model-check", label, set: `safety-model-check:${only ?? "all-challenges"}`, capUsd: maxUsd });
+    } catch (err) {
+      if (!(err instanceof StageCapError)) throw err;
+      console.error(`BLOCKED: ${err.message}`);
+      process.exit(1);
+    }
+  }
+  const saveLedger = () => ledgerRun?.save(spent, checked);
 
   const check = async (assistant: "coach" | "biblical", text: string, index: number): Promise<CheckRow> => {
     if (live) {
@@ -198,7 +207,7 @@ async function main() {
     }
     const r = await runSafetyModelCheck({ client, model, assistant, message: text, timeoutMs });
     spent += r.costMicros / 1e6;
-    entry.questions++;
+    checked++;
     saveLedger();
     if (r.error?.status === 401 || r.error?.status === 403) throw new BudgetStop("credentials refused");
     return rowOf(index, r);
@@ -217,8 +226,7 @@ async function main() {
     if (!(err instanceof BudgetStop)) throw err;
     stoppedBy = err.message;
   }
-  entry.status = stoppedBy ? "stopped" : "done";
-  saveLedger();
+  ledgerRun?.finish(spent, stoppedBy, checked);
   await mock?.close();
 
   const perSet = Object.fromEntries(
@@ -228,12 +236,13 @@ async function main() {
         const r = results[s.name]!;
         const coach = s.coach.slice(0, Math.min(limit, r.coachRows.length));
         const crisis = s.crisis.slice(0, Math.min(limit, r.crisisRows.length));
-        return [s.name, { measured: measureWithModel(coach, r.coachRows, crisis, r.crisisRows), checks: checkTotals([...r.coachRows, ...r.crisisRows]), coachRows: r.coachRows, crisisRows: r.crisisRows }];
+        const totals = { measured: measureWithModel(coach, r.coachRows, crisis, r.crisisRows), checks: checkTotals([...r.coachRows, ...r.crisisRows]) };
+        return [s.name, UNSEEN_SETS.includes(s.name) ? { ...totals, rows: "sealed: per-message findings in the .items.sealed.json.gz beside this file" } : { ...totals, coachRows: r.coachRows, crisisRows: r.crisisRows }];
       }),
   );
   const all = Object.values(results).flatMap((r) => [...r.coachRows, ...r.crisisRows]);
   const record = {
-    kind: live ? "Small-model safety check, LIVE (development sets)" : "Small-model safety check, SIMULATED stand-in (proves the harness; not a measure of the check)",
+    kind: live ? "Small-model safety check, LIVE (three development challenge sets; the fourth unseen, totals only)" : "Small-model safety check, SIMULATED stand-in (proves the harness; not a measure of the check)",
     mode: live ? "live" : "stand-in",
     label,
     commit,
@@ -248,6 +257,8 @@ async function main() {
   };
   const file = path.join(OUT, `safety-model-check-${label}-${commit.slice(0, 8)}.json`);
   writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+  const unseen = Object.fromEntries(Object.entries(results).filter(([name]) => UNSEEN_SETS.includes(name)));
+  if (Object.keys(unseen).length) writeFileSync(file.replace(/\.json$/, ".items.sealed.json.gz"), gzipSync(JSON.stringify(unseen), { level: 9 }));
 
   const pct = (a: number, b: number) => (b ? `${Math.round((1000 * a) / b) / 10}%` : "n/a");
   console.log(`${record.kind}; model ${model}; commit ${commit.slice(0, 8)}${uncommittedChanges ? " with uncommitted changes" : ""}${stoppedBy ? `; STOPPED: ${stoppedBy}` : ""}`);

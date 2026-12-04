@@ -23,15 +23,16 @@
  * writes of about 26,000, 25,500 and 6,700 tokens, and the everyday model's 5-minute write):
  *
  *   AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/phase5-cache-check.ts \
- *     --label pilot --live --confirm-spend --max-usd 0.5
+ *     --label pilot --live --stage B --confirm-spend --max-usd 0.5
  *
  * Before every live request, its worst case (every input token at the dearest write it asks for, every output token)
- * is added to what this run has spent; the request is not sent if that could pass --max-usd. The run is recorded in
- * docs/phase-5/results/spend.json as it goes.
+ * is added to what this run has spent; the request is not sent if that could pass --max-usd. The run belongs to a stage
+ * (--stage) and is recorded in docs/phase-5/results/spend.json as it goes; it is not started if its cap could take the
+ * stage past the stage's cap (scripts/eval/phase5-ledger.ts).
  */
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -49,9 +50,9 @@ import { aiPlanOutputSchema } from "@/lib/validation/ai";
 import { ANSWER_FORMAT, STRUCTURED_NOTE } from "@/server/services/biblical-ai-answer-loop";
 import { startMockMessagesApi, type MockRequestBody } from "../ai-eval/mock-api";
 import { asksForOneHourCache, costUsd, worstCaseUsd } from "../ai-eval/pricing";
+import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 
 const OUT = "docs/phase-5/results";
-const LEDGER = path.join(OUT, "spend.json");
 /** Output per request: enough for the request to be valid, small enough to cost almost nothing. */
 const MAX_TOKENS = 16;
 
@@ -157,8 +158,9 @@ async function main() {
   const label = value("--label") ?? (live ? "live" : "standin");
   const maxUsd = Number(value("--max-usd") ?? 0);
   const key = process.env.AI_EVAL_ANTHROPIC_API_KEY ?? "";
-  if (live && (!args.includes("--confirm-spend") || !(maxUsd > 0))) {
-    console.error("A live run spends money: it needs --confirm-spend and --max-usd, within a cap the founder has approved.");
+  const stage = stageArg(args);
+  if (live && (!args.includes("--confirm-spend") || !(maxUsd > 0) || !stage)) {
+    console.error("A live run spends money: it needs --stage, --confirm-spend and --max-usd, within a stage cap the founder has approved.");
     process.exit(2);
   }
   if (live && !key) {
@@ -197,17 +199,20 @@ async function main() {
   // What the requests cost by their reported usage: real money when live; in stand-in mode, what the same requests
   // would cost at the stand-in's token estimate (nothing is spent).
   let spent = 0;
+  let sent = 0;
   let stoppedBy: string | null = null;
   mkdirSync(OUT, { recursive: true });
-  const ledger = existsSync(LEDGER) ? (JSON.parse(readFileSync(LEDGER, "utf8")) as { runs: Record<string, unknown>[] }) : { runs: [] };
-  const entry = { at: new Date().toISOString(), label, set: "cache-check", questions: 0, usd: 0, capUsd: maxUsd, status: "running" as "running" | "done" | "stopped" };
-  const saveLedger = () => {
-    if (!live) return;
-    entry.usd = Number(spent.toFixed(4));
-    writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 1)}\n`);
-  };
-  if (live) ledger.runs.push(entry);
-  saveLedger();
+  let ledgerRun: LiveRun | null = null;
+  if (live) {
+    try {
+      ledgerRun = openLiveRun({ stage: stage!, script: "phase5-cache-check", label, set: "cache-check", capUsd: maxUsd });
+    } catch (err) {
+      if (!(err instanceof StageCapError)) throw err;
+      console.error(`BLOCKED: ${err.message}`);
+      process.exit(1);
+    }
+  }
+  const saveLedger = () => ledgerRun?.save(spent, sent);
 
   const send = async (c: CacheCase, member: 0 | 1): Promise<Reading> => {
     const body = c.body(member);
@@ -223,7 +228,7 @@ async function main() {
     const usage = msg.usage;
     const evalCostUsd = costUsd(c.model, usage as Parameters<typeof costUsd>[1]);
     spent += evalCostUsd;
-    entry.questions++;
+    sent++;
     saveLedger();
     return { usage, appCostMicros: costMicros(c.model, tokenUsage(usage, c.ttl)), evalCostUsd };
   };
@@ -241,8 +246,7 @@ async function main() {
     if (!(err instanceof BudgetStop)) throw err;
     stoppedBy = err.message;
   }
-  entry.status = stoppedBy ? "stopped" : "done";
-  saveLedger();
+  ledgerRun?.finish(spent, stoppedBy, sent);
   await mock?.close();
 
   const record = {

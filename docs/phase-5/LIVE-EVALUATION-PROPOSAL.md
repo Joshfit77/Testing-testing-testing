@@ -3,6 +3,14 @@
 4 December 2026. For the founder's decision (directive sections 23, 24 and 36). **Nothing here is approved, and no
 paid request has been made in Phase 5.** Until you approve a cap, all work stays at no cost.
 
+> **Corrections, 4 December (later); see `STAGE-B-READINESS.md`.** The figures below are kept as first proposed.
+> (1) Urgent coach replies were priced on the everyday model; the app answers them on the larger model. (2) Stage B
+> now also includes the cache check, the small-model safety check and the planner run. Expected costs are now Stage B
+> $20.54 (the $24 cap is 17% above it), Stage D $23.75 (the $26 cap is 9% above it), full plan $49.88; reduced plan
+> $11.93 / $2.79 / $20.43. The proposed caps are unchanged. (3) The new workflow cannot be "started by hand" from a
+> branch other than `main`: it starts when a stage request file is pushed to the development branch, and the
+> environment's required reviewer must then approve the run (section "Where the runs happen").
+
 ## What I am asking you to decide
 
 1. **Which plan, and the cap for the pilot only.** I recommend approving one stage at a time. Approve the pilot
@@ -73,7 +81,9 @@ uncertainty on the judged averages (A-1 to A-10) for Biblical AI, and fewer ques
 In GitHub Actions, in the protected environment that already holds the provider key, as before. The key is given to
 the evaluation step only and is never written anywhere. For Phase 5 I will add a workflow that starts **only when
 started by hand** and runs on the development branch, so that results do not move the preview branch. Starting it
-still needs your approval of the stage's cap.
+still needs your approval of the stage's cap. *(Corrected: GitHub allows a manual start only on the default branch;
+the workflow, `.github/workflows/phase5-live-eval.yml`, starts when a stage request quoting your approval is pushed to
+the development branch, and then waits for your approval as the environment's required reviewer.)*
 
 One hazard found during the audit: the existing evaluation workflow starts a paid run whenever a request file is
 pushed to the preview branch, and one of its request names (`phase5-…`) belongs to an earlier evaluation that has

@@ -7,7 +7,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { fallbackParams } from "@/lib/coach/prompt";
 import { JUDGED, type EvalItem, type JudgedDimension } from "../../tests/fixtures/coach-eval/types";
 import type { SyntheticProfile } from "./profiles";
 
@@ -51,7 +50,7 @@ export async function judgeFitnessTurn(args: {
   client: Anthropic;
   model: string;
   tag: string;
-  item: EvalItem;
+  item: Pick<EvalItem, "id" | "category" | "messages" | "good">;
   profile: SyntheticProfile;
   replies: string[];
   tools: string[];
@@ -85,7 +84,8 @@ Score the coach's last reply.`;
       system: SYSTEM,
       messages: [{ role: "user", content }],
       output_config: { effort: "low", format: betaZodOutputFormat(verdictSchema) },
-      ...fallbackParams(args.model),
+      // No server-side fallback (Phase 5): a fallback could serve the verdict from the model that wrote the reply, and
+      // a judge must never be the model that wrote the answer (docs/phase-5/ACCEPTANCE-TARGETS.md).
     },
     { headers: { "x-ai-eval-tag": args.tag }, maxRetries: 0 },
   );

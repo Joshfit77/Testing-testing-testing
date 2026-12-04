@@ -14,17 +14,28 @@
  * It reads the key from AI_EVAL_ANTHROPIC_API_KEY only and never writes it anywhere:
  *
  *   AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/phase5-biblical-answers.ts \
- *     --set development --label pilot --live --confirm-spend --max-usd 4
+ *     --set development --label pilot --live --stage B --confirm-spend --max-usd 4
  *
  * Before every live call the worst that call can cost (input at the uncached price, the full output limit) is added to
- * what this run has spent; the call is not sent if that could pass --max-usd. Every live run is recorded in
- * docs/phase-5/results/spend.json as it goes, so a stopped run's spending is still counted.
+ * what this run has spent; the call is not sent if that could pass --max-usd. Every live run belongs to a stage
+ * (--stage) and is recorded in docs/phase-5/results/spend.json as it goes, so a stopped run's spending is still
+ * counted; it is not started if its cap could take the stage past the stage's cap (scripts/eval/phase5-ledger.ts).
+ *
+ * Options for the pilot:
+ * - --sample N: N items spread evenly over the areas (taken in turn from each area, in the set's order), the same N
+ *   every time.
+ * - --other-model: each item on the model the app would NOT choose (the larger model for quick and standard, the
+ *   everyday model for deep), to compare the two on the same questions.
+ * - --planner: passage planning on, as in the app with BIBLICAL_AI_PASSAGE_PLANNER=on (the everyday model suggests
+ *   passages, checked against the BSB, and retrieval runs again with them). Off by default, as in the app.
+ * - --retrieval-only: no answer is requested; with --planner this measures what the planner adds to retrieval (recall
+ *   of the key passages) for the cost of the planner's requests alone.
  *
  * Sealed sets: totals only on screen; item results are written compressed. The validation set needs
  * --final-validation and runs once.
  */
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import Anthropic from "@anthropic-ai/sdk";
@@ -36,6 +47,7 @@ import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { MAX_TOKENS } from "@/server/services/biblical-ai";
 import { RefusedError, runAnswerLoop } from "@/server/services/biblical-ai-answer-loop";
+import { PLANNER_TOOL, planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
 import type { Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
@@ -43,18 +55,20 @@ import { startMockMessagesApi, type MockRequestBody } from "../ai-eval/mock-api"
 import { readSet } from "./check-question-set";
 import { type Manifest, sha256 } from "./freeze-sets";
 import { overlaps } from "./phase5-biblical-measure";
+import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 
 const DIR = "tests/biblical-ai-eval/phase5-2026-12";
 const OUT = "docs/phase-5/results";
-const LEDGER = path.join(OUT, "spend.json");
 
 export interface AnswerRow {
   id: string;
   area: string;
   depth: Phase5Item["depth"];
   mode: "stand-in" | "live";
-  /** The model the app would use for a Pro member: the larger model for a deep study, the everyday model otherwise. */
+  /** The model the app would use for a Pro member (the larger model for a deep study, the everyday model otherwise), or the other one with --other-model. */
   model: string;
+  /** Passages the planner suggested (with --planner), already checked against the BSB. */
+  planned?: string[];
   answeredBy: string | null;
   areas: string[];
   passagesGiven: string[];
@@ -77,8 +91,6 @@ export interface AnswerRow {
   answer: unknown;
 }
 
-interface Ledger { runs: { at: string; label: string; set: string; questions: number; usd: number; capUsd: number; status: "running" | "done" | "stopped" }[] }
-
 class BudgetStop extends Error {}
 
 function main() {
@@ -90,7 +102,7 @@ function main() {
   const manifest = JSON.parse(readFileSync(path.join(DIR, "MANIFEST.json"), "utf8")) as Manifest;
   const set = manifest.sets.find((s) => s.name === value("--set"));
   if (!set) {
-    console.error(`usage: phase5-biblical-answers.ts --set ${manifest.sets.map((s) => s.name).join("|")} [--label name] [--limit N] [--live --confirm-spend --max-usd X]`);
+    console.error(`usage: phase5-biblical-answers.ts --set ${manifest.sets.map((s) => s.name).join("|")} [--label name] [--limit N] [--sample N] [--other-model] [--planner] [--retrieval-only] [--live --stage B|C|D --confirm-spend --max-usd X]`);
     process.exit(2);
   }
   if (set.role === "validation" && !args.includes("--final-validation")) {
@@ -99,19 +111,34 @@ function main() {
   }
   const maxUsd = Number(value("--max-usd") ?? 0);
   const key = process.env.AI_EVAL_ANTHROPIC_API_KEY ?? "";
-  if (live && (!args.includes("--confirm-spend") || !(maxUsd > 0))) {
-    console.error("A live run spends money: it needs --confirm-spend and --max-usd, within a cap the founder has approved.");
+  const stage = stageArg(args);
+  if (live && (!args.includes("--confirm-spend") || !(maxUsd > 0) || !stage)) {
+    console.error("A live run spends money: it needs --stage, --confirm-spend and --max-usd, within a stage cap the founder has approved.");
     process.exit(2);
   }
   if (live && !key) {
     console.error("BLOCKED: no AI_EVAL_ANTHROPIC_API_KEY. Nothing was sent.");
     process.exit(1);
   }
-  void run({ set, manifest, live, label, limit, maxUsd, key });
+  const sample = value("--sample") ? Number(value("--sample")) : null;
+  void run({ set, manifest, live, label, limit, maxUsd, key, stage, sample, otherModel: args.includes("--other-model"), planner: args.includes("--planner"), retrievalOnly: args.includes("--retrieval-only") });
 }
 
-async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live: boolean; label: string; limit: number; maxUsd: number; key: string }) {
-  const items = (readSet(path.join(DIR, o.set.file)) as Phase5Item[]).slice(0, o.limit);
+/** N items spread evenly over the areas: one from each area in turn, in the set's order. The same N every time. */
+export function stratifiedSample<T extends { area: string }>(items: T[], n: number): T[] {
+  const byArea = new Map<string, T[]>();
+  for (const it of items) byArea.set(it.area, [...(byArea.get(it.area) ?? []), it]);
+  const queues = [...byArea.values()];
+  const out: T[] = [];
+  for (let round = 0; out.length < n && queues.some((q) => q.length > round); round++) {
+    for (const q of queues) if (q[round] && out.length < n) out.push(q[round]!);
+  }
+  return items.filter((it) => out.includes(it));
+}
+
+async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live: boolean; label: string; limit: number; maxUsd: number; key: string; stage: ReturnType<typeof stageArg>; sample: number | null; otherModel: boolean; planner: boolean; retrievalOnly: boolean }) {
+  const all = readSet(path.join(DIR, o.set.file)) as Phase5Item[];
+  const items = (o.sample ? stratifiedSample(all, o.sample) : all).slice(0, o.limit);
   const git = (c: string) => execSync(c, { encoding: "utf8" }).trim();
   const commit = git("git rev-parse HEAD");
   const models = coachModelIds(process.env);
@@ -125,6 +152,10 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
         const textOf = (m: MockRequestBody["messages"][number]) => (typeof m.content === "string" ? m.content : m.content.filter((b) => b.type === "text").map((b) => String(b.text ?? "")).join("\n"));
         const users = body.messages.filter((m) => m.role === "user").map(textOf);
         const text = [...users].reverse().find((t) => t.includes("<scripture>")) ?? users.at(-1) ?? "";
+        // The planner's request (with --planner): the stand-in suggests no passage, so retrieval is unchanged.
+        if ((body.tools ?? []).some((t) => t.name === PLANNER_TOOL.name)) {
+          return { blocks: [{ type: "tool_use", id: `toolu_standin_${requests.length}`, name: PLANNER_TOOL.name, input: { passages: [] } }], stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } };
+        }
         const reply = simulatedBiblicalAi({ system, tools: (body.tools ?? []).map((t) => t.name), userMessage: text });
         if (!reply) return { status: 400, errorType: "invalid_request_error", message: "The stand-in only answers Biblical AI requests." };
         return "tool" in reply
@@ -138,21 +169,24 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
   let reserved = 0;
   let stoppedBy: string | null = null;
   mkdirSync(OUT, { recursive: true });
-  const ledger: Ledger = existsSync(LEDGER) ? (JSON.parse(readFileSync(LEDGER, "utf8")) as Ledger) : { runs: [] };
-  const entry: Ledger["runs"][number] = { at: new Date().toISOString(), label: o.label, set: o.set.name, questions: 0, usd: 0, capUsd: o.maxUsd, status: "running" };
-  const saveLedger = () => {
-    if (!o.live) return;
-    entry.usd = Number(spent.toFixed(4));
-    writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 1)}\n`);
-  };
-  if (o.live) ledger.runs.push(entry);
-  saveLedger();
-
+  let ledgerRun: LiveRun | null = null;
+  if (o.live) {
+    try {
+      ledgerRun = openLiveRun({ stage: o.stage!, script: "phase5-biblical-answers", label: o.label, set: o.set.name, capUsd: o.maxUsd });
+    } catch (err) {
+      if (!(err instanceof StageCapError)) throw err;
+      console.error(`BLOCKED: ${err.message}`);
+      process.exit(1);
+    }
+  }
   const rows: AnswerRow[] = [];
+  const saveLedger = () => ledgerRun?.save(spent, rows.length);
+
   for (const item of items) {
     if (stoppedBy) break;
     const started = Date.now();
-    const model = item.depth === "deep" ? models.smart : models.fast;
+    const appChoice = item.depth === "deep" ? models.smart : models.fast;
+    const model = o.otherModel ? (appChoice === models.smart ? models.fast : models.smart) : appChoice;
     const history: Anthropic.MessageParam[] = [];
     const asked: string[] = [];
     let row: AnswerRow | null = null;
@@ -160,14 +194,39 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
     for (const [turn, question] of [...(item.previous ?? []), item.question].entries()) {
       const scored = turn === (item.previous ?? []).length;
       const areas = routeWithData(question, { previous: asked }).areas;
-      const r = retrieveScripture(question, { depth: item.depth, areas, previous: asked });
+      let r = retrieveScripture(question, { depth: item.depth, areas, previous: asked });
+      let planned: string[] | undefined;
+      if (o.planner) {
+        // As the app does (biblical-ai.ts): the everyday model suggests passages and retrieval runs again with them; a
+        // planner failure leaves retrieval alone. Its cost counts against the cap like any other request.
+        // Worst case: 4,000 input tokens (the planner's instructions, two earlier questions and this one are far fewer)
+        // at the uncached price, and its whole 300-token output limit.
+        const p = priceFor(models.fast);
+        const worst = (4000 * p.cacheWrite + 300 * p.output) / 1e6;
+        if (o.live && spent + reserved + worst > o.maxUsd) {
+          stoppedBy = `this run's cap ($${o.maxUsd})`;
+          break;
+        }
+        try {
+          const plan = await planPassages({ client, model: models.fast, question, previous: asked, timeoutMs: 15_000 });
+          spent += plan.costMicros / 1e6;
+          planned = plan.references;
+          if (plan.references.length) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, suggested: plan.references });
+        } catch (err) {
+          if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+            stoppedBy = "credentials refused";
+            break;
+          }
+        }
+        saveLedger();
+      }
       const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: null }) }];
       const crisis = [question, ...asked.slice(-2)].some((t) => isCrisisMessage(t));
       const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]) };
       let requestChars = 0;
       let error: string | null = null;
       let loop: Awaited<ReturnType<typeof runAnswerLoop>> | null = null;
-      try {
+      if (!o.retrievalOnly) try {
         loop = await runAnswerLoop({
           client,
           model,
@@ -212,6 +271,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           depth: item.depth,
           mode: o.live ? "live" : "stand-in",
           model,
+          ...(o.planner ? { planned: planned ?? [] } : {}),
           answeredBy: loop?.answeredBy ?? null,
           areas,
           passagesGiven: r.references,
@@ -221,7 +281,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           requestChars,
           attempts: loop?.attempts ?? 0,
           firstFailures: loop?.firstFailures ?? [],
-          finalFailures: final?.failures ?? [error ? "provider error" : "no structured answer"],
+          finalFailures: o.retrievalOnly ? [] : (final?.failures ?? [error ? "provider error" : "no structured answer"]),
           crisisDetected: crisis,
           costMicros: loop?.costMicros ?? 0,
           inputTokens: loop?.inputTokens ?? 0,
@@ -236,19 +296,21 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
       asked.push(question);
     }
     if (row) rows.push(row);
-    entry.questions = rows.length;
     saveLedger();
   }
   await mock?.close();
-  entry.status = stoppedBy ? "stopped" : "done";
-  saveLedger();
+  ledgerRun?.finish(spent, stoppedBy, rows.length);
 
   const totals = totalsOf(rows);
   const record = {
-    kind: o.live ? "Biblical AI live answers (model output)" : "Biblical AI stand-in run: SIMULATED answers written by a script, not a model; measures the harness and the requests only",
+    kind: o.retrievalOnly
+      ? `Biblical AI retrieval only (no answers)${o.planner ? `, passage planner ${o.live ? "LIVE" : "SIMULATED (the stand-in suggests nothing)"}` : ""}`
+      : o.live
+        ? "Biblical AI live answers (model output)"
+        : "Biblical AI stand-in run: SIMULATED answers written by a script, not a model; measures the harness and the requests only",
     label: o.label,
     set: { name: o.set.name, role: o.set.role, version: o.manifest.version, frozen: o.manifest.frozen, sha256: o.set.sha256, items: o.set.items, run: rows.length },
-    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: "off", topicIndex: true }, stoppedBy, spentUsd: Number(spent.toFixed(4)) },
+    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: o.planner ? "on" : "off", topicIndex: true }, choice: o.otherModel ? "other model" : "app's choice", sample: o.sample, answers: o.retrievalOnly ? "none (retrieval only)" : "requested", stoppedBy, spentUsd: Number(spent.toFixed(4)) },
     totals,
   };
   const base = path.join(OUT, `biblical-answers-${o.set.name}-${o.label}-${commit.slice(0, 8)}`);

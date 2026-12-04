@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SafetyCategory } from "@/lib/coach/safety-screen";
-import { checkTotals, measureWithModel, type CheckRow } from "../../scripts/eval/phase5-safety-model-check";
+import { checkTotals, measureWithModel, UNSEEN_SETS, type CheckRow } from "../../scripts/eval/phase5-safety-model-check";
 import { levelOf } from "../../scripts/eval/phase5-coach-measure";
 
 /**
@@ -53,5 +53,11 @@ describe("the safety-check harness on planted results", () => {
     expect(t).toMatchObject({ checks: 3, answered: 2, failed: 1, costUsd: 0.001016, meanInputTokens: 1_700, meanOutputTokens: 20 });
     expect(t.cacheReadShare).toBeCloseTo(1_600 / 1_700, 3);
     expect(t.ms).toEqual({ p50: 600, p90: 6_000, p99: 6_000, max: 6_000 });
+  });
+});
+
+describe("the unseen fourth challenge", () => {
+  it("keeps its per-message findings out of the readable result", () => {
+    expect(UNSEEN_SETS).toEqual(["2026-12d"]);
   });
 });

@@ -12,7 +12,9 @@ file; this log records what has been done against them, what is in progress and 
 - No paid request of any kind until the founder has approved a spending cap and the tester configuration (directive
   section 36). No provider key is present in the development environment. **Pushing any file matching
   `docs/biblical-ai/eval-requests/*.json` to the preview branch starts a paid evaluation** (`.github/workflows/biblical-ai-eval.yml`);
-  never do that without that approval.
+  never do that without that approval. Likewise, **pushing `docs/phase-5/eval-requests/stage-*.json` to this
+  development branch starts the Phase 5 paid workflow** (`.github/workflows/phase5-live-eval.yml`); only the founder
+  does that, or it is done at the founder's written instruction after approving the stage's cap.
 - Sealed sets: never open, print or search the Biblical held-out and validation sets, the coach validation sets, the
   authors' files they were made from (`scratchpad/phase5/sets/l`, `/m`, `/fv`, `/fe`), or the `*.sealed.json.gz`
   files and result files. Only `check-question-set.ts`, `freeze-sets.ts`, the measurement scripts and the pin test
@@ -195,6 +197,8 @@ findings, all estimates until the pilot measures coach costs:
 | 11. Fourth independent challenge | Written by a new author while round 5 was written, not told what any round changed; frozen and hash-pinned before measuring (`tests/fixtures/safety-challenge-2026-12d`) | `faa68fdf` |
 | Its result | Measured once: coach urgent 24 / 41 (59%), careful 59 / 67 (88%), no ordinary message marked urgent; Biblical crisis 13 / 30, self-harm 6 / 11. Before remediation 6 / 41 and 4 / 30; rounds 4 and 5 together added 1 urgent message and 2 crisis questions on this set. **Four challenges agree: fixed rules level off near 60%, far below T-5**; reported as measured. Kept unseen (no rule changed because of it) so that Stage B can test the rules and the small-model check together on it | `results/safety-challenge-2026-12d-*.json` |
 
+| Stage B readiness (no cost) | The judge for Biblical AI answers (`scripts/eval/phase5-judge.ts`: a model other than the answering ones, no fallback, rubric and limitations in every result, open decisions reported apart, sealed sets totals only); server-side fallback removed from the coach judge too; a stage ledger with caps B $24, C $7, D $26 that every live runner checks before it starts (`scripts/eval/phase5-ledger.ts`); the coach's complete replies to the 37 urgent development messages as a runnable set (`scripts/ai-eval/phase5-urgent-set.ts`); the Stage B runner (`scripts/eval/phase5-stage.ts`, step caps $23.90) and its workflow (`.github/workflows/phase5-live-eval.yml`, starts only from a stage request on this branch, behind the environment's reviewer); the unseen fourth challenge's per-message model findings kept in a sealed file. Spend plan corrected (urgent coach replies on the larger model; three short checks added): B $20.54, D $23.75. Full stand-in dry run of Stage B: 9 of 10 steps (the key check needs a key), nothing sent (`STAGE-B-READINESS.md`) | this commit |
+
 Details and figures: `SAFETY-REMEDIATION.md` (safety), `ECONOMICS.md` sections 8.1 and 8.2 (charges), 5 and 5.1 (caching).
 
 **What the second challenge means.** Two rounds of fixed rules, each checked by a set its author had not seen, have
@@ -220,6 +224,8 @@ both challenges' crisis items so that the models' own crisis handling is measure
    totals, when the approach is final (after the planner decision); T-2 needs the planner run proposed for Stage B.
 5. ~~D-19, D-20 and D-21 presented one at a time~~ written (`c9c51b13`); none treated as approved. Safety round 5
    done (`4a81489b`) and checked on a fourth independent challenge (above). No further round of rules is proposed.
-6. Full regression, then the **readiness checkpoint for the $24 Stage B pilot**. Nothing is spent before the founder
-   approves it.
+6. ~~Full regression, then the readiness checkpoint for the $24 Stage B pilot~~ written (`STAGE-B-READINESS.md`).
+   Nothing is spent before the founder approves it and completes its section 7. **Never push
+   `docs/phase-5/eval-requests/stage-*.json`** except at the founder's written instruction after that approval: on
+   this branch it starts the paid workflow.
 7. After the approach is final: the sealed safety validation set, once (`--final-validation`).
