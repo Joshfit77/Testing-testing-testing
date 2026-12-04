@@ -14,7 +14,7 @@ import { annotatedPassages } from "@/server/bible/annotated-passages";
 import { correctSpelling } from "@/server/bible/spelling";
 import { getPassage, passageText } from "@/server/bible/text";
 import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse, wordFamily } from "@/server/bible/original-languages";
-import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, isLoanword, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
+import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, glossNames, isLoanword, isOwnSpelling, isOwnSpellingOf, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
@@ -213,25 +213,46 @@ function englishEntries(word: string, lang: "" | "H" | "G", max: number): string
     .slice(0, max);
 }
 
-function namedLexicalEntries(question: string, languages: boolean, depth: Depth = "standard"): string[] {
+/** The vocabulary of a word study itself ("the Greek grammar", "what tense"): never a word to look up. */
+const STUDY_WORDS = /^(?:grammar|grammatical|syntax|tenses?|verbs?|nouns?|participles?|imperatives?|subjunctive|infinitive|genitive|aorist|imperfect|lexicons?|lemmas?|translations?|transliterations?|interlinear|septuagint|manuscripts?|greek|hebrew|aramaic)$/;
+/** English endings no transliteration has. */
+const ENGLISH_ENDING = /(?:tion|sion|ness|ment|ism|ist|ity|ical|ous|ive|ize|ise|able|ible|ful|less|ally|tal|cal)s?$/;
+
+export function namedLexicalEntries(question: string, languages: boolean, depth: Depth = "standard"): string[] {
   const cue = languages || LANGUAGE_CUE.test(question);
   if (!cue) return [];
   const found: string[] = [];
   const asksName = /\bname\b/i.test(question);
   // "LORD" in capitals is the divine name (the BSB's rendering of YHWH).
   if (/\bLORD\b/.test(question)) found.push("H3068");
-  // Book names in references ("Romans 3:25") are not words to look up.
-  const raw = withoutReferences(question).replace(/[“”"‘’']/g, " ").split(/[^A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿.-]+/).filter(Boolean);
+  // Book names in references ("Romans 3:25") are not words to look up; nor are contractions ("don't" is not 'adon),
+  // possessive endings, or the name of a group ("Jehovah's Witnesses" is not a question about the divine name).
+  const raw = withoutReferences(question)
+    .replace(/\bjehovah['’]?s\s+witness(?:es)?\b/gi, " ")
+    .replace(/\b[A-Za-z]+['’](?:t|re|ve|ll|m|d)\b/gi, " ")
+    .replace(/['’]s\b/gi, " ")
+    .replace(/[“”"‘’']/g, " ")
+    .split(/[^A-Za-zÀ-žͰ-Ͽἀ-῿֐-׿.-]+/)
+    .filter(Boolean);
   for (const w of raw) {
     const lower = w.toLowerCase().replace(/[.-]/g, "");
-    if (lower.length < 3 || STOP_WORDS.has(lower)) continue;
+    if (lower.length < 3 || STOP_WORDS.has(lower) || STUDY_WORDS.test(lower)) continue;
+    // An English word built with an English ending ("Pentecostal", "grammatical") is only ever an exact form, never
+    // a near spelling of one ("pentēkonta").
+    if (ENGLISH_ENDING.test(lower) && !isOwnSpelling(lower) && !keptInEnglish(lower) && !isLoanword(lower)) continue;
     // An English word that is common in the BSB is English, not a transliteration ("love", "word"); a rare one
     // ("logos", "shalom", "abba") may be either and is looked up.
     // The BSB's own transliterations ("Sheol", "Selah", "Hades") are looked up however common they are.
     const df = documentFrequency(stem(lower));
-    if (df > 25 && !/[Ͱ-Ͽἀ-῿֐-׿]/.test(w) && !keptInEnglish(lower) && !isLoanword(lower)) continue;
+    const script = /[Ͱ-Ͽἀ-῿֐-׿]/.test(w);
+    if (df > 25 && !script && !keptInEnglish(lower) && !isLoanword(lower)) continue;
+    // A word the BSB's English uses ("level", "archangel") matches an entry only as that entry's own spelling, or when
+    // the BSB renders that entry with this very word ("archangel" → archangelos, "Purim" → pur), never as an inflected
+    // or prefixed form that happens to read the same ("level" is also le-'evel, "to mourning").
+    const english = df > 0 && !script && !isLoanword(lower) && !keptInEnglish(lower);
+    const rendered = english ? entriesForEnglish(lower).slice(0, 3) : [];
     // Names of people and places ("Jushab-hesed") only when the question asks about a name.
-    const entries = entriesForWord(w).filter((e) => asksName || !isPersonOrPlaceName(e.strong));
+    const entries = entriesForWord(w).filter((e) => (asksName || !isPersonOrPlaceName(e.strong)) && (!english || isOwnSpellingOf(lower, e.strong) || glossNames(e.strong, lower) || rendered.includes(e.strong)));
     for (const e of entries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
   }
   // "the Greek word for repentance", "repentance in Greek", "what Hebrew word is translated 'helper'".
@@ -260,9 +281,10 @@ function namedLexicalEntries(question: string, languages: boolean, depth: Depth 
   }
   // Quoted English words in a language question ("is the Hebrew for 'helper' demeaning?"): what they translate.
   const lang = /\bgreek\b/i.test(question) ? "G" : /\bhebrew\b/i.test(question) ? "H" : "";
+  // A word the BSB's English uses, however rarely ("Advocate", "the Comforter"); an article before it is left out.
   for (const q of quotedWords(question)) {
-    const t = q.toLowerCase();
-    if (t.split(/\s+/).length > 1 || t.length < 4 || STOP_WORDS.has(t) || entriesForWord(t).length || documentFrequency(stem(t)) <= 25) continue;
+    const t = q.toLowerCase().replace(/^(?:the|a|an)\s+/, "");
+    if (t.split(/\s+/).length > 1 || t.length < 4 || STOP_WORDS.has(t) || isOwnSpelling(t) || isLoanword(t) || documentFrequency(stem(t)) === 0) continue;
     for (const s of englishEntries(t, lang, lang ? 1 : 2)) if (!found.includes(s)) found.push(s);
   }
   // Related words (the same root or the same Hebrew consonants) when the question asks about roots or relationships,
@@ -521,7 +543,20 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   if (wantWords) {
     const targets: { bookId: string; chapter: number; verse: number }[] = [...entryVerses];
     const focusRefs = chosen.filter((c) => c.source === "named" || c.source === "follow-up").map((c) => c.ref);
-    for (const ref of focusRefs.length ? focusRefs : chosen.slice(0, 1).map((c) => c.ref)) targets.push(...firstVerses(ref, languages ? lim.wordVerses : Math.min(2, lim.wordVerses)));
+    // The verses of each passage that best match the question's wording ("Son of Man" in Daniel 7 is 7:13), in order;
+    // with nothing to go on, its opening verses (Phase 5: the opening verses alone missed the verse asked about).
+    const keyVerses = (ref: ScriptureRef, n: number): { bookId: string; chapter: number; verse: number }[] => {
+      const ids = verseIds(ref);
+      if (!direct || ids.length <= n) return firstVerses(ref, n);
+      const scored = ids.map((id, i) => ({ id, i, sc: direct![id]! })).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc || a.i - b.i).slice(0, n);
+      const picked = new Set(scored.map((x) => x.i));
+      for (let i = 0; picked.size < n && i < ids.length; i++) picked.add(i);
+      return [...picked].sort((a, b) => a - b).map((i) => {
+        const r = refOf(ids[i]!);
+        return { bookId: r.bookId, chapter: r.chapter, verse: r.verseStart! };
+      });
+    };
+    for (const ref of focusRefs.length ? focusRefs : chosen.slice(0, 1).map((c) => c.ref)) targets.push(...keyVerses(ref, languages ? lim.wordVerses : Math.min(2, lim.wordVerses)));
     // A word the question quotes from a passage it names ("what tense is 'was' (en) in John 1:1?"): that word's
     // parsing in the verse comes first.
     // A quoted phrase ("one like a son of man") is found where all its content words occur in one verse.

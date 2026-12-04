@@ -45,6 +45,10 @@ const VOCABULARY: Record<CategoryId, string[]> = {
     "tell someone", "tell somebody", "witness to", "witnessing", "coworker*", "co-worker*", "neighbour", "neighbor", "friend who^1",
     "my friend^1", "respond to^1", "answer an^1", "answer a^1", "persuade", "convince", "resurrection evidence", "empty tomb",
     "prophec*^0.5", "fulfilled prophecy", "reject*", "athens", "areopagus", "woman at the well", "why do christians believe", "preach*^0.5",
+    // Phase 5: doubt about the faith itself, and whether something can be trusted.
+    "doubt*", "deconstruct*^2", "not sure i believe", "believe any of it", "believe it anymore", "losing my faith", "lost my faith",
+    "crisis of faith", "faith crisis", "can i trust", "can we trust", "should i trust", "should we trust", "why trust", "how do we know",
+    "how can we know", "got it right",
   ],
   doctrine: [
     "god^0.5", "god's^0.5", "jesus^0.5", "christ^0.5", "christ's^0.5", "messiah", "lord^0.5", "father^0.5", "son^0.5", "holy spirit", "spirit",
@@ -63,6 +67,15 @@ const VOCABULARY: Record<CategoryId, string[]> = {
     "really saved", "acceptable to god", "die", "died", "death", "human", "humanity", "worship*", "one and three", "exist before",
     "teach^0.5", "teaches^0.5", "teaching about", "god's love", "reject christ", "who is god", "is god", "sexual*", "purity", "church begin",
     "messianic", "the son", "son of god", "son of man", "share the gospel^1", "sharing the gospel^1", "explain the gospel",
+    // Phase 5. Creeds and the canon's disputed books state or settle doctrine; whether being good is enough for God;
+    // which of the Old Testament's laws still apply; other groups' teaching about God; sexuality; how a passage is
+    // rightly read and preached; teaching that promises health, wealth or results for faith.
+    "creed*", "confession of faith", "apocrypha*^2", "deuterocanon*^2", "extra books", "good person", "good people", "good man",
+    "good woman", "good enough", "good deeds", "get into heaven", "go to heaven", "earn salvation", "earn god's", "still apply",
+    "still applies", "apply today", "applies today", "ceremonial", "jehovah's witness", "latter-day", "oneness", "gay", "homosexual*",
+    "same-sex", "same sex", "lgbt*", "transgender*", "hermeneutic*^2", "exege*^2", "eisege*^2", "allegor*", "preached^0.5",
+    "preaching^0.5", "sermon^0.5", "sermons^0.5", "manifest", "manifesting^2", "manifestation", "law of attraction", "speak it into",
+    "name it and claim", "prosperity^2", "word of faith", "positive confession", "seed faith", "health and wealth", "unlocks",
   ],
   personal: [
     "struggl*", "anxi*", "worr*", "fear*", "afraid", "depress*", "grie*", "griev*", "lonel*", "discourag*", "exhausted", "tired", "burnout",

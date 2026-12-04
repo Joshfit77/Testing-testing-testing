@@ -127,10 +127,33 @@ function byOwnSpelling(word: string, list: { strong: string; count: number }[]):
   return [...list.filter((e) => own(e.strong)), ...list.filter((e) => !own(e.strong))];
 }
 
-/** Whether the BSB keeps this original word in its English ("Sheol", "Selah", "Hades"): an entry is spelled so. */
+/**
+ * Whether the BSB keeps this original word in its English ("Sheol", "Selah", "Hades", "ephod"): an entry is spelled so
+ * and the BSB renders that entry with this word (its gloss names the word, or it is among the entries the BSB's English
+ * word most consistently translates). Being spelled like an entry is not enough: "Peter" is spelled like peter
+ * (firstborn), "time" like timē (honour), "door" like dor (generation), and the BSB renders none of them so (Phase 5).
+ */
 export function keptInEnglish(word: string): boolean {
   const f = foldTransliteration(word);
-  return exactEntriesForWord(word).some((e) => foldTransliteration(lexiconEntry(e.strong)?.transliteration ?? "") === f);
+  const lower = word.toLowerCase();
+  const rendered = entriesForEnglish(lower).slice(0, 2);
+  return exactEntriesForWord(word).some((e) => foldTransliteration(lexiconEntry(e.strong)?.transliteration ?? "") === f && (glossNames(e.strong, lower) || rendered.includes(e.strong)));
+}
+
+/** Whether an entry's short English gloss names the word ("archangel" for archangelos, "Purim" for pur). */
+export function glossNames(strong: string, word: string): boolean {
+  const w = word.toLowerCase().replace(/[^a-z]/g, "");
+  return Boolean(w) && new RegExp(`(?:^|[^a-z])${w}(?:[^a-z]|$)`).test((lexiconEntry(strong)?.gloss ?? "").toLowerCase());
+}
+
+/** Whether a typed word is an entry's own spelling (its lexical form), not only an inflected or prefixed form of one. */
+export function isOwnSpelling(word: string): boolean {
+  return exactEntriesForWord(word).some((e) => isOwnSpellingOf(word, e.strong));
+}
+
+/** Whether a typed word is this entry's own spelling. */
+export function isOwnSpellingOf(word: string, strong: string): boolean {
+  return foldTransliteration(lexiconEntry(strong)?.transliteration ?? "") === foldTransliteration(word);
 }
 
 /** Lexical entries whose short English gloss contains the word ("repentance" → G3341), most frequent first. */

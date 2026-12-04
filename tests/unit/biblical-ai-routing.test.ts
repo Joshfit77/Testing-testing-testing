@@ -112,8 +112,9 @@ describe("routing accuracy (no AI call)", () => {
     expect(routeQuestion("Why did Jesus have to die for our sins?").areas).toContain("doctrine");
     // Known misroute, kept visible rather than removed (2026-11-29): the learned router reads "Messiah ... crucified"
     // as Scripture and history, with doctrine at 0.37, just under the 0.4 threshold. The answer still gets Scripture
-    // and the framework (which covers the atonement). If routing changes, update this line.
-    expect(routeQuestion("Why did the Messiah have to suffer and be crucified?").areas).toEqual(["scripture", "history"]);
+    // and the framework (which covers the atonement). If routing changes, update this line. (Phase 5 retraining after
+    // the vocabulary additions: the same two areas, history now first.)
+    expect(routeQuestion("Why did the Messiah have to suffer and be crucified?").areas).toEqual(["history", "scripture"]);
     expect(routeQuestion("Has anything been dug up that confirms the Bible?").areas).toContain("history");
     expect(routeQuestion("And in John 21:15?").areas).toContain("scripture");
     expect(routeQuestion("And in John 21:15?", { previous: ["What does the Greek word for love in John 3:16 mean?"] }).areas).toContain("languages");

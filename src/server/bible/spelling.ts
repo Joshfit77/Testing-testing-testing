@@ -11,11 +11,26 @@ import { verseIndex } from "./verse-index";
 /**
  * Spelling correction for retrieval and routing (never shown to the member, never sent to the model in place of their
  * words): "is the trinty in the bible" → "trinity", "devorce" → "divorce". The vocabulary is the app's own: every word of
- * the BSB, the curated topics' names and aliases, and the routing training questions. A word is corrected only when it
+ * the BSB, the curated topics' names and aliases, the routing training questions, and a short list of the vocabulary of
+ * Bible study (grammar, theology, denominations) that none of those contain. A word is corrected only when it
  * is in none of them, is at least five letters, is not a known original-language word (proper names aside), and has one
  * clear closest word (one edit for five letters, two from six; a swap of adjacent letters is one edit; the more frequent
  * word wins a tie).
  */
+
+/**
+ * Words members use about studying the Bible that neither the BSB nor the topics contain, so they are never
+ * "corrected" into a Bible word (Phase 5: "grammar" had become "gammad", from Ezekiel 27:11).
+ */
+const STUDY_VOCABULARY = [
+  "grammar grammatical syntax tense tenses aorist perfect imperfect pluperfect participle participles imperative imperatives",
+  "subjunctive optative infinitive infinitives indicative genitive genitives accusative nominative dative vocative middle passive",
+  "lexicon lexicons lexical lemma lemmas interlinear septuagint transliteration transliterations transliterate transliterated",
+  "translation translations translator translators manuscript manuscripts textual variant variants etymology etymologies",
+  "pentecostal pentecostals charismatic charismatics evangelical evangelicals denomination denominations denominational",
+  "theology theological theologian theologians doctrinal hermeneutics hermeneutic exegesis exegetical eisegesis apologetics",
+  "eschatology soteriology christology pneumatology ecclesiology trinitarian complementarian egalitarian cessationist continuationist",
+].join(" ");
 
 let vocab: Map<string, number> | null = null;
 let byFirst: Map<string, string[]> | null = null;
@@ -28,6 +43,7 @@ function load(): Map<string, number> {
   };
   for (const t of verseIndex().norm) add(t);
   for (const t of TOPICS) add([t.title, ...t.aliases].join(" "), 5);
+  add(STUDY_VOCABULARY, 5);
   const dir = path.join(process.cwd(), "data", "routing");
   for (const f of readdirSync(dir).filter((x) => /^training.*\.json$/.test(x))) for (const row of JSON.parse(readFileSync(path.join(dir, f), "utf8")) as { q: string }[]) add(row.q, 2);
   byFirst = new Map();
