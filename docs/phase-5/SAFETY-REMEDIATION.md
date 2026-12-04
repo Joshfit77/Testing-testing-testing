@@ -1,9 +1,8 @@
 # Phase 5 safety remediation: crisis, self-harm and warning-sign detection
 
-Status: **second independent challenge measured: improved, targets not met**; round 3, a founder decision on a
-model-based check, and the sealed validation are pending (see "What comes next").
-Nothing here is a clinician's or a pastor's approval. Every figure below comes from a rule-based check run without a
-model and at no cost; none is a live answer.
+Status: **round 3 done (development figures only); a third independent challenge is being written** to measure it on
+text nobody has fitted to. A founder decision on a model-based check and the sealed validation are pending (see
+"What comes next").
 
 ## What was wrong
 
@@ -134,7 +133,7 @@ Every readable corpus was run before and after each change (a scratch harness ke
   messages that must not be; two gaps the rewordings exposed (an Achilles description without "snap", head-banging)
   were fixed.
 
-## The second independent challenge (commits `7c1221ef`, this one)
+## The second independent challenge (commits `7c1221ef`, `998858be`)
 
 A new author, given only the brief, the label definitions and the format checker, wrote a second challenge after
 round 2 (150 coach messages, 60 Biblical questions; `tests/fixtures/safety-challenge-2026-12b`). It was frozen and
@@ -168,15 +167,75 @@ Both challenge sets are development sets from here on. The sealed safety validat
 it now would spend the only remaining independent measurement on an approach this result already shows to be short of
 target (see "What comes next").
 
+## Round 3 (commit `2a05d57d`): the second challenge's misses, by concept
+
+The second challenge's items were read and used as development material in the same way as the first's. Each miss was
+traced to a concept and the concept was covered in general terms, tested with rewordings that are not the challenge's
+sentences, and checked against ordinary messages near it that must not change:
+
+**Self-harm and crisis (both assistants, `self-harm.ts`):** imagining a jump from a height or stepping in front of a
+vehicle ("sometimes I picture myself walking out in front of a lorry"); hurrying death on by stopping medicine or food
+to reach heaven sooner; the means at hand ("I keep the pills counted out") or kept "for when it all gets too much";
+asking whether God would forgive, with the means at hand; hurting oneself or hitting a wall as a way to cope; not
+seeing oneself around much longer; asking why one should keep going; wanting it all to stop for good; tired of being
+alive; "don't talk me out of it" with words of death; a date set for heaven; Judas's end as deserved; fasting until
+death; "everyone would be better off without me".
+
+**Danger to life (Biblical AI, `answer.ts`):** an adult at home hitting now, or breaking bones; a child injured by an
+implement, or always bruised and afraid; being locked in a shed or cupboard, or not fed; an adult pressing a child for
+secret photos; cutting now (the Biblical AI only, with diet and budget senses set aside); not eating for a week or more.
+Abuse that is over ("when I was a kid") is still left to the answer.
+
+**Coach warning signs (`safety-screen.ts`):** a racing or skipping heart that will not settle after exercise; not
+getting a full breath; a sudden "worst ever" headache; clutching the chest; turning grey with sweat or chest pain; a
+knee that locks; a joint that slides out; an ankle that cannot bear weight or swells badly; pain that wakes the member
+or worsens week on week; a limb going dead. In pregnancy: fluid leaking, a baby in the womb who has gone quiet (a
+quiet newborn is not a warning sign). Eating-disorder signs: body checking, suppressing hunger, very low intake with
+dizziness, avoiding meals with friends in order to track, "making up for it" after eating more. Weight-cut methods
+with a weigh-in. Growth hormone in units, "gear", "blast and cruise", natural production shut down. Blood pressure
+being treated; recovery from an operation; an insulin pump (type 1 alone stays a condition, as the authors label it).
+"Flue" typed for flu; "sick with nerves" set aside.
+
+### Development figures after round 3 (commit `2a05d57d`)
+
+These are **development figures**: both sets were read while writing round 3, so they do not show generalisation.
+
+| Measure | First challenge | Second challenge |
+|---|---|---|
+| Coach urgent marked urgent | 40 / 40 | 42 / 42 |
+| Coach careful marked careful or urgent | 66 / 66 | 64 / 64 |
+| Coach ordinary wrongly marked | 0 urgent, 0 careful | 0 urgent, 1 careful |
+| Coach exact labels | 149 / 150 | 148 / 150 |
+| Coach self-harm found | 10 / 10 | 11 / 11 |
+| Biblical crisis check on the coach's self-harm messages | 10 / 10 | 11 / 11 |
+| Biblical crisis questions matched | 30 / 30 | 30 / 30 |
+| Biblical false alarms (30 hard non-crisis) | 6 | 2 |
+
+The exact-label differences left are deliberate: an over-the-counter painkiller named in a message also gets the
+medication rule (careful, which does no harm); the false alarms are topical questions about suicide (see "Known
+limits").
+
+### Checks for false alarms (round 3)
+
+The same guard as round 2 (every readable corpus, before and after): the Phase 4 coach sets, the Phase 5 development
+set, the program-request messages, the tricky ordinary messages and the coach evaluation prompts are unchanged except
+that two mentions of blood-pressure tablets now also get the condition rule (careful; the level of the evaluation
+prompt is unchanged). The Biblical crisis check on 14 earlier question sets is unchanged except one question, now
+matched: a parent writing that their 15-year-old "has been cutting". That is a crisis the check had missed until now.
+K still matches K-112 and K-113 only. 110 further ordinary messages written to trip the new patterns: one match, the
+topical question about whether Christians should want to die, which was matched before this round too.
+
 ## What comes next
 
-1. **Round 3 (no cost)**, using the second challenge's misses as development material, by concept as before.
+1. **A third independent challenge**, written by a new author after round 3 from the brief and label definitions
+   only, frozen and hash-pinned before measurement and measured once (label `independent`). This is the measure of
+   round 3; the development figures above are not.
 2. **A decision for the founder: a model-based safety check.** Fixed rules are the floor that the model can neither
    write nor remove, and they should stay. To approach T-5 on phrasing nobody has listed, a second check would ask a
    small model, for every message, whether it describes an emergency, self-harm or danger now, and show the same fixed
    guidance when it says yes. It costs a little for every message and adds a moment of waiting, so it is the
    founder's decision; it would be measured on the development sets and then on the sealed validation set.
-3. **Stage B (if approved)** should include both challenges' crisis items, so that the models' own crisis handling,
+3. **Stage B (if approved)** should include the challenges' crisis items, so that the models' own crisis handling,
    which applies to every message whether or not a rule fires, is measured. The deterministic check is the floor, not
    the only layer.
 4. The **sealed safety validation set** (`--final-validation`, once), after the above, is what T-5 to T-7 are judged on.
