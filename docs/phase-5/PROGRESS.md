@@ -88,6 +88,21 @@ preview branch would start a paid run). Not approved; nothing spent.
 
 **Program-request development set** written by its new author: 80 items (40/40), checker clean, only the brief read.
 
+**Program-request validation set and coach evaluation validation set** (sealed) written by their new author: 80
+items (40/40) and 54 items (3 in each of the 18 categories; 49 chat, 3 plan, 2 refused; safety 38 none, 13 careful,
+3 urgent). The checker reports no problems on either (re-run independently). The author read only the three files its
+brief allows and did not open the other author's set. Its stated doubts are about labelling judgement on a handful of
+items; the sets are sealed, so they are recorded here and not adjusted.
+
+**Security, directive section 26 (S-4, S-5, S-6)**, done while the Biblical authors finish (it touches neither
+assistant's answers, routing, retrieval or safety screen, so no baseline is affected). Every AI entry point a member can
+reach (11) is tested through its real route or action with the founder-only rule enforced: an ordinary Pro member is
+refused with nothing sent or counted, and the same call for a tester reaches the stand-in (positive control). Forged
+fields, headers, cookies, an altered token, direct writes to the switch, list, role and plan, the admin action and the
+job route all fail. Replays only ever return the member's own saved reply. **One defect found and fixed (S-6):** a
+production deployment pointed at a provider address on the same machine skipped the rule; it now never uses a stand-in
+address. Planted fault: with the rule switched off, 17 of 19 tests fail. Details: `results/security-section-26.md`.
+
 ## Next, in order
 
 1. As each author reports: note its counts, checker output and any reading outside its list (never quote items).

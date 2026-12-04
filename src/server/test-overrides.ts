@@ -58,7 +58,12 @@ export function openFoodFactsOrigin(raw: string | undefined = process.env.OFF_AP
 /**
  * The AI provider base URL, always passed to the SDK explicitly: the SDK would otherwise read ANTHROPIC_BASE_URL
  * itself, whatever host it names. A local stand-in, or Anthropic's API.
+ *
+ * A production deployment never uses a stand-in (Phase 5, audit finding S-6): a provider address on this machine there
+ * could only be a relay to the real, paid provider, and treating it as a test stand-in would switch off the founder-only
+ * live AI rule and record live answers as stand-in ones.
  */
-export function anthropicBaseUrl(raw: string | undefined = process.env.ANTHROPIC_BASE_URL): string {
+export function anthropicBaseUrl(raw: string | undefined = process.env.ANTHROPIC_BASE_URL, env: Record<string, string | undefined> = process.env): string {
+  if (isProductionDeployment(env)) return "https://api.anthropic.com";
   return localStandIn(raw) ?? "https://api.anthropic.com";
 }

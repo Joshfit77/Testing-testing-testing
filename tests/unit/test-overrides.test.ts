@@ -19,6 +19,10 @@ describe("test-only overrides never reach another host in production", () => {
     expect(anthropicBaseUrl("http://127.0.0.1:4777")).toBe("http://127.0.0.1:4777");
     expect(anthropicBaseUrl("https://attacker.example")).toBe("https://api.anthropic.com");
     expect(anthropicBaseUrl(undefined)).toBe("https://api.anthropic.com");
+    // A production deployment never treats a local address as a test stand-in (S-6).
+    expect(anthropicBaseUrl("http://127.0.0.1:4777", { VERCEL_ENV: "production" })).toBe("https://api.anthropic.com");
+    expect(anthropicBaseUrl("http://localhost:4777", { STRIPE_LIVE_APPROVED: "true" })).toBe("https://api.anthropic.com");
+    expect(anthropicBaseUrl("http://127.0.0.1:4777", { VERCEL_ENV: "preview" })).toBe("http://127.0.0.1:4777");
   });
 
   it("Open Food Facts: local stand-in or an https mirror; plain http elsewhere is refused", () => {
