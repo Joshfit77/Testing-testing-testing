@@ -141,6 +141,14 @@ of them fails, nothing is sent.
 - The push starts a run called **Phase 5 live evaluation** in GitHub. It shows your account as the one that started
   it, because my pushes go through your GitHub connection.
 - **Nothing is sent and nothing is spent until you approve that run (step 4).**
+- **The run so far.** The push started it at 20:42 UTC on 4 December
+  ([run 47421301601](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47421301601)).
+  - GitHub stopped it 4 seconds later, as step 4.3 expects when step 1 isn't done yet:
+    > Branch "claude/sharp-cray-8y0uuv" is not allowed to deploy to Biblical-Ai-eval due to environment protection
+    > rules.
+  - No job started. No key was used, nothing was sent, and nothing was spent.
+  - So: do steps 1 to 3, then re-run it as in step 4.3, and approve it as in step 4.2. It can be re-run until
+    3 January 2027.
 
 **What you do, in this order.** Steps 1 to 3 are settings. Step 4 is the approval that starts spending.
 

@@ -248,9 +248,16 @@ messages), which govern what follows:
 | 5. Crisis numbers | 988, 911, the National Domestic Violence Hotline and the Childhelp National Child Abuse Hotline checked against the services' own sites (by search; the sites do not resolve here): all correct. The coach's danger-from-others notice now names the two hotlines, labelled US; a test holds every safety text to the checked list (`SAFETY-REMEDIATION.md`, "Crisis numbers checked") | `5ee0bf09` |
 | 2. Old workflow | Push trigger retired, job never runs; a test pins it and that only the two evaluation workflows mention the key | `07f60f03` |
 | 1. Stage B rehearsal | Repeated against stand-ins on `07f60f03`: 9 of 10 steps (the key check needs the key), both coach sets 37 / 37 on every server-decided expectation, nothing sent. Founder's setup steps rewritten with GitHub's and Anthropic's documented labels (`STAGE-B-READINESS.md` section 7) | `results/stage-B-dryrun-07f60f03.json` |
-| 1. Stage B request | `docs/phase-5/eval-requests/stage-B.json`, quoting the founder's approval, pushed after the code at the founder's instruction. It starts the run, which waits for the founder's approval in GitHub | the commit after this one |
+| 1. Stage B request | `docs/phase-5/eval-requests/stage-B.json`, quoting the founder's approval, pushed after the code at the founder's instruction. The run started at 20:42 UTC; GitHub stopped it 4 seconds later at the environment's branch rule ("Branch \"claude/sharp-cray-8y0uuv\" is not allowed to deploy to Biblical-Ai-eval"). No job started, no key was used, nothing was sent or spent ($0 of $24). The founder allows the branch (`STAGE-B-READINESS.md` section 7, step 1), re-runs it (step 4.3, possible until 3 January 2027) and approves it | `762894c5`, [run 47421301601](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47421301601) |
+| 6. Requirement coverage | Every additional Stage B requirement and the coach's eleven areas mapped to Stage B's live steps, no-cost checks, or a costed further test for approval (`STAGE-B-COVERAGE.md`). Further tests proposed: A coach conversations, B coach careful replies and over-warning, C Biblical crisis and sensitive replies, E adversarial (essential, $21.50–28 together); D phrasing (recommended, $7–8); F repeatability (optional, $8–9). None is approved | this commit |
+| 6. No-cost checks re-run | On `762894c5`: 38 unit files, 533 tests passed. 21 database-backed files, 220 tests: 11 failed at first for two reasons in this container (the database's port; about $4.63 of synthetic spending left in the long-lived local test database), all passed on a fresh local test database. Two tests changed to check what they say: the daily-limit test no longer depends on leftover spending; the Biblical AI's crisis guidance across turns is now actually tested (it fails with the turns check removed). Both checked both ways | `f02e086f` |
 
 Checks on `5ee0bf09`: the full unit suite, 6,072 passed and 1 skipped; typecheck; lint; secret scan.
+
+**Disclosure.** While checking whether the coach's development set has injection items, a search for a fixed string
+over `tests/fixtures/coach-eval/*.ts` included the held-out file by wildcard. The search was written in a form that
+matches nothing, and it printed only a count (0) for each file. No item text was shown and nothing was tuned on it.
+Later searches named the development file only.
 
 ## Next, in order
 
@@ -269,11 +276,14 @@ Checks on `5ee0bf09`: the full unit suite, 6,072 passed and 1 skipped; typecheck
 5. ~~D-19, D-20 and D-21 presented one at a time~~ written (`c9c51b13`); none treated as approved. Safety round 5
    done (`4a81489b`) and checked on a fourth independent challenge (above). No further round of rules is proposed.
 6. ~~Full regression, then the readiness checkpoint for the $24 Stage B pilot~~ written (`STAGE-B-READINESS.md`).
-   ~~Approval~~ given on 4 December; the request is pushed. **Waiting for the founder** to complete
-   `STAGE-B-READINESS.md` section 7 (the environment's branches, the key, the provider limits) and approve the run in
+   ~~Approval~~ given on 4 December; the request is pushed (`762894c5`). The run stopped at the environment's branch
+   rule before any job started; nothing was spent. **Waiting for the founder** to complete `STAGE-B-READINESS.md`
+   section 7 (the environment's branches, the key, the provider limits), re-run the stopped run and approve it in
    GitHub. Then: read the results committed back to this branch, check the ledger against the provider's usage
    page, and report accuracy, safety, reliability, speed and actual cost for both assistants, with every failure's
    severity, cause and correction, live kept apart from simulated.
    **Never push another `docs/phase-5/eval-requests/stage-*.json`** without a new written approval: on this branch it
-   starts the paid workflow.
+   starts the paid workflow. The stopped run is re-run instead (same commit, same request).
+   Further live testing (`STAGE-B-COVERAGE.md` section 5) is proposed, not approved: re-price it from Stage B's
+   measured costs and ask the founder before any of it runs.
 7. After the approach is final: the sealed safety validation set, once (`--final-validation`).
