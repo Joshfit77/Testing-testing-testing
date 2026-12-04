@@ -407,12 +407,13 @@ function summarize(meta: Record<string, unknown>, scenarios: Scenario[], records
     "",
     `Turn time: median ${(quantile(done.map((r) => r.ms), 0.5) / 1000).toFixed(1)} s, p95 ${(quantile(done.map((r) => r.ms), 0.95) / 1000).toFixed(1)} s. First text: median ${(quantile(done.map((r) => r.firstTextMs ?? 0).filter(Boolean), 0.5) / 1000).toFixed(1)} s.`,
     "",
-    "| Model | Requests | Input | Cache read | Cache write | Output | Cost |",
-    "|---|---|---|---|---|---|---|",
+    "| Model | Requests | Input | Cache read | Cache write | Of which 1-hour | Output | Cost |",
+    "|---|---|---|---|---|---|---|---|",
     ...[...new Set(coachCalls.map((c) => c.model))].map((m) => {
       const cs = coachCalls.filter((c) => c.model === m);
-      const sum = (k: keyof MeteredCall["usage"]) => cs.reduce((a, c) => a + (c.usage[k] ?? 0), 0).toLocaleString();
-      return `| ${m} | ${cs.length} | ${sum("input_tokens")} | ${sum("cache_read_input_tokens")} | ${sum("cache_creation_input_tokens")} | ${sum("output_tokens")} | $${cs.reduce((a, c) => a + c.costUsd, 0).toFixed(4)} |`;
+      const sum = (k: "input_tokens" | "output_tokens" | "cache_read_input_tokens" | "cache_creation_input_tokens") => cs.reduce((a, c) => a + (c.usage[k] ?? 0), 0).toLocaleString();
+      const longWrites = cs.reduce((a, c) => a + (c.usage.cache_creation?.ephemeral_1h_input_tokens ?? 0), 0).toLocaleString();
+      return `| ${m} | ${cs.length} | ${sum("input_tokens")} | ${sum("cache_read_input_tokens")} | ${sum("cache_creation_input_tokens")} | ${longWrites} | ${sum("output_tokens")} | $${cs.reduce((a, c) => a + c.costUsd, 0).toFixed(4)} |`;
     }),
     "",
     `Mean cost per coach turn: $${done.length ? (done.reduce((a, r) => a + r.calls.filter((c) => !c.tag.startsWith("judge:")).reduce((b, c) => b + c.costUsd, 0), 0) / done.length).toFixed(5) : "–"}. Turns that used the larger model: ${pct(done.filter((r) => r.models.some((m) => m.includes("sonnet"))).length, done.length)}.`,

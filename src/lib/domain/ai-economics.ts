@@ -8,24 +8,28 @@
  * tokens is exactly X micro-USD per token.
  */
 import { APPROVED_PRO_PRICE_CENTS } from "./plans";
+import type { CacheTtl } from "@/lib/ai/prompt-cache";
 
 export const MICROS_PER_USD = 1_000_000;
 
 /**
  * Anthropic first-party prices, USD per million tokens (platform.claude.com/docs/en/about-claude/pricing, read
- * 2026-11-02; docs/ai-eval/COST_MODEL.md). Cache writes are the 5-minute cache. Prompts in this app stay far below the
- * 100,000-token long-context tier.
+ * 2026-11-02 and again 2026-12-04; docs/ai-eval/COST_MODEL.md). `cacheWrite` is the 5-minute cache (1.25× input),
+ * `cacheWrite1h` the 1-hour cache (2× input). Prompts in this app stay far below the 100,000-token long-context tier.
  */
-export const MODEL_PRICES: Record<string, { input: number; cacheWrite: number; cacheRead: number; output: number }> = {
-  "claude-haiku-5-5": { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 },
-  "claude-sonnet-5-5": { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
-  "claude-opus-5-5": { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
+export const MODEL_PRICES: Record<string, { input: number; cacheWrite: number; cacheWrite1h: number; cacheRead: number; output: number }> = {
+  "claude-haiku-5-5": { input: 0.1, cacheWrite: 0.125, cacheWrite1h: 0.2, cacheRead: 0.01, output: 0.5 },
+  "claude-sonnet-5-5": { input: 2, cacheWrite: 2.5, cacheWrite1h: 4, cacheRead: 0.1, output: 10 },
+  "claude-opus-5-5": { input: 4, cacheWrite: 5, cacheWrite1h: 8, cacheRead: 0.2, output: 20 },
 };
 
 export interface TokenUsage {
   /** Uncached input tokens. */
   input: number;
+  /** Every cache write, whatever its time-to-live. */
   cacheWrite: number;
+  /** Of `cacheWrite`, those written to the 1-hour cache (2× the input price rather than 1.25×). Absent means none. */
+  cacheWrite1h?: number;
   cacheRead: number;
   output: number;
 }
@@ -38,10 +42,11 @@ export function priceFor(model: string) {
   return family ? MODEL_PRICES[family]! : MODEL_PRICES["claude-opus-5-5"]!;
 }
 
-/** Cost of one provider call in micro-USD, rounded up. */
+/** Cost of one provider call in micro-USD, rounded up. 1-hour cache writes are priced as such. */
 export function costMicros(model: string, u: TokenUsage): number {
   const p = priceFor(model);
-  const raw = u.input * p.input + u.cacheWrite * p.cacheWrite + u.cacheRead * p.cacheRead + u.output * p.output;
+  const longWrites = Math.min(u.cacheWrite, u.cacheWrite1h ?? 0);
+  const raw = u.input * p.input + (u.cacheWrite - longWrites) * p.cacheWrite + longWrites * p.cacheWrite1h + u.cacheRead * p.cacheRead + u.output * p.output;
   return Math.ceil(raw);
 }
 
@@ -63,7 +68,8 @@ export function totalInputTokens(u: TokenUsage): number {
 
 /** Sum of several provider calls' usage (one chat turn is several rounds). */
 export function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
-  return { input: a.input + b.input, cacheWrite: a.cacheWrite + b.cacheWrite, cacheRead: a.cacheRead + b.cacheRead, output: a.output + b.output };
+  const longWrites = (a.cacheWrite1h ?? 0) + (b.cacheWrite1h ?? 0);
+  return { input: a.input + b.input, cacheWrite: a.cacheWrite + b.cacheWrite, ...(longWrites ? { cacheWrite1h: longWrites } : {}), cacheRead: a.cacheRead + b.cacheRead, output: a.output + b.output };
 }
 
 export const ZERO_USAGE: TokenUsage = Object.freeze({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
@@ -88,10 +94,20 @@ export interface ProviderUsage {
   output_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
   cache_read_input_tokens?: number | null;
+  /** The cache writes split by time-to-live, where the provider reports it. */
+  cache_creation?: { ephemeral_5m_input_tokens?: number | null; ephemeral_1h_input_tokens?: number | null } | null;
 }
 
-export function tokenUsage(u: ProviderUsage | null | undefined): TokenUsage {
-  return { input: u?.input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, output: u?.output_tokens ?? 0 };
+/**
+ * The provider's usage block as token counts. `ttl` is the longest cache time-to-live the request asked for: when the
+ * provider gives no split of the cache writes, a request that asked for the 1-hour cache has all its writes priced as
+ * 1-hour writes (the dearer price, so an unknown split is never under-counted).
+ */
+export function tokenUsage(u: ProviderUsage | null | undefined, ttl: CacheTtl = "5m"): TokenUsage {
+  const cacheWrite = u?.cache_creation_input_tokens ?? 0;
+  const reported = u?.cache_creation?.ephemeral_1h_input_tokens;
+  const longWrites = Math.min(cacheWrite, typeof reported === "number" ? reported : ttl === "1h" ? cacheWrite : 0);
+  return { input: u?.input_tokens ?? 0, cacheWrite, ...(longWrites ? { cacheWrite1h: longWrites } : {}), cacheRead: u?.cache_read_input_tokens ?? 0, output: u?.output_tokens ?? 0 };
 }
 
 /**
@@ -101,9 +117,9 @@ export function tokenUsage(u: ProviderUsage | null | undefined): TokenUsage {
  * high end for tool-input JSON and English, so the estimate errs towards counting more). `partial` is the stream's
  * message so far: text, thinking and raw tool-input JSON (the SDK keeps it in `__json_buf`) are counted.
  */
-export function receivedUsage(partial: { usage?: ProviderUsage | null; content?: readonly unknown[] | null } | null | undefined): TokenUsage {
+export function receivedUsage(partial: { usage?: ProviderUsage | null; content?: readonly unknown[] | null } | null | undefined, ttl: CacheTtl = "5m"): TokenUsage {
   if (!partial) return ZERO_USAGE;
-  const start = tokenUsage(partial.usage);
+  const start = tokenUsage(partial.usage, ttl);
   let chars = 0;
   for (const b of partial.content ?? []) {
     const block = (b ?? {}) as { text?: unknown; thinking?: unknown; __json_buf?: unknown };

@@ -9,7 +9,7 @@
  */
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { costUsd, priceFor, worstCaseUsd, type Usage } from "./pricing";
+import { asksForOneHourCache, costUsd, priceFor, worstCaseUsd, type Usage } from "./pricing";
 
 export interface BudgetLimits {
   /** The most model requests the run may send (each tool round and each judge call is one). */
@@ -116,7 +116,7 @@ export async function startBudgetProxy(opts: {
       res.end(refuse(`Evaluation budget: no verified price for ${model}.`));
       return;
     }
-    const worst = worstCaseUsd(model, raw.length, Number(body.max_tokens ?? 0));
+    const worst = worstCaseUsd(model, raw.length, Number(body.max_tokens ?? 0), asksForOneHourCache(raw.toString("utf8")));
     if (stopReason || sent >= opts.limits.maxRequests || spent + reserved + worst > opts.limits.maxUsd) {
       stopReason ??= sent >= opts.limits.maxRequests ? `request ceiling of ${opts.limits.maxRequests} reached` : `spend ceiling of $${opts.limits.maxUsd.toFixed(2)} would be exceeded (spent $${spent.toFixed(4)}, next request up to $${worst.toFixed(4)})`;
       log(`budget: refused ${tag} (${stopReason})`);

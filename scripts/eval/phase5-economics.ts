@@ -139,11 +139,13 @@ function biblicalWorstInputTokens(depth: "quick" | "standard" | "deep"): number 
  * model is the larger one and nothing usable came back, one attempt on the everyday model. Input is counted at the
  * cache-write price every time (no cache).
  */
-function biblicalWorst(depth: "quick" | "standard" | "deep", model: string): number {
+function biblicalWorst(depth: "quick" | "standard" | "deep", model: string, ttl: "5m" | "1h" = "5m"): number {
   const input = biblicalWorstInputTokens(depth);
   const cap = BIBLICAL_MAX_TOKENS[depth];
   const planner = costUsd(HAIKU, { cache_creation_input_tokens: tok(biblicalSizes().systemChars + biblicalSizes().bounds.historyChars + MAX_QUESTION, WORST_CHARS_PER_TOKEN), output_tokens: 300 });
-  const main = costUsd(model, { cache_creation_input_tokens: input, output_tokens: cap }) + costUsd(model, { cache_creation_input_tokens: input, output_tokens: Math.round(cap * 1.6) });
+  // With the 1-hour cache (larger model only), every input token is counted at the 1-hour write price instead.
+  const write = { cache_creation_input_tokens: input, ...(ttl === "1h" && model !== HAIKU ? { cache_creation: { ephemeral_1h_input_tokens: input } } : {}) };
+  const main = costUsd(model, { ...write, output_tokens: cap }) + costUsd(model, { ...write, output_tokens: Math.round(cap * 1.6) });
   const fallback = model === HAIKU ? 0 : costUsd(HAIKU, { cache_creation_input_tokens: input, output_tokens: cap });
   return planner + main + fallback;
 }
@@ -342,9 +344,25 @@ export function memberMonth(usage: Usage, costs: Record<Kind, number>, budgetUsd
  * granted can cost more than was held. Worst case: spending sits just under the point where a larger-model request
  * is still granted with nothing left after it, and the two requests a member may run at once both run to their worst.
  */
-export function worstMonth(budgetUsd: number): number {
-  const worstPair = 2 * Math.max(worstChatRequest("smart") - HOLD.chat_smart, worstPlanRequest() - HOLD.plan, biblicalWorst("deep", SONNET) - HOLD.bible_deep);
+export function worstMonth(budgetUsd: number, cache: { ttl: "5m" | "1h"; catalogCached: boolean } = { ttl: "5m", catalogCached: false }): number {
+  const worstPair = 2 * Math.max(worstChatRequest("smart", cache.ttl) - HOLD.chat_smart, worstPlanRequest(cache) - HOLD.plan, biblicalWorst("deep", SONNET, cache.ttl) - HOLD.bible_deep);
   return budgetUsd + worstPair;
+}
+
+/**
+ * The larger model's three features at their worst with the cache settings of founder decision 6 switched on
+ * (AI_CACHE_LARGER_MODEL_TTL=1h, and AI_CACHE_PROGRAM_CATALOG=on for drafts): a cold 1-hour write costs 2× the input
+ * price, so the worst case rises; the holds do not change.
+ */
+function worstWithCacheSettings() {
+  const rows = [
+    { feature: "Coach chat, larger model", setting: "1-hour cache", worstUsd: worstChatRequest("smart", "1h"), before: worstChatRequest("smart"), holdUsd: m2u(EXPECTED_COST_MICROS.chat_smart), ceilingUsd: m2u(REQUEST_CEILING_MICROS.smart) },
+    { feature: "Coach program draft", setting: "1-hour cache", worstUsd: worstPlanRequest({ ttl: "1h" }), before: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null },
+    { feature: "Coach program draft", setting: "1-hour cache and catalog cache", worstUsd: worstPlanRequest({ ttl: "1h", catalogCached: true }), before: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null },
+    { feature: "Coach program draft", setting: "catalog cache only (5 minutes)", worstUsd: worstPlanRequest({ catalogCached: true }), before: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null },
+    { feature: "Biblical AI, deep study (larger model)", setting: "1-hour cache", worstUsd: biblicalWorst("deep", SONNET, "1h"), before: biblicalWorst("deep", SONNET), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study * 20), ceilingUsd: null },
+  ];
+  return rows;
 }
 
 // -------------------------------------------------------------------------------------------- Caching (§29, F-9)
@@ -370,7 +388,7 @@ function main() {
   const WORST_BY_KIND = worstByKind();
   const results: Record<string, unknown> = {};
   results.generated = { date: new Date().toISOString().slice(0, 10), note: "No request was made to any AI provider. Figures are estimates unless marked measured." };
-  results.prices = { source: "scripts/ai-eval/pricing.ts; checked against the provider's published model prices on 4 Dec 2026", models: PRICES, cacheWrite1hMultiplier: 2, cacheWrite5mMultiplier: 1.25, cacheReadMultiplier: 0.1 };
+  results.prices = { source: "scripts/ai-eval/pricing.ts; checked against the provider's published model prices on 4 Dec 2026", models: PRICES, cacheWrite1hMultiplier: 2, cacheWrite5mMultiplier: 1.25, cacheReadMultiplier: "0.1 on the everyday model, 0.05 on the larger models (each model's cacheRead price)" };
   results.fees = FEE_STATUS;
   results.biblicalSizes = biblicalSizes();
   results.coachSizes = { ...MEASURED, prefixTokens: PREFIX };
@@ -394,6 +412,22 @@ function main() {
   results.profiles = PROFILES;
   results.profileMonths = profileRows;
   results.worstMonth = BUDGETS.map((b) => ({ budget: b, worstMonthUsd: worstMonth(b), overshootUsd: worstMonth(b) - b }));
+  // The same with the cache settings of decision 6 on (both off by default).
+  const CACHE_ON = { ttl: "1h" as const, catalogCached: true };
+  results.worstSingleRequestCacheSettings = worstWithCacheSettings();
+  // Expected cost of one larger-model request with the settings on: a cold request costs more (the 1-hour write), a warm
+  // one the same, or less for a draft that reads the catalog. How often a request is cold is in the caching tables below.
+  const deepExtra = (tok(biblicalSizes().systemChars) * (2 - 1.25) * PRICES[SONNET]!.input) / 1_000_000;
+  results.expectedWithCacheSettings = [
+    { request: "chat_smart", setting: "today (5 minutes)", coldUsd: chatTurnCost("smart", false), warmUsd: chatTurnCost("smart", true) },
+    { request: "chat_smart", setting: "1-hour cache", coldUsd: chatTurnCost("smart", false, undefined, "1h"), warmUsd: chatTurnCost("smart", true, undefined, "1h") },
+    { request: "plan", setting: "today (5 minutes)", coldUsd: planCost(false), warmUsd: planCost(true) },
+    { request: "plan", setting: "1-hour cache", coldUsd: planCost(false, undefined, undefined, { ttl: "1h" }), warmUsd: planCost(true, undefined, undefined, { ttl: "1h" }) },
+    { request: "plan", setting: "1-hour cache and catalog cache", coldUsd: planCost(false, undefined, undefined, { ttl: "1h", catalogCached: true }), warmUsd: planCost(true, undefined, undefined, { ttl: "1h", catalogCached: true }) },
+    { request: "bible_deep", setting: "today (measured, no cache split)", coldUsd: BIBLE_MEASURED.deepLarger, warmUsd: BIBLE_MEASURED.deepLarger },
+    { request: "bible_deep", setting: "1-hour cache (measured cost plus the dearer write of the instructions, estimated)", coldUsd: BIBLE_MEASURED.deepLarger + deepExtra, warmUsd: BIBLE_MEASURED.deepLarger },
+  ];
+  results.worstMonthCacheSettings = BUDGETS.map((b) => ({ budget: b, worstMonthUsd: worstMonth(b, CACHE_ON), overshootUsd: worstMonth(b, CACHE_ON) - b }));
 
   // Subscriber scenarios (§31). Assumptions, stated: who uses what, how members pay, and through which store.
   const MIX = { light: 0.5, typical: 0.35, heavy: 0.15 } as const;
@@ -556,7 +590,7 @@ function main() {
   const PREFIXES = [
     { key: "coach_chat_everyday", label: "Coach chat, everyday model (tools + instructions)", model: HAIKU, tokens: PREFIX.chat, kinds: ["chat_fast"] as Kind[] },
     { key: "coach_chat_larger", label: "Coach chat, larger model", model: SONNET, tokens: PREFIX.chat, kinds: ["chat_smart"] as Kind[] },
-    { key: "coach_draft", label: "Coach program draft (instructions only; the catalog is not cached, F-9)", model: SONNET, tokens: PREFIX.plan, kinds: ["plan"] as Kind[] },
+    { key: "coach_draft", label: "Coach program draft (instructions; the catalog is added only with AI_CACHE_PROGRAM_CATALOG=on, F-9)", model: SONNET, tokens: PREFIX.plan, kinds: ["plan"] as Kind[] },
     { key: "biblical_everyday", label: "Biblical AI answers, everyday model", model: HAIKU, tokens: tok(biblicalSizes().systemChars + biblicalSizes().answerToolChars), kinds: ["bible"] as Kind[] },
     { key: "biblical_larger", label: "Biblical AI deep studies, larger model", model: SONNET, tokens: tok(biblicalSizes().systemChars), kinds: ["bible_deep"] as Kind[] },
   ];
@@ -576,7 +610,18 @@ function main() {
     tokens: catalogTokens,
     uncachedPerDraftUsd: (catalogTokens * PRICES[SONNET]!.input) / 1_000_000,
     cachedReadPerDraftUsd: (catalogTokens * PRICES[SONNET]!.cacheRead) / 1_000_000,
-    note: "Needs the catalog moved before the member's context so it is part of the cached prefix; changes the prompt order, so it must be re-evaluated live before adoption.",
+    coldFiveMinPerDraftUsd: (catalogTokens * PRICES[SONNET]!.cacheWrite) / 1_000_000,
+    coldOneHourPerDraftUsd: (catalogTokens * PRICES[SONNET]!.cacheWrite1h) / 1_000_000,
+    // Monthly cost of the catalog part of every draft: uncached (today), or cached for 5 minutes or 1 hour.
+    bySubscribers: SUBSCRIBERS.map((n) => {
+      const drafts = n * servedAt140.plan;
+      const perHour = drafts / HOURS_PER_MONTH;
+      const uncached = (drafts * catalogTokens * PRICES[SONNET]!.input) / 1_000_000;
+      const fiveMin = drafts * cachedPartCost(SONNET, catalogTokens, perHour, 5 / 60);
+      const oneHour = drafts * cachedPartCost(SONNET, catalogTokens, perHour, 1);
+      return { subscribers: n, draftsPerMonth: drafts, perHour, uncachedUsd: uncached, fiveMinUsd: fiveMin, oneHourUsd: oneHour };
+    }),
+    note: "Built behind AI_CACHE_PROGRAM_CATALOG (off by default): the catalog moves before the member's context so it is part of the cached prefix. That changes the prompt order, so it must be measured live before it is switched on.",
   };
 
   // Free members who use Biblical AI (not covered by revenue; a founder decision recorded in docs/biblical-ai/PRODUCT_DECISIONS.md).
@@ -605,8 +650,13 @@ function main() {
   lines.push("## The most one request can cost (S-3)", "", "Estimated: every input token at the cache-write price, every attempt at its output limit. The hold is what the server reserves while the request runs.", "");
   table(["Feature", "Model", "Calls", "Output limit", "Worst case", "Hold", "Ceiling", "Worst ÷ hold"], WORST.map((w) => [w.feature, w.model.includes("haiku") ? "everyday" : "larger", w.calls, w.outputCap, usd(w.worstUsd, 4), usd(w.holdUsd, 4), w.ceilingUsd === null ? "none" : usd(w.ceilingUsd, 3), `${(w.worstUsd / w.holdUsd).toFixed(1)}×`]));
 
+  lines.push("With the cache settings of decision 6 switched on (both off by default), the larger model's worst cases rise, because a cold 1-hour write costs 2× the input price; the holds stay as they are:", "");
+  table(["Feature", "Setting", "Worst case before", "Worst case with the setting", "Hold", "Ceiling", "Worst ÷ hold"], (results.worstSingleRequestCacheSettings as ReturnType<typeof worstWithCacheSettings>).map((w) => [w.feature, w.setting, usd(w.before, 4), usd(w.worstUsd, 4), usd(w.holdUsd, 4), w.ceilingUsd === null ? "none" : usd(w.ceilingUsd, 3), `${(w.worstUsd / w.holdUsd).toFixed(1)}×`]));
+
   lines.push("## Cost of one request (expected)", "");
   table(["Request", "Cold cache", "Warm cache", "Basis", "Hold"], KINDS.map((k) => [k, usd(COLD.values[k], 4), usd(WARM.values[k], 4), COLD.basis[k], usd(HOLD[k], 4)]));
+  lines.push("The larger-model requests with the cache settings of decision 6 (both off by default). Holds unchanged:", "");
+  table(["Request", "Setting", "Cold cache", "Warm cache", "Hold"], (results.expectedWithCacheSettings as { request: Kind; setting: string; coldUsd: number; warmUsd: number }[]).map((e) => [e.request, e.setting, usd(e.coldUsd, 4), usd(e.warmUsd, 4), usd(HOLD[e.request], 4)]));
 
   lines.push("## A member's month, both assistants sharing one allowance (S-7)", "", "150 requests and 10 on the larger model, shared by every AI feature; larger-model requests spent first. Cold and warm cache are the two ends; the abusive member runs every request to its worst case.", "");
   table(
@@ -616,6 +666,8 @@ function main() {
 
   lines.push("## Concurrent overshoot: the most one member's month can cost", "");
   table(["Budget", "Rare worst month", "Above the budget"], (results.worstMonth as { budget: number; worstMonthUsd: number; overshootUsd: number }[]).map((w) => [usd(w.budget), usd(w.worstMonthUsd), usd(w.overshootUsd)]));
+  lines.push("With the 1-hour cache and the catalog cache switched on (decision 6; both off by default):", "");
+  table(["Budget", "Rare worst month", "Above the budget"], (results.worstMonthCacheSettings as { budget: number; worstMonthUsd: number; overshootUsd: number }[]).map((w) => [usd(w.budget), usd(w.worstMonthUsd), usd(w.overshootUsd)]));
 
   lines.push("## Lowest-revenue channel", "", `${lowest.label}: ${usd(lowestNet)} a member-month after the store's commission and RevenueCat; refunds (2% of the price) and other costs (${usd(OPS.perMemberUsd)}, estimated) come off that.`, "");
   table(
@@ -658,13 +710,14 @@ function main() {
   const half = sens.appleHalfRenewed100k as Scenario;
   lines.push(`At 100,000 subscribers with half of App Store subscribers past their first year (Apple at ${half.appleRate}): contribution ${usd(half.contributionUsd, 0)} a month (${half.contributionMarginPct.toFixed(1)}%).`, "");
 
-  lines.push("## Prompt caching: 5-minute against 1-hour (§29, monthly cost of the cached part)", "", "1-hour writes cost 2× the input price, 5-minute writes 1.25×, reads 0.1×. Traffic spread evenly (an approximation).", "");
+  lines.push("## Prompt caching: 5-minute against 1-hour (§29, monthly cost of the cached part)", "", "1-hour writes cost 2× the input price, 5-minute writes 1.25×, reads 0.1× on the everyday model and 0.05× on the larger models. Traffic spread evenly (an approximation).", "");
   for (const c of results.caching as { label: string; model: string; tokens: number; bySubscribers: { subscribers: number; perHour: number; missFiveMin: number; missOneHour: number; fiveMinUsd: number; oneHourUsd: number; savingUsd: number }[] }[]) {
     lines.push(`**${c.label}** (${c.tokens.toLocaleString()} tokens, ${c.model.includes("haiku") ? "everyday" : "larger"} model)`, "");
     table(["Subscribers", "Requests an hour", "Miss, 5 min", "Miss, 1 hour", "5-minute cache", "1-hour cache", "Saving with 1 hour"], c.bySubscribers.map((b) => [b.subscribers.toLocaleString(), b.perHour.toFixed(2), `${(b.missFiveMin * 100).toFixed(0)}%`, `${(b.missOneHour * 100).toFixed(0)}%`, usd(b.fiveMinUsd), usd(b.oneHourUsd), usd(b.savingUsd)]));
   }
-  const cat = results.catalogCaching as { tokens: number; uncachedPerDraftUsd: number; cachedReadPerDraftUsd: number };
-  lines.push(`**Program catalog (F-9):** about ${cat.tokens.toLocaleString()} tokens sent uncached with every draft: ${usd(cat.uncachedPerDraftUsd, 4)} a draft, against ${usd(cat.cachedReadPerDraftUsd, 4)} if it were read from the cache.`, "");
+  const cat = results.catalogCaching as { tokens: number; uncachedPerDraftUsd: number; cachedReadPerDraftUsd: number; coldFiveMinPerDraftUsd: number; coldOneHourPerDraftUsd: number; bySubscribers: { subscribers: number; draftsPerMonth: number; perHour: number; uncachedUsd: number; fiveMinUsd: number; oneHourUsd: number }[] };
+  lines.push(`**Program catalog (F-9):** about ${cat.tokens.toLocaleString()} tokens sent uncached with every draft: ${usd(cat.uncachedPerDraftUsd, 4)} a draft, against ${usd(cat.cachedReadPerDraftUsd, 4)} read from the cache, or ${usd(cat.coldFiveMinPerDraftUsd, 4)} (5 minutes) and ${usd(cat.coldOneHourPerDraftUsd, 4)} (1 hour) when the draft has to write it. Monthly cost of the catalog part of every draft:`, "");
+  table(["Subscribers", "Drafts an hour", "Uncached (today)", "Cached 5 minutes", "Cached 1 hour"], cat.bySubscribers.map((b) => [b.subscribers.toLocaleString(), b.perHour.toFixed(2), usd(b.uncachedUsd), usd(b.fiveMinUsd), usd(b.oneHourUsd)]));
 
   const free = results.freeBiblical as { atLimitUsd: number; occasionalUsd: number; per1000AtLimitUsd: number };
   lines.push("## Free members using Biblical AI", "", `A Free member at the 60-question limit costs about ${usd(free.atLimitUsd)} a month (measured cost per answer; capped at $0.30 by the Free budget); an occasional one (10 questions) about ${usd(free.occasionalUsd)}. 1,000 Free members at the limit: about ${usd(free.per1000AtLimitUsd, 0)} a month, paid from subscribers' revenue.`, "");

@@ -89,13 +89,25 @@ server reserves while the request runs; the ceiling is the server's hard per-req
 The coach's two chat ceilings stop a single turn, but its worst case is still set by what one round may spend before the
 ceiling is checked (the "then one final round" in the generated table).
 
+With the cache settings of founder decision 6 switched on (section 5.1; both off by default), a cold request writes
+its shared prefix at 2× the input price instead of 1.25×, so the larger model's worst cases rise. The holds are not
+changed:
+
+| Feature | Setting | Worst case before | With the setting | Worst ÷ hold |
+|---|---|---|---|---|
+| Coach chat, larger model | 1-hour cache | $0.538 | $0.595 | 7.4× |
+| Coach program draft | 1-hour cache | $0.242 | $0.271 | 2.7× |
+| Coach program draft | 1-hour cache and catalog cache | $0.242 | $0.284 | 2.8× |
+| Biblical AI deep study, larger model | 1-hour cache | $0.360 | $0.477 | 5.3× |
+
 ### 2.4 Concurrent overshoot
 
 Holds, not final costs, are compared with the budget, and a member may run two requests at once. In the rare worst
 case both run to their worst just as spending reaches the point where a larger-model request is still granted:
 **$0.92 above the budget**, at any budget ($2.32 at $1.40; $2.82 at $1.90). The unit test pins the mechanism: requests
 that each really cost $0.50 but hold the everyday estimate are granted until spending passes $1.00, so a $1.40 month
-ends at $1.50.
+ends at $1.50. With the 1-hour cache and the catalog cache switched on, the same rare case is **$1.03 above the
+budget** ($2.43 at $1.40), because the larger-model chat's worst case rises (section 2.3).
 
 ### 2.5 Abuse
 
@@ -181,8 +193,10 @@ $1.40 and $19,000 at $1.90 a month, against $5,221 expected.
 
 ## 5. Prompt caching: 5-minute against 1-hour (section 29)
 
-A 1-hour cache write costs 2× the input price, a 5-minute write 1.25×, a read 0.1×. Traffic is assumed spread evenly
-over the day and the provider is assumed not to evict early, so these are best cases for both.
+A 1-hour cache write costs 2× the input price, a 5-minute write 1.25×, a read 0.1× on the everyday model and 0.05× on
+the larger models (an earlier version of this sentence said 0.1× for all; the figures always used each model's own read
+price). Traffic is assumed spread evenly over the day and the provider is assumed not to evict early, so these are best
+cases for both.
 
 | Cached part | 100 | 1,000 | 5,000 | 10,000 | 25,000 and above |
 |---|---|---|---|---|---|
@@ -197,8 +211,68 @@ over the day and the provider is assumed not to evict early, so these are best c
 1-hour cache pays: their traffic is too thin for a 5-minute cache to stay warm until about 25,000 subscribers. Across
 all five, the 1-hour cache costs no more at any size modelled.
 
-**Program catalog (F-9).** About 6,710 tokens of the exercise catalog are sent uncached with every program draft:
-$0.0134 a draft against $0.0007 read from the cache, about $124 a month at 5,000 subscribers.
+**Program catalog (F-9).** About 6,710 tokens of program instructions, exercise catalog and schema are sent uncached
+with every program draft: $0.0134 a draft, against $0.0007 read from the cache, or $0.0168 (5 minutes) and $0.0268
+(1 hour) when a draft has to write them. The monthly cost of that part of every draft:
+
+| Subscribers | Drafts an hour | Uncached (today) | Cached 5 minutes | Cached 1 hour |
+|---|---|---|---|---|
+| 100 | 0.27 | $2.62 | $3.20 | $4.04 |
+| 500 | 1.34 | $13.08 | $14.70 | $7.36 |
+| 1,000 | 2.67 | $26.17 | $26.44 | $4.84 |
+| 5,000 | 13.36 | $130.85 | $58.13 | $6.54 |
+| 10,000 | 26.71 | $261.69 | $46.99 | $13.08 |
+| 25,000 | 66.78 | $654.23 | $35.72 | $32.71 |
+
+**Finding E-2: caching the catalog costs more than it saves below about 500 subscribers.** Drafts are rare (a quarter
+of one an hour at 100 subscribers), so almost every draft would pay the dearer write and few would read it. With the
+1-hour cache it pays from about 500 subscribers; with the 5-minute cache only above about 1,000. The amounts are small
+either way at 100 ($1.42 a month more with the 1-hour cache). (The 1-hour figure falls between 500 and 1,000
+subscribers because a busier hour makes a write rarer faster than it adds drafts.)
+
+### 5.1 What was built (founder decision 6)
+
+Both are built behind settings that are **off by default**, so every request is exactly as before (the one change that
+is always on: the exercise catalog is now read in a fixed order, by slug, so it is the same text on every draft, which a
+cache needs).
+
+- **`AI_CACHE_LARGER_MODEL_TTL=1h`** (`src/lib/ai/prompt-cache.ts`). Requests on the larger model mark their shared
+  prefix for 1 hour: the coach's tools, instructions and Christian identity (chat and program drafts), and the Biblical
+  AI instructions (deep studies). The everyday model always keeps the 5-minute cache, as decision 6 asks. On the
+  figures above, the three larger-model rows together cost **$6.14 a month more at 100 subscribers**, and save
+  $68.02 at 500, $184.17 at 1,000 and $385.23 at 5,000.
+- **`AI_CACHE_PROGRAM_CATALOG=on`**. A program draft sends the plan instructions and catalog before the member's own
+  context, marked for the cache, so the next draft by any member reads them. This changes the order of the prompt the
+  model sees, so it is the one setting that could change what drafts say; it must be compared live before use.
+- **Privacy.** Only text that is the same for every member is placed before a cache mark (a unit test checks that no
+  marked block, and nothing before one, holds the member's context). The provider keeps cache entries in memory only,
+  isolated to this organisation's workspace, and entries are matched exactly, so one member's request can never read
+  another's data from the cache (provider documentation on prompt caching, read 4 December 2026). The 1-hour setting
+  changes how long a shared entry lives, not what is in it.
+- **Cost accounting.** A 1-hour write is priced at 2× the input price everywhere cost is counted: the app's per-request
+  cost and ceilings (from the provider's reported split, or the request's own setting when no split is reported), the
+  evaluation's budget proxy (which reserves the dearer write for any request that asks for the 1-hour cache), and these
+  estimates. The database stores the total cache writes only; the cost it stores is correct, but the 1-hour share of
+  the writes is not kept separately (no migration was made for it).
+- **Expected cost of one request** (estimated; holds unchanged). A cold request costs more, a warm one the same or less:
+
+| Request | Setting | Cold cache | Warm cache | Hold |
+|---|---|---|---|---|
+| Coach chat, larger model | today (5 minutes) | $0.0987 | $0.0372 | $0.0800 |
+| Coach chat, larger model | 1-hour cache | $0.1371 | $0.0372 | $0.0800 |
+| Program draft | today | $0.1450 | $0.0998 | $0.1000 |
+| Program draft | 1-hour cache | $0.1732 | $0.0998 | $0.1000 |
+| Program draft | 1-hour cache and catalog cache | $0.1867 | $0.0871 | $0.1000 |
+| Biblical AI deep study | 1-hour cache (measured cost plus the dearer write, estimated) | $0.1000 | $0.0900 | $0.0900 |
+
+  Cold requests become much rarer, though: at 1,000 subscribers a larger-model chat finds the cache cold about 77% of
+  the time with 5 minutes and about 4% with 1 hour (section 5 tables), so its average cost falls from about $0.085 to
+  about $0.041. At 100 subscribers most larger-model requests are cold either way and pay the dearer write.
+
+**Still to measure (Stage B, proposed; not approved, nothing spent):** a short cache check that sends the same shared
+prefix twice on each model and confirms from the reported usage that the first request writes it (with the 1-hour
+split where asked) and the second reads it; and, before the catalog setting is used, program drafts with the setting
+on and off compared on the frozen coach development set. Both are listed in the readiness checkpoint.
 
 ## 6. App-wide budget and concurrency (S-8)
 
@@ -377,7 +451,7 @@ Implementing it is a small change to `release_ai_usage` (count the member's reco
 last 24 hours; from the 11th, charge instead of giving back), a migration and tests. It changes what members receive,
 so it waits for the founder's decision.
 
-## 9. Decisions for the founder (recommendations only; nothing has been implemented)
+## 9. Decisions for the founder (recommendations only; some are built, but none is switched on or approved)
 
 1. **Member budget.** At $1.40, heavy members can be refused before 150 requests when the cache is cold (E-1).
    $1.90 is the lowest of the four budgets at which every modelled profile except the abusive one is served
@@ -390,8 +464,10 @@ so it waits for the founder's decision.
    works that figure out continuously, with a hard cap the founder sets.
 3. **Concurrency.** `AI_MAX_CONCURRENT` (20) is enough to about 12,700 subscribers on these assumptions; review it with
    growth.
-4. **Caching.** Use the 1-hour cache for the three larger-model prefixes, and cache the program catalog (F-9). To be
-   confirmed in the pilot by reading the cache-write and cache-read token counts.
+4. **Caching (built, off by default; section 5.1).** Switch on `AI_CACHE_LARGER_MODEL_TTL=1h` once the Stage B cache
+   check confirms the writes and reads, and once the app has about 500 subscribers (below that it costs a few dollars
+   a month more). Switch on `AI_CACHE_PROGRAM_CATALOG=on` only from about 500 subscribers, with the 1-hour cache, and
+   only if the draft comparison shows the new prompt order does not change draft quality (finding E-2).
 5. **G1 residual (proposal in section 8.2: 10 billed failures given back a day, then counted, never refused).**
    Billed failures given back are still bounded only by 6 a minute (and 20 photos a day). If a member
    could make meal plans fail repeatedly (not demonstrated), each at most $0.0065, that is up to about $56 a day, and at

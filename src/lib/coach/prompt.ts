@@ -7,6 +7,7 @@
  * athlete context comes last and is never cached across users.
  */
 import type Anthropic from "@anthropic-ai/sdk";
+import { cacheControl, type CacheTtl } from "@/lib/ai/prompt-cache";
 import { COACH_STATIC_PROMPT, CHRISTIAN_IDENTITY_INSTRUCTIONS, PRO_PLAN_NOTE } from "./knowledge";
 
 /** Models that accept server-side refusal fallbacks in the `"default"` routing form. */
@@ -51,16 +52,64 @@ export function fitStoredReply(reply: string, max = REPLY_MAX_CHARS): string {
   return `${(cut > room * 0.8 ? head.slice(0, cut) : head).trimEnd()}\n\n${SHORTENED_NOTE}`;
 }
 
-export function buildSystemBlocks(opts: { contextText: string; memoryText?: string | null; styleText?: string | null }): Anthropic.Beta.BetaTextBlockParam[] {
+/**
+ * `cacheTtl` (default "5m", the request as before): how long the two shared blocks are cached for. The larger model's
+ * requests use "1h" when AI_CACHE_LARGER_MODEL_TTL=1h (src/lib/ai/prompt-cache.ts). The member's own block is never
+ * marked for the cache.
+ */
+export function buildSystemBlocks(opts: { contextText: string; memoryText?: string | null; styleText?: string | null; cacheTtl?: CacheTtl }): Anthropic.Beta.BetaTextBlockParam[] {
   return [
-    { type: "text", text: COACH_STATIC_PROMPT, cache_control: { type: "ephemeral" } },
+    { type: "text", text: COACH_STATIC_PROMPT, cache_control: cacheControl(opts.cacheTtl ?? "5m") },
     // The app's Christian identity goes to every conversation (it is not a member setting), so it is cached with the rest.
-    { type: "text", text: CHRISTIAN_IDENTITY_INSTRUCTIONS, cache_control: { type: "ephemeral" } },
+    { type: "text", text: CHRISTIAN_IDENTITY_INSTRUCTIONS, cache_control: cacheControl(opts.cacheTtl ?? "5m") },
     {
       type: "text",
       text: [PRO_PLAN_NOTE, opts.styleText ?? null, `Athlete context (this user's own logged data, loaded just now):\n${opts.contextText}`, opts.memoryText ?? null].filter(Boolean).join("\n\n"),
     },
   ];
+}
+
+/** The program-draft instructions (moved unchanged from src/server/services/ai-coach.ts, so the cache check can build the same block). */
+export const PLAN_INSTRUCTIONS = `Plan mode: create a training plan for this athlete as structured output.
+Rules:
+- Use ONLY exercise slugs from the provided catalog list, and only exercises the athlete's equipment allows.
+- 1–7 days per week (match the athlete's available days unless they asked otherwise), 3–8 exercises per day, realistic for their session length.
+- Order each day: main lifts first, then accessories, then core or conditioning.
+- reps as a string like "5", "8-12", "10 per side" or "AMRAP"; use seconds (and reps null) for timed exercises.
+- rest_seconds 30–240 typically; rpe 5–9 (null for mobility/timed work). session_minutes: the athlete's available time.
+- warmup: 2–4 short steps per day, specific to that day's first lifts (general warm-up, mobility, ramp-up sets).
+- substitute_slugs: 0–2 catalog slugs per exercise that train the same movement with the athlete's equipment.
+- weeks 1–12. Include a clear progression description (how to add load/reps). deload: when and how (for 4+ weeks the app makes the final week a deload).
+- Apply the coaching principles above: sensible weekly volume per muscle for their experience, progression and a deload.
+- The app checks every draft before the athlete sees it. It estimates each session's length (sets × work and rest, about a minute to set up each exercise, ramp-up sets before heavy lifts, warm-up and cool-down) and counts weekly hard sets per muscle group (strength sets only). Keep sessions within the athlete's time; keep weekly sets per muscle group at or under about 16 for beginners, 20 intermediate, 25 advanced. Drafts with a session over 150 minutes or over 30 weekly sets for a muscle group are not shown.
+- Respect stated limitations and logged pain skips by avoiding aggravating movements, without diagnosing anything.
+- In "reply", briefly explain the plan's logic in 3–6 sentences. Remind the athlete they can skip anything that causes pain.`;
+
+/** One published exercise as the draft's catalog lists it. */
+export type CatalogRow = { slug: string; name: string; equipment: string[]; difficulty: string; is_timed: boolean | null };
+
+/** One catalog line, exactly as the draft has always sent it. */
+export function catalogLine(e: CatalogRow): string {
+  return `${e.slug} | ${e.name} | equipment: ${e.equipment.join("/")} | ${e.difficulty}${e.is_timed ? " | timed" : ""}`;
+}
+
+/** The plan block: the instructions and the exercise catalog, the same text for every member. */
+export function planBlockText(catalog: string[]): string {
+  return `${PLAN_INSTRUCTIONS}\n\nExercise catalog (slug | name | equipment | difficulty):\n${catalog.join("\n")}`;
+}
+
+/**
+ * The system blocks of a program draft: the chat blocks plus the plan block (the plan instructions and the exercise
+ * catalog, the same for every member). Without `cacheCatalog` (the default) the plan block goes last, uncached, as
+ * before. With it (AI_CACHE_PROGRAM_CATALOG=on) the plan block goes before the member's own block and is marked for the
+ * cache, so every member's draft shares it; the member's block stays last and uncached. The mark's time-to-live
+ * matches the shared blocks' (a longer one must never follow a shorter one).
+ */
+export function buildPlanSystemBlocks(system: Anthropic.Beta.BetaTextBlockParam[], planText: string, opts: { cacheCatalog: boolean; cacheTtl?: CacheTtl }): Anthropic.Beta.BetaTextBlockParam[] {
+  if (!opts.cacheCatalog) return [...system, { type: "text", text: planText }];
+  const shared = system.filter((b) => b.cache_control);
+  const member = system.filter((b) => !b.cache_control);
+  return [...shared, { type: "text", text: planText, cache_control: cacheControl(opts.cacheTtl ?? "5m") }, ...member];
 }
 
 /**

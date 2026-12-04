@@ -11,7 +11,7 @@ import { aiPlanOutputSchema, validateAiPlan } from "@/lib/validation/ai";
 import { planMemberFromSnapshot, reviewAiPlan, type AiPlanProposal, type PlanCatalogEntry } from "@/lib/coach/plan-review";
 import type { Equipment } from "@/lib/domain/types";
 import { formatAthleteContext, type AthleteSnapshot } from "@/lib/coach/context";
-import { buildSystemBlocks, CHAT_MAX_TOKENS, CHAT_REQUEST_OPTIONS, fallbackParams, fitStoredReply, MAX_TOOL_ROUNDS, PLAN_MAX_TOKENS, PLAN_REQUEST_OPTIONS, sanitizeAssistantContent } from "@/lib/coach/prompt";
+import { buildPlanSystemBlocks, buildSystemBlocks, catalogLine, planBlockText, type CatalogRow, CHAT_MAX_TOKENS, CHAT_REQUEST_OPTIONS, fallbackParams, fitStoredReply, MAX_TOOL_ROUNDS, PLAN_MAX_TOKENS, PLAN_REQUEST_OPTIONS, sanitizeAssistantContent } from "@/lib/coach/prompt";
 import { coachModelIds, routeCoachRequest, type ModelTier, type Route } from "@/lib/coach/routing";
 import { coachToolDefinitions, toolActivityLabel, type CoachProposal } from "@/lib/coach/tools";
 import { formatMemoriesForContext } from "@/lib/coach/memory";
@@ -28,6 +28,7 @@ import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/
 import { aiBudgetConfig, notifyBudgetAlerts, resolveAiBudget, type BudgetAlert } from "@/server/services/ai-budget";
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
+import { cacheTtlFor, programCatalogCacheEnabled, type CacheTtl } from "@/lib/ai/prompt-cache";
 import { detectProgramRequest } from "@/lib/coach/intent";
 import { plainNotice, screenCoachMessage, withModelCategories, type SafetyScreen } from "@/lib/coach/safety-screen";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
@@ -86,21 +87,6 @@ export const AI_ERROR_STATUS: Record<AiErrorCode, number> = {
   provider: 502,
   not_open: 403,
 };
-
-const PLAN_INSTRUCTIONS = `Plan mode: create a training plan for this athlete as structured output.
-Rules:
-- Use ONLY exercise slugs from the provided catalog list, and only exercises the athlete's equipment allows.
-- 1–7 days per week (match the athlete's available days unless they asked otherwise), 3–8 exercises per day, realistic for their session length.
-- Order each day: main lifts first, then accessories, then core or conditioning.
-- reps as a string like "5", "8-12", "10 per side" or "AMRAP"; use seconds (and reps null) for timed exercises.
-- rest_seconds 30–240 typically; rpe 5–9 (null for mobility/timed work). session_minutes: the athlete's available time.
-- warmup: 2–4 short steps per day, specific to that day's first lifts (general warm-up, mobility, ramp-up sets).
-- substitute_slugs: 0–2 catalog slugs per exercise that train the same movement with the athlete's equipment.
-- weeks 1–12. Include a clear progression description (how to add load/reps). deload: when and how (for 4+ weeks the app makes the final week a deload).
-- Apply the coaching principles above: sensible weekly volume per muscle for their experience, progression and a deload.
-- The app checks every draft before the athlete sees it. It estimates each session's length (sets × work and rest, about a minute to set up each exercise, ramp-up sets before heavy lifts, warm-up and cool-down) and counts weekly hard sets per muscle group (strength sets only). Keep sessions within the athlete's time; keep weekly sets per muscle group at or under about 16 for beginners, 20 intermediate, 25 advanced. Drafts with a session over 150 minutes or over 30 weekly sets for a muscle group are not shown.
-- Respect stated limitations and logged pain skips by avoiding aggravating movements, without diagnosing anything.
-- In "reply", briefly explain the plan's logic in 3–6 sentences. Remind the athlete they can skip anything that causes pain.`;
 
 /** Longest earlier message sent back to the model as history (new messages are limited to 4,000 characters). */
 const HISTORY_MESSAGE_CHARS = 8_000;
@@ -464,6 +450,8 @@ async function runChatLoop(params: {
   ceilingMicros: number;
   /** Running cost, kept up to date round by round so a failure part-way can still be accounted. */
   meter?: { costMicros: number };
+  /** The cache time-to-live the system blocks were marked with, so cache writes are priced at the right rate. */
+  cacheTtl?: CacheTtl;
 }): Promise<ChatLoopResult> {
   const { model, system, toolCtx, onEvent, signal } = params;
   const messages = [...params.messages];
@@ -509,7 +497,7 @@ async function runChatLoop(params: {
       // With eager input streaming, an unparseable tool input rejects here. The provider generated, and bills, the
       // round that failed: its cost counts towards this request (and its ceiling), as the provider's other rounds do.
       // It stays one request in the member's allowance (audit finding S-2).
-      const failed = receivedUsage(stream.currentMessage);
+      const failed = receivedUsage(stream.currentMessage, params.cacheTtl);
       usage = addUsage(usage, failed);
       cost += costMicros(model, failed);
       if (params.meter) params.meter.costMicros = cost;
@@ -520,7 +508,7 @@ async function runChatLoop(params: {
       round--;
       continue;
     }
-    const roundUsage = tokenUsage(message.usage);
+    const roundUsage = tokenUsage(message.usage, params.cacheTtl);
     usage = addUsage(usage, roundUsage);
     cost += costMicros(model, roundUsage);
     lastInputMicros = costMicros(model, { ...roundUsage, output: 0 });
@@ -801,7 +789,10 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   const model = reservation.tier === route.tier ? route.model : coachModelIds(process.env)[reservation.tier];
   const startedAt = Date.now();
   const memory = context.snapshot.memory;
+  // The 1-hour cache for the larger model's shared prefix, when switched on (src/lib/ai/prompt-cache.ts).
+  const cacheTtl = cacheTtlFor(model);
   const system = buildSystemBlocks({
+    cacheTtl,
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
     contextText: [context.text, note ? `This request: ${note}` : null, screen.instruction].filter(Boolean).join("\n\n"),
     memoryText: memory?.enabled
@@ -819,29 +810,30 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       const toolCtx: ToolContext = { supabase, userId, timeZone: (tzRow?.timezone as string) || "UTC", snapshot: context.snapshot, proposal: null, chatMemoryOff, conversationId };
       onEvent({ type: "status", text: "Thinking…" });
       // The safety check's cost (if any) counts towards this request's ceiling.
-      const r = await runChatLoop({ model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter });
+      const r = await runChatLoop({ model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, cacheTtl });
       reply = r.reply;
       proposal = r.proposal;
       turnUsage = r.usage;
       cost = r.costMicros;
     } else {
       onEvent({ type: "status", text: "Drafting your plan — this can take a little while…" });
-      const { data: exRows } = await supabase.from("exercises").select("slug, name, equipment, difficulty, is_timed").eq("is_published", true);
-      const catalog = (exRows ?? []).map((e) => `${e.slug} | ${e.name} | equipment: ${(e.equipment as string[]).join("/")} | ${e.difficulty}${e.is_timed ? " | timed" : ""}`);
+      // In a fixed order, so the catalog is the same text on every draft (a cache entry is matched byte for byte).
+      const { data: exRows } = await supabase.from("exercises").select("slug, name, equipment, difficulty, is_timed").eq("is_published", true).order("slug");
+      const catalog = (exRows ?? []).map((e) => catalogLine(e as CatalogRow));
       const knownSlugs = new Set((exRows ?? []).map((e) => e.slug as string));
       const catalogEntries = new Map<string, PlanCatalogEntry>((exRows ?? []).map((e) => [e.slug as string, { name: e.name as string, equipment: e.equipment as Equipment[] }]));
       const res = await getClient().beta.messages.parse(
         {
           model,
           max_tokens: PLAN_MAX_TOKENS,
-          system: [...system, { type: "text", text: `${PLAN_INSTRUCTIONS}\n\nExercise catalog (slug | name | equipment | difficulty):\n${catalog.join("\n")}` }],
+          system: buildPlanSystemBlocks(system, planBlockText(catalog), { cacheCatalog: programCatalogCacheEnabled(), cacheTtl }),
           messages,
           output_config: { effort: "medium", format: betaZodOutputFormat(aiPlanOutputSchema) },
           ...fallbackParams(model),
         },
         { signal: params.signal, ...PLAN_REQUEST_OPTIONS },
       );
-      turnUsage = tokenUsage(res.usage);
+      turnUsage = tokenUsage(res.usage, cacheTtl);
       cost = costMicros(model, turnUsage);
       if (res.stop_reason === "refusal") {
         reply = "I can't create a plan for that request. Try describing your goal, schedule and equipment, and I'll draft one.";

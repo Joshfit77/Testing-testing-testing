@@ -9,12 +9,14 @@
       "everyday model": {
         "input": 0.1,
         "cacheWrite": 0.125,
+        "cacheWrite1h": 0.2,
         "cacheRead": 0.01,
         "output": 0.5,
         "longContext": {
           "threshold": 100000,
           "input": 0.5,
           "cacheWrite": 0.625,
+          "cacheWrite1h": 1,
           "cacheRead": 0.05,
           "output": 2.5
         }
@@ -22,19 +24,21 @@
       "larger model": {
         "input": 2,
         "cacheWrite": 2.5,
+        "cacheWrite1h": 4,
         "cacheRead": 0.1,
         "output": 10
       },
       "other model (not used by the app)": {
         "input": 4,
         "cacheWrite": 5,
+        "cacheWrite1h": 8,
         "cacheRead": 0.2,
         "output": 20
       }
     },
     "cacheWrite1hMultiplier": 2,
     "cacheWrite5mMultiplier": 1.25,
-    "cacheReadMultiplier": 0.1
+    "cacheReadMultiplier": "0.1 on the everyday model, 0.05 on the larger models (each model's cacheRead price)"
   },
   "fees": [
     {
@@ -86,20 +90,20 @@
       "quick": {
         "n": 352,
         "median": 3702,
-        "p95": 10753,
+        "p95": 10513,
         "max": 14051
       },
       "standard": {
         "n": 352,
         "median": 7499,
         "p95": 21629,
-        "max": 28648
+        "max": 28526
       },
       "deep": {
         "n": 352,
-        "median": 26676,
+        "median": 27097,
         "p95": 42131,
-        "max": 52489
+        "max": 52930
       }
     },
     "bounds": {
@@ -187,7 +191,7 @@
       "model": "larger model",
       "calls": "planner + 2 + 1 on the everyday model",
       "outputCap": "6,000 (×1.6 on the retry)",
-      "worstUsd": 0.3595,
+      "worstUsd": 0.3604,
       "holdUsd": 0.09,
       "ceilingUsd": null,
       "basis": "estimated",
@@ -338,7 +342,7 @@
     "worst": {
       "plan": 0.2423,
       "chat_smart": 0.5376,
-      "bible_deep": 0.3595,
+      "bible_deep": 0.3604,
       "chat_fast": 0.0222,
       "bible": 0.0193,
       "study_plan": 0.0251,
@@ -1733,6 +1737,114 @@
       "overshootUsd": 0.9152
     }
   ],
+  "worstSingleRequestCacheSettings": [
+    {
+      "feature": "Coach chat, larger model",
+      "setting": "1-hour cache",
+      "worstUsd": 0.5954,
+      "before": 0.5376,
+      "holdUsd": 0.08,
+      "ceilingUsd": 0.4
+    },
+    {
+      "feature": "Coach program draft",
+      "setting": "1-hour cache",
+      "worstUsd": 0.2706,
+      "before": 0.2423,
+      "holdUsd": 0.1,
+      "ceilingUsd": null
+    },
+    {
+      "feature": "Coach program draft",
+      "setting": "1-hour cache and catalog cache",
+      "worstUsd": 0.284,
+      "before": 0.2423,
+      "holdUsd": 0.1,
+      "ceilingUsd": null
+    },
+    {
+      "feature": "Coach program draft",
+      "setting": "catalog cache only (5 minutes)",
+      "worstUsd": 0.2457,
+      "before": 0.2423,
+      "holdUsd": 0.1,
+      "ceilingUsd": null
+    },
+    {
+      "feature": "Biblical AI, deep study (larger model)",
+      "setting": "1-hour cache",
+      "worstUsd": 0.4773,
+      "before": 0.3604,
+      "holdUsd": 0.09,
+      "ceilingUsd": null
+    }
+  ],
+  "expectedWithCacheSettings": [
+    {
+      "request": "chat_smart",
+      "setting": "today (5 minutes)",
+      "coldUsd": 0.0987,
+      "warmUsd": 0.0372
+    },
+    {
+      "request": "chat_smart",
+      "setting": "1-hour cache",
+      "coldUsd": 0.1371,
+      "warmUsd": 0.0372
+    },
+    {
+      "request": "plan",
+      "setting": "today (5 minutes)",
+      "coldUsd": 0.145,
+      "warmUsd": 0.0998
+    },
+    {
+      "request": "plan",
+      "setting": "1-hour cache",
+      "coldUsd": 0.1732,
+      "warmUsd": 0.0998
+    },
+    {
+      "request": "plan",
+      "setting": "1-hour cache and catalog cache",
+      "coldUsd": 0.1867,
+      "warmUsd": 0.0871
+    },
+    {
+      "request": "bible_deep",
+      "setting": "today (measured, no cache split)",
+      "coldUsd": 0.09,
+      "warmUsd": 0.09
+    },
+    {
+      "request": "bible_deep",
+      "setting": "1-hour cache (measured cost plus the dearer write of the instructions, estimated)",
+      "coldUsd": 0.1,
+      "warmUsd": 0.09
+    }
+  ],
+  "worstMonthCacheSettings": [
+    {
+      "budget": 1.4,
+      "worstMonthUsd": 2.4308,
+      "overshootUsd": 1.0308
+    },
+    {
+      "budget": 1.9,
+      "worstMonthUsd": 2.9308,
+      "overshootUsd": 1.0308
+    },
+    {
+      "budget": 2.5,
+      "worstMonthUsd": 3.5308,
+      "overshootUsd": 1.0308
+    },
+    {
+      "budget": 3,
+      "worstMonthUsd": 4.0308,
+      "overshootUsd": 1.0308
+    }
+  ],
   "scenarioAssumptions": {
     "usageMix": {
       "light": 0.5,
@@ -2738,7 +2850,7 @@
     },
     {
       "key": "coach_draft",
-      "label": "Coach program draft (instructions only; the catalog is not cached, F-9)",
+      "label": "Coach program draft (instructions; the catalog is added only with AI_CACHE_PROGRAM_CATALOG=on, F-9)",
       "model": "larger model",
       "tokens": 18819,
       "kinds": [
@@ -3014,7 +3126,75 @@
     "tokens": 6710,
     "uncachedPerDraftUsd": 0.0134,
     "cachedReadPerDraftUsd": 0.0007,
-    "note": "Needs the catalog moved before the member's context so it is part of the cached prefix; changes the prompt order, so it must be re-evaluated live before adoption."
+    "coldFiveMinPerDraftUsd": 0.0168,
+    "coldOneHourPerDraftUsd": 0.0268,
+    "bySubscribers": [
+      {
+        "subscribers": 100,
+        "draftsPerMonth": 195,
+        "perHour": 0.2671,
+        "uncachedUsd": 2.6169,
+        "fiveMinUsd": 3.202,
+        "oneHourUsd": 4.0376
+      },
+      {
+        "subscribers": 500,
+        "draftsPerMonth": 975,
+        "perHour": 1.3356,
+        "uncachedUsd": 13.0845,
+        "fiveMinUsd": 14.7018,
+        "oneHourUsd": 7.3645
+      },
+      {
+        "subscribers": 1000,
+        "draftsPerMonth": 1950,
+        "perHour": 2.6712,
+        "uncachedUsd": 26.169,
+        "fiveMinUsd": 26.4443,
+        "oneHourUsd": 4.838
+      },
+      {
+        "subscribers": 5000,
+        "draftsPerMonth": 9750,
+        "perHour": 13.3562,
+        "uncachedUsd": 130.845,
+        "fiveMinUsd": 58.1319,
+        "oneHourUsd": 6.5427
+      },
+      {
+        "subscribers": 10000,
+        "draftsPerMonth": 19500,
+        "perHour": 26.7123,
+        "uncachedUsd": 261.69,
+        "fiveMinUsd": 46.9858,
+        "oneHourUsd": 13.0845
+      },
+      {
+        "subscribers": 25000,
+        "draftsPerMonth": 48750,
+        "perHour": 66.7808,
+        "uncachedUsd": 654.225,
+        "fiveMinUsd": 35.7175,
+        "oneHourUsd": 32.7113
+      },
+      {
+        "subscribers": 50000,
+        "draftsPerMonth": 97500,
+        "perHour": 133.5616,
+        "uncachedUsd": 1308.45,
+        "fiveMinUsd": 65.4455,
+        "oneHourUsd": 65.4225
+      },
+      {
+        "subscribers": 100000,
+        "draftsPerMonth": 195000,
+        "perHour": 267.1233,
+        "uncachedUsd": 2616.9,
+        "fiveMinUsd": 130.845,
+        "oneHourUsd": 130.845
+      }
+    ],
+    "note": "Built behind AI_CACHE_PROGRAM_CATALOG (off by default): the catalog moves before the member's context so it is part of the cached prefix. That changes the prompt order, so it must be measured live before it is switched on."
   },
   "freeBiblical": {
     "monthlyLimit": 60,

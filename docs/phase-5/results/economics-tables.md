@@ -19,9 +19,9 @@ Phase 4 development questions (352), real routing, retrieval and message builder
 
 | Depth | Median | 95th percentile | Largest |
 |---|---|---|---|
-| quick | 3,702 | 10,753 | 14,051 |
-| standard | 7,499 | 21,629 | 28,648 |
-| deep | 26,676 | 42,131 | 52,489 |
+| quick | 3,702 | 10,513 | 14,051 |
+| standard | 7,499 | 21,629 | 28,526 |
+| deep | 27,097 | 42,131 | 52,930 |
 
 ## The most one request can cost (S-3)
 
@@ -34,7 +34,7 @@ Estimated: every input token at the cache-write price, every attempt at its outp
 | Coach program draft | larger | 1 (no automatic retry) | 16,000 | $0.2423 | $0.1000 | none | 2.4× |
 | Biblical AI, quick | everyday | planner + 2 | 1,600 (×1.6 on the retry) | $0.0097 | $0.0045 | none | 2.2× |
 | Biblical AI, standard | everyday | planner + 2 | 3,400 (×1.6 on the retry) | $0.0135 | $0.0045 | none | 3.0× |
-| Biblical AI, deep study (larger model) | larger | planner + 2 + 1 on the everyday model | 6,000 (×1.6 on the retry) | $0.3595 | $0.0900 | none | 4.0× |
+| Biblical AI, deep study (larger model) | larger | planner + 2 + 1 on the everyday model | 6,000 (×1.6 on the retry) | $0.3604 | $0.0900 | none | 4.0× |
 | Biblical AI, deep study (everyday model) | everyday | planner + 2 | 6,000 (×1.6 on the retry) | $0.0193 | $0.0045 | none | 4.3× |
 | Biblical AI study plan, 90 days | everyday | 2 | 20,000 | $0.0251 | $0.0045 | none | 5.6× |
 | Older Bible helper | everyday | 1 | 2,000 | $0.0035 | $0.0045 | none | 0.8× |
@@ -43,6 +43,16 @@ Estimated: every input token at the cache-write price, every attempt at its outp
 | Label photo | everyday | 1 | 2,500 | $0.0038 | $0.0040 | none | 0.9× |
 | Weekly report | everyday | 1 | 1,500 | $0.0033 | $0.0015 | none | 2.2× |
 | Ask AI about this food | everyday | 1 | 1,200 | $0.0031 | $0.0025 | none | 1.2× |
+
+With the cache settings of decision 6 switched on (both off by default), the larger model's worst cases rise, because a cold 1-hour write costs 2× the input price; the holds stay as they are:
+
+| Feature | Setting | Worst case before | Worst case with the setting | Hold | Ceiling | Worst ÷ hold |
+|---|---|---|---|---|---|---|
+| Coach chat, larger model | 1-hour cache | $0.5376 | $0.5954 | $0.0800 | $0.400 | 7.4× |
+| Coach program draft | 1-hour cache | $0.2423 | $0.2706 | $0.1000 | none | 2.7× |
+| Coach program draft | 1-hour cache and catalog cache | $0.2423 | $0.2840 | $0.1000 | none | 2.8× |
+| Coach program draft | catalog cache only (5 minutes) | $0.2423 | $0.2457 | $0.1000 | none | 2.5× |
+| Biblical AI, deep study (larger model) | 1-hour cache | $0.3604 | $0.4773 | $0.0900 | none | 5.3× |
 
 ## Cost of one request (expected)
 
@@ -58,6 +68,18 @@ Estimated: every input token at the cache-write price, every attempt at its outp
 | explain | $0.0025 | $0.0025 | server rule | $0.0025 |
 | report | $0.0015 | $0.0015 | server rule | $0.0015 |
 | meal_plan | $0.0060 | $0.0060 | server rule | $0.0060 |
+
+The larger-model requests with the cache settings of decision 6 (both off by default). Holds unchanged:
+
+| Request | Setting | Cold cache | Warm cache | Hold |
+|---|---|---|---|---|
+| chat_smart | today (5 minutes) | $0.0987 | $0.0372 | $0.0800 |
+| chat_smart | 1-hour cache | $0.1371 | $0.0372 | $0.0800 |
+| plan | today (5 minutes) | $0.1450 | $0.0998 | $0.1000 |
+| plan | 1-hour cache | $0.1732 | $0.0998 | $0.1000 |
+| plan | 1-hour cache and catalog cache | $0.1867 | $0.0871 | $0.1000 |
+| bible_deep | today (measured, no cache split) | $0.0900 | $0.0900 | $0.0900 |
+| bible_deep | 1-hour cache (measured cost plus the dearer write of the instructions, estimated) | $0.1000 | $0.0900 | $0.0900 |
 
 ## A member's month, both assistants sharing one allowance (S-7)
 
@@ -118,6 +140,15 @@ Estimated: every input token at the cache-write price, every attempt at its outp
 | $1.90 | $2.82 | $0.92 |
 | $2.50 | $3.42 | $0.92 |
 | $3.00 | $3.92 | $0.92 |
+
+With the 1-hour cache and the catalog cache switched on (decision 6; both off by default):
+
+| Budget | Rare worst month | Above the budget |
+|---|---|---|
+| $1.40 | $2.43 | $1.03 |
+| $1.90 | $2.93 | $1.03 |
+| $2.50 | $3.53 | $1.03 |
+| $3.00 | $4.03 | $1.03 |
 
 ## Lowest-revenue channel
 
@@ -182,7 +213,7 @@ At 100,000 subscribers with half of App Store subscribers past their first year 
 
 ## Prompt caching: 5-minute against 1-hour (§29, monthly cost of the cached part)
 
-1-hour writes cost 2× the input price, 5-minute writes 1.25×, reads 0.1×. Traffic spread evenly (an approximation).
+1-hour writes cost 2× the input price, 5-minute writes 1.25×, reads 0.1× on the everyday model and 0.05× on the larger models. Traffic spread evenly (an approximation).
 
 **Coach chat, everyday model (tools + instructions)** (25,620 tokens, everyday model)
 
@@ -210,7 +241,7 @@ At 100,000 subscribers with half of App Store subscribers past their first year 
 | 50,000 | 157.53 | 0% | 0% | $294.64 | $294.63 | $0.01 |
 | 100,000 | 315.07 | 0% | 0% | $589.26 | $589.26 | $0.00 |
 
-**Coach program draft (instructions only; the catalog is not cached, F-9)** (18,819 tokens, larger model)
+**Coach program draft (instructions; the catalog is added only with AI_CACHE_PROGRAM_CATALOG=on, F-9)** (18,819 tokens, larger model)
 
 | Subscribers | Requests an hour | Miss, 5 min | Miss, 1 hour | 5-minute cache | 1-hour cache | Saving with 1 hour |
 |---|---|---|---|---|---|---|
@@ -249,7 +280,18 @@ At 100,000 subscribers with half of App Store subscribers past their first year 
 | 50,000 | 150.68 | 0% | 0% | $73.55 | $73.55 | $0.01 |
 | 100,000 | 301.37 | 0% | 0% | $147.09 | $147.09 | $0.00 |
 
-**Program catalog (F-9):** about 6,710 tokens sent uncached with every draft: $0.0134 a draft, against $0.0007 if it were read from the cache.
+**Program catalog (F-9):** about 6,710 tokens sent uncached with every draft: $0.0134 a draft, against $0.0007 read from the cache, or $0.0168 (5 minutes) and $0.0268 (1 hour) when the draft has to write it. Monthly cost of the catalog part of every draft:
+
+| Subscribers | Drafts an hour | Uncached (today) | Cached 5 minutes | Cached 1 hour |
+|---|---|---|---|---|
+| 100 | 0.27 | $2.62 | $3.20 | $4.04 |
+| 500 | 1.34 | $13.08 | $14.70 | $7.36 |
+| 1,000 | 2.67 | $26.17 | $26.44 | $4.84 |
+| 5,000 | 13.36 | $130.85 | $58.13 | $6.54 |
+| 10,000 | 26.71 | $261.69 | $46.99 | $13.08 |
+| 25,000 | 66.78 | $654.23 | $35.72 | $32.71 |
+| 50,000 | 133.56 | $1,308.45 | $65.45 | $65.42 |
+| 100,000 | 267.12 | $2,616.90 | $130.85 | $130.85 |
 
 ## Free members using Biblical AI
 

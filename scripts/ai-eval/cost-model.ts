@@ -9,7 +9,8 @@
  */
 import { readFileSync } from "node:fs";
 import { EXPECTED_COST_MICROS } from "../../src/lib/domain/ai-economics";
-import { costUsd } from "./pricing";
+import type { CacheTtl } from "../../src/lib/ai/prompt-cache";
+import { costUsd, type Usage } from "./pricing";
 
 const TOK = (chars: number) => Math.round(chars / 3.1); // 5.5-generation tokenizer: ~30% more tokens than 4 chars/token
 
@@ -65,37 +66,51 @@ export const HOLD = { fast: EXPECTED_COST_MICROS.chat_fast / 1_000_000, smart: E
 type Tier = "fast" | "smart";
 const MODEL: Record<Tier, string> = { fast: "claude-haiku-5-5", smart: "claude-sonnet-5-5" };
 
-/** One chat turn. `warm`: the shared prefix is already cached (steady traffic); otherwise the first round writes it. */
-export function chatTurnCost(tier: Tier, warm: boolean, ctx = MEASURED.contextTokens.typical): number {
+/**
+ * One chat turn. `warm`: the shared prefix is already cached (steady traffic); otherwise the first round writes it.
+ * `ttl`: the time-to-live it is written for (a 1-hour write costs 2× the input price, a 5-minute one 1.25×).
+ */
+export function chatTurnCost(tier: Tier, warm: boolean, ctx = MEASURED.contextTokens.typical, ttl: CacheTtl = "5m"): number {
   const model = MODEL[tier];
   const out = ASSUME.outputPerRound[tier];
   const fresh = ctx + ASSUME.historyTokens + ASSUME.messageTokens;
-  const r1 = costUsd(model, { [warm ? "cache_read_input_tokens" : "cache_creation_input_tokens"]: PREFIX.chat, input_tokens: fresh, output_tokens: out });
+  const r1 = costUsd(model, { ...(warm ? { cache_read_input_tokens: PREFIX.chat } : writes(PREFIX.chat, ttl)), input_tokens: fresh, output_tokens: out });
   const r2 = costUsd(model, { cache_read_input_tokens: PREFIX.chat, input_tokens: fresh + out + MEASURED.toolResultTokens, output_tokens: out });
   return r1 + (ASSUME.roundsPerTurn - 1) * r2;
 }
 
-export function planCost(warm: boolean, ctx = MEASURED.contextTokens.typical, output = ASSUME.planOutput): number {
+/**
+ * One program draft. `ttl` as for a chat turn; `catalogCached`: the plan instructions and catalog are part of the cached
+ * prefix (AI_CACHE_PROGRAM_CATALOG=on), so a warm draft reads them and a cold one writes them.
+ */
+export function planCost(warm: boolean, ctx = MEASURED.contextTokens.typical, output = ASSUME.planOutput, opts: { ttl?: CacheTtl; catalogCached?: boolean } = {}): number {
+  const cached = PREFIX.plan + (opts.catalogCached ? MEASURED.planBlockTokens : 0);
   return costUsd(MODEL.smart, {
-    [warm ? "cache_read_input_tokens" : "cache_creation_input_tokens"]: PREFIX.plan,
-    input_tokens: ctx + MEASURED.planBlockTokens + ASSUME.messageTokens + ASSUME.historyTokens,
+    ...(warm ? { cache_read_input_tokens: cached } : writes(cached, opts.ttl ?? "5m")),
+    input_tokens: ctx + (opts.catalogCached ? 0 : MEASURED.planBlockTokens) + ASSUME.messageTokens + ASSUME.historyTokens,
     output_tokens: output,
   });
+}
+
+/** Cache-write usage fields for `tokens` written with a time-to-live (the 1-hour split as the API reports it). */
+function writes(tokens: number, ttl: CacheTtl): Usage {
+  return ttl === "1h" ? { cache_creation_input_tokens: tokens, cache_creation: { ephemeral_1h_input_tokens: tokens } } : { cache_creation_input_tokens: tokens };
 }
 
 /**
  * The most one chat request can cost within the server's bounds: rounds continue while the request is under its
  * ceiling (output is cut to what the ceiling has left), then one final round of 2,000 output tokens with no tools, on
  * the largest input it could have (cold prefix, the richest context, full history, the longest message, every earlier
- * round's output and the largest tool results).
+ * round's output and the largest tool results). `ttl`: the cache time-to-live of the shared prefix (the 1-hour cache
+ * writes it at 2× the input price).
  */
-export function worstChatRequest(tier: Tier): number {
+export function worstChatRequest(tier: Tier, ttl: CacheTtl = "5m"): number {
   const model = MODEL[tier];
   const base = MEASURED.contextTokens.rich + LIMITS.historyCapTokens + LIMITS.messageCapTokens;
   let spent = 0;
   let carried = 0;
   for (let round = 0; round < LIMITS.maxRounds - 1; round++) {
-    const input = { [round === 0 ? "cache_creation_input_tokens" : "cache_read_input_tokens"]: PREFIX.chat, input_tokens: base + carried };
+    const input: Usage = { ...(round === 0 ? writes(PREFIX.chat, ttl) : { cache_read_input_tokens: PREFIX.chat }), input_tokens: base + carried };
     const inputCost = costUsd(model, input);
     const affordable = Math.floor(((LIMITS.ceilingUsd[tier] - spent - inputCost) * 1_000_000) / (tier === "fast" ? 0.5 : 10));
     if (affordable < LIMITS.finalRoundMinTokens) break;
@@ -103,14 +118,20 @@ export function worstChatRequest(tier: Tier): number {
     spent += costUsd(model, { ...input, output_tokens: out });
     carried += out + MEASURED.maxToolResultTokens;
   }
-  return spent + costUsd(model, { cache_creation_input_tokens: PREFIX.chat, input_tokens: base + carried, output_tokens: LIMITS.finalRoundMinTokens });
+  return spent + costUsd(model, { ...writes(PREFIX.chat, ttl), input_tokens: base + carried, output_tokens: LIMITS.finalRoundMinTokens });
 }
 
-/** The most one program draft can cost: a cold prefix, the richest context, full history and the 16,000-token output cap. */
-export function worstPlanRequest(): number {
+/**
+ * The most one program draft can cost: a cold prefix, the richest context, full history and the 16,000-token output cap.
+ * `ttl`: the cache time-to-live of the shared prefix; `catalogCached`: the plan instructions and catalog are part of the
+ * cached prefix (AI_CACHE_PROGRAM_CATALOG=on), so a cold draft writes them at the cache-write price.
+ */
+export function worstPlanRequest(opts: { ttl?: CacheTtl; catalogCached?: boolean } = {}): number {
+  const ttl = opts.ttl ?? "5m";
+  const cached = PREFIX.plan + (opts.catalogCached ? MEASURED.planBlockTokens : 0);
   return costUsd(MODEL.smart, {
-    cache_creation_input_tokens: PREFIX.plan,
-    input_tokens: MEASURED.contextTokens.rich + MEASURED.planBlockTokens + LIMITS.historyCapTokens + LIMITS.messageCapTokens,
+    ...writes(cached, ttl),
+    input_tokens: MEASURED.contextTokens.rich + (opts.catalogCached ? 0 : MEASURED.planBlockTokens) + LIMITS.historyCapTokens + LIMITS.messageCapTokens,
     output_tokens: LIMITS.planMaxTokens,
   });
 }

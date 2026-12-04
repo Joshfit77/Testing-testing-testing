@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ANSWER_TOOL, normalizeRawAnswer, rawAnswerSchema, type RawAnswer, type ValidationResult } from "@/lib/biblical-ai/answer";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { correctionMessage } from "@/lib/biblical-ai/prompt";
+import { cacheControl, cacheTtlFor } from "@/lib/ai/prompt-cache";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
@@ -112,7 +113,10 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
   async function ask(model: string, messages: Anthropic.MessageParam[], maxTokens: number): Promise<{ msg: Anthropic.Message; mode: Mode }> {
     const mode = modeFor(model);
     const call = toolCallParams(model, ANSWER_TOOL.name);
-    const system: Anthropic.TextBlockParam[] = [{ type: "text", text: o.system, cache_control: { type: "ephemeral" } }];
+    // The instructions are the same for every question: cached for 1 hour on the larger model when
+    // AI_CACHE_LARGER_MODEL_TTL=1h, otherwise 5 minutes as before (src/lib/ai/prompt-cache.ts).
+    const ttl = cacheTtlFor(model);
+    const system: Anthropic.TextBlockParam[] = [{ type: "text", text: o.system, cache_control: cacheControl(ttl) }];
     if (mode === "structured") system.push({ type: "text", text: STRUCTURED_NOTE });
     const params: Anthropic.MessageCreateParamsNonStreaming = {
       model,
@@ -140,7 +144,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       }
       throw err;
     }
-    const cost = costMicros(model, tokenUsage(msg.usage));
+    const cost = costMicros(model, tokenUsage(msg.usage, ttl));
     settle?.(cost);
     r.attempts++;
     r.costMicros += cost;
