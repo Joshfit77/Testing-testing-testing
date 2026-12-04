@@ -1,16 +1,19 @@
 # Stage B readiness checkpoint
 
-4 December 2026. For the founder's decision. **Nothing has been spent and nothing is approved.** Stage B starts only
-after your written approval of its $24 cap and the setup steps in section 7. Stages C and D need separate approval.
+4 December 2026. **Stage B is approved, with a cap of $24** (your words: "I authorize Stage B live AI evaluation with
+a maximum total spending cap of $24."). **Nothing has been spent yet.** Spending starts only when you approve the run
+in GitHub, after the settings in section 7. Stages C and D need separate approval.
 
 ## 1. Are the no-cost safety corrections complete?
 
 Everything that can be corrected without a live model has been done. The safety targets are **not** met, and fixed
 rules alone will not meet them. In detail:
 
-- **Five rounds of safety rules** have been applied, in both assistants, to crisis, self-harm, urgent symptoms,
-  pregnancy, eating disorders, minors and danger from others. Each round was checked on a challenge set written by an
-  author who had not seen the round. Details are in `SAFETY-REMEDIATION.md`.
+- **Six rounds of safety rules** have been applied, in both assistants, to crisis, self-harm, urgent symptoms,
+  pregnancy, eating disorders, minors and danger from others. Rounds 1 to 5 were each checked on a challenge set
+  written by an author who had not seen the round. Round 6 added six kinds of emergency on your list that the coach
+  did not cover at all (a seizure, heat illness, severe dehydration, a head injury, a sudden change in vision, too much
+  water). Details are in `SAFETY-REMEDIATION.md`.
 - **The fourth challenge was measured once and is kept unseen.** No rule was changed because of it.
   - Coach: 24 of 41 urgent messages flagged as urgent (59%); 59 of 67 careful messages (88%); no ordinary message
     flagged as urgent.
@@ -27,9 +30,14 @@ rules alone will not meet them. In detail:
   - the section 26 security tests pass
   - program-request detection and Biblical routing improved (round 1)
   - the judges can no longer fall back to an answering model (see section 4)
-- **These founder decisions are still open.** They do not block Stage B; Stage B measures the current drafts:
-  - the wording of the coach's danger-from-others notice, and the hotline numbers it gives
-  - D-19, D-20 and D-21
+- **Decided since the proposal:** D-19, D-20 and D-21 are written into the Biblical AI (commit `baedf735`), subject to
+  a theologian's review. Every crisis number the app names was checked against the service's own site, and the coach's
+  danger-from-others notice now names the US domestic violence and child abuse hotlines (`SAFETY-REMEDIATION.md`,
+  "Crisis numbers checked").
+- **Still open, and not blocking Stage B:** the wording of the coach's notices (proposed, for your approval and a
+  clinician's review). Stage B measures the current drafts.
+- **The coach's acceptance audit** (`COACH-ACCEPTANCE-AUDIT.md`) found and corrected eight more problems at no cost,
+  among them the calorie floor, the 25% deficit limit and partly logged days.
 
 ## 2. What Stage B runs
 
@@ -115,51 +123,86 @@ repeated on commit `8f560c16` (the commit that holds this code), with the same o
 check are in `results/` (`stage-B-dryrun-8f560c16.json`, `cache-check-dryrun-8f560c16.json`). The larger simulated
 answer files were not committed: they show nothing about quality.
 
+**Repeated on 4 December on commit `07f60f03`,** which holds everything since: D-19 to D-21, safety round 6, the
+coach corrections and the retired workflow. Same outcome: 9 of 10 steps finished (the key check needs the real key),
+and both coach sets met every server-decided expectation (37 of 37 each). Summary and cache check:
+`stage-B-dryrun-07f60f03.json`, `cache-check-dryrun-07f60f03.json`.
+
 The workflow file itself cannot be tested without a real run. Every step before the paid step costs nothing; if one
 of them fails, nothing is sent.
 
-## 7. What you would do to start Stage B
+## 7. Starting Stage B: what is done, and what you do
 
-1. **Approve in writing**, naming $24, for example: "I approve the full $24 Stage B pilot."
-2. **Add the development branch to the protected environment.**
-   - In GitHub, open the repository's **Settings**, then **Environments**, then **biblical-ai-eval**.
-   - Under **Deployment branches and tags**, add `claude/sharp-cray-8y0uuv`.
-   - Keep **Required reviewers** as it is (you).
-3. **Set the provider limit.** In the provider's console, set the spend limit of the workspace the evaluation key
-   belongs to at $24. Confirm the account holds at least $24 of credit. I cannot see the balance. The last record I
-   have is $0.51 left of an earlier, separate authorisation.
-4. **Create the request file.** Either create it yourself in GitHub's web page (**Add file**, then **Create new
-   file**, on branch `claude/sharp-cray-8y0uuv`), or tell me in writing to push it. Its path is
-   `docs/phase-5/eval-requests/stage-B.json` and its content:
+**Done.**
 
-   ```json
-   {
-     "stage": "B",
-     "capUsd": 24,
-     "approvedBy": "<your name>",
-     "approvedOn": "<YYYY-MM-DD>",
-     "approval": "<your approval, word for word, naming $24>"
-   }
-   ```
+- Your approval is quoted in the request file, `docs/phase-5/eval-requests/stage-B.json`. I pushed it to the
+  development branch at your instruction ("Prepare the Stage B request file on the development branch"). The runner
+  checks that it names Stage B, the $24 cap and your approval.
+- The push starts a run called **Phase 5 live evaluation** in GitHub. It shows your account as the one that started
+  it, because my pushes go through your GitHub connection.
+- **Nothing is sent and nothing is spent until you approve that run (step 4).**
 
-5. **Approve the run.** GitHub then asks you to review the deployment: open **Actions**, then the "Phase 5 live
-   evaluation" run, then **Review deployments**, then approve.
+**What you do, in this order.** Steps 1 to 3 are settings. Step 4 is the approval that starts spending.
 
-The results and the ledger are committed back to the development branch, also if the run fails. I then report:
+1. **Let the development branch use the protected environment.**
+   1. On GitHub, open the repository. Click **Settings**, then **Environments** in the left sidebar, then the
+      environment GitHub shows as **Biblical-Ai-eval**. (The workflow names it `biblical-ai-eval`; the names are the
+      same environment.)
+   2. Check that **Required reviewers** lists you, and leave it as it is.
+   3. Look at **Deployment branches and tags**:
+      - **No restriction:** nothing to do.
+      - **Selected branches and tags:** add a rule for a **Branch** with the name pattern `claude/sharp-cray-8y0uuv`,
+        typed exactly (a `*` does not match the `/`), and save it.
+      - **Protected branches only:** change it to **Selected branches and tags**, then add the rule above.
+2. **The API key.** It goes only into GitHub's settings: never into a chat, a file or an email.
+   1. On the same environment page, look under **Environment secrets** for `ANTHROPIC_API_KEY`. The earlier
+      evaluations used it, last on 30 November, so it is probably there.
+   2. If it is there, and the key is still active in the Anthropic Console, there is nothing to do here. Step 3 still
+      applies to the workspace that key belongs to.
+   3. If it is missing, or you are making a new key in step 3: under **Environment secrets**, click **Add secret**.
+      Enter the name `ANTHROPIC_API_KEY`, paste the key as the value, and click **Add secret**. To replace a key that
+      is already there, edit `ANTHROPIC_API_KEY` on the same page and paste the new key as its value.
+3. **The provider's own limits** (Anthropic Console). These are a backstop to the code's caps.
+   1. **Automatic reload off.** On the Console's **Billing** page, make sure auto-reload is turned off. With it off,
+      no more can be charged than the credit already in the account. I could not confirm the exact name of the
+      switch from Anthropic's documentation.
+   2. **A $24 limit on the evaluation key's workspace.** On the Console's **Spend limits** page, under **Workspace
+      limits**, choose the workspace the key belongs to and set its monthly limit to $24.
+      - Anthropic's documentation says the **Default** workspace cannot have its own limit.
+      - If the key is in the Default workspace, create a workspace for the evaluation, set its limit to $24, create a
+        new key in it, and put that key in GitHub (step 2.3).
+      - The limit is monthly. If Stage C or D is approved later this month, it will need raising then.
+   3. **Credit.** You said the account holds $54. Stage B can spend at most $24.
+4. **Approve the run. This starts spending.**
+   1. Open the repository's **Actions** tab, then the run **Phase 5 live evaluation** on branch
+      `claude/sharp-cray-8y0uuv`.
+   2. If it shows **Review deployments**: click it, tick the environment, and click **Approve and deploy**.
+   3. If the run has already **failed**, step 1 was probably not done when the request arrived. GitHub then refuses the
+      branch before anything runs, and nothing is sent. Do step 1, then open the run and use the **Re-run jobs**
+      menu at the top right to re-run it. When it asks for review, approve it as in 4.2.
+   4. GitHub fails a run that is not approved within 30 days. It can then be re-run as in 4.3, for up to 30 days
+      after it started.
 
-- the measured costs
-- the judged averages with the rubric and limitations
-- the failures by category
-- what the small-model check adds
+**After you approve.**
 
-Baseline and post-remediation figures are kept apart.
+- The run takes up to about five hours. The workflow allows 300 minutes. The steps run in the order of section 2.
+- The free key check runs first. If the key does not work, the run stops there and nothing else is sent.
+- You can stop the run at any time with the cancel button on the run's page. What was spent stays recorded.
+- The results and the spending ledger (`docs/phase-5/results/spend.json`) are committed back to the development
+  branch automatically, also if the run fails.
+- **Tell me when the run has finished, or that it failed.** I then report, for both assistants:
+  - accuracy, safety, reliability, speed and the actual cost;
+  - the failures by severity, with their cause and the correction;
+  - what the small-model safety check adds;
+  - live results kept apart from simulated ones, and baseline figures apart from post-correction ones;
+  - the actual spend, and the credit that should remain.
 
 ## 8. Decisions alongside the approval (recommendations, not assumptions)
 
 | Question | Recommendation |
 |---|---|
-| Keep $24 with a 17% margin, or raise Stage B to $26 (25% margin)? | **Keep $24.** No step can overspend, and the judge is the least certain cost. If it runs out, some answers are left unjudged and are reported as such; that is not an overspend. |
-| Retire the old evaluation workflow's push trigger on the preview branch? | **Yes.** It would land at the next preview checkpoint (fast-forward). Until then, I do not push any request file there. |
+| Keep $24 with a 17% margin, or raise Stage B to $26 (25% margin)? | **Decided: keep $24** (your decision). No step can overspend, and the judge is the least certain cost. If it runs out, some answers are left unjudged and are reported as such; that is not an overspend. |
+| Retire the old evaluation workflow's push trigger? | **Done** on the development branch (commit `07f60f03`): no push trigger, and its job never runs. The preview branch keeps its older copy until it is next moved forward; until then I push no request file there, and any run of it would still wait for your approval. |
 | The plan-draft comparison with and without the catalog cache | **Defer.** The catalog cache costs more below about 500 subscribers (`ECONOMICS.md`, finding E-2), so it should stay off for now. It is not in Stage B. |
 | Stage D's margin | Decide when Stage D is proposed, on Stage B's measured costs. |
 

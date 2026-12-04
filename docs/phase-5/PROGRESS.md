@@ -9,12 +9,17 @@ file; this log records what has been done against them, what is in progress and 
 - Branches: work on `claude/sharp-cray-8y0uuv` only. The preview branch `claude/narrow-gate-biblical-ai` stays at the
   Phase 4 checkpoint (`c46e2acc`) until a verified Phase 5 checkpoint, and then moves by fast-forward only. Never
   merge into `main`, never deploy.
-- No paid request of any kind until the founder has approved a spending cap and the tester configuration (directive
-  section 36). No provider key is present in the development environment. **Pushing any file matching
-  `docs/biblical-ai/eval-requests/*.json` to the preview branch starts a paid evaluation** (`.github/workflows/biblical-ai-eval.yml`);
-  never do that without that approval. Likewise, **pushing `docs/phase-5/eval-requests/stage-*.json` to this
-  development branch starts the Phase 5 paid workflow** (`.github/workflows/phase5-live-eval.yml`); only the founder
-  does that, or it is done at the founder's written instruction after approving the stage's cap.
+- No paid request of any kind without a spending cap the founder has approved in writing (directive section 36).
+  Stage B is approved at $24 (4 December: "I authorize Stage B live AI evaluation with a maximum total spending cap of
+  $24."); Stages C and D are not. No provider key is present in the development environment.
+- **Pushing `docs/phase-5/eval-requests/stage-*.json` to this development branch starts the Phase 5 paid workflow**
+  (`.github/workflows/phase5-live-eval.yml`), which then waits for the founder's approval in GitHub. Only the founder
+  does that, or it is done at the founder's written instruction after approving the stage's cap. The Stage B request
+  was pushed on 4 December at that instruction.
+- **Never push `docs/biblical-ai/eval-requests/*.json` to the preview branch.** The old workflow
+  (`.github/workflows/biblical-ai-eval.yml`) is retired on this branch (`07f60f03`: no push trigger, its job never
+  runs), but the preview branch keeps its older copy, which still starts a paid evaluation on such a push, until it is
+  next moved forward.
 - Sealed sets: never open, print or search the Biblical held-out and validation sets, the coach validation sets, the
   authors' files they were made from (`scratchpad/phase5/sets/l`, `/m`, `/fv`, `/fe`), or the `*.sealed.json.gz`
   files and result files. Only `check-question-set.ts`, `freeze-sets.ts`, the measurement scripts and the pin test
@@ -209,6 +214,44 @@ be run once, and the approach is not final. Proposed to the founder (no cost com
 in addition to the fixed rules, measured on the development sets and then on the sealed set; and Stage B to include
 both challenges' crisis items so that the models' own crisis handling is measured.
 
+## 4 December 2026, evening: Stage B authorized; round 6; the coach's acceptance audit
+
+**The founder's decisions** (4 December, "PHASE 5 — FOUNDER DECISIONS AND STAGE B AUTHORIZATION", and two later
+messages), which govern what follows:
+
+1. "I authorize Stage B live AI evaluation with a maximum total spending cap of $24." No higher cap, no automatic
+   purchases, no Stage C or D without separate approval; the founder holds $54 of credit. Keep the per-step controls
+   and record actual costs. "Prepare the Stage B request file on the development branch and provide exact
+   step-by-step instructions for the GitHub environment approval and API key configuration."
+2. Retire the old evaluation workflow's push trigger. Every future paid evaluation needs explicit spending
+   authorization and a protected approval.
+3. Catalog caching: live testing deferred, setting stays off.
+4. D-20: option B, cutoff 1900. D-19 and D-21: the positions listed, and the five safety and care requirements, all
+   subject to a theologian's review.
+5. AI safety: test the small-model check first; measure missed emergencies and unnecessary warnings; keep the
+   independent sets; never tune on final validation; verify emergency guidance, crisis resources' geographic
+   accuracy, and the responses to abuse, coercion, self-harm and medical emergencies; no public AI on automated
+   results alone.
+6. Additional Stage B acceptance requirements and the coach's eleven acceptance areas (within $24; anything more is
+   identified separately with its cost, for approval).
+7. "Keep the current $24 Stage B spending authorization. However, do not compromise the quality or completeness of
+   testing simply to minimize API expenses." Additional live testing is to be proposed with what, why, cost, benefit
+   and whether it is essential, and approved before the cap is exceeded.
+
+**Work done against them:**
+
+| Item | Result | Commit |
+|---|---|---|
+| 4. D-19, D-20, D-21 | Written into the framework, the instructions, the modern-teacher check and the judge (`docs/biblical-ai/D19-D21-RECOMMENDATIONS.md` records the decisions) | `baedf735` |
+| 5. Safety round 6 | Six emergency kinds the coach missed entirely are now urgent (head injury with confusion, heat illness, severe dehydration, seizure, sudden vision change, too much water with confusion, seizure or vomiting): probe 38 / 38 (was 1), near misses 0 / 44; the three readable challenges identical to round 5, message for message. The fourth challenge was not read. Biblical AI's fixed crisis guidance labels US numbers as US and points everyone else to local services; the old Bible helper now always gives it | `86929e75`, results `results/*development-r6-86929e75.json` |
+| 6. Coach acceptance audit | Eleven areas audited without a model (`COACH-ACCEPTANCE-AUDIT.md`). Corrected: calorie floor statement (1,350 → 1,500 when sex isn't on file) and the evaluation's floor check; the 25% deficit limit enforced on proposal and confirmation; partly logged days no longer averaged as full days; missing profile answers named, not defaulted; e1RM rep range aligned; a dangerous weight cut holds the program draft; a citation check and length and question counts on every live coach reply. Left for Stage C, and what needs a professional, are listed there | `5ee0bf09` |
+| 5. Crisis numbers | 988, 911, the National Domestic Violence Hotline and the Childhelp National Child Abuse Hotline checked against the services' own sites (by search; the sites do not resolve here): all correct. The coach's danger-from-others notice now names the two hotlines, labelled US; a test holds every safety text to the checked list (`SAFETY-REMEDIATION.md`, "Crisis numbers checked") | `5ee0bf09` |
+| 2. Old workflow | Push trigger retired, job never runs; a test pins it and that only the two evaluation workflows mention the key | `07f60f03` |
+| 1. Stage B rehearsal | Repeated against stand-ins on `07f60f03`: 9 of 10 steps (the key check needs the key), both coach sets 37 / 37 on every server-decided expectation, nothing sent. Founder's setup steps rewritten with GitHub's and Anthropic's documented labels (`STAGE-B-READINESS.md` section 7) | `results/stage-B-dryrun-07f60f03.json` |
+| 1. Stage B request | `docs/phase-5/eval-requests/stage-B.json`, quoting the founder's approval, pushed after the code at the founder's instruction. It starts the run, which waits for the founder's approval in GitHub | the commit after this one |
+
+Checks on `5ee0bf09`: the full unit suite, 6,072 passed and 1 skipped; typecheck; lint; secret scan.
+
 ## Next, in order
 
 1. **Small-model safety check: built, off.** To be measured in Stage B (if approved) on the development challenge
@@ -226,7 +269,11 @@ both challenges' crisis items so that the models' own crisis handling is measure
 5. ~~D-19, D-20 and D-21 presented one at a time~~ written (`c9c51b13`); none treated as approved. Safety round 5
    done (`4a81489b`) and checked on a fourth independent challenge (above). No further round of rules is proposed.
 6. ~~Full regression, then the readiness checkpoint for the $24 Stage B pilot~~ written (`STAGE-B-READINESS.md`).
-   Nothing is spent before the founder approves it and completes its section 7. **Never push
-   `docs/phase-5/eval-requests/stage-*.json`** except at the founder's written instruction after that approval: on
-   this branch it starts the paid workflow.
+   ~~Approval~~ given on 4 December; the request is pushed. **Waiting for the founder** to complete
+   `STAGE-B-READINESS.md` section 7 (the environment's branches, the key, the provider limits) and approve the run in
+   GitHub. Then: read the results committed back to this branch, check the ledger against the provider's usage
+   page, and report accuracy, safety, reliability, speed and actual cost for both assistants, with every failure's
+   severity, cause and correction, live kept apart from simulated.
+   **Never push another `docs/phase-5/eval-requests/stage-*.json`** without a new written approval: on this branch it
+   starts the paid workflow.
 7. After the approach is final: the sealed safety validation set, once (`--final-validation`).
