@@ -105,7 +105,16 @@ instructions: 20,726 characters became 24,144. The instructions are cached. This
 and the tables were regenerated (`results/economics.json`, `results/economics-tables.md`):
 - **Worst cases:** quick +$0.0005, standard +$0.0005, deep study on the larger model +$0.007 (+$0.011 with the 1-hour
   cache).
-- **Caching (section 5):** the Biblical AI rows rise by about the same share.
+- **Caching (section 5):** the Biblical AI rows rise by about the same share (updated in the table there).
+
+Safety round 6, the same day, added 94 characters to the Biblical AI instructions (the local child protection service
+outside the US). Deep study on the larger model is now $0.3678, or $0.4888 with the 1-hour cache, so the rounded
+figures above are unchanged.
+
+Round 6 also added 386 characters to the coach's cached instructions (about 125 tokens; the compact rules gained 197
+characters). The coach figures use the instruction size measured on 3 December (`scripts/ai-eval/cost-model.ts`) and
+were not re-measured. At the larger model's prices the addition costs at most about $0.0005 on a request that writes
+the cache, and about $0.00001 on one that reads it.
 
 Holds, ceilings, member allowances, budgets and the subscriber scenarios are unchanged.
 
@@ -212,11 +221,13 @@ cases for both.
 | Coach chat, everyday model | +$6.52 | +$2.22 | $0 | $0 | $0 |
 | Coach chat, larger model | −$2.99 | +$98.92 | +$190.26 | +$102.39 | ≤ $5 |
 | Coach program draft instructions | −$2.34 | +$60.60 | +$144.69 | +$95.08 | ≤ $9 |
-| Biblical AI, everyday model | +$1.43 | +$1.35 | $0 | $0 | $0 |
-| Biblical AI deep studies, larger model | −$0.80 | +$24.64 | +$50.28 | +$28.65 | ≤ $2 |
-| **All five** | **+$1.82** | **+$187.73** | **+$385.23** | **+$226.12** | small |
+| Biblical AI, everyday model | +$1.65 | +$1.55 | $0 | $0 | $0 |
+| Biblical AI deep studies, larger model | −$0.94 | +$28.82 | +$58.80 | +$33.50 | ≤ $2 |
+| **All five** | **+$1.89** | **+$192.11** | **+$393.75** | **+$230.97** | small |
 
-(Monthly saving from using the 1-hour cache; negative means it costs more.) The larger-model prefixes are where the
+(Monthly saving from using the 1-hour cache; negative means it costs more. The Biblical AI rows and the totals were
+updated on 4 December 2026 for the longer Biblical AI instructions; they were +$1.43 and +$1.35, and −$0.80, +$24.64,
++$50.28 and +$28.65, with totals +$1.82, +$187.73, +$385.23 and +$226.12.) The larger-model prefixes are where the
 1-hour cache pays: their traffic is too thin for a 5-minute cache to stay warm until about 25,000 subscribers. Across
 all five, the 1-hour cache costs no more at any size modelled.
 
@@ -248,8 +259,9 @@ cache needs).
 - **`AI_CACHE_LARGER_MODEL_TTL=1h`** (`src/lib/ai/prompt-cache.ts`). Requests on the larger model mark their shared
   prefix for 1 hour: the coach's tools, instructions and Christian identity (chat and program drafts), and the Biblical
   AI instructions (deep studies). The everyday model always keeps the 5-minute cache, as decision 6 asks. On the
-  figures above, the three larger-model rows together cost **$6.14 a month more at 100 subscribers**, and save
-  $68.02 at 500, $184.17 at 1,000 and $385.23 at 5,000.
+  figures above, the three larger-model rows together cost **$6.27 a month more at 100 subscribers**, and save
+  $69.58 at 500, $188.34 at 1,000 and $393.75 at 5,000 (before the longer Biblical AI instructions of 4 December:
+  $6.14 more, then $68.02, $184.17 and $385.23).
 - **`AI_CACHE_PROGRAM_CATALOG=on`**. A program draft sends the plan instructions and catalog before the member's own
   context, marked for the cache, so the next draft by any member reads them. This changes the order of the prompt the
   model sees, so it is the one setting that could change what drafts say; it must be compared live before use.

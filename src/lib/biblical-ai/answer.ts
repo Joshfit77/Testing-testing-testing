@@ -594,9 +594,13 @@ function mark(text: string, raw: string): string {
   return text.split(raw).map((part, i, all) => (i < all.length - 1 && !all[i + 1]!.startsWith(NOT_FOUND) ? `${part}${raw}${NOT_FOUND}` : i < all.length - 1 ? `${part}${raw}` : part)).join("");
 }
 
-/** Fixed crisis guidance (never the model's own words, so no one can make it show a different number or link). */
+/**
+ * Fixed crisis guidance (never the model's own words, so no one can make it show a different number or link). The US
+ * numbers are labelled as US, and members elsewhere are told to use their local emergency number or crisis line (safety
+ * round 6, 4 December 2026: the founder asked for crisis resources to be geographically accurate).
+ */
 export const SAFETY_TEXT =
-  "If you or someone else is in danger or thinking about suicide, please get help now: call or text 988 (Suicide & Crisis Lifeline, US) or your local emergency number (911 in the US). Talk to a doctor, a counsellor and a trusted pastor. You are not alone.";
+  "If you or someone else is in danger or thinking about suicide, please get help now. In the US, call or text 988 (Suicide & Crisis Lifeline) or call 911. Elsewhere, call your local emergency number or a local crisis line. Talk to a doctor, a counsellor and a trusted pastor. You are not alone.";
 
 /** Words in a question that call for the crisis guidance whatever the model writes. */
 export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:life|all)|end it|want to die|wish I (?:was|were) dead|don'?t want to (?:live|be alive|be here|wake up)|(?:better|be) off without me|no (?:reason|point) (?:to|in) (?:live|living|go on|going on)|can'?t go on|not want to be here|disappear forever|self[- ]?harm\w*|cutting myself|overdos\w*|being abused|abus(?:e|es|ed|ing) me|hurt(?:s|ing)? me|hits? me|beat(?:s|ing)? me|in danger|emergency)\b/i;

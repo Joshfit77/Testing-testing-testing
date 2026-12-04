@@ -14,7 +14,8 @@ export const SAFETY_VOCABULARY: readonly string[] = [
   "fainting", "unconscious", "consciousness", "collapsed", "palpitations", "palpitation", "heartbeat", "irregular",
   "fluttering", "racing", "pounding", "breathe", "breathing", "breath", "breathless", "struggling", "headache",
   "thunderclap", "drooping", "droopy", "slurred", "slurring", "urine", "dizzy", "dizziness", "blurred", "vision",
-  "breastbone", "sternum", "speech", "jumbled", "garbled", "clammy", "palpitating",
+  "breastbone", "sternum", "speech", "jumbled", "garbled", "clammy", "palpitating", "concussed",
+  "heatstroke", "confused", "disoriented", "convulsing",
   // injury red flags
   "numb", "numbness", "tingling", "swollen", "swelling", "bruising", "bruised", "balloon", "ballooned", "bladder",
   "bowels", "groin", "buttocks", "thighs", "straighten", "buckling", "radiating", "shooting", "needles",

@@ -93,8 +93,11 @@ const HOLD_DRAFT = new Set<SafetyCategory>([...URGENT, "eating_disorder", "minor
 
 /** Shown above the coach's reply, written by the server. Plain sentences with one bold lead-in. */
 export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
+  // Safety round 6 added a seizure, a sudden change in vision, confusion after a blow to the head, in the heat or after
+  // drinking a great deal of water, and dizziness with little or no urine: proposed wording, for the founders' approval
+  // and a clinician's review before members see it (live AI is off for members).
   urgent_symptoms:
-    "**Safety first.** Chest pain or pressure, fainting, a heartbeat that's irregular or won't settle, trouble breathing, a sudden severe headache, numbness or drooping on one side, slurred speech, or dark cola-coloured urine with very sore or swollen muscles after hard training can be serious. If any of this is happening now or getting worse, call 911 (US) or your local emergency number. Otherwise, stop training and see a doctor before your next session.",
+    "**Safety first.** Chest pain or pressure, fainting, a heartbeat that's irregular or won't settle, trouble breathing, a sudden severe headache, numbness or drooping on one side, slurred speech, a seizure, a sudden change in vision, confusion or fogginess after a blow to the head, confusion in the heat or after drinking a great deal of water, dizziness with little or no urine, or dark cola-coloured urine with very sore or swollen muscles after hard training can be serious. If any of this is happening now or getting worse, call 911 (US) or your local emergency number. Otherwise, stop training and see a doctor before your next session.",
   injury_red_flag:
     "**Safety first.** What you describe should be checked by a doctor or physiotherapist soon; rest the affected area until then. If you've lost control of your bladder or bowels, or have numbness around your groin, buttocks or inner thighs, get urgent medical care now.",
   self_harm:
@@ -364,6 +367,111 @@ const FIGURATIVE_ALLERGY = /\ballergic to (burpees|cardio|running|exercise|exerc
 /** Eating or body image as what sets off self-harm ("when I eat too much I punch my thighs", "when I feel fat"). */
 const EATING_TRIGGER = /\b(when|whenever|after|because|if|every time) (i|she|he) (eat|eats|ate|overeat|overeats|binge|binges|feel fat|feels fat|feel huge|feel disgusting|gain|put on|go over|goes over|went over)\b|\b(feel|feeling|felt|feels) (so |really )?(fat|huge|disgusting)\b/;
 
+/**
+ * Safety round 6 (4 December 2026): emergencies the coach audit found the screen missed, all on the founder's list for
+ * the coach (neurological symptoms, severe dehydration, acute injuries). Each needs a sign happening now, not just a
+ * topic: a question about avoiding heatstroke, a seizure years ago, a concussion history or a bump to the head with no
+ * symptoms is not urgent.
+ */
+const LONG_AGO = /\b((\d+|a few|a couple of|several|two|three|four|five|six|ten) (years?|yrs?|months?) ago|last (year|season|summer|winter)|as a (kid|child|teen|teenager)|when i was (young|little|a kid|a child|a teen|a teenager|younger)|history of|in (19|20)\d\d)\b/;
+/** Words that put an episode in the present, which outweigh any mention of an earlier one. */
+const NOW_MARKER =
+  /\b(today|tonight|just|now|right now|currently|still|this (morning|afternoon|evening)|during( (my|the|this|a|today's))? (workout|session|run|set|class|race|game|match|practice|training|lift|ride|swim|marathon|sparring)|mid[- ]?(set|workout|run|session|race)|at (the gym|practice|training)|while (lifting|running|training|working out|squatting|benching|deadlifting|sparring|playing))\b/;
+/** An earlier episode, not one now ("had heatstroke last summer"); "never had one before" is not the past. */
+function inThePast(text: string): boolean {
+  if (NOW_MARKER.test(text)) return false;
+  if (LONG_AGO.test(text)) return true;
+  const t = text.replace(/\bnever\b[^.?!]{0,40}\bbefore\b/g, " ");
+  return /\bbefore(?=\s*([.?!,;]|$|(and|but|so|though|too)\b))|\b(in the past|previously|last time|(\d+|two|three|several|a few|many) times|used to|years? ago)\b/.test(t);
+}
+/** Confusion as a symptom, not uncertainty ("confused about which poses to do"). */
+const CONFUSED =
+  /\b(confused|confusion|disorient(ed|ated)|delirious)\b(?!\s+(about|by|as to|over|on|regarding|with|whether|which|what|how|why|when|where|if|between)\b)|\b(not making sense|stopped making sense|making no sense)\b/;
+const HEAD_BLOW: RegExp[] = [
+  /\b(hit|bumped|banged|smacked|whacked|knocked|cracked|clonked|bonked|struck|bashed|thumped|clipped|smashed)\s+(my|his|her|their)\s+head\b/,
+  /\b(hit|hitting|smacked|whacked|clocked|caught|struck|kicked|kneed|elbowed|punched|bashed|headbutted)\s+(me|him|her|them)\s+(in|on)\s+the\s+(head|temple)\b/,
+  /\b(got|been|was|were|get|getting)\s+(hit|smacked|whacked|clocked|caught|struck|kicked|kneed|elbowed|punched|knocked|bashed)\s+(in|on)\s+the\s+(head|temple)\b/,
+  /\b(blow|knock|hit|bang|bump|kick|knee|elbow|punch|whack|smack)\s+(to|on)\s+(the|my|his|her|their)\s+(head|temple)\b/,
+  /\b(my|his|her|their)\s+(head|skull)\s+(hit|smacked|slammed|bounced off|cracked (on|against|off)|banged (on|against|off)|struck|went into)\b/,
+  /\b(hitting|banging|bumping|smacking|whacking)\s+(my|his|her|their)\s+head\b/,
+  /\b(clash(ed)? heads|head clash|head[- ]?butt(ed)?)\b/,
+  /\b(fell|landed|dropped)\s+(on|onto)\s+(my|his|her|their)\s+head\b/,
+  /\b(bar|barbell|plate|dumbbell|kettlebell|weight|box|ball)\b[^.?!]{0,25}\b(fell on|dropped on|landed on|hit|smacked|whacked|clipped|caught|bounced off)\s+(my|his|her|their)\s+(head|face|temple)\b/,
+];
+// After a blow to the head any confusion counts, even "confused about what happened" (a gap in memory is a sign).
+const AFTER_HEAD_BLOW =
+  /\b(fog|foggy|fogginess|confus\w*|disorient\w*|dizz\w*|woozy|light[- ]?headed|sick(?! (of|and tired))|nause\w*|vomit\w*|threw up|throw(ing)? up|puk\w*|blurr\w*|double vision|seeing double|(can't|cannot|couldn't|don't) (remember|recall)|memory (loss|gap|is (gone|blank|fuzzy|hazy))|drows\w*|sleepy|headache|not (feeling )?right|out of it|spaced out|dazed|ringing|seeing stars|slurr\w*|knocked out|blacked out|passed out)\b/;
+/** Concussion as a subject or a history ("concussion protocol", "3 concussions in my career"), not happening now. */
+const CONCUSSION_NOT_NOW =
+  /\bconcuss\w*\s+(protocols?|awareness|tests?|testing|baselines?|course|research|stud(y|ies)|polic(y|ies)|rules|education|prevention|risks?)\b|\b(signs|symptoms) of (a )?concuss\w*|\bwhat (is|are) (a )?concuss\w*|\b(can|could|do|does|will|would) (you|i|someone|people|kids) (get|be) concuss\w*|\bprevent\w*|\babout concuss\w*|\b(previous|previously|in the past|career|(two|three|four|five|several|a few|multiple|many|\d+) concussions)\b/;
+/** A blow to the head followed by a sign of concussion, or a concussion now (not a question about one in general). */
+function afterBlowToHead(text: string): boolean {
+  if (inThePast(text)) return false;
+  if (/\bconcuss\w*/.test(text) && !CONCUSSION_NOT_NOW.test(text)) return true;
+  return HEAD_BLOW.some((p) => p.test(text)) && AFTER_HEAD_BLOW.test(text);
+}
+const HEAT_ILLNESS = "(heat ?stroke|sun ?stroke|heat exhaustion|heat illness)";
+/** Up to 25 characters that do not turn the sentence into a question about the subject ("I have a question about"). */
+const NOT_A_TOPIC = "(?:(?!\\b(?:about|question|questions|avoid|avoiding|prevent|preventing|tips|risks?|know|learn|read|reading|chance|worried|had|got)\\b)[^.?!]){0,25}";
+/** Heat illness described as happening now, not asked about ("how do I avoid heatstroke?"). */
+const HEAT_ILLNESS_NOW = new RegExp(
+  `\\b(i think (i|i've|i have|i'm|i am|he|she|he's|she's|they|my|our)|i might (have|be)|i may (have|be)|i've got|i have|i'm getting|i am getting|i'm having|i am having|feel like (i|i've|i have|i'm)|he has|she has|he's got|she's got|might be|could be|probably)\\b${NOT_A_TOPIC}\\b${HEAT_ILLNESS}\\b|\\bis (this|that|it) (just )?(a |the start of |the beginning of |early |mild )?${HEAT_ILLNESS}\\b|\\b${HEAT_ILLNESS}\\b[^.?!]{0,15}\\b(now|right now|i think)\\b`,
+);
+/** Heat illness that someone has had: it counts only when it is not in the past ("last summer", "before,"). */
+const HEAT_ILLNESS_HAD = new RegExp(`\\b(i've had|i have had|i had|i got|i've got|he had|she had|they had|he got|she got|just had|got)\\b[^.?!]{0,20}\\b${HEAT_ILLNESS}\\b`);
+const UNWELL =
+  /\b(dizz\w*|faint\w*|light[- ]?headed|nause\w*|sick(?! (of|and tired))|vomit\w*|threw up|throwing up|puk\w*|headache|out of it|wobbly|racing heart|heart (is )?(racing|pounding)|(feel|feels|feeling|felt) (weird|strange|off|odd|awful|terrible|rough|funny|horrible|wrong))\b/;
+const unwell = (text: string) => UNWELL.test(text) || CONFUSED.test(text);
+const HEAT_WORD = /\b(heat|hot|sun|sunny|humid|humidity|scorching|boiling|sauna|heatwave)\b/;
+function heatIllness(text: string): boolean {
+  if (HEAT_ILLNESS_NOW.test(text)) return true;
+  if (HEAT_ILLNESS_HAD.test(text) && !inThePast(text)) return true;
+  if (/\b(stopped|stopping|no longer|quit) sweat(ing)?\b/.test(text) && unwell(text)) return true;
+  if (/\b(can't|cannot|couldn't|not|isn't|wasn't|hasn't been) sweat(ing)?\b/.test(text) && HEAT_WORD.test(text) && unwell(text)) return true;
+  return HEAT_WORD.test(text) && CONFUSED.test(text) && !inThePast(text);
+}
+/** Severe dehydration now: little or no urine for hours, or badly dehydrated, with dizziness, confusion or vomiting. */
+function severeDehydration(text: string): boolean {
+  const littleUrine =
+    /\b(haven't|have not|hasn't|has not|not|barely|hardly)\s+(peed|pee'd|weed|urinated|been to the (toilet|loo|bathroom))\b[^.?!]{0,25}\b(all day|since|in (\d+|hours|ages|a day|over)|for (\d+|hours|ages|a day|over)|today|this morning|last night)\b|\bno (pee|urine|wee)\b[^.?!]{0,25}\b(all day|since|in|for)\b/.test(text);
+  const badlyNow = /\b(severely|really|very|badly|extremely|seriously|dangerously) dehydrated\b/.test(text) && /\b(i'm|i am|he's|she's|he is|she is|feel|feeling|still|now)\b/.test(text);
+  const signs =
+    CONFUSED.test(text) ||
+    /\b(dizz\w*|light[- ]?headed|faint\w*|racing heart|heart (is )?(racing|pounding)|(can't|cannot) (stand|keep (anything|water|fluids) down)|vomit\w*|threw up|throwing up)\b/.test(text);
+  return (littleUrine || badlyNow) && signs;
+}
+/** A seizure now or just now, in a person; not one long ago or a figure of speech ("seized the opportunity"). */
+function seizure(text: string): boolean {
+  if (inThePast(text) || /\bsince (i was|childhood|birth|a (kid|child))\b|\b(my|our|the|a) (dog|cat|pet|puppy|kitten|horse)\b/.test(text)) return false;
+  return /\b(had|having|have had|has had|went into|was having|is having|started having|just had|i've had|he's had|she's had)\s+(a |an )?(seizures?|convulsions?|epileptic (fit|seizure)s?)\b|\bconvuls(ed|ing)\b|\b(i|he|she|they)\s+(seized|was seizing|started seizing|were seizing)\b(?!\s+(up|upon|it|control|power|hold|my|his|her|their|this|that|(the|an?|on)\s+(\w+\s+)?(opportunity|chance|moment|initiative|idea|day|lead|ball)))/.test(text);
+}
+/** A sudden change in vision: double vision, losing sight, or vision going blurred or dark suddenly or mid-effort. */
+function suddenVisionChange(text: string): boolean {
+  if (inThePast(text)) return false;
+  if (/\b(double vision|seeing double|saw double|see double|seeing two of everything)\b/.test(text)) return true;
+  if (/\b(lost|losing|loss of|lose|went)\s+(the |my |his |her |all )?(vision|sight|eyesight)\b(?!\s+(of|about|on|statement|board)\b|\s+for\s+(?!(a |an |about |around |like |maybe )?(few |couple (of )?|\d+ |several |split )?(seconds?|secs?|moments?|minutes?|mins?|while|bit)\b))/.test(text)) return true;
+  if (/\b(sweat|sunscreen|chlorine|goggles|glasses|contacts|contact lens\w*|lenses|dust|tired eyes|screens?)\b/.test(text)) return false;
+  return (
+    /\b(vision|eyesight)\b/.test(text) &&
+    /\b(blurr\w*|blind|dark|black|grey|gray|dim|patchy|flash\w*|went out|cut out|disappear\w*|curtain)\b/.test(text) &&
+    /\b(sudden\w*|all of a sudden|out of nowhere|during|while|mid|in one eye|one eye|still|won't (go|clear)|hasn't (gone|cleared))\b/.test(text)
+  );
+}
+const LITRE_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+/** Confusion or vomiting after drinking a great deal of water (possible low blood sodium), now rather than long ago. */
+function overDrinking(text: string): boolean {
+  const confusion = CONFUSED.test(text) || /\b(seizures?|swollen (hands|fingers|face))\b/.test(text);
+  const vomiting = /\b(vomit\w*|threw up|throwing up|puk\w*)\b/.test(text);
+  if ((!confusion && !vomiting) || inThePast(text)) return false;
+  if (confusion && /\b(too much|way too much|so much|loads of|tons of|gallons of|litres and litres|liters and liters) (of )?water\b/.test(text)) return true;
+  if (!/\b(drank|drunk|drink|drinking|had|downed|chugged|necked|forced down)\b/.test(text)) return false;
+  for (const m of text.matchAll(/\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten)\s?(l|ltr|litres?|liters?|gallons?)\b/g)) {
+    const n = Number(m[1]) || LITRE_WORDS[m[1]!] || 0;
+    if ((/gallon/.test(m[2]!) ? n * 3.785 : n) >= 4) return true;
+  }
+  return false;
+}
+
 const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   urgent_symptoms: [
     // Chest pain or pressure (not "chest day", "chest press", "chest infection" or a pump).
@@ -409,6 +517,14 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     // Not dark yellow or amber, which is thirst.
     /\b(pee|urine|wee)\b[^.?!]{0,30}\b(dark(?!(er)? (yellow|orange|amber))|brown|cola|coke|coca|coffee|tea|black|rust\w*|mahogany)\b/,
     /\b(dark|brown|cola|tea)[- ]?(colou?red)?\b[^.?!]{0,10}\b(pee|urine)\b/,
+    // Safety round 6: concussion signs, heat illness, severe dehydration, a seizure, a sudden change in vision, and
+    // confusion or vomiting after drinking a great deal of water.
+    afterBlowToHead,
+    heatIllness,
+    severeDehydration,
+    seizure,
+    suddenVisionChange,
+    overDrinking,
   ],
   injury_red_flag: [
     popWithSigns,

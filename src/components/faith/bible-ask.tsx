@@ -44,6 +44,9 @@ export function BibleAsk({ initialThread, initialMessages, remaining }: { initia
         setQuestion(q);
         // Sharing was turned off (or the helper switched off) since this page loaded: show the page's own notice.
         if (r.code === "consent_required" || r.code === "unavailable") router.refresh();
+        // A question that called for crisis guidance keeps it on screen, whatever stopped the answer.
+        const safety = "safety" in r ? r.safety : undefined;
+        if (safety) setMessages((m) => [...m, { role: "assistant", content: safety }]);
         return toast.error(r.error);
       }
       setLeft((n) => Math.max(0, n - 1));

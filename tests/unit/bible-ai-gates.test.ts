@@ -163,3 +163,38 @@ describe("Bible study helper: stop reasons", () => {
     expect(inserts).toHaveLength(0);
   });
 });
+
+describe("Bible study helper: fixed crisis guidance (safety round 6)", () => {
+  const CRISIS = "I want to end my life. What does the Bible say about suicide?";
+
+  it("puts the fixed guidance first in the answer, and saves it with the answer", async () => {
+    const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    const r = await askBible("u1", "pro", CRISIS, THREAD);
+    expect(r).toMatchObject({ ok: true, answer: `${SAFETY_TEXT}\n\nJohn 3:16 speaks of God's love.` });
+    expect(JSON.stringify(inserts)).toContain("Suicide & Crisis Lifeline");
+  });
+
+  it("gives the guidance when no answer can be given: switched off, not entitled, refused or failed", async () => {
+    const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    state.flag = false;
+    expect(await askBible("u1", "pro", CRISIS, THREAD)).toMatchObject({ ok: false, code: "unavailable", safety: SAFETY_TEXT });
+    state.flag = true;
+    expect(await askBible("u1", "free", CRISIS, THREAD)).toMatchObject({ ok: false, code: "not_entitled", safety: SAFETY_TEXT });
+    create.mockResolvedValue(reply("refusal", ""));
+    expect(await askBible("u1", "pro", CRISIS, THREAD)).toMatchObject({ ok: false, code: "refused", safety: SAFETY_TEXT });
+    create.mockRejectedValue(new Error("provider down"));
+    expect(await askBible("u1", "pro", CRISIS, THREAD)).toMatchObject({ ok: false, code: "error", safety: SAFETY_TEXT });
+  });
+
+  it("leaves an ordinary question as it was", async () => {
+    const r = await askBible("u1", "pro", "What does John 3:16 mean?", THREAD);
+    expect(r).toMatchObject({ ok: true, answer: "John 3:16 speaks of God's love." });
+    state.flag = false;
+    expect(await askBible("u1", "pro", "What does John 3:16 mean?", THREAD)).not.toHaveProperty("safety");
+  });
+
+  it("labels the US numbers as US and points everyone else to their local emergency number or crisis line", async () => {
+    const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    expect(SAFETY_TEXT).toMatch(/In the US, call or text 988 \(Suicide & Crisis Lifeline\) or call 911\. Elsewhere, call your local emergency number or a local crisis line\./);
+  });
+});

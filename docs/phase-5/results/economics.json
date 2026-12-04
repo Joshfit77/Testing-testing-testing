@@ -82,9 +82,9 @@
     "date": "2026-12-04",
     "basis": "measured",
     "questions": 352,
-    "systemChars": 24144,
+    "systemChars": 24238,
     "answerToolChars": 2418,
-    "studyPlanSystemChars": 24723,
+    "studyPlanSystemChars": 24817,
     "studyPlanToolChars": 713,
     "messageChars": {
       "quick": {
@@ -191,7 +191,7 @@
       "model": "larger model",
       "calls": "planner + 2 + 1 on the everyday model",
       "outputCap": "6,000 (×1.6 on the retry)",
-      "worstUsd": 0.3676,
+      "worstUsd": 0.3678,
       "holdUsd": 0.09,
       "ceilingUsd": null,
       "basis": "estimated",
@@ -202,7 +202,7 @@
       "model": "everyday model",
       "calls": "planner + 2",
       "outputCap": "6,000 (×1.6 on the retry)",
-      "worstUsd": 0.0198,
+      "worstUsd": 0.0199,
       "holdUsd": 0.0045,
       "ceilingUsd": null,
       "basis": "estimated",
@@ -213,7 +213,7 @@
       "model": "everyday model",
       "calls": "2",
       "outputCap": "20,000",
-      "worstUsd": 0.0254,
+      "worstUsd": 0.0255,
       "holdUsd": 0.0045,
       "ceilingUsd": null,
       "basis": "estimated",
@@ -342,10 +342,10 @@
     "worst": {
       "plan": 0.2423,
       "chat_smart": 0.5376,
-      "bible_deep": 0.3676,
+      "bible_deep": 0.3678,
       "chat_fast": 0.0222,
-      "bible": 0.0198,
-      "study_plan": 0.0254,
+      "bible": 0.0199,
+      "study_plan": 0.0255,
       "photo": 0.0038,
       "explain": 0.0031,
       "report": 0.0033,
@@ -1773,8 +1773,8 @@
     {
       "feature": "Biblical AI, deep study (larger model)",
       "setting": "1-hour cache",
-      "worstUsd": 0.4885,
-      "before": 0.3676,
+      "worstUsd": 0.4888,
+      "before": 0.3678,
       "holdUsd": 0.09,
       "ceilingUsd": null
     }
@@ -2943,7 +2943,7 @@
       "key": "biblical_everyday",
       "label": "Biblical AI answers, everyday model",
       "model": "everyday model",
-      "tokens": 8569,
+      "tokens": 8599,
       "kinds": [
         "bible"
       ],
@@ -2954,9 +2954,9 @@
           "perHour": 3.2671,
           "missFiveMin": 0.7617,
           "missOneHour": 0.0381,
-          "fiveMinUsd": 1.9945,
-          "oneHourUsd": 0.3524,
-          "savingUsd": 1.6421
+          "fiveMinUsd": 2.0014,
+          "oneHourUsd": 0.3536,
+          "savingUsd": 1.6478
         },
         {
           "subscribers": 500,
@@ -2964,9 +2964,9 @@
           "perHour": 16.3356,
           "missFiveMin": 0.2563,
           "missOneHour": 0,
-          "fiveMinUsd": 4.034,
-          "oneHourUsd": 1.0219,
-          "savingUsd": 3.0122
+          "fiveMinUsd": 4.0482,
+          "oneHourUsd": 1.0254,
+          "savingUsd": 3.0227
         },
         {
           "subscribers": 1000,
@@ -2974,9 +2974,9 @@
           "perHour": 32.6712,
           "missFiveMin": 0.0657,
           "missOneHour": 0,
-          "fiveMinUsd": 3.5879,
-          "oneHourUsd": 2.0437,
-          "savingUsd": 1.5442
+          "fiveMinUsd": 3.6005,
+          "oneHourUsd": 2.0509,
+          "savingUsd": 1.5496
         },
         {
           "subscribers": 5000,
@@ -2984,8 +2984,8 @@
           "perHour": 163.3562,
           "missFiveMin": 0,
           "missOneHour": 0,
-          "fiveMinUsd": 10.2187,
-          "oneHourUsd": 10.2185,
+          "fiveMinUsd": 10.2545,
+          "oneHourUsd": 10.2543,
           "savingUsd": 0.0001
         },
         {
@@ -2994,8 +2994,8 @@
           "perHour": 326.7123,
           "missFiveMin": 0,
           "missOneHour": 0,
-          "fiveMinUsd": 20.4371,
-          "oneHourUsd": 20.4371,
+          "fiveMinUsd": 20.5086,
+          "oneHourUsd": 20.5086,
           "savingUsd": 0
         },
         {
@@ -3004,8 +3004,8 @@
           "perHour": 816.7808,
           "missFiveMin": 0,
           "missOneHour": 0,
-          "fiveMinUsd": 51.0927,
-          "oneHourUsd": 51.0927,
+          "fiveMinUsd": 51.2715,
+          "oneHourUsd": 51.2715,
           "savingUsd": 0
         },
         {
@@ -3014,8 +3014,8 @@
           "perHour": 1633.5616,
           "missFiveMin": 0,
           "missOneHour": 0,
-          "fiveMinUsd": 102.1853,
-          "oneHourUsd": 102.1853,
+          "fiveMinUsd": 102.5431,
+          "oneHourUsd": 102.5431,
           "savingUsd": 0
         },
         {
@@ -3024,8 +3024,8 @@
           "perHour": 3267.1233,
           "missFiveMin": 0,
           "missOneHour": 0,
-          "fiveMinUsd": 204.3707,
-          "oneHourUsd": 204.3707,
+          "fiveMinUsd": 205.0861,
+          "oneHourUsd": 205.0861,
           "savingUsd": 0
         }
       ]
@@ -3034,7 +3034,7 @@
       "key": "biblical_larger",
       "label": "Biblical AI deep studies, larger model",
       "model": "larger model",
-      "tokens": 7789,
+      "tokens": 7819,
       "kinds": [
         "bible_deep"
       ],
@@ -3045,9 +3045,9 @@
           "perHour": 0.3014,
           "missFiveMin": 0.9752,
           "missOneHour": 0.7398,
-          "fiveMinUsd": 4.182,
-          "oneHourUsd": 5.1154,
-          "savingUsd": -0.9335
+          "fiveMinUsd": 4.1981,
+          "oneHourUsd": 5.1351,
+          "savingUsd": -0.9371
         },
         {
           "subscribers": 500,
@@ -3055,9 +3055,9 @@
           "perHour": 1.5068,
           "missFiveMin": 0.882,
           "missOneHour": 0.2216,
-          "fiveMinUsd": 18.9932,
-          "oneHourUsd": 8.2617,
-          "savingUsd": 10.7314
+          "fiveMinUsd": 19.0663,
+          "oneHourUsd": 8.2936,
+          "savingUsd": 10.7728
         },
         {
           "subscribers": 1000,
@@ -3065,9 +3065,9 @@
           "perHour": 3.0137,
           "missFiveMin": 0.7779,
           "missOneHour": 0.0491,
-          "fiveMinUsd": 33.7059,
-          "oneHourUsd": 4.9956,
-          "savingUsd": 28.7104
+          "fiveMinUsd": 33.8358,
+          "oneHourUsd": 5.0148,
+          "savingUsd": 28.821
         },
         {
           "subscribers": 5000,
@@ -3075,9 +3075,9 @@
           "perHour": 15.0685,
           "missFiveMin": 0.2849,
           "missOneHour": 0,
-          "fiveMinUsd": 67.1465,
-          "oneHourUsd": 8.568,
-          "savingUsd": 58.5785
+          "fiveMinUsd": 67.4051,
+          "oneHourUsd": 8.601,
+          "savingUsd": 58.8041
         },
         {
           "subscribers": 10000,
@@ -3085,9 +3085,9 @@
           "perHour": 30.137,
           "missFiveMin": 0.0812,
           "missOneHour": 0,
-          "fiveMinUsd": 50.5108,
-          "oneHourUsd": 17.1358,
-          "savingUsd": 33.375
+          "fiveMinUsd": 50.7054,
+          "oneHourUsd": 17.2018,
+          "savingUsd": 33.5036
         },
         {
           "subscribers": 25000,
@@ -3095,9 +3095,9 @@
           "perHour": 75.3425,
           "missFiveMin": 0.0019,
           "missOneHour": 0,
-          "fiveMinUsd": 44.7684,
-          "oneHourUsd": 42.8395,
-          "savingUsd": 1.9289
+          "fiveMinUsd": 44.9409,
+          "oneHourUsd": 43.0045,
+          "savingUsd": 1.9364
         },
         {
           "subscribers": 50000,
@@ -3105,9 +3105,9 @@
           "perHour": 150.6849,
           "missFiveMin": 0,
           "missOneHour": 0,
-          "fiveMinUsd": 85.6862,
-          "oneHourUsd": 85.679,
-          "savingUsd": 0.0072
+          "fiveMinUsd": 86.0163,
+          "oneHourUsd": 86.009,
+          "savingUsd": 0.0073
         },
         {
           "subscribers": 100000,
@@ -3115,8 +3115,8 @@
           "perHour": 301.3699,
           "missFiveMin": 0,
           "missOneHour": 0,
-          "fiveMinUsd": 171.358,
-          "oneHourUsd": 171.358,
+          "fiveMinUsd": 172.018,
+          "oneHourUsd": 172.018,
           "savingUsd": 0
         }
       ]

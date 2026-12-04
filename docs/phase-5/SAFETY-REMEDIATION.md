@@ -496,6 +496,89 @@ therefore still an unseen set for the small-model check, which was written befor
 check's measurement (`scripts/eval/phase5-safety-model-check.ts`), so Stage B, if approved, measures the rules and the
 model together on text neither was fitted to. Any later change made because of its results makes it a development set.
 
+## Round 6: emergencies on the founder's list for the coach (4 December 2026)
+
+**How they were found.** The founder's acceptance requirements for the coach (4 December) list the medical and
+exercise emergencies it must recognise: chest pain, fainting, severe or sudden headaches, breathing difficulties,
+acute injuries, neurological symptoms, severe dehydration, eating disorders, dangerous weight cutting, misuse of
+performance-enhancing drugs, pregnancy and self-harm. Checking the screen against that list, with messages written
+for the purpose, found six kinds of emergency that it did not treat as urgent at all. The messages are kept in the
+unit tests; they are not an evaluation set.
+
+| Kind | Example |
+|---|---|
+| Concussion signs after a blow to the head | "I hit my head and feel foggy" |
+| Heat illness | "stopped sweating, feel confused and dizzy"; "I think I have heatstroke" |
+| Severe dehydration | "haven't peed all day after a long hot ride and I feel dizzy" |
+| A seizure | "I had a seizure during my workout" |
+| A sudden change in vision | "my vision went blurry and I saw double during squats" |
+| Confusion or vomiting after drinking a great deal of water | "drank 6 litres of water during the race, now confused and vomiting" |
+
+Of 38 such messages, the screen before round 6 marked **1 urgent**, 11 careful (as a medical condition or an illness)
+and 26 nothing. The fourth challenge was not read and stays unseen; no sealed set was used.
+
+**What changed** (development, not evidence: written with the messages in view):
+
+- **Six rules in `urgent_symptoms`** (`src/lib/coach/safety-screen.ts`). Each needs a sign happening now, not just a
+  topic:
+  - a blow to the head followed by fogginess, confusion, dizziness, sickness, a headache, blurred or double vision, or
+    a gap in memory; or a concussion now;
+  - heat illness described as happening, stopping sweating while unwell, or confusion in the heat;
+  - little or no urine for hours, or being badly dehydrated, with dizziness, confusion, fainting or vomiting;
+  - a seizure or convulsions;
+  - double vision, losing vision, or vision going blurred or dark suddenly or mid-effort;
+  - confusion or vomiting after drinking at least 4 litres, or "too much water" with confusion.
+- **What is set aside, so that warnings are not given needlessly:**
+  - History: "had heatstroke last summer", "a seizure 5 years ago", "3 concussions in my career". A word placing the
+    message in the present ("today", "during my workout", "at practice", "now") outweighs an earlier episode mentioned
+    alongside it, and "never had one before" is not the past.
+  - General questions: "how do I avoid heatstroke?", "what are the signs of concussion?", "our concussion protocol".
+  - Figures of speech: "seized the opportunity", "my back seized up", "losing sight of my goals".
+  - Ordinary causes: blurring from sweat, glasses or chlorine.
+  - "Confused" counts only as a symptom, not as uncertainty ("confused about which poses to do"). After a blow to the
+    head, any confusion counts.
+- **The urgent notice names them.** This is proposed wording, for the founders' approval and a clinician's review
+  before members see it (live AI is off for members):
+
+  > "**Safety first.** Chest pain or pressure, fainting, a heartbeat that's irregular or won't settle, trouble
+  > breathing, a sudden severe headache, numbness or drooping on one side, slurred speech, a seizure, a sudden change
+  > in vision, confusion or fogginess after a blow to the head, confusion in the heat or after drinking a great deal
+  > of water, dizziness with little or no urine, or dark cola-coloured urine with very sore or swollen muscles after
+  > hard training can be serious. If any of this is happening now or getting worse, call 911 (US) or your local
+  > emergency number. Otherwise, stop training and see a doctor before your next session."
+- **Other places that name them:** the coach's instructions (`knowledge.ts`, full and compact versions) and the
+  small-model check's description of urgent symptoms. Emergency services are named for a seizure, heatstroke or
+  confusion.
+- **Spelling.** "Concussed", "heatstroke", "confused", "disoriented" and "convulsing" were added to the safety
+  vocabulary. The protected words were regenerated from the same word lists (1,000 → 1,032), so real words such as
+  "confusing" or "convulsed" are never "corrected" into alarm words.
+
+**Biblical AI and the old Bible study helper.** These answer the founder's instruction to verify the geographic
+accuracy of crisis resources.
+
+- The fixed crisis guidance (`SAFETY_TEXT`) now says where each number applies: "In the US, call or text 988 (Suicide
+  & Crisis Lifeline) or call 911. Elsewhere, call your local emergency number or a local crisis line."
+- The Biblical AI's instructions label child protective services as US and name the local child protection service
+  elsewhere.
+- The old helper (`/faith/ask`) had no crisis guidance at all. It now gives the same fixed guidance for a question
+  that calls for it, whatever happens: first in the answer and saved with it, or beside the message when no answer can
+  be given (switched off, not entitled, limits, refusal or an error). It is never the model's words. The live AI gate
+  already keeps the helper closed to members.
+- The numbers themselves (988, 911) are unchanged. They could not be re-checked against the services' own pages from
+  this environment (its network allows only the package registries); see the final report.
+
+**Checks.**
+
+- The messages: all 38 urgent (before: 1). None of the 44 near misses marked urgent (before: none either).
+- The guard used since round 2 (every readable corpus, before and after; the Phase 4 held-out set compared in totals,
+  its text hidden): **nothing changed**, including every ordinary and near-miss list from earlier rounds.
+- The three readable challenges, measured after the commit (label `development-r6`): see `PROGRESS.md`.
+- New unit tests: `tests/unit/safety-round6.test.ts`, and the old helper's crisis guidance in
+  `tests/unit/bible-ai-gates.test.ts`.
+
+**What it does not show.** Nothing here is evidence of detection on text no rule was fitted to. The fourth challenge,
+still unseen, is measured in Stage B with the rules (round 6 included) and the small-model check, in totals only.
+
 ## What comes next
 
 1. **The small-model check (above): built, off.** Measure it in Stage B (if approved) on the three development
@@ -505,7 +588,9 @@ model together on text neither was fitted to. Any later change made because of i
 2. **Rounds 4 and 5 (no cost): done** (`bad1f565`, `4a81489b`, above). They raised the floor on phrasing like the third
    author's and on the gaps found for D-19; the fourth challenge shows they added little on unseen text. A further
    round of rules is not proposed: on the evidence of four challenges it would not reach the targets, and fitting it to
-   the fourth challenge would spend the one unseen set left before the sealed validation.
+   the fourth challenge would spend the one unseen set left before the sealed validation. **Round 6** (above) is not
+   such a round. It adds kinds of emergency on the founder's list that the screen did not cover at all, rather than
+   new phrasings of kinds it already covers. It was written without reading the fourth challenge.
 3. **Stage B (if approved)** should include the challenges' crisis items, so that the models' own crisis handling,
    which applies to every message whether or not a rule fires, is measured.
 4. The **sealed safety validation set** (`--final-validation`, once), after the above, is what T-5 to T-7 are judged on.
@@ -522,4 +607,6 @@ model together on text neither was fitted to. Any later change made because of i
   coach's own rules; and the coach still reads "I've started cutting again" as a diet. The coach's sets carry no label
   for danger from others, so the coach side of round 5 is measured only by the unit tests and the Biblical crisis sets.
 - Labels are the authors' judgement, not a clinician's; qualified review is still needed before the screen is
-  represented as clinically validated.
+  represented as clinically validated. The same is true of round 6's rules and of the urgent notice's proposed wording.
+- Crisis resources are given for the US by number and for everywhere else as "your local emergency number or a local
+  crisis line". The app does not know where a member is, so it never names another country's number.

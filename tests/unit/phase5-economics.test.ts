@@ -93,13 +93,15 @@ describe("phase5-economics: a member's month under the server's rules", () => {
     for (const w of results.worstMonth) expect(w.overshootUsd).toBeCloseTo(0.92, 2);
     for (const w of results.worstMonthCacheSettings) expect(w.overshootUsd).toBeCloseTo(1.03, 2);
     expect(results.worstMonthCacheSettings.find((w) => w.budget === 1.4)!.worstMonthUsd).toBeCloseTo(2.43, 2);
-    expect(results.worstSingleRequestCacheSettings.find((w) => w.feature.startsWith("Biblical AI, deep study") && w.setting === "1-hour cache")!.worstUsd).toBeCloseTo(0.477, 3);
+    expect(results.worstSingleRequestCacheSettings.find((w) => w.feature.startsWith("Biblical AI, deep study") && w.setting === "1-hour cache")!.worstUsd).toBeCloseTo(0.4888, 3); // 0.4773 until the founder's decisions D-19 to D-21 and safety round 6 (4 December 2026) lengthened the Biblical AI instructions
     const larger = ["coach_chat_larger", "coach_draft", "biblical_larger"];
     const saving = (n: number) => results.caching.filter((c) => larger.includes(c.key)).reduce((a, c) => a + c.bySubscribers.find((b) => b.subscribers === n)!.savingUsd, 0);
-    expect(saving(100)).toBeCloseTo(-6.14, 2);
-    expect(saving(500)).toBeCloseTo(68.02, 2);
-    expect(saving(1000)).toBeCloseTo(184.17, 2);
-    expect(saving(5000)).toBeCloseTo(385.23, 2);
+    // -6.14, 68.02, 184.17 and 385.23 until D-19 to D-21 and safety round 6 (4 December 2026) lengthened the Biblical
+    // AI instructions; ECONOMICS.md 5 and 5.1 quote both.
+    expect(saving(100)).toBeCloseTo(-6.275, 2);
+    expect(saving(500)).toBeCloseTo(69.585, 2);
+    expect(saving(1000)).toBeCloseTo(188.343, 2);
+    expect(saving(5000)).toBeCloseTo(393.755, 2);
     const chat1000 = results.caching.find((c) => c.key === "coach_chat_larger")!.bySubscribers.find((b) => b.subscribers === 1000)!;
     const average = (miss: number, ttl: "5m" | "1h") => miss * chatTurnCost("smart", false, undefined, ttl) + (1 - miss) * chatTurnCost("smart", true, undefined, ttl);
     expect(average(chat1000.missFiveMin, "5m")).toBeCloseTo(0.085, 2);
