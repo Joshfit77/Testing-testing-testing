@@ -14,6 +14,7 @@ import { WELLNESS_CONTEXT_OFF_LINE } from "@/lib/domain/health-ai-sharing";
 import { inertText, untrustedBlock } from "@/lib/ai/untrusted";
 import { JOURNAL_KIND_LABELS, type SharedJournalEntry } from "@/lib/domain/journal";
 import type { CoachMemory } from "./memory";
+import { FULL_DAY_MEALS } from "./nutrition-analysis";
 
 export interface SnapshotSet {
   reps: number | null;
@@ -87,11 +88,24 @@ export interface AthleteSnapshot {
   goalWeightKg: number | null;
   weeklyChangeKg: number | null;
   activity: string | null;
-  budget: { maintenance: number; calories: number; protein_g: number; carbs_g: number; fat_g: number; floored: boolean } | null;
+  /**
+   * The app's budget. With sex not on file, maintenance is the midpoint of the male and female estimates (`basis`),
+   * and `maintenanceRange` is the range the real figure lies in.
+   */
+  budget: {
+    maintenance: number;
+    calories: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+    floored: boolean;
+    basis?: "sex_specific" | "midpoint";
+    maintenanceRange?: [number, number] | null;
+  } | null;
   targets: { calories: number; protein_g: number; carbs_g: number; fat_g: number; water_ml: number; isEstimate: boolean } | null;
   todayIntake: { calories: number; protein: number; carbs: number; fat: number; items: number };
-  /** Last 7 days of logged food (days with entries only). */
-  nutritionWeek: { date: string; calories: number; protein: number }[];
+  /** Last 7 days of logged food (days with entries only), with how many of the four meal slots have entries. */
+  nutritionWeek: { date: string; calories: number; protein: number; mealsLogged: number }[];
   program: SnapshotProgram | null;
   /** Newest first. */
   workouts: SnapshotWorkout[];
@@ -243,29 +257,38 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   const lines: string[] = [];
   lines.push(`Today: ${s.today}. Units: ${u === "imperial" ? "lb/in" : "kg/cm"}.`);
 
-  // Profile & goal
-  const profile = [
-    s.age ? `age ${s.age}` : null,
-    s.sex && s.sex !== "unspecified" ? s.sex : null,
-    s.heightCm ? (u === "imperial" ? `${Math.floor(s.heightCm / 2.54 / 12)}'${Math.round((s.heightCm / 2.54) % 12)}"` : `${s.heightCm} cm`) : null,
-    s.weights.length ? `bodyweight ${w(s.weights[s.weights.length - 1]!.kg)}` : null,
-  ].filter(Boolean);
-  lines.push(`Profile: ${profile.join(", ") || "not provided"}.`);
+  // Profile & goal. A missing answer is said to be missing, never left out or filled with a default, so the coach can
+  // tell "not on file" from "not mentioned" and ask instead of assuming.
+  const known: string[] = [];
+  const missing: string[] = [];
+  if (s.age) known.push(`age ${s.age}`);
+  else missing.push("age");
+  if (s.sex === "male" || s.sex === "female") known.push(s.sex);
+  else missing.push("sex");
+  if (s.heightCm) known.push(u === "imperial" ? `${Math.floor(s.heightCm / 2.54 / 12)}'${Math.round((s.heightCm / 2.54) % 12)}"` : `${s.heightCm} cm`);
+  else missing.push("height");
+  if (s.weights.length) known.push(`bodyweight ${w(s.weights[s.weights.length - 1]!.kg)}`);
+  const profileParts = [known.join(", "), missing.length ? `not on file: ${missing.join(", ")}` : "", s.weights.length ? "" : "no bodyweight logged in the last 90 days"];
+  lines.push(`Profile: ${profileParts.filter(Boolean).join("; ")}.`);
   const goalBits = [label(s.goal), `experience ${label(s.experience)}`];
   if (s.goalWeightKg) goalBits.push(`goal weight ${w(s.goalWeightKg)}`);
   if (s.weeklyChangeKg != null) goalBits.push(`chosen pace ${s.weeklyChangeKg > 0 ? "+" : ""}${fmtWeight(s.weeklyChangeKg, u, 2)}/week`);
   if (s.activity) goalBits.push(`daily activity ${label(s.activity)}`);
   lines.push(`Goal: ${goalBits.join(", ")}.`);
   if (s.daysPerWeek || s.sessionMinutes) lines.push(`Schedule: ${s.daysPerWeek ?? "?"} days/week, ~${s.sessionMinutes ?? "?"} min.`);
-  lines.push(`Equipment: ${s.equipment.length ? s.equipment.map(label).join(", ") : "bodyweight only"}.${s.preferredTypes.length ? ` Likes: ${s.preferredTypes.map(label).join(", ")}.` : ""}`);
+  lines.push(
+    `Equipment: ${s.equipment.length ? s.equipment.map(label).join(", ") : "not answered (ask; until they say, suggest only bodyweight exercises)"}.${s.preferredTypes.length ? ` Likes: ${s.preferredTypes.map(label).join(", ")}.` : ""}`,
+  );
   // Member-written text: one line, inside <member_text>, so it reads as their note and never as an instruction.
   if (s.limitations) lines.push(`Self-reported limitations (consented; don't diagnose; the athlete's own words): <member_text>${inertText(s.limitations, 600)}</member_text>`);
 
   // Nutrition
-  lines.push(`Diet type: ${label(s.dietType ?? "balanced")}.`);
+  lines.push(`Diet type: ${s.dietType ? label(s.dietType) : "not set (the app's budget assumes a balanced diet)"}.`);
   if (s.budget) {
+    const range = s.budget.maintenanceRange;
+    const basis = s.budget.basis === "midpoint" ? ` (sex not on file: the midpoint of the male and female estimates${range ? `, which puts it between ${range[0]} and ${range[1]} kcal` : ""})` : "";
     lines.push(
-      `Calorie budget (app estimate): maintenance ${s.budget.maintenance} kcal, goal ${s.budget.calories} kcal${s.budget.floored ? " (raised to the safe floor)" : ""}, P${s.budget.protein_g}/C${s.budget.carbs_g}/F${s.budget.fat_g} g.`,
+      `Calorie budget (app estimate): maintenance ${s.budget.maintenance} kcal${basis}, goal ${s.budget.calories} kcal${s.budget.floored ? " (raised to the safe floor)" : ""}, P${s.budget.protein_g}/C${s.budget.carbs_g}/F${s.budget.fat_g} g.`,
     );
   }
   if (s.targets) {
@@ -278,9 +301,20 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
       : "Today's food: nothing logged yet.",
   );
   if (s.nutritionWeek.length) {
-    const avgK = Math.round(s.nutritionWeek.reduce((a, d) => a + d.calories, 0) / s.nutritionWeek.length);
-    const avgP = Math.round(s.nutritionWeek.reduce((a, d) => a + d.protein, 0) / s.nutritionWeek.length);
-    lines.push(`Last 7 days food: ${s.nutritionWeek.length}/7 days logged, avg ${avgK} kcal, ${avgP} g protein.`);
+    // Today is still in progress and shown above; earlier days are averaged only with others like them, so a partly
+    // logged day never reads as a day's intake (the analyze_nutrition rule).
+    const earlier = s.nutritionWeek.filter((d) => d.date !== s.today);
+    const full = earlier.filter((d) => d.mealsLogged >= FULL_DAY_MEALS);
+    const partial = earlier.filter((d) => d.mealsLogged < FULL_DAY_MEALS);
+    const avg = (ds: typeof earlier, k: "calories" | "protein") => Math.round(ds.reduce((a, d) => a + d[k], 0) / ds.length);
+    const parts = [
+      full.length ? `${full.length} fully logged, avg ${avg(full, "calories")} kcal, ${avg(full, "protein")} g protein` : "",
+      partial.length ? `${partial.length} partly logged, at least ${avg(partial, "calories")} kcal on average (a lower bound: meals may be missing)` : "",
+    ].filter(Boolean);
+    const today = s.nutritionWeek.length > earlier.length ? " (including today, still in progress)" : "";
+    lines.push(
+      `Last 7 days food: ${s.nutritionWeek.length}/7 days logged${today}.${parts.length ? ` Earlier days: ${parts.join("; ")}.` : ""} Fully logged = entries in ${FULL_DAY_MEALS}+ of breakfast, lunch, dinner and snacks; days without entries are unknown, not zero.`,
+    );
   }
 
   // Bodyweight

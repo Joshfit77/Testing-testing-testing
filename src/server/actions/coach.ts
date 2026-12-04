@@ -14,6 +14,7 @@ import { checkNutritionTargets, coachProposalSchema } from "@/lib/coach/tools";
 import { addDays, isoDateInTz } from "@/lib/domain/dates";
 import type { Sex } from "@/lib/domain/nutrition";
 import { getActiveProgramRef } from "@/server/coach/snapshot";
+import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { approvedChangeMemory, findDuplicateMemory, MEMORY_LIMIT, memoryInputSchema } from "@/lib/coach/memory";
 import { applyModification, trainingModifySchema } from "@/lib/domain/adaptive-training";
 import type { Plan, UnitSystem } from "@/lib/domain/types";
@@ -182,12 +183,13 @@ export async function applyCoachProposalAction(messageId: string, edited?: Recor
         if (!updated?.length) return { ok: false, error: "Couldn't change this program. Use Swap in the workout logger instead." };
         message = p.scope === "next_workout" ? `Swapped ${p.from.name} for ${p.to.name} in your next session.` : `Swapped ${p.from.name} for ${p.to.name} for the rest of the program.`;
       } else if (p.kind === "nutrition_targets") {
-        const [{ data: prof }, { data: w }, { data: current }] = await Promise.all([
+        const [{ data: prof }, { data: w }, { data: current }, budgetCtx] = await Promise.all([
           supabase.from("profiles").select("sex").eq("id", user.id).maybeSingle(),
           supabase.from("weight_entries").select("weight_kg").eq("user_id", user.id).order("recorded_on", { ascending: false }).limit(1).maybeSingle(),
           supabase.from("nutrition_goals").select("water_ml").eq("user_id", user.id).maybeSingle(),
+          loadBudgetContext(supabase, user.id).catch(() => null),
         ]);
-        const errors = checkNutritionTargets(p, { sex: (prof?.sex as Sex | null) ?? null, weightKg: w ? Number(w.weight_kg) : null });
+        const errors = checkNutritionTargets(p, { sex: (prof?.sex as Sex | null) ?? null, weightKg: w ? Number(w.weight_kg) : null, maintenance: budgetCtx?.budget?.maintenance ?? null });
         if (errors.length) return { ok: false, error: errors[0]! };
         const { error } = await supabase.from("nutrition_goals").upsert({
           user_id: user.id,

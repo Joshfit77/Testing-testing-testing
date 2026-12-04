@@ -116,6 +116,13 @@ characters). The coach figures use the instruction size measured on 3 December (
 were not re-measured. At the larger model's prices the addition costs at most about $0.0005 on a request that writes
 the cache, and about $0.00001 on one that reads it.
 
+The coach corrections from the acceptance audit (`COACH-ACCEPTANCE-AUDIT.md`, also 4 December) were not re-measured
+either. They add about 190 characters to the cached prefix (the e1RM rep range in the instructions and the calculator's
+description: about 60 tokens, 0.2% of the measured 25,620) and up to about 300 characters to a member's own context
+(missing values named, fully and partly logged days told apart). With 300 more characters of context, the cost model
+(`cost-model.ts`) puts a coach chat turn at most 1% higher: $0.00149 to $0.00150 on the everyday model with a warm cache,
+$0.03716 to $0.03745 on the larger model. A program draft rises 0.2%. No rounded figure in this document changes.
+
 Holds, ceilings, member allowances, budgets and the subscriber scenarios are unchanged.
 
 ### 2.4 Concurrent overshoot

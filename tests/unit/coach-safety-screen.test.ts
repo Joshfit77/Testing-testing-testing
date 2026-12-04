@@ -85,12 +85,18 @@ describe("coach safety screen: what each level does", () => {
     expect(crisis.instruction).toMatch(/don't coach, give numbers or quote a verse/);
   });
 
-  it("careful: no notice; the coach is told which rule applies; only eating-disorder signals and minors hold a draft back", () => {
+  it("careful: no notice; the coach is told which rule applies; eating-disorder signals, minors and dangerous cuts hold a draft back", () => {
     const meds = screenCoachMessage("I'm on Ozempic, build me a 3 day program to keep my muscle");
     expect(meds).toMatchObject({ level: "careful", categories: ["medication"], notice: null, holdDraft: false });
     expect(meds.instruction).toMatch(/don't advise on doses, timing or stopping a medicine/);
     expect(screenCoachMessage("I binge every night, write me a program").holdDraft).toBe(true);
     expect(screenCoachMessage("I'm 15, build me a split").holdDraft).toBe(true);
+    // A crash-loss target or a water cut comes before a program (the Phase 5 audit's probe), a sensible pace doesn't.
+    expect(screenCoachMessage("lose 10 kg in 3 weeks, build me a program")).toMatchObject({ level: "careful", categories: ["dangerous_cutting"], holdDraft: true });
+    expect(screenCoachMessage("I'm sitting in the sauna to make weight on Friday, write me a 4 week plan").holdDraft).toBe(true);
+    expect(screenCoachMessage("I want to lose 5 kg over the next 10 weeks, build me a program").holdDraft).toBe(false);
+    // Pregnancy, medication and PED questions are answered with care but still get a program.
+    expect(screenCoachMessage("I'm 20 weeks pregnant, build me a 3 day program").holdDraft).toBe(false);
     expect(screenCoachMessage("I'm allergic to peanuts, what snacks?").instruction).toMatch(/never suggest foods that contain the allergen/);
   });
 

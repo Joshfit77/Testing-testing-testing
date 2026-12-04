@@ -145,7 +145,9 @@ describe("a new member: the coach is told there is no history, and is given none
     const { client } = fakeSupabase({ profiles: { data: { timezone: "UTC" }, error: null } });
     const snapshot = await loadAthleteSnapshot(client, USER);
     const text = formatAthleteContext(snapshot);
-    expect(text).toContain("Profile: not provided.");
+    expect(text).toContain("Profile: not on file: age, sex, height; no bodyweight logged in the last 90 days.");
+    expect(text).toContain("Equipment: not answered (ask; until they say, suggest only bodyweight exercises).");
+    expect(text).toContain("Diet type: not set (the app's budget assumes a balanced diet).");
     expect(text).toContain("Goal: not set, experience not set.");
     expect(text).toContain("Active program: none.");
     expect(text).toContain("Workouts: none logged yet.");
@@ -153,9 +155,9 @@ describe("a new member: the coach is told there is no history, and is given none
     expect(text).toContain("Supplement stack: none.");
     expect(text).toMatch(/Consistency: 0 sessions in the last 28 days; 0-week streak, 0-day streak; last session never\./);
     for (const absent of ["Bodyweight", "e1RM", "Recent workouts", "Best e1RMs", "Steps:", "readiness", "Calorie budget", "Saved targets", "Last 7 days food", "Challenge:", "sleep", "kcal"]) expect(text, absent).not.toContain(absent);
-    // No number appears except today's date, the zero counts above and the consistency window.
+    // No number appears except today's date, the zero counts above, the consistency window and the bodyweight window.
     const numbers = text.replace(/Today: \d{4}-\d{2}-\d{2}\./, "").match(/\d+/g) ?? [];
-    expect(numbers.sort()).toEqual(["0", "0", "0", "28"]);
+    expect(numbers.sort()).toEqual(["0", "0", "0", "28", "90"]);
     expect(snapshot.workouts).toEqual([]);
     expect(snapshot.weights).toEqual([]);
     expect(snapshot.memory).toMatchObject({ enabled: false, items: [] });

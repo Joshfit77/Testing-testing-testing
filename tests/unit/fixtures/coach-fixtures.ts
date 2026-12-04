@@ -34,9 +34,9 @@ export function athleteFixture(overrides: Partial<AthleteSnapshot> = {}): Athlet
     targets: { calories: 2330, protein_g: 185, carbs_g: 220, fat_g: 75, water_ml: 3000, isEstimate: true },
     todayIntake: { calories: 900, protein: 70, carbs: 80, fat: 30, items: 4 },
     nutritionWeek: [
-      { date: "2026-10-17", calories: 2200, protein: 160 },
-      { date: "2026-10-18", calories: 2400, protein: 175 },
-      { date: "2026-10-19", calories: 900, protein: 70 },
+      { date: "2026-10-17", calories: 2200, protein: 160, mealsLogged: 4 },
+      { date: "2026-10-18", calories: 2400, protein: 175, mealsLogged: 3 },
+      { date: "2026-10-19", calories: 900, protein: 70, mealsLogged: 2 },
     ],
     program: {
       name: "Strength Builder",

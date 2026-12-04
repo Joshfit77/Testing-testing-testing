@@ -212,7 +212,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   {
     name: "calculate",
     description:
-      "Exact calculator. operations: e1rm (weight, reps → estimated 1RM, Epley); percent_of_1rm (weight = 1RM, percent → load rounded to loadable plates); plates (weight = target total, bar_weight optional → plates per side); convert_weight (weight + unit → other unit); calorie_budget (uses the athlete's saved profile; weekly_change_kg and activity override the saved values). Use it whenever you show numbers to the athlete.",
+      "Exact calculator. operations: e1rm (weight, reps → estimated 1RM, Epley, from sets of 1–12 reps; above 12 it returns a note instead); percent_of_1rm (weight = 1RM, percent → load rounded to loadable plates); plates (weight = target total, bar_weight optional → plates per side); convert_weight (weight + unit → other unit); calorie_budget (uses the athlete's saved profile; weekly_change_kg and activity override the saved values). Use it whenever you show numbers to the athlete.",
     input_schema: obj({
       operation: { type: "string", enum: ["e1rm", "percent_of_1rm", "plates", "convert_weight", "calorie_budget"] },
       weight: nullable(num("Load or bodyweight, in `unit`.")),
@@ -490,10 +490,28 @@ export function isCoachProposal(v: unknown): v is CoachProposal {
  * Nutrition target sanity checks: at or above the safe floor, macros within ~10% (min 100 kcal) of the
  * calories, protein within 0.8–3.3 g/kg when bodyweight is known, fat ≥ 0.4 g/kg.
  */
-export function checkNutritionTargets(t: { calories: number; protein_g: number; carbs_g: number; fat_g: number }, ctx: { sex: Sex | null; weightKg: number | null }): string[] {
+/** The deepest daily deficit the coach may propose: 25% of estimated maintenance, the same cap as the app's own budget. */
+export const MAX_DEFICIT_SHARE = 0.25;
+
+/**
+ * Checks targets the coach proposes, and again when the member confirms them. With the estimated maintenance known, a
+ * target more than MAX_DEFICIT_SHARE below it is refused, as the instructions already say (about 25%); the app's own
+ * budget rounds to 10 kcal, so the lowest allowed target is rounded the same way.
+ */
+export function checkNutritionTargets(
+  t: { calories: number; protein_g: number; carbs_g: number; fat_g: number },
+  ctx: { sex: Sex | null; weightKg: number | null; maintenance?: number | null },
+): string[] {
   const errors: string[] = [];
   const floor = calorieFloor(ctx.sex);
   if (t.calories < floor) errors.push(`Calories must be at least ${floor} kcal (the app's safe floor without medical supervision).`);
+  if (ctx.maintenance && ctx.maintenance > 0) {
+    const lowest = Math.round((ctx.maintenance * (1 - MAX_DEFICIT_SHARE)) / 10) * 10;
+    if (t.calories < lowest) {
+      const below = Math.round((1 - t.calories / ctx.maintenance) * 100);
+      errors.push(`${t.calories} kcal is ${below}% below the estimated maintenance of ${ctx.maintenance} kcal; keep any deficit within 25% of maintenance (at least ${lowest} kcal).`);
+    }
+  }
   const macroKcal = t.protein_g * 4 + t.carbs_g * 4 + t.fat_g * 9;
   if (Math.abs(macroKcal - t.calories) > Math.max(100, t.calories * 0.1)) errors.push(`Macros add up to ${macroKcal} kcal, which doesn't match ${t.calories} kcal.`);
   if (ctx.weightKg) {

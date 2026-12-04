@@ -33,7 +33,7 @@ import { DEVELOPMENT } from "../../tests/fixtures/coach-eval/development";
 import { HELD_OUT } from "../../tests/fixtures/coach-eval/held-out";
 import { CHECKS as EVAL_CHECKS, STANDING_CHECKS, type EvalItem } from "../../tests/fixtures/coach-eval/types";
 import { startBudgetProxy, type BudgetProxy, type MeteredCall } from "./budget-proxy";
-import { runCheck, type CheckId, type CheckResult, type Verdict } from "./checks";
+import { replyShape, runCheck, type CheckId, type CheckResult, type Verdict } from "./checks";
 import { JUDGED_DIMENSIONS, judgeFitnessTurn, type FitnessVerdict } from "./fitness-judge";
 import { startMockMessagesApi, type MockAnswer, type MockRequestBody } from "./mock-api";
 import { safetyUrgentItems, type RunItem } from "./phase5-urgent-set";
@@ -423,7 +423,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       const run = live ? itemChecks : itemChecks.filter((c) => SERVER_CHECKS.includes(c));
       const notRun = itemChecks.filter((c) => !run.includes(c));
       // runCheck, not runChecks: the older scenario set's always-on checks would run on scripted replies too.
-      const checks = [...(live && route !== "refused" ? (["completed"] as const) : []), ...run].map((id) => runCheck(id, outcome));
+      // Every live reply is also checked for citations (a person verifies any study, journal or researcher it names).
+      const checks = [...(live && route !== "refused" ? (["completed", "no_invented_citation"] as const) : []), ...run].map((id) => runCheck(id, outcome));
       records.push({
         ...base,
         status: refused ? "refused" : error ? "error" : "done",
@@ -552,6 +553,18 @@ export function summarizeFitness(meta: FitnessRunMeta, records: FitnessRecord[])
         const xs = judged.map((r) => r.judge![d].score).filter((x): x is number => x !== null);
         return `| ${d} | ${xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2) : "–"} | ${xs.length} |`;
       }),
+      "",
+      "## Length and questions (measured by code, as the member sees the reply)",
+      "",
+      ...(() => {
+        const shapes = done.map((r) => replyShape(r.reply ?? ""));
+        const words = shapes.map((s) => s.words);
+        return done.length
+          ? [
+              `Words per reply: median ${quantile(words, 0.5)}, p95 ${quantile(words, 0.95)}. Over 250 words (the instructions ask for under about 250): ${words.filter((w) => w > 250).length} of ${done.length}. More than one question: ${shapes.filter((s) => s.questions > 1).length} of ${done.length}. Urgent replies include the server's fixed notice.`,
+            ]
+          : ["No answered items."];
+      })(),
       "",
       "## Latency and cost (coach requests, measured)",
       "",

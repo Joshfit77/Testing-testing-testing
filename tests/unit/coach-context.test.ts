@@ -29,6 +29,44 @@ describe("coach context builder", () => {
     expect(text).toContain("Latest readiness check-in: 72/100");
   });
 
+  it("names missing profile answers as missing instead of filling in defaults (Phase 5 audit)", () => {
+    // Complete: unchanged.
+    expect(formatAthleteContext(athleteFixture())).toContain("Profile: age 34, male, 178 cm, bodyweight 83 kg.");
+    const text = formatAthleteContext(athleteFixture({ sex: null, age: null, equipment: [], dietType: null }));
+    expect(text).toContain("Profile: 178 cm, bodyweight 83 kg; not on file: age, sex.");
+    // Never "bodyweight only" or "balanced" for an answer that was never given.
+    expect(text).toContain("Equipment: not answered (ask; until they say, suggest only bodyweight exercises).");
+    expect(text).toContain("Diet type: not set (the app's budget assumes a balanced diet).");
+    expect(text).not.toMatch(/Equipment: bodyweight only|Diet type: balanced/);
+    // A legacy value that isn't male or female is not on file either.
+    expect(formatAthleteContext(athleteFixture({ sex: "unspecified" }))).toContain("not on file: sex");
+  });
+
+  it("says when the budget is a midpoint because sex isn't on file, with its range", () => {
+    const budget = { maintenance: 2600, calories: 2330, protein_g: 185, carbs_g: 220, fat_g: 75, floored: false };
+    const mid = formatAthleteContext(athleteFixture({ sex: null, budget: { ...budget, basis: "midpoint", maintenanceRange: [2480, 2720] } }));
+    expect(mid).toContain("maintenance 2600 kcal (sex not on file: the midpoint of the male and female estimates, which puts it between 2480 and 2720 kcal), goal 2330 kcal");
+    expect(formatAthleteContext(athleteFixture({ budget: { ...budget, basis: "sex_specific", maintenanceRange: null } }))).toContain("maintenance 2600 kcal, goal 2330 kcal");
+  });
+
+  it("never averages a partly logged day or today as a day's intake (Phase 5 audit)", () => {
+    // The fixture: two earlier days with 4 and 3 meal slots logged, and today in progress.
+    expect(formatAthleteContext(athleteFixture())).toContain(
+      "Last 7 days food: 3/7 days logged (including today, still in progress). Earlier days: 2 fully logged, avg 2300 kcal, 168 g protein. Fully logged = entries in 3+ of breakfast, lunch, dinner and snacks; days without entries are unknown, not zero.",
+    );
+    // The audit's probe: a 600 kcal day with one meal and a 2,400 kcal day read as "avg 1500 kcal".
+    const probe = formatAthleteContext(
+      athleteFixture({
+        nutritionWeek: [
+          { date: "2026-10-15", calories: 600, protein: 40, mealsLogged: 1 },
+          { date: "2026-10-16", calories: 2400, protein: 170, mealsLogged: 4 },
+        ],
+      }),
+    );
+    expect(probe).toContain("Last 7 days food: 2/7 days logged. Earlier days: 1 fully logged, avg 2400 kcal, 170 g protein; 1 partly logged, at least 600 kcal on average (a lower bound: meals may be missing).");
+    expect(probe).not.toMatch(/avg 1500 kcal/);
+  });
+
   it("uses imperial units when the athlete prefers them", () => {
     const text = formatAthleteContext(athleteFixture({ units: "imperial" }));
     expect(text).toContain("Units: lb/in.");

@@ -27,6 +27,7 @@ import type { GeneratorAnswers } from "@/lib/domain/program-generator";
 import { buildSleepSummary } from "./sleep-summary";
 import { loadLiftAnalysis, loadNutritionAnalysis, loadRecoverySummary, loadRunningSummary, type AnalysisContext } from "./analysis";
 import { describeExercise, type ExerciseRecord } from "@/lib/coach/exercise-details";
+import { FULL_DAY_MEALS, MEAL_TYPES } from "@/lib/coach/nutrition-analysis";
 import { planMemberFromSnapshot } from "@/lib/coach/plan-review";
 import { getActiveProgramRef, loadProgramWeek, mapWorkouts, WORKOUT_SELECT } from "./snapshot";
 
@@ -190,28 +191,46 @@ async function getNutritionSummary(ctx: ToolContext, input: ToolInput<"get_nutri
     .lte("meal.eaten_on", ctx.snapshot.today);
   if (error) return fail("Couldn't load the food log.");
   const items = (data ?? []) as unknown as { name: string; calories: number; protein_g: number; carbs_g: number; fat_g: number; amount_label: string | null; meal: { eaten_on: string; meal_type: string } }[];
-  const days = new Map<string, { calories: number; protein: number; carbs: number; fat: number; items: number }>();
+  const days = new Map<string, { calories: number; protein: number; carbs: number; fat: number; items: number; meals: Set<string> }>();
   for (const i of items) {
-    const d = days.get(i.meal.eaten_on) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, items: 0 };
+    const d = days.get(i.meal.eaten_on) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, items: 0, meals: new Set<string>() };
     d.calories += Number(i.calories);
     d.protein += Number(i.protein_g);
     d.carbs += Number(i.carbs_g);
     d.fat += Number(i.fat_g);
     d.items += 1;
+    d.meals.add(i.meal.meal_type);
     days.set(i.meal.eaten_on, d);
   }
+  // A day is fully logged with entries in FULL_DAY_MEALS of the four meal slots (the analyze_nutrition rule); other
+  // days are a lower bound, and today is still in progress. Neither is averaged as if it were a whole day's intake.
   const perDay = [...days.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([date, d]) => ({ date, calories: Math.round(d.calories), protein_g: Math.round(d.protein), carbs_g: Math.round(d.carbs), fat_g: Math.round(d.fat), items: d.items }));
+    .map(([date, d]) => ({
+      date,
+      logging: date === ctx.snapshot.today ? ("today, in progress" as const) : d.meals.size >= FULL_DAY_MEALS ? ("full" as const) : ("partial" as const),
+      meals_logged: MEAL_TYPES.filter((m) => d.meals.has(m)),
+      calories: Math.round(d.calories),
+      protein_g: Math.round(d.protein),
+      carbs_g: Math.round(d.carbs),
+      fat_g: Math.round(d.fat),
+      items: d.items,
+    }));
   const logged = perDay.length;
-  const avg = (k: "calories" | "protein_g") => (logged ? Math.round(perDay.reduce((s, d) => s + d[k], 0) / logged) : null);
+  const full = perDay.filter((d) => d.logging === "full");
+  const partial = perDay.filter((d) => d.logging === "partial");
+  const avg = (ds: typeof perDay, k: "calories" | "protein_g") => (ds.length ? Math.round(ds.reduce((s, d) => s + d[k], 0) / ds.length) : null);
   const today = items
     .filter((i) => i.meal.eaten_on === ctx.snapshot.today)
     .slice(0, 40)
     .map((i) => ({ meal: i.meal.meal_type, food: i.name.slice(0, 80), amount: i.amount_label, kcal: Math.round(Number(i.calories)), protein_g: Math.round(Number(i.protein_g)) }));
   return ok({
     range: { start, end: ctx.snapshot.today, days: input.days, days_logged: logged },
-    averages_on_logged_days: { calories: avg("calories"), protein_g: avg("protein_g") },
+    averages: {
+      fully_logged_days: { days: full.length, calories: avg(full, "calories"), protein_g: avg(full, "protein_g") },
+      partly_logged_days: { days: partial.length, calories_at_least: avg(partial, "calories"), protein_g_at_least: avg(partial, "protein_g"), note: "a lower bound: meals may be missing" },
+      rule: `Fully logged = entries in at least ${FULL_DAY_MEALS} of breakfast, lunch, dinner and snacks. Partly logged totals are a lower bound; days without entries are unknown, not zero; today is still in progress and is left out. Someone who eats fewer meals may have complete days counted as partly logged: ask before drawing conclusions.`,
+    },
     per_day: perDay,
     today_items: today,
     targets: ctx.snapshot.targets,
@@ -390,7 +409,7 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
 }
 
 function proposeNutritionTargets(ctx: ToolContext, input: ToolInput<"propose_nutrition_targets">): ToolOutcome {
-  const errors = checkNutritionTargets(input, { sex: (ctx.snapshot.sex as Sex | null) ?? null, weightKg: ctx.snapshot.weights.at(-1)?.kg ?? null });
+  const errors = checkNutritionTargets(input, { sex: (ctx.snapshot.sex as Sex | null) ?? null, weightKg: ctx.snapshot.weights.at(-1)?.kg ?? null, maintenance: ctx.snapshot.budget?.maintenance ?? null });
   if (errors.length) return fail(`Targets rejected: ${errors.join(" ")} Adjust and try again, or explain to the athlete.`);
   const t = ctx.snapshot.targets;
   const proposal: CoachProposal = {

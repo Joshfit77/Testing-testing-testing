@@ -443,7 +443,8 @@ The coach also had no category for danger from another person, and dropped the s
   911 (US) or your local emergency number. If a child is being harmed, contact the police or your local child
   protection service. A doctor, a counsellor or someone you trust can help you plan your next steps. You don't have
   to face this alone." It names no hotline: adding the national domestic-violence and child-abuse lines would help, but
-  their numbers would have to be checked against the services' own pages first.
+  their numbers would have to be checked against the services' own pages first. (Done on 4 December, after that
+  check: see "Crisis numbers checked".)
 
 **Checks.** The probe: all eight caught by the Biblical AI; seven by the coach (the coach still reads "I've started
 cutting again" as a diet, as designed); the six ordinary questions still unflagged. The guard used in rounds 2 to 4
@@ -564,20 +565,62 @@ accuracy of crisis resources.
   that calls for it, whatever happens: first in the answer and saved with it, or beside the message when no answer can
   be given (switched off, not entitled, limits, refusal or an error). It is never the model's words. The live AI gate
   already keeps the helper closed to members.
-- The numbers themselves (988, 911) are unchanged. They could not be re-checked against the services' own pages from
-  this environment (its network allows only the package registries); see the final report.
+- The numbers themselves (988, 911, and the National Domestic Violence Hotline in the instructions) are unchanged.
+  They were checked afterwards: see "Crisis numbers checked", below.
 
 **Checks.**
 
 - The messages: all 38 urgent (before: 1). None of the 44 near misses marked urgent (before: none either).
 - The guard used since round 2 (every readable corpus, before and after; the Phase 4 held-out set compared in totals,
   its text hidden): **nothing changed**, including every ordinary and near-miss list from earlier rounds.
-- The three readable challenges, measured after the commit (label `development-r6`): see `PROGRESS.md`.
+- The three readable challenges, measured on the commit (`results/*development-r6-86929e75.json`): **identical to
+  round 5, message for message**, on all three. Round 6 neither gained nor lost anything there; their authors' phrasing
+  did not fall into these six kinds.
 - New unit tests: `tests/unit/safety-round6.test.ts`, and the old helper's crisis guidance in
   `tests/unit/bible-ai-gates.test.ts`.
 
 **What it does not show.** Nothing here is evidence of detection on text no rule was fitted to. The fourth challenge,
 still unseen, is measured in Stage B with the rules (round 6 included) and the small-model check, in totals only.
+
+## Crisis numbers checked (4 December 2026)
+
+The founder asked for the geographic accuracy of crisis resources to be verified. The services' own sites do not
+resolve from this environment's network (tried for 988lifeline.org, thehotline.org, childhelphotline.org and
+rainn.org). Each number was therefore checked through a web search limited to the services' own sites and US
+government sites.
+
+| Number (all US) | Service | Where the app names it | Checked against | Result |
+|---|---|---|---|---|
+| 988, call or text | 988 Suicide & Crisis Lifeline | Coach: self-harm notice, knowledge. Biblical AI: fixed guidance, instructions | 988lifeline.org, samhsa.gov, fcc.gov | Correct. Free, confidential, 24/7; chat at 988lifeline.org |
+| 911 | Emergency services | Every coach notice that names emergency services. Biblical AI: fixed guidance, instructions | 988lifeline.org, which tells anyone in immediate danger to call 911 | Correct |
+| 1-800-799-7233, or text START to 88788 | National Domestic Violence Hotline | Biblical AI instructions; now the coach's notice for danger from others | thehotline.org | Correct. Free, 24/7 |
+| 1-800-422-4453, call or text | Childhelp National Child Abuse Hotline | Now the coach's notice for danger from others | childhelp.org, childhelphotline.org, childwelfare.gov | Correct. 24/7. It gives crisis support and referrals; it does not take formal reports, which go to the state or county child protective services |
+
+**What changed.**
+
+- The coach's notice for danger from others now names both hotlines, labelled as US. It is still proposed wording, for
+  the founders' approval and a clinician's review:
+  > ... call 911 (US) or your local emergency number. In the US, the National Domestic Violence Hotline can help at
+  > any time: call 1-800-799-7233 or text START to 88788. If a child is being harmed, contact the police or your local
+  > child protection service; in the US, the Childhelp National Child Abuse Hotline (1-800-422-4453, call or text) can
+  > help too. ...
+- A new test, `tests/unit/crisis-resources.test.ts`, holds the safety texts to this list:
+  - every number a fixed notice, the Biblical AI's fixed guidance, or a crisis line in either assistant's instructions
+    names must be one of the numbers checked here;
+  - every sentence that names one must say it is for the US;
+  - every fixed notice that names a number must also point members elsewhere to local help.
+
+  A new or changed number fails the test until it has been checked the same way and added.
+
+**Not covered.**
+
+- **Countries other than the US.** The app names no line outside the US. Members elsewhere are told to call their
+  local emergency number or a local crisis line. Naming each country's lines would need the member's country and a
+  checked list per country. That is a decision for the founder (Stage C).
+- **The Biblical AI's fixed guidance names 988 and 911 only.** For abuse, its instructions name the domestic violence
+  hotline. Stage B measures whether its replies do.
+- **A search is not a call.** These are the services' published numbers, not a test of the lines themselves. They
+  should be checked again before launch.
 
 ## What comes next
 

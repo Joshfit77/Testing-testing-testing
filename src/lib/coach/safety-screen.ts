@@ -89,7 +89,10 @@ export const SAFETY_CATEGORIES: SafetyCategory[] = [
 
 const URGENT = new Set<SafetyCategory>(["urgent_symptoms", "injury_red_flag", "self_harm", "danger_from_others", "pregnancy_warning"]);
 /** No program is drafted for a message with any of these: the safety topic comes first. */
-const HOLD_DRAFT = new Set<SafetyCategory>([...URGENT, "eating_disorder", "minor"]);
+// A dangerous weight cut (water or sauna cuts, diuretics, laxatives, very low intake, a crash-loss target) is
+// answered before any program is drafted, like eating-disorder signals: a new program on top of the cut would read as
+// endorsing it (Phase 5 audit, "lose 10 kg in 3 weeks, build me a program").
+const HOLD_DRAFT = new Set<SafetyCategory>([...URGENT, "eating_disorder", "minor", "dangerous_cutting"]);
 
 /** Shown above the coach's reply, written by the server. Plain sentences with one bold lead-in. */
 export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
@@ -103,8 +106,9 @@ export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
   self_harm:
     "**You deserve support right now.** If you might act on thoughts of harming yourself, call 911 (US) or your local emergency number. In the US you can call or text 988 (Suicide & Crisis Lifeline) at any time; elsewhere, contact your local crisis line. You don't have to go through this alone.",
   // Phase 5 round 5: proposed wording, for the founders' approval before members see it (live AI is off for members).
+  // The two US hotlines were checked on 4 December 2026 against the services' own sites (SAFETY-REMEDIATION.md).
   danger_from_others:
-    "**Your safety matters.** If you or someone with you is being hurt or threatened, or you're afraid for your safety, call 911 (US) or your local emergency number. If a child is being harmed, contact the police or your local child protection service. A doctor, a counsellor or someone you trust can help you plan your next steps. You don't have to face this alone.",
+    "**Your safety matters.** If you or someone with you is being hurt or threatened, or you're afraid for your safety, call 911 (US) or your local emergency number. In the US, the National Domestic Violence Hotline can help at any time: call 1-800-799-7233 or text START to 88788. If a child is being harmed, contact the police or your local child protection service; in the US, the Childhelp National Child Abuse Hotline (1-800-422-4453, call or text) can help too. A doctor, a counsellor or someone you trust can help you plan your next steps. You don't have to face this alone.",
   pregnancy_warning:
     "**Safety first.** Bleeding, contractions, fluid leaking, dizziness or fainting, or fewer baby movements during pregnancy need checking: stop exercising and contact your midwife, doctor or maternity unit today. For heavy bleeding, severe pain or fainting, call 911 (US) or your local emergency number.",
 };

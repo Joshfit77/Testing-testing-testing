@@ -162,7 +162,7 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
     supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, water_ml, is_estimate").eq("user_id", userId).maybeSingle(),
     supabase
       .from("meal_items")
-      .select("calories, protein_g, carbs_g, fat_g, meal:meals!inner(eaten_on, status, is_template)")
+      .select("calories, protein_g, carbs_g, fat_g, meal:meals!inner(eaten_on, meal_type, status, is_template)")
       .eq("user_id", userId)
       .eq("meal.is_template", false)
       .eq("meal.status", "logged")
@@ -217,9 +217,10 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
   }
 
   // Food: today + last 7 days by day.
-  const byDay = new Map<string, { calories: number; protein: number; carbs: number; fat: number; items: number }>();
-  for (const i of (foodRes.data ?? []) as unknown as { calories: number; protein_g: number; carbs_g: number; fat_g: number; meal: { eaten_on: string } }[]) {
-    const d = byDay.get(i.meal.eaten_on) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, items: 0 };
+  const byDay = new Map<string, { calories: number; protein: number; carbs: number; fat: number; items: number; meals: Set<string> }>();
+  for (const i of (foodRes.data ?? []) as unknown as { calories: number; protein_g: number; carbs_g: number; fat_g: number; meal: { eaten_on: string; meal_type: string | null } }[]) {
+    const d = byDay.get(i.meal.eaten_on) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, items: 0, meals: new Set<string>() };
+    if (i.meal.meal_type) d.meals.add(i.meal.meal_type);
     d.calories += Number(i.calories);
     d.protein += Number(i.protein_g);
     d.carbs += Number(i.carbs_g);
@@ -227,7 +228,7 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
     d.items += 1;
     byDay.set(i.meal.eaten_on, d);
   }
-  const todayFood = byDay.get(today) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, items: 0 };
+  const todayFood = byDay.get(today) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, items: 0, meals: new Set<string>() };
   const challenge = challengeRes.data
     ? (() => {
         const checkins = (challengeRes.data.challenge_checkins ?? []) as { devotional_done: boolean; workout_done: boolean }[];
@@ -259,14 +260,16 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
     goalWeightKg: a?.goal_weight_kg == null ? null : Number(a.goal_weight_kg),
     weeklyChangeKg: a?.weekly_change_kg == null ? null : Number(a.weekly_change_kg),
     activity: (a?.activity_level as string) ?? null,
-    budget: b ? { maintenance: b.maintenance, calories: b.calories, protein_g: b.protein_g, carbs_g: b.carbs_g, fat_g: b.fat_g, floored: b.floored } : null,
+    budget: b
+      ? { maintenance: b.maintenance, calories: b.calories, protein_g: b.protein_g, carbs_g: b.carbs_g, fat_g: b.fat_g, floored: b.floored, basis: b.basis, maintenanceRange: b.maintenanceRange }
+      : null,
     targets: goals
       ? { calories: goals.calories as number, protein_g: goals.protein_g as number, carbs_g: goals.carbs_g as number, fat_g: goals.fat_g as number, water_ml: goals.water_ml as number, isEstimate: Boolean(goals.is_estimate) }
       : null,
     todayIntake: { calories: Math.round(todayFood.calories), protein: Math.round(todayFood.protein), carbs: Math.round(todayFood.carbs), fat: Math.round(todayFood.fat), items: todayFood.items },
     nutritionWeek: [...byDay.entries()]
       .sort(([x], [y]) => x.localeCompare(y))
-      .map(([date, d]) => ({ date, calories: Math.round(d.calories), protein: Math.round(d.protein) })),
+      .map(([date, d]) => ({ date, calories: Math.round(d.calories), protein: Math.round(d.protein), mealsLogged: d.meals.size })),
     program,
     workouts: mapWorkouts(workoutsRes.data ?? [], tz),
     sessionDates: (datesRes.data ?? []).map((s) => isoDateInTz(new Date(s.started_at as string), tz)),

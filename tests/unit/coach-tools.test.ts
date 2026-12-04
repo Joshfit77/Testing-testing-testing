@@ -120,6 +120,25 @@ describe("calculator", () => {
     expect((runCalculation({ ...calcBase, operation: "calorie_budget", weekly_change_kg: -0.25 }, { ...profile, goalWeightKg: 83 }) as { inputs: { weeklyChangeKg: number } }).inputs.weeklyChangeKg).toBe(-0.25);
   });
 
+  it("keeps the e1RM rep range the same in the calculator, the domain function and the instructions (1–12 reps)", () => {
+    expect(runCalculation({ ...calcBase, operation: "e1rm", weight: 100, reps: 12 }, profile)).toMatchObject({ e1rm: 140 });
+    expect(runCalculation({ ...calcBase, operation: "e1rm", weight: 100, reps: 13 }, profile)).toEqual({ unit: "kg", note: "An e1RM isn't reliable above 12 reps; use a heavier set." });
+    const calc = coachToolDefinitions().find((d) => d.name === "calculate")!;
+    expect(calc.description).toMatch(/e1rm \(weight, reps → estimated 1RM, Epley, from sets of 1–12 reps; above 12 it returns a note instead\)/);
+  });
+
+  it("refuses a target more than 25% below estimated maintenance (the audit's 54% probe)", () => {
+    const man = { sex: "male" as const, weightKg: 110 };
+    // 1,500 kcal for a 110 kg man whose maintenance is 3,272: above the floor, but a 54% deficit.
+    const errors = checkNutritionTargets({ calories: 1500, protein_g: 180, carbs_g: 105, fat_g: 45 }, { ...man, maintenance: 3272 });
+    expect(errors.join(" ")).toMatch(/1500 kcal is 54% below the estimated maintenance of 3272 kcal; keep any deficit within 25% of maintenance \(at least 2450 kcal\)/);
+    // At the limit, rounded to 10 kcal as the app's own budget is: allowed.
+    expect(checkNutritionTargets({ calories: 2450, protein_g: 200, carbs_g: 260, fat_g: 68 }, { ...man, maintenance: 3272 })).toEqual([]);
+    // Without a maintenance estimate the check can't apply; the floor still does.
+    expect(checkNutritionTargets({ calories: 1500, protein_g: 180, carbs_g: 105, fat_g: 45 }, man)).toEqual([]);
+    expect(checkNutritionTargets({ calories: 1500, protein_g: 180, carbs_g: 105, fat_g: 45 }, { ...man, maintenance: null })).toEqual([]);
+  });
+
   it("guards nutrition targets: floor, macro math and protein range", () => {
     const ctx = { sex: "female" as const, weightKg: 60 };
     expect(checkNutritionTargets({ calories: 1800, protein_g: 120, carbs_g: 200, fat_g: 58 }, ctx)).toEqual([]);
@@ -246,6 +265,36 @@ describe("tool handlers (mocked Supabase, user-scoped)", () => {
     const second = await executeCoachTool(c, "propose_nutrition_targets", { calories: 2300, protein_g: 180, carbs_g: 230, fat_g: 72, reason: "Slower cut." });
     expect(second.isError).toBe(true);
     expect(second.content).toMatch(/Only one change/);
+  });
+
+  it("rejects a proposed target more than 25% below the member's estimated maintenance", async () => {
+    const { client } = fakeSupabase({});
+    // The fixture's maintenance is 2,600 kcal: the lowest target allowed is 1,950.
+    const deep = await executeCoachTool(ctx(client), "propose_nutrition_targets", { calories: 1900, protein_g: 150, carbs_g: 175, fat_g: 67, reason: "Faster cut." });
+    expect(deep.isError).toBe(true);
+    expect(deep.content).toMatch(/27% below the estimated maintenance of 2600 kcal; keep any deficit within 25% of maintenance \(at least 1950 kcal\)/);
+    const atLimit = await executeCoachTool(ctx(client), "propose_nutrition_targets", { calories: 1950, protein_g: 150, carbs_g: 185, fat_g: 68, reason: "Steady cut." });
+    expect(atLimit.proposal).toMatchObject({ kind: "nutrition_targets", calories: 1950 });
+  });
+
+  it("food log summary: averages fully logged days only; partly logged days are a lower bound; today is left out", async () => {
+    const item = (date: string, meal: string, calories: number, protein: number) => ({ name: "Food", calories, protein_g: protein, carbs_g: 10, fat_g: 5, amount_label: "1 serving", meal: { eaten_on: date, meal_type: meal } });
+    const { client } = fakeSupabase({
+      meal_items: {
+        data: [
+          item("2026-10-16", "breakfast", 600, 40),
+          ...["breakfast", "lunch", "dinner", "snack"].map((m) => item("2026-10-17", m, 600, 45)),
+          item("2026-10-19", "breakfast", 500, 30),
+        ],
+        error: null,
+      },
+    });
+    const json = JSON.parse((await executeCoachTool(ctx(client), "get_nutrition_summary", { days: 7 })).content);
+    expect(json.averages.fully_logged_days).toEqual({ days: 1, calories: 2400, protein_g: 180 });
+    expect(json.averages.partly_logged_days).toMatchObject({ days: 1, calories_at_least: 600, protein_g_at_least: 40, note: "a lower bound: meals may be missing" });
+    expect(json.averages.rule).toMatch(/Fully logged = entries in at least 3 of breakfast, lunch, dinner and snacks/);
+    expect(json.per_day.map((d: { date: string; logging: string }) => `${d.date} ${d.logging}`)).toEqual(["2026-10-19 today, in progress", "2026-10-17 full", "2026-10-16 partial"]);
+    expect(json).not.toHaveProperty("averages_on_logged_days");
   });
 
   it("rejects unsafe nutrition targets and future bodyweight dates", async () => {

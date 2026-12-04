@@ -655,7 +655,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     const replay = await replayRequest(supabase, userId, plan, requestId);
     if (replay) return replay;
   }
-  // A safety topic that must come first (urgent, eating-disorder signals, under 18): answered in chat, never drafted.
+  // A safety topic that must come first (urgent, eating-disorder signals, under 18, a dangerous weight cut): answered
+  // in chat, never drafted.
   const resolved = screen.holdDraft
     ? { mode: "chat" as const, note: params.mode === "plan" || (params.mode === "auto" && detectProgramRequest(message)) ? HELD_DRAFT_NOTE : null }
     : params.mode === "auto"
