@@ -5,6 +5,7 @@ import { foldScript, normalizeRawAnswer, rawAnswerSchema, validateAnswer, type V
 import { ANSWER_FORMAT, RefusedError, runAnswerLoop } from "@/server/services/biblical-ai-answer-loop";
 import { passageText } from "@/server/bible/text";
 import { verseHasStrong } from "@/server/services/biblical-ai-retrieval";
+import { DEFAULT_PROVIDER_DEADLINE_MS } from "@/server/services/provider-deadline";
 
 /**
  * The shared answer request (app and live evaluation) with a stand-in client: structured output for the models that
@@ -51,14 +52,19 @@ describe("the shared answer request", () => {
     expect((ANSWER_FORMAT.schema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
   });
 
-  it("Haiku 5.5: the tool is forced, thinking off; request options carry only what is set (an undefined timeout is refused)", async () => {
+  it("Haiku 5.5: the tool is forced, thinking off; request options are always set (an undefined timeout is refused) and the limit is a signal the SDK won't retry", async () => {
     const { client, sent, options } = fakeClient([{ kind: "tool", input: GOOD }]);
     const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
     expect(r.validated).not.toBeNull();
-    expect(Object.keys(options[0]!)).toEqual([]);
+    // No limit given: the features' default (provider-deadline.ts), as a signal; the SDK's own timeout lies past it.
+    expect(Object.keys(options[0]!).sort()).toEqual(["signal", "timeout"]);
+    expect(Object.values(options[0]!).every((v) => v !== undefined)).toBe(true);
+    expect(options[0]!.signal).toBeInstanceOf(AbortSignal);
+    expect(options[0]!.timeout).toBe(DEFAULT_PROVIDER_DEADLINE_MS + 10_000);
     const timed = fakeClient([{ kind: "tool", input: GOOD }]);
     await runAnswerLoop({ ...base, client: timed.client, model: "claude-haiku-5-5", timeoutMs: 90_000 });
-    expect(timed.options[0]).toEqual({ timeout: 90_000 });
+    expect(timed.options[0]!.timeout).toBe(100_000);
+    expect(timed.options[0]!.signal).toBeInstanceOf(AbortSignal);
     expect(sent[0]).toMatchObject({ tool_choice: { type: "tool", name: "submit_study" }, thinking: { type: "disabled" } });
     expect(sent[0]!.output_config).toBeUndefined();
   });

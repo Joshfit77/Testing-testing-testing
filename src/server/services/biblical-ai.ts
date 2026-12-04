@@ -19,7 +19,7 @@ import { BIBLICAL_AI_SYSTEM, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } fr
 import { isStudyDuration, rawPlanSchema, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
 import type { Plan } from "@/lib/domain/types";
 import type { TextPart } from "@/lib/bible/red-letter";
-import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { costMicros, expectedCostMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { getPassage, passageParts, passageText } from "@/server/bible/text";
 import { isDemoMode } from "@/server/demo";
@@ -28,12 +28,14 @@ import { isAiConfigured } from "@/server/env";
 import { isFlagOn } from "@/server/flags";
 import { logError, logInfo } from "@/server/log";
 import { AiError, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
+import type { DowngradeReason } from "@/lib/domain/ai-allowance";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { planPassages, plannerEnabled } from "@/server/services/biblical-ai-passage-planner";
+import { sendOnce } from "@/server/services/provider-deadline";
 
 /*
  * Narrow Gate Biblical AI (behind the strict flag `biblical_ai`). One question:
@@ -120,7 +122,27 @@ export async function biblicalAiRemaining(userId: string, plan: Plan): Promise<{
   const count = (from: string) => admin.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", userId).neq("status", "failed").gte("created_at", from);
   const [day, month] = await Promise.all([count(since), count(monthStart)]);
   if (day.error || month.error) return { today: 0, month: 0, renewsOn: nextMonthStarts(), limits };
-  return { today: Math.max(0, limits.daily - (day.count ?? 0)), month: Math.max(0, limits.monthly - (month.count ?? 0)), renewsOn: nextMonthStarts(), limits };
+  let monthLeft = Math.max(0, limits.monthly - (month.count ?? 0));
+  if (limits.tier === "free" && monthLeft > 0) {
+    // A Free member's questions are also checked against all of this month's AI use (allowanceFor): the request count
+    // and the Free money budget. For a member who used AI on Pro earlier this month the screen would otherwise show
+    // questions that the server then refuses (Phase 5 limits audit, G4).
+    const { data: rows, error } = await admin.from("ai_usage_events").select("kind, cost_micros, reserved_micros, finalized_at").eq("user_id", userId).gte("created_at", monthStart);
+    if (error) return { today: 0, month: 0, renewsOn: nextMonthStarts(), limits };
+    monthLeft = Math.min(monthLeft, freeQuestionsLeft(limits.monthly, rows ?? []));
+  }
+  return { today: Math.max(0, limits.daily - (day.count ?? 0)), month: monthLeft, renewsOn: nextMonthStarts(), limits };
+}
+
+/**
+ * How many Free questions this month's AI use still allows: the shared request count (everything but the automatic
+ * weekly report) and the Free money budget, which must cover at least one more everyday-model question.
+ */
+export function freeQuestionsLeft(monthly: number, rows: { kind: string; cost_micros: number | null; reserved_micros: number | null; finalized_at: string | null }[]): number {
+  const requests = rows.filter((r) => r.kind !== "weekly_report").length;
+  const spent = rows.reduce((acc, r) => acc + Number((r.finalized_at ? r.cost_micros : r.reserved_micros) ?? 0), 0);
+  if (spent + expectedCostMicros("bible_study", "fast") > FREE_MEMBER_BUDGET_MICROS) return 0;
+  return Math.max(0, monthly - requests);
 }
 
 /** BSB text for display: whole passages up to 30 verses, then the first 30 with a note. */
@@ -188,6 +210,27 @@ function stoppedByMember(signal: AbortSignal | undefined, err: unknown): boolean
 /** The first day of next month in UTC, as members read it ("1 December"). */
 function nextMonthStarts(now = new Date()): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+/** A study plan whose every attempt failed the checks: what the member is told (and it is accurate about counting). */
+export const STUDY_NOT_PREPARED = "A study that passed every check couldn't be prepared. It wasn't counted as a Biblical AI question, but it did use one request from this month's AI allowance. Please try again, perhaps with a narrower topic.";
+
+/**
+ * Why a deep study came from the everyday model, in the member's words. Each reason is stated as it is: the larger
+ * model's monthly share used up comes back on the 1st; the others are not the member's share being used up (until
+ * Phase 5 every reason was reported as "used up", which was untrue for the app-wide limits). No amounts are given.
+ */
+export function deepStudyDowngradeNote(reason: DowngradeReason | null, now = new Date()): string {
+  switch (reason) {
+    case "member_budget":
+      return `This study was prepared in the standard way, so the rest of this month's AI requests stay available to you. The most detailed deep studies come back on ${nextMonthStarts(now)}.`;
+    case "global_budget":
+      return "The most detailed deep studies are limited for the rest of this month, so this study was prepared in the standard way. It doesn't use your allowance any differently.";
+    case "global_daily_budget":
+      return "The most detailed deep studies are limited for the rest of today, so this study was prepared in the standard way. It doesn't use your allowance any differently.";
+    default:
+      return `This month's most detailed deep studies are used up, so this study was prepared in the standard way. They come back on ${nextMonthStarts(now)}.`;
+  }
 }
 
 /** Stopped by the member, or out of time: neither is counted; running out of time can be retried. */
@@ -394,6 +437,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   let spent = 0;
   // A deep study answered by the everyday model because this month's larger-model share is used: the member is told.
   let everydayModelForDeep = false;
+  let deepDowngrade: DowngradeReason | null = null;
   try {
     const result = await withAiRequest(
       {
@@ -406,9 +450,10 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         billedSoFar: () => spent,
         chargeMember: (err) => stoppedByMember(input.signal, err),
       },
-      async ({ client, model, tier }) => {
+      async ({ client, model, tier, downgradeReason }) => {
         modelUsed = model;
         everydayModelForDeep = input.depth === "deep" && limits.tier === "pro" && tier === "fast";
+        deepDowngrade = downgradeReason;
         usageId = await reserveQuestion(input.userId, limits);
         // Passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): the everyday model suggests passages, checked
         // against the BSB, and retrieval runs again with them. Its cost counts in this request's budget.
@@ -489,7 +534,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
     // The demo's answers are a script's sample prose over the passages really retrieved: said on every answer.
     if (isDemoMode()) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
     // Told plainly, not silently: this month's larger-model studies are used, so this one came from the everyday model.
-    if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, `This month's most detailed deep studies are used up, so this study was prepared in the standard way. They come back on ${nextMonthStarts()}.`];
+    if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, deepStudyDowngradeNote(deepDowngrade)];
 
     input.onStatus?.("saving");
     const conversationId = claim.conversationId;
@@ -605,10 +650,11 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
       let out: StudyPlan | null = null;
       const planCall = toolCallParams(model, PLAN_TOOL.name);
       for (let attempt = 1; attempt <= MAX_ATTEMPTS && !out; attempt++) {
-        const msg = await client.messages.create(
+        const msg = await sendOnce(PLAN_ATTEMPT_TIMEOUT_MS, input.signal, (options) =>
+          client.messages.create(
           { model, max_tokens: PLAN_TOKENS[days], system: [{ type: "text", text: STUDY_PLAN_SYSTEM, cache_control: { type: "ephemeral" } }], tools: [PLAN_TOOL], tool_choice: planCall.tool_choice, ...(planCall.thinking ? { thinking: planCall.thinking } : {}), messages },
-          { signal: input.signal, timeout: PLAN_ATTEMPT_TIMEOUT_MS },
-        );
+          options,
+        ));
         inputTokens += msg.usage.input_tokens;
         outputTokens += msg.usage.output_tokens;
         cost += costMicros(model, tokenUsage(msg.usage));
@@ -635,7 +681,9 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     });
     if (!study) {
       if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
-      return { ok: false, code: "error", error: "A study that passed every check couldn't be prepared. It wasn't counted toward your questions; please try again." };
+      // Not counted as a Biblical AI question; it still used one request from the month's AI allowance (the provider
+      // answered, and a failed study given back for free could be repeated at the app's expense).
+      return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
     }
     // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
     if (CRISIS_PATTERN.test(topic)) study.safety = SAFETY_TEXT;

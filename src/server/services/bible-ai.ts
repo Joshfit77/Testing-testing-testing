@@ -28,6 +28,7 @@ import { logError } from "@/server/log";
 import { AiError, withAiRequest } from "@/server/services/ai-coach";
 import { hasFeature } from "@/lib/domain/plans";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
 /*
  * The Bible study helper. Its own quota (bible_ai_usage; the fitness coach's allowance is untouched), its own history
@@ -124,7 +125,7 @@ export async function askBible(userId: string, plan: Plan, questionRaw: string, 
       const { data: history } = await service.from("bible_ai_messages").select("role, content").eq("user_id", userId).eq("thread_id", threadId).order("created_at", { ascending: false }).limit(HISTORY_TURNS);
       let msg: Anthropic.Message;
       try {
-        msg = await client.messages.create({
+        msg = await sendOnce(DEFAULT_PROVIDER_DEADLINE_MS, undefined, (options) => client.messages.create({
           model,
           max_tokens: BIBLE_AI_MAX_TOKENS,
           system: BIBLE_AI_SYSTEM,
@@ -132,7 +133,7 @@ export async function askBible(userId: string, plan: Plan, questionRaw: string, 
             ...[...(history ?? [])].reverse().map((m) => ({ role: m.role as "user" | "assistant", content: String(m.content).slice(0, 4000) })),
             { role: "user" as const, content: buildBibleAiMessage(question, passages) },
           ],
-        });
+        }, options));
       } catch (err) {
         await service.from("bible_ai_usage").update({ status: "failed", model }).eq("id", usageId as number);
         throw err;

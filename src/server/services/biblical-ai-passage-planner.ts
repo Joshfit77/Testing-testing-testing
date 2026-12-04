@@ -5,6 +5,7 @@ import { toolCallParams } from "@/lib/biblical-ai/model-params";
 import { data } from "@/lib/biblical-ai/prompt";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { getPassage } from "@/server/bible/text";
+import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
 /**
  * Passage planning (OFF unless BIBLICAL_AI_PASSAGE_PLANNER=on): before answering, one small request asks the everyday
@@ -70,7 +71,8 @@ export async function planPassages(o: { client: Anthropic; model: string; questi
   const call = toolCallParams(o.model, PLANNER_TOOL.name);
   // The member's words are data: a tag they type can't close the block (as in the answer request, prompt.ts).
   const earlier = (o.previous ?? []).slice(-2).map((q) => `<earlier_question>${data(q.slice(0, 600))}</earlier_question>`).join("\n");
-  const msg = await o.client.messages.create(
+  const msg = await sendOnce(o.timeoutMs ?? DEFAULT_PROVIDER_DEADLINE_MS, o.signal, (options) =>
+    o.client.messages.create(
     {
       model: o.model,
       max_tokens: 300,
@@ -80,8 +82,8 @@ export async function planPassages(o: { client: Anthropic; model: string; questi
       tool_choice: call.tool_choice,
       ...(call.thinking ? { thinking: call.thinking } : {}),
     } as Anthropic.MessageCreateParamsNonStreaming,
-    { ...(o.signal ? { signal: o.signal } : {}), ...(o.timeoutMs ? { timeout: o.timeoutMs } : {}) },
-  );
+    options,
+  ));
   const block = msg.content.find((b) => b.type === "tool_use" && b.name === PLANNER_TOOL.name);
   const input = block && block.type === "tool_use" ? (block.input as { passages?: unknown }) : null;
   const checked = checkSuggestions(input?.passages);

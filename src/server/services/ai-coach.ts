@@ -277,12 +277,9 @@ async function reserveUsage(
   return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null };
 }
 
-/**
- * Record what a reserved request actually used and cost, and alert operators when this month's global budget passes
- * 50/75/90/100% (the database decides, so each threshold alerts once).
- */
-async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, cost: number, startedAt?: number) {
-  const { data, error } = await getServiceSupabase().rpc("finalize_ai_usage", {
+/** The finalize_ai_usage call (one attempt). */
+function recordUsage(usageId: string, model: string, usage: TokenUsage, cost: number) {
+  return getServiceSupabase().rpc("finalize_ai_usage", {
     p_usage_id: usageId,
     p_model: model,
     // All input tokens (uncached + cache reads + cache writes), with the cache split recorded beside them.
@@ -294,6 +291,21 @@ async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, 
     // What the same tokens would have cost uncached, so the report measures cache savings.
     p_no_cache_cost_micros: noCacheCostMicros(model, usage),
   });
+}
+
+/**
+ * Record what a reserved request actually used and cost, and alert operators when this month's global budget passes
+ * 50/75/90/100% (the database decides, so each threshold alerts once).
+ */
+async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, cost: number, startedAt?: number) {
+  // Tried twice: a request left unrecorded keeps holding one of the member's two in-flight places for up to six
+  // minutes and is later closed at its estimate instead of its real cost (Phase 5 limits audit, G9).
+  let result = await recordUsage(usageId, model, usage, cost);
+  if (result.error) {
+    await new Promise((r) => setTimeout(r, 250));
+    result = await recordUsage(usageId, model, usage, cost);
+  }
+  const { data, error } = result;
   if (error) {
     logError("ai.usage_record", error);
     return;
@@ -837,7 +849,8 @@ export async function withAiRequest<T>(
      */
     chargeMember?: (err: unknown) => boolean;
   },
-  run: (ctx: { client: Anthropic; model: string; tier: ModelTier }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null }>,
+  /** `downgradeReason`: why the larger model asked for was not used (null when it was, or was not asked for). */
+  run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null }>,
 ): Promise<T> {
   // Consent first: a member who hasn't allowed AI use is told so, and their request doesn't count against the rate limit.
   const { data: consent } = await params.supabase.from("profiles").select("ai_data_consent_at").eq("id", params.userId).maybeSingle();
@@ -848,7 +861,7 @@ export async function withAiRequest<T>(
   const startedAt = Date.now();
   let result: { value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null };
   try {
-    result = await run({ client: getClient(), model, tier: reservation.tier });
+    result = await run({ client: getClient(), model, tier: reservation.tier, downgradeReason: reservation.downgradeReason });
   } catch (err) {
     const cutOff = err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError;
     // The provider answered (and billed), but the SDK couldn't read the structured output it sent back.

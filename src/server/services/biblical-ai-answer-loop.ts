@@ -3,6 +3,7 @@ import { ANSWER_TOOL, normalizeRawAnswer, rawAnswerSchema, type RawAnswer, type 
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { correctionMessage } from "@/lib/biblical-ai/prompt";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
 /**
  * The Biblical AI answer request, shared by the app (biblical-ai.ts) and the live evaluation, so the evaluation measures
@@ -128,7 +129,8 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
     let msg: Anthropic.Message;
     try {
       // Only options that are set: the client refuses an undefined timeout.
-      msg = await o.client.messages.create(params, { ...(o.signal ? { signal: o.signal } : {}), ...(o.timeoutMs ? { timeout: o.timeoutMs } : {}) });
+      // One send per attempt: a timed-out attempt is never re-sent by the SDK (provider-deadline.ts).
+      msg = await sendOnce(o.timeoutMs ?? DEFAULT_PROVIDER_DEADLINE_MS, o.signal, (options) => o.client.messages.create(params, options));
     } catch (err) {
       settle?.(0);
       // Structured output refused for this model: use the tool (with a nudge) from now on, and ask again.

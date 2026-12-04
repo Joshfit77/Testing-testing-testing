@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { MAX_TOKENS, limitMessage, quotaMessage } from "@/server/services/biblical-ai";
+import { MAX_TOKENS, STUDY_NOT_PREPARED, deepStudyDowngradeNote, freeQuestionsLeft, limitMessage, quotaMessage } from "@/server/services/biblical-ai";
 import { costMicros } from "@/lib/domain/ai-economics";
 import { EXPECTED_COST_MICROS, expectedCostMicros } from "@/lib/domain/ai-economics";
 import { coachModelIds } from "@/lib/coach/routing";
@@ -54,5 +54,48 @@ describe("the most one Biblical AI request can cost", () => {
     expect(EXPECTED_COST_MICROS.bible_study).toBe(4_500);
     expect(expectedCostMicros("bible_study", "fast")).toBe(4_500);
     expect(expectedCostMicros("bible_study", "smart")).toBe(90_000);
+  });
+});
+
+/**
+ * Phase 5 limits audit (directive section 32), G4 and G5: what the screen and the messages say must match what the
+ * server counts. A deep study answered by the everyday model said "used up" whatever the reason; a failed study plan
+ * said it wasn't counted although it used a request from the month's AI allowance; and a Free member who had used AI
+ * on Pro earlier in the month was shown questions the server would refuse.
+ */
+describe("Biblical AI: messages and counts agree with the server", () => {
+  const now = new Date(Date.UTC(2026, 11, 4, 12));
+
+  it("a deep study from the everyday model says why, and only the member's own share is called used up", () => {
+    expect(deepStudyDowngradeNote("advanced_used", now)).toBe("This month's most detailed deep studies are used up, so this study was prepared in the standard way. They come back on 1 January.");
+    expect(deepStudyDowngradeNote(null, now)).toBe(deepStudyDowngradeNote("advanced_used", now));
+    expect(deepStudyDowngradeNote("member_budget", now)).toMatch(/^This study was prepared in the standard way, so the rest of this month's AI requests stay available to you\. .*1 January\.$/);
+    for (const reason of ["global_budget", "global_daily_budget"] as const) {
+      const note = deepStudyDowngradeNote(reason, now);
+      expect(note).not.toMatch(/used up/);
+      expect(note).toMatch(/doesn't use your allowance any differently/);
+      // Nothing about money or the app's budget is disclosed.
+      expect(note).not.toMatch(/\$|budget|spend|cost/i);
+    }
+    expect(deepStudyDowngradeNote("global_daily_budget", now)).toMatch(/rest of today/);
+    expect(deepStudyDowngradeNote("global_budget", now)).toMatch(/rest of this month/);
+  });
+
+  it("a failed study plan says it used a request from the AI allowance", () => {
+    expect(STUDY_NOT_PREPARED).toMatch(/wasn't counted as a Biblical AI question/);
+    expect(STUDY_NOT_PREPARED).toMatch(/use one request from this month's AI allowance/);
+  });
+
+  it("a Free member's questions left follow all of this month's AI use, as the server counts it", () => {
+    const row = (kind: string, cost: number, done = true) => ({ kind, cost_micros: done ? cost : 0, reserved_micros: cost, finalized_at: done ? "2026-12-01T00:00:00Z" : null });
+    expect(freeQuestionsLeft(60, [])).toBe(60);
+    // Coach requests made on Pro earlier this month use the same count; the weekly report does not.
+    expect(freeQuestionsLeft(60, [...Array.from({ length: 50 }, () => row("chat", 100)), row("weekly_report", 100)])).toBe(10);
+    expect(freeQuestionsLeft(60, Array.from({ length: 70 }, () => row("chat", 100)))).toBe(0);
+    // The Free money budget ($0.30) must still cover one more everyday question (4,500 micro-USD held).
+    expect(freeQuestionsLeft(60, [row("chat", 295_500)])).toBe(59);
+    expect(freeQuestionsLeft(60, [row("chat", 295_501)])).toBe(0);
+    // A request still running counts at what it holds.
+    expect(freeQuestionsLeft(60, [row("chat", 296_000, false)])).toBe(0);
   });
 });

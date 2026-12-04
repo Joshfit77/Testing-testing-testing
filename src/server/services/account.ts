@@ -136,6 +136,8 @@ export const NOT_EXPORTED: Record<string, string> = {
   billing_state_versions: "Internal counter used to order billing updates (a number only); the subscriptions it counts are exported.",
   store_sync_state: "Internal timestamp of the last App Store / Google Play sync; the store subscriptions themselves are exported.",
   storage_upload_reservations: "Short-lived (15-minute) permission to upload one named photo, used only to enforce photo limits; the photos themselves are exported.",
+  ai_returned_requests:
+    "Short-lived security record: for about a day after a billed AI request fails and is given back to the member (not counted against their allowance), its kind, time and the app's own cost are kept so the per-minute and photo limits still count it; then it is deleted. Not data the member provided; it holds the app's internal cost.",
   biblical_ai_sources:
     "Biblical AI source inventory (licences and approval status); updated_by names the administrator who last changed a source and is set to null when that admin is deleted. Not data the member provided.",
   biblical_ai_source_audit:

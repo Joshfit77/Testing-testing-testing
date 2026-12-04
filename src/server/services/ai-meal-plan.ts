@@ -24,6 +24,7 @@ import { plannerDishes, type PlannerDish } from "@/server/services/recipes";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { openMemories } from "@/server/crypto/memory-crypto";
 import { inertText, untrustedBlock } from "@/lib/ai/untrusted";
+import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
 export interface StoredDraft {
   start_date: string;
@@ -90,13 +91,13 @@ export async function draftAiMealPlan(
     .join("\n\n");
 
   const result = await withAiRequest({ supabase, userId, plan, kind: "meal_plan", tier: "fast" }, async ({ client, model }) => {
-    const res = await client.beta.messages.parse({
+    const res = await sendOnce(DEFAULT_PROVIDER_DEADLINE_MS, undefined, (options) => client.beta.messages.parse({
       model,
       max_tokens: 8_000,
       system: [{ type: "text", text: MEAL_PLAN_INSTRUCTIONS }],
       messages: [{ role: "user", content: userText }],
       output_config: { format: betaZodOutputFormat(aiMealPlanOutputSchema) },
-    });
+    }, options));
     const inputTokens = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
     if (res.stop_reason === "refusal" || !res.parsed_output) throw new AiError("provider", "The AI couldn't draft a plan that time. Please try again.", undefined, costMicros(model, tokenUsage(res.usage)));
     return { value: { output: res.parsed_output, model }, inputTokens, outputTokens: res.usage.output_tokens, costMicros: costMicros(model, tokenUsage(res.usage)), usage: res.usage };

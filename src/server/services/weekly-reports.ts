@@ -28,6 +28,7 @@ import { getNutritionDaily } from "@/server/services/progress";
 import { fromHealthPlatform, healthAiSharingAllowed } from "@/lib/domain/health-ai-sharing";
 import { listSleepSessions, listSleepStages } from "@/server/services/sleep";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
 export interface WeeklyReportRow {
   id: string;
@@ -138,13 +139,13 @@ async function aiAnalysis(supabase: SupabaseClient, userId: string, plan: Plan, 
   if (!aiAnalysisEnabled() || !hasFeature(plan, "ai_coach")) return null;
   try {
     return await withAiRequest({ supabase, userId, plan, kind: "weekly_report", tier: "fast" }, async ({ client, model }) => {
-      const res = await client.beta.messages.parse({
+      const res = await sendOnce(DEFAULT_PROVIDER_DEADLINE_MS, undefined, (options) => client.beta.messages.parse({
         model,
         max_tokens: 1_500,
         system: [{ type: "text", text: REPORT_AI_INSTRUCTIONS, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: metricsForAi(metrics, unit) }],
         output_config: { format: betaZodOutputFormat(reportAnalysisSchema) },
-      });
+      }, options));
       const inputTokens = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
       if (res.stop_reason === "refusal" || !res.parsed_output) throw new AiError("provider", "No analysis returned.", undefined, costMicros(model, tokenUsage(res.usage)));
       return { value: { analysis: res.parsed_output, model }, inputTokens, outputTokens: res.usage.output_tokens, costMicros: costMicros(model, tokenUsage(res.usage)), usage: res.usage };

@@ -87,7 +87,11 @@ export function BiblicalAiChat(props: {
   const lastAnswer = useRef<HTMLLIElement | null>(null);
   /** One short line for screen readers (the conversation itself isn't read out in full). */
   const [announce, setAnnounce] = useState("");
-  /** A cancelled question, kept so sending it again unchanged reuses its id (never counted twice). */
+  /**
+   * A cancelled question, kept so sending it again unchanged reuses its id: an answer the server had already saved
+   * comes back instead of a second, counted one. (A question the server stopped after sending it is counted, as the
+   * cancel message says, and sending it again is a new question.)
+   */
   const cancelled = useRef<{ question: string; requestId: string } | null>(null);
   /** Why the request was stopped: the member's Cancel, or the screen's own timer. */
   const stopReason = useRef<"cancel" | "timeout" | "reset" | null>(null);
