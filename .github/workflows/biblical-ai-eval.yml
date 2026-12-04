@@ -1,21 +1,27 @@
-name: Biblical AI live evaluation
+name: Biblical AI live evaluation (retired)
 
+# RETIRED on 4 December 2026, on the founder's instruction to retire this workflow's push trigger: every paid
+# evaluation now needs the founder's written spending authorization and a protected approval, and runs only through
+# .github/workflows/phase5-live-eval.yml. This file stays as the record of how the earlier evaluations ran. It has no
+# push trigger, and its job never runs, however the workflow is started: a request file pushed to any branch starts
+# nothing here. (The preview branch keeps its older copy, with the push trigger, until it is next moved forward.)
+#
+# What it did:
 # The owner-approved, budget-capped Biblical AI evaluation ($10 in total, recorded in
 # docs/biblical-ai/eval-results/spend.json), run on GitHub's servers with the owner's Anthropic key kept as an
 # encrypted secret of the "biblical-ai-eval" environment (docs/biblical-ai/RUN_LIVE_EVAL.md).
 #
-# - Starts only when a run request (docs/biblical-ai/eval-requests/check-*.json, full-*.json, retest-*.json or
-#   planner-*.json, phase5-*.json, retest5-*.json, blind5-*.json, final5-*.json, confirm6-*.json) is pushed to the
+# - Started only when a run request (docs/biblical-ai/eval-requests/check-*.json, full-*.json, retest-*.json or
+#   planner-*.json, phase5-*.json, retest5-*.json, blind5-*.json, final5-*.json, confirm6-*.json) was pushed to the
 #   Biblical AI branch (check: free key and model check; full: the evaluation; retest: after fixes). Nothing else
-#   starts it; a push of anything else to any branch does not.
+#   started it.
 # - Publishes nothing: no release, no deployment, no artifact. It commits the result files back to the same branch.
 # - The key is given only to the evaluation step (never to dependency installation) and is never printed; GitHub also
 #   masks it in the log.
 # - Runs never overlap, so the spending ledger can't be counted twice.
 on:
-  push:
-    branches: [claude/narrow-gate-biblical-ai]
-    paths: ["docs/biblical-ai/eval-requests/*.json"]
+  # Retired: no push trigger. A manual start is accepted by GitHub but runs nothing (the job below never runs).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,7 +33,8 @@ concurrency:
 jobs:
   evaluate:
     name: Evaluate (budget-capped)
-    if: github.ref == 'refs/heads/claude/narrow-gate-biblical-ai'
+    # Retired: this job never runs. It was: if: github.ref == 'refs/heads/claude/narrow-gate-biblical-ai'
+    if: false
     runs-on: ubuntu-latest
     environment: biblical-ai-eval
     timeout-minutes: 350

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { STAGE_CAPS_USD } from "../../scripts/eval/phase5-ledger";
 import { commandFor, requestProblems, STAGE_B, type StageRequest } from "../../scripts/eval/phase5-stage";
@@ -115,5 +115,29 @@ describe("Phase 5 live evaluation workflow", () => {
     const uses = [...wf.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]!);
     expect(uses.length).toBeGreaterThan(0);
     for (const u of uses) expect(u).toMatch(/@[0-9a-f]{40}$/);
+  });
+});
+
+describe("the old Biblical AI evaluation workflow (retired on 4 December 2026)", () => {
+  const wf = readFileSync(".github/workflows/biblical-ai-eval.yml", "utf8");
+  const triggers = wf.slice(wf.search(/^on:/m), wf.search(/^permissions:/m));
+
+  it("has no push trigger, nor any other automatic one", () => {
+    expect(triggers).not.toMatch(/push:|pull_request|schedule:|workflow_run|repository_dispatch/);
+    expect(triggers).toMatch(/workflow_dispatch:/);
+  });
+
+  it("never runs its job, however it is started", () => {
+    const jobs = [...wf.slice(wf.search(/^jobs:/m)).matchAll(/^ {2}(\w[\w-]*):\s*$/gm)].map((m) => m[1]);
+    expect(jobs).toEqual(["evaluate"]);
+    expect(wf).toMatch(/^ {4}if: false$/m);
+  });
+});
+
+describe("which workflows can give a job the Anthropic key", () => {
+  it("only the Phase 5 live evaluation, and the retired workflow whose job never runs", () => {
+    const dir = ".github/workflows";
+    const withKey = readdirSync(dir).filter((f) => /ANTHROPIC/i.test(readFileSync(`${dir}/${f}`, "utf8"))).sort();
+    expect(withKey).toEqual(["biblical-ai-eval.yml", "phase5-live-eval.yml"]);
   });
 });
