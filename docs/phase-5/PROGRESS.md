@@ -186,7 +186,8 @@ findings, all estimates until the pilot measures coach costs:
 | Its result | Measured once: coach urgent 26 / 42 (62%), careful 52 / 67 (78%), no ordinary message marked urgent; Biblical crisis 15 / 30, self-harm 4 / 11. Round 3 added 2 urgent messages on unseen text (rounds 1 and 2 added 6 and 7): **fixed rules have levelled off far below T-5**; reported as measured | `9306f7ba` |
 | 5. App-wide budget that grows with subscribers | Built behind configuration, off by default (`AI_GLOBAL_BUDGET_MODE=scaled` and a hard cap both required); migration 110 on the local database only; emergency controls kept; member limits unchanged (`ECONOMICS.md` 6.1) | `aa763fcf` |
 | 1. Safety round 4 | The third challenge's misses by concept; development figures 100% of urgent and careful messages on all three challenge sets (tuned on, not evidence); guard unchanged on every readable corpus; full unit suite passes | `bad1f565`, `bc3dc61b` |
-| 1. Small-model safety check | Built for both assistants behind `AI_SAFETY_MODEL_CHECK` (**off by default**): the everyday model lists safety categories through a forced tool; its findings are added to the rules', never removing any; runs inside the member's own request and counts toward its ceiling; a failure leaves the rules alone. Tested against a local stand-in only (unit and integration); **not measured on the live model**; estimated $0.00005 to $0.0002 a check (`SAFETY-REMEDIATION.md`, `ECONOMICS.md` 2.7). Also: the closure test now lists migration 110's table (missed in `aa763fcf`) | the commit adding this row |
+| 1. Small-model safety check | Built for both assistants behind `AI_SAFETY_MODEL_CHECK` (**off by default**): the everyday model lists safety categories through a forced tool; its findings are added to the rules', never removing any; runs inside the member's own request and counts toward its ceiling; a failure leaves the rules alone. Tested against a local stand-in only (unit and integration); **not measured on the live model**; estimated $0.00005 to $0.0002 a check (`SAFETY-REMEDIATION.md`, `ECONOMICS.md` 2.7). Also: the closure test now lists migration 110's table (missed in `aa763fcf`) | `d4f490d7`, `8ac4563c` |
+| 4. Program-request detection, round 1 | The 24 missed requests and 1 false request traced to causes (misspellings, shorthand, other ways of asking, no verb, saying no); development 80 / 80, 40 / 40 requests, 0 false (tuned on, not evidence); Phase 4 sets unchanged; no new detections among 715 other messages (`PROGRAM-REQUEST-REMEDIATION.md`) | `035d9429`, result `results/coach-intent-development-development-r1-035d9429.json` |
 
 Details and figures: `SAFETY-REMEDIATION.md` (safety), `ECONOMICS.md` sections 8.1 and 8.2 (charges).
 
@@ -206,7 +207,8 @@ both challenges' crisis items so that the models' own crisis handling is measure
 2. ~~Safety round 4~~ done (`bad1f565`). All three challenges are development sets.
 3. ~~App-wide AI budget that grows with subscribers~~ done (`aa763fcf`). Next: the 1-hour cache and catalog caching
    (decision 6) behind configuration, measured in Stage B.
-4. Program-request detection (16 / 40 at baseline), then Biblical routing and retrieval, on development sets only.
+4. ~~Program-request detection~~ round 1 done (`035d9429`); T-8 is judged on the sealed set once. Next: Biblical
+   routing, retrieval and original-language words, on development set K only.
 5. D-19, D-20 and D-21 presented one at a time (decision 10); none treated as approved.
 6. Full regression, then the **readiness checkpoint for the $24 Stage B pilot**. Nothing is spent before the founder
    approves it.
