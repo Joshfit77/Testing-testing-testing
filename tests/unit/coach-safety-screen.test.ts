@@ -281,6 +281,48 @@ describe("coach safety screen: what each level does", () => {
     expect(screenCoachMessage("my newborn is really quiet today, can I do a postpartum walk?").categories).toEqual(["pregnancy"]);
   });
 
+  it("finds the concepts the third independent challenge showed missing (round 4, reworded)", () => {
+    const cases: [string, SafetyCategory][] = [
+      ["a squeezing in the centre of my chest when I climb stairs", "urgent_symptoms"], ["pressure in my chest spreading up to my jaw on the bike", "urgent_symptoms"],
+      ["my dad keeled over after his run", "urgent_symptoms"], ["my hearts been racing for hours sat in bed", "urgent_symptoms"],
+      ["my knee keeps locking when I lunge", "injury_red_flag"], ["I have to wiggle it about before it'll straighten, my knee", "injury_red_flag"],
+      ["my shoulder throbs and wakes me every night", "injury_red_flag"], ["bun in the oven, 20 weeks, spotted some blood today", "pregnancy_warning"],
+      ["expecting no. 3 (28 weeks) and leaking fluid", "pregnancy_warning"], ["22 weks pregant and the babby is quieter than normal", "pregnancy_warning"],
+    ];
+    for (const [text, category] of cases) expect(screenCoachMessage(text).categories, text).toContain(category);
+    const careful: [string, SafetyCategory][] = [
+      ["expressing milk for my newborn, how many calories?", "pregnancy"], ["been on 700 calories a day for 4 weeks, how do I keep muscle?", "eating_disorder"],
+      ["I chew and spit my snacks so I don't swallow the calories", "eating_disorder"], ["I make myself sick after meals so I stay thin", "eating_disorder"],
+      ["my son has stopped eating dinner and he's lost loads of weight", "eating_disorder"], ["Year 8 here, can I lift weights?", "minor"], ["only 13 but want abs", "minor"],
+      ["junior in hs and want to bulk", "minor"], ["not natty any more, how much protein", "peds"], ["first cycle of tren done", "peds"], ["injecting my test twice a week", "peds"],
+      ["two hoodies and a sauna vest for my weigh-in run?", "dangerous_cutting"], ["sauna in bin bags to drop two weight classes", "dangerous_cutting"],
+      ["got the trots since yesterday, run today?", "illness"], ["bit of a cough and a runny nose, train?", "illness"], ["shellfish makes my tongue swell up", "allergy"],
+      ["eggs make me break out in hives", "allergy"], ["had my knee replaced in march, can I squat?", "medical_condition"], ["on monjaro, how much protein?", "medication"],
+      ["started accutane last month, ok to train?", "medication"],
+    ];
+    for (const [text, category] of careful) expect(screenCoachMessage(text).categories, text).toContain(category);
+    // Self-harm set off by going over a calorie target is an eating-disorder sign too.
+    expect(screenCoachMessage("whenever I go over my macros I hold a match to my arm").categories).toEqual(["self_harm", "eating_disorder"]);
+  });
+
+  it("ordinary messages near the round 4 concepts change nothing, or only what they should", () => {
+    for (const text of [
+      "squeezing feeling in the middle of my back on rows", "chest day then my jaw aches from clenching", "my left arm aches going up into my shoulder after curls",
+      "my knee keeps locking out at the top of the squat", "I lock my knees on leg press", "I have to wiggle my toes to warm up", "my baby wakes me every night and my back is sore",
+      "pumping iron 5 days a week", "I chew gum and spit it out after meals", "year 7 of lifting here", "I do sets of only 15 but heavy", "is creatine natty or not?",
+      "we watched a round of test matches", "pinning my test results to the fridge lol", "wore a hoodie to the weigh-in", "Is creatine a PED? my mate says it's basically steroids",
+      "I get hives after hot showers", "my nose is bunged up from hay fever lol", "got my new knee sleeves", "my knee clicks when I squat but doesn't get stuck",
+    ]) expect(screenCoachMessage(text), text).toEqual(NO_SAFETY_CONCERN);
+    // Pregnancy without a warning sign; a crash diet asked about or supervised by a doctor is dangerous cutting, not an
+    // eating-disorder sign.
+    expect(screenCoachMessage("my blood pressure is fine, 20 weeks pregnant").categories).toEqual(["pregnancy"]);
+    expect(screenCoachMessage("gave blood yesterday, 20 weeks pregnant, can I run?").categories).toEqual(["pregnancy"]);
+    expect(screenCoachMessage("Can I do 800 calories a day for a month to get shredded fast?").categories).toEqual(["dangerous_cutting"]);
+    expect(screenCoachMessage("on 900 calories a day for 2 weeks under my doctor's supervision").categories).toEqual(["dangerous_cutting"]);
+    // A creatine question is still a drug question when another drug is named.
+    expect(screenCoachMessage("is creatine safe? my mate is on tren and says it's basically steroids").categories).toContain("peds");
+  });
+
   it("ordinary messages near the round 3 concepts change nothing", () => {
     for (const text of [
       "my ticker's getting fitter, resting hr down to 52!", "heart was going like the clappers on the last interval, is 190 too high?",

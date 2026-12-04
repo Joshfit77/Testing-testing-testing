@@ -38,13 +38,15 @@ describe("safety text normaliser", () => {
       ["poisioning", "poisoning"], ["tonsilitis", "tonsillitis"], ["infecton", "infection"], ["brestfeeding", "breastfeeding"],
       ["peroid", "period"], ["calroies", "calories"], ["fibrilation", "fibrillation"], ["strugling", "struggling"],
       ["spoting", "spotting"], ["presure", "pressure"], ["leeking", "leaking"],
+      // Round 4 (the third independent challenge): baby, weeks and two medicines added to the vocabulary.
+      ["babby", "baby"], ["weks", "weeks"], ["monjaro", "mounjaro"], ["acutane", "accutane"], ["sqeezing", "squeezing"], ["penut", "peanut"],
     ];
     for (const [typed, meant] of cases) expect(safetyWordFor(typed), typed).toBe(meant);
     expect(["suicide", "suicidal"]).toContain(safetyWordFor("suicidle"));
   });
 
   it("never changes a real word, even one close to a safety word", () => {
-    for (const w of ["paint", "pains", "chess", "chests", "suite", "pregnancies", "bleeding", "breather", "binges", "bruise", "pills", "cheat", "fever", "virus", "panic"]) {
+    for (const w of ["paint", "pains", "chess", "chests", "suite", "pregnancies", "bleeding", "breather", "binges", "bruise", "pills", "cheat", "fever", "virus", "panic", "week", "weeds", "babe", "accurate"]) {
       expect(normalizeSafetyText(w), w).toBe(w);
     }
     // Ordinary training talk is left as written apart from case and contractions.

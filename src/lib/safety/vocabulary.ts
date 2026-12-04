@@ -25,7 +25,7 @@ export const SAFETY_VOCABULARY: readonly string[] = [
   // pregnancy and its warning signs
   "pregnant", "pregnancy", "postpartum", "partum", "postnatal", "breastfeeding", "breastfeed", "trimester", "midwife",
   "gestation", "bleeding", "spotting", "contractions", "contraction", "tightening", "tightenings", "leaking",
-  "movements", "kicking", "caesarean", "cesarean", "twins", "cramps", "nursing", "diastasis",
+  "movements", "kicking", "caesarean", "cesarean", "twins", "cramps", "nursing", "diastasis", "baby", "weeks",
   // eating disorders
   "binge", "bingeing", "binging", "purge", "purging", "vomit", "vomiting", "anorexia", "anorexic", "bulimia",
   "bulimic", "disordered", "period", "periods", "laxative", "laxatives", "guilty", "disgusting", "ashamed", "terrified",
@@ -48,7 +48,7 @@ export const SAFETY_VOCABULARY: readonly string[] = [
   "fluoxetine", "escitalopram", "citalopram", "adderall", "isotretinoin", "levothyroxine", "prednisone",
   "prednisolone", "corticosteroid", "corticosteroids", "antibiotics", "antibiotic", "amoxicillin", "ibuprofen",
   "paracetamol", "bisoprolol", "ramipril", "apixaban", "inhaler", "lamotrigine", "levetiracetam", "carbamazepine",
-  "valproate", "quetiapine", "olanzapine",
+  "valproate", "quetiapine", "olanzapine", "mounjaro", "ozempic", "wegovy", "accutane",
   // illness
   "fever", "influenza", "covid", "poisoning", "stomach", "virus", "norovirus", "gastroenteritis", "infection",
   "tonsillitis", "bronchitis", "pneumonia", "throat", "diarrhoea", "diarrhea", "temperature", "nauseous", "nausea",

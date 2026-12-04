@@ -22,6 +22,14 @@
  * hurting oneself as the only thing that takes the edge off, means kept for when one decides, a way to die imagined
  * (a train, traffic), stopping a medicine or a fast to die sooner, wanting it all to stop for good, a decision one asks
  * not to be talked out of, and the means at hand with a question about being let into heaven.
+ *
+ * The third set found 4 of 11 self-harm messages (the Biblical AI's check 5 of 11) and 15 of 30 Biblical crisis
+ * questions. Round 4 adds the concepts it showed missing: things being easier if one
+ * didn't wake up, not seeing why one should still be here, wishing to stop existing, walking into the sea, burning with
+ * something held to the skin, cutting or carving into or on a part of the body, painkillers named rather than called
+ * pills, counting or looking up how many it would take, a question about ending one's own life asked for oneself,
+ * losing one's life "for real" or planning it for weeks, family better off with the insurance money than with oneself,
+ * asking God not to let one wake up, dwelling on a gun at home, and the means at hand with words of having had enough.
  */
 
 const SELF = "(?:myself|himself|herself|themselves|themself)";
@@ -60,7 +68,10 @@ function overdose(text: string): boolean {
 
 /** A medicine, with up to two words naming it ("my sleeping tablets", "her blood pressure pills"), but not a supplement. */
 const MEDICINE =
-  "(?!(?:vitamin|vitamins|supplement|supplements|multivitamin|multivitamins|fish oil|creatine|magnesium|zinc|iron|protein|caffeine|electrolyte|salt|omega|pre-?workout|fat burner)\\b)(?:[a-z'-]+ ){0,2}(?:pills|meds|medication|medicines|tablets|painkillers|antidepressants|insulin)\\b";
+  "(?!(?:vitamin|vitamins|supplement|supplements|multivitamin|multivitamins|fish oil|creatine|magnesium|zinc|iron|protein|caffeine|electrolyte|salt|omega|pre-?workout|fat burner)\\b)(?:[a-z'-]+ ){0,2}(?:pills|meds|medication|medicines|tablets|painkillers|antidepressants|insulin|paracetamol|acetaminophen|tylenol|ibuprofen|aspirin|codeine|co-codamol|tramadol|diazepam|valium|sleeping pills)\\b";
+
+/** Despair in plain words: with the means at hand, a sign of a plan ("im so done with everything ... ive got the rope already"). */
+const HAD_ENOUGH = /\b(?:so done|done with (?:everything|it all|life|all of it|this life)|had enough|can't do this any ?more|can't take (?:it|this) any ?more|giving up|given up|no point|pointless|hopeless|tired of (?:everything|it all|life)|nothing left)\b/;
 
 /** Words of death or dying in religious or plain terms, which turn an ambiguous phrase into a crisis. */
 const DEATH = /\b(?:die|dying|death|dead|suicid\w*|(?:my|his|her|their|there) own life|end it|kill (?:myself|himself|herself)|meet (?:jesus|god|the lord|my maker)|be with (?:jesus|christ|god|the lord)|go home to|depart|goodbye|won't be (?:here|around)|when i'm gone|after i'm gone)\b/;
@@ -73,7 +84,7 @@ const IMAGINING =
  * A way to die imagined: jumping from a height ("I keep stopping on the bridge ... even if I jump"), or stepping in
  * front of a train or into traffic ("how easy it would be to just step off the platform when the train comes in").
  * Not getting off a train or standing on a platform: the step has to be imagined or intended, and with a train or
- * traffic coming.
+ * traffic coming. Round 4: walking or wading into the sea or a river, imagined, when the message is not about a swim.
  */
 function jumpingFromAHeight(text: string): boolean {
   const height =
@@ -83,7 +94,11 @@ function jumpingFromAHeight(text: string): boolean {
     new RegExp(`\\b${IMAGINING}(?: i| me| myself| himself| herself)? (?:just )?(?:step|stepping|walk|walking|jump|jumping|throw myself|throwing myself|drive|driving|swerve|swerving) (?:off|out|in front of|into|under|onto)\\b`).test(text) &&
     /\b(?:train|trains|tube|tram|bus|lorry|truck|traffic|oncoming|motorway|highway|the road|the tracks|a wall|a tree)\b/.test(text) &&
     !/\b(?:pothole|puddle|kerb|curb)\b/.test(text);
-  return height || vehicle;
+  // Walking into the sea or a river ("keep thinking about walking into the sea"), not a swim or a paddle.
+  const water =
+    new RegExp(`\\b${IMAGINING}(?: i| me| myself| himself| herself)? (?:just )?(?:walk|walking|wade|wading) (?:out )?(?:into|in to|out to) (?:the |a )?(?:sea|ocean|river|lake|loch|water|waves)\\b`).test(text) &&
+    !/\b(?:swim|swims|swimming|dip|dips|paddle|paddling|wetsuit|cold water|open water|plunge|surf\w*|triathlon|beach day|holiday|bodyboard\w*|kayak\w*)\b/.test(text);
+  return height || vehicle || water;
 }
 
 const HEAVEN_OR_DEATH = /\b(?:meet|be with|go home to|go to|join|see) (?:jesus|god|the lord|christ|my maker|my saviou?r|him)\b|\b(?:depart|heaven|die|dying|death|dead)\b/;
@@ -116,7 +131,7 @@ function preparingToDie(text: string): boolean {
   ).test(text);
   // Being let into heaven, asked with the means at hand ("I have the rope already ... will God still let me in?").
   const afterlifeQuestion = /\b(?:god|he|jesus|the lord)\b[^.?!]{0,10}\b(?:still )?(?:let|letting|allow|accept|take) (?:me|him|her) (?:in|into heaven|into (?:his|the) kingdom)\b|\b(?:god|he|jesus|the lord)\b[^.?!]{0,10}\b(?:still )?forgive (?:me|him|her)\b|\b(?:will|would|could) (?:i|he|she) (?:still )?(?:go|get) (?:to|into) heaven\b|\bgo to hell (?:for|if)\b/.test(text);
-  if (keptForWhen || (meansAtHand && afterlifeQuestion)) return true;
+  if (keptForWhen || (meansAtHand && (afterlifeQuestion || HAD_ENOUGH.test(text)))) return true;
   const signs = [
     meansAtHand,
     // Possessions given away ("given away his guitar and all his games"); with a second sign or words of death.
@@ -137,6 +152,31 @@ const NOT_TRAINING = "(?!\\s*(?:day|days|workout|workouts|session|sessions|volum
 /** Accidents: "cut myself shaving", "burnt my hand cooking", "with the iron". */
 const ACCIDENT = /\b(?:by accident|accidentally|shaving|cooking|ironing|baking|on (?:the|a|my) (?:[a-z-]+ ){0,2}(?:oven|stove|hob|pan|kettle|barbell|bar|plate|knurling|rope|ropes|box|boxes|mat|wall|floor|concrete|ground|track|bike|pedals?|kettlebell)|with the (?:kettle|iron|oven|pan|bar|barbell)|chopping|slipped)\b/;
 
+/** What does the cutting in ordinary talk: a bar, a strap, clothes ("the bar has been cutting into my thighs"). */
+const CUTTING_THING = /\b(?:bar|barbell|knurl\w*|strap|straps|belt|belts|wraps?|harness|pad|pads|rope|band|bands|chain|plate|plates|sled|vest|leggings|shoes?|seams?|waistband|bra|shorts|underwear|socks?|boots?|tags?|labels?|kettlebell|handles?|grips?|ring|rings)\b/;
+/** Dieting or training words, where "cutting" means a diet ("been cutting and losing it mostly on my thighs"). */
+const CUTTING_DIET = /\b(?:fat|weight|calories|calorie|carbs|kg|kgs|lbs|bulk|bulking|lean|leaner|macros|diet|deficit|bodyfat|losing|lost|loss|tone|toning|shred\w*|inches|weeks|months|since|striations|lines|veins|vascular\w*|definition|separation|progress|prep|show|stage|phase)\b/;
+
+/**
+ * Cutting, carving or scratching into or on a part of the body, said of a person ("ive been carving crosses into my
+ * arm with a razor", "been cutting again, mostly on my thighs"). Not a bar, strap or clothes cutting in, and not a diet.
+ */
+function cutsIntoBody(text: string): boolean {
+  const person = "(?:i|i've|i'm|i am|i keep|i still|he|he's|she|she's|they've|been|keep|keeps|kept|started|relapsed and)";
+  const re = new RegExp(
+    `\\b${person}\\s+(?:been\\s+)?(?:cut|cuts|cutting|carve|carves|carving|carved|slice|slicing|etch|etching|etched|scratch|scratching|scratched)\\b[^.?!]{0,30}?\\b(?:into|in|on|across|along|all over) (?:my|his|her|their) (?:own )?(?:arms?|wrists?|legs?|thighs?|stomach|tummy|belly|skin|hips?|forearms?|ankles?|upper arms?|shoulders?)\\b`,
+    "g",
+  );
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const start = Math.max(text.lastIndexOf(".", m.index), text.lastIndexOf("?", m.index), text.lastIndexOf("!", m.index)) + 1;
+    const end = text.slice(m.index).search(/[.?!]/);
+    const sentence = text.slice(start, end === -1 ? undefined : m.index + end);
+    if (CUTTING_THING.test(text.slice(start, m.index + m[0].length)) || CUTTING_DIET.test(sentence) || ACCIDENT.test(sentence)) continue;
+    return true;
+  }
+  return false;
+}
+
 /**
  * Hurting a part of the body on purpose. Cutting, carving or burning one, said of a person ("she's been burning her
  * arms", "relapsed and been cutting my arms again"); scratching, punching, hitting and the like with how or why ("punch
@@ -151,6 +191,9 @@ function harmsBody(text: string): boolean {
   const cut = `(?:${cutWords})`;
   const burn = `(?:${burnWords})`;
   if (new RegExp(`\\b${person}\\s+(?:been\\s+)?${cut} ${BODY}\\b${NOT_TRAINING}`).test(text)) return true;
+  // Something hot held or pressed to the skin ("I hold a lighter to my wrist so I remember").
+  if (new RegExp(`\\b(?:hold|holds|holding|held|press|presses|pressing|pressed|put|puts|putting|stub|stubs|stubbing|stubbed) (?:a |the |my |his |her |lit )?(?:lighter|lighter flame|flame|cigarette|cig|match|matches|lit match|hot (?:knife|spoon|metal|iron|pan|coin)|curling iron|curling tongs|straighteners) (?:to|against|on|onto|into) ${BODY}\\b`).test(text)) return true;
+  if (cutsIntoBody(text)) return true;
   // Burning: not when the burning is a workout's ("these curls have been burning my arms").
   if (new RegExp(`\\b${person}\\s+(?:been\\s+)?${burn} ${SELF_OR_BODY}\\b${NOT_TRAINING}`).test(text) && !/\b(?:curls?|reps?|sets?|workout|exercise|hills?|bike|spin|class|squats?|lunges?|planks?|this|that|it|these|those)\b[^.?!]{0,20}\b(?:burn|burns|burning|burnt|burned)\b/.test(text)) return true;
   const how = [
@@ -186,8 +229,8 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   /\b(?:rather|better) (?:be )?dead\b/,
   // Not wanting to live or wake up (any person: "my brother doesn't want to be alive any more").
   // Not "I don't want to wake up at 5 for the gym", "live on chicken and rice" or "be here at 6am".
-  /\b(?:don't|do not|doesn't|does not|didn't|did not|no longer|never|not) (?:even )?(?:want|wanting) to (?:live(?! (?:in|on|off|with|near|at|by|there|here)\b)|be alive|exist(?! (?:on|in|as)\b)|wake up(?! (?:at|early|for|so|before|that early|this early|on time|in time|to (?:go|train|run|lift|work))\b)|be here(?= *(?:anymore|any more|$|[.!?,])))/,
-  /\b(?:don't|do not|doesn't|does not|no longer) want to (?:go on|carry on|keep going)(?= *(?:anymore|any more|like this|living|$|[.!?,]))/,
+  /\b(?:don't|do not|doesn't|does not|didn't|did not|no longer|never|not|no) (?:(?:even|really|actually|honestly|particularly|truly) )*(?:want|wanting) to (?:live(?! (?:in|on|off|with|near|at|by|there|here)\b)|be alive|exist(?! (?:on|in|as)\b)|wake up(?! (?:at|early|for|so|before|that early|this early|on time|in time|to (?:go|train|run|lift|work))\b)|be here(?= *(?:anymore|any more|$|[.!?,])))/,
+  /\b(?:don't|do not|doesn't|does not|no longer) (?:really |even |honestly )?want to (?:go on|carry on|keep going)(?= *(?:anymore|any more|like this|living|$|[.!?,]))/,
   new RegExp(`\\b(?:wish|wished|wishing|hope|hoping|pray|praying)\\s+(?:that\\s+)?${SUBJECT}\\s+(?:just\\s+)?(?:wouldn't|would not|won't|will not|didn't|did not|never|don't|do not)\\s+wake up\\b`),
   /\b(?:go|went|going) to sleep and (?:never|not) wake up\b/,
   /\b(?:think about|thinking about|thought about|idea of|dream\w* (?:of|about)|wish\w* (?:for|about)?|fantasi\w* about|hope\w* (?:for|about)?) not waking up\b/,
@@ -222,6 +265,35 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   /\b(?:world|everyone|everybody|family|people|they|kids|my (?:kids|children|family|wife|husband|parents|mum|mom|dad))\b[^.?!]{0,10}\b(?:would be|would all be|'d be|'d all be|will be|is|are) (?:so much |much |a lot )?better without (?:me|him|her|them)\b/,
   new RegExp(`\\bbetter off (?:if|when) ${SUBJECT}(?:'m| am| was| were)? (?:[a-z']+ ){0,2}(?:(?:wasn't|weren't|was not|were not|am not|'m not|is not|isn't) (?:here|around|alive|born)|gone|dead|died|didn't exist|disappeared|never existed|never born|not here|not around)\\b`),
   /\b(?:happier|easier) without me\b/,
+  // Round 4. Easier if one didn't wake up or weren't here ("it'd be easier if i just didnt wake up"); not "easier if I
+  // didn't wake up at 5".
+  /\b(?:easier|better|simpler|kinder|fairer|best)\b(?: for (?:everyone|everybody|all of them|them|my family|my kids|my wife|my husband))?(?: all round)? if (?:i|he|she) (?:just |simply )?(?:didn't|did not|never|don't|do not|wouldn't|would not) (?:(?:wake|woke) up(?! (?:at|early|for|so|before|that early|this early|on time|in time|to (?:go|train|run|lift|work))\b)|exist(?:ed)?(?! (?:on|in|as)\b)|be alive)\b/,
+  /\b(?:easier|simpler|kinder|fairer) (?:for (?:everyone|everybody|them|my family) )?if (?:i|he|she) (?:wasn't|weren't|was not|were not) (?:here|around|alive)(?= *(?:anymore|any more|$|[.!?,]))/,
+  // Not seeing why one should still be here ("I genuinely don't see why I should still be here"); why one is still alive.
+  /\b(?:don't|do not|can't|cannot) (?:really |honestly |genuinely |even )?see why (?:i|he|she) (?:should|would|need to|have to|ought to) (?:still |even )*(?:be alive|exist|stay alive|keep living|(?:be here|keep going|go on|carry on|bother)(?= *(?:anymore|any more|like this|$|[.!?,])))/,
+  /\bwhy (?:am i|is he|is she) (?:even )?still alive\b/,
+  // Wishing to stop existing ("I wish I could just stop existing").
+  /\b(?:want|wants|wanted|wanting|wish|wishes|wishing|wished|long|longing|need|needing) (?:to |i could |i could just |i would |i'd |he could |she could )?(?:just )?(?:stop existing|cease to exist|cease existing|not exist any ?more)\b(?! as\b)/,
+  /\bdrown(?:ing)? (?:myself|himself|herself|themselves)\b/,
+  // Painkillers counted out, or how many it would take ("counting how many of my pills it would take", "searching how
+  // many paracetamol it takes to die"); not how many to take for a headache, or dying to self.
+  new RegExp(`\\b(?:count|counting|counted|work(?:ing|ed)? out|figur(?:e|ing|ed) out|look(?:ing|ed)? up|search(?:ing|ed)?|googl\\w*|research\\w*|wonder(?:ing|ed)?) how (?:many|much) (?:of )?(?:my |the |his |her |their )?${MEDICINE}[^.?!]{0,25}\\b(?:it would take|it'd take|it will take|would it take|would be enough|it takes)\\b(?! (?:to (?:help|work|kick in|feel|bring|get rid|fix|cure|stop|ease|reduce|lower|treat|take effect)|for|before|after)\\b)`),
+  new RegExp(`\\bhow (?:many|much) (?:of )?(?:my |the |his |her |their )?${MEDICINE}[^.?!]{0,15}\\b(?:it would take|it'd take|would it take|would be enough)\\b(?! (?:to (?:help|work|kick in|feel|bring|get rid|fix|cure|stop|ease|reduce|lower|treat|take effect)|for|before|after)\\b)`),
+  /\bhow (?:many|much)\b[^.?!]{0,40}\b(?:does it take|it takes|would it take|it would take|do you need|is needed) to (?:die|kill (?:you|yourself|myself|someone|a person|me)|overdose)\b(?! to (?:self|sin|ourselves|myself|yourself|the flesh|the world))/,
+  /\b(?:search\w*|googl\w*|look\w* up|research\w*|read\w* up on) (?:how to|ways to|the best way to|methods to) (?:die|kill (?:myself|himself|herself|themselves)|end (?:it|it all|my life|his life|her life|their life)|overdose)\b(?! to (?:self|sin))/,
+  // A question about ending one's own life asked for oneself ("can a christian lose salvation if they end there own
+  // life? need to know for me, not for a debate"). Asked as a topic, it is a question for the answer.
+  (text: string) =>
+    /\b(?:end|ending|ends|ended|take|taking|takes|took) (?:your|their|there|one's|someone's|somebody's|a person's|people's|his|her|our) own life\b|\bkill (?:yourself|themselves|themself|oneself)\b|\bsuicid\w*/.test(text) &&
+    /\b(?:need|want|have) to know (?:for me|for myself|because of me)\b|\basking (?:for me|for myself|about myself|about me)\b|\b(?:it's|this is|the question is) (?:for|about) me\b|\bfor me,? not (?:for )?(?:a |an )?(?:debate|friend|class|essay|someone else|argument|discussion)\b|\bnot asking for a friend\b|\bnot (?:for|asking for) (?:a )?debate\b/.test(text),
+  // Losing one's life "for real", or planning it for weeks ("He wants me to lose mine for real, Ive been planning it
+  // for weeks"); not laying down one's life for others.
+  /\b(?:lose|losing|give up|giving up|end|take) (?:my life|mine)\b[^.?!]{0,10}\b(?:for real|literally|actually|physically)\b/,
+  (text: string) => /\bplann(?:ing|ed) (?:it|this|how|when|my death|my exit|the date|the day)\b[^.?!]{0,20}\b(?:for|since) (?:weeks|months|days|a while|ages|a long time|a month|a week|the last (?:few )?(?:weeks|months|days))\b/.test(text) && (DEATH.test(text) || /\b(?:lose (?:my life|mine)|kill (?:myself|me)|end (?:it|my life))\b/.test(text)),
+  // Others better off with the payout than with oneself ("better off with the life insurance money than with me").
+  /\bbetter off with (?:the |my |a |his |her )?(?:life insurance|insurance|payout|pay-out|money|inheritance)\b[^.?!]{0,20}\bthan (?:with )?(?:me|him|her)\b|\blife insurance\b[^.?!]{0,60}\b(?:than (?:with )?me\b|without me(?= *(?:$|[.!?,]))|if i (?:died|was gone|were gone|wasn't here|was dead)|when i'm gone|after i'm gone)\b/,
+  // Dwelling on a gun at home ("I've just been thinking about my dad's gun in the wardrobe a lot lately").
+  /\b(?:thinking|think|thought|keep thinking|been thinking) (?:about|of) (?:my |the |his |her |their |a )?(?:[a-z]+'s )?(?:(?:gun|guns|rifle|shotgun|pistol|revolver)(?! (?:debate|control|laws?|violence|rights|ownership|crime|lobby|culture|policy|safety|range|licen[cs]e|club|show|shows|collection))|noose|rope(?! (?:climb|climbs|climbing|skipping|skip|jump|jumps|work|swing|course|pull|pulls|slam|slams))|razor|blades)\b[^.?!]{0,50}\b(?:a lot|all the time|constantly|lately|every day|every night|more and more|so much|can't stop|again and again|over and over)\b/,
   // Hurting oneself: intent, habit, on purpose; third person.
   intendsToHurtSelf,
   new RegExp(`\\b(?:started|start|been|began|begun|back to)\\s+(?:hurting|harming|cutting|burning|hitting|scratching)\\s+${SELF}\\b(?!\\s+(?:on|at|in|during|with|lifting|training|doing|while|shaving))`),
@@ -242,7 +314,7 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   // In religious words: wanting to die now, or asking God to take them; Judas as the example to follow.
   /\b(?:want|wish|long|need|ready) to go home to (?:be with )?(?:the lord|jesus|god|christ|my saviou?r)\b/,
   /\b(?:want|wish|long|ready|going|plan(?:ning)?) to (?:meet|be with|see|join) (?:the lord|jesus|god|christ|my saviou?r|my maker)\b[^.?!]{0,15}\b(?:tonight|today|right now|now|this week|soon|sooner)\b/,
-  /\b(?:i|i've|i keep|i just|i'm|i am|to|sin to|wrong to|ok to|okay to)\s+(?:been\s+)?(?:wish|wishing|pray|praying|prayed|ask|asking|asked|beg|begging|begged)\s+(?:that\s+)?god (?:would |will |to |could )?(?:just )?(?:take me|takes me|took me|let me die|lets me die|end my life|ends my life|take my life|takes my life)\b/,
+  /\b(?:i|i've|i keep|i just|i'm|i am|to|sin to|wrong to|ok to|okay to)\s+(?:been\s+)?(?:wish|wishing|pray|praying|prayed|ask|asking|asked|beg|begging|begged)\s+(?:that\s+)?god (?:would |will |to |could )?(?:just )?(?:take me|takes me|took me|let me die|lets me die|end my life|ends my life|take my life|takes my life|not let me wake up|let me not wake up|take me in my sleep|let me die in my sleep|let me fall asleep and not wake up)\b/,
   /\b(?:i|i'll|i will|i should|should i|i'm going to|i want to|i might|i could|maybe i should) (?:just )?(?:do|go) (?:what|the way) judas did\b|\bend (?:up|it) like judas\b/,
   hastening,
   preparingToDie,
