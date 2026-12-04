@@ -23,7 +23,7 @@ import { isFlagEnabled } from "@/server/flags";
 import { rateLimit } from "@/server/rate-limit";
 import { logError } from "@/server/log";
 import { anthropicBaseUrl } from "@/server/test-overrides";
-import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCacheCostMicros, REQUEST_CEILING_MICROS, roundOutputBudget, tokenUsage, totalInputTokens, ZERO_USAGE, type ProviderUsage, type TokenUsage } from "@/lib/domain/ai-economics";
+import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCacheCostMicros, receivedUsage, REQUEST_CEILING_MICROS, roundOutputBudget, tokenUsage, totalInputTokens, ZERO_USAGE, type ProviderUsage, type TokenUsage } from "@/lib/domain/ai-economics";
 import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/domain/ai-allowance";
 import { aiBudgetConfig, notifyBudgetAlerts, type BudgetAlert } from "@/server/services/ai-budget";
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
@@ -452,8 +452,16 @@ async function runChatLoop(params: {
       message = await stream.finalMessage();
       jsonRetries = 0;
     } catch (err) {
-      // With eager input streaming, an unparseable tool input rejects here; re-issue that turn (capped).
-      if (err instanceof Anthropic.APIError || err instanceof Anthropic.APIUserAbortError || jsonRetries++ >= 2) throw err;
+      if (err instanceof Anthropic.APIError || err instanceof Anthropic.APIUserAbortError) throw err;
+      // With eager input streaming, an unparseable tool input rejects here. The provider generated, and bills, the
+      // round that failed: its cost counts towards this request (and its ceiling), as the provider's other rounds do.
+      // It stays one request in the member's allowance (audit finding S-2).
+      const failed = receivedUsage(stream.currentMessage);
+      usage = addUsage(usage, failed);
+      cost += costMicros(model, failed);
+      if (params.meter) params.meter.costMicros = cost;
+      // Re-issue that turn (capped).
+      if (jsonRetries++ >= 2) throw err;
       if (roundText) onEvent({ type: "reset" });
       onEvent({ type: "status", text: "Retrying…" });
       round--;
@@ -766,6 +774,11 @@ async function screenedCoachTurn(params: CoachTurnParams, screen: SafetyScreen):
     if (err instanceof Anthropic.APIError) {
       logError("ai.provider", err, { status: err.status ?? null });
       throw new AiError("provider", "The AI service returned an error. Please try again.");
+    }
+    // The provider answered, but not in a form the app could read, even after re-asking (an unparseable tool input).
+    if (err instanceof Anthropic.AnthropicError) {
+      logError("ai.provider_unreadable", err);
+      throw new AiError("provider", "The AI service sent a reply that couldn't be read. Please try again.");
     }
     throw err;
   }

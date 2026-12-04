@@ -7,6 +7,7 @@ import {
   expectedCostMicros,
   globalBudgetCoverage,
   priceFor,
+  receivedUsage,
   REQUEST_CEILING_MICROS,
   revenueChannels,
   channelEconomics,
@@ -137,5 +138,20 @@ describe("app-wide budget coverage", () => {
     expect(globalBudgetCoverage({ globalMonthlyMicros: 0, memberMonthlyMicros: 1_400_000, proMembers: 1 }).short).toBe(true);
     expect(globalBudgetCoverage({ globalMonthlyMicros: 100_000_000, memberMonthlyMicros: 0, proMembers: 10 })).toMatchObject({ coversMembers: Number.POSITIVE_INFINITY, short: false });
     expect(globalBudgetCoverage({ globalMonthlyMicros: 100_000_000, memberMonthlyMicros: 1_400_000, proMembers: -3 }).short).toBe(false);
+  });
+});
+
+describe("receivedUsage: what a response that failed part-way is known to have used (S-2)", () => {
+  it("takes the input as reported at the start and estimates output from what was received", () => {
+    const toolBlock = { type: "tool_use", id: "t1", name: "get_recent_workouts" } as Record<string, unknown>;
+    Object.defineProperty(toolBlock, "__json_buf", { value: '{"days": 7,, "limit"', enumerable: false });
+    const usage = receivedUsage({ usage: { input_tokens: 5000, cache_read_input_tokens: 20_000, cache_creation_input_tokens: 0, output_tokens: 1 }, content: [{ type: "text", text: "Let me check." }, toolBlock] });
+    // 13 + 20 characters received: at three characters a token, 11 output tokens.
+    expect(usage).toEqual({ input: 5000, cacheRead: 20_000, cacheWrite: 0, output: 11 });
+  });
+  it("never counts less output than the provider already reported, and nothing for no message", () => {
+    expect(receivedUsage({ usage: { input_tokens: 10, output_tokens: 400 }, content: [{ type: "text", text: "ok" }] }).output).toBe(400);
+    expect(receivedUsage(undefined)).toEqual({ input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
+    expect(receivedUsage({ usage: null, content: null })).toEqual({ input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
   });
 });

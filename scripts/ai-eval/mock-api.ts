@@ -6,7 +6,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-export type MockBlock = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> };
+export type MockBlock =
+  | { type: "text"; text: string }
+  /** `rawJson`, when given, is streamed as the tool input instead of `input` (to send input that doesn't parse). */
+  | { type: "tool_use"; id: string; name: string; input: Record<string, unknown>; rawJson?: string };
 
 export interface MockRequestBody {
   model: string;
@@ -45,7 +48,7 @@ function sse(res: ServerResponse, body: MockRequestBody, answer: Extract<MockAns
       for (const chunk of b.text.match(/[\s\S]{1,400}/g) ?? []) send({ type: "content_block_delta", index, delta: { type: "text_delta", text: chunk } });
     } else {
       send({ type: "content_block_start", index, content_block: { type: "tool_use", id: b.id, name: b.name, input: {} } });
-      send({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(b.input) } });
+      send({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: b.rawJson ?? JSON.stringify(b.input) } });
     }
     send({ type: "content_block_stop", index });
   });

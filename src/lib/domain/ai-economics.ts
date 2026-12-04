@@ -94,6 +94,26 @@ export function tokenUsage(u: ProviderUsage | null | undefined): TokenUsage {
   return { input: u?.input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, output: u?.output_tokens ?? 0 };
 }
 
+/**
+ * What a streamed response that failed part-way is known to have used (audit finding S-2): its input exactly as the
+ * provider reported it when the response started, and at least the output received before the failure. The provider's
+ * final output count never arrived, so the output is estimated from what was received at three characters a token (the
+ * high end for tool-input JSON and English, so the estimate errs towards counting more). `partial` is the stream's
+ * message so far: text, thinking and raw tool-input JSON (the SDK keeps it in `__json_buf`) are counted.
+ */
+export function receivedUsage(partial: { usage?: ProviderUsage | null; content?: readonly unknown[] | null } | null | undefined): TokenUsage {
+  if (!partial) return ZERO_USAGE;
+  const start = tokenUsage(partial.usage);
+  let chars = 0;
+  for (const b of partial.content ?? []) {
+    const block = (b ?? {}) as { text?: unknown; thinking?: unknown; __json_buf?: unknown };
+    if (typeof block.text === "string") chars += block.text.length;
+    else if (typeof block.thinking === "string") chars += block.thinking.length;
+    else if (typeof block.__json_buf === "string") chars += block.__json_buf.length;
+  }
+  return { ...start, output: Math.max(start.output, Math.ceil(chars / 3)) };
+}
+
 // --------------------------------------------------------------------------------------------- What a member pays us
 
 /**
