@@ -147,10 +147,60 @@ findings, all estimates until the pilot measures coach costs:
   larger-model prefixes; contribution 68 to 77% across 100 to 100,000 subscribers (contribution, **not profit**).
 - Five store and payment fees remain unconfirmed on the providers' own pages.
 
+## 4 December 2026, later: the founder's decisions and the safety work
+
+**The founder's decisions** (4 December), which govern what follows:
+
+1. Correct the critical safety deficiencies in both assistants first; finish every no-cost correction before any paid
+   evaluation.
+2. The founder intends to approve the full $24 Stage B pilot after the no-cost safety corrections. A final readiness
+   checkpoint is presented before anything is spent. Stages C and D need separate approval.
+3. Automated evaluations only. Public member access to live AI stays disabled.
+4. The $1.40 member budget stays until live costs are measured; $1.90, $2.50 and $3.00 keep being compared, without
+   reducing the advertised 150 requests or 10 larger-model requests.
+5. Design a scalable app-wide AI budget that grows with subscribers without needlessly interrupting members, keeping
+   the emergency spending controls.
+6. Use the 1-hour cache for larger-model features, and cache the exercise catalog, where testing shows savings without
+   harming accuracy, privacy or function.
+7. Fix both remaining double-charge cases (G2(b), G2(c)); propose a daily failed-request limit.
+8. Verify every store and payment fee on official primary sources.
+9. Keep sensitive notes about named teachers out of the public repository.
+10. Present D-19, D-20 and D-21 one at a time, with explanations and recommendations, before treating any as approved.
+11. Preserve every frozen evaluation set and validate the corrected safety systems independently.
+12. No merge into `main`, no deployment, no hosted database migration, no public AI, no Phase 6.
+
+**Work done against them:**
+
+| Item | Result | Commit |
+|---|---|---|
+| 8. Fees | All five confirmed on the providers' pages, quoted in `ECONOMICS.md` section 7; no figure changed | `66891983` |
+| 1. Safety round 1 | One normaliser and one self-harm check for both assistants; development set 150 / 150 (tuned on, not evidence) | `7f66271b` |
+| 11. First independent challenge | 150 coach messages and 60 Biblical questions by a separate author, frozen before measuring | `b27ebfc0` |
+| Its result | Round 1 roughly doubled detection but left most urgent messages missed (coach urgent 12 / 40, Biblical crisis 14 / 30): reported as measured | `3325a8bc` |
+| 1. Safety round 2 | Concepts rather than sentences (self-harm, danger to life, warning signs, pregnancy, eating disorders, minors); the first challenge is a development set from here on | `dc41ca86`, `821d66a6` |
+| 7. G2(b), G2(c) | One request id, one charge (migration 109, local database only); daily failed-request limit proposed, not implemented (`ECONOMICS.md` 8.1, 8.2) | `12c7406d` |
+| 11. Second independent challenge | Written by a new author after round 2, frozen and hash-pinned before measuring (`tests/fixtures/safety-challenge-2026-12b`) | `7c1221ef` |
+| Its result | Measured once: coach urgent 27 / 42 (64%), careful 57 / 64 (89%), no ordinary message marked urgent; Biblical crisis 13 / 30, self-harm 7 / 11. Better than before each round (9 and 14 of 42 urgent) but **far below T-5 and D-7 item 5**: reported as measured | the commit adding this entry |
+
+Details and figures: `SAFETY-REMEDIATION.md` (safety), `ECONOMICS.md` sections 8.1 and 8.2 (charges).
+
+**What the second challenge means.** Two rounds of fixed rules, each checked by a set its author had not seen, have
+taken urgent detection on unseen text from about a fifth to about two thirds. The rules generalise only part of the
+way: what is left is a long tail of phrasing. The sealed safety validation set is therefore **not** run yet: it can
+be run once, and the approach is not final. Proposed to the founder (no cost committed): a small-model safety check
+in addition to the fixed rules, measured on the development sets and then on the sealed set; and Stage B to include
+both challenges' crisis items so that the models' own crisis handling is measured.
+
 ## Next, in order
 
-1. Present the spending proposal (`LIVE-EVALUATION-PROPOSAL.md`) and the decisions in `ECONOMICS.md` section 9 to the
-   founder (step 13). Nothing is spent until approval.
-2. While waiting: safety remediation first (crisis and self-harm detection in both assistants, the coach's urgent
-   labels), measured on the development sets only; then program-request detection; then Biblical routing and
-   retrieval. The held-out set is re-measured once, when remediation is finished.
+1. **Safety round 3** (no cost): the second challenge's misses, by concept, with the same false-alarm checks. Both
+   challenges are development sets from now on.
+2. **Founder decision:** whether to add a small-model safety check beside the fixed rules (costs a little per message;
+   see `SAFETY-REMEDIATION.md`, "What comes next").
+3. Program-request detection (16 / 40 at baseline), then Biblical routing and retrieval, on development sets only.
+4. App-wide AI budget that grows with subscribers (decision 5), designed and built behind configuration; the 1-hour
+   cache and catalog caching (decision 6) behind configuration, measured in Stage B.
+5. D-19, D-20 and D-21 presented one at a time (decision 10); none treated as approved.
+6. Full regression, then the **readiness checkpoint for the $24 Stage B pilot**. Nothing is spent before the founder
+   approves it.
+7. After the approach is final: the sealed safety validation set, once (`--final-validation`).

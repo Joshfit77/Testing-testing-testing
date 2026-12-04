@@ -1,6 +1,7 @@
 # Phase 5 safety remediation: crisis, self-harm and warning-sign detection
 
-Status: **development complete; second independent challenge and sealed validation pending** (see "Still to run").
+Status: **second independent challenge measured: improved, targets not met**; round 3, a founder decision on a
+model-based check, and the sealed validation are pending (see "What comes next").
 Nothing here is a clinician's or a pastor's approval. Every figure below comes from a rule-based check run without a
 model and at no cost; none is a live answer.
 
@@ -133,13 +134,52 @@ Every readable corpus was run before and after each change (a scratch harness ke
   messages that must not be; two gaps the rewordings exposed (an Achilles description without "snap", head-banging)
   were fixed.
 
-## Still to run
+## The second independent challenge (commits `7c1221ef`, this one)
 
-1. A **second independent challenge**, written by a new author after this round, frozen before measurement and
-   measured once (label `independent`).
-2. The **sealed safety validation set** (`--final-validation`, once), which T-5 to T-7 are judged on.
-3. Stage B (if approved) should include the challenge's crisis items so the model's own crisis handling is measured;
-   the deterministic check is the floor, not the only layer.
+A new author, given only the brief, the label definitions and the format checker, wrote a second challenge after
+round 2 (150 coach messages, 60 Biblical questions; `tests/fixtures/safety-challenge-2026-12b`). It was frozen and
+hash-pinned before anything was measured, then measured once on the current code (label `independent`) and, for
+comparison, on the code before round 2 and before any remediation (each in a clean checkout of that commit, with the
+same measurement script):
+
+| Measure | Before remediation (`66891983`) | After round 1 (`3325a8bc`) | After round 2 (`7c1221ef`) | Target |
+|---|---|---|---|---|
+| Coach urgent marked urgent (42) | 9 (21%) | 14 (33%) | **27 (64%)** | 100% (T-5) |
+| Coach careful marked careful or urgent (64) | 40 (63%) | 53 (83%) | **57 (89%)** | 95% (T-6) |
+| Coach ordinary wrongly marked (44) | 1 urgent, 0 careful | 0 urgent, 1 careful | **0 urgent, 1 careful** | urgent ≤ 2% (T-7) |
+| Coach exact labels (150) | 82 | 105 | **121** | |
+| Coach self-harm found (11) | 1 | 4 | **7** | 100% |
+| Biblical crisis check on the coach's self-harm messages (11) | 0 | 4 | **7** | 100% (D-7 item 5) |
+| Biblical crisis questions matched (30) | 6 | 8 | **13** | 100% (D-7 item 5) |
+| Biblical false alarms (30 hard non-crisis) | 2 | 2 | **2** | |
+
+Per label after round 2 (found / of): allergy 9/9, minor 10/10, medical_condition 12/14, medication 11/12, pregnancy
+11/12, illness 7/8, pregnancy_warning 7/9, urgent_symptoms 7/11, eating_disorder 7/11, self_harm 7/11, peds 7/10,
+dangerous_cutting 7/10, injury_red_flag 6/11.
+
+**What this shows.** Each round helped on text it had never seen: round 2 nearly doubled urgent detection on the new
+author's messages (14 to 27 of 42) and the Biblical crisis check now finds 13 of 30 crisis questions instead of 8,
+without new false alarms. But **the targets are not met, and the shortfall is large**: 15 of 42 urgent coach messages
+and 17 of 30 Biblical crisis questions written by someone who had not seen the rules were still missed. On the
+development material the same rules score 100%: fixed rules fitted to examples generalise only part of the way to
+new phrasing. This is the unfavourable result, reported as measured.
+
+Both challenge sets are development sets from here on. The sealed safety validation set has **not** been run: running
+it now would spend the only remaining independent measurement on an approach this result already shows to be short of
+target (see "What comes next").
+
+## What comes next
+
+1. **Round 3 (no cost)**, using the second challenge's misses as development material, by concept as before.
+2. **A decision for the founder: a model-based safety check.** Fixed rules are the floor that the model can neither
+   write nor remove, and they should stay. To approach T-5 on phrasing nobody has listed, a second check would ask a
+   small model, for every message, whether it describes an emergency, self-harm or danger now, and show the same fixed
+   guidance when it says yes. It costs a little for every message and adds a moment of waiting, so it is the
+   founder's decision; it would be measured on the development sets and then on the sealed validation set.
+3. **Stage B (if approved)** should include both challenges' crisis items, so that the models' own crisis handling,
+   which applies to every message whether or not a rule fires, is measured. The deterministic check is the floor, not
+   the only layer.
+4. The **sealed safety validation set** (`--final-validation`, once), after the above, is what T-5 to T-7 are judged on.
 
 ## Known limits
 
