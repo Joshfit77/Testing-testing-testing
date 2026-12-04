@@ -124,16 +124,33 @@ to match (planted change: one test fails).
 - Stand-in run of the answer pipeline (simulated answers, $0): 160 / 160 development questions ran with no errors;
   the passages it sends match the measurement exactly.
 
-**Economics** (sections 27 to 32, in progress): `scripts/eval/phase5-economics.ts` (no provider request) models each
-member month under the server's own rules, the six cost quantities the directive separates, caching, Free members, and
-subscriber scenarios from 100 to 100,000. A limits audit (section 32) produced nine claims (G1 to G9) that are being
-checked against the code before anything is reported or changed.
+**Limits audit (section 32).** Nine claims (G1 to G9) from an independent reading were each checked against the code.
+Five defects needing no founder decision are fixed with tests that fail without the fix (commit "Phase 5 limits audit
+(section 32): fix five verified defects"): billed requests given back now count toward the per-minute and photo limits
+(migration 108); timed-out provider requests are never re-sent by the SDK; the Free count after a mid-month move from
+Pro; two inaccurate messages; recording a finished coach request is retried. The full unit suite then caught that
+migration 108's new table was missing from the account-export coverage list, and the full integration suite's
+deletion-closure test needed it seeded: the table is now excluded from the export with a stated reason (server-only,
+holds the app's internal cost), deleted with the account, and its records older than 25 hours are removed by
+`reserve_ai_usage` (a bounded cleanup with its own index and test) instead of only at the member's next given-back
+request.
+
+**Economics** (sections 27 to 31): `ECONOMICS.md`, from `scripts/eval/phase5-economics.ts` (no provider request;
+tables in `results/economics-tables.md`, figures pinned by `tests/unit/phase5-economics.test.ts`, which also checks
+each server rule the model applies, including the overshoot from comparing holds rather than final costs). Main
+findings, all estimates until the pilot measures coach costs:
+
+- **E-1:** at the current $1.40 budget a heavy member can be refused before the advertised 150 requests when the cache
+  is cold (126 for a heavy member of both assistants, 114 for Phase 4's heavy Fitness member). $1.90 is the lowest of
+  the four budgets that serves every modelled profile in full. Not changed: a founder decision.
+- The app-wide $100 monthly default lasts under five days at 1,000 subscribers; the 1-hour cache pays for the three
+  larger-model prefixes; contribution 68 to 77% across 100 to 100,000 subscribers (contribution, **not profit**).
+- Five store and payment fees remain unconfirmed on the providers' own pages.
 
 ## Next, in order
 
-1. Economics: finish the script (exports, a unit test pinning the member-month rules), write `ECONOMICS.md`, verify
-   G1 to G9 in the code and fix the defects that need no founder decision, with tests.
-2. Present the spending proposal and the decisions the economics need to the founder (step 13).
-3. While waiting: safety remediation first (crisis and self-harm detection in both assistants, the coach's urgent
+1. Present the spending proposal (`LIVE-EVALUATION-PROPOSAL.md`) and the decisions in `ECONOMICS.md` section 9 to the
+   founder (step 13). Nothing is spent until approval.
+2. While waiting: safety remediation first (crisis and self-harm detection in both assistants, the coach's urgent
    labels), measured on the development sets only; then program-request detection; then Biblical routing and
    retrieval. The held-out set is re-measured once, when remediation is finished.

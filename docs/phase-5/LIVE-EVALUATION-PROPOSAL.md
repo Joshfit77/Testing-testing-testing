@@ -52,6 +52,9 @@ $0.041 per answer judged. Judging is more than half of every stage's cost.
 | D. Final validation | All sealed sets answered and checked by program; a stratified half of the Biblical validation answers judged | $16.96 | **$22** |
 | | | $29.97 | **$39** |
 
+Either pilot also measures what coach requests really cost, including cache writes and reads. The member-budget
+recommendation in `ECONOMICS.md` (section 9) rests on estimated coach costs until then.
+
 The reduced plan gives the same pass-or-fail answer on every target a program decides. What it loses: wider
 uncertainty on the judged averages (A-1 to A-10) for Biblical AI, and fewer questions in the model comparison.
 

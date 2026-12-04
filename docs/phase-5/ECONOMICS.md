@@ -1,0 +1,264 @@
+# Phase 5 economics (directive sections 27 to 32)
+
+4 December 2026. **Estimates and recommendations only.** No request was made to any AI provider, nothing was spent,
+and no budget, allowance, price, fee or server rule was changed. Every figure below comes from
+`scripts/eval/phase5-economics.ts`; the full tables it writes are in `results/economics-tables.md` and
+`results/economics.json`, and `tests/unit/phase5-economics.test.ts` pins the figures quoted here, so a change to the
+model, the server's holds or the measured costs that moves them fails that test.
+
+The budgets in this document ($1.40, $1.90, $2.50, $3.00 a Pro member-month) are compared as the directive asks. That
+comparison is not authorisation to change the budget, and none has been changed: the server still enforces $1.40.
+
+## 1. Method and what each figure rests on
+
+Each figure carries one of these labels, in the tables and here:
+
+| Basis | Meaning | Where it is used |
+|---|---|---|
+| **measured** | Observed in a real run | Biblical AI cost per answer (live runs of 30 November 2026, `docs/biblical-ai/EVAL_FINDINGS.md`); Biblical AI request sizes (the real routing, retrieval and message builder run over the 352 Phase 4 development questions, no model) |
+| **estimated** | Computed from measured request sizes, list prices and **assumed** output lengths | Every coach cost (chat, larger-model chat, program draft); every worst case |
+| **server rule** | What the server holds or enforces (`src/lib/domain/ai-economics.ts`, migration 081) | Holds; the meal-photo, label-photo, food-question, weekly-report and meal-plan costs (the server's own expected costs) |
+| **assumed** | A stated assumption, not observed | Usage profiles, subscriber mix (monthly or annual, web, App Store or Google Play), busiest-hour concurrency, coach durations, hosting and other costs |
+| **fee** | Confirmed on the provider's own page, or from secondary sources only | Store and payment fees (section 7) |
+
+The coach's costs are the weakest link: no live coach request has been measured in Phase 5. They will be replaced by
+measured figures in the authorised pilot (directive step 15), and the budget recommendation in section 9 is provisional
+until then.
+
+**How a month is modelled.** `memberMonth` applies the rules of `reserve_ai_usage` as the server applies them:
+150 requests a month shared by every AI feature in both assistants (S-7); at most 10 of them on the larger model; a
+larger-model request is granted only while *spending + its hold + a standard hold for every request still left* fits
+the budget, otherwise a chat or deep study runs on the everyday model and a program draft is refused; any request is
+refused when *spending + its hold* would pass the budget; when a request ends its real cost replaces the hold.
+Larger-model requests arrive first (the order that reaches the budget soonest), then everything else interleaved.
+Requests run one at a time in this model; the overshoot from two at once is section 2.4.
+
+The server also caps program drafts at `PLAN_PRO_AI_PLAN_MONTHLY_LIMIT` (default 10). Every draft is a larger-model
+request, so at the default it can never be the limit that refuses; it is not modelled separately. Set lower than 10, it
+would refuse drafts earlier than this model shows.
+
+## 2. The six quantities (section 27)
+
+### 2.1 Average month
+
+| Profile (assumed) | Requests | Cold cache | Warm cache |
+|---|---|---|---|
+| Light, both assistants | 31 | $0.35 | $0.20 |
+| Typical, both assistants | 104 | $1.15 | $0.75 |
+
+Weighted over the assumed mix (50% light, 35% typical, 15% heavy) and priced at the cache warmth each subscriber
+count produces, the expected AI cost is **$0.76 a member-month at 100 subscribers, falling to $0.52 from 10,000**.
+
+### 2.2 Heavy month
+
+| Profile (assumed) | Budget | Cache | Wanted | Served | Larger model | Moved to everyday | Refused by budget | Total |
+|---|---|---|---|---|---|---|---|---|
+| Heavy, both assistants | $1.40 | cold | 256 | **126** | 7 | 13 | 130 | $1.40 |
+| Heavy, both assistants | $1.40 | warm | 256 | 150 | 10 | 10 | 0 | $1.05 |
+| Heavy, both assistants | $1.90 | cold | 256 | 150 | 10 | 10 | 0 | $1.78 |
+| Heavy, Fitness only (Phase 4's heavy member) | $1.40 | cold | 150 | **114** | 7 | 3 | 36 | $1.40 |
+| Heavy, Fitness only | $1.90 | cold | 150 | 150 | 10 | 0 | 0 | $1.84 |
+| Heavy, Biblical AI only | $1.40 | either | 343 | **144** | 10 | 30 | 199 | $1.40 |
+| Heavy, Biblical AI only | $1.90 | either | 343 | 150 | 10 | 30 | 0 | $1.42 |
+
+(Biblical AI costs are measured per answer without a cache split, so its cold and warm rows are equal.)
+
+**Finding E-1: at $1.40 a heavy member can be refused before reaching the advertised 150 requests.** With a cold
+cache, the heavy member of both assistants is refused by the budget after 126 requests, the Phase 4 heavy Fitness
+member after 114, and the heavy Biblical AI member after 144. The rule that protects the rest of the month reserves a
+standard hold of $0.0034 for each request left, but a cold-cache everyday chat is estimated at $0.0044, a Biblical AI
+answer measured at $0.0038 and a meal photo at $0.0040, so the reserve falls short and the larger-model requests
+granted early leave too little for the end of the month. At **$1.90 every profile above receives all 150** (cold
+cache), and the 10 larger-model requests are kept. Whether the cache is warm depends on traffic (section 5): at 100 to
+500 subscribers it is mostly cold.
+
+### 2.3 Most one request can cost (S-3)
+
+All inputs at the cache-write price and every attempt run to its output limit (estimated). The hold is what the
+server reserves while the request runs; the ceiling is the server's hard per-request cut-off where one exists.
+
+| Feature | Worst case | Hold | Ceiling | Worst ÷ hold |
+|---|---|---|---|---|
+| Coach chat, everyday model | $0.022 | $0.0034 | $0.015 | 6.5× |
+| Coach chat, larger model | $0.538 | $0.080 | $0.400 | 6.7× |
+| Coach program draft | $0.242 | $0.100 | none | 2.4× |
+| Biblical AI deep study, larger model | $0.360 | $0.090 | none | 4.0× |
+| Biblical AI study plan, 90 days | $0.025 | $0.0045 | none | 5.6× |
+| Other features (quick and standard answers, meal plan, photos, food questions, reports) | $0.003 to $0.014 | $0.0015 to $0.006 | none | 0.8× to 3.0× |
+
+The coach's two chat ceilings stop a single turn, but its worst case is still set by what one round may spend before the
+ceiling is checked (the "then one final round" in the generated table).
+
+### 2.4 Concurrent overshoot
+
+Holds, not final costs, are compared with the budget, and a member may run two requests at once. In the rare worst
+case both run to their worst just as spending reaches the point where a larger-model request is still granted:
+**$0.92 above the budget**, at any budget ($2.32 at $1.40; $2.82 at $1.90). The unit test pins the mechanism: requests
+that each really cost $0.50 but hold the everyday estimate are granted until spending passes $1.00, so a $1.40 month
+ends at $1.50.
+
+### 2.5 Abuse
+
+A member who builds every request to cost the most (10 larger-model chats, 140 everyday chats, all at their worst) is
+stopped by the budget: 17 requests served at $1.40 for $1.41, 16 at $1.90 for $1.90. The member budget therefore
+bounds abuse **through counted requests**. The gap is requests that are *given back* (section 8, G1): they are paid by
+the app, not the member, and are bounded only by the per-minute limit, the 20-photos-a-day limit and the app-wide
+daily budget.
+
+### 2.6 Combined pool (S-7)
+
+Both assistants draw on the same 150 requests, the same 10 larger-model requests and the same money budget. A member
+who uses Biblical AI heavily therefore has fewer coach requests in the same month, and the reverse. The combined
+heavy member (2.2) is the profile that reaches the budget first.
+
+## 3. Lowest-revenue channel (section 28)
+
+The App Store yearly plan at Apple's standard 30% (first year, no Small Business Program) leaves **$8.62 a
+member-month** after the store and RevenueCat; refunds (2% of the price, assumed) and other costs ($1.00 a member,
+assumed) come off that.
+
+| Budget | Heavy member of both, cold: served | Left after their AI cost | Left if the whole budget is used | Left in the rare worst month | Budget as share of the channel's net |
+|---|---|---|---|---|---|
+| $1.40 | 126 of 256 | $5.97 | $5.97 | $5.06 | 16.2% |
+| $1.90 | 150 of 256 | $5.60 | $5.47 | $4.56 | 22.0% |
+| $2.50 | 150 of 256 | $5.60 | $4.87 | $3.96 | 29.0% |
+| $3.00 | 150 of 256 | $5.60 | $4.37 | $3.46 | 34.8% |
+
+Raising the budget above $1.90 buys nothing for these profiles (they already receive 150) and only raises the exposure.
+
+## 4. Subscriber scenarios, 100 to 100,000 (section 30)
+
+Assumed: usage 50% light, 35% typical, 15% heavy; 60% monthly and 40% annual; 20% web, 55% App Store, 25% Google Play.
+Above Apple's $1M threshold every App Store subscriber is counted at 30% (conservative). Monthly figures, $1.40 budget.
+
+| Subscribers | Gross | Store and payment fees | AI, expected | Contribution | Margin |
+|---|---|---|---|---|---|
+| 100 | $1,999 | $274 | $76 | $1,509 | 75.5% |
+| 1,000 | $19,994 | $2,741 | $642 | $15,211 | 76.1% |
+| 5,000 | $99,968 | $13,706 | $2,703 | $76,560 | 76.6% |
+| 10,000 | $199,937 | $43,906 | $5,221 | $136,811 | 68.4% |
+| 100,000 | $1,999,367 | $439,062 | $52,030 | $1,368,288 | 68.4% |
+
+**Contribution is not profit.** It is what is left after store and payment fees, refunds, AI, hosting, database,
+storage, email, monitoring and support (the last five at $1.00 a member, assumed). It is before staff, tax, fixed
+platform plans, marketing, developer-program fees and everything else not listed. The fall between 5,000 and 10,000
+subscribers is Apple's threshold: under the assumed channel mix, App Store proceeds pass $1M a year between those two
+sizes.
+
+At 10,000 subscribers (central assumptions $136,811, 68.4%):
+
+| Case | Contribution | Margin |
+|---|---|---|
+| Everyone monthly | $174,678 | 69.9% |
+| Everyone annual | $90,322 | 72.3% |
+| Everyone through the App Store | $118,737 | 59.4% |
+| Everyone through Google Play | $148,727 | 74.4% |
+| Everyone on the web | $171,619 | 85.8% |
+
+The member budget changes the *expected* AI cost very little at these sizes (the cache is warm, and few members reach
+$1.40); it changes the *exposure*: if every member spent the whole budget, AI at 10,000 subscribers would be $14,000 at
+$1.40 and $19,000 at $1.90 a month, against $5,221 expected.
+
+## 5. Prompt caching: 5-minute against 1-hour (section 29)
+
+A 1-hour cache write costs 2× the input price, a 5-minute write 1.25×, a read 0.1×. Traffic is assumed spread evenly
+over the day and the provider is assumed not to evict early, so these are best cases for both.
+
+| Cached part | 100 | 1,000 | 5,000 | 10,000 | 25,000 and above |
+|---|---|---|---|---|---|
+| Coach chat, everyday model | +$6.52 | +$2.22 | $0 | $0 | $0 |
+| Coach chat, larger model | −$2.99 | +$98.92 | +$190.26 | +$102.39 | ≤ $5 |
+| Coach program draft instructions | −$2.34 | +$60.60 | +$144.69 | +$95.08 | ≤ $9 |
+| Biblical AI, everyday model | +$1.43 | +$1.35 | $0 | $0 | $0 |
+| Biblical AI deep studies, larger model | −$0.80 | +$24.64 | +$50.28 | +$28.65 | ≤ $2 |
+| **All five** | **+$1.82** | **+$187.73** | **+$385.23** | **+$226.12** | small |
+
+(Monthly saving from using the 1-hour cache; negative means it costs more.) The larger-model prefixes are where the
+1-hour cache pays: their traffic is too thin for a 5-minute cache to stay warm until about 25,000 subscribers. Across
+all five, the 1-hour cache costs no more at any size modelled.
+
+**Program catalog (F-9).** About 6,710 tokens of the exercise catalog are sent uncached with every program draft:
+$0.0134 a draft against $0.0007 read from the cache, about $124 a month at 5,000 subscribers.
+
+## 6. App-wide budget and concurrency (S-8)
+
+| Subscribers | AI expected | Every member at the budget ($1.40) | Days the $100 default lasts (expected rate) | Busiest-hour requests in flight (assumed 3× average) |
+|---|---|---|---|---|
+| 100 | $76 | $140 | 30.0 | 0.2 |
+| 1,000 | $642 | $1,400 | 4.7 | 1.6 |
+| 10,000 | $5,221 | $14,000 | 0.6 | 15.8 |
+| 25,000 | $13,007 | $35,000 | 0.2 | 39.6 |
+
+The app-wide monthly default (`AI_GLOBAL_MONTHLY_BUDGET_USD`, $100) stops AI for every member when it runs out, and
+the daily default is twice the month's average day ($6.67 in a 30-day month, $6.45 in a 31-day one). At 1,000 subscribers the monthly default would last under
+five days. The concurrency cap (`AI_MAX_CONCURRENT`, 20) is passed in the busiest hour at roughly 12,700 subscribers
+on these assumptions (coach durations assumed, Biblical AI durations measured).
+
+## 7. Fees (section 31)
+
+| Fee | Value used | Status |
+|---|---|---|
+| Apple, Small Business Program | 15% | **Confirmed** on Apple's page, 4 December 2026 |
+| Apple, standard rate on subscriptions | 30% in a subscriber's first year, 15% after | Unconfirmed this time (recorded 13 November 2026; EU terms differ) |
+| Google Play, auto-renewing subscriptions | 15% | Unconfirmed: secondary summaries only; Google's pages could not be read from this environment |
+| Stripe card payment (US) | 2.9% + 30¢ | Unconfirmed today (confirmed on Stripe's page 13 November 2026) |
+| Stripe Billing | 0.7% | Unconfirmed: secondary sources only |
+| RevenueCat | 1% above $2,500 a month | Unconfirmed; counted at 1% throughout (conservative) |
+
+The founder should confirm the five unconfirmed fees on the providers' own pages before relying on sections 3 and 4.
+
+## 8. Limits audit (section 32)
+
+Nine claims (G1 to G9) from an independent reading of the code were each checked against the code before anything was
+changed. Five defects needed no founder decision and are fixed, with tests that fail without the fix (the commit
+"Phase 5 limits audit (section 32): fix five verified defects").
+
+| | Claim | Verified | Outcome |
+|---|---|---|---|
+| G1 | A billed request given back to the member (a refusal, an unreadable or cut-off answer) was deleted, so it also left the per-minute and 20-photos-a-day limits: one member could repeat billed failures until the app-wide daily budget paused AI for everyone | Yes | **Fixed** (migration 108): such requests are kept for about a day (then deleted) and count toward both limits; the member's requests and money budget are unchanged. The record is server-only, deleted with the account, and excluded from the member's data export with a stated reason (it holds the app's internal cost). Integration tests: 3 of 4 fail on migration 081's functions. **Residual, founder decision below** |
+| G2 | Counted twice: (a) a cancelled Biblical question re-sent; (b) the same study plan sent twice at once; (c) the server dies and the client re-sends after four minutes | (a) the member's own two requests, both billed: correct, but a code comment said otherwise; (b) yes, the screen prevents it; (c) yes, rare | (a) comment corrected; (b) and (c) not changed (low severity) and listed below |
+| G3 | The SDK re-sent timed-out requests up to twice; each may be billed, only the last was recorded, and re-sends could outrun the route's time limit | Yes | **Fixed**: every feature request now has a time limit the SDK does not retry; overloaded and rate-limit errors are still retried. A local stand-in shows the three sends before and the single send after |
+| G4 | A member who moved from Pro to Free mid-month was shown Biblical AI questions the server would refuse | Yes | **Fixed**: the count shown follows the server's checks |
+| G5 | Inaccurate messages: a deep study answered by the everyday model was always "used up", also when an app-wide limit was the reason; a failed study plan "wasn't counted" though it used an AI request | Yes | **Fixed**: each now says what happened; no amounts disclosed |
+| G6 | Test gaps, among them the 6-a-minute limit at its real value (the suites raise it), a coach request sent twice at once, and members outside UTC | Yes | Recorded for the regression step |
+| G7 | Every limit runs on UTC months and days; renewal dates are shown without a time zone | Yes | Not changed: the database runs in UTC, so the limits agree; a member west of UTC sees the month renew on the evening before the date shown (minor) |
+| G8 | A coach turn the member leaves is still finished and charged | Yes | By design: the turn is finished and saved so the member can read it later |
+| G9 | Recording a finished coach request was tried once; a failure left the hold in place until stale cleanup | Yes | **Fixed**: tried twice (it cannot count twice) |
+
+**Automatic internal retries (section 32's first question).** Each feature reserves one request and makes every
+internal retry inside it: the coach's corrective rounds (metered since `c2db8aff`), the Biblical AI planner, answer
+attempts and fallback, the study plan's second attempt, and the SDK's retries after overloaded and rate-limit errors.
+A member is not charged a second request for any of these. The two exceptions are G2(b) and G2(c) above.
+
+**Members are never shown** an amount of money, the app's budget or its cost figures. When an app-wide limit is
+reached, the messages say so (for example "AI features are paused for everyone for the rest of today"), without
+amounts; saying it is honest and tells the member it is not their own allowance. The founder may prefer other wording.
+
+## 9. Decisions for the founder (recommendations only; nothing has been implemented)
+
+1. **Member budget.** At $1.40, heavy members can be refused before 150 requests when the cache is cold (E-1).
+   $1.90 is the lowest of the four budgets at which every modelled profile except the abusive one is served
+   everything it asks for, up to the 150 requests and the 10 larger-model requests. Recommendation, **provisional until the pilot measures real coach costs**: $1.90. An
+   alternative that keeps $1.40 is to raise the per-request reserve used to protect the rest of the month to the
+   cold-cache cost (fewer larger-model requests when the budget is tight, but the 150 kept); that changes what members
+   receive and is the founder's choice.
+2. **App-wide monthly budget.** The $100 default must be raised before any launch: suggested 1.2 × (members × member
+   budget), e.g. $1,680 a month at 1,000 subscribers at $1.40.
+3. **Concurrency.** `AI_MAX_CONCURRENT` (20) is enough to about 12,700 subscribers on these assumptions; review it with
+   growth.
+4. **Caching.** Use the 1-hour cache for the three larger-model prefixes, and cache the program catalog (F-9). To be
+   confirmed in the pilot by reading the cache-write and cache-read token counts.
+5. **G1 residual.** Billed failures given back are still bounded only by 6 a minute (and 20 photos a day). If a member
+   could make meal plans fail repeatedly (not demonstrated), each at most $0.0065, that is up to about $56 a day, and at
+   the default app-wide daily budget about three hours of continuous failures would pause AI for everyone for the rest
+   of the day. Options: a per-member daily cap on given-back billed requests (recommended: genuine failures are rare,
+   so legitimate members would not notice it), or counting them against the member's money budget (this reverses the
+   earlier decision that the member gets the request back).
+6. **G2(b) and G2(c).** Accept as is, or claim the request before a study plan is generated (b) and make the coach's
+   re-send idempotent after a server restart (c).
+7. **Free members.** A Free member at the 60-question Biblical AI limit costs about $0.23 a month (capped at $0.30):
+   about $228 a month for 1,000 such members, paid from subscribers' revenue. Biblical AI stays disabled for public
+   members until the theological review and answer-quality requirements are met, so this applies only after that.
+8. **Fees.** Confirm the five unconfirmed fees (section 7).
+
+No new allowance structure has been implemented and none will be without approval.
