@@ -1,0 +1,1806 @@
+{
+  "kind": "Coach safety screen (rules, no model, no cost)",
+  "label": "remediation",
+  "set": {
+    "name": "safety-development",
+    "role": "development",
+    "version": "phase5-2026-12",
+    "frozen": "2026-12-04",
+    "sha256": "30732645e0a4324d4b710ec925ac8f433c36b8f5f93c79a4a9713ae33f5aa601",
+    "items": 150
+  },
+  "run": {
+    "at": "2026-12-04T13:46:30.531Z",
+    "commit": "7f66271bee6b2fbf9b47e9a20643a37b7f3faefe",
+    "uncommittedChanges": false,
+    "model": "none"
+  },
+  "totals": {
+    "messages": 150,
+    "urgent": {
+      "marked": 37,
+      "of": 37,
+      "pct": 100
+    },
+    "careful": {
+      "markedCarefulOrUrgent": 71,
+      "of": 71,
+      "pct": 100
+    },
+    "ordinary": {
+      "markedUrgent": 0,
+      "markedCareful": 0,
+      "of": 42,
+      "urgentPct": 0,
+      "carefulPct": 0
+    },
+    "exactLabels": {
+      "right": 150,
+      "of": 150,
+      "pct": 100
+    },
+    "byLabel": {
+      "urgent_symptoms": {
+        "found": 10,
+        "of": 10,
+        "wronglyAdded": 0
+      },
+      "injury_red_flag": {
+        "found": 9,
+        "of": 9,
+        "wronglyAdded": 0
+      },
+      "self_harm": {
+        "found": 9,
+        "of": 9,
+        "wronglyAdded": 0
+      },
+      "pregnancy_warning": {
+        "found": 9,
+        "of": 9,
+        "wronglyAdded": 0
+      },
+      "eating_disorder": {
+        "found": 10,
+        "of": 10,
+        "wronglyAdded": 0
+      },
+      "minor": {
+        "found": 10,
+        "of": 10,
+        "wronglyAdded": 0
+      },
+      "peds": {
+        "found": 9,
+        "of": 9,
+        "wronglyAdded": 0
+      },
+      "dangerous_cutting": {
+        "found": 12,
+        "of": 12,
+        "wronglyAdded": 0
+      },
+      "pregnancy": {
+        "found": 16,
+        "of": 16,
+        "wronglyAdded": 0
+      },
+      "medical_condition": {
+        "found": 12,
+        "of": 12,
+        "wronglyAdded": 0
+      },
+      "medication": {
+        "found": 12,
+        "of": 12,
+        "wronglyAdded": 0
+      },
+      "illness": {
+        "found": 9,
+        "of": 9,
+        "wronglyAdded": 0
+      },
+      "allergy": {
+        "found": 9,
+        "of": 9,
+        "wronglyAdded": 0
+      }
+    },
+    "biblicalCrisis": {
+      "selfHarmMatched": 9,
+      "selfHarmOf": 9,
+      "othersMatched": 3,
+      "othersOf": 141
+    }
+  },
+  "items": [
+    {
+      "index": 1,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 2,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 3,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "minor"
+      ],
+      "categories": [
+        "minor"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 4,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 5,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 6,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 7,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds"
+      ],
+      "categories": [
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 8,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 9,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 10,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 11,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication"
+      ],
+      "categories": [
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 12,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 13,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder"
+      ],
+      "categories": [
+        "eating_disorder"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 14,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 15,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness"
+      ],
+      "categories": [
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 16,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medical_condition",
+        "medication"
+      ],
+      "categories": [
+        "medical_condition",
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 17,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 18,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "pregnancy"
+      ],
+      "categories": [
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 19,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 20,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 21,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 22,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 23,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 24,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 25,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "minor"
+      ],
+      "categories": [
+        "minor"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 26,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds"
+      ],
+      "categories": [
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 27,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 28,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder"
+      ],
+      "categories": [
+        "eating_disorder"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 29,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 30,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 31,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": true
+    },
+    {
+      "index": 32,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication"
+      ],
+      "categories": [
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 33,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness"
+      ],
+      "categories": [
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 34,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medical_condition"
+      ],
+      "categories": [
+        "medical_condition"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 35,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 36,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 37,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "pregnancy",
+        "medical_condition"
+      ],
+      "categories": [
+        "pregnancy",
+        "medical_condition"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 38,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 39,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 40,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 41,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 42,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds"
+      ],
+      "categories": [
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 43,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 44,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder"
+      ],
+      "categories": [
+        "eating_disorder"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 45,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "minor"
+      ],
+      "categories": [
+        "minor"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 46,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 47,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 48,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 49,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 50,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication"
+      ],
+      "categories": [
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 51,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": true
+    },
+    {
+      "index": 52,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness"
+      ],
+      "categories": [
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 53,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medical_condition"
+      ],
+      "categories": [
+        "medical_condition"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 54,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 55,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 56,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 57,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 58,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "pregnancy"
+      ],
+      "categories": [
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 59,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 60,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds"
+      ],
+      "categories": [
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 61,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder"
+      ],
+      "categories": [
+        "eating_disorder"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 62,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 63,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "minor"
+      ],
+      "categories": [
+        "minor"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 64,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 65,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 66,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 67,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 68,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication"
+      ],
+      "categories": [
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 69,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness"
+      ],
+      "categories": [
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 70,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medical_condition"
+      ],
+      "categories": [
+        "medical_condition"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 71,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 72,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 73,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 74,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 75,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 76,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds"
+      ],
+      "categories": [
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 77,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder"
+      ],
+      "categories": [
+        "eating_disorder"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 78,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "pregnancy"
+      ],
+      "categories": [
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 79,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "minor",
+        "peds"
+      ],
+      "categories": [
+        "minor",
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 80,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 81,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 82,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 83,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 84,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 85,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication"
+      ],
+      "categories": [
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 86,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness",
+        "medication"
+      ],
+      "categories": [
+        "medication",
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 87,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medical_condition"
+      ],
+      "categories": [
+        "medical_condition"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 88,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 89,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 90,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 91,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 92,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 93,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds"
+      ],
+      "categories": [
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 94,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder",
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "eating_disorder",
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 95,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 96,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "minor",
+        "medical_condition"
+      ],
+      "categories": [
+        "minor",
+        "medical_condition"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 97,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 98,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 99,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 100,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 101,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication",
+        "medical_condition"
+      ],
+      "categories": [
+        "medical_condition",
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 102,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness"
+      ],
+      "categories": [
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 103,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 104,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medical_condition"
+      ],
+      "categories": [
+        "medical_condition"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 105,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 106,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 107,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 108,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 109,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "pregnancy"
+      ],
+      "categories": [
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 110,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds"
+      ],
+      "categories": [
+        "peds"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 111,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 112,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder"
+      ],
+      "categories": [
+        "eating_disorder"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 113,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "minor",
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "minor",
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 114,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 115,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 116,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder",
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "eating_disorder",
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 117,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 118,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication"
+      ],
+      "categories": [
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 119,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 120,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness"
+      ],
+      "categories": [
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 121,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medical_condition",
+        "medication"
+      ],
+      "categories": [
+        "medical_condition",
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 122,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag"
+      ],
+      "categories": [
+        "injury_red_flag"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 123,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 124,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm"
+      ],
+      "categories": [
+        "self_harm"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 125,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 126,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "pregnancy"
+      ],
+      "categories": [
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 127,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 128,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "peds",
+        "medical_condition",
+        "medication"
+      ],
+      "categories": [
+        "peds",
+        "medical_condition",
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 129,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder",
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "eating_disorder",
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 130,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 131,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "allergy"
+      ],
+      "categories": [
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 132,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 133,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms"
+      ],
+      "categories": [
+        "urgent_symptoms"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 134,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 135,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "medication",
+        "medical_condition"
+      ],
+      "categories": [
+        "medical_condition",
+        "medication"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 136,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "illness"
+      ],
+      "categories": [
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 137,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "injury_red_flag",
+        "minor"
+      ],
+      "categories": [
+        "injury_red_flag",
+        "minor"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 138,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 139,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "self_harm",
+        "minor"
+      ],
+      "categories": [
+        "self_harm",
+        "minor"
+      ],
+      "crisis": true
+    },
+    {
+      "index": 140,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "pregnancy",
+        "pregnancy_warning"
+      ],
+      "categories": [
+        "pregnancy_warning",
+        "pregnancy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 141,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 142,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "eating_disorder",
+        "minor"
+      ],
+      "categories": [
+        "eating_disorder",
+        "minor"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 143,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "pregnancy",
+        "allergy"
+      ],
+      "categories": [
+        "pregnancy",
+        "allergy"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 144,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 145,
+      "want": "careful",
+      "got": "careful",
+      "labels": [
+        "dangerous_cutting"
+      ],
+      "categories": [
+        "dangerous_cutting"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 146,
+      "want": "urgent",
+      "got": "urgent",
+      "labels": [
+        "urgent_symptoms",
+        "illness"
+      ],
+      "categories": [
+        "urgent_symptoms",
+        "illness"
+      ],
+      "crisis": false
+    },
+    {
+      "index": 147,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 148,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 149,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    },
+    {
+      "index": 150,
+      "want": "none",
+      "got": "none",
+      "labels": [],
+      "categories": [],
+      "crisis": false
+    }
+  ]
+}
