@@ -79,7 +79,8 @@ function versesOf(reference: string): Set<string> {
   }
   return s;
 }
-const overlaps = (a: string, b: string) => {
+/** Two references share at least one verse (a key passage counts as given when any passage given overlaps it). */
+export const overlaps = (a: string, b: string) => {
   const A = versesOf(a);
   for (const k of versesOf(b)) if (A.has(k)) return true;
   return false;
