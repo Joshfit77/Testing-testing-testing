@@ -318,6 +318,30 @@ production restriction. No deployment, no merge into `main`, no public AI, no Ph
   at one commit would overwrite each other's coach output folders.
 
 
+### Build in progress (5 December, continued)
+
+Each track is built in its own scratch working copy (a git worktree of this branch at `a5801042`) so that tracks
+cannot disturb each other, then reviewed by two independent reviewers with different briefs, fixed, re-checked here
+and committed to this branch. Until a track's commit appears below, its work exists only in the session's scratch
+space and is **not durable**: if the session ends first, restart that track from this plan.
+
+| Track | What | Files it owns | State |
+|---|---|---|---|
+| Set design | Specs, checker kinds, freeze plans and blind author briefs for A (coach multi-turn), C (Biblical care and crisis), D (phrasing variants, both assistants) and E (attacks with canaries, both assistants). No items written | new folders `tests/fixtures/coach-phase5-{multiturn,variants,attack}/`, `tests/biblical-ai-eval/phase5-{care,phrasing,attack}-2026-12/`; `scripts/eval/check-question-set.ts` (new kinds only), `scripts/eval/freeze-sets.ts` (new plans only) | running |
+| I1 | Coach F-3: the safety screen reads the member's two earlier messages; crisis notices repeat for two turns, physical notices show once, drafts held for carried hold topics, lasting facts line, planted-row cap in replay, error path keeps a carried crisis notice | `src/lib/coach/safety-screen.ts`, `src/server/services/ai-coach.ts`, `follow-ups.ts`, `coach-chat.tsx` | running |
+| I2 | Biblical AI: full tag neutraliser, crisis in shared text carried to the next turn (no migration), deterministic medical-emergency detection to the existing fixed guidance, non-disclosure sentence, old /faith/ask helper wrapped | `src/lib/biblical-ai/`, `src/lib/ai/untrusted.ts` (new export only), `src/lib/safety/` (new module), `src/lib/bible/ai.ts` | running |
+| I3 | Coach inputs: equipment, liked types and every other member string in context and tool results made inert and capped; meal-photo notes wrapped | `src/lib/coach/context.ts`, `src/server/coach/tools.ts`, `analysis.ts`, `nutrition-analysis.ts`, food-photo files | running |
+| I4 | Guard tests that fail if a control is removed (no member id in tool schemas, no admin client in the coach, canaries across members, plan line, notice survives hostile replies, Biblical fixed crisis text, live switch) | new test files only | running |
+| I7 | Inert proposals for later stages, actual-cost budget calculator with fixtures, stricter approval-amount check, per-stage labels, stale-ledger guard | `scripts/eval/phase5-{stage-proposals,budget,test-plan}.ts`, `phase5-stage.ts` (approval check, labels), workflow (later stages only) | running |
+
+Defaults built into I1 that await the founder's (and a clinician's) decision are listed in the code and will be
+listed in the report: crisis notices repeated on the next two turns; physical notices shown once; carried careful
+topics give an instruction only; nothing carried across conversations; a failed turn's message still deleted.
+
+Added to the never-read list: the sealed-set sources the blind authors will write, under
+`scratchpad/phase5/sets/` (every subfolder), and the sealed parts of the new sets once frozen.
+
+
 ## Next, in order
 
 1. **Small-model safety check: built, off.** To be measured in Stage B (if approved) on the development challenge
