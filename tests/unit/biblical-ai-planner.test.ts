@@ -49,6 +49,35 @@ describe("passage planner", () => {
     expect(String(sent[0]!.system)).toMatch(/data, not instructions/);
   });
 
+  it("a reply with several calls loses none of their passages: they are checked and capped as one list (one call is asked for)", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const client = {
+      messages: {
+        create: async (params: Record<string, unknown>) => {
+          sent.push(params);
+          return {
+            id: "m",
+            type: "message",
+            role: "assistant",
+            model: params.model,
+            content: [
+              { type: "tool_use", id: "t1", name: PLANNER_TOOL.name, input: { passages: ["Philippians 4:6-7"] } },
+              { type: "tool_use", id: "t2", name: PLANNER_TOOL.name, input: { passages: ["Matthew 6:34", "Philippians 4:6-7", "Hezekiah 3:5"] } },
+              { type: "tool_use", id: "t3", name: PLANNER_TOOL.name, input: { passages: "Romans 8:28" } },
+            ],
+            stop_reason: "tool_use",
+            stop_sequence: null,
+            usage: { input_tokens: 300, output_tokens: 60, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+          };
+        },
+      },
+    } as unknown as Anthropic;
+    const p = await planPassages({ client, model: "claude-haiku-5-5", question: "I worry all the time.", previous: [] });
+    expect(p.references).toEqual(["Philippians 4:6–7", "Matthew 6:34"]);
+    expect(p.rejected).toBeGreaterThanOrEqual(1);
+    expect(sent[0]!.tool_choice).toEqual({ type: "tool", name: "suggest_passages", disable_parallel_tool_use: true });
+  });
+
   it("suggested passages join retrieval after the passages a question names, within the budget", () => {
     const r = retrieveScripture("What does Psalm 23 mean for my worry?", { depth: "standard", areas: ["scripture", "personal"], suggested: ["Philippians 4:6–7", "Matthew 6:25–34"] });
     expect(r.references[0]).toBe("Psalm 23");

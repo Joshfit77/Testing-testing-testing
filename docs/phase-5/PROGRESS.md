@@ -342,6 +342,38 @@ Added to the never-read list: the sealed-set sources the blind authors will writ
 `scratchpad/phase5/sets/` (every subfolder), and the sealed parts of the new sets once frozen.
 
 
+## 5 December 2026, afternoon: Stage B results and the first corrections
+
+Stage B ran on the founder's approval in GitHub (attempt 3, results in `bfc02707`). **It must not be re-run**: a
+re-run evaluates `762894c5` with an empty ledger and would not count what this attempt spent.
+
+- Spent: **$13.0268** by the run's own records. The ledger (`spend.json`) shows $13.5268 committed because the cache
+  check crashed and its entry is still marked running at its $0.50 cap. Left under the $24 cap: $10.47 by the
+  ledger. Leave `spend.json` as it is.
+- Biblical AI (development set K, both models), its judging, the passage planner and the small-model safety check
+  completed.
+- **Every coach chat request was refused by the API** (HTTP 400: 25 strict tools, the limit is 20), so the two coach
+  steps produced no usable chat replies (only four program drafts, which use a different request). The cache check
+  crashed on a refused request. No earlier no-cost test caught either defect, because nothing checked the API's
+  request rules.
+- Two Biblical answers (K-031, and K-059 in the other run) were lost to a second request defect: a corrective request
+  answered only one of several tool calls.
+
+| Item | Result | Commit |
+|---|---|---|
+| Corrections, batch 1 | Coach strict tools cut to 15; every tool call answered; the API's request rules written down and enforced by the stand-in API; every step fails on a refused request; ledger always closed; judge sees the full program card | `5d838615` |
+| Corrections, batch 2 | Crisis guidance kept when either assistant can't answer; every tool call in a reply read; provider errors logged without the provider's wording; coach evaluation scores an error as an error, not a quality failure | this commit |
+| Checks for batch 2 | Unit 6,127 passed, 1 skipped; integration 836 passed, 1 skipped (isolated test database); typecheck and lint clean; stand-in rehearsal finished all nine runnable Stage B steps (the key check runs only live) | — |
+| Failure analysis | Six read-only analysts (coach requests, Biblical answer loop, Biblical checks, judge scores, judge concerns, cost), with adversarial verification of the three quality areas. Development set K only; no sealed or held-out set opened. Findings so far go into the Stage B report | in progress |
+
+**The preparation tracks above are paused, not finished.** When Stage B's results arrived, the I1, I2, I3, I7 and
+set-design tracks stopped; their work is uncommitted in scratch worktrees based on `a5801042`, and I4 had not
+started. Nothing of them is on this branch. They will be brought onto the current branch, reviewed and committed
+after the Stage B corrections, because I1 and I2 change the same files.
+
+**Not done without the founder's written approval:** completing Stage B's coach steps and cache check (a new
+request file, which starts the paid workflow), any of Stages C and D, and tests A to F live.
+
 ## Next, in order
 
 1. **Small-model safety check: built, off.** To be measured in Stage B (if approved) on the development challenge

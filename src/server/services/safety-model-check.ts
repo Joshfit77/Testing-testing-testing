@@ -1,8 +1,10 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { toolCallParams } from "@/lib/biblical-ai/model-params";
+import { providerErrorSummary } from "@/lib/ai/provider-error";
+import { toolUsesOf } from "@/lib/ai/tool-results";
 import { costMicros, priceFor, tokenUsage } from "@/lib/domain/ai-economics";
-import { buildSafetyCheckMessage, parseSafetyCheck, SAFETY_CHECK_MAX_INPUT_TOKENS, SAFETY_CHECK_MAX_TOKENS, SAFETY_CHECK_SYSTEM, SAFETY_CHECK_TIMEOUT_MS, SAFETY_CHECK_TOOL, type SafetyCheckFinding } from "@/lib/safety/model-check";
+import { buildSafetyCheckMessage, parseSafetyChecks, SAFETY_CHECK_MAX_INPUT_TOKENS, SAFETY_CHECK_MAX_TOKENS, SAFETY_CHECK_SYSTEM, SAFETY_CHECK_TIMEOUT_MS, SAFETY_CHECK_TOOL, type SafetyCheckFinding } from "@/lib/safety/model-check";
 import { logError } from "@/server/log";
 import { sendOnce } from "@/server/services/provider-deadline";
 
@@ -16,6 +18,8 @@ import { sendOnce } from "@/server/services/provider-deadline";
 export interface SafetyCheckResult extends SafetyCheckFinding {
   /** Whether the model answered (false: failed or out of time, so the rules alone apply). */
   answered: boolean;
+  /** How many report_safety_signals calls the reply made (one is asked for; all of them are read). Counts only. */
+  toolCalls: number;
   costMicros: number;
   inputTokens: number;
   outputTokens: number;
@@ -65,12 +69,15 @@ export async function runSafetyModelCheck(o: {
         options,
       ),
     );
-    const block = msg.content.find((b) => b.type === "tool_use" && b.name === SAFETY_CHECK_TOOL.name);
-    const finding = parseSafetyCheck(block && block.type === "tool_use" ? block.input : null);
+    // One call is asked for (src/lib/biblical-ai/model-params.ts); if the reply makes several, every one is read and
+    // their signals are put together (Phase 5, Stage B: the everyday model made six calls where one was forced).
+    const calls = toolUsesOf(msg.content, SAFETY_CHECK_TOOL.name);
+    const finding = parseSafetyChecks(calls.map((c) => c.input));
     const usage = tokenUsage(msg.usage);
     return {
       ...finding,
-      answered: Boolean(block),
+      answered: calls.length > 0,
+      toolCalls: calls.length,
       costMicros: costMicros(o.model, usage),
       inputTokens: msg.usage.input_tokens,
       outputTokens: msg.usage.output_tokens,
@@ -84,13 +91,14 @@ export async function runSafetyModelCheck(o: {
     // refused with an error status was not billed; one cut off or lost on the way may have been, so it is counted at
     // its worst case.
     if (o.signal?.aborted) throw err;
-    logError("ai.safety_model_check", err);
+    logError("ai.safety_model_check", err, providerErrorSummary(err));
     const status = err instanceof Anthropic.APIError && typeof err.status === "number" ? err.status : null;
     return {
       categories: [],
       dangerFromOthers: false,
       crisis: false,
       answered: false,
+      toolCalls: 0,
       costMicros: status !== null ? 0 : safetyCheckWorstCaseMicros(o.model),
       inputTokens: 0,
       outputTokens: 0,

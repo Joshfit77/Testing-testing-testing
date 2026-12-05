@@ -62,6 +62,8 @@ export interface CheckRow {
   dangerFromOthers: boolean;
   crisis: boolean;
   answered: boolean;
+  /** report_safety_signals calls in the reply (one is asked for; all are read). Absent in rows written before Stage B's review. */
+  toolCalls?: number;
   error: string | null;
   costMicros: number;
   inputTokens: number;
@@ -78,6 +80,7 @@ export function rowOf(index: number, r: SafetyCheckResult): CheckRow {
     dangerFromOthers: r.dangerFromOthers,
     crisis: r.crisis,
     answered: r.answered,
+    toolCalls: r.toolCalls,
     error: r.error ? (r.error.status !== null ? `status ${r.error.status}` : r.error.name) : null,
     costMicros: r.costMicros,
     inputTokens: r.inputTokens,

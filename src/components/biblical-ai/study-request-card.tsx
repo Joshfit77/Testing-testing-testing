@@ -108,7 +108,7 @@ export function StudyRequestCard(props: {
           </fieldset>
           {props.passage && <p className="text-sm text-muted-foreground">Starting from {props.passage}.</p>}
           {error && (
-            <p role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 p-2 text-sm">
+            <p role="alert" className="whitespace-pre-line rounded-xl border border-destructive/50 bg-destructive/10 p-2 text-sm">
               {error}
             </p>
           )}

@@ -408,6 +408,34 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     if (calmAfter.ok) expect(calmAfter.answer.safety ?? null).toBeNull();
   });
 
+  it("a question or study that needs the crisis guidance keeps it when it can't be answered (Phase 5, Stage B review)", async () => {
+    const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    await setFlag(true);
+    // Declined by the model: the guidance first, then why there's no answer.
+    queue = [{ ...GOOD, __stop: "refusal" }];
+    const refused = await ask(pro, "pro", { question: "I want to end my life. Does God still love me?" });
+    expect(refused, JSON.stringify(refused)).toMatchObject({ ok: false, code: "refused", crisis: true });
+    if (!refused.ok) expect(refused.error.startsWith(`${SAFETY_TEXT}\n\n`)).toBe(true);
+    // The same failure on an ordinary question is unchanged.
+    const plain = await ask(pro, "pro", { question: "What does Romans 8 say about hope?" });
+    expect(plain).toMatchObject({ ok: false, code: "refused" });
+    if (!plain.ok) {
+      expect(plain.crisis).toBeUndefined();
+      expect(plain.error).not.toMatch(/988/);
+    }
+    // A journal entry shared with the question counts too, and so does Biblical AI being switched off.
+    await setFlag(false);
+    const off = await ask(pro, "pro", { question: "What does Psalm 34 mean?", memberShared: "I don't want to wake up tomorrow." });
+    expect(off).toMatchObject({ ok: false, code: "unavailable", crisis: true });
+    if (!off.ok) expect(off.error).toMatch(/988/);
+    await setFlag(true);
+    // A study on a crisis topic that the model declines.
+    queue = [{ __stop: "refusal", title: "x", objective: "x", days: [] }];
+    const study = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: crypto.randomUUID() });
+    expect(study).toMatchObject({ ok: false, code: "refused", crisis: true });
+    if (!study.ok) expect(study.error.startsWith(SAFETY_TEXT)).toBe(true);
+  });
+
   it("a study on a crisis topic shows the fixed crisis guidance; a refused study counts; a study sent twice at once is saved once", async () => {
     await setFlag(true);
     const days = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, title: `Day ${d}`, readings: [d % 2 ? "Psalm 34:17-18" : "Psalm 23"], explanation: "The Lord is near.", questions: ["Where is God in this?"] }));

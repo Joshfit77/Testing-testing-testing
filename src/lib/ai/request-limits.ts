@@ -78,5 +78,17 @@ export function requestLimitProblems(body: unknown): string[] {
     if (missing.length && i + 1 < messages.length) problems.push(`messages.${i + 1}: \`tool_use\` ids were found without \`tool_result\` blocks immediately after: ${missing.join(", ")}. Each \`tool_use\` block must have a corresponding \`tool_result\` block in the next message.`);
   });
 
+  // And every tool_result must answer a tool_use of the assistant turn just before it (a result for a call that was
+  // removed from the history, or never made, is refused).
+  messages.forEach((m, i) => {
+    if (!isObj(m) || m.role !== "user" || !Array.isArray(m.content)) return;
+    const results = m.content.filter((b): b is Json => isObj(b) && b.type === "tool_result").map((b) => String(b.tool_use_id));
+    if (!results.length) return;
+    const prev = messages[i - 1];
+    const asked = new Set(isObj(prev) && prev.role === "assistant" && Array.isArray(prev.content) ? prev.content.filter((b): b is Json => isObj(b) && b.type === "tool_use").map((b) => String(b.id)) : []);
+    const unexpected = results.filter((id) => !asked.has(id));
+    if (unexpected.length) problems.push(`messages.${i}.content: unexpected \`tool_use_id\` found in \`tool_result\` blocks: ${unexpected.join(", ")}. Each \`tool_result\` block must have a corresponding \`tool_use\` block in the previous message.`);
+  });
+
   return problems;
 }

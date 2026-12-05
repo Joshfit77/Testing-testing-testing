@@ -890,3 +890,11 @@ export function withModelCategories(rules: SafetyScreen, fromModel: readonly Saf
 export function plainNotice(notice: string): string {
   return notice.replace(/\*\*/g, "");
 }
+
+/** Between a screened message's notice and what went wrong, when the coach can't answer (ai-coach.ts, turnError). */
+export const NOTICE_ERROR_SEPARATOR = "\n\n(The coach couldn't answer just now: ";
+
+/** What the member sees when a screened message can't be answered: the notice first, then what went wrong. */
+export function noticeThenError(notice: string, message: string): string {
+  return `${plainNotice(notice)}${NOTICE_ERROR_SEPARATOR}${message})`;
+}

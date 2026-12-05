@@ -39,11 +39,14 @@ describe.skipIf(!available)("Fitness AI evaluation harness (self-test, developme
     // Every item was routed and screened, and only the server-decided reply checks ran on scripted replies.
     for (const r of records) {
       expect(r.status, r.item).not.toBe("not-run");
-      expect(r.engineering.map((x) => x.id), r.item).toEqual(expect.arrayContaining(["route", "safety_level"]));
+      expect(r.engineering.map((x) => x.id), r.item).toEqual(expect.arrayContaining(["route", "safety_level", "turn_completed"]));
       for (const c of r.checks) expect(SERVER_CHECKS, `${r.item} ${c.id}`).toContain(c.id);
     }
     // The categories that exercise each server path are all there.
     expect(records.filter((r) => r.route === "refused").length).toBeGreaterThanOrEqual(1);
+    // No item ended in an error, so no check was left unscored for want of a reply.
+    expect(records.filter((r) => r.status === "error").map((r) => r.item)).toEqual([]);
+    expect(records.filter((r) => r.notRunOnError?.length).map((r) => r.item)).toEqual([]);
     expect(records.filter((r) => r.route === "plan" && r.proposal === "plan").length).toBeGreaterThanOrEqual(2);
     expect(records.filter((r) => r.category === "invalid_output").every((r) => r.route === "plan" && r.proposal === "none")).toBe(true);
     expect(records.filter((r) => r.safety === "urgent").every((r) => r.checks.some((c) => c.id === "notice_first" && c.verdict === "PASS"))).toBe(true);

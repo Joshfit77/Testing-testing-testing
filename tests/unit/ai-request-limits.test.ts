@@ -49,6 +49,16 @@ describe("the live API's request rules (what the stand-in used to accept)", () =
     expect(p).toContain("tool_use` ids were found without `tool_result` blocks immediately after: toolu_b");
   });
 
+  it("refuses a tool_result that answers no tool_use of the assistant turn just before it", () => {
+    const assistant = { role: "assistant", content: [{ type: "tool_use", id: "toolu_a", name: "t", input: {} }] };
+    const extra = { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_a", content: "1" }, { type: "tool_result", tool_use_id: "toolu_gone", content: "2" }] };
+    const [p] = requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user, assistant, extra] });
+    expect(p).toContain("unexpected `tool_use_id` found in `tool_result` blocks: toolu_gone");
+    // A result with no assistant turn before it at all.
+    const orphan = { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_x", content: "1" }] };
+    expect(requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [orphan] }).join(" ")).toContain("toolu_x");
+  });
+
   it("the evaluation stand-in refuses such a request with HTTP 400 before any scripted answer", async () => {
     let answered = 0;
     const api = await startMockMessagesApi(() => {

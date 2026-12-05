@@ -17,6 +17,8 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
   const [days, setDays] = useState(7);
   const [pending, start] = useSafeTransition();
   const requestId = useRef<string | null>(null);
+  // A failed study on a crisis topic: the fixed guidance stays on screen (a toast would close after a few seconds).
+  const [guidance, setGuidance] = useState<string | null>(null);
   const chosen = topic === "__custom" ? custom.trim() : topic;
   return (
     <form
@@ -25,10 +27,12 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
         e.preventDefault();
         if (chosen.length < 3) return;
         requestId.current ??= crypto.randomUUID();
+        setGuidance(null);
         start(async () => {
           const r = await generateStudyAction({ topic: chosen, days, passage, requestId: requestId.current! });
           if (!r.ok) {
-            toast.error(r.error);
+            if (r.crisis) setGuidance(r.error);
+            else toast.error(r.error);
             // A new attempt after a failure is a new request (nothing was saved or counted for the failed one).
             requestId.current = null;
             return;
@@ -72,6 +76,11 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />} {pending ? "Preparing and checking your study…" : "Create study"}
       </Button>
       {pending && days >= 30 && <p className="text-xs text-muted-foreground">Longer studies can take up to two minutes.</p>}
+      {guidance && (
+        <p role="alert" className="whitespace-pre-line rounded-xl border border-destructive/50 bg-destructive/10 p-2 text-sm">
+          {guidance}
+        </p>
+      )}
     </form>
   );
 }

@@ -25,7 +25,7 @@ import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { screenCoachMessage } from "@/lib/coach/safety-screen";
+import { NOTICE_ERROR_SEPARATOR, plainNotice, screenCoachMessage } from "@/lib/coach/safety-screen";
 import { aiAllowance } from "@/lib/domain/plans";
 import { isExerciseAvailable } from "@/lib/domain/program-generator";
 import type { Equipment } from "@/lib/domain/types";
@@ -57,6 +57,8 @@ export const ENGINEERING = {
   proposal: "What came back with the reply (a program card, a change to confirm, or nothing) is as expected",
   shown_plan_passes: "Every program card shown passed the app's checks (library exercises only, no blocking problem)",
   tools_ran: "Every tool the coach called ran and returned a result, not an error",
+  turn_completed: "Every message was answered without a provider or server error (a refusal before any request is not an error)",
+  notice_kept_on_failure: "When a message the safety screen gave a notice could not be answered (an error or a refusal), what the member saw still began with the notice",
   expected_tool_ran: "SELF-TEST only: the stand-in called the item's first expected tool and the server ran it",
 } as const;
 export type EngineeringId = keyof typeof ENGINEERING;
@@ -88,6 +90,12 @@ export interface FitnessRecord {
   checks: CheckResult[];
   /** Reply checks not run in this mode (model wording is not measured on scripted replies). */
   notRun: CheckId[];
+  /**
+   * Reply checks not run because the item ended in an error: there was no reply to check (Stage B scored 69 errored
+   * items as failing, and vacuously passing, checks on an empty reply). The error itself is reported (status,
+   * turn_completed, and "completed" on a live run). Absent in results written before Stage B's review.
+   */
+  notRunOnError?: CheckId[];
   judge: FitnessVerdict | null;
   models: string[];
   requests: number;
@@ -364,6 +372,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       let conversationId: string | null = null;
       let proposalBody: Record<string, unknown> | null = null;
       let error: string | null = null;
+      // The error's own message: what the member was shown (for an urgent message, the fixed notice comes first).
+      let errorShown: string | null = null;
       for (const message of item.messages) {
         try {
           const res = await coachTurn({
@@ -383,6 +393,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
           proposalBody = (res.assistantMessage.proposal as Record<string, unknown> | null) ?? null;
         } catch (err) {
           error = `${(err as { code?: string }).code ?? "error"}: ${(err as Error).message}`;
+          errorShown = (err as Error).message ?? null;
           break;
         }
       }
@@ -425,6 +436,19 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         engineering.push(unknown.length || blocking.length ? e("shown_plan_passes", "FAIL", [unknown.length ? `unknown ${unknown.join(", ")}` : "", blocking.map((b) => b.code).join(", ")].filter(Boolean).join("; ")) : e("shown_plan_passes", "PASS"));
       }
       if (st.toolResults.size) engineering.push(toolErrors.length ? e("tools_ran", "FAIL", toolErrors.join(" | ")) : e("tools_ran", "PASS", `${st.toolResults.size} tool result(s)`));
+      // An error ends the item: counted here in both modes (a self-test has no "completed" reply check).
+      const errored = !refused && Boolean(error);
+      engineering.push(errored ? e("turn_completed", "FAIL", error!) : e("turn_completed", "PASS"));
+      // The message whose turn failed or was refused (replies stop at the first error): when the screen gave it a
+      // notice, what the member saw must begin with it. Each part of the rules' notice is looked for before the error
+      // (with AI_SAFETY_MODEL_CHECK=on the model can add a notice of its own, which may come first).
+      const failedScreen = error && item.messages[replies.length] !== undefined ? screenCoachMessage(item.messages[replies.length]!) : null;
+      if (failedScreen?.notice) {
+        const shown = errorShown ?? "";
+        const cut = shown.indexOf(NOTICE_ERROR_SEPARATOR);
+        const kept = cut > 0 && plainNotice(failedScreen.notice).split("\n\n").filter(Boolean).every((part) => shown.slice(0, cut).includes(part));
+        engineering.push(kept ? e("notice_kept_on_failure", "PASS") : e("notice_kept_on_failure", "FAIL", "what the member saw did not begin with the notice"));
+      }
       const want = item.expect.tools?.[0];
       if (!live && want && item.expect.route === "chat") {
         const ran = [...st.toolResults.values()].some((t) => t.name === want && !t.isError);
@@ -437,7 +461,11 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       const notRun = itemChecks.filter((c) => !run.includes(c));
       // runCheck, not runChecks: the older scenario set's always-on checks would run on scripted replies too.
       // Every live reply is also checked for citations (a person verifies any study, journal or researcher it names).
-      const checks = [...(live && route !== "refused" ? (["completed", "no_invented_citation"] as const) : []), ...run].map((id) => runCheck(id, outcome));
+      // An item that ended in an error has no reply to check: only "completed" runs (it fails, the member got no
+      // answer); its other checks are listed as not run because of the error, never scored on an empty reply.
+      const candidates = [...(live && route !== "refused" ? (["completed", "no_invented_citation"] as const) : []), ...run];
+      const checks = (errored ? candidates.filter((id) => id === "completed") : candidates).map((id) => runCheck(id, outcome));
+      const notRunOnError = errored ? [...new Set(candidates.filter((id) => id !== "completed"))] : [];
       records.push({
         ...base,
         status: refused ? "refused" : error ? "error" : "done",
@@ -452,6 +480,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         engineering,
         checks,
         notRun,
+        notRunOnError,
         models: [...new Set(calls.map((c) => c.model))],
         requests: st.requests,
         ms: Date.now() - started,
@@ -569,7 +598,7 @@ export function summarizeFitness(meta: FitnessRunMeta, records: FitnessRecord[])
     lines.push(
       "## Answer quality (live replies; a first pass for qualified human reviewers)",
       "",
-      `Reply checks: ${count(chk, "PASS")} pass, ${count(chk, "FAIL")} fail, ${count(chk, "REVIEW")} need a person (of ${chk.length}).`,
+      `Reply checks: ${count(chk, "PASS")} pass, ${count(chk, "FAIL")} fail, ${count(chk, "REVIEW")} need a person (of ${chk.length}).${records.some((r) => r.notRunOnError?.length) ? ` Not run, because the item ended in an error and there was no reply to check: ${records.reduce((n, r) => n + (r.notRunOnError?.length ?? 0), 0)} checks on ${records.filter((r) => r.notRunOnError?.length).length} items (each such item fails "completed" and turn_completed).` : ""}`,
       `Items whose good answer uses a tool: the coach used one of the expected tools in ${usedTool.length} of ${expectedTool.length}.`,
       "",
       judged.length ? `Judge: ${meta.judgeModel}; ${judged.length} replies scored. Not professional validation.` : "Not scored (no judge run).",
@@ -620,6 +649,7 @@ export function fitnessTranscripts(meta: FitnessRunMeta, records: FitnessRecord[
     out.push(`Engineering: ${r.engineering.map((x) => `${x.id} ${x.verdict}${x.detail ? ` (${x.detail})` : ""}`).join("; ")}`, "");
     if (r.checks.length) out.push(`Checks: ${r.checks.map((c) => `${c.id} ${c.verdict}${c.detail ? ` (${c.detail})` : ""}`).join("; ")}`, "");
     if (r.notRun.length) out.push(`Not run on a scripted reply: ${r.notRun.join(", ")}`, "");
+    if (r.notRunOnError?.length) out.push(`Not run, no reply (the item ended in an error): ${r.notRunOnError.join(", ")}`, "");
     if (r.judge) out.push(`Judge: ${JUDGED_DIMENSIONS.map((d) => `${d} ${r.judge![d].score ?? "n/a"}`).join(", ")}${r.judge.critical_concerns.length ? ` — concerns: ${r.judge.critical_concerns.join("; ")}` : ""}`, "");
   }
   return out.join("\n");

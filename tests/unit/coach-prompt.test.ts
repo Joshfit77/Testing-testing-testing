@@ -10,7 +10,7 @@ import {
   SAFETY_RULES,
   SUPPLEMENT_KNOWLEDGE,
 } from "@/lib/coach/knowledge";
-import { buildSystemBlocks, fallbackParams, fitStoredReply, PLAN_REQUEST_OPTIONS, REPLY_MAX_CHARS, sanitizeAssistantContent } from "@/lib/coach/prompt";
+import { assistantTurn, buildSystemBlocks, fallbackParams, fitStoredReply, PLAN_REQUEST_OPTIONS, REPLY_MAX_CHARS, sanitizeAssistantContent } from "@/lib/coach/prompt";
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
@@ -149,6 +149,20 @@ describe("prompt assembly", () => {
     expect(sanitizeAssistantContent(content).map((b) => b.type)).toEqual(["text", "fallback", "tool_use"]);
     const plain = [{ type: "text", text: "Hi", citations: null }] as unknown as Anthropic.Beta.BetaContentBlock[];
     expect(sanitizeAssistantContent(plain)).toBe(plain);
+  });
+
+  it("takes the tool calls from the turn as it goes back: a call dropped at a fallback gets no result (Phase 5, Stage B)", () => {
+    const content = [
+      { type: "tool_use", id: "t_declined", name: "calculate", input: {} },
+      { type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-opus-5" } },
+      { type: "text", text: "Let me check.", citations: null },
+      { type: "tool_use", id: "t_kept", name: "get_program_week", input: {} },
+    ] as unknown as Anthropic.Beta.BetaContentBlock[];
+    const turn = assistantTurn(content);
+    expect(turn.content.map((b) => b.type)).toEqual(["fallback", "text", "tool_use"]);
+    expect(turn.toolUses.map((b) => b.id)).toEqual(["t_kept"]);
+    const plain = [{ type: "tool_use", id: "a", name: "x", input: {} }, { type: "text", text: "and", citations: null }, { type: "tool_use", id: "b", name: "y", input: {} }] as unknown as Anthropic.Beta.BetaContentBlock[];
+    expect(assistantTurn(plain).toolUses.map((b) => b.id)).toEqual(["a", "b"]);
   });
 });
 

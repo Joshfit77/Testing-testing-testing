@@ -619,7 +619,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
         {!enabled && disabledReason && <Notice tone="info" className="mb-3">{disabledReason}</Notice>}
         {error && (
           <Notice tone="error" className="mb-3">
-            <span className="block">{error}</span>
+            <span className="block whitespace-pre-line">{error}</span>
             <span className="mt-1 block text-xs">Your message is still in the box below.</span>
             {enabled && input.trim() && (
               <Button type="button" size="sm" variant="secondary" className="mt-2" disabled={sending} onClick={() => void send(input)}>

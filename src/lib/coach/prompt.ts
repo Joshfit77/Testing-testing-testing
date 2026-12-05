@@ -116,6 +116,16 @@ export function buildPlanSystemBlocks(system: Anthropic.Beta.BetaTextBlockParam[
  * After a mid-output server-side fallback, the declined model's thinking / tool_use blocks before the
  * last `fallback` block must not be echoed back (only its text is continuation context).
  */
+/**
+ * The assistant turn as it goes back into the conversation (sanitizeAssistantContent), and the tool calls in that same
+ * content: every call sent back gets a result, and no result is sent for a call that was removed (the API refuses
+ * both; src/lib/ai/request-limits.ts).
+ */
+export function assistantTurn(content: Anthropic.Beta.BetaContentBlock[]): { content: Anthropic.Beta.BetaContentBlockParam[]; toolUses: Anthropic.Beta.BetaToolUseBlockParam[] } {
+  const kept = sanitizeAssistantContent(content);
+  return { content: kept, toolUses: kept.filter((b): b is Anthropic.Beta.BetaToolUseBlockParam => b.type === "tool_use") };
+}
+
 export function sanitizeAssistantContent(content: Anthropic.Beta.BetaContentBlock[]): Anthropic.Beta.BetaContentBlockParam[] {
   const lastFallback = content.map((b) => b.type).lastIndexOf("fallback");
   if (lastFallback < 0) return content as Anthropic.Beta.BetaContentBlockParam[];

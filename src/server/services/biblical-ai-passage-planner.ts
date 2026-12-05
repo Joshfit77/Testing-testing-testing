@@ -1,5 +1,6 @@
 import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
+import { toolUsesOf } from "@/lib/ai/tool-results";
 import { formatReference, parseReference } from "@/lib/bible/reference";
 import { toolCallParams } from "@/lib/biblical-ai/model-params";
 import { data } from "@/lib/biblical-ai/prompt";
@@ -84,9 +85,13 @@ export async function planPassages(o: { client: Anthropic; model: string; questi
     } as Anthropic.MessageCreateParamsNonStreaming,
     options,
   ));
-  const block = msg.content.find((b) => b.type === "tool_use" && b.name === PLANNER_TOOL.name);
-  const input = block && block.type === "tool_use" ? (block.input as { passages?: unknown }) : null;
-  const checked = checkSuggestions(input?.passages);
+  // One call is asked for (src/lib/biblical-ai/model-params.ts); a reply that makes several loses none of its
+  // suggestions: they are checked and capped as one list.
+  const suggested = toolUsesOf(msg.content, PLANNER_TOOL.name).flatMap((c) => {
+    const passages = (c.input as { passages?: unknown } | null)?.passages;
+    return Array.isArray(passages) ? passages : [];
+  });
+  const checked = checkSuggestions(suggested);
   return { ...checked, costMicros: costMicros(o.model, tokenUsage(msg.usage)), inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens };
 }
 

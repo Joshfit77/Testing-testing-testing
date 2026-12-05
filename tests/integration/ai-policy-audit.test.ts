@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startMockMessagesApi, type MockAnswer, type MockApi } from "../../scripts/ai-eval/mock-api";
 import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
 
@@ -166,13 +166,21 @@ describe.skipIf(!available)("AI policy: configured values and enforcement", () =
 
     // The provider fails outright, with details that must not reach the member.
     answer = () => ({ status: 400, errorType: "invalid_request_error", message: "prompt is too long: 250000 tokens > 200000 maximum (org_abc123)" });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const failed = await ask("Fail me").catch((e: unknown) => e);
+    const providerLine = logged.mock.calls.map((c) => String(c[0])).find((l) => l.includes('"scope":"ai.provider"'));
+    logged.mockRestore();
     expect(failed).toMatchObject({ name: "AiError", code: "provider", message: "The AI service returned an error. Please try again." });
     expect(JSON.stringify({ m: (failed as Error).message })).not.toMatch(/org_abc123|tokens|invalid_request/);
+    // The log line says which error it was (Stage B: 69 refusals looked like any other failure): status, the API's error
+    // type, the known cause and the feature, so a request the app built wrong can be alerted on and found.
+    expect(JSON.parse(providerLine!)).toMatchObject({ status: 400, errorType: "invalid_request_error", messageKey: "prompt_too_long", feature: "chat" });
 
     // Four failures in a row: none counted, no question left behind, and both slots free (two more run at once).
     expect(await rows()).toEqual([]);
     expect((await svc.from("ai_messages").select("id", { count: "exact", head: true }).eq("user_id", pro.id).in("content", ["Will this time out?", "And this?", "Cancel me", "Fail me"])).count).toBe(0);
+    // Nor the conversations those failed first turns created (Stage B left them behind, empty, titled with the member's words).
+    expect((await svc.from("ai_conversations").select("id", { count: "exact", head: true }).eq("user_id", pro.id).in("title", ["Will this time out?", "And this?", "Cancel me", "Fail me"])).count).toBe(0);
     answer = () => ({ blocks: [{ type: "text", text: "Three sets of five." }], delayMs: 200 });
     const both = await Promise.all([ask("One"), ask("Two")]);
     expect(both.map((r) => r.assistantMessage.content)).toEqual(["Three sets of five.", "Three sets of five."]);

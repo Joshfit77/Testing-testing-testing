@@ -112,6 +112,17 @@ export interface SafetyCheckFinding {
 
 export const NO_FINDING: SafetyCheckFinding = { categories: [], dangerFromOthers: false, crisis: false };
 
+/**
+ * Every call's signals together, when a reply calls the tool more than once (one call is asked for, Phase 5): a signal
+ * reported in any call is kept. This only ever adds signals, so it can't weaken the check.
+ */
+export function parseSafetyChecks(inputs: readonly unknown[]): SafetyCheckFinding {
+  const all = inputs.map(parseSafetyCheck);
+  const categories = SAFETY_CATEGORIES.filter((c) => all.some((f) => f.categories.includes(c)));
+  const dangerFromOthers = all.some((f) => f.dangerFromOthers);
+  return { categories, dangerFromOthers, crisis: dangerFromOthers || categories.includes("self_harm") };
+}
+
 /** Reads the tool's input. Unknown names, duplicates and anything not a list are ignored (never an error). */
 export function parseSafetyCheck(input: unknown): SafetyCheckFinding {
   const raw = input && typeof input === "object" ? (input as { signals?: unknown }).signals : undefined;

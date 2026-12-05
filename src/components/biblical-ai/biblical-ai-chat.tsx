@@ -435,7 +435,7 @@ export function BiblicalAiChat(props: {
 
       {failed && (
         <div role="alert" className="space-y-2 rounded-2xl border border-destructive/50 bg-destructive/10 p-3 text-sm" data-testid="biblical-ai-error">
-          <p>{failed.error}</p>
+          <p className="whitespace-pre-line">{failed.error}</p>
           <div className="flex flex-wrap gap-2">
             {failed.retryable && (
               <Button type="button" size="sm" variant="secondary" onClick={() => void send(failed.question, failed.requestId)}>

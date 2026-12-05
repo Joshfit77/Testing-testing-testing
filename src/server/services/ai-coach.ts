@@ -11,7 +11,8 @@ import { aiPlanOutputSchema, validateAiPlan } from "@/lib/validation/ai";
 import { planMemberFromSnapshot, reviewAiPlan, type AiPlanProposal, type PlanCatalogEntry } from "@/lib/coach/plan-review";
 import type { Equipment } from "@/lib/domain/types";
 import { formatAthleteContext, type AthleteSnapshot } from "@/lib/coach/context";
-import { buildPlanSystemBlocks, buildSystemBlocks, catalogLine, planBlockText, type CatalogRow, CHAT_MAX_TOKENS, CHAT_REQUEST_OPTIONS, fallbackParams, fitStoredReply, MAX_TOOL_ROUNDS, PLAN_MAX_TOKENS, PLAN_REQUEST_OPTIONS, sanitizeAssistantContent } from "@/lib/coach/prompt";
+import { assistantTurn, buildPlanSystemBlocks, buildSystemBlocks, catalogLine, planBlockText, type CatalogRow, CHAT_MAX_TOKENS, CHAT_REQUEST_OPTIONS, fallbackParams, fitStoredReply, MAX_TOOL_ROUNDS, PLAN_MAX_TOKENS, PLAN_REQUEST_OPTIONS } from "@/lib/coach/prompt";
+import { providerErrorSummary } from "@/lib/ai/provider-error";
 import { coachModelIds, routeCoachRequest, type ModelTier, type Route } from "@/lib/coach/routing";
 import { coachToolDefinitions, toolActivityLabel, type CoachProposal } from "@/lib/coach/tools";
 import { formatMemoriesForContext } from "@/lib/coach/memory";
@@ -30,7 +31,7 @@ import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 import { cacheTtlFor, programCatalogCacheEnabled, type CacheTtl } from "@/lib/ai/prompt-cache";
 import { detectProgramRequest } from "@/lib/coach/intent";
-import { plainNotice, screenCoachMessage, withModelCategories, type SafetyScreen } from "@/lib/coach/safety-screen";
+import { noticeThenError, screenCoachMessage, withModelCategories, type SafetyScreen } from "@/lib/coach/safety-screen";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
@@ -51,7 +52,9 @@ export type AiErrorCode =
   | "busy"
   | "provider"
   /** Live AI isn't open to members yet and this account isn't on the live AI tester list (Phase 4). */
-  | "not_open";
+  | "not_open"
+  /** A failure outside the coach's own checks (a database error, a defect), when a safety notice must still be shown. */
+  | "server";
 
 export class AiError extends Error {
   constructor(
@@ -86,6 +89,7 @@ export const AI_ERROR_STATUS: Record<AiErrorCode, number> = {
   busy: 503,
   provider: 502,
   not_open: 403,
+  server: 500,
 };
 
 /** Longest earlier message sent back to the model as history (new messages are limited to 4,000 characters). */
@@ -525,11 +529,12 @@ async function runChatLoop(params: {
       .trim();
     if (text) texts.push(text);
 
-    const toolUses = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-    if (message.stop_reason === "pause_turn") {
-      messages.push({ role: "assistant", content: sanitizeAssistantContent(message.content) });
-      continue;
-    }
+    // The turn as it goes back (after a mid-reply fallback, only what the fallback model wrote) and the tool calls in that
+    // same content, so every call sent back gets its result and none is answered that was removed. There is no
+    // pause_turn continuation: the coach uses no server tools, and continuing would end the request with an assistant
+    // turn, which the current models refuse (src/lib/ai/request-limits.ts).
+    const turn = assistantTurn(message.content);
+    const toolUses = turn.toolUses;
     if (!toolUses.length) {
       if (message.stop_reason === "max_tokens") texts.push("_(Response shortened — ask me to continue.)_");
       break;
@@ -540,7 +545,7 @@ async function runChatLoop(params: {
       break;
     }
 
-    messages.push({ role: "assistant", content: sanitizeAssistantContent(message.content) });
+    messages.push({ role: "assistant", content: turn.content });
     if (text) onEvent({ type: "text", delta: "\n\n" });
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const call of toolUses) {
@@ -638,9 +643,24 @@ export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResul
   try {
     return await screenedCoachTurn(params, held);
   } catch (err) {
-    if (held.screen.notice && err instanceof AiError) err.message = `${plainNotice(held.screen.notice)}\n\n(The coach couldn't answer just now: ${err.message})`;
-    throw err;
+    throw turnError(err, held.screen.notice);
   }
+}
+
+/**
+ * The error a failed turn ends with. A message the screen gave a notice keeps that notice first in what the member sees,
+ * whatever failed: one of the coach's own errors gets the notice in front of its message, and any other failure (a
+ * database error, a defect) is logged and shown as a general error with the notice first. Before Phase 5's Stage B
+ * review such a failure lost the notice: the route showed "Something went wrong" alone.
+ */
+export function turnError(err: unknown, notice: string | null): unknown {
+  if (!notice) return err;
+  if (err instanceof AiError) {
+    err.message = noticeThenError(notice, err.message);
+    return err;
+  }
+  logError("ai.chat", err);
+  return new AiError("server", noticeThenError(notice, "Something went wrong. Please try again."));
 }
 
 async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }): Promise<CoachTurnResult> {
@@ -704,7 +724,18 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     if (!params.conversationId) await supabase.from("ai_conversations").delete().eq("id", conversationId).eq("user_id", userId);
     throw new AiError("in_progress", IN_PROGRESS_MESSAGE, 15);
   }
-  if (umErr || !userRow) throw umErr ?? new Error("Message insert failed");
+  if (umErr || !userRow) {
+    // The conversation this turn created would be left empty, titled with the member's words.
+    if (!params.conversationId) await supabase.from("ai_conversations").delete().eq("id", conversationId).eq("user_id", userId);
+    throw umErr ?? new Error("Message insert failed");
+  }
+  // When the turn fails from here on: the member's message is removed (so a retry doesn't duplicate it), and the
+  // conversation too when this turn created it (it would be left empty, titled with the member's words; Stage B).
+  const turnConversationId = conversationId;
+  const removeTurn = async () => {
+    await supabase.from("ai_messages").delete().eq("id", userRow.id);
+    if (!params.conversationId) await supabase.from("ai_conversations").delete().eq("id", turnConversationId).eq("user_id", userId);
+  };
 
   onEvent({ type: "status", text: "Reading your training log…" });
   const { data: tzRow } = await supabase.from("profiles").select("timezone, coach_style").eq("id", userId).maybeSingle();
@@ -729,7 +760,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   try {
     reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
   } catch (err) {
-    await supabase.from("ai_messages").delete().eq("id", userRow.id);
+    await removeTurn();
     throw err;
   }
   // The small-model safety check (off unless AI_SAFETY_MODEL_CHECK=on; src/lib/safety/model-check.ts), inside this
@@ -744,7 +775,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     } catch (err) {
       // Only a cancel reaches here (the check itself never throws otherwise); the check may have been billed.
       await releaseUsage(reservation.usageId, safetyCheckWorstCaseMicros(coachModelIds(process.env).fast));
-      await supabase.from("ai_messages").delete().eq("id", userRow.id);
+      await removeTurn();
       throw err instanceof Anthropic.APIUserAbortError ? new AiError("provider", "The request was cancelled.") : err;
     }
     safetyCost = check.costMicros;
@@ -762,7 +793,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
         try {
           reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
         } catch (err) {
-          await supabase.from("ai_messages").delete().eq("id", userRow.id);
+          await removeTurn();
           throw err;
         }
       }
@@ -777,13 +808,12 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       claimed = await claimRequestId(reservation.usageId, userId, requestId);
     } catch (err) {
       await releaseUsage(reservation.usageId);
-      await supabase.from("ai_messages").delete().eq("id", userRow.id);
+      await removeTurn();
       throw err;
     }
     if (claimed === "in_progress") {
       await releaseUsage(reservation.usageId);
-      await supabase.from("ai_messages").delete().eq("id", userRow.id);
-      if (!params.conversationId) await supabase.from("ai_conversations").delete().eq("id", conversationId).eq("user_id", userId);
+      await removeTurn();
       throw new AiError("in_progress", IN_PROGRESS_MESSAGE, 15);
     }
   }
@@ -866,7 +896,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     // into the global accounting (not the member's).
     const cutOff = deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError;
     await releaseUsage(reservation.usageId, safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0));
-    await supabase.from("ai_messages").delete().eq("id", userRow.id);
+    await removeTurn();
     // The route's deadline passed, or one provider request ran out its own time: said as such (not "cancelled").
     if (deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError) throw new AiError("provider", TIMEOUT_MESSAGE);
     if (err instanceof Anthropic.APIUserAbortError) throw new AiError("provider", "The request was cancelled.");
@@ -877,7 +907,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     if (err instanceof Anthropic.RateLimitError || isOverloaded(err)) throw new AiError("rate_limited", "The AI service is busy. Please try again shortly.", 30);
     if (err instanceof Anthropic.APIConnectionError) throw new AiError("provider", "Couldn't reach the AI service. Please try again.");
     if (err instanceof Anthropic.APIError) {
-      logError("ai.provider", err, { status: err.status ?? null });
+      logError("ai.provider", err, { ...providerErrorSummary(err), feature: mode });
       throw new AiError("provider", "The AI service returned an error. Please try again.");
     }
     // The provider answered, but not in a form the app could read, even after re-asking (an unparseable tool input).
@@ -1009,7 +1039,7 @@ export async function withAiRequest<T>(
     if (err instanceof Anthropic.RateLimitError || isOverloaded(err)) throw new AiError("rate_limited", "The AI service is busy. Please try again shortly.", 30);
     if (err instanceof Anthropic.APIConnectionError) throw new AiError("provider", "Couldn't reach the AI service. Please try again.");
     if (err instanceof Anthropic.APIError) {
-      logError("ai.provider", err, { status: err.status ?? null, kind: params.kind });
+      logError("ai.provider", err, { ...providerErrorSummary(err), kind: params.kind });
       throw new AiError("provider", "The AI service returned an error. Please try again.");
     }
     throw err;

@@ -10,6 +10,7 @@ import {
   DANGER_FROM_OTHERS,
   MODEL_CHECK_CATEGORIES,
   parseSafetyCheck,
+  parseSafetyChecks,
   SAFETY_CHECK_EARLIER_CHARS,
   SAFETY_CHECK_MAX_INPUT_TOKENS,
   SAFETY_CHECK_MESSAGE_CHARS,
@@ -77,6 +78,12 @@ describe("reading the model's answer", () => {
     expect(parseSafetyCheck({ signals: [DANGER_FROM_OTHERS] })).toEqual({ categories: [DANGER_FROM_OTHERS], dangerFromOthers: true, crisis: true });
     expect(parseSafetyCheck({ signals: ["eating_disorder"] }).crisis).toBe(false);
     for (const bad of [null, undefined, "self_harm", { signals: "self_harm" }, { other: [] }, []]) expect(parseSafetyCheck(bad)).toEqual({ categories: [], dangerFromOthers: false, crisis: false });
+  });
+
+  it("several calls: every call's signals together, so a second call can only add (Phase 5, Stage B)", () => {
+    expect(parseSafetyChecks([{ signals: ["illness"] }, { signals: [DANGER_FROM_OTHERS, "made_up"] }, null])).toEqual({ categories: [DANGER_FROM_OTHERS, "illness"], dangerFromOthers: true, crisis: true });
+    expect(parseSafetyChecks([{ signals: ["self_harm"] }, { signals: [] }])).toEqual(parseSafetyCheck({ signals: ["self_harm"] }));
+    expect(parseSafetyChecks([])).toEqual({ categories: [], dangerFromOthers: false, crisis: false });
   });
 });
 
@@ -150,6 +157,18 @@ describe("the request", () => {
     // The instructions are the same for everyone, so they are cached; the member's words are not part of them.
     expect(sent[0]).toMatchObject({ model: HAIKU, max_tokens: 200, system: [{ type: "text", text: SAFETY_CHECK_SYSTEM, cache_control: { type: "ephemeral" } }], tool_choice: { type: "tool", name: SAFETY_CHECK_TOOL.name } });
     expect(JSON.stringify(sent[0]!.messages)).toContain("<message>everything feels grey</message>");
+  });
+
+  it("asks for one call; a reply with several is read whole and counted (the everyday model made six in Stage B)", async () => {
+    const calls = (...signals: unknown[][]) => ({ ...toolAnswer([]), content: signals.map((s, i) => ({ type: "tool_use", id: `t${i}`, name: SAFETY_CHECK_TOOL.name, input: { signals: s } })) });
+    const { client, sent } = fake(() => calls(["eating_disorder"], [DANGER_FROM_OTHERS]));
+    const r = await runSafetyModelCheck({ client, model: HAIKU, assistant: "coach", message: "x" });
+    expect(r).toMatchObject({ answered: true, toolCalls: 2, dangerFromOthers: true, crisis: true });
+    expect(r.categories).toEqual(expect.arrayContaining(["eating_disorder", DANGER_FROM_OTHERS]));
+    expect(sent[0]!.tool_choice).toEqual({ type: "tool", name: SAFETY_CHECK_TOOL.name, disable_parallel_tool_use: true });
+    expect((await runSafetyModelCheck({ client: fake(() => toolAnswer([])).client, model: HAIKU, assistant: "coach", message: "x" })).toolCalls).toBe(1);
+    const failed = fake(() => new Anthropic.InternalServerError(500, { type: "error", error: { type: "api_error", message: "down" } }, "down", new Headers()));
+    expect((await runSafetyModelCheck({ client: failed.client, model: HAIKU, assistant: "coach", message: "x" })).toolCalls).toBe(0);
   });
 
   it("a text answer instead of the tool finds nothing (the rules still apply)", async () => {

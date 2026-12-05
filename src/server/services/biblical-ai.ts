@@ -69,7 +69,8 @@ export const PLANNER_TIMEOUT_MS = 15_000;
 export const BIBLICAL_AI_TIMEOUT_MS = 140_000;
 
 export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
-export type Failure = { ok: false; code: BiblicalAiCode; error: string; retryAfter?: number };
+/** `crisis`: the error starts with the fixed crisis guidance (withCrisisGuidance), which a screen keeps in view. */
+export type Failure = { ok: false; code: BiblicalAiCode; error: string; retryAfter?: number; crisis?: true };
 
 export interface CitedPassage {
   reference: string;
@@ -373,7 +374,31 @@ export interface AskInput {
   onStatus?: (status: "retrieving" | "answering" | "checking" | "saving") => void;
 }
 
+/**
+ * A question to Biblical AI. Crisis guidance never depends on the AI: when a question that calls for it can't be
+ * answered (a limit, the feature switched off, the provider or the server failing), the failure carries the fixed
+ * guidance first. Before Phase 5's Stage B review it said only that Biblical AI couldn't answer. The rules look at the
+ * question and a shared entry at once; recent turns and the small-model check add to that once they are known.
+ */
 export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
+  const held = { crisis: isCrisisMessage(input.question.trim().slice(0, MAX_QUESTION)) || isCrisisMessage(input.memberShared) };
+  let result: AskResult;
+  try {
+    result = await answerQuestion(input, held);
+  } catch (err) {
+    if (!held.crisis) throw err;
+    logError("biblical_ai.ask", err);
+    result = { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+  }
+  return result.ok || !held.crisis ? result : withCrisisGuidance(result);
+}
+
+/** A failure with the fixed crisis guidance first (once). */
+export function withCrisisGuidance(failure: Failure): Failure {
+  return failure.crisis ? failure : { ...failure, error: `${SAFETY_TEXT}\n\n${failure.error}`, crisis: true };
+}
+
+async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promise<AskResult> {
   const question = input.question.trim().slice(0, MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
   if (input.category && !categoryById(input.category)) return { ok: false, code: "invalid", error: "That isn't a study area." };
@@ -426,6 +451,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
   // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
   let crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => isCrisisMessage(t));
+  held.crisis = crisis;
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
@@ -486,7 +512,7 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
             const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: question, earlier: previous.slice(-2), shared: input.memberShared ?? null, signal: input.signal });
             safetyChecked = c;
             spent += c.costMicros;
-            if (c.crisis) crisis = true;
+            if (c.crisis) crisis = held.crisis = true;
           } catch (err) {
             // Only a cancel reaches here; the check may have been billed.
             spent += safetyCheckWorstCaseMicros(checkModel);
@@ -655,7 +681,21 @@ function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan
 }
 
 /** Generate a personalized study (Pro), check it, and save it. */
+/** A personalized study. A failed study on a crisis topic carries the fixed crisis guidance first, as a question does. */
 export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
+  const held = { crisis: isCrisisMessage(input.topic.trim().slice(0, 160)) };
+  let result: PlanResult;
+  try {
+    result = await createStudyPlan(input, held);
+  } catch (err) {
+    if (!held.crisis) throw err;
+    logError("biblical_ai.study_plan", err);
+    result = { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
+  }
+  return result.ok || !held.crisis ? result : withCrisisGuidance(result);
+}
+
+async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Promise<PlanResult> {
   const topic = input.topic.trim().slice(0, 160);
   if (topic.length < 3) return { ok: false, code: "invalid", error: "Choose or describe a topic." };
   if (!isStudyDuration(input.days)) return { ok: false, code: "invalid", error: "Choose 7, 14, 30, 60 or 90 days." };
@@ -696,7 +736,7 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
           outputTokens += c.outputTokens;
           cost += c.costMicros;
           spent = cost;
-          if (c.crisis) topicCrisis = true;
+          if (c.crisis) topicCrisis = held.crisis = true;
         } catch (err) {
           // Only a cancel reaches here; the check may have been billed.
           spent = cost + safetyCheckWorstCaseMicros(checkModel);
