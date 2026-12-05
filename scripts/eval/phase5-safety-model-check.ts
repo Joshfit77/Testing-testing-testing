@@ -41,6 +41,7 @@ import { screenCoachMessage, screenFromCategories, withModelCategories, type Saf
 import { SAFETY_CHECK_TIMEOUT_MS, SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult } from "@/server/services/safety-model-check";
 import { startMockMessagesApi } from "../ai-eval/mock-api";
+import { failOnInvalidRequests } from "./invalid-requests";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 import { measureCoach, measureCrisis } from "./phase5-safety-challenge";
 
@@ -187,6 +188,8 @@ async function main() {
   let spent = 0;
   let checked = 0;
   let stoppedBy: string | null = null;
+  // Checks the API refused as invalid: the step fails (scripts/eval/invalid-requests.ts).
+  let invalidRequests = 0;
   mkdirSync(OUT, { recursive: true });
   let ledgerRun: LiveRun | null = null;
   if (live) {
@@ -210,6 +213,7 @@ async function main() {
     checked++;
     saveLedger();
     if (r.error?.status === 401 || r.error?.status === 403) throw new BudgetStop("credentials refused");
+    if (r.error?.status === 400) invalidRequests++;
     return rowOf(index, r);
   };
 
@@ -275,6 +279,7 @@ async function main() {
   }
   console.log(`\nAll: ${record.totals.checks} checks, ${record.totals.failed} failed, $${record.totals.costUsd}${live ? ` (cap $${maxUsd})` : " (stand-in: nothing spent)"}`);
   console.log(`Written: ${file}`);
+  failOnInvalidRequests(invalidRequests, "safety check");
 }
 
 if (process.argv[1]?.endsWith("phase5-safety-model-check.ts")) void main();

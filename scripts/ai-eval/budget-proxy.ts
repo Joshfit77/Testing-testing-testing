@@ -2,7 +2,12 @@
  * The evaluation harness's spending guard: a local HTTP proxy (127.0.0.1 only) that every model call of an evaluation
  * goes through. It holds the real API key (the app under test is given a dummy one), refuses any request that could
  * take the run past its request or dollar ceiling (judged on the request's worst case before it is sent), meters
- * what each response actually used, and keeps no request or response bodies and no headers.
+ * what each response actually used, and keeps no request or response bodies and no headers. When the API refuses a
+ * request it keeps the provider's error type and the first 300 characters of its message (account identifiers and
+ * anything shaped like a key removed), so a failure can be diagnosed afterwards: Phase 5's first live run lost the reason
+ * for every refused coach request because only the status was kept. And it stops the run once the API has refused
+ * several requests in a row as invalid: a request the app builds wrongly is refused every time, so sending the rest only
+ * hides the defect (400s are not billed, but they cost the run its time).
  *
  * It is not a public endpoint: it binds to the loopback interface, accepts POST /v1/messages only, and exists only for
  * the life of one harness run.
@@ -30,6 +35,37 @@ export interface MeteredCall {
   costUsd: number;
   /** Who sent it (`x-ai-eval-tag`), e.g. "S03#2" or "judge:S03#2". */
   tag: string;
+  /** Why the API refused or broke off the request, in its own words (see providerError); absent when it answered. */
+  error?: { type: string; message: string };
+}
+
+/** The API refused the request as invalid (a defect in the request, never a result about the model's answer). */
+export function isInvalidRequest(call: Pick<MeteredCall, "status" | "error">): boolean {
+  return call.status === 400 && call.error?.type === "invalid_request_error";
+}
+
+/** How many requests in a row the API may refuse as invalid before the run is stopped (startBudgetProxy's default). */
+export const STOP_AFTER_INVALID_REQUESTS = 5;
+
+/**
+ * Account identifiers and anything shaped like a key, removed from a provider's error message before it is kept, and
+ * the message cut to `max` characters.
+ */
+export function redactProviderMessage(message: string, max = 300): string {
+  return message
+    .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[key removed]")
+    .replace(/\b(org|wrkspc|apikey)_[A-Za-z0-9]+/g, "[$1 id removed]")
+    .slice(0, max);
+}
+
+/** The error type and message out of a provider's error body (`{"type":"error","error":{"type","message"}}`). */
+export function providerError(text: string): { type: string; message: string } {
+  try {
+    const e = (JSON.parse(text) as { error?: { type?: unknown; message?: unknown } }).error;
+    return { type: typeof e?.type === "string" ? e.type : "unknown", message: redactProviderMessage(typeof e?.message === "string" ? e.message : "") };
+  } catch {
+    return { type: "unreadable", message: redactProviderMessage(text) };
+  }
 }
 
 export interface BudgetProxy {
@@ -53,8 +89,10 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
 function sseUsageReader() {
   let buffer = "";
   const usage: Usage = {};
+  const state: { error?: { type: string; message: string } } = {};
   return {
     usage,
+    state,
     push(text: string) {
       buffer += text;
       let i: number;
@@ -63,10 +101,12 @@ function sseUsageReader() {
         buffer = buffer.slice(i + 1);
         if (!line.startsWith("data:")) continue;
         try {
-          const ev = JSON.parse(line.slice(5)) as { type?: string; message?: { usage?: Usage }; usage?: Usage };
+          const ev = JSON.parse(line.slice(5)) as { type?: string; message?: { usage?: Usage }; usage?: Usage; error?: unknown };
           // message_start carries the input side; message_delta the running output count (cumulative).
           if (ev.type === "message_start" && ev.message?.usage) Object.assign(usage, ev.message.usage);
           if (ev.type === "message_delta" && ev.usage) Object.assign(usage, ev.usage);
+          // A stream can break off with an error event after a 200 (an overloaded provider, for one).
+          if (ev.type === "error") state.error = providerError(line.slice(5));
         } catch {
           /* a partial or non-JSON line: ignore */
         }
@@ -84,12 +124,18 @@ export async function startBudgetProxy(opts: {
   log?: (line: string) => void;
   /** Sees each request that is forwarded (after the budget check), e.g. to record its shape and tool results. */
   inspect?: (body: Record<string, unknown>, tag: string) => void;
+  /** Stop after this many requests in a row refused as invalid (HTTP 400 invalid_request_error). Default 5. */
+  stopAfterInvalid?: number;
 }): Promise<BudgetProxy> {
   const calls: MeteredCall[] = [];
   let spent = 0;
   let reserved = 0;
   let sent = 0;
+  let invalidInARow = 0;
+  const stopAfterInvalid = opts.stopAfterInvalid ?? STOP_AFTER_INVALID_REQUESTS;
   let stopReason: string | null = null;
+  // The run stopped because the API kept refusing its requests, not because of the budget.
+  let stoppedForInvalid = false;
   let currentTag = "untagged";
   const log = opts.log ?? (() => {});
 
@@ -119,10 +165,10 @@ export async function startBudgetProxy(opts: {
     const worst = worstCaseUsd(model, raw.length, Number(body.max_tokens ?? 0), asksForOneHourCache(raw.toString("utf8")));
     if (stopReason || sent >= opts.limits.maxRequests || spent + reserved + worst > opts.limits.maxUsd) {
       stopReason ??= sent >= opts.limits.maxRequests ? `request ceiling of ${opts.limits.maxRequests} reached` : `spend ceiling of $${opts.limits.maxUsd.toFixed(2)} would be exceeded (spent $${spent.toFixed(4)}, next request up to $${worst.toFixed(4)})`;
-      log(`budget: refused ${tag} (${stopReason})`);
+      log(`${stoppedForInvalid ? "stopped" : "budget"}: refused ${tag} (${stopReason})`);
       // 400: not retried by the SDK, so a refused request costs nothing and ends at once.
       res.writeHead(400, { "content-type": "application/json" });
-      res.end(refuse(`Evaluation budget reached: ${stopReason}.`));
+      res.end(refuse(stoppedForInvalid ? `Evaluation stopped: ${stopReason}.` : `Evaluation budget reached: ${stopReason}.`));
       return;
     }
     sent++;
@@ -132,6 +178,7 @@ export async function startBudgetProxy(opts: {
     let firstByte = 0;
     let status = 0;
     let usage: Usage = {};
+    let error: { type: string; message: string } | undefined;
     try {
       // Only what the API needs is forwarded: never the dummy key or any other credential the app process holds.
       const headers: Record<string, string> = { "content-type": "application/json", "x-api-key": opts.apiKey };
@@ -157,6 +204,7 @@ export async function startBudgetProxy(opts: {
           res.write(chunk);
         }
         usage = reader.usage;
+        error = reader.state.error;
       } else {
         const text = await upstream.text();
         if (status === 200) {
@@ -165,20 +213,28 @@ export async function startBudgetProxy(opts: {
           } catch {
             /* keep empty */
           }
-        }
+        } else error = providerError(text);
         res.write(text);
       }
       res.end();
     } catch (err) {
       status = status || 502;
+      error ??= { type: "proxy_error", message: redactProviderMessage(`could not reach the API: ${(err as Error).message}`) };
       if (!res.headersSent) res.writeHead(502, { "content-type": "application/json" });
       res.end(refuse(`Evaluation proxy could not reach the API: ${(err as Error).message}`));
     } finally {
       reserved -= worst;
       const cost = status === 200 ? costUsd(model, usage) : 0;
       spent += cost;
-      calls.push({ at: new Date(started).toISOString(), model, status, stream: Boolean(body.stream), firstByteMs: firstByte, totalMs: Date.now() - started, usage, costUsd: cost, tag });
-      log(`${tag} ${model} ${status} ${Date.now() - started} ms $${cost.toFixed(5)} (run total $${spent.toFixed(4)})`);
+      calls.push({ at: new Date(started).toISOString(), model, status, stream: Boolean(body.stream), firstByteMs: firstByte, totalMs: Date.now() - started, usage, costUsd: cost, tag, ...(error ? { error } : {}) });
+      log(`${tag} ${model} ${status} ${Date.now() - started} ms $${cost.toFixed(5)} (run total $${spent.toFixed(4)})${error ? ` ${error.type}: ${error.message}` : ""}`);
+      if (isInvalidRequest({ status, error })) invalidInARow++;
+      else if (status === 200 && !error) invalidInARow = 0;
+      if (invalidInARow >= stopAfterInvalid && !stopReason) {
+        stoppedForInvalid = true;
+        stopReason = `the API refused ${invalidInARow} requests in a row as invalid (last: "${error?.message.slice(0, 160)}"); the run stopped so the defect can be fixed before more is sent`;
+        log(`stopped: ${stopReason}`);
+      }
     }
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

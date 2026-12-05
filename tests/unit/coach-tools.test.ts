@@ -3,6 +3,8 @@ import {
   checkNutritionTargets,
   coachProposalSchema,
   coachToolDefinitions,
+  isStrictTool,
+  PROPOSAL_TOOLS,
   platesPerSide,
   roundLoadable,
   runCalculation,
@@ -13,6 +15,7 @@ import {
   type ToolInput,
 } from "@/lib/coach/tools";
 import { executeCoachTool, type ToolContext } from "@/server/coach/tools";
+import { MAX_STRICT_TOOLS, requestLimitProblems } from "@/lib/ai/request-limits";
 import { athleteFixture, fakeSupabase } from "./fixtures/coach-fixtures";
 
 vi.mock("@/server/services/usda-local", () => ({
@@ -41,11 +44,11 @@ function ctx(supabase: ToolContext["supabase"], overrides: Partial<ToolContext> 
 const calcBase: ToolInput<"calculate"> = { operation: "e1rm", weight: null, reps: null, percent: null, unit: null, bar_weight: null, weekly_change_kg: null, activity: null };
 
 describe("tool definitions", () => {
-  it("are strict, fully required, closed objects matching the Zod schemas", () => {
+  it("are fully required, closed objects matching the Zod schemas; strict exactly where the policy says", () => {
     const defs = coachToolDefinitions();
     expect(defs.map((d) => d.name)).toEqual(TOOL_NAMES);
     for (const d of defs) {
-      expect(d.strict).toBe(true);
+      expect(d.strict === true).toBe(isStrictTool(d.name as keyof typeof TOOL_INPUT_SCHEMAS));
       expect(d.eager_input_streaming).toBe(true);
       expect(d.description!.length).toBeGreaterThan(60);
       const schema = d.input_schema as unknown as { additionalProperties: boolean; required: string[]; properties: Record<string, unknown> };
@@ -55,6 +58,32 @@ describe("tool definitions", () => {
       // Strict mode rejects numeric/string length constraints.
       expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|minLength|maxLength)"/);
     }
+  });
+
+  it("stay within the live API's limit of strict tools in one request (Stage B: 25 strict tools made every chat request fail)", () => {
+    const defs = coachToolDefinitions();
+    const strict = defs.filter((d) => d.strict === true).map((d) => d.name);
+    expect(strict.length).toBeLessThanOrEqual(MAX_STRICT_TOOLS);
+    // Every proposal (a card the athlete confirms) keeps strict input.
+    for (const name of PROPOSAL_TOOLS) expect(strict).toContain(name);
+    // Only read tools with an empty or single-field input go without it.
+    for (const d of defs.filter((x) => x.strict !== true)) {
+      expect((PROPOSAL_TOOLS as readonly string[]).includes(d.name)).toBe(false);
+      expect(Object.keys(TOOL_INPUT_SCHEMAS[d.name as keyof typeof TOOL_INPUT_SCHEMAS].shape).length).toBeLessThanOrEqual(1);
+    }
+    // The tool list as a chat request sends it passes the live API's request rules on every model the coach uses.
+    for (const model of ["claude-haiku-5-5", "claude-sonnet-5-5"]) {
+      expect(requestLimitProblems({ model, max_tokens: 1000, messages: [{ role: "user", content: "hi" }], tools: defs, tool_choice: { type: "auto" } })).toEqual([]);
+    }
+  });
+
+  it("a non-strict tool's input is still refused by the server when it doesn't match its schema", () => {
+    for (const name of TOOL_NAMES.filter((n) => !isStrictTool(n))) {
+      expect(validateToolInput(name, { unexpected: true }).ok).toBe(false);
+    }
+    expect(validateToolInput("get_sleep_summary", { days: 3 }).ok).toBe(false);
+    expect(validateToolInput("get_exercise_details", { exercise: "x" }).ok).toBe(false);
+    expect(validateToolInput("get_sleep_summary", { days: 14 }).ok).toBe(true);
   });
 
   it("are deterministic (cache-stable prefix)", () => {

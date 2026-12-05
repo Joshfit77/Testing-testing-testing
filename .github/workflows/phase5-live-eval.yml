@@ -75,6 +75,22 @@ jobs:
       - name: Start the local database for the coach (synthetic members only; no key in this step)
         if: steps.request.outputs.stage != 'none'
         run: npx supabase start
+      - name: Rehearse the same steps against local stand-ins first (free; no key in this step)
+        # The stand-ins refuse any request the live API would refuse (too many strict tools, an unanswered tool call and
+        # the other rules in src/lib/ai/request-limits.ts). If a step fails here nothing is sent: the live step below
+        # runs only when every earlier step succeeded. Phase 5's first live run sent 105 requests the API refused for
+        # reasons a stand-in that enforced the API's rules would have caught for nothing.
+        if: steps.request.outputs.stage != 'none'
+        timeout-minutes: 90
+        env:
+          STAGE: ${{ steps.request.outputs.stage }}
+          REQUEST: ${{ steps.request.outputs.file }}
+        run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --stand-in --request "$REQUEST"
+      - name: Set the rehearsal's simulated results aside (they are never kept with live results)
+        if: always() && steps.request.outputs.stage != 'none'
+        run: |
+          git clean -fdq -- docs/phase-5/results
+          git checkout -- docs/phase-5/results
       - name: Run the stage (the key is available to this step only)
         if: steps.request.outputs.stage != 'none'
         timeout-minutes: 280

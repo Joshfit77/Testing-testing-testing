@@ -2,6 +2,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answer-loop";
+import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { isCrisisMessage, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
@@ -17,11 +18,11 @@ import {
   type Limits,
   type StudyDuration,
 } from "@/lib/biblical-ai/config";
-import { BIBLICAL_AI_SYSTEM, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
-import { isStudyDuration, rawPlanSchema, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
+import { BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
+import { isStudyDuration, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
 import type { Plan } from "@/lib/domain/types";
 import type { TextPart } from "@/lib/bible/red-letter";
-import { costMicros, expectedCostMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { expectedCostMicros } from "@/lib/domain/ai-economics";
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { getPassage, passageParts, passageText } from "@/server/bible/text";
 import { isDemoMode } from "@/server/demo";
@@ -32,12 +33,10 @@ import { logError, logInfo } from "@/server/log";
 import { AiError, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import type { DowngradeReason } from "@/lib/domain/ai-allowance";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
-import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { planPassages, plannerEnabled } from "@/server/services/biblical-ai-passage-planner";
-import { sendOnce } from "@/server/services/provider-deadline";
 
 /*
  * Narrow Gate Biblical AI (behind the strict flag `biblical_ai`). One question:
@@ -185,11 +184,6 @@ async function retrieveDocuments(question: string, limit: number): Promise<Sourc
   // A credit is shown only where the source's licence requires one (set in the admin backend).
   const credit = new Map(sources.map((s) => [s.slug as string, s.attribution_required ? ((s.attribution as string | null) ?? null) : null]));
   return (docs ?? []).map((d) => ({ id: String(d.id), author: String(d.author), title: String(d.title), url: String(d.url), publishedOn: (d.published_on as string | null) ?? null, body: String(d.body), attribution: credit.get(String(d.source_slug)) ?? null }));
-}
-
-function toolInput(msg: Anthropic.Message, name: string): unknown {
-  const block = msg.content.find((b) => b.type === "tool_use" && b.name === name);
-  return block && block.type === "tool_use" ? block.input : null;
 }
 
 function codeOf(err: AiError): BiblicalAiCode {
@@ -435,6 +429,11 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
+  // For the log (counts and codes only): the most answer-tool calls in one reply, the status of a failed corrective
+  // request after which the checked first answer was kept, and whether structured output was refused.
+  let answerToolCallsMost = 0;
+  let correctionErrorStatus: number | null = null;
+  let structuredOutputRefused = false;
   // What the provider has billed in this request so far (planner and every attempt), kept for a failure part-way.
   let spent = 0;
   // A deep study answered by the everyday model because this month's larger-model share is used: the member is told.
@@ -524,6 +523,9 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         }
         validationFailures += loop.validationFailures;
         if (loop.answeredBy) modelUsed = loop.answeredBy;
+        answerToolCallsMost = Math.max(0, ...loop.toolCallsPerReply);
+        correctionErrorStatus = loop.correctionError?.status ?? null;
+        structuredOutputRefused = loop.structuredOutputRefused;
         // Cancelled (or out of time) while the answer was being checked: nothing is saved or counted for the member;
         // what the provider billed still goes into the app's spend figures.
         if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, spent);
@@ -595,7 +597,9 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
         .eq("id", usageId);
       if (error) logError("biblical_ai.usage", error);
     }
-    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, limitations: answer.limitations.length });
+    // Counts and codes only: the most answer-tool calls in one reply (one is asked for), the status of a corrective
+    // request that failed while the checked first answer was kept, and whether structured output was refused.
+    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
     return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
   } catch (err) {
     await releaseClaim(input.userId, claim);
@@ -668,6 +672,8 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   const started = Date.now();
   let usageId: number | null = null;
   let modelUsed = "";
+  // Most plan-tool calls in one reply (one is asked for; counts only, logged when a reply made more than one).
+  let planToolCallsMost = 0;
   // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
   // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
   let claimHeld = false;
@@ -697,39 +703,35 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
           throw err;
         }
       }
-      let out: StudyPlan | null = null;
-      const planCall = toolCallParams(model, PLAN_TOOL.name);
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS && !out; attempt++) {
-        const msg = await sendOnce(PLAN_ATTEMPT_TIMEOUT_MS, input.signal, (options) =>
-          client.messages.create(
-          { model, max_tokens: PLAN_TOKENS[days], system: [{ type: "text", text: STUDY_PLAN_SYSTEM, cache_control: { type: "ephemeral" } }], tools: [PLAN_TOOL], tool_choice: planCall.tool_choice, ...(planCall.thinking ? { thinking: planCall.thinking } : {}), messages },
-          options,
-        ));
-        inputTokens += msg.usage.input_tokens;
-        outputTokens += msg.usage.output_tokens;
-        cost += costMicros(model, tokenUsage(msg.usage));
-        spent = cost;
-        if (msg.stop_reason === "refusal") throw new AiError("provider", "refused", undefined, cost);
-        const raw = rawPlanSchema.safeParse(toolInput(msg, PLAN_TOOL.name));
-        const toolUse = msg.content.find((b) => b.type === "tool_use");
-        const checked = raw.success ? validatePlan(raw.data, { days, topic, verseCount: (r) => getPassage(r).filter((v) => v.text).length }) : { plan: null, failures: ["The plan did not match the required structure."] };
-        let failures = checked;
-        if (checked.plan) {
-          // Readings are valid; the prose gets the same reference, quotation and attribution checks as answers.
-          const prose = checkPlanProse(checked.plan, scripture.references);
-          if (!prose.failures.length || attempt === MAX_ATTEMPTS || !toolUse) out = prose.plan;
-          else failures = { plan: null, failures: prose.failures };
-        }
-        if (out) break;
-        if (attempt < MAX_ATTEMPTS && !toolUse && !planCall.forced) {
-          messages.push({ role: "assistant", content: msg.content }, { role: "user", content: callToolMessage(PLAN_TOOL.name) });
-          continue;
-        }
-        if (attempt < MAX_ATTEMPTS && toolUse) messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: `The plan failed these checks:\n${failures.failures.slice(0, 15).map((f) => `- ${f}`).join("\n")}\nCall submit_plan again with a corrected plan.` }] });
+      // The plan's request loop (biblical-ai-plan-loop.ts): one tool call per reply and every call answered, a plan cut
+      // off at the output limit asked again with more room, one corrective request listing the failures.
+      let loop: Awaited<ReturnType<typeof runPlanLoop>>;
+      try {
+        loop = await runPlanLoop({
+          client,
+          model,
+          system: STUDY_PLAN_SYSTEM,
+          messages,
+          maxTokens: PLAN_TOKENS[days],
+          maxAttempts: MAX_ATTEMPTS,
+          timeoutMs: PLAN_ATTEMPT_TIMEOUT_MS,
+          signal: input.signal,
+          checkPlan: (raw) => validatePlan(raw, { days, topic, verseCount: (r) => getPassage(r).filter((v) => v.text).length }),
+          checkProse: (plan) => checkPlanProse(plan, scripture.references),
+          onCost: (c) => {
+            cost += c;
+            spent = cost;
+          },
+        });
+      } catch (err) {
+        if (err instanceof PlanRefusedError) throw new AiError("provider", "refused", undefined, cost);
+        throw err;
       }
-      return { value: out, inputTokens, outputTokens, costMicros: cost };
+      planToolCallsMost = Math.max(0, ...loop.toolCallsPerReply);
+      return { value: loop.plan, inputTokens: inputTokens + loop.inputTokens, outputTokens: outputTokens + loop.outputTokens, costMicros: cost };
     });
     claimHeld = true;
+    if (planToolCallsMost > 1) logInfo("biblical_ai.multiple_tool_calls", { feature: "study_plan", most: planToolCallsMost });
     if (!study) {
       if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
       // Not counted as a Biblical AI question; it still used one request from the month's AI allowance (the provider

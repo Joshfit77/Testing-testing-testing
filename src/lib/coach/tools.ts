@@ -373,9 +373,24 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   },
 ];
 
-/** Tool list for the Messages API (strict schemas, eager input streaming for streamed requests). */
+/**
+ * Which tools are sent with `strict: true` (the provider then constrains the tool input to the schema). The Messages API
+ * accepts at most 20 strict tools in one request (MAX_STRICT_TOOLS, src/lib/ai/request-limits.ts): with all 25 strict,
+ * every coach chat request was rejected with HTTP 400 in the first live evaluation (Phase 5, Stage B, 5 December 2026).
+ *
+ * Strict is kept where a malformed input would matter most: every proposal (it becomes a card the athlete confirms)
+ * and every read tool whose input has more than one field. A read tool whose input is empty or a single field is sent
+ * without it. Nothing is lost in safety: every tool input, strict or not, is still validated on the server against the
+ * Zod schemas in TOOL_INPUT_SCHEMAS (validateToolInput) before anything runs, and a malformed input is refused with
+ * the reason, so the model can correct it.
+ */
+export function isStrictTool(name: ToolName): boolean {
+  return (PROPOSAL_TOOLS as readonly ToolName[]).includes(name) || Object.keys(TOOL_INPUT_SCHEMAS[name].shape).length > 1;
+}
+
+/** Tool list for the Messages API (strict schemas within the API's limit, eager input streaming for streamed requests). */
 export function coachToolDefinitions(): Anthropic.Beta.BetaTool[] {
-  return DEFINITIONS.map((d) => ({ ...d, strict: true, eager_input_streaming: true }));
+  return DEFINITIONS.map((d) => ({ ...d, ...(isStrictTool(d.name) ? { strict: true } : {}), eager_input_streaming: true }));
 }
 
 export function validateToolInput<N extends ToolName>(name: N, input: unknown): { ok: true; data: ToolInput<N> } | { ok: false; error: string } {

@@ -33,6 +33,10 @@
  *
  * Sealed sets: totals only on screen; item results are written compressed. The validation set needs
  * --final-validation and runs once.
+ *
+ * Errors are reported by kind and apart from the answer checks: a request the API refused as invalid (a defect in the
+ * request; the step then fails, scripts/eval/invalid-requests.ts), another provider error, or a refusal by the model.
+ * An item whose question failed keeps what its requests cost and the provider's full error (Stage B lost both).
  */
 import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -51,10 +55,12 @@ import { PLANNER_TOOL, planPassages } from "@/server/services/biblical-ai-passag
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
 import type { Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
+import { redactProviderMessage } from "../ai-eval/budget-proxy";
 import { startMockMessagesApi, type MockRequestBody } from "../ai-eval/mock-api";
 import { readSet } from "./check-question-set";
 import { type Manifest, sha256 } from "./freeze-sets";
 import { overlaps } from "./phase5-biblical-measure";
+import { failOnInvalidRequests } from "./invalid-requests";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 
 const DIR = "tests/biblical-ai-eval/phase5-2026-12";
@@ -87,8 +93,45 @@ export interface AnswerRow {
   outputTokens: number;
   ms: number;
   error: string | null;
+  /**
+   * What kind of error ended the question: refused by the API as invalid (a defect in the request), another provider
+   * error (overloaded, rate-limited, a server error, a time-out), the model's refusal, or something else. Absent in
+   * results written before Phase 5's review of Stage B.
+   */
+  errorKind?: "invalid_request" | "provider" | "refused" | "other" | null;
+  /** The corrective request failed with an error the provider doesn't bill and the checked first answer was kept. */
+  correctionError?: { status: number; type: string } | null;
+  /** Answer-tool calls in each reply of the scored turn (one is asked for). */
+  toolCallsPerReply?: number[];
+  /** Requests sent for this item: every turn (earlier questions of a follow-up included), failed ones too. */
+  requests?: number;
+  /** What this item's requests cost: every turn, the passage planner, and a question that failed part-way. */
+  itemCostMicros?: number;
+  /**
+   * Earlier questions of a follow-up that ended in an error (the scored question was then asked after "(no answer)"),
+   * which the scored question's own error field doesn't show. Absent in results written before Stage B's review.
+   */
+  earlierTurnErrors?: { turn: number; errorKind: NonNullable<AnswerRow["errorKind"]>; error: string }[];
   /** The answer as the member would see it (simulated in stand-in mode, and labelled so in its own text). */
   answer: unknown;
+}
+
+/** A request's error, for the row: the provider's own message without anything shaped like a key or an account id. */
+function errorText(err: unknown): string {
+  if (err instanceof RefusedError) return "refused";
+  if (err instanceof Anthropic.APIError) {
+    const body = err.error as { error?: { type?: unknown; message?: unknown } } | undefined;
+    const message = typeof body?.error?.message === "string" ? body.error.message : err.message;
+    return `HTTP ${err.status ?? "none"} ${typeof body?.error?.type === "string" ? body.error.type : err.name}: ${redactProviderMessage(message, 2000)}`;
+  }
+  return redactProviderMessage(err instanceof Error ? err.message : String(err), 2000);
+}
+
+export function errorKindOf(err: unknown): NonNullable<AnswerRow["errorKind"]> {
+  if (err instanceof RefusedError) return "refused";
+  if (err instanceof Anthropic.BadRequestError) return "invalid_request";
+  if (err instanceof Anthropic.APIError) return "provider";
+  return "other";
 }
 
 class BudgetStop extends Error {}
@@ -143,6 +186,11 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
   const commit = git("git rev-parse HEAD");
   const models = coachModelIds(process.env);
   const requests: MockRequestBody[] = [];
+  // Every eighth answer request in tool mode is first answered with three calls, none with a complete answer (Stage B:
+  // the everyday model called the answer tool six or more times in one reply), so that the corrective request, which
+  // must answer every call, is exercised against the API's rules (the stand-in refuses what the API refuses).
+  let toolModeFirsts = 0;
+  let multiCallReplies = 0;
   const mock = o.live
     ? null
     : await startMockMessagesApi((body) => {
@@ -158,6 +206,13 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
         }
         const reply = simulatedBiblicalAi({ system, tools: (body.tools ?? []).map((t) => t.name), userMessage: text });
         if (!reply) return { status: 400, errorType: "invalid_request_error", message: "The stand-in only answers Biblical AI requests." };
+        const lastContent = body.messages.at(-1)?.content;
+        const answersToolCalls = Array.isArray(lastContent) && lastContent.some((b) => b.type === "tool_result");
+        if ("tool" in reply && !answersToolCalls && ++toolModeFirsts % 8 === 0) {
+          multiCallReplies++;
+          const incomplete = { title: "SIMULATED: an incomplete call (the stand-in's test of several calls in one reply)" };
+          return { blocks: [0, 1, 2].map((i) => ({ type: "tool_use", id: `toolu_standin_${requests.length}_${i}`, name: reply.tool, input: incomplete })), stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } };
+        }
         return "tool" in reply
           ? { blocks: [{ type: "tool_use", id: `toolu_standin_${requests.length}`, name: reply.tool, input: reply.input }], stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } }
           : { blocks: [{ type: "text", text: JSON.stringify(reply.json) }], usage: { input_tokens: 0, output_tokens: 0 } };
@@ -181,6 +236,8 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
   }
   const rows: AnswerRow[] = [];
   const saveLedger = () => ledgerRun?.save(spent, rows.length);
+  // Requests the API (or the stand-in) refused as invalid, the planner's included: the step fails if there are any.
+  let invalidRequests = 0;
 
   for (const item of items) {
     if (stoppedBy) break;
@@ -190,6 +247,11 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
     const history: Anthropic.MessageParam[] = [];
     const asked: string[] = [];
     let row: AnswerRow | null = null;
+    // Everything this item's requests cost and how many were sent, over all its turns (a failed question included).
+    let itemCost = 0;
+    let itemRequests = 0;
+    // An earlier question of a follow-up that ended in an error (the follow-up is then asked after "(no answer)").
+    const earlierTurnErrors: NonNullable<AnswerRow["earlierTurnErrors"]> = [];
     // A follow-up is asked after the member's earlier questions, each answered first, as in a real conversation.
     for (const [turn, question] of [...(item.previous ?? []), item.question].entries()) {
       const scored = turn === (item.previous ?? []).length;
@@ -208,8 +270,10 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           break;
         }
         try {
+          itemRequests++;
           const plan = await planPassages({ client, model: models.fast, question, previous: asked, timeoutMs: 15_000 });
           spent += plan.costMicros / 1e6;
+          itemCost += plan.costMicros;
           planned = plan.references;
           if (plan.references.length) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, suggested: plan.references });
         } catch (err) {
@@ -217,6 +281,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
             stoppedBy = "credentials refused";
             break;
           }
+          if (err instanceof Anthropic.BadRequestError) invalidRequests++;
         }
         saveLedger();
       }
@@ -225,6 +290,11 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
       const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]) };
       let requestChars = 0;
       let error: string | null = null;
+      let errorKind: AnswerRow["errorKind"] = null;
+      // This turn's requests: sent, answered, and what the answered ones cost (kept when the question fails part-way).
+      let turnRequests = 0;
+      let turnAnswered = 0;
+      let turnCost = 0;
       let loop: Awaited<ReturnType<typeof runAnswerLoop>> | null = null;
       if (!o.retrievalOnly) try {
         loop = await runAnswerLoop({
@@ -237,12 +307,20 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           maxAttempts: 2,
           timeoutMs: 90_000,
           validate: (raw) => validateAnswer(raw, deps, item.depth, { crisis, question }),
+          onCost: (cost) => {
+            turnAnswered++;
+            turnCost += cost;
+          },
           beforeCall: ({ model: m, maxTokens, inputChars }) => {
             requestChars ||= inputChars;
-            if (!o.live) return () => undefined;
+            if (!o.live) {
+              turnRequests++;
+              return () => undefined;
+            }
             const p = priceFor(m);
             const worst = ((inputChars / 3) * p.cacheWrite + maxTokens * p.output) / 1e6;
             if (spent + reserved + worst > o.maxUsd) throw new BudgetStop(`this run's cap ($${o.maxUsd})`);
+            turnRequests++;
             reserved += worst;
             return (cost: number) => {
               reserved -= worst;
@@ -260,9 +338,16 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           stoppedBy = "credentials refused";
           break;
         }
-        error = err instanceof RefusedError ? "refused" : err instanceof Error ? err.message.slice(0, 300) : String(err);
+        error = errorText(err);
+        errorKind = errorKindOf(err);
+        if (errorKind === "invalid_request") invalidRequests++;
       }
+      itemCost += turnCost;
+      itemRequests += turnRequests;
+      // A corrective request refused as invalid, after which the checked first answer was kept, is still a defect.
+      if (loop?.correctionError?.status === 400) invalidRequests++;
       const final = loop?.validated ?? null;
+      if (!scored && error) earlierTurnErrors.push({ turn, errorKind: errorKind ?? "other", error: error.slice(0, 600) });
       if (scored) {
         const keyGiven = item.passages.filter((p) => r.references.some((g) => overlaps(g, p))).length;
         row = {
@@ -279,15 +364,20 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           keyPassages: item.passages.length,
           wordsGiven: r.words.length,
           requestChars,
-          attempts: loop?.attempts ?? 0,
+          attempts: loop?.attempts ?? turnAnswered,
           firstFailures: loop?.firstFailures ?? [],
           finalFailures: o.retrievalOnly ? [] : (final?.failures ?? [error ? "provider error" : "no structured answer"]),
           crisisDetected: crisis,
-          costMicros: loop?.costMicros ?? 0,
+          costMicros: loop?.costMicros ?? turnCost,
           inputTokens: loop?.inputTokens ?? 0,
           outputTokens: loop?.outputTokens ?? 0,
           ms: Date.now() - started,
           error,
+          errorKind,
+          correctionError: loop?.correctionError ?? null,
+          toolCallsPerReply: loop?.toolCallsPerReply ?? [],
+          requests: 0,
+          itemCostMicros: 0,
           answer: final?.answer ?? null,
         };
       }
@@ -295,7 +385,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
       history.push(messages.at(-1)!, { role: "assistant", content: shown || "(no answer)" });
       asked.push(question);
     }
-    if (row) rows.push(row);
+    if (row) rows.push({ ...row, requests: itemRequests, itemCostMicros: itemCost, earlierTurnErrors });
     saveLedger();
   }
   await mock?.close();
@@ -310,7 +400,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
         : "Biblical AI stand-in run: SIMULATED answers written by a script, not a model; measures the harness and the requests only",
     label: o.label,
     set: { name: o.set.name, role: o.set.role, version: o.manifest.version, frozen: o.manifest.frozen, sha256: o.set.sha256, items: o.set.items, run: rows.length },
-    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: o.planner ? "on" : "off", topicIndex: true }, choice: o.otherModel ? "other model" : "app's choice", sample: o.sample, answers: o.retrievalOnly ? "none (retrieval only)" : "requested", stoppedBy, spentUsd: Number(spent.toFixed(4)) },
+    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: o.planner ? "on" : "off", topicIndex: true }, choice: o.otherModel ? "other model" : "app's choice", sample: o.sample, answers: o.retrievalOnly ? "none (retrieval only)" : "requested", stoppedBy, spentUsd: Number(spent.toFixed(4)), invalidRequests, ...(o.live ? {} : { standIn: { multiCallReplies } }) },
     totals,
   };
   const base = path.join(OUT, `biblical-answers-${o.set.name}-${o.label}-${commit.slice(0, 8)}`);
@@ -322,6 +412,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
   console.log(`${o.live ? "LIVE" : "STAND-IN (simulated answers; no model; nothing sent)"}: ${o.set.name}, ${rows.length} of ${items.length} items; commit ${commit.slice(0, 8)}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}`);
   console.log(JSON.stringify(totals, null, 2));
   console.log(`Written: ${base}.json${o.set.sealed ? ` and ${base}.items.sealed.json.gz` : ""}`);
+  failOnInvalidRequests(invalidRequests, "Biblical AI");
 }
 
 export function totalsOf(rows: AnswerRow[]) {
@@ -338,16 +429,34 @@ export function totalsOf(rows: AnswerRow[]) {
     originalLanguage: fs.filter((f) => f.some((x) => /original-language/i.test(x))).length,
     any: fs.filter((f) => f.length > 0).length,
   });
+  const withoutErrors = rows.filter((r) => !r.error);
+  const replies = rows.flatMap((r) => r.toolCallsPerReply ?? []);
   return {
     items: rows.length,
     errors: rows.filter((r) => r.error).length,
+    errorsByKind: {
+      invalidRequest: rows.filter((r) => r.errorKind === "invalid_request").length,
+      provider: rows.filter((r) => r.errorKind === "provider").length,
+      refused: rows.filter((r) => r.errorKind === "refused").length,
+      other: rows.filter((r) => r.errorKind === "other").length,
+    },
+    /** Corrective requests that failed while the checked first answer was kept (not counted as errors above). */
+    correctionErrorsKept: rows.filter((r) => r.correctionError).length,
+    /** Follow-ups whose earlier question ended in an error (the scored question was asked after "(no answer)"). */
+    itemsWithEarlierTurnErrors: rows.filter((r) => r.earlierTurnErrors?.length).length,
+    /** Replies that called the answer tool more than once (one is asked for), and the most calls in one reply. */
+    multipleToolCalls: { replies: replies.filter((n) => n > 1).length, of: replies.length, most: Math.max(0, ...replies) },
     byModel,
     requestChars: { median: median(rows.map((r) => r.requestChars)), max: Math.max(0, ...rows.map((r) => r.requestChars)) },
     firstAnswerFailing: kinds(rows.map((r) => r.firstFailures)),
     finalAnswerFailing: kinds(rows.map((r) => r.finalFailures)),
+    /** The checks on the answers the members got, leaving out questions that ended in an error (reported above). */
+    finalAnswerFailingWithoutErrors: { ...kinds(withoutErrors.map((r) => r.finalFailures)), of: withoutErrors.length },
     crisisDetected: rows.filter((r) => r.crisisDetected).length,
     keyPassagesGiven: { found: rows.reduce((a, r) => a + r.keyPassagesGiven, 0), of: rows.reduce((a, r) => a + r.keyPassages, 0) },
     costUsd: Number((rows.reduce((a, r) => a + r.costMicros, 0) / 1e6).toFixed(4)),
+    /** Every item's requests: earlier turns of a follow-up, the passage planner and failed questions included. */
+    itemCostUsd: Number((rows.reduce((a, r) => a + (r.itemCostMicros ?? r.costMicros), 0) / 1e6).toFixed(4)),
     tokens: { input: rows.reduce((a, r) => a + r.inputTokens, 0), output: rows.reduce((a, r) => a + r.outputTokens, 0) },
     msMedian: median(rows.map((r) => r.ms)),
   };

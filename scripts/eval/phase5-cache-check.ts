@@ -49,6 +49,7 @@ import { costMicros, tokenUsage, type ProviderUsage } from "@/lib/domain/ai-econ
 import { aiPlanOutputSchema } from "@/lib/validation/ai";
 import { ANSWER_FORMAT, STRUCTURED_NOTE } from "@/server/services/biblical-ai-answer-loop";
 import { startMockMessagesApi, type MockRequestBody } from "../ai-eval/mock-api";
+import { redactProviderMessage } from "../ai-eval/budget-proxy";
 import { asksForOneHourCache, costUsd, worstCaseUsd } from "../ai-eval/pricing";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 
@@ -150,6 +151,20 @@ export function judgePair(ttl: CacheTtl, first: ProviderUsage, second: ProviderU
 }
 
 class BudgetStop extends Error {}
+/**
+ * The API refused or failed one request of a case. The case fails with the provider's reason and the other cases still
+ * run. In Stage B every request was refused (too many strict tools) and the script crashed on the first one, leaving its
+ * ledger run open at its whole cap; now a refusal is a result, and the run is always settled.
+ */
+class CaseFailure extends Error {}
+
+/** The provider's reason for refusing a request, from an SDK error (its own type and words, identifiers removed). */
+export function refusalReason(err: InstanceType<typeof Anthropic.APIError>): string {
+  const body = (err.error as { error?: { type?: unknown; message?: unknown } } | undefined)?.error;
+  const type = typeof body?.type === "string" ? body.type : "error";
+  const message = typeof body?.message === "string" ? body.message : err.message;
+  return `HTTP ${err.status ?? "?"} ${type}: ${redactProviderMessage(message)}`;
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -219,35 +234,50 @@ async function main() {
     const raw = JSON.stringify(body);
     if (live && spent + worstCaseUsd(c.model, raw.length, MAX_TOKENS, asksForOneHourCache(raw)) > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
     let msg: { usage: ProviderUsage };
+    // Counted when sent: a refused request is still a request (it is not billed).
+    sent++;
     try {
       msg = (await client.beta.messages.create(body as unknown as Anthropic.Beta.MessageCreateParamsNonStreaming)) as unknown as { usage: ProviderUsage };
     } catch (err) {
       if (err instanceof Anthropic.APIError && (err.status === 401 || err.status === 403)) throw new BudgetStop("credentials refused");
+      if (err instanceof Anthropic.APIError) throw new CaseFailure(`the API refused the request for member ${member === 0 ? "A" : "B"}: ${refusalReason(err)}`);
       throw err;
+    } finally {
+      saveLedger();
     }
     const usage = msg.usage;
     const evalCostUsd = costUsd(c.model, usage as Parameters<typeof costUsd>[1]);
     spent += evalCostUsd;
-    sent++;
     saveLedger();
     return { usage, appCostMicros: costMicros(c.model, tokenUsage(usage, c.ttl)), evalCostUsd };
   };
 
   const rows: Record<string, unknown>[] = [];
+  let unexpected: unknown = null;
   try {
     for (const c of cases) {
-      const first = await send(c, 0);
-      const second = await send(c, 1);
-      const verdict = judgePair(c.ttl, first.usage, second.usage);
-      const costsAgree = [first, second].every((r) => Math.abs(r.appCostMicros - r.evalCostUsd * 1e6) <= 1);
-      rows.push({ name: c.name, label: c.label, model: c.model, ttl: c.ttl, ...verdict, costsAgree, passed: verdict.passed && costsAgree, first, second });
+      try {
+        const first = await send(c, 0);
+        const second = await send(c, 1);
+        const verdict = judgePair(c.ttl, first.usage, second.usage);
+        const costsAgree = [first, second].every((r) => Math.abs(r.appCostMicros - r.evalCostUsd * 1e6) <= 1);
+        rows.push({ name: c.name, label: c.label, model: c.model, ttl: c.ttl, ...verdict, costsAgree, passed: verdict.passed && costsAgree, first, second });
+      } catch (err) {
+        if (!(err instanceof CaseFailure)) throw err;
+        rows.push({ name: c.name, label: c.label, model: c.model, ttl: c.ttl, wroteTokens: 0, wrote1hTokens: 0, readTokens: 0, costsAgree: false, passed: false, problems: [err.message] });
+      }
     }
   } catch (err) {
-    if (!(err instanceof BudgetStop)) throw err;
-    stoppedBy = err.message;
+    if (err instanceof BudgetStop) stoppedBy = err.message;
+    else {
+      // Anything else still settles the run in the ledger with what it spent, and is reported below.
+      unexpected = err;
+      stoppedBy = `unexpected error: ${redactProviderMessage((err as Error).message ?? String(err))}`;
+    }
+  } finally {
+    ledgerRun?.finish(spent, stoppedBy, sent);
+    await mock?.close();
   }
-  ledgerRun?.finish(spent, stoppedBy, sent);
-  await mock?.close();
 
   const record = {
     kind: live ? "Prompt-cache check, LIVE" : "Prompt-cache check, SIMULATED stand-in (proves the harness; not a measure of the provider's cache)",
@@ -268,6 +298,7 @@ async function main() {
     console.log(`  ${r.passed ? "pass" : "FAIL"}  ${r.label}: wrote ${r.wroteTokens} (1-hour ${r.wrote1hTokens}), then read ${r.readTokens}; costs agree: ${r.costsAgree}${(r.problems as string[]).length ? `; ${(r.problems as string[]).join("; ")}` : ""}`);
   }
   console.log(`${live ? `Spent $${record.spentUsd} (cap $${maxUsd})` : `Nothing spent (stand-in); the same requests live would cost about $${spent.toFixed(2)} at the stand-in's token estimate`}. Written: ${file}`);
+  if (unexpected) console.error(unexpected);
   if (!record.passed) process.exitCode = 1;
 }
 

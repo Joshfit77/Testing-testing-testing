@@ -112,7 +112,8 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const sent = requests.at(-1)!;
-    expect(sent.tool_choice).toEqual({ type: "tool", name: "submit_study" });
+    // One answer-tool call per reply is asked for (Phase 5, Stage B: several calls in one reply broke the correction).
+    expect(sent.tool_choice).toEqual({ type: "tool", name: "submit_study", disable_parallel_tool_use: true });
     expect(sent.system[0]!.text).toMatch(/Scripture is the final authority/);
     expect(sent.system[0]!.cache_control).toEqual({ type: "ephemeral" });
     expect(JSON.stringify(sent.messages.at(-1)!.content)).toContain("John 3:16: For God so loved the world");

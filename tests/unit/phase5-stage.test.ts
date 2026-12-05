@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { STAGE_CAPS_USD } from "../../scripts/eval/phase5-ledger";
-import { commandFor, requestProblems, STAGE_B, type StageRequest } from "../../scripts/eval/phase5-stage";
+import { commandFor, requestProblems, selectedSteps, STAGE_B, type StageRequest } from "../../scripts/eval/phase5-stage";
 
 const good: StageRequest = {
   stage: "B",
@@ -89,6 +89,24 @@ describe("Phase 5 stage request", () => {
     expect(requestProblems(null, "B").length).toBeGreaterThan(3);
   });
 
+  it("can name only some steps, to complete a stage without running its finished steps again", () => {
+    expect(requestProblems({ ...good, steps: ["cache", "coach-urgent", "coach-p4"] }, "B")).toEqual([]);
+    expect(requestProblems({ ...good, steps: ["coach-urgent", "stage-c-everything"] }, "B").join()).toMatch(/no such step in stage B: stage-c-everything/);
+    expect(requestProblems({ ...good, steps: ["coach-p4", "coach-p4"] }, "B").join()).toMatch(/named twice/);
+    expect(requestProblems({ ...good, steps: [] }, "B").join()).toMatch(/list of step ids/);
+    expect(requestProblems({ ...good, steps: "coach-p4" as unknown as string[] }, "B").join()).toMatch(/list of step ids/);
+  });
+
+  it("runs the key check first in a live run of named steps, and the same steps (without it) in the rehearsal", () => {
+    const request = { ...good, steps: ["cache", "coach-urgent", "coach-p4"] };
+    expect([...selectedSteps({ request, only: null, live: true })!].sort()).toEqual(["cache", "coach-p4", "coach-urgent", "key"]);
+    expect([...selectedSteps({ request, only: null, live: false })!].sort()).toEqual(["cache", "coach-p4", "coach-urgent"]);
+    // --only can narrow a request, never widen it.
+    expect([...selectedSteps({ request, only: ["coach-p4", "biblical-k"], live: true })!]).toEqual(["coach-p4"]);
+    expect(selectedSteps({ request: good, only: null, live: true })).toBeNull();
+    expect([...selectedSteps({ request: null, only: ["cache"], live: false })!]).toEqual(["cache"]);
+  });
+
   it("has no steps for stages C and D yet, so no request can start them", () => {
     expect(requestProblems({ ...good, stage: "C", capUsd: 7, approval: "I approve $7 for Stage C." }, "C")).toEqual(["stage C has no steps defined"]);
     expect(requestProblems({ ...good, stage: "D", capUsd: 26, approval: "I approve $26 for Stage D." }, "D")).toEqual(["stage D has no steps defined"]);
@@ -109,6 +127,24 @@ describe("Phase 5 live evaluation workflow", () => {
     expect(wf.match(/secrets\.ANTHROPIC_API_KEY/g)).toHaveLength(1);
     expect(wf).toMatch(/AI_EVAL_ANTHROPIC_API_KEY: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}/);
     expect(wf).not.toMatch(/echo[^\n]*(API_KEY|secrets\.)/);
+  });
+
+  it("rehearses the requested steps against the stand-ins, without the key, before the live step, and keeps none of it", () => {
+    const at = (name: string) => wf.indexOf(`- name: ${name}`);
+    const rehearse = at("Rehearse the same steps against local stand-ins first (free; no key in this step)");
+    const aside = at("Set the rehearsal's simulated results aside (they are never kept with live results)");
+    const live = at("Run the stage (the key is available to this step only)");
+    expect(rehearse).toBeGreaterThan(0);
+    expect(rehearse).toBeLessThan(aside);
+    expect(aside).toBeLessThan(live);
+    const rehearsal = wf.slice(rehearse, aside);
+    expect(rehearsal).toMatch(/phase5-stage\.ts "\$STAGE" --stand-in --request "\$REQUEST"/);
+    expect(rehearsal).not.toMatch(/secrets\.|API_KEY|--live/);
+    expect(wf.slice(aside, live)).toMatch(/if: always\(\)[^\n]*\n\s*run: \|\n\s*git clean -fdq -- docs\/phase-5\/results\n\s*git checkout -- docs\/phase-5\/results/);
+    // The live step has no always(): it runs only when the rehearsal succeeded.
+    const liveStep = wf.slice(live, wf.indexOf("- name:", live + 10));
+    expect(liveStep).toMatch(/if: steps\.request\.outputs\.stage != 'none'/);
+    expect(liveStep).not.toMatch(/always\(\)|failure\(\)|continue-on-error/);
   });
 
   it("pins every action to a commit", () => {

@@ -31,6 +31,8 @@ describe.skipIf(!available)("Fitness AI evaluation harness (self-test, developme
     });
     expect(meta.label).toBe("SELF-TEST");
     expect(meta.judgeModel).toBeNull();
+    // The stand-in refuses what the live API refuses (src/lib/ai/request-limits.ts): the coach's requests pass its rules.
+    expect(meta.invalidRequests).toBe(0);
     expect(records).toHaveLength(DEVELOPMENT.length);
     const failures = records.flatMap((r) => [...r.engineering, ...r.checks].filter((x) => x.verdict !== "PASS").map((x) => `${r.item} ${x.id}: ${x.detail}`));
     expect(failures).toEqual([]);

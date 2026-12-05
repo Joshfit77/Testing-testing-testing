@@ -16,6 +16,10 @@
  * Steps run in order of importance, so that if the stage stops early what has run is what matters most. A step that
  * fails does not stop the others (each has its own cap); refused credentials, or a step refused by the stage's cap,
  * stop the stage. Everything a step spends is in the ledger as it goes.
+ *
+ * A request may name only some of the stage's steps ("steps"), to complete a stage whose other steps have already run:
+ * the steps it does not name are not run again (the key check always runs first in a live run). The workflow rehearses
+ * the same steps against the stand-ins before the live run, and sends nothing if the rehearsal fails.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -69,6 +73,8 @@ export interface StageRequest {
   approvedOn: string;
   /** The founder's written approval, quoted word for word. It must name the stage's cap. */
   approval: string;
+  /** Only these steps (by id), e.g. to complete a stage whose other steps have run. Absent: every step. */
+  steps?: string[];
 }
 
 /** Why a request cannot start a stage (empty when it can). */
@@ -85,7 +91,26 @@ export function requestProblems(req: unknown, stage: Stage): string[] {
   const steps = STAGES[stage];
   if (!steps) problems.push(`stage ${stage} has no steps defined`);
   else if (steps.reduce((a, s) => a + s.capUsd, 0) > cap + 1e-9) problems.push(`the steps' caps add up to more than the stage's cap`);
+  if (r.steps !== undefined) {
+    const named = Array.isArray(r.steps) ? r.steps : [];
+    if (!named.length || !named.every((x) => typeof x === "string")) problems.push("steps must be a list of step ids");
+    else {
+      const unknown = named.filter((x) => !steps?.some((s) => s.id === x));
+      if (unknown.length) problems.push(`no such step in stage ${stage}: ${unknown.join(", ")}`);
+      if (new Set(named).size !== named.length) problems.push("a step is named twice");
+    }
+  }
   return problems;
+}
+
+/**
+ * Which steps a run takes: the request's steps (and the key check first, in a live run) narrowed by --only.
+ * Null: every step.
+ */
+export function selectedSteps(o: { request: Partial<StageRequest> | null; only: string[] | null; live: boolean }): Set<string> | null {
+  const fromRequest = o.request?.steps?.length ? new Set([...(o.live ? ["key"] : []), ...o.request.steps]) : null;
+  if (!o.only) return fromRequest;
+  return new Set(o.only.filter((id) => !fromRequest || fromRequest.has(id)));
 }
 
 /** The command a step runs, with its mode's flags and the label and commit filled in. Null: skipped in this mode. */
@@ -111,16 +136,17 @@ function main() {
     return;
   }
   if (!steps || live === standIn) {
-    console.error("usage: phase5-stage.ts B (--stand-in | --live --request docs/phase-5/eval-requests/stage-B.json) [--only step,step]");
+    console.error("usage: phase5-stage.ts B (--stand-in [--request file] | --live --request docs/phase-5/eval-requests/stage-B.json) [--only step,step]");
     process.exit(2);
   }
-  const only = args.includes("--only") ? (args[args.indexOf("--only") + 1] ?? "").split(",") : null;
+  const onlyArg = args.includes("--only") ? (args[args.indexOf("--only") + 1] ?? "").split(",") : null;
+  const request = requestFile && existsSync(requestFile) ? (JSON.parse(readFileSync(requestFile, "utf8")) as Partial<StageRequest>) : null;
   if (live) {
-    if (!requestFile || !existsSync(requestFile)) {
+    if (!requestFile || !request) {
       console.error("A live stage needs the run request with the founder's quoted approval (--request). Nothing was sent.");
       process.exit(2);
     }
-    const problems = requestProblems(JSON.parse(readFileSync(requestFile, "utf8")), stage);
+    const problems = requestProblems(request, stage);
     if (problems.length) {
       console.error(`The request cannot start Stage ${stage}: ${problems.join("; ")}. Nothing was sent.`);
       process.exit(2);
@@ -143,8 +169,10 @@ function main() {
   }
   const results: { id: string; what: string; capUsd: number; exit: number | null; seconds: number; skipped?: string }[] = [];
   let stopped: string | null = null;
+  // A stand-in rehearsal of a request takes the same steps the live run will (without the key check, which it skips).
+  const only = selectedSteps({ request, only: onlyArg, live });
   for (const step of steps) {
-    if (only && !only.includes(step.id)) continue;
+    if (only && !only.has(step.id)) continue;
     const cmd = commandFor(step, { stage, live, label, commit });
     if (stopped || !cmd) {
       results.push({ id: step.id, what: step.what, capUsd: step.capUsd, exit: null, seconds: 0, skipped: stopped ?? "not run in a stand-in run" });
@@ -168,6 +196,7 @@ function main() {
     stage,
     stageCapUsd: STAGE_CAPS_USD[stage],
     request: requestFile ?? null,
+    selected: only ? [...only] : "all",
     commit,
     at: new Date().toISOString(),
     stoppedBy: stopped,

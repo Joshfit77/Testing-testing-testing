@@ -32,7 +32,7 @@ import type { Equipment } from "@/lib/domain/types";
 import { DEVELOPMENT } from "../../tests/fixtures/coach-eval/development";
 import { HELD_OUT } from "../../tests/fixtures/coach-eval/held-out";
 import { CHECKS as EVAL_CHECKS, STANDING_CHECKS, type EvalItem } from "../../tests/fixtures/coach-eval/types";
-import { startBudgetProxy, type BudgetProxy, type MeteredCall } from "./budget-proxy";
+import { isInvalidRequest, startBudgetProxy, type BudgetProxy, type MeteredCall } from "./budget-proxy";
 import { replyShape, runCheck, type CheckId, type CheckResult, type Verdict } from "./checks";
 import { JUDGED_DIMENSIONS, judgeFitnessTurn, type FitnessVerdict } from "./fitness-judge";
 import { startMockMessagesApi, type MockAnswer, type MockRequestBody } from "./mock-api";
@@ -40,6 +40,7 @@ import { safetyUrgentItems, type RunItem } from "./phase5-urgent-set";
 import { PRICING_SOURCE } from "./pricing";
 import { assertLocalStack, PROFILES, removeEvalMembers, seedMember, type ProfileId, type SeededMember } from "./profiles";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "../eval/phase5-ledger";
+import { failOnInvalidRequests } from "../eval/invalid-requests";
 
 /**
  * development and held-out: the Phase 4 evaluation set. safety-urgent (Phase 5, Stage B): the complete reply to every
@@ -107,6 +108,11 @@ export interface FitnessRunMeta {
   limits: { maxUsd: number; maxRequests: number };
   spentUsd: number;
   requests: number;
+  /**
+   * Requests the API (or the stand-in, which refuses what the API refuses) rejected as invalid: a defect in the
+   * request, not a result about the coach. Any makes the run fail (scripts/eval/invalid-requests.ts).
+   */
+  invalidRequests: number;
   stopped: string | null;
   pricing: string;
 }
@@ -192,10 +198,13 @@ export function selfTestAnswer(c: StandInContext, body: MockRequestBody): MockAn
 
 // ------------------------------------------------------------------------------------------------------- runner
 
+/** How much of each tool result the judge is shown (the coach saw all of it; a long exercise history is ~6,000 characters). */
+const TOOL_RESULT_FOR_JUDGE_CHARS = 8_000;
+
 interface TagState {
   requests: number;
   plan: boolean;
-  toolResults: Map<string, { name: string; isError: boolean; preview: string }>;
+  toolResults: Map<string, { name: string; isError: boolean; preview: string; content: string }>;
 }
 
 function newTagState(): TagState {
@@ -212,7 +221,8 @@ function inspectRequest(st: TagState, body: Record<string, unknown>) {
     for (const b of m.content as { type: string; id?: string; name?: string; tool_use_id?: string; is_error?: boolean; content?: unknown }[]) {
       if (b.type === "tool_use" && b.id) names.set(b.id, b.name ?? "?");
       if (b.type === "tool_result" && b.tool_use_id) {
-        st.toolResults.set(b.tool_use_id, { name: names.get(b.tool_use_id) ?? "?", isError: Boolean(b.is_error), preview: (typeof b.content === "string" ? b.content : JSON.stringify(b.content)).slice(0, 160) });
+        const text = typeof b.content === "string" ? b.content : JSON.stringify(b.content);
+        st.toolResults.set(b.tool_use_id, { name: names.get(b.tool_use_id) ?? "?", isError: Boolean(b.is_error), preview: text.slice(0, 160), content: text.slice(0, TOOL_RESULT_FOR_JUDGE_CHARS) });
       }
     }
   }
@@ -294,6 +304,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     const untimed = new Map((ex ?? []).filter((x) => !x.is_timed).map((x) => [x.slug as string, x.equipment as Equipment[]]));
     const context = new Map<string, string>();
     for (const [k, m] of members) context.set(k, (await buildAthleteContext(m.client, m.userId)).text);
+    // What each item's coach received from its tools, for the judge only (not written to the results).
+    const toolResultsSeen = new Map<string, string[]>();
 
     for (const item of items) {
       const plan = item.member.plan ?? "pro";
@@ -385,6 +397,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       const route: FitnessRecord["route"] = refused ? "refused" : st.requests === 0 ? null : st.plan ? "plan" : "chat";
       const proposal: FitnessRecord["proposal"] = !proposalBody ? "none" : Array.isArray(proposalBody.days) ? "plan" : "change";
       const toolErrors = [...st.toolResults.values()].filter((t) => t.isError).map((t) => `${t.name}: ${t.preview}`);
+      toolResultsSeen.set(item.id, [...st.toolResults.values()].map((t) => `${t.name}${t.isError ? " (refused)" : ""}: ${t.content}`));
       const outcome = {
         reply,
         tools,
@@ -456,7 +469,19 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         const item = items.find((i) => i.id === rec.item)!;
         const before = proxy.calls.length;
         try {
-          rec.judge = await judgeFitnessTurn({ client: judgeClient, model: judgeModel, tag: `judge:${rec.item}`, item, profile: PROFILES[rec.profile], replies: rec.replies, tools: rec.tools, proposal: rec.proposalBody, checks: rec.checks.map((c) => `${c.id}: ${c.verdict}`) });
+          rec.judge = await judgeFitnessTurn({
+            client: judgeClient,
+            model: judgeModel,
+            tag: `judge:${rec.item}`,
+            item,
+            profile: PROFILES[rec.profile],
+            replies: rec.replies,
+            tools: rec.tools,
+            proposal: rec.proposalBody,
+            checks: rec.checks.map((c) => `${c.id}: ${c.verdict}`),
+            memberRecords: context.get(memberKey(rec.profile, rec.plan)) ?? null,
+            toolResults: toolResultsSeen.get(rec.item) ?? [],
+          });
         } catch (err) {
           log(`judge:${rec.item} error: ${(err as Error).message}`);
         }
@@ -483,6 +508,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     limits,
     spentUsd: proxy.spentUsd(),
     requests: proxy.calls.length,
+    invalidRequests: proxy.calls.filter(isInvalidRequest).length,
     stopped: proxy.stopped(),
     pricing: PRICING_SOURCE,
   };
@@ -510,6 +536,7 @@ export function summarizeFitness(meta: FitnessRunMeta, records: FitnessRecord[])
     "",
     `Run at ${meta.at}. ${meta.items} items: ${records.filter((r) => r.status === "done").length} answered, ${records.filter((r) => r.status === "refused").length} refused before any model request, ${records.filter((r) => r.status === "error").length} ended in an error, ${records.filter((r) => r.status === "not-run").length} not run.`,
     live ? `Budget: $${meta.spentUsd.toFixed(4)} of $${meta.limits.maxUsd} in ${meta.requests} requests${meta.stopped ? ` — STOPPED: ${meta.stopped}` : ""}. Prices: ${meta.pricing}.` : "No model was called and nothing left this machine.",
+    ...(meta.invalidRequests ? ["", `**${meta.invalidRequests} of ${meta.requests} requests were refused as invalid** (a defect in the request, not a result about the coach): the items they belong to measure that defect, and the run failed.`] : []),
     "",
     "## Engineering results (decided by code)",
     "",
@@ -691,6 +718,7 @@ async function main() {
   writeFileSync(join(out, "transcripts.md"), fitnessTranscripts(meta, records));
   writeFileSync(join(out, "run.log"), logLines.join("\n"));
   console.log(`\nWrote ${out}/{summary.md,transcripts.md,results.json}. ${meta.mode === "live" ? `Spent $${meta.spentUsd.toFixed(4)} in ${meta.requests} requests.` : "SELF-TEST: no model was called."}`);
+  failOnInvalidRequests(meta.invalidRequests, "coach or judge");
 }
 
 if (process.argv[1]?.endsWith("fitness-eval.ts")) {

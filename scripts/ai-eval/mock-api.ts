@@ -5,6 +5,7 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { requestLimitProblems } from "../../src/lib/ai/request-limits";
 
 export type MockBlock =
   | { type: "text"; text: string }
@@ -32,6 +33,8 @@ export interface MockApi {
   requests: MockRequestBody[];
   /** The headers of each request, in the same order (to check what a proxy forwards). */
   headers: Record<string, string | string[] | undefined>[];
+  /** Requests refused with HTTP 400 because they break a live API rule (index into `requests`, and why). */
+  rejected: { index: number; problems: string[] }[];
   close: () => Promise<void>;
 }
 
@@ -84,6 +87,7 @@ async function readBody(req: IncomingMessage): Promise<string> {
 export async function startMockMessagesApi(handler: (body: MockRequestBody, index: number) => MockAnswer | Promise<MockAnswer>): Promise<MockApi> {
   const requests: MockRequestBody[] = [];
   const headers: Record<string, string | string[] | undefined>[] = [];
+  const rejected: { index: number; problems: string[] }[] = [];
   const hanging = new Set<ServerResponse>();
   const server: Server = createServer(async (req, res) => {
     if (req.method !== "POST" || !req.url?.startsWith("/v1/messages")) {
@@ -94,6 +98,15 @@ export async function startMockMessagesApi(handler: (body: MockRequestBody, inde
     const body = JSON.parse(await readBody(req)) as MockRequestBody;
     requests.push(body);
     headers.push({ ...req.headers });
+    // Refuse what the live API would refuse (src/lib/ai/request-limits.ts), before any scripted answer: a no-cost run
+    // must fail where a live one would (Phase 5, Stage B: 25 strict tools passed here and failed live).
+    const problems = requestLimitProblems(body);
+    if (problems.length) {
+      rejected.push({ index: requests.length - 1, problems });
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: problems.join(" ") } }));
+      return;
+    }
     const answer = await handler(body, requests.length - 1);
     if ("hang" in answer) {
       hanging.add(res);
@@ -114,6 +127,7 @@ export async function startMockMessagesApi(handler: (body: MockRequestBody, inde
     url: `http://127.0.0.1:${port}`,
     requests,
     headers,
+    rejected,
     close: () =>
       new Promise<void>((resolve) => {
         for (const res of hanging) res.destroy();

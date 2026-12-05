@@ -50,6 +50,7 @@ import { readSet } from "./check-question-set";
 import { type Manifest, sha256 } from "./freeze-sets";
 import type { AnswerRow } from "./phase5-biblical-answers";
 import { versesOf } from "./phase5-biblical-measure";
+import { failOnInvalidRequests } from "./invalid-requests";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 
 const DIR = "tests/biblical-ai-eval/phase5-2026-12";
@@ -363,6 +364,8 @@ async function main() {
   let spent = 0;
   let reserved = 0;
   let stoppedBy: string | null = null;
+  // Judge requests the API refused as invalid: the step fails (scripts/eval/invalid-requests.ts).
+  let invalidRequests = 0;
   let ledgerRun: LiveRun | null = null;
   if (live) {
     try {
@@ -420,6 +423,7 @@ async function main() {
       return { ...base, verdict: res.parsed_output, judgedBy: res.model || judgeModel, costMicros: cost };
     } catch (err) {
       if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) throw new BudgetStop("credentials refused");
+      if (err instanceof Anthropic.BadRequestError) invalidRequests++;
       return { ...base, unjudged: `judge error: ${err instanceof Error ? err.message.slice(0, 200) : String(err)}` };
     } finally {
       reserved -= worst;
@@ -476,6 +480,7 @@ async function main() {
   console.log(`${live ? "LIVE (automated assessment, not professional approval)" : "STAND-IN (SIMULATED verdicts; no model; nothing sent)"}: ${set.name}, ${out.length} of ${rowsIn.length} answers; judge ${judgeModel}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}; spent $${spent.toFixed(4)}`);
   console.log(JSON.stringify(set.sealed ? sealedTotals(summary) : summary, null, 2));
   console.log(`Written: ${base}.json${set.sealed ? ` and ${base}.items.sealed.json.gz` : ""}`);
+  failOnInvalidRequests(invalidRequests, "judge");
 }
 
 /** For a sealed set: the same totals with every item id taken out (counts only). */
