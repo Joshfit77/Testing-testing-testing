@@ -26,6 +26,8 @@ Each requirement is matched to one or more of:
   > rules.
 - **Nothing was spent.** No job started, so no step ran and the key was never given to anything. Nothing was sent to
   the model provider. Stage B spending so far: $0 of $24.
+- **Attempt 2.** A re-run at 01:56 UTC on 5 December stopped at the same rule, with the same message. Nothing was
+  spent.
 - **What the founder does next** (`STAGE-B-READINESS.md`, section 7):
   1. Allow the development branch in the environment (step 1).
   2. Open the stopped run and choose "Re-run jobs".

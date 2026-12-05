@@ -147,8 +147,10 @@ of them fails, nothing is sent.
     > Branch "claude/sharp-cray-8y0uuv" is not allowed to deploy to Biblical-Ai-eval due to environment protection
     > rules.
   - No job started. No key was used, nothing was sent, and nothing was spent.
+  - **Attempt 2.** I re-ran it at 01:56 UTC on 5 December. It stopped at the same rule, with the same message,
+    because step 1 was not done yet. Again no job started and nothing was spent.
   - So: do steps 1 to 3, then re-run it as in step 4.3, and approve it as in step 4.2. It can be re-run until
-    3 January 2027.
+    3 January 2027. If you tell me step 1 is done, I can start the re-run; the approval in step 4.2 stays yours.
 
 **What you do, in this order.** Steps 1 to 3 are settings. Step 4 is the approval that starts spending.
 
