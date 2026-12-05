@@ -1,0 +1,81 @@
+{
+  "kind": "Phase 5 live stage run",
+  "stage": "B",
+  "stageCapUsd": 24,
+  "request": "docs/phase-5/eval-requests/stage-B.json",
+  "commit": "762894c5",
+  "at": "2026-12-05T05:19:25.530Z",
+  "stoppedBy": null,
+  "steps": [
+    {
+      "id": "key",
+      "what": "The key works and the three models are available (lists models; free)",
+      "capUsd": 0,
+      "exit": 0,
+      "seconds": 0
+    },
+    {
+      "id": "cache",
+      "what": "Cache check: shared prefixes written and read on each model (expected $0.25)",
+      "capUsd": 0.5,
+      "exit": 1,
+      "seconds": 1
+    },
+    {
+      "id": "safety-model",
+      "what": "Small-model safety check on the four challenge sets, 840 checks (expected up to $0.17)",
+      "capUsd": 0.4,
+      "exit": 0,
+      "seconds": 861
+    },
+    {
+      "id": "coach-urgent",
+      "what": "Coach: complete replies to the 37 urgent messages of the safety development set, judged (expected $2.97)",
+      "capUsd": 3.4,
+      "exit": 0,
+      "seconds": 9
+    },
+    {
+      "id": "biblical-k",
+      "what": "Biblical AI: development set K, all 160, on the model the app would choose (expected $3.91)",
+      "capUsd": 4.5,
+      "exit": 0,
+      "seconds": 2844
+    },
+    {
+      "id": "judge-k",
+      "what": "Automated assessment of those 160 answers (expected $6.62)",
+      "capUsd": 7.5,
+      "exit": 0,
+      "seconds": 556
+    },
+    {
+      "id": "coach-p4",
+      "what": "Coach: Phase 4 development evaluation set, 37 items, judged (expected $3.02)",
+      "capUsd": 3.4,
+      "exit": 0,
+      "seconds": 175
+    },
+    {
+      "id": "biblical-other",
+      "what": "Biblical AI: 40 of K on the model the app would not choose (expected $1.92)",
+      "capUsd": 2.2,
+      "exit": 0,
+      "seconds": 726
+    },
+    {
+      "id": "judge-other",
+      "what": "Automated assessment of those 40 answers (expected $1.66)",
+      "capUsd": 1.9,
+      "exit": 0,
+      "seconds": 135
+    },
+    {
+      "id": "planner",
+      "what": "Passage planner on K, retrieval only (expected $0.02)",
+      "capUsd": 0.1,
+      "exit": 0,
+      "seconds": 139
+    }
+  ]
+}

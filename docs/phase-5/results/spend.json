@@ -1,0 +1,111 @@
+{
+ "runs": [
+  {
+   "at": "2026-12-05T03:48:41.157Z",
+   "stage": "B",
+   "script": "phase5-cache-check",
+   "label": "pilot",
+   "set": "cache-check",
+   "questions": 0,
+   "usd": 0,
+   "capUsd": 0.5,
+   "status": "running"
+  },
+  {
+   "at": "2026-12-05T03:48:42.101Z",
+   "stage": "B",
+   "script": "phase5-safety-model-check",
+   "label": "pilot",
+   "set": "safety-model-check:all-challenges",
+   "questions": 840,
+   "usd": 0.0573,
+   "capUsd": 0.4,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-05T04:03:02.714Z",
+   "stage": "B",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "safety-urgent",
+   "questions": 37,
+   "usd": 0,
+   "capUsd": 3.4,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-05T04:03:11.834Z",
+   "stage": "B",
+   "script": "phase5-biblical-answers",
+   "label": "pilot",
+   "set": "development",
+   "questions": 160,
+   "usd": 4.4154,
+   "capUsd": 4.5,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-05T04:50:35.328Z",
+   "stage": "B",
+   "script": "phase5-judge",
+   "label": "pilot",
+   "set": "development",
+   "questions": 160,
+   "usd": 5.6788,
+   "capUsd": 7.5,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-05T04:59:51.337Z",
+   "stage": "B",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "development",
+   "questions": 37,
+   "usd": 0.4865,
+   "capUsd": 3.4,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-05T05:02:46.375Z",
+   "stage": "B",
+   "script": "phase5-biblical-answers",
+   "label": "pilot-other",
+   "set": "development",
+   "questions": 40,
+   "usd": 1.0195,
+   "capUsd": 2.2,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-05T05:14:52.371Z",
+   "stage": "B",
+   "script": "phase5-judge",
+   "label": "pilot-other",
+   "set": "development",
+   "questions": 40,
+   "usd": 1.3454,
+   "capUsd": 1.9,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-05T05:17:07.654Z",
+   "stage": "B",
+   "script": "phase5-biblical-answers",
+   "label": "pilot-planner",
+   "set": "development",
+   "questions": 160,
+   "usd": 0.0239,
+   "capUsd": 0.1,
+   "status": "done",
+   "stoppedBy": null
+  }
+ ]
+}
