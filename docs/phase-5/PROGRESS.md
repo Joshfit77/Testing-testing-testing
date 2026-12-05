@@ -16,6 +16,11 @@ file; this log records what has been done against them, what is in progress and 
   (`.github/workflows/phase5-live-eval.yml`), which then waits for the founder's approval in GitHub. Only the founder
   does that, or it is done at the founder's written instruction after approving the stage's cap. The Stage B request
   was pushed on 4 December at that instruction.
+- **Re-run a stopped Stage B run only if its job never started.** A re-run evaluates commit `762894c5`, whose
+  spending ledger is empty, so it would not count what an earlier attempt spent (`STAGE-B-READINESS.md`, section 7,
+  step 4.5). After an attempt whose job has started, work out what remains of the cap first and ask the founder.
+- While Stage B is pending or running, change nothing under `docs/phase-5/results/` or
+  `docs/phase-5/eval-requests/`: the run commits its results back to this branch with `git pull --rebase`.
 - **Never push `docs/biblical-ai/eval-requests/*.json` to the preview branch.** The old workflow
   (`.github/workflows/biblical-ai-eval.yml`) is retired on this branch (`07f60f03`: no push trigger, its job never
   runs), but the preview branch keeps its older copy, which still starts a paid evaluation on such a push, until it is
@@ -288,6 +293,30 @@ production restriction. No deployment, no merge into `main`, no public AI, no Ph
 | Item | Result | Commit |
 |---|---|---|
 | Stage B, attempt 2 | Re-run at 01:56 UTC; stopped at the same branch rule; nothing spent. Waiting for the founder's step 1 | [run 47421301601](https://github.com/Joshfit77/Testing-testing-testing/actions/runs/47421301601) |
+| Map for the preparation | Five read-only readers mapped the coach's conversation handling, both evaluation harnesses, the paid-stage machinery and every place member text reaches a model. None opened a sealed, held-out or validation set or a manifest. Some list-only searches excluded those files by name only, case-sensitively, or only in the folders that hold the sets. These searches may have scanned four ordinary unit tests and two older reports whose names contain "validation" or "independent"; none printed a line from them. Findings below | — |
+| Stage B notes | Re-run rule above; three K answer keys (K-027, K-028, K-121) predate the D-19 and D-21 decisions and will be reported apart; K does hold two crisis messages (K-112, K-113), which the coverage map had missed (`STAGE-B-COVERAGE.md` section 8) | this commit |
+
+**What the map found** (all to be fixed or built at no cost, in commits after `762894c5`):
+
+- Coach (F-3): the safety rules screen only the current message. A follow-up after a crisis gets no notice, an
+  under-18 or eating-disorder disclosure one message earlier does not hold a program draft, and a danger split
+  across two messages is missed. History keeps the newest 20 messages within 24,000 characters, so early facts
+  (an allergy, an injury, an age) can drop out in long chats.
+- Biblical AI: a crisis shown only in a shared journal entry is not carried into the next turn. Medical emergencies
+  reach the fixed guidance only through a few words. Its escaping of member text matches exact tag spellings
+  only; spaced or zero-width-disguised tags pass through (verified by running it).
+- Coach inputs: onboarding equipment and liked training types reach the coach's instructions with no escaping or
+  length limit, and could add lines that look like instructions (verified by running it). Member text inside tool
+  results (workout, food and program names, program focus, earlier questions) is JSON-escaped only and partly
+  uncapped. Members can write their own question rows directly (up to 60,000 characters) and these are replayed
+  unscreened. The old Bible helper wraps nothing.
+- Harnesses: neither runner can yet run the new sets (multi-turn, careful replies, phrasing variants, attacks,
+  repeats). The Biblical runner never sends shared text. Neither judge is pinned by a hash. Per-item costs must be
+  read from the call records, not from the per-item cost field, which leaves out the judge (coach) or earlier
+  turns and failed calls (Biblical).
+- Stage machinery: only Stage B is defined; the approval check would accept "$24,000" as naming $24; repeat runs
+  at one commit would overwrite each other's coach output folders.
+
 
 ## Next, in order
 

@@ -192,6 +192,13 @@ of them fails, nothing is sent.
       menu at the top right to re-run it. When it asks for review, approve it as in 4.2.
    4. GitHub fails a run that is not approved within 30 days. It can then be re-run as in 4.3, for up to 30 days
       after it started.
+   5. **Re-run only an attempt whose job never started.** That is the case so far: both attempts stopped at the
+      branch rule, before any step ran. Once an attempt has started its steps, do not use **Re-run jobs** on it,
+      even if it failed or was cancelled. A re-run evaluates the same commit, `762894c5`, and in that commit the
+      spending ledger is empty. So it would not count what the earlier attempt spent, and could spend up to $23.90
+      more. Your $24 workspace limit (step 3.2) would stop it at the provider, but only if it is set. Tell me
+      instead: I will work out what remains of the $24 and which steps still need running, and ask for your approval
+      before anything else runs.
 
 **After you approve.**
 
@@ -219,8 +226,15 @@ of them fails, nothing is sent.
 ## 9. Remaining risks
 
 - **A lost runner.** If GitHub's runner is lost mid-run (rather than failing), the ledger from that run is not
-  committed. The provider limit is then the backstop. Before any re-run, compare the provider's usage page with the
-  ledger.
+  committed. The provider limit is then the backstop. Compare the provider's usage page with the ledger before
+  anything else is run.
+- **A second attempt after spending.** A re-run starts from the ledger in commit `762894c5`, which is empty, so it
+  does not see what an earlier attempt spent (step 4.5). The rule is therefore never to re-run an attempt whose job
+  has started. Later stages will check the ledger on the branch itself before spending (proposed in
+  `STAGE-B-COVERAGE.md`; it cannot be added to Stage B's own commit).
+- **A new Stage B request.** Only a re-run evaluates `762894c5`. A newly pushed request file would run the code at
+  the branch's newest commit, which by then includes later work. It would need your new written approval, and I
+  would first tell you exactly what differs from `762894c5`.
 - **Coach costs are estimates.** They come from the cost model until Stage B measures them. The $1.40 member budget
   stays until then.
 - **One development set.** The judged averages on 160 Biblical questions and 74 coach items come from one
