@@ -257,10 +257,10 @@ async function main() {
           saveProgress();
         }
       }
-      const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked, suggested });
+      const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked, shared: turnIndex === 0 ? (q.memberShared ?? null) : null, suggested });
       const messages: Anthropic.MessageParam[] = [
         ...history.map((h) => ({ role: h.role, content: h.content })),
-        { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null }) },
+        { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null, earlier: asked }) },
       ];
       const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       // The app's own answer request (biblical-ai-answer-loop.ts): structured output for Sonnet 5.5, the tool forced

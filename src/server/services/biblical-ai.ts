@@ -431,7 +431,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
   input.onStatus?.("retrieving");
-  let scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous });
+  let scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null });
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
   const messageFor = (s: typeof scripture) =>
     buildUserMessage({
@@ -444,6 +444,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
       documents: toPromptDocuments(documents),
       memberShared: input.memberShared?.slice(0, 2000) ?? null,
       passageFocus,
+      earlier: previous,
     });
   let userMessage = messageFor(scripture);
 
@@ -494,7 +495,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
             planned = p;
             spent += p.costMicros;
             if (p.references.length) {
-              scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, suggested: p.references });
+              scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null, suggested: p.references });
               userMessage = messageFor(scripture);
             }
           } catch (err) {

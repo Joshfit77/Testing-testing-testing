@@ -6,6 +6,7 @@ import type { CategoryId, Depth } from "@/lib/biblical-ai/config";
 import type { PromptDocument, PromptPassage, PromptWord } from "@/lib/biblical-ai/prompt";
 import type { SourceDocument } from "@/lib/biblical-ai/answer";
 import { findScriptureReferences, normalizeReferenceText } from "@/lib/biblical-ai/references";
+import { EATING_CARE_WITHHELD, needsEatingCare } from "@/lib/biblical-ai/care";
 import { findReferences } from "@/lib/bible/ai";
 import { contentStems, expandStem, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
 import { matchTopics, rankTopics } from "@/lib/biblical-ai/topic-match";
@@ -57,6 +58,8 @@ export interface RetrieveOptions {
   passage?: string | null;
   /** The conversation's earlier questions, oldest first. */
   previous?: string[];
+  /** What the member chose to share with this question; read only for care signs (care.ts), never searched. */
+  shared?: string | null;
   /** Off only for measurement (how much comes from the curated index). */
   useTopics?: boolean;
   /** Off only for measurement: cross-reference graph ranking, and topic ranking by similarity. */
@@ -311,6 +314,16 @@ function verseHasEntry(bookId: string, chapter: number, verse: number, strong: s
 
 // ── Retrieval ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+let withheldIds: Set<number> | null = null;
+/** The verses of the passages held back for a careful reply (care.ts). */
+function withheldVerses(): Set<number> {
+  withheldIds ??= new Set(EATING_CARE_WITHHELD.flatMap((r) => {
+    const ref = parseReference(r);
+    return ref ? verseIds(ref) : [];
+  }));
+  return withheldIds;
+}
+
 /** Retrieval without knowledge documents (those need the database; see biblical-ai.ts). Pure over the app's data. */
 export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Retrieved, "documents"> {
   // Misspellings corrected for retrieval only ("trinty" → "trinity"); the model always sees the member's own words.
@@ -319,6 +332,10 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   const languages = opts.areas.includes("languages") || LANGUAGE_CUE.test(question);
   const previous = (opts.previous ?? []).filter(Boolean).map(correctSpelling);
   const lastPrevious = previous.at(-1) ?? null;
+  // Possible eating-disorder signs in the question, a shared entry or the member's last two turns (the coach's rule):
+  // the passages care.ts lists (the body disciplined, gluttony, eating that brings judgment) are held back unless the
+  // member names them or they are the subject of the conversation (Phase 5 concerns-N1).
+  const withheld = needsEatingCare([asked, opts.shared, ...(opts.previous ?? []).slice(-2)]) ? withheldVerses() : null;
   const candidates: Candidate[] = [];
   const push = (ref: ScriptureRef | null, priority: number, source: Source) => {
     if (ref && getPassage(ref).length) candidates.push({ ref, priority, source });
@@ -456,7 +473,8 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   const chosen: { ref: ScriptureRef; source: Source }[] = [];
   const covered = new Set<number>();
   let verses = 0;
-  const add = (ref: ScriptureRef, cap: number, list: PromptPassage[]): boolean => {
+  // `exempt`: a passage the member named, or the subject of the conversation, which is never held back.
+  const add = (ref: ScriptureRef, cap: number, list: PromptPassage[], exempt = false): boolean => {
     const allIds = verseIds(ref);
     if (!allIds.length) return false;
     // A passage longer than the cap: the window of `cap` verses that best matches the question ("How did David beat
@@ -476,12 +494,14 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
       }
       ids = allIds.slice(best, best + cap);
     }
-    // Overlap with passages already chosen: only the new verses, as one contiguous run of at least two.
-    if (ids.some((n) => covered.has(n))) {
+    // Overlap with passages already chosen, or with verses held back: only the other verses, as one contiguous run of
+    // at least two.
+    const taken = (n: number) => covered.has(n) || (!exempt && withheld !== null && withheld.has(n));
+    if (ids.some(taken)) {
       let run: number[] = [];
       let bestRun: number[] = [];
       for (const n of ids) {
-        if (covered.has(n)) run = [];
+        if (taken(n)) run = [];
         else {
           run.push(n);
           if (run.length > bestRun.length) bestRun = [...run];
@@ -514,7 +534,7 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     if (passages.length >= lim.passages) break;
     const isOther = c.source === "topic" || c.source === "search";
     if (isOther && other >= capOther) continue;
-    if (add(c.ref, lim.perPassage, passages)) {
+    if (add(c.ref, lim.perPassage, passages, c.source === "named" || c.source === "follow-up")) {
       chosen.push({ ref: c.ref, source: c.source });
       if (isOther) other++;
     }

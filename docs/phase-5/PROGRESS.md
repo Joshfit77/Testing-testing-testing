@@ -365,8 +365,10 @@ re-run evaluates `762894c5` with an empty ledger and would not count what this a
 | Corrections, batch 2 | Crisis guidance kept when either assistant can't answer; every tool call in a reply read; provider errors logged without the provider's wording; coach evaluation scores an error as an error, not a quality failure | `ae53ebb1` |
 | Checks for batch 2 | Unit 6,127 passed, 1 skipped; integration 836 passed, 1 skipped (isolated test database); typecheck and lint clean; stand-in rehearsal finished all nine runnable Stage B steps (the key check runs only live) | — |
 | Corrections, set 3 | The shared reference finder no longer reads ordinary words or phone numbers as references ("is 1" as Isaiah 1, a hotline number as Isaiah 1–800); router retrained by its script, routing accuracy unchanged on every set | `d9f133a6` |
-| Corrections, set 4 | Biblical answer checks put right what they can without asking the model again: exact BSB words beside the wrong verse get the right reference (C3); another wording becomes the matching BSB words (C2); words framed as not Scripture, and short misquotations beside their reference, lose their quotation marks (C13, C8); a list quotation that doesn't match is left out, since the list shows each passage from the BSB (C15); lists written as one reference read as their passages (C14); Scripture quoted in an answer about a teacher isn't the teacher's words (C12). Asides and narration about the material are taken out or reworded (C17, concerns-P1). One label for the uncertainty field everywhere, and the prompt no longer asks the model to say what its material lacks (concerns-U1, P1). Each answer records what was repaired | this commit |
+| Corrections, set 4 | Biblical answer checks put right what they can without asking the model again: exact BSB words beside the wrong verse get the right reference (C3); another wording becomes the matching BSB words (C2); words framed as not Scripture, and short misquotations beside their reference, lose their quotation marks (C13, C8); a list quotation that doesn't match is left out, since the list shows each passage from the BSB (C15); lists written as one reference read as their passages (C14); Scripture quoted in an answer about a teacher isn't the teacher's words (C12). Asides and narration about the material are taken out or reworded (C17, concerns-P1). One label for the uncertainty field everywhere, and the prompt no longer asks the model to say what its material lacks (concerns-U1, P1). Each answer records what was repaired | `9f745a0b` |
 | Checks for set 4 | Unit 6,140 passed, 1 skipped (398 files); integration 837 passed, 1 skipped (isolated test database); typecheck and lint clean; stand-in rehearsal 9 of 10 steps (the key check runs only live). Every new test fails without its change | — |
+| Corrections, set 5 | Biblical AI and possible signs of an eating disorder (concerns-N1: the answer to a member describing restriction, guilt after eating and a worried friend never named a possible eating disorder, quoted a verse about disciplining the body and suggested confessing the guilt). The coach's own rule now recognises the signs in the question, a shared entry or the last two earlier questions. The request then carries a careful-reply instruction (warmth; eating, hunger and the body never sin or something to subdue; no fasting, calorie or diet advice; a doctor and an eating-disorder service; the warning signs that need emergency care), and passages about disciplining the body, about gluttony, or where eating brings judgment are held back unless the member names them. In the development set it applies to K-120 only. The wording needs a qualified clinician's review, and the passages held back a theologian's | this commit |
+| Checks for set 5 | Unit 6,146 passed, 1 skipped (399 files); integration 837 passed, 1 skipped (isolated test database); typecheck and lint clean; retrieval totals unchanged on all seven retrieval sets (development, independent, blind, blind2, independent2, blind3, held-out; totals only). Every new test fails without its change | — |
 | Failure analysis | Six read-only analysts (coach requests, Biblical answer loop, Biblical checks, judge scores, judge concerns, cost), with adversarial verification of the three quality areas. Development set K only; no sealed or held-out set opened. Corrections in sets 2 to 4; the rest go into the Stage B report | done |
 
 **Set 4 measured before commit, at no cost.** The old and new checks were replayed over the 198 stored Stage B
@@ -376,6 +378,11 @@ the BSB's words, each read and judged right. The narration filter was measured o
 answers. Its first version deleted real content in six answers (a reading suggestion, a comfort passage's summary,
 whole passage notes, the reason a King James wording couldn't be given), so it now drops only a sentence that is nothing but narration
 about the material (one clause, no passage named) and rewords the rest; after that, no content is lost.
+
+**Set 5's limits, for the report.** The coach's rule is shared, so its gaps are too: "My roommate says I've lost too
+much weight and I barely eat" is not recognised. It is reported, not tuned: no further round of safety rules is
+proposed in this phase. K-120's own key passages (the body as a gift and a temple, eating to God's glory) are still
+not among the passages given; that is a retrieval finding for the report, not part of this set.
 
 **Crisis lines outside the US: research incomplete.** A no-cost research run found numbers for the United States,
 Canada, the United Kingdom and Ireland through searches limited to official sites, but none could be re-checked at
@@ -393,10 +400,10 @@ request file, which starts the paid workflow), any of Stages C and D, and tests 
 
 ## Next, in order
 
-0. **Now (5 December, evening):** Biblical AI and eating-disorder wording (concerns-N1, reusing the coach's
-   detector; flagged for a clinician's review); then the remaining verified findings (judge J1/C9, C11, C18, C19,
-   retrieval R1/C16, member-words matching C1); then the paused preparation tracks; then `STAGE-B-RESULTS.md` with
-   the consolidated budget for tests A to F and Stage D, and the approval requests.
+0. **Now (5 December, evening):** ~~Biblical AI and eating-disorder wording (concerns-N1)~~ done (set 5); the
+   independent review of set 4; then the remaining verified findings (judge J1/C9, C11, C18, C19, retrieval R1/C16,
+   member-words matching C1); then the paused preparation tracks; then `STAGE-B-RESULTS.md` with the consolidated
+   budget for tests A to F and Stage D, and the approval requests.
 1. **Small-model safety check: built, off.** To be measured in Stage B (if approved) on the development challenge
    sets (`scripts/eval/phase5-safety-model-check.ts`, stand-in run done);
    switching it on is the founder's decision after that. Four

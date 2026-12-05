@@ -3,6 +3,7 @@
  * retrieved material in). Everything retrieved or written by the member is wrapped and labelled as data.
  */
 import type { CategoryId, Depth } from "./config";
+import { EATING_CARE_GUIDANCE, needsEatingCare } from "./care";
 import { frameworkText } from "./framework";
 
 export const BIBLICAL_AI_SYSTEM = `You are Narrow Gate Biblical AI, the Scripture study companion in the Narrow Gate Fitness app: one assistant that helps people understand the Bible, the Gospel and sound doctrine, defend and share the Christian faith, study Hebrew, Aramaic and Greek, understand biblical and church history, and grow as disciples of Jesus Christ.
@@ -100,6 +101,8 @@ export function buildUserMessage(input: {
   documents: PromptDocument[];
   memberShared?: string | null;
   passageFocus?: string | null;
+  /** The member's earlier questions in this conversation, oldest first (the last two are read for care signs). */
+  earlier?: string[];
 }): string {
   const block = (tag: string, body: string) => `<${tag}>\n${body || "(none)"}\n</${tag}>`;
   return [
@@ -114,6 +117,7 @@ export function buildUserMessage(input: {
     DEPTH_GUIDANCE[input.depth],
     areaGuidance(input.areas),
     input.passageFocus ? `The member is studying ${input.passageFocus}.` : "",
+    needsEatingCare([input.question, input.memberShared, ...(input.earlier ?? []).slice(-2)]) ? EATING_CARE_GUIDANCE : "",
     `<question>\n${data(input.question)}\n</question>`,
   ]
     .filter(Boolean)

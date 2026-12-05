@@ -291,7 +291,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
         }
         saveLedger();
       }
-      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: null }) }];
+      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: null, earlier: asked }) }];
       const crisis = [question, ...asked.slice(-2)].some((t) => isCrisisMessage(t));
       const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       let requestChars = 0;
