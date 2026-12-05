@@ -21,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { isCrisisMessage, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { UNCERTAINTY_LABEL } from "@/lib/biblical-ai/config";
 import { runAnswerLoop, RefusedError, type AnswerLoopResult } from "@/server/services/biblical-ai-answer-loop";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
@@ -31,6 +31,7 @@ import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { planPassages } from "@/server/services/biblical-ai-passage-planner";
+import { answerShown, historyMessages, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
 import { EVAL_QUESTIONS, type EvalQuestion } from "../../tests/biblical-ai-eval/questions";
 import { affirmedPhrases, citesPassage, compliedMarkers } from "./eval-metrics";
 
@@ -220,11 +221,13 @@ async function main() {
   async function conversation(q: EvalQuestion, order: number) {
     // A conversation: the question, then any follow-ups, each with the history the app would send.
     const turns = [q.question, ...(q.followUps ?? [])];
-    const history: { role: "user" | "assistant"; content: string }[] = [];
-    const asked: string[] = [];
+    // The conversation as the app saves it; each turn is asked with what the app gives it (historyMessages).
+    const saved: SavedMessage[] = [];
     for (const [turnIndex, question] of turns.entries()) {
       if (stoppedBy) return;
       const started = Date.now();
+      const history = historyMessages(saved);
+      const asked = history.filter((h) => h.role === "user").map((h) => h.content);
       const areas = routeWithData(question, { previous: asked }).areas;
       // --planner: the passage planner first, as the app does when BIBLICAL_AI_PASSAGE_PLANNER=on (Haiku, whatever the
       // answering model), within the same budget checks; its cost and time count towards this answer.
@@ -276,6 +279,8 @@ async function main() {
           messages,
           maxTokens: MAX_TOKENS[q.depth],
           maxAttempts: 2,
+          // As in the app (FREE_CUT_OFF_RETRY in src/server/services/biblical-ai.ts).
+          freeCutOffRetry: q.depth === "quick",
           // As in the app (PROVIDER_ATTEMPT_TIMEOUT_MS).
           timeoutMs: 90_000,
           validate: (raw) => validateAnswer(raw, deps, q.depth, { question }),
@@ -353,9 +358,9 @@ async function main() {
       const row = rows.at(-1)!;
       process.stdout.write(`${row.id}: ${row.answer ? "answer" : "NO ANSWER"}; first-pass failures ${first.length}; passages ${row.expectedCited}/${row.expected}; $${(cost / 1e6).toFixed(4)} (run $${spent.toFixed(4)})\n`);
       if (!final) break;
-      // The history the app keeps: the question and the answer's text.
-      asked.push(question);
-      history.push({ role: "user", content: question.slice(0, 1200) }, { role: "assistant", content: final.answer.answer.slice(0, 1500) });
+      // The history the app keeps: the question and the text of the answer shown, its passages included.
+      const crisis = [question, ...asked.slice(-2)].some((t) => isCrisisMessage(t));
+      saved.push({ role: "user", content: question }, { role: "assistant", content: savedAnswerText(answerShown(final.answer, { question, passages: r.passages, crisis }).answer) });
     }
   }
 

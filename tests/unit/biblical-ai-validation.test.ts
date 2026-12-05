@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ANSWER_TOOL, CRISIS_PATTERN, GRIEF_PATTERN, normalizeRawAnswer, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, answerToText, checkText, matchingWords, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, stripStructure, teacherAttributions, teachersAskedAbout, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
 import { CATEGORIES, DEFAULT_LIMITS, PASSAGE_ACTIONS, UNCERTAINTY_LABEL, tierOf } from "@/lib/biblical-ai/config";
 import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
-import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
+import { BIBLICAL_AI_SYSTEM, buildUserMessage, CORRECTION_MAX_CHARS, correctionMessage } from "@/lib/biblical-ai/prompt";
 import { passageText } from "@/server/bible/text";
 import { verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 
@@ -845,5 +845,65 @@ describe("Phase 5, Stage B corrections to the answer checks", () => {
     expect(BIBLICAL_AI_SYSTEM).not.toContain("say it is not available here");
     expect(BIBLICAL_AI_SYSTEM).not.toContain("say so and point");
     expect(BIBLICAL_AI_SYSTEM).toContain("never presented as disputed");
+  });
+
+  it("a failed quotation comes with how to put it right: the verse's BSB words, the passage the words are from, or no quotation marks (C11)", () => {
+    const check = (a: string, scripture: string[], retrieved: string[] = [], question?: string) =>
+      validateAnswer(answer({ answer: a, scripture: scripture.map((reference) => ({ reference })) }), deps({ retrieved }), "standard", { question });
+    // Other wording beside a verse: that verse's BSB words, last on the line. The check itself is unchanged.
+    const other = check('Paul writes, "everything happens for a reason" (Romans 8:28). God is good.', ["Romans 8:28"]);
+    expect(other.failures).toEqual(['The quotation "everything happens for a reason" does not match the BSB wording of Romans 8:28.']);
+    expect(other.hints).toEqual(["For \"everything happens for a reason\": quote the BSB words of Romans 8:28 exactly, or give the point in your own words without quotation marks. Romans 8:28 in the BSB: And we know that God works all things together for the good of those who love Him, who are called according to His purpose."]);
+    expect(other.answer.answer).not.toContain("everything happens for a reason");
+    // Beside a passage of several verses: the verse that comes closest. A question is also told it takes no quotation
+    // marks, and a verse's own speech marks are not doubled.
+    const closest = check('Paul says "love never gives up and always hopes for the very best in everyone" (1 Corinthians 13:4-8).', ["1 Corinthians 13:4-8"], ["1 Corinthians 13:1-13"]);
+    expect(closest.hints?.[0]).toMatch(/: quote the BSB words of 1 Corinthians 13:8 exactly, .* 1 Corinthians 13:8 in the BSB: Love never fails\./);
+    const asked = check('Jesus asked them, "who do all of you really think that I truly am today?" (Matthew 16:15). Peter answered.', ["Matthew 16:15"], ["Matthew 16:13-20"]);
+    expect(asked.hints).toEqual(["For \"who do all of you really think that I truly am today?\": quote the BSB words of Matthew 16:15 exactly, or give the point in your own words without quotation marks. A question that isn't a passage's BSB wording takes no quotation marks. Matthew 16:15 in the BSB: “But what about you?” Jesus asked. “Who do you say I am?”"]);
+    // Exact words of another passage given: that passage, to cite instead.
+    const misplaced = check('John 11:35 says "For God so loved the world." That is the heart of the gospel.', ["John 3:16", "John 11:35"], ["John 3:16"]);
+    expect(misplaced.hints).toEqual(['"For God so loved the world." is the BSB wording of John 3:16, not of John 11:35: cite John 3:16 beside it.']);
+    // The member's own words presented as Scripture.
+    const theirs = check('The Bible says "my sins are too big to forgive" but God forgives (1 John 1:9).', ["1 John 1:9"], [], "I feel like my sins are too big to forgive. Is that true?");
+    expect(theirs.hints).toEqual(["\"my sins are too big to forgive\" is the member's own wording, not the BSB's: don't present it as Scripture; quote the BSB words of a passage given, or take the quotation marks off."]);
+    // No passage named beside it: quote a passage given and cite it, or take the quotation marks off.
+    const unnamed = check('Scripture teaches that "the Lord helps the hard workers who never quit." Keep going.', ["Proverbs 6:6–8"], ["Proverbs 6:6–8"]);
+    expect(unnamed.failures).toHaveLength(1);
+    expect(unnamed.hints).toEqual(["For \"the Lord helps the hard workers who never quit.\": if it is Scripture, quote the BSB words of a passage given and cite it beside them; if it is your own wording, a saying or a question, take the quotation marks off."]);
+    // A correct answer has none, nor do failures the checks can't say how to fix.
+    expect(check("God loved the world and gave His Son (John 3:16).", ["John 3:16"], ["John 3:16"]).hints).toEqual([]);
+    const invented = check("Read Hezekiah 3:5 today. God loved the world (John 3:16).", ["John 3:16"], ["John 3:16"]);
+    expect(invented.failures).toHaveLength(1);
+    expect(invented.hints).toEqual([]);
+  });
+
+  it("the corrective request lists the failures, then how to put them right, within a size the cost bounds count (C11)", () => {
+    const close = /Call submit_study again with a corrected answer: quote only the BSB wording given, .* and quote nothing but the BSB passages given\.$/;
+    // Without hints the message is as before.
+    expect(correctionMessage(["A", "B"])).not.toContain("How to put them right");
+    expect(correctionMessage(["A"], "tool", ["Quote Romans 8:28 exactly."])).toMatch(/^Your answer failed these checks:\n- A\nHow to put them right:\n- Quote Romans 8:28 exactly\.\nCall submit_study again/);
+    expect(correctionMessage(["A"], "structured", ["fix A"])).toMatch(/\n- fix A\nGive the complete corrected answer again: /);
+    // Thirty long failures and ten long hints: each line cut to 600 characters, at most 12 failures and 6 hints, the
+    // whole within CORRECTION_MAX_CHARS, the hints keeping their room, and the standing rules always last.
+    const failures = Array.from({ length: 30 }, (_, i) => `failure ${i} `.padEnd(900, "x"));
+    const hints = Array.from({ length: 10 }, (_, i) => `hint ${i} `.padEnd(900, "y"));
+    const m = correctionMessage(failures, "tool", hints);
+    expect(m.length).toBeLessThanOrEqual(CORRECTION_MAX_CHARS);
+    expect(m).toMatch(close);
+    const lines = m.split("\n");
+    expect(Math.max(...lines.slice(0, -1).map((l) => l.length))).toBeLessThanOrEqual(602);
+    const listed = lines.filter((l) => l.startsWith("- failure")).length;
+    const fixes = lines.filter((l) => l.startsWith("- hint")).length;
+    expect(listed).toBeGreaterThanOrEqual(4);
+    expect(listed).toBeLessThanOrEqual(12);
+    expect(fixes).toBeGreaterThanOrEqual(4);
+    expect(fixes).toBeLessThanOrEqual(6);
+    // Short hints after long failures are never crowded out.
+    const crowded = correctionMessage(failures, "tool", ["hint one", "hint two"]);
+    expect(crowded.length).toBeLessThanOrEqual(CORRECTION_MAX_CHARS);
+    expect(crowded).toContain("How to put them right:\n- hint one\n- hint two\n");
+    expect(crowded).toMatch(close);
+    expect(correctionMessage(Array.from({ length: 20 }, (_, i) => `f${i}`)).split("\n").filter((l) => l.startsWith("- f"))).toHaveLength(12);
   });
 });

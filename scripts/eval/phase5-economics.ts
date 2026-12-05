@@ -20,12 +20,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ANSWER_TOOL } from "@/lib/biblical-ai/answer";
-import { BIBLICAL_AI_SYSTEM, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
+import { BIBLICAL_AI_SYSTEM, CORRECTION_MAX_CHARS, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { MAX_QUESTION } from "@/lib/biblical-ai/config";
 import { BIBLE_AI_MAX_TOKENS } from "@/lib/bible/ai";
 import { EXPECTED_COST_MICROS, FEES, OPERATING_COST_CENTS, ECONOMICS_DEFAULTS, REQUEST_CEILING_MICROS, revenueChannels, GLOBAL_BUDGET_HEADROOM } from "@/lib/domain/ai-economics";
 import { APPROVED_PRO_PRICE_CENTS } from "@/lib/domain/plans";
-import { MAX_TOKENS as BIBLICAL_MAX_TOKENS } from "@/server/services/biblical-ai";
+import { FREE_CUT_OFF_RETRY, MAX_TOKENS as BIBLICAL_MAX_TOKENS } from "@/server/services/biblical-ai";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
@@ -135,9 +135,10 @@ function biblicalWorstInputTokens(depth: "quick" | "standard" | "deep"): number 
 
 /**
  * The most one Biblical AI answer can cost: the passage planner (300 output tokens on the everyday model), the main
- * model cut off at its output limit and asked again with 1.6 times the room (both attempts paid), then, when the main
- * model is the larger one and nothing usable came back, one attempt on the everyday model. Input is counted at the
- * cache-write price every time (no cache).
+ * model cut off at its output limit and asked again with 1.6 times the room (both attempts paid); for a quick answer
+ * (FREE_CUT_OFF_RETRY, Phase 5 Stage B C18), then the corrective request, carrying the re-asked answer; then, when
+ * the main model is the larger one and nothing usable came back, one attempt on the everyday model. Input is counted
+ * at the cache-write price every time (no cache).
  */
 function biblicalWorst(depth: "quick" | "standard" | "deep", model: string, ttl: "5m" | "1h" = "5m"): number {
   const input = biblicalWorstInputTokens(depth);
@@ -145,7 +146,13 @@ function biblicalWorst(depth: "quick" | "standard" | "deep", model: string, ttl:
   const planner = costUsd(HAIKU, { cache_creation_input_tokens: tok(biblicalSizes().systemChars + biblicalSizes().bounds.historyChars + MAX_QUESTION, WORST_CHARS_PER_TOKEN), output_tokens: 300 });
   // With the 1-hour cache (larger model only), every input token is counted at the 1-hour write price instead.
   const write = { cache_creation_input_tokens: input, ...(ttl === "1h" && model !== HAIKU ? { cache_creation: { ephemeral_1h_input_tokens: input } } : {}) };
-  const main = costUsd(model, { ...write, output_tokens: cap }) + costUsd(model, { ...write, output_tokens: Math.round(cap * 1.6) });
+  const retry = Math.round(cap * 1.6);
+  let main = costUsd(model, { ...write, output_tokens: cap }) + costUsd(model, { ...write, output_tokens: retry });
+  if (FREE_CUT_OFF_RETRY[depth]) {
+    // The corrective request carries the re-asked answer and its own message (at most CORRECTION_MAX_CHARS).
+    const carried = input + retry + tok(CORRECTION_MAX_CHARS, WORST_CHARS_PER_TOKEN);
+    main += costUsd(model, { cache_creation_input_tokens: carried, ...(ttl === "1h" && model !== HAIKU ? { cache_creation: { ephemeral_1h_input_tokens: carried } } : {}), output_tokens: retry });
+  }
   const fallback = model === HAIKU ? 0 : costUsd(HAIKU, { cache_creation_input_tokens: input, output_tokens: cap });
   return planner + main + fallback;
 }
@@ -168,7 +175,7 @@ function worstRows(): WorstRow[] {
   { feature: "Coach chat, everyday model", model: HAIKU, calls: "up to 6 rounds, cut off at the ceiling, then one final round", outputCap: "12,000 a round", worstUsd: worstChatRequest("fast"), holdUsd: m2u(EXPECTED_COST_MICROS.chat_fast), ceilingUsd: m2u(REQUEST_CEILING_MICROS.fast), basis: "estimated", note: "Bounded by the per-request ceiling; the final round is allowed to finish" },
   { feature: "Coach chat, larger model", model: SONNET, calls: "as above", outputCap: "12,000 a round", worstUsd: worstChatRequest("smart"), holdUsd: m2u(EXPECTED_COST_MICROS.chat_smart), ceilingUsd: m2u(REQUEST_CEILING_MICROS.smart), basis: "estimated", note: "Bounded by the per-request ceiling" },
   { feature: "Coach program draft", model: SONNET, calls: "1 (no automatic retry)", outputCap: "16,000", worstUsd: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null, basis: "estimated", note: "Bounded by its output limit only (S-3)" },
-  { feature: "Biblical AI, quick", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.quick.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("quick", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "Input measured (largest of the Phase 4 questions) plus the code's bounds on history, shared text and documents" },
+  { feature: "Biblical AI, quick", model: HAIKU, calls: FREE_CUT_OFF_RETRY.quick ? "planner + 3" : "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.quick.toLocaleString()} (×1.6 on the ${FREE_CUT_OFF_RETRY.quick ? "re-ask and its correction" : "retry"})`, worstUsd: biblicalWorst("quick", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "Input measured (largest of the Phase 4 questions) plus the code's bounds on history, shared text and documents" },
   { feature: "Biblical AI, standard", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.standard.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("standard", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "As above" },
   { feature: "Biblical AI, deep study (larger model)", model: SONNET, calls: "planner + 2 + 1 on the everyday model", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", SONNET), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study * 20), ceilingUsd: null, basis: "estimated", note: "No per-request ceiling (S-3); bounded by output limits and attempts" },
   { feature: "Biblical AI, deep study (everyday model)", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "When the larger-model share is used up" },

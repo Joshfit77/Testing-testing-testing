@@ -21,10 +21,9 @@ import {
 import { BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { isStudyDuration, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
 import type { Plan } from "@/lib/domain/types";
-import type { TextPart } from "@/lib/bible/red-letter";
 import { expectedCostMicros } from "@/lib/domain/ai-economics";
 import { getServiceSupabase } from "@/lib/supabase/server";
-import { getPassage, passageParts, passageText } from "@/server/bible/text";
+import { citedPassage, getPassage, passageText, type CitedPassage } from "@/server/bible/text";
 import { isDemoMode } from "@/server/demo";
 import { SIMULATED_STUDY_NOTICE } from "@/lib/demo/simulated-biblical-ai";
 import { isAiConfigured } from "@/server/env";
@@ -56,7 +55,63 @@ export const MAX_ATTEMPTS = 2;
 // Measured in the live evaluation (2026-11-29): at 900/1800/3600, 37% of Haiku's standard answers and most of Sonnet's
 // were cut off at the limit (paid for, then asked again). These limits fit the full answer structure.
 export const MAX_TOKENS: Record<Depth, number> = { quick: 1600, standard: 3400, deep: 6000 };
+/**
+ * Quick answers only: a first answer cut off at the limit is asked again without using up the corrective request
+ * (biblical-ai-answer-loop.ts). Not for standard and deep answers, whose extra request would not fit the time budget.
+ */
+export const FREE_CUT_OFF_RETRY: Record<Depth, boolean> = { quick: true, standard: false, deep: false };
 const HISTORY_TURNS = 4;
+
+/** A saved message of a conversation: the member's question, or the text of the answer they were shown. */
+export interface SavedMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/**
+ * The earlier turns a question is asked with: the conversation's last HISTORY_TURNS questions and answers as saved,
+ * each cut to its length. The evaluation runners use the same, so follow-ups are measured as members get them.
+ */
+export function historyMessages(saved: SavedMessage[]): SavedMessage[] {
+  return saved.slice(-HISTORY_TURNS * 2).map((m) => ({ role: m.role, content: String(m.content).slice(0, m.role === "assistant" ? 1500 : 1200) }));
+}
+
+/**
+ * The answer the member is shown and that is saved: the checked answer, or, when nothing usable came back even after
+ * a retry, a Scripture-centered fallback from the passages found (never an unchecked answer).
+ */
+export function answerShown(result: ValidatedAnswer | null, o: { question: string; passages: { reference: string }[]; crisis: boolean }): { answer: ValidatedAnswer; usable: boolean } {
+  const usable = Boolean(result && result.answer && result.scripture.length);
+  if (result && usable) return { answer: result, usable };
+  return {
+    usable,
+    answer: {
+      title: o.question.slice(0, 60),
+      answer: "A verified answer couldn't be prepared for this question. Here are passages from the Berean Standard Bible that relate to it; read them in their context, and try asking in another way.",
+      scripture: o.passages.slice(0, 5).map((p) => ({ reference: p.reference, quote: null, note: null })),
+      context: null,
+      originalLanguage: [],
+      history: [],
+      sources: [],
+      notices: needsTeacherNotice(o.question) ? [TEACHER_NOTICE] : [],
+      application: null,
+      reflectionQuestions: [],
+      furtherStudy: [],
+      uncertainty: null,
+      safety: result?.safety ?? (o.crisis ? SAFETY_TEXT : null),
+      limitations: ["The answer didn't pass the accuracy checks, so only the passages are shown."],
+    },
+  };
+}
+
+/** An answer as saved in its conversation, and so as later questions are given it: its text, with the BSB passages. */
+export function savedAnswerText(answer: ValidatedAnswer): string {
+  const text = answerToText(answer, (r) => {
+    const ref = parseReference(r);
+    return ref ? passageText(ref) : null;
+  });
+  return text || answer.answer;
+}
 /**
  * Time budgets, nested so each layer gives up after the one inside it: one provider attempt (90 s: a deep answer of
  * up to 5,000 tokens from the larger model can pass 60 s) < the whole
@@ -72,13 +127,8 @@ export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled"
 /** `crisis`: the error starts with the fixed crisis guidance (withCrisisGuidance), which a screen keeps in view. */
 export type Failure = { ok: false; code: BiblicalAiCode; error: string; retryAfter?: number; crisis?: true };
 
-export interface CitedPassage {
-  reference: string;
-  text: string;
-  parts?: TextPart[];
-  /** True when only the first verses are shown (the passage is long). */
-  truncated: boolean;
-}
+/** The displayed passage now lives with the Bible text (src/server/bible/text.ts), where the Phase 5 judge uses it too. */
+export { citedPassage, type CitedPassage };
 export interface AskSuccess {
   ok: true;
   conversationId: string;
@@ -145,19 +195,6 @@ export function freeQuestionsLeft(monthly: number, rows: { kind: string; cost_mi
   const spent = rows.reduce((acc, r) => acc + Number((r.finalized_at ? r.cost_micros : r.reserved_micros) ?? 0), 0);
   if (spent + expectedCostMicros("bible_study", "fast") > FREE_MEMBER_BUDGET_MICROS) return 0;
   return Math.max(0, monthly - requests);
-}
-
-/** BSB text for display: whole passages up to 30 verses, then the first 30 with a note. */
-export function citedPassage(reference: string): CitedPassage | null {
-  const ref = parseReference(reference);
-  if (!ref) return null;
-  const verses = getPassage(ref);
-  if (!verses.length) return null;
-  const truncated = verses.length > 30;
-  const shown = truncated ? { ...ref, chapterEnd: undefined, verseEnd: verses[29]!.verse, chapter: verses[0]!.chapter, verseStart: verses[0]!.verse } : ref;
-  const sameChapter = !truncated || verses[29]!.chapter === verses[0]!.chapter;
-  const r = sameChapter ? shown : ref;
-  return { reference: formatReference(ref), text: (truncated && sameChapter ? passageText(r) : passageText(ref)) ?? "", parts: (truncated && sameChapter ? passageParts(r) : passageParts(ref)) ?? undefined, truncated };
 }
 
 /** Approved knowledge documents relevant to the question (empty until a source is approved and loaded). */
@@ -412,12 +449,12 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   const earlier = await replay(input.userId, input.requestId);
   if (earlier) return earlier;
 
-  let history: { role: "user" | "assistant"; content: string }[] = [];
+  let history: SavedMessage[] = [];
   if (input.conversationId) {
     const { data: convo } = await service.from("biblical_ai_conversations").select("id").eq("id", input.conversationId).eq("user_id", input.userId).maybeSingle();
     if (!convo) return { ok: false, code: "not_found", error: "That conversation no longer exists." };
     const { data: rows } = await service.from("biblical_ai_messages").select("role, content").eq("conversation_id", input.conversationId).eq("user_id", input.userId).order("created_at", { ascending: false }).limit(HISTORY_TURNS * 2);
-    history = (rows ?? []).reverse().map((r) => ({ role: r.role as "user" | "assistant", content: String(r.content).slice(0, r.role === "assistant" ? 1500 : 1200) }));
+    history = historyMessages((rows ?? []).reverse().map((r) => ({ role: r.role as "user" | "assistant", content: String(r.content) })));
   }
 
   // Claim the request id before anything is asked: the question is saved now under the unique (member, request id)
@@ -536,6 +573,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
             messages,
             maxTokens: MAX_TOKENS[input.depth],
             maxAttempts: MAX_ATTEMPTS,
+            freeCutOffRetry: FREE_CUT_OFF_RETRY[input.depth],
             validate: (raw) => validateAnswer(raw, deps, input.depth, { crisis, question }),
             signal: input.signal,
             timeoutMs: PROVIDER_ATTEMPT_TIMEOUT_MS,
@@ -567,26 +605,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
     claimHeld = true;
 
     // Nothing usable even after a retry: a Scripture-centered fallback from the passages found, never an unchecked answer.
-    const usable = Boolean(result && result.answer && result.scripture.length);
-    const answer: ValidatedAnswer =
-      result && usable
-        ? result
-        : {
-            title: question.slice(0, 60),
-            answer: "A verified answer couldn't be prepared for this question. Here are passages from the Berean Standard Bible that relate to it; read them in their context, and try asking in another way.",
-            scripture: scripture.passages.slice(0, 5).map((p) => ({ reference: p.reference, quote: null, note: null })),
-            context: null,
-            originalLanguage: [],
-            history: [],
-            sources: [],
-            notices: needsTeacherNotice(question) ? [TEACHER_NOTICE] : [],
-            application: null,
-            reflectionQuestions: [],
-            furtherStudy: [],
-            uncertainty: null,
-            safety: result?.safety ?? (crisis ? SAFETY_TEXT : null),
-            limitations: ["The answer didn't pass the accuracy checks, so only the passages are shown."],
-          };
+    const { answer, usable } = answerShown(result, { question, passages: scripture.passages, crisis });
 
     // The demo's answers are a script's sample prose over the passages really retrieved: said on every answer.
     if (isDemoMode()) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
@@ -601,13 +620,9 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
       .update({ updated_at: now.toISOString(), ...(claim.created ? { title: answer.title.slice(0, 120) || "Bible study" } : {}) })
       .eq("id", conversationId)
       .eq("user_id", input.userId);
-    const text = answerToText(answer, (r) => {
-      const ref = parseReference(r);
-      return ref ? passageText(ref) : null;
-    });
     const { data: saved, error: saveError } = await service
       .from("biblical_ai_messages")
-      .insert({ conversation_id: conversationId, user_id: input.userId, role: "assistant", content: text || answer.answer, answer, depth: input.depth, model: modelUsed, request_id: input.requestId, created_at: new Date(Math.max(now.getTime(), claim.askedAt + 1)).toISOString() })
+      .insert({ conversation_id: conversationId, user_id: input.userId, role: "assistant", content: savedAnswerText(answer), answer, depth: input.depth, model: modelUsed, request_id: input.requestId, created_at: new Date(Math.max(now.getTime(), claim.askedAt + 1)).toISOString() })
       .select("id, role");
     if (saveError) {
       // The same request id saved by a parallel attempt: return that one.

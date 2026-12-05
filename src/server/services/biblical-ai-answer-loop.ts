@@ -17,7 +17,9 @@ import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provid
  *   found Sonnet answering in plain text instead of calling the tool on 40 of 142 turns. If the API refuses
  *   structured output for a model (400), that model goes back to the tool with `auto` and a nudge.
  * - Other models (Claude Haiku 5.5): the tool is forced, thinking off.
- * - Cut off at the output limit: asked again from the start with 1.6 times the room.
+ * - Cut off at the output limit: asked again from the start with 1.6 times the room. With `freeCutOffRetry` (quick
+ *   answers), the first such re-ask doesn't use up the corrective request (Phase 5, Stage B: five quick answers cut off
+ *   at the limit used their only retry, so failures in the re-asked answer were never corrected).
  * - An answer that fails the checks gets one corrective request listing the failures; the corrected answer replaces the
  *   first only if it is at least as good. If that corrective request fails in a way the provider doesn't bill (refused
  *   as invalid, rate-limited, overloaded, a server error), the first answer, already checked, is kept instead of the
@@ -37,6 +39,8 @@ export interface AnswerLoopOptions {
   messages: Anthropic.MessageParam[];
   maxTokens: number;
   maxAttempts: number;
+  /** The main model's first cut-off answer is asked again without counting as an attempt (not for the fallback). */
+  freeCutOffRetry?: boolean;
   validate: (raw: RawAnswer) => ValidationResult;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -50,10 +54,27 @@ export interface AnswerLoopOptions {
   onCost?: (costMicros: number) => void;
 }
 
+/** One request of a question, as an evaluation records it: counts only, never the member's or the model's text. */
+export interface AnswerRequestLog {
+  model: string;
+  /** Why the reply stopped ("tool_use", "end_turn", "max_tokens", "refusal"), or "error" when the request failed. */
+  stopReason: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costMicros: number;
+  ms: number;
+}
+
 export interface AnswerLoopResult {
   validated: ValidationResult | null;
   /** The checks' failures on the first answer that could be read. */
   firstFailures: string[];
+  /** The first answer that could be read, as checked; the same object as `validated` when it was kept. */
+  firstChecked: ValidationResult | null;
+  /** Each request in order, failed ones included (Phase 5, Stage B C19: the evaluation kept only totals). */
+  requests: AnswerRequestLog[];
   attempts: number;
   stopReasons: string[];
   costMicros: number;
@@ -164,7 +185,7 @@ function unbilledProviderFailure(err: unknown, signal?: AbortSignal): { status: 
 }
 
 export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopResult> {
-  const r: AnswerLoopResult = { validated: null, firstFailures: [], attempts: 0, stopReasons: [], costMicros: 0, inputTokens: 0, outputTokens: 0, modelOutput: "", answeredBy: null, usedFallback: false, usedStructuredOutput: false, validationFailures: 0, schemaIssues: [], toolCallsPerReply: [], structuredOutputRefused: false, correctionError: null };
+  const r: AnswerLoopResult = { validated: null, firstFailures: [], firstChecked: null, requests: [], attempts: 0, stopReasons: [], costMicros: 0, inputTokens: 0, outputTokens: 0, modelOutput: "", answeredBy: null, usedFallback: false, usedStructuredOutput: false, validationFailures: 0, schemaIssues: [], toolCallsPerReply: [], structuredOutputRefused: false, correctionError: null };
   let sawAnswer = false;
 
   async function ask(model: string, messages: Anthropic.MessageParam[], maxTokens: number): Promise<{ msg: Anthropic.Message; mode: Mode }> {
@@ -187,6 +208,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
     } as Anthropic.MessageCreateParamsNonStreaming;
     const inputChars = o.system.length + JSON.stringify(messages).length + JSON.stringify(mode === "structured" ? ANSWER_FORMAT : ANSWER_TOOL).length;
     const settle = o.beforeCall?.({ model, maxTokens, inputChars });
+    const sentAt = Date.now();
     let msg: Anthropic.Message;
     try {
       // Only options that are set: the client refuses an undefined timeout.
@@ -194,6 +216,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       msg = await sendOnce(o.timeoutMs ?? DEFAULT_PROVIDER_DEADLINE_MS, o.signal, (options) => o.client.messages.create(params, options));
     } catch (err) {
       settle?.(0);
+      r.requests.push({ model, stopReason: "error", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costMicros: 0, ms: Date.now() - sentAt });
       // Structured output refused for this model: use the tool (with a nudge) from now on, and ask again.
       if (mode === "structured" && isStructuredOutputRefusal(err)) {
         structuredRefused.add(model);
@@ -210,6 +233,16 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
     r.inputTokens += msg.usage.input_tokens;
     r.outputTokens += msg.usage.output_tokens;
     r.stopReasons.push(msg.stop_reason ?? "none");
+    r.requests.push({
+      model,
+      stopReason: msg.stop_reason ?? "none",
+      inputTokens: msg.usage.input_tokens,
+      outputTokens: msg.usage.output_tokens,
+      cacheReadTokens: msg.usage.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: msg.usage.cache_creation_input_tokens ?? 0,
+      costMicros: cost,
+      ms: Date.now() - sentAt,
+    });
     r.modelOutput += JSON.stringify(msg.content);
     if (mode === "structured") r.usedStructuredOutput = true;
     return { msg, mode };
@@ -219,6 +252,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
   async function attempts(model: string, maxAttempts: number, isFallback: boolean): Promise<boolean> {
     const messages = [...o.messages];
     let budget = o.maxTokens;
+    let cutOffRetried = false;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       let reply: { msg: Anthropic.Message; mode: Mode };
       try {
@@ -236,6 +270,10 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       if (msg.stop_reason === "max_tokens") {
         r.validationFailures++;
         budget = Math.round(o.maxTokens * 1.6);
+        if (o.freeCutOffRetry && !isFallback && !cutOffRetried) {
+          cutOffRetried = true;
+          attempt--;
+        }
         continue;
       }
       o.onStatus?.("checking");
@@ -258,6 +296,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       const checked = o.validate(raw.data);
       if (!sawAnswer) {
         r.firstFailures = checked.failures;
+        r.firstChecked = checked;
         sawAnswer = true;
       }
       // The corrective attempt replaces the first only if it is at least as good.
@@ -268,7 +307,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       }
       if (!checked.failures.length || attempt >= maxAttempts) break;
       r.validationFailures += checked.failures.length;
-      const correction = correctionMessage(checked.failures, mode === "structured" ? "structured" : "tool");
+      const correction = correctionMessage(checked.failures, mode === "structured" ? "structured" : "tool", checked.hints);
       messages.push({ role: "assistant", content: msg.content }, answerEveryToolCall(msg.content, toolUseId, correction, ANSWER_TOOL.name));
     }
     return false;

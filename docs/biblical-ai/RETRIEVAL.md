@@ -120,7 +120,7 @@ One retrieval for every question, over all 66 books and 1,189 chapters of the BS
 | # | Source | What it does | Files |
 |---|---|---|---|
 | 1 | Named references | "Jn 3:16", "First Peter 5:7", "II Timothy 2:15", "Romans chapter 12", "Ps. 51", the passage being studied | `lib/biblical-ai/references.ts`, `lib/bible/reference.ts` |
-| 2 | Follow-ups | "verse 28", "the next verse", "what happened after that", resolved against the passage the earlier question named | `server/services/biblical-ai-retrieval.ts` |
+| 2 | Follow-ups | "verse 28", "the next verse", "what happened after that", resolved against the passage the earlier question named. The passages the member named earlier in the conversation are given again: at most two, from the last question, or the one before when the last followed it up (Phase 5). Only a question that points back to the earlier one gets anything from it (its passages, words and topics, the next or earlier verses, parallels); a question on a new subject is retrieved exactly as if it were asked alone (Phase 5, QC-1). A verse or chapter number ("Verse 12?") always counts | `server/services/biblical-ai-retrieval.ts`, `lib/biblical-ai/follow-up.ts` |
 | 2b | Passage planner (**off**; `BIBLICAL_AI_PASSAGE_PLANNER=on`) | One small request to the everyday model suggests up to 6 passages; each is checked against the BSB (real book, chapter and verses, at most 40 verses) and its text always comes from the BSB. Its cost is counted with the answer. A failure or timeout (15 s) falls back to retrieval without it | `server/services/biblical-ai-passage-planner.ts` |
 | 3 | Curated topic index (**pending theological review**) | 466 topics, 1,842 passages. Topics the question names (an alias), then topics whose names and passages cover most of the question's distinctive words (new); then single curated passages matched through their descriptions: the titles and aliases of the topics that list them and their BSB text (new) | `lib/biblical-ai/topic-index.ts`, `topic-match.ts`, `server/bible/annotated-passages.ts` |
 | 4 | Original-language words | 79,342 typed forms of Hebrew, Aramaic and Greek words and English glosses (STEPBible data). Verified words of the verses where they occur, in a passage already found where possible | `server/bible/original-terms.ts`, `original-languages.ts` |
@@ -133,7 +133,26 @@ the routing training questions; book abbreviations, words next to a number ("1 T
 original-language words are never changed.
 
 Budgets are unchanged: quick 30 verses / 5 passages, standard 60 / 10, deep 100 / 14. A long passage is cut to the
-window that best matches the question's own words.
+window that best matches the question's own words; a whole chapter the member named also keeps its opening verses
+(up to three) when that window leaves them out (Phase 5).
+
+**Earlier questions in a conversation (Phase 5, QC-1, 5 December 2026).** Before, almost every later question in a
+conversation kept the earlier question's passages, words and topics: in the development set's conversations, 117 of
+119 questions on a new subject were retrieved with passages from the question before. Now only a question that points
+back gets them (`follow-up.ts`: "Tell me more", "Verse 12?", "Is it used anywhere else?", "Why did he say that?",
+"No, I meant Romans 8:38"): 0 of 119, and no question lost a key passage to an unrelated earlier one (7 of 135
+before). The follow-ups' key-passage recall in the development set is unchanged (12 of 40). The router keeps the
+earlier question's areas for a question that points back, and carries a word study into a follow-up only (before,
+every later question in a conversation that began with one kept it).
+
+Measured on the frozen sets in totals only, and not tuned on them (key passages, set 5 → now): development 427 of 694
+and held-out 426 of 453 unchanged; independent 615 → 614 of 983; blind 274 of 434 unchanged; blind 2 213 → 210 of
+412; independent 2 365 → 363 of 846; blind 3 218 → 219 of 453. Against set 6's first version, which gave every later
+question the passages named before it, independent is 620 → 614 and blind 275 → 274. Routing, totals: the held-out
+half of the unseen set 128 → 127 of 139 (follow-ups 22 → 21 of 24; 133 → 132 with member data); its development half
+and the other routing sets unchanged. **Known gaps:** a question that follows up without pointing back ("Honestly
+which soil am I?") is retrieved alone; a short question the router counts as a follow-up by its length still keeps
+the earlier question's areas (7 of the 119 development subject changes; areas only, not passages).
 
 **Theological integrity.** Retrieval only chooses which BSB passages the model sees. It adds no wording, teacher or
 interpretation, always sends passages with their surrounding verses, and the instructions say to read each in context

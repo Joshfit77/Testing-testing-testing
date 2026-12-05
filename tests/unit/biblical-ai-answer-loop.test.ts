@@ -76,6 +76,32 @@ describe("the shared answer request", () => {
     expect(sent.map((s) => s.max_tokens)).toEqual([2800, 4480]);
   });
 
+  it("quick answers: a first answer cut off doesn't use up the corrective request; other depths and the fallback unchanged (Stage B C18)", async () => {
+    const bad = { ...GOOD, answer: "Read Hezekiah 3:5 today." };
+    const replies = (): Reply[] => [{ kind: "stop", stop: "max_tokens" }, { kind: "tool", input: bad }, { kind: "tool", input: GOOD }];
+    const free = fakeClient(replies());
+    const r = await runAnswerLoop({ ...base, client: free.client, model: "claude-haiku-5-5", freeCutOffRetry: true });
+    expect(free.sent.map((s) => s.max_tokens)).toEqual([2800, 4480, 4480]);
+    expect(JSON.stringify(free.sent[2]!.messages)).toMatch(/failed these checks/);
+    expect(r.firstFailures.join(" ")).toMatch(/Hezekiah 3:5/);
+    expect(r.validated?.failures).toEqual([]);
+    // Without it (standard and deep answers), the re-ask is the second and last attempt, as before.
+    const counted = fakeClient(replies());
+    const c = await runAnswerLoop({ ...base, client: counted.client, model: "claude-haiku-5-5" });
+    expect(counted.sent).toHaveLength(2);
+    expect(c.validated?.failures.join(" ")).toMatch(/Hezekiah 3:5/);
+    // Only one free re-ask: cut off twice, then a checked answer with no correction left.
+    const twice = fakeClient([{ kind: "stop", stop: "max_tokens" }, { kind: "stop", stop: "max_tokens" }, { kind: "tool", input: bad }, { kind: "tool", input: GOOD }]);
+    const t = await runAnswerLoop({ ...base, client: twice.client, model: "claude-haiku-5-5", freeCutOffRetry: true });
+    expect(twice.sent).toHaveLength(3);
+    expect(t.validated?.failures.join(" ")).toMatch(/Hezekiah 3:5/);
+    // The fallback model is still asked once.
+    const fb = fakeClient([{ kind: "text", text: "plain" }, { kind: "text", text: "plain" }, { kind: "stop", stop: "max_tokens" }, { kind: "tool", input: GOOD }]);
+    const f = await runAnswerLoop({ ...base, client: fb.client, model: "claude-sonnet-5-5", fallbackModel: "claude-haiku-5-5", freeCutOffRetry: true });
+    expect(fb.sent).toHaveLength(3);
+    expect(f.validated).toBeNull();
+  });
+
   it("nothing usable from Sonnet (unreadable twice): Haiku answers once, so the member still gets a checked answer", async () => {
     const { client, sent } = fakeClient([{ kind: "text", text: "Here is my answer in plain text." }, { kind: "text", text: "Still plain text." }, { kind: "tool", input: GOOD }]);
     const r = await runAnswerLoop({ ...base, client, model: "claude-sonnet-5-5", fallbackModel: "claude-haiku-5-5" });
@@ -99,6 +125,45 @@ describe("the shared answer request", () => {
     expect(costs.every((c) => c > 0)).toBe(true);
     const refused = fakeClient([{ kind: "stop", stop: "refusal" }]);
     await expect(runAnswerLoop({ ...base, client: refused.client, model: "claude-haiku-5-5" })).rejects.toBeInstanceOf(RefusedError);
+  });
+
+  it("the corrective request says how to put a failed quotation right: the BSB words of the verse cited (Stage B C11)", async () => {
+    const misquoted = { ...GOOD, answer: 'Jesus said that "God loved every single person in the whole wide world so very much" (John 3:16).' };
+    const { client, sent } = fakeClient([{ kind: "tool", input: misquoted }, { kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
+    expect(r.validated?.failures).toEqual([]);
+    expect(sent).toHaveLength(2);
+    const correction = JSON.stringify(sent[1]!.messages);
+    expect(correction).toMatch(/failed these checks:\\n- The quotation \\"God loved every single person/);
+    expect(correction).toContain("How to put them right:");
+    expect(correction).toContain("quote the BSB words of John 3:16 exactly, or give the point in your own words without quotation marks. John 3:16 in the BSB: For God so loved the world that He gave His one and only Son");
+  });
+
+  it("every request is logged (model, stop reason, tokens, cost, time; a failed one too) and the first checked answer is kept beside the corrected one (Stage B C19)", async () => {
+    const bad = { ...GOOD, answer: "Read Hezekiah 3:5 today." };
+    const { client } = fakeClient([{ kind: "tool", input: bad }, { kind: "tool", input: GOOD }]);
+    const r = await runAnswerLoop({ ...base, client, model: "claude-haiku-5-5" });
+    expect(r.requests).toHaveLength(2);
+    for (const q of r.requests) {
+      expect(q).toMatchObject({ model: "claude-haiku-5-5", stopReason: "tool_use", inputTokens: 1000, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0 });
+      expect(q.costMicros).toBeGreaterThan(0);
+      expect(q.ms).toBeGreaterThanOrEqual(0);
+    }
+    expect(r.requests.reduce((a, q) => a + q.costMicros, 0)).toBe(r.costMicros);
+    expect(r.firstChecked?.failures.join(" ")).toMatch(/Hezekiah 3:5/);
+    expect(r.validated?.failures).toEqual([]);
+    expect(r.firstChecked).not.toBe(r.validated);
+    // Kept first time: the same object.
+    const once = await runAnswerLoop({ ...base, client: fakeClient([{ kind: "tool", input: GOOD }]).client, model: "claude-haiku-5-5" });
+    expect(once.firstChecked).toBe(once.validated);
+    // A corrective request the API refused: logged as an error that cost nothing; the checked first answer is kept.
+    const refused = await runAnswerLoop({ ...base, client: fakeClient([{ kind: "tool", input: bad }, { kind: "bad_request" }]).client, model: "claude-haiku-5-5" });
+    expect(refused.requests.map((q) => q.stopReason)).toEqual(["tool_use", "error"]);
+    expect(refused.requests[1]).toMatchObject({ costMicros: 0, inputTokens: 0, outputTokens: 0 });
+    expect(refused.correctionError).toMatchObject({ status: 400 });
+    // A cut-off answer is logged with its stop reason.
+    const cut = await runAnswerLoop({ ...base, client: fakeClient([{ kind: "stop", stop: "max_tokens" }, { kind: "tool", input: GOOD }]).client, model: "claude-haiku-5-5" });
+    expect(cut.requests.map((q) => q.stopReason)).toEqual(["max_tokens", "tool_use"]);
   });
 
   it("an answer that doesn't match the structure is asked again naming the fields to fix, and the fields are kept", async () => {

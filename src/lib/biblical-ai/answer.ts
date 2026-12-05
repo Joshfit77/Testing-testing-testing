@@ -334,6 +334,11 @@ export interface ValidationResult {
    * saying, a quotation replaced with the BSB's words, a list quotation left out), for evaluations to count.
    */
   repairs?: string[];
+  /**
+   * How to put the failures right, where the checks can tell (the BSB words a quotation should have, the passage its
+   * words are really from, or to take its quotation marks off). For the corrective request only (Phase 5, Stage B C11).
+   */
+  hints?: string[];
 }
 
 /** For comparing wording: letters and digits only, lower case, single spaces. */
@@ -617,6 +622,10 @@ function shortQuotedSpansAt(raw: string): { start: number; end: number }[] {
   }
   return out.sort((a, b) => a.start - b.start);
 }
+/** Quoted spans of two or three words, in order. The checks leave them to the automated assessment (Phase 5's judge). */
+export function shortQuotedSpans(raw: string): string[] {
+  return shortQuotedSpansAt(raw).map(({ start, end }) => raw.slice(start, end));
+}
 export function longQuotedSpans(raw: string): string[] {
   return quotePairs(raw).filter(({ start, end }) => end - start - 1 > 1000).map(({ start, end }) => raw.slice(start, end + 1));
 }
@@ -897,6 +906,8 @@ interface ProseContext {
   noSubstitution?: boolean;
   /** What the checks put right without asking the model again (counted in evaluations). */
   repairs: string[];
+  /** How to put a failure right, for the corrective request (ValidationResult.hints). */
+  hints?: string[];
 }
 
 /** Told to the member when a quotation in other wording was replaced with the BSB's words. */
@@ -1164,6 +1175,35 @@ function bsbWordsFromNear(inner: string, near: string[], c: ProseContext): strin
   return verse ? matchingWords(inner, verse.text) : null;
 }
 
+/** Shared content words of a quotation and a verse, for finding the verse a quotation comes closest to. */
+function contentOverlap(quote: string, text: string): number {
+  const inText = new Set(contentWords(text));
+  return contentWords(quote).filter((w) => inText.has(w)).length;
+}
+
+/**
+ * How to put right a quotation that failed, for the corrective request (Phase 5, Stage B C11: the request listed the
+ * failures without the BSB's words, and corrected answers deleted or reshuffled quotations instead of fixing them).
+ * The member's own words: not to present them as Scripture. Exact words of another passage given: that passage's
+ * reference. Beside a reference: the BSB words of its verse that come closest, last on the line and not wrapped in
+ * quotation marks (a verse's own speech marks would be doubled). Otherwise, or for a question: when to take the
+ * quotation marks off. The checks themselves are unchanged.
+ */
+function quotationHint(span: string, inner: string, near: string[], theirs: boolean, c: ProseContext): string {
+  const cut = (t: string) => (t.length > 300 ? `${t.slice(0, 300).replace(/\s+\S*$/, "")}…` : t);
+  const question = /\?\s*$/.test(inner.trim()) ? " A question that isn't a passage's BSB wording takes no quotation marks." : "";
+  if (theirs) return `${span} is the member's own wording, not the BSB's: don't present it as Scripture; quote the BSB words of a passage given, or take the quotation marks off.`;
+  const elsewhere = [...c.passages.entries()].find(([r, t]) => !near.includes(r) && quoteMatches(inner, t));
+  if (elsewhere) return `${span} is the BSB wording of ${elsewhere[0]}${near.length ? `, not of ${near.join(", ")}` : ""}: cite ${elsewhere[0]} beside it.`;
+  const verses = near.map(parse).filter((r): r is ScriptureRef => Boolean(r)).flatMap((r) => versesOfRef(r, c.deps, 40));
+  if (verses.length) {
+    const best = verses.reduce((a, v) => (contentOverlap(inner, v.text) > contentOverlap(inner, a.text) ? v : a));
+    const ref = formatReference(best.ref);
+    return `For ${span}: quote the BSB words of ${ref} exactly, or give the point in your own words without quotation marks.${question} ${ref} in the BSB: ${cut(best.text)}`;
+  }
+  return `For ${span}: if it is Scripture, quote the BSB words of a passage given and cite it beside them; if it is your own wording, a saying or a question, take the quotation marks off.`;
+}
+
 /**
  * Quotations of four words or more. Each must be the BSB wording of a passage named in its sentence (for a note, of the
  * passage the note is about) or, with none named, of a passage given. Otherwise, in this order (Phase 5, Stage B found
@@ -1271,6 +1311,7 @@ function checkQuotations(text: string, c: ProseContext): string {
       }
     }
     c.failures.push(`The quotation ${span} does not match the BSB wording of ${near.length ? near.join(", ") : "any passage provided"}.`);
+    c.hints?.push(quotationHint(span, inner, near, theirs, c));
     // Keep the sentence's own ending, so removing the quotation never merges two sentences.
     const removed = removeSentenceAt(out, start, end, inner.trim().match(/[.!?]$/)?.[0] ?? "", Boolean(c.mainAnswer));
     out = removed.text;
@@ -1451,6 +1492,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   const failures: string[] = [];
   const limitations = new Set<string>();
   const repairs: string[] = [];
+  const hints: string[] = [];
 
   // Scripture: valid references only; a quotation is kept only if it is the BSB's wording of that reference.
   const scriptureRefs: { reference: string; quote: string | null; note: string | null }[] = [];
@@ -1508,7 +1550,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     }
     docs.push(doc);
   }
-  const ctx: ProseContext = { deps, passages, askedTeachers: teachersAskedAbout(opts.question ?? ""), failures, limitations, question: opts.question, repairs };
+  const ctx: ProseContext = { deps, passages, askedTeachers: teachersAskedAbout(opts.question ?? ""), failures, limitations, question: opts.question, repairs, hints };
   const prose = (t: string | undefined | null) => (t?.trim() ? checkProse(t.trim(), ctx) || null : null);
   /** Prose about one passage (a note, an original-language note): checked with that passage as its own. */
   const proseOn = (reference: string, t: string | undefined | null) => {
@@ -1625,7 +1667,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     safety: opts.crisis || isCrisisMessage(opts.question) || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? SAFETY_TEXT : null,
     limitations: [...limitations],
   };
-  return { answer, failures, repairs };
+  return { answer, failures, repairs, hints };
 }
 
 /** The answer as plain text (history, copying and sharing), with Scripture from the BSB. */

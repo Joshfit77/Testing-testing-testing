@@ -8,7 +8,8 @@ import type { SourceDocument } from "@/lib/biblical-ai/answer";
 import { findScriptureReferences, normalizeReferenceText } from "@/lib/biblical-ai/references";
 import { EATING_CARE_WITHHELD, needsEatingCare } from "@/lib/biblical-ai/care";
 import { findReferences } from "@/lib/bible/ai";
-import { contentStems, expandStem, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+import { expandStem, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+import { AFTER, BEFORE, CHAPTER_N, NEXT, PARALLEL, pointsBack, VERSE_N } from "@/lib/biblical-ai/follow-up";
 import { matchTopics, rankTopics } from "@/lib/biblical-ai/topic-match";
 import { centrality, spread } from "@/server/bible/cross-reference-graph";
 import { annotatedPassages } from "@/server/bible/annotated-passages";
@@ -22,9 +23,10 @@ import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, ver
 /*
  * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
  * of trust:
- *   1. references it names ("Jn 3:16", "First Peter 5:7", "Romans chapter 12") or the passage being studied;
+ *   1. references it names ("Jn 3:16", "First Peter 5:7", "Romans chapter 12") or the passage being studied (a whole
+ *      chapter longer than the limit: the part that best matches the question, and its opening verses);
  *   2. in a conversation, what a follow-up points back to ("verse 28", "the next verse", "what happened after that",
- *      "where else is it told");
+ *      "where else is it told"), and the passages the member named earlier in the conversation, given again;
  *   3. the curated topic and doctrine index (topic-index.ts, pending theological review): key passages for named
  *      doctrines, passages, events and pastoral needs;
  *   4. original-language words it names (verified lexical data): verses where the word occurs;
@@ -98,13 +100,6 @@ const LANGUAGE_CUE = /\b(?:greek|hebrew|aramaic|septuagint|original language|ori
 
 // ── Follow-ups ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const NEXT = /\b(?:next|following)\s+(?:verse|verses|line|part)\b|\bverses? after\b|\bkeep reading\b|\bread on\b|\bwhat comes next\b/i;
-const AFTER = /\b(?:right\s+)?after (?:that|this)\b|\bwhat happen(?:ed|s) (?:next|then)\b|\bthen what\b|\bafterwards?\b|\bwhat did (?:he|she|they) do next\b/i;
-const BEFORE = /\bbefore (?:that|this)\b|\b(?:previous|preceding) verses?\b|\bverses? before\b|\bwhat led up to\b/i;
-const PARALLEL = /\bwhere else\b|\banywhere else\b|\belsewhere\b|\bother gospels?\b|\bparallel\b|\bother accounts?\b|\btold (?:again|elsewhere)\b|\bquote[ds]?\b|\bquoting\b|\bnew testament use\b/i;
-const VERSE_N = /\bverses?\s+(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\b/i;
-const CHAPTER_N = /\bchapter\s+(\d{1,3})\b/i;
-
 function shiftRef(focus: ScriptureRef, from: number, count: number): ScriptureRef | null {
   const ids = verseIds(focus);
   if (!ids.length) return null;
@@ -119,8 +114,13 @@ function shiftRef(focus: ScriptureRef, from: number, count: number): ScriptureRe
   return { bookId: ra.bookId, chapter: ra.chapter, verseStart: ra.verseStart, ...(rb.chapter !== ra.chapter ? { chapterEnd: rb.chapter } : {}), ...(b !== a ? { verseEnd: rb.verseStart } : {}) };
 }
 
-/** What a follow-up question points back to, from the passages the earlier question was about. */
-function followUpRefs(question: string, focus: ScriptureRef[]): ScriptureRef[] {
+/**
+ * What a follow-up question points back to, from the passages the earlier question was about. A verse or chapter
+ * number with no book ("verse 12") always; the verses after or before the passage and its parallels elsewhere only when
+ * the question points back, since those cues also come up in questions that stand alone ("Should I keep reading…",
+ * "people keep quoting…").
+ */
+function followUpRefs(question: string, focus: ScriptureRef[], back: boolean): ScriptureRef[] {
   const f = focus[0];
   if (!f) return [];
   const out: ScriptureRef[] = [];
@@ -134,6 +134,7 @@ function followUpRefs(question: string, focus: ScriptureRef[]): ScriptureRef[] {
     const ch = Number(c[1]);
     if (chapterLength(f.bookId, ch)) out.push({ bookId: f.bookId, chapter: ch });
   }
+  if (!back) return out;
   if (NEXT.test(question)) {
     const r = shiftRef(f, 0, 2);
     if (r) out.push(r);
@@ -346,7 +347,9 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   named.forEach((r, i) => push(r, 1000 - i, "named"));
 
   // 2. Follow-ups: what the earlier question was about, and what this one points to in it.
-  const isShortFollowUp = Boolean(lastPrevious) && (contentStems(question).length <= 6 || /\b(?:it|that|this|he|she|him|her|they|them|his|verse|chapter|there)\b/i.test(question));
+  // Only a question that points back gets anything from the earlier one (QC-1); "Verse 12?" and the like still get the
+  // verses they point to in the earlier passage.
+  const isFollowUp = Boolean(lastPrevious) && pointsBack(question);
   if (lastPrevious && !named.length) {
     // The passage the earlier question named, as named (not as cut to a budget); otherwise what it retrieved.
     const earlierNamed = findScriptureReferences(lastPrevious);
@@ -355,21 +358,27 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
       : retrieveScripture(lastPrevious, { depth: "quick", areas: opts.areas, previous: previous.slice(0, -1), useTopics: opts.useTopics })
           .references.map((r) => parseReference(r))
           .filter((r): r is ScriptureRef => Boolean(r));
-    followUpRefs(question, focus).forEach((r, i) => push(r, 900 - i, "follow-up"));
+    followUpRefs(question, focus, isFollowUp).forEach((r, i) => push(r, 900 - i, "follow-up"));
+    // The passages the member named in the conversation, given again (an earlier answer is kept only as text): those of
+    // the last question, or of the one before it when the last question pointed back to it. At most two, after the
+    // verses this question points to, and only when this question points back (Phase 5, Stage B C16: "Does that apply
+    // to non-Christians too?" after "What does Romans 8:28 mean?" was answered without Romans 8:28). A question that
+    // changes the subject doesn't get them (QC-1).
+    const subject = !pointsBack(question) ? [] : earlierNamed.length ? earlierNamed : previous.length > 1 && pointsBack(lastPrevious) ? findScriptureReferences(previous.at(-2)!) : [];
+    subject.slice(0, 2).forEach((r, i) => push(r, 890 - i, "follow-up"));
   }
 
   // 2b. Passages the planner suggested (checked against the BSB; text always from the BSB).
   (opts.suggested ?? []).forEach((r, i) => push(parseReference(r), 850 - i, "suggested"));
 
-  // 3. Curated topics (pending theological review). In a short follow-up, the earlier question's topics come after
-  // this question's own.
+  // 3. Curated topics (pending theological review). In a follow-up with no topics of its own, the earlier question's.
   if (opts.useTopics !== false) {
     const maxTopics = opts.depth === "deep" ? 3 : 2;
     // Topics the question names (an alias whole), then topics whose name and passages cover most of its wording.
     const named = matchTopics(question, maxTopics, termWeight);
     const ranked = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, maxTopics);
     const own = [...named, ...ranked.filter((r) => !named.some((n) => n.topic.id === r.topic.id))].slice(0, maxTopics);
-    const carried = own.length || !isShortFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, termWeight);
+    const carried = own.length || !isFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, termWeight);
     const per = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 5 : 7;
     const lists = [...own, ...carried].map((m) => m.topic.passages.slice(0, per));
     // Interleave: each topic's first passage, then each one's second, and so on.
@@ -383,7 +392,7 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
 
   // 5. Full-text search (computed before 4: the language verses prefer passages it finds relevant).
   // The search words leave out the references themselves ("Psalm 119", "Isaiah 40–55"): a book's name isn't its subject.
-  const { query, phrases } = buildQuery(withoutReferences(question), isShortFollowUp && lastPrevious ? withoutReferences(lastPrevious) : null);
+  const { query, phrases } = buildQuery(withoutReferences(question), isFollowUp && lastPrevious ? withoutReferences(lastPrevious) : null);
   const sv = query.size ? scoreVerses(query, phrases) : null;
   // Direct word matches only (before the graph adds its spread), for choosing the window within a long passage.
   let direct: Float32Array | null = null;
@@ -401,9 +410,9 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   const searched = sv ? bestPassages(sv, { chapters: lim.searchChapters, width: lim.window, context: lim.context }) : [];
 
   // 4. Original-language words named in the question: verses where they occur (in a named or found passage first).
-  // A short follow-up ("is it used anywhere else?") keeps the words the earlier question asked about.
+  // A follow-up ("is it used anywhere else?") keeps the words the earlier question asked about.
   const own = namedLexicalEntries(question, languages, opts.depth);
-  const entries = own.length || !isShortFollowUp || !lastPrevious ? own : namedLexicalEntries(lastPrevious, languages, opts.depth);
+  const entries = own.length || !isFollowUp || !lastPrevious ? own : namedLexicalEntries(lastPrevious, languages, opts.depth);
   const entryVerses: { bookId: string; chapter: number; verse: number }[] = [];
   /** The lexical entry each entry verse was chosen for. */
   const entryOf = new Map<string, string>();
@@ -471,6 +480,8 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   candidates.sort((a, b) => b.priority - a.priority);
   const passages: PromptPassage[] = [];
   const chosen: { ref: ScriptureRef; source: Source }[] = [];
+  // Where each passage sent came from (same order as `passages`; a chapter's opening has its chapter's source).
+  const passageSources: Source[] = [];
   const covered = new Set<number>();
   let verses = 0;
   // `exempt`: a passage the member named, or the subject of the conversation, which is never held back.
@@ -534,9 +545,17 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     if (passages.length >= lim.passages) break;
     const isOther = c.source === "topic" || c.source === "search";
     if (isOther && other >= capOther) continue;
-    if (add(c.ref, lim.perPassage, passages, c.source === "named" || c.source === "follow-up")) {
+    const theirs = c.source === "named" || c.source === "follow-up";
+    if (add(c.ref, lim.perPassage, passages, theirs)) {
       chosen.push({ ref: c.ref, source: c.source });
+      passageSources.push(c.source);
       if (isOther) other++;
+      // A whole chapter the member named, longer than the limit: its opening verses as well, when the part sent leaves
+      // them out (Phase 5, Stage B C16: Psalm 136 was sent as 136:10–25, and the answer quoted 136:1 from memory).
+      const opening = verseIds(c.ref)[0];
+      if (theirs && c.ref.verseStart == null && c.ref.chapterEnd == null && opening !== undefined && !covered.has(opening) && passages.length < lim.passages) {
+        if (add({ bookId: c.ref.bookId, chapter: c.ref.chapter, verseStart: 1, verseEnd: Math.min(3, chapterLength(c.ref.bookId, c.ref.chapter)) }, 3, passages, true)) passageSources.push(c.source);
+      }
     }
   }
 
@@ -632,7 +651,7 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     }
   }
 
-  return { passages, crossReferences: crossRefs, words, references: [...passages, ...crossRefs].map((p) => p.reference), sources: chosen.map((c) => c.source) };
+  return { passages, crossReferences: crossRefs, words, references: [...passages, ...crossRefs].map((p) => p.reference), sources: passageSources };
 }
 
 /** Whether a lexical entry occurs in the verse (or, for a range, in its first 20 verses). */

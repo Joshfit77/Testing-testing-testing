@@ -135,6 +135,35 @@ export function passageParts(ref: ScriptureRef): TextPart[] | null {
   return verses.length ? joinVerseParts(verses) : null;
 }
 
+/** A passage as an answer shows it: its BSB text, and whether only its first verses are shown. */
+export interface CitedPassage {
+  reference: string;
+  text: string;
+  parts?: TextPart[];
+  /** True when only the first verses are shown (the passage is long). */
+  truncated: boolean;
+}
+/** The most verses of a cited passage an answer shows; the member opens the passage for the rest. */
+export const CITED_PASSAGE_VERSES = 30;
+
+/**
+ * BSB text for display: whole passages up to 30 verses, then the first 30 with a note. The app's answers and the
+ * Phase 5 judge both use it, so the judge reads the passages as the member does. The first 30 verses run on across a
+ * chapter break: a range over several chapters used to be shown whole under the note that only its first verses were
+ * shown (Phase 5, Stage B: Isaiah 36–39, about 2,500 words).
+ */
+export function citedPassage(reference: string): CitedPassage | null {
+  const ref = parseReference(reference);
+  if (!ref) return null;
+  const verses = getPassage(ref);
+  if (!verses.length) return null;
+  const truncated = verses.length > CITED_PASSAGE_VERSES;
+  const first = verses[0]!;
+  const last = verses[CITED_PASSAGE_VERSES - 1];
+  const shown: ScriptureRef = truncated && last ? { bookId: ref.bookId, chapter: first.chapter, verseStart: first.verse, ...(last.chapter !== first.chapter ? { chapterEnd: last.chapter } : {}), verseEnd: last.verse } : ref;
+  return { reference: formatReference(ref), text: passageText(shown) ?? "", parts: passageParts(shown) ?? undefined, truncated };
+}
+
 /**
  * Red-letter parts for a quotation of a passage given by its reference ("Matthew 7:13–14"): the whole passage, or a
  * stretch of it such as an excerpt ending in "…". The quotation must appear word for word in the app's Bible at that

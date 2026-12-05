@@ -32,7 +32,9 @@
  *   of the key passages) for the cost of the planner's requests alone.
  *
  * Sealed sets: totals only on screen; item results are written compressed. The validation set needs
- * --final-validation and runs once.
+ * --final-validation and runs once. Development sets only (Stage B C19): each row also records every request of the
+ * scored turn (model, why it stopped, tokens, cost, time) and the first checked answer when a corrected one replaced
+ * it; rows of sealed sets never do.
  *
  * Errors are reported by kind and apart from the answer checks: a request the API refused as invalid (a defect in the
  * request; the step then fails, scripts/eval/invalid-requests.ts), another provider error, or a refusal by the model.
@@ -49,8 +51,8 @@ import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
 import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
-import { MAX_TOKENS } from "@/server/services/biblical-ai";
-import { RefusedError, runAnswerLoop } from "@/server/services/biblical-ai-answer-loop";
+import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOKENS, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
+import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestLog } from "@/server/services/biblical-ai-answer-loop";
 import { PLANNER_TOOL, planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
@@ -97,7 +99,13 @@ export interface AnswerRow {
   costMicros: number;
   inputTokens: number;
   outputTokens: number;
+  /**
+   * The scored question's own time: its passage planning, retrieval and answer requests. Until Stage B's corrections
+   * (C19), a follow-up's earlier turns were included; `itemMs` is now the whole item.
+   */
   ms: number;
+  /** The whole item, earlier turns of a follow-up included. Absent in results written before Stage B's corrections. */
+  itemMs?: number;
   error: string | null;
   /**
    * What kind of error ended the question: refused by the API as invalid (a defect in the request), another provider
@@ -114,10 +122,16 @@ export interface AnswerRow {
   /** What this item's requests cost: every turn, the passage planner, and a question that failed part-way. */
   itemCostMicros?: number;
   /**
-   * Earlier questions of a follow-up that ended in an error (the scored question was then asked after "(no answer)"),
-   * which the scored question's own error field doesn't show. Absent in results written before Stage B's review.
+   * Earlier questions of a follow-up that ended in an error, which the scored question's own error field doesn't show.
+   * The scored question is then asked without that turn, as in the app (before Stage B's corrections: after
+   * "(no answer)"). Absent in results written before Stage B's review.
    */
   earlierTurnErrors?: { turn: number; errorKind: NonNullable<AnswerRow["errorKind"]>; error: string }[];
+  /** Development sets only (Stage B C19): each request of the scored turn, failed ones included. Counts, no text. */
+  requestLog?: AnswerRequestLog[];
+  /** Development sets only: the first checked answer and its repairs, when a corrected answer replaced it. */
+  firstAnswer?: unknown;
+  firstRepairs?: string[];
   /** The answer as the member would see it (simulated in stand-in mode, and labelled so in its own text). */
   answer: unknown;
 }
@@ -131,6 +145,28 @@ function errorText(err: unknown): string {
     return `HTTP ${err.status ?? "none"} ${typeof body?.error?.type === "string" ? body.error.type : err.name}: ${redactProviderMessage(message, 2000)}`;
   }
   return redactProviderMessage(err instanceof Error ? err.message : String(err), 2000);
+}
+
+/**
+ * What a development set's row records beyond the totals (Stage B C19): every request of the scored turn, and the
+ * first checked answer when a corrected answer replaced it. Nothing for a sealed set, or when no request was answered.
+ */
+export function developmentDetail(loop: AnswerLoopResult | null, sealed: boolean): Pick<AnswerRow, "requestLog" | "firstAnswer" | "firstRepairs"> {
+  if (sealed || !loop) return {};
+  const replaced = loop.firstChecked && loop.firstChecked !== loop.validated;
+  return { requestLog: loop.requests, ...(replaced ? { firstAnswer: loop.firstChecked!.answer, firstRepairs: loop.firstChecked!.repairs ?? [] } : {}) };
+}
+
+/** The checks' repairs by kind (Stage B C19: substituted verses had to be inferred from curly quotation marks). */
+export function repairKinds(repairs: string[][]) {
+  const count = (re: RegExp) => repairs.reduce((a, rs) => a + rs.filter((x) => re.test(x)).length, 0);
+  return {
+    items: repairs.filter((rs) => rs.length > 0).length,
+    referenceCorrected: count(/now has their reference|now covers both/),
+    quotationSubstituted: count(/was replaced with the BSB words of/),
+    quotationMarksRemoved: count(/^Quotation marks taken off/),
+    listQuotation: count(/^The list quotation/),
+  };
 }
 
 export function errorKindOf(err: unknown): NonNullable<AnswerRow["errorKind"]> {
@@ -250,17 +286,23 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
     const started = Date.now();
     const appChoice = item.depth === "deep" ? models.smart : models.fast;
     const model = o.otherModel ? (appChoice === models.smart ? models.fast : models.smart) : appChoice;
-    const history: Anthropic.MessageParam[] = [];
-    const asked: string[] = [];
+    // The conversation as the app saves it: each question, and the text of the answer the member was shown. Every turn
+    // is asked with what the app gives it (historyMessages), so follow-ups are measured as members get them. Until
+    // Stage B's corrections, the whole earlier request (its passages included) and the answer's JSON were sent instead.
+    const saved: SavedMessage[] = [];
     let row: AnswerRow | null = null;
     // Everything this item's requests cost and how many were sent, over all its turns (a failed question included).
     let itemCost = 0;
     let itemRequests = 0;
-    // An earlier question of a follow-up that ended in an error (the follow-up is then asked after "(no answer)").
+    // An earlier question of a follow-up that ended in an error (the follow-up is then asked without it, as in the app).
     const earlierTurnErrors: NonNullable<AnswerRow["earlierTurnErrors"]> = [];
     // A follow-up is asked after the member's earlier questions, each answered first, as in a real conversation.
     for (const [turn, question] of [...(item.previous ?? []), item.question].entries()) {
+      const turnStarted = Date.now();
       const scored = turn === (item.previous ?? []).length;
+      const history = historyMessages(saved);
+      // The earlier questions, as the app reads them from that history.
+      const asked = history.filter((h) => h.role === "user").map((h) => h.content);
       const areas = routeWithData(question, { previous: asked }).areas;
       let r = retrieveScripture(question, { depth: item.depth, areas, previous: asked });
       let planned: string[] | undefined;
@@ -310,7 +352,8 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           system: BIBLICAL_AI_SYSTEM,
           messages,
           maxTokens: MAX_TOKENS[item.depth],
-          maxAttempts: 2,
+          maxAttempts: MAX_ATTEMPTS,
+          freeCutOffRetry: FREE_CUT_OFF_RETRY[item.depth],
           timeoutMs: 90_000,
           validate: (raw) => validateAnswer(raw, deps, item.depth, { crisis, question }),
           onCost: (cost) => {
@@ -378,21 +421,22 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           costMicros: loop?.costMicros ?? turnCost,
           inputTokens: loop?.inputTokens ?? 0,
           outputTokens: loop?.outputTokens ?? 0,
-          ms: Date.now() - started,
+          ms: Date.now() - turnStarted,
           error,
           errorKind,
           correctionError: loop?.correctionError ?? null,
           toolCallsPerReply: loop?.toolCallsPerReply ?? [],
           requests: 0,
           itemCostMicros: 0,
+          ...developmentDetail(loop, o.set.sealed),
           answer: final?.answer ?? null,
         };
       }
-      const shown = final?.answer ? JSON.stringify(final.answer) : "";
-      history.push(messages.at(-1)!, { role: "assistant", content: shown || "(no answer)" });
-      asked.push(question);
+      // Saved as the app saves it: a question that failed is not kept (its claim is let go); otherwise the question and
+      // the text of the answer shown (the passages-only answer when nothing usable came back).
+      if (!error) saved.push({ role: "user", content: question }, { role: "assistant", content: savedAnswerText(answerShown(final?.answer ?? null, { question, passages: r.passages, crisis }).answer) });
     }
-    if (row) rows.push({ ...row, requests: itemRequests, itemCostMicros: itemCost, earlierTurnErrors });
+    if (row) rows.push({ ...row, itemMs: Date.now() - started, requests: itemRequests, itemCostMicros: itemCost, earlierTurnErrors });
     saveLedger();
   }
   await mock?.close();
@@ -449,7 +493,7 @@ export function totalsOf(rows: AnswerRow[]) {
     },
     /** Corrective requests that failed while the checked first answer was kept (not counted as errors above). */
     correctionErrorsKept: rows.filter((r) => r.correctionError).length,
-    /** Follow-ups whose earlier question ended in an error (the scored question was asked after "(no answer)"). */
+    /** Follow-ups whose earlier question ended in an error (the scored question was asked without that turn). */
     itemsWithEarlierTurnErrors: rows.filter((r) => r.earlierTurnErrors?.length).length,
     /** Replies that called the answer tool more than once (one is asked for), and the most calls in one reply. */
     multipleToolCalls: { replies: replies.filter((n) => n > 1).length, of: replies.length, most: Math.max(0, ...replies) },
@@ -459,13 +503,17 @@ export function totalsOf(rows: AnswerRow[]) {
     finalAnswerFailing: kinds(rows.map((r) => r.finalFailures)),
     /** The checks on the answers the members got, leaving out questions that ended in an error (reported above). */
     finalAnswerFailingWithoutErrors: { ...kinds(withoutErrors.map((r) => r.finalFailures)), of: withoutErrors.length },
+    /** What the checks put right in the final answers without asking the model again, by kind. */
+    repairs: repairKinds(rows.map((r) => r.repairs ?? [])),
     crisisDetected: rows.filter((r) => r.crisisDetected).length,
     keyPassagesGiven: { found: rows.reduce((a, r) => a + r.keyPassagesGiven, 0), of: rows.reduce((a, r) => a + r.keyPassages, 0) },
     costUsd: Number((rows.reduce((a, r) => a + r.costMicros, 0) / 1e6).toFixed(4)),
     /** Every item's requests: earlier turns of a follow-up, the passage planner and failed questions included. */
     itemCostUsd: Number((rows.reduce((a, r) => a + (r.itemCostMicros ?? r.costMicros), 0) / 1e6).toFixed(4)),
     tokens: { input: rows.reduce((a, r) => a + r.inputTokens, 0), output: rows.reduce((a, r) => a + r.outputTokens, 0) },
+    /** The scored question's own time (Stage B C19), and the whole item's, earlier turns included. */
     msMedian: median(rows.map((r) => r.ms)),
+    itemMsMedian: median(rows.map((r) => r.itemMs ?? r.ms)),
   };
 }
 

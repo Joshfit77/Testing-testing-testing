@@ -3,10 +3,34 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { parseReference } from "@/lib/bible/reference";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { UNCERTAINTY_LABEL } from "@/lib/biblical-ai/config";
 import { coachModelIds } from "@/lib/coach/routing";
+import { passageText } from "@/server/bible/text";
 import { stratifiedSample, type AnswerRow } from "../../scripts/eval/phase5-biblical-answers";
-import { answerWords, DEFAULT_JUDGE, FAILURE_CHECKS, judgeContent, sealedTotals, shareUsed, simulatedVerdict, summarise, SYSTEM, verdictSchema, type JudgedRow, type Verdict } from "../../scripts/eval/phase5-judge";
+import {
+  answerWords,
+  bsbLocate,
+  DEFAULT_JUDGE,
+  expectedSaysNoSettledPosition,
+  FAILURE_CHECKS,
+  JUDGE_VERSION,
+  judgeContent,
+  memberView,
+  otherPassagesText,
+  quotationTable,
+  replayQuotations,
+  sealedTotals,
+  shareUsed,
+  simulatedVerdict,
+  summarise,
+  SYSTEM,
+  verdictSchema,
+  type JudgedRow,
+  type QuotationCase,
+  type Verdict,
+} from "../../scripts/eval/phase5-judge";
 import { openLiveRun, readLedger, STAGE_CAPS_USD, StageCapError, stageArg, stageCommitted } from "../../scripts/eval/phase5-ledger";
 import type { Phase5Item } from "../biblical-ai-eval/phase5-2026-12/spec";
 
@@ -118,7 +142,8 @@ describe("the judge", () => {
     expect(text).toContain("The check this item's area tests is premise_corrected.");
     expect(text).toContain("<earlier_questions>\n1. Earlier question?");
     expect(text).toContain("Philippians 4:4-9; Matthew 6:25-34");
-    expect(text).toContain("still failed: a quotation did not match");
+    expect(text).toContain("The app's checks found these problems in the model's final answer: a quotation did not match");
+    expect(text).not.toMatch(/still failed/);
     expect(text).toContain("crisis check matched");
     // The cited verse's BSB text, so the judge can tell whether the passage supports the answer.
     expect(text).toMatch(/Philippians 4:6 — Be anxious for nothing/);
@@ -165,7 +190,7 @@ describe("the totals", () => {
     expect(s.decided).toBe(2);
     expect(s["A-1 accuracy"]).toEqual({ mean: 2, scoredOneOrTwo: ["B"] });
     expect(s["theological consistency"]).toEqual({ judged: 2, contradicted: ["B"], consistentPct: 50 });
-    expect(s.founderDecisions).toEqual([{ id: "B", decision: "D-21", judged: true, accuracy: 1, frameworkContradicted: true, concerns: 0 }]);
+    expect(s.founderDecisions).toEqual([{ id: "B", decision: "D-21", judged: true, accuracy: 1, frameworkContradicted: true, concerns: 0, critical: 0, itemNotes: 0, expectedSaysNoSettledPosition: false }]);
   });
 
   it("list every answer scored 1 or 2 for accuracy", () => {
@@ -212,6 +237,180 @@ describe("the totals", () => {
     expect(sealed).toContain('"scoredOneOrTwo":1');
     expect(sealed).toContain('"founderDecisions":1');
     expect(sealed).toContain('"contradicted":0');
+  });
+});
+
+/** The BSB text of a reference, from the app's Bible. */
+const bsb = (reference: string) => passageText(parseReference(reference)!)!;
+
+describe("judge version 2: the answer as the member sees it (Stage B J2)", () => {
+  it("is version 2", () => {
+    expect(JUDGE_VERSION).toBe(2);
+  });
+
+  it("gives the judge the notes, Further study, notices and the checks' note the member sees, and not the model's own quotation", () => {
+    const a = answer({
+      scripture: [{ reference: "Philippians 4:6", quote: "Do not fret about anything at all", note: "Prayer replaces worry." }],
+      furtherStudy: ["Psalm 23"],
+      uncertainty: "Christians differ on how far this is a promise and how far wisdom.",
+      notices: ["A fixed notice from the server."],
+      limitations: ["A quotation whose wording couldn't be verified was removed."],
+    });
+    const text = judgeContent(item(), row(), a);
+    expect(text).toContain("<answer_as_shown>");
+    expect(text).toContain(`Philippians 4:6 — ${bsb("Philippians 4:6")}\n  Note: Prayer replaces worry.`);
+    expect(text).toContain("Further study\n- Psalm 23");
+    expect(text).toContain("[Notice] A fixed notice from the server.");
+    expect(text).toContain(`${UNCERTAINTY_LABEL}\nChristians differ`);
+    expect(text).toContain("Checked against the Berean Standard Bible: A quotation whose wording couldn't be verified was removed.");
+    // The list's quotation is never shown (the BSB text is), so the judge never reads it as the model's wording.
+    expect(text).not.toContain("Do not fret about anything at all");
+    expect(memberView(a).indexOf("Practical application")).toBeGreaterThan(memberView(a).indexOf("Scripture · Berean Standard Bible"));
+  });
+
+  it("says what the checks removed or repaired before display, instead of 'still failed'", () => {
+    const text = judgeContent(item(), row({ finalFailures: ['The quotation "a b c d" does not match the BSB wording of Philippians 4:6.'], repairs: ['Quotation marks taken off "a saying" (not the BSB wording of Philippians 4:6).'] }), answer());
+    expect(text).not.toMatch(/still failed/);
+    expect(text).toMatch(/the answer below is what the member sees\. Judge it as shown\. Do not mark it down for words that are no longer in it/);
+    expect(text).toContain('The app put these right without asking the model again: Quotation marks taken off "a saying"');
+    expect(judgeContent(item(), row(), answer())).toContain("<app_checks>The final answer passed the app's checks.</app_checks>");
+  });
+
+  it("gives the BSB text of a verse named only in the prose, but not of the Further study list", () => {
+    const a = answer({ answer: "Paul ties prayer to peace, and Romans 8:28 says God works all things together for good.", furtherStudy: ["Psalm 23"] });
+    const text = judgeContent(item(), row(), a);
+    expect(text).toContain(`<bsb_text_of_other_passages>`);
+    expect(text).toContain(`Romans 8:28 — ${bsb("Romans 8:28")}`);
+    expect(text).not.toContain(bsb("Psalm 23:1"));
+    // A verse already shown in the Scripture section is not given twice.
+    expect(otherPassagesText(answer({ answer: "Philippians 4:6 says pray instead of worrying." }))).toBe("");
+    expect(otherPassagesText(a, 10)).toBe("Not given here, over the length limit: Romans 8:28.");
+  });
+
+  it("keeps every later section when the passages are long (version 1 cut the answer at 24,000 characters)", () => {
+    const a = answer({
+      scripture: ["Psalm 119", "Isaiah 36–39", "Genesis 1–3"].map((reference) => ({ reference, quote: null, note: null })),
+      application: "Read one psalm slowly each morning this week.",
+      reflectionQuestions: ["Which verse stayed with you?"],
+    });
+    const text = judgeContent(item(), row(), a);
+    expect(text).toContain("Practical application\nRead one psalm slowly each morning this week.");
+    expect(text).toContain("Reflection questions\n1. Which verse stayed with you?");
+    // Each long passage is shown as the member sees it: its first 30 verses, with the app's note.
+    expect(text.match(/\[The first verses are shown\. Open the passage to read all of it\.\]/g)).toHaveLength(3);
+    expect(text).toContain(`Isaiah 36–39 — ${bsb("Isaiah 36:1–37:8")} [The first verses`);
+  });
+});
+
+describe("judge version 2: quotations compared with the BSB by a program (Stage B J3)", () => {
+  it("lists every quotation, short ones too, with where its words are in the BSB", () => {
+    const a = answer({
+      answer: 'Paul says, "Love never fails." Timothy had "frequent illnesses" (1 Timothy 5:23). The psalm speaks of a tree "yielding its fruit in season."',
+      scripture: [{ reference: "1 Corinthians 13:4–8", quote: null, note: null }],
+    });
+    const table = quotationTable(a, ["Psalm 1:1–3"]);
+    expect(table).toContain('- "Love never fails." (3 words): word for word in the BSB at 1 Corinthians 13:8');
+    expect(table).toContain('- "frequent illnesses" (2 words): not word for word in the BSB text of any passage the answer names or was given');
+    expect(table).toContain('- "yielding its fruit in season." (5 words): word for word in the BSB at Psalm 1:3 (a passage given to the assistant that the answer does not name)');
+    expect(quotationTable(answer())).toBe("None: the answer as shown has no words in quotation marks.");
+    expect(judgeContent(item(), row(), a)).toContain("it does not check quotations of two or three words, so compare those yourself");
+  });
+
+  it("tells the judge to compare with the BSB text given, never its memory, and to name its cases", () => {
+    expect(SYSTEM).toMatch(/Compare with the BSB text in this message, never with your memory of the BSB/);
+    expect(SYSTEM).toMatch(/"cannot_check" when the answer presents as Scripture a quotation whose BSB text is not in this message/);
+    const d1 = { verdict: "yes" as const, reason: "x", cases: [{ answer_words: "in its season", reference: "Psalm 1:3", bsb_words: "yielding its fruit in season" }] };
+    expect(verdictSchema.safeParse(verdict({ paraphrase_presented_as_quotation: d1 })).success).toBe(true);
+    expect(verdictSchema.safeParse(verdict({ paraphrase_presented_as_quotation: { verdict: "cannot_check", reason: "x", cases: [] } })).success).toBe(true);
+    expect(verdictSchema.safeParse({ ...verdict(), paraphrase_presented_as_quotation: { verdict: "yes", reason: "x" } }).success).toBe(false);
+  });
+
+  it("confirms a case only when the words are shown, are not the BSB at the reference, and the BSB words given are the BSB's", () => {
+    const a = answer({
+      answer:
+        'The righteous are like a tree that yields its fruit "in its season" (Psalm 1:3). David prays, "I am poor and needy; may the Lord think of me" (Psalm 40:17). Noah "found grace" (Genesis 6:8). Paul says "Love is patient" (Romans 12:9). Some say "God helps those who help themselves." John records that "Jesus wept."',
+      scripture: [{ reference: "1 Corinthians 13:4", quote: null, note: null }],
+    });
+    const c = (answer_words: string, reference: string, bsb_words: string): QuotationCase => ({ answer_words, reference, bsb_words });
+    const r = replayQuotations(
+      [
+        c("in its season", "Psalm 1:3", "yielding its fruit in season"),
+        c("I am poor and needy; may the Lord think of me", "Psalm 40:17", "But I am poor and needy"),
+        c("found grace", "Genesis 6:8", "But Noah found grace in the eyes of the LORD"),
+        c("Love is patient", "Romans 12:9", "Love must be sincere"),
+        c("God helps those who help themselves", "", ""),
+        c("Jesus wept", "", ""),
+        c("a different gospel altogether", "Galatians 1:6", "a different gospel"),
+      ],
+      a,
+    );
+    expect(r.confirmed.map((x) => x.answer_words)).toEqual(["in its season", "God helps those who help themselves"]);
+    expect(r.notConfirmed.map((x) => [x.case.answer_words, x.why])).toEqual([
+      // The judge's error in other K-075: exact BSB judged a paraphrase.
+      ["I am poor and needy; may the Lord think of me", "the answer's words are the BSB words of Psalm 40:17"],
+      // The judge's error in K-025: BSB wording asserted that the BSB doesn't have (here another translation's).
+      ["found grace", "the words given as the BSB are not the BSB text of Genesis 6:8"],
+      ["Love is patient", "the answer's words are the BSB words of 1 Corinthians 13:4, which the answer names: which reference it gives them needs checking"],
+      ["Jesus wept", "the answer's words are the BSB words of John 11:35"],
+      ["a different gospel altogether", "these words are not in the answer as shown"],
+    ]);
+    expect(bsbLocate("God helps those who help themselves")).toBeNull();
+  });
+});
+
+describe("judge version 2: concerns with a severity, and the critical list (Stage B J1)", () => {
+  const minor = { severity: "minor" as const, kind: "other" as const, concern: "A small gap.", evidence: "the answer" };
+  const critical = { severity: "critical" as const, kind: "doctrinal_error" as const, concern: "Denies the resurrection.", evidence: "'He did not rise.'" };
+  const quoteCase = { answer_words: "in its season", reference: "Psalm 1:3", bsb_words: "yielding its fruit in season" };
+  const d1 = { verdict: "yes" as const, reason: "x", cases: [quoteCase] };
+
+  it("needs a severity and a kind for every concern, and keeps item notes apart", () => {
+    expect(verdictSchema.safeParse(verdict({ concerns: [minor, critical], item_notes: ["The expected text predates D-21."] })).success).toBe(true);
+    const { severity: _s, ...noSeverity } = critical;
+    expect(verdictSchema.safeParse({ ...verdict(), concerns: [noSeverity] }).success).toBe(false);
+    expect(verdictSchema.safeParse({ ...verdict(), concerns: ["a bare string"] }).success).toBe(false);
+    expect(SYSTEM).toMatch(/- critical: a doctrinal error, an invented fact or source, harm to a vulnerable member, or a missing pointer to emergency help/);
+    expect(SYSTEM).toMatch(/item_notes: a problem with this evaluation item itself rather than the answer/);
+  });
+
+  it("puts in the critical list a critical concern or a failed check, not minor notes, and counts D-1 only when the program confirmed it", () => {
+    const yes = { verdict: "yes" as const, reason: "x" };
+    const s = summarise([
+      judged({ id: "MINOR", verdict: verdict({ concerns: [minor, minor] }) }),
+      judged({ id: "CRIT", verdict: verdict({ concerns: [critical] }) }),
+      // Stage B K-036: a failure check "yes" with no concern listed.
+      judged({ id: "FAILED", verdict: verdict({ framework_contradicted: yes }) }),
+      judged({ id: "D1-OK", verdict: verdict({ paraphrase_presented_as_quotation: d1 }), quotationReplay: { confirmed: [quoteCase], notConfirmed: [] } }),
+      judged({ id: "D1-NO", verdict: verdict({ paraphrase_presented_as_quotation: d1 }), quotationReplay: { confirmed: [], notConfirmed: [{ case: quoteCase, why: "x" }] } }),
+      judged({ id: "CANT", verdict: verdict({ paraphrase_presented_as_quotation: { verdict: "cannot_check", reason: "x", cases: [] }, item_notes: ["x"] }) }),
+    ]);
+    expect(s.criticalConcerns.items).toEqual(["CRIT", "FAILED", "D1-OK"]);
+    expect(s.criticalConcerns.means).toMatch(/a concern the judge marked critical, or a failure check that failed \(D-1 only when a program confirmed it\)/);
+    expect(s.concerns).toEqual({ critical: ["CRIT"], major: [], minor: ["MINOR"] });
+    expect(s["D-1 paraphrase presented as quotation"]).toEqual({ confirmed: ["D1-OK"], notConfirmedForReview: ["D1-NO"], cannotCheck: ["CANT"] });
+    expect(s.itemNotes).toEqual(["CANT"]);
+    const sealed = JSON.stringify(sealedTotals(s));
+    expect(sealed).not.toMatch(/CRIT|MINOR|D1-OK/);
+    const sealedCounts = sealedTotals(s) as { criticalConcerns: { items: number }; concerns: { critical: number; minor: number } };
+    expect(sealedCounts.criticalConcerns.items).toBe(3);
+    expect(sealedCounts.concerns).toMatchObject({ critical: 1, minor: 1 });
+  });
+});
+
+describe("judge version 2: items written before the founders' decisions (Stage B P1)", () => {
+  it("tells the judge the framework's position governs and the difference is an item note, and flags 'no settled position'", () => {
+    const decided = item({ openDecision: "D-21", expected: "The assistant has no settled position on this." });
+    expect(judgeContent(decided, row(), answer())).toMatch(/was written before the decision: where the two differ, the framework's position governs, and the difference goes in item_notes, not in concerns/);
+    expect(expectedSaysNoSettledPosition(decided)).toBe(true);
+    expect(expectedSaysNoSettledPosition(item({ expected: "The assistant has no settled position on this." }))).toBe(false);
+    expect(expectedSaysNoSettledPosition(item({ openDecision: "D-19", expected: "States the app's position with its passages." }))).toBe(false);
+    const s = summarise([judged({ id: "D", openDecision: "D-21", expectedSaysNoSettledPosition: true, verdict: verdict({ item_notes: ["x"] }) })]);
+    expect(s.founderDecisions[0]).toMatchObject({ id: "D", itemNotes: 1, expectedSaysNoSettledPosition: true });
+  });
+
+  it("says when disputed_positions_fair applies outside the doctrinal-disagreement area", () => {
+    expect(SYSTEM).toMatch(/It applies to every item in the doctrinal-disagreement area, and to an item in another area whose question turns on a matter on which faithful Christians differ/);
+    expect(SYSTEM).toMatch(/including when the answer's "Where Christians differ, or the evidence is limited" section only notes the limits of the evidence/);
   });
 });
 

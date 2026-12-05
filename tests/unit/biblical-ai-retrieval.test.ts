@@ -48,6 +48,15 @@ describe("direct references: every chapter of all 66 books", () => {
     expect(misses).toEqual([]);
   }, 120_000);
 
+  it("a whole chapter longer than the limit keeps its opening verses as well as the part that matches (Stage B C16)", () => {
+    const refs = retrieveScripture("What's the Hebrew word behind \"loving devotion\" in Psalm 136? It's in every verse.", { depth: "standard", areas: ["scripture", "languages"] }).references;
+    expect(refs[0]).toMatch(/^Psalm 136:(?:[4-9]|1\d)/);
+    expect(refs[1]).toBe("Psalm 136:1–3");
+    // Not when the part sent already starts at the opening.
+    const plagues = retrieveScripture("In Psalm 136, why does it retell the plagues of Egypt and the crossing of the Red Sea?", { depth: "standard", areas: ["scripture"] }).references;
+    expect(plagues[0]).toMatch(/^Psalm 136:1–/);
+    expect(plagues.filter((x) => x.startsWith("Psalm 136"))).toHaveLength(1);
+  });
   it("whole chapters, ranges and several references in one question", () => {
     expect(findScriptureReferences("Explain Romans chapter 12").map(formatReference)).toEqual(["Romans 12"]);
     // A full stop after an abbreviation is part of the name (held-out run, 2026-11-30: "Ps. 51" was read as Psalm 1).
@@ -74,6 +83,48 @@ describe("follow-ups use the conversation", () => {
   });
   it("a question that names its own passage is not redirected", () => {
     expect(r("What about Psalm 23?", ["What does Romans 8 say?"])[0]).toBe("Psalm 23");
+  });
+  it("the passages the member named earlier are given again, after the verses the question points to (Stage B C16)", () => {
+    const quick = (q: string, previous: string[]) => retrieveScripture(q, { depth: "quick", areas: ["scripture"], previous }).references;
+    expect(quick("Is that true for everyone, or only for believers?", ["What does Romans 8:28 mean?"])).toContain("Romans 8:28");
+    // Two questions back, when the last one followed it up.
+    expect(r("Why did he stay silent?", ["Can you explain Isaiah 53 to me?", "Who is the servant there?"]).some((x) => /^Isaiah 53/.test(x))).toBe(true);
+    // The verse pointed to comes first, then the rest of the chapter named earlier.
+    expect(r("What about verse 12?", ["Can you explain Isaiah 53 to me?"]).slice(0, 2)).toEqual(["Isaiah 53:12", "Isaiah 53:1–11"]);
+    // Not after the conversation moved on, nor when the question names its own passage.
+    expect(r("What qualifications matter most?", ["What does Romans 8:28 mean?", "Separately, how should a church choose its elders and deacons in practice today?"])).not.toContain("Romans 8:28");
+    expect(r("What about Psalm 23?", ["What does Romans 8:28 mean?"])).not.toContain("Romans 8:28");
+  });
+  it("a question that changes the subject doesn't get the passages named before it (QC-1)", () => {
+    const quick = (q: string, previous: string[]) => retrieveScripture(q, { depth: "quick", areas: ["scripture"], previous }).references;
+    for (const q of ["How should a church choose its elders and deacons?", "What does the Bible say about worry? I can't stop thinking about it.", "Is it okay to listen to old sermons?", "What does it mean to persevere?"]) {
+      expect(quick(q, ["What does Romans 8:28 mean?"])).not.toContain("Romans 8:28");
+      expect(quick(q, ["Can you explain Isaiah 53 to me?"]).some((x) => /^Isaiah 53/.test(x))).toBe(false);
+    }
+    // Nor through a question that stood alone in between.
+    expect(r("Does that apply to me?", ["What does Romans 8:28 mean?", "What does the Bible say about worry? I can't stop thinking about it."])).not.toContain("Romans 8:28");
+  });
+  it("a question on a new subject is retrieved exactly as if it were asked alone, at every depth (QC-1)", () => {
+    // Before: the earlier question's topics and words were added to any question of six content words or fewer, or with
+    // "it", "that" or "he"; "keep reading" and "quoting" (also "quitting", which the spelling correction reads as
+    // "quoting") moved to the earlier passage's next verses or parallels.
+    const areas: ("scripture" | "doctrine")[] = ["scripture", "doctrine"];
+    for (const earlier of ["What does Romans 8:28 mean?", "Explain the burning bush in Exodus 3.", "What does Psalm 23 say about the shepherd's rod and staff?"]) {
+      for (const q of ["Is gambling a sin?", "What is grace?", "How do I deal with lust?", "Should I keep reading Christian novels?", "People keep quoting 'judge not' at me. Is judging always wrong?", "My friends are quitting church. What should I say to them?"]) {
+        for (const depth of ["quick", "standard", "deep"] as const) {
+          const alone = retrieveScripture(q, { depth, areas, previous: [] });
+          const after = retrieveScripture(q, { depth, areas, previous: [earlier] });
+          expect(after.references, `${depth}: ${earlier} → ${q}`).toEqual(alone.references);
+          expect(after.words.map((w) => w.strong), `${depth}: ${earlier} → ${q}`).toEqual(alone.words.map((w) => w.strong));
+        }
+      }
+    }
+  });
+  it("a follow-up that asks for more, reads on or points to a verse keeps the earlier passage (QC-1)", () => {
+    const quick = (q: string, previous: string[]) => retrieveScripture(q, { depth: "quick", areas: ["scripture"], previous }).references;
+    expect(quick("Tell me more.", ["What does Romans 8:28 mean?"])[0]).toBe("Romans 8:28");
+    expect(quick("Keep reading", ["What does Romans 8:28 mean?"]).slice(0, 2)).toEqual(["Romans 8:29–30", "Romans 8:28"]);
+    expect(quick("Verse 12?", ["Explain Isaiah 53."])[0]).toBe("Isaiah 53:12");
   });
 });
 

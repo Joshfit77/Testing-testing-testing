@@ -292,6 +292,34 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(sent[1]!.messages).toHaveLength(sent[0]!.messages.length);
   });
 
+  it("a quick answer cut off at the output limit still gets its corrective request; a standard one doesn't (Stage B C18)", async () => {
+    await setFlag(true);
+    // Its own member, so the shared Pro member's questions (counted) are left for the tests after it.
+    const member = await createTestUser("bai-cutoff");
+    try {
+      await grantPlan(member, "pro");
+      await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", member.id);
+      const oneFailure = { ...GOOD, answer: 'God loved the world (John 3:16). "God helps those who help themselves."' };
+      queue = [{ ...GOOD, __stop: "max_tokens" }, oneFailure, GOOD];
+      let before = requests.length;
+      const quick = await ask(member, "pro", { depth: "quick" });
+      expect(quick).toMatchObject({ ok: true });
+      let sent = requests.slice(before) as (Req & { max_tokens: number })[];
+      expect(sent).toHaveLength(3);
+      expect(sent[1]!.max_tokens).toBeGreaterThan(sent[0]!.max_tokens);
+      expect(JSON.stringify(sent[2]!.messages)).toMatch(/failed these checks/);
+      expect(JSON.stringify(quick)).not.toMatch(/helps those who help themselves/);
+      // Standard and deep answers: the re-ask is still the second and last request, as before.
+      queue = [{ ...GOOD, __stop: "max_tokens" }, oneFailure, GOOD];
+      before = requests.length;
+      expect(await ask(member, "pro")).toMatchObject({ ok: true });
+      sent = requests.slice(before) as (Req & { max_tokens: number })[];
+      expect(sent).toHaveLength(2);
+    } finally {
+      await deleteTestUser(member);
+    }
+  });
+
   it("keeps the first checked answer when the corrective attempt is refused or worse", async () => {
     await setFlag(true);
     const oneFailure = { ...GOOD, answer: 'God loved the world (John 3:16). "God helps those who help themselves."' };

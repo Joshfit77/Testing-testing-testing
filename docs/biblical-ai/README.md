@@ -107,9 +107,12 @@ Both are rebuilt reproducibly by `scripts/build-original-languages.mjs` and `scr
    - quotation checks treat every kind of quotation mark alike (« », „ ", ‹ ›, 「 」 and others), so a quotation
      can't avoid the checks by using another language's marks.
 
-   On failure, the model is asked **once** more with the list. The corrective answer replaces the first only if it
+   On failure, the model is asked **once** more with the list and, where the checks can tell, how to put each failure
+   right: the BSB words of the verse cited, the passage the quoted words really come from, or to take the quotation
+   marks off (Phase 5, Stage B; the message is held to 6,000 characters). The corrective answer replaces the first only if it
    is at least as good, and a refusal on the second attempt keeps the first. An answer cut off at the output limit is
-   asked again with 1.6× the room. What still fails is removed, and the member is told what was removed. If nothing
+   asked again with 1.6× the room; for a quick answer, that re-ask doesn't use up the corrective request (Phase 5,
+   Stage B). What still fails is removed, and the member is told what was removed. If nothing
    usable remains, the member gets the verified passages instead (never unchecked text), and that question isn't
    counted.
 7. **Save.** Conversation, question and answer, with the request id. The usage row records depth, latency and

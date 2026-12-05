@@ -125,6 +125,24 @@ $0.03716 to $0.03745 on the larger model. A program draft rises 0.2%. No rounded
 
 Holds, ceilings, member allowances, budgets and the subscriber scenarios are unchanged.
 
+**Updated 5 December 2026 (Stage B corrections).** Recomputed with `scripts/eval/phase5-economics.ts --out <folder>`;
+the generated files in `results/` are left as generated on 4 December, as part of the Stage B record.
+- **Quick answers:** an answer cut off at its output limit is asked again with more room, and for a quick answer that
+  re-ask no longer uses up the corrective request (Stage B finding C18). One more request can therefore follow. The
+  corrective request now also says how to put each failure right, and is held to 6,000 characters (finding C11); the
+  worst case counts that message in full. The worst case rises from $0.0102 to $0.0153, 3.4 times the hold (it was
+  2.3 times). The hold is not changed. So the "Other features" row above now reads $0.003 to $0.015, 0.8 to 3.4 times
+  the hold.
+- **Standard answers and deep study:** two requests at most, as before. Their worst case is still an answer cut off at
+  its limit and asked again with 1.6 times the room: a corrective request instead carries the first answer and its
+  message (at most 6,000 characters) as input, which costs less than the larger output.
+- **Longer instructions:** the corrections lengthened the Biblical AI instructions (24,238 to 24,512 characters) and
+  the answer tool (2,418 to 2,560). Standard answers: $0.0140 to $0.0141. Deep study on the larger model: $0.3678 to
+  $0.3686 ($0.4888 to $0.4902 with the 1-hour cache). The Biblical AI caching figures in section 5 move by under
+  1.2% (larger model, 1,000 subscribers: a saving of $28.82 becomes $29.15).
+
+Holds, ceilings, member allowances, budgets, the worst months and the subscriber scenarios are unchanged.
+
 ### 2.4 Concurrent overshoot
 
 Holds, not final costs, are compared with the budget, and a member may run two requests at once. In the rare worst

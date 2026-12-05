@@ -19,6 +19,7 @@ import { findReferences } from "@/lib/bible/ai";
 import type { CategoryId } from "./config";
 import MODEL from "./routing-model.json";
 import { AREAS, routingFeatures } from "./routing-features";
+import { pointsBack } from "./follow-up";
 import { FOLLOW_UP_START, PRONOUN, lexiconScores, words } from "./routing-lexicon";
 
 export interface Route {
@@ -91,8 +92,11 @@ function isFollowUp(question: string): boolean {
 export function routeQuestion(question: string, opts: { passage?: string | null; hint?: CategoryId | null; previous?: string[] } = {}): Route {
   const p = areaProbabilities(question);
   const carried = new Set<CategoryId>();
+  // A follow-up by the router's own test (short, or opening as follow-ups do) or by follow-up.ts (a longer question
+  // that points back: "Why did he say that to the Pharisees when…").
+  const followUp = Boolean(opts.previous?.length) && (isFollowUp(question) || pointsBack(question));
   if (opts.previous?.length) {
-    const carry = isFollowUp(question) ? FOLLOW_UP_CARRY : CONTEXT_CARRY;
+    const carry = followUp ? FOLLOW_UP_CARRY : CONTEXT_CARRY;
     // The last earlier question counts most; one before it less. Each is itself read in its own context.
     const prev = opts.previous.slice(-3);
     const last = routeQuestion(prev.at(-1)!, { previous: prev.slice(0, -1) }).areas;
@@ -102,9 +106,11 @@ export function routeQuestion(question: string, opts: { passage?: string | null;
     }
   }
   // Original-language data is retrieved only for a question that mentions a language, a word study, a quoted word or
-  // a known original-language term (or continues a conversation about one): "What does John 3:16 mean?" is about the
-  // verse, not its Greek, however often "mean" appears in word-study questions.
-  if (!languageSignal(question) && !carried.has("languages")) p.languages = Math.min(p.languages, 0.1);
+  // a known original-language term (or is a follow-up in a conversation about one): "What does John 3:16 mean?" is about
+  // the verse, not its Greek, however often "mean" appears in word-study questions. A longer question after a word study
+  // that isn't a follow-up doesn't get original-language data (Phase 5, QC-1: "What does born again mean? My coworker
+  // asked…" after a question on chesed did, and lost a key passage to it).
+  if (!languageSignal(question) && !(followUp && carried.has("languages"))) p.languages = Math.min(p.languages, 0.1);
   const ranked = [...AREAS].sort((a, b) => p[b] - p[a]);
   let areas = ranked.filter((a) => p[a] >= AREA_THRESHOLD);
   // Nothing clear ("Tell me something"): Scripture.

@@ -118,6 +118,14 @@ describe("routing accuracy (no AI call)", () => {
     expect(routeQuestion("Has anything been dug up that confirms the Bible?").areas).toContain("history");
     expect(routeQuestion("And in John 21:15?").areas).toContain("scripture");
     expect(routeQuestion("And in John 21:15?", { previous: ["What does the Greek word for love in John 3:16 mean?"] }).areas).toContain("languages");
+    // A follow-up keeps the word study's original-language area; a longer question on a new subject doesn't get it
+    // (Phase 5, QC-1: before, every question after a word study kept it).
+    expect(routeQuestion("Is it used anywhere else?", { previous: ["What is the Hebrew word chesed and why is it hard to translate?"] }).areas).toContain("languages");
+    for (const q of ["What does born again mean? My coworker asked if I was born again and I said I was raised in church.", "What does repentance mean in everyday life for someone who has been a Christian for a long time?"]) {
+      for (const earlier of ["What is the Hebrew word chesed and why is it hard to translate?", "What does the Greek word agape mean?"]) {
+        expect(routeQuestion(q, { previous: [earlier] }).areas, `${earlier} → ${q}`).not.toContain("languages");
+      }
+    }
     // "Romans 12" is the letter, not the Roman Empire.
     expect(routeQuestion("What does Romans 12:1-2 ask of believers?").areas).not.toContain("history");
     // Each part of a question with several is read on its own too.

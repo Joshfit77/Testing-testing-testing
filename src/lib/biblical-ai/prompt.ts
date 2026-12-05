@@ -124,10 +124,39 @@ export function buildUserMessage(input: {
     .join("\n\n");
 }
 
-/** The correction sent when an answer failed the checks (one retry at most). */
-/** The corrective request; `structured` when the answer is requested as structured output instead of a tool call. */
-export function correctionMessage(failures: string[], mode: "tool" | "structured" = "tool"): string {
-  return `Your answer failed these checks:\n${failures.slice(0, 12).map((f) => `- ${f}`).join("\n")}\n${mode === "structured" ? "Give the complete corrected answer again" : "Call submit_study again with a corrected answer"}: quote only the BSB wording given, cite only real passages, use only the original-language words provided, write in your own words without quoting anyone and without naming modern teachers the member did not ask about, and quote nothing but the BSB passages given.`;
+/**
+ * The most a corrective request's message holds, counted in the cost bounds (scripts/eval/phase5-economics.ts): each
+ * line is cut to 600 characters, and a line that would take the message past this is left out.
+ */
+export const CORRECTION_MAX_CHARS = 6_000;
+const CORRECTION_LINE_MAX = 600;
+
+/**
+ * The corrective request (one retry at most): the checks' failures (at most 12), then how to put them right where the
+ * checks can tell (at most 6: the BSB words a quotation should have, or to take its quotation marks off; Phase 5,
+ * Stage B C11), then the standing rules. The hints may take up to half the room, so long failure lines never crowd out
+ * how to fix them; the failures have the rest. `structured` when the answer is requested as structured output instead
+ * of a tool call.
+ */
+export function correctionMessage(failures: string[], mode: "tool" | "structured" = "tool", hints: string[] = []): string {
+  const head = "Your answer failed these checks:";
+  const fixHead = "How to put them right:";
+  const close = `${mode === "structured" ? "Give the complete corrected answer again" : "Call submit_study again with a corrected answer"}: quote only the BSB wording given, cite only real passages, use only the original-language words provided, write in your own words without quoting anyone and without naming modern teachers the member did not ask about, and quote nothing but the BSB passages given.`;
+  const room = CORRECTION_MAX_CHARS - (head.length + fixHead.length + close.length + 3);
+  const fit = (items: string[], most: number, limit: number): { lines: string[]; used: number } => {
+    const lines: string[] = [];
+    let used = 0;
+    for (const l of items.slice(0, most)) {
+      const line = `- ${l.length > CORRECTION_LINE_MAX ? `${l.slice(0, CORRECTION_LINE_MAX - 1)}…` : l}`;
+      if (used + line.length + 1 > limit) break;
+      used += line.length + 1;
+      lines.push(line);
+    }
+    return { lines, used };
+  };
+  const fixes = fit(hints, 6, Math.floor(room / 2));
+  const listed = fit(failures, 12, room - fixes.used);
+  return [head, ...listed.lines, ...(fixes.lines.length ? [fixHead, ...fixes.lines] : []), close].join("\n");
 }
 
 export const STUDY_PLAN_SYSTEM = `${BIBLICAL_AI_SYSTEM}
