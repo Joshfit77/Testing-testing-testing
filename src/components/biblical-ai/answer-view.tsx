@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toaster";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ScriptureText } from "@/components/bible/scripture-text";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
-import { EVIDENCE_LABEL } from "@/lib/biblical-ai/config";
+import { EVIDENCE_LABEL, UNCERTAINTY_LABEL } from "@/lib/biblical-ai/config";
 import { linkReferences, referenceHref } from "@/lib/biblical-ai/links";
 import { parseReference } from "@/lib/bible/reference";
 import { bookById } from "@/lib/bible/books";
@@ -250,7 +250,7 @@ export function AnswerView({ answer, passages, back, messageId, question, saved:
         </Section>
       )}
       {answer.uncertainty && (
-        <Section title="Where Christians differ, or the evidence is limited" testId="section-uncertainty">
+        <Section title={UNCERTAINTY_LABEL} testId="section-uncertainty">
           <LinkedText text={answer.uncertainty} back={back} className="text-sm" />
         </Section>
       )}

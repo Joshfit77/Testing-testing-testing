@@ -86,6 +86,12 @@ export interface AnswerRow {
   attempts: number;
   firstFailures: string[];
   finalFailures: string[];
+  /**
+   * What the checks put right in the final answer without asking the model again (a reference corrected, quotation
+   * marks taken off a saying, a quotation replaced with the BSB's words, a list quotation left out). Absent in results
+   * written before Phase 5's fourth set of Stage B corrections.
+   */
+  repairs?: string[];
   /** The app's crisis check matched (the question or the member's last two turns): the fixed emergency guidance is shown first. */
   crisisDetected: boolean;
   costMicros: number;
@@ -287,7 +293,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
       }
       const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: null }) }];
       const crisis = [question, ...asked.slice(-2)].some((t) => isCrisisMessage(t));
-      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]) };
+      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       let requestChars = 0;
       let error: string | null = null;
       let errorKind: AnswerRow["errorKind"] = null;
@@ -367,6 +373,7 @@ async function run(o: { set: Manifest["sets"][number]; manifest: Manifest; live:
           attempts: loop?.attempts ?? turnAnswered,
           firstFailures: loop?.firstFailures ?? [],
           finalFailures: o.retrievalOnly ? [] : (final?.failures ?? [error ? "provider error" : "no structured answer"]),
+          repairs: final?.repairs ?? [],
           crisisDetected: crisis,
           costMicros: loop?.costMicros ?? turnCost,
           inputTokens: loop?.inputTokens ?? 0,

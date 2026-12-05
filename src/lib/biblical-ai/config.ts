@@ -182,6 +182,13 @@ export const BIBLICAL_AI_DISCLAIMER =
 
 export const EVIDENCE_KINDS = ["scripture", "primary_source", "archaeology", "scholarly_consensus", "disputed", "tradition"] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+/**
+ * The label of the answer's "uncertainty" field, the same everywhere: the tool's description, the member's view, the
+ * answer as text (copying, sharing, the judge). Phase 5, Stage B found four different definitions, and the model, the
+ * member and the judge each read the field differently.
+ */
+export const UNCERTAINTY_LABEL = "Where Christians differ, or the evidence is limited";
+
 /** How each historical claim's evidence is labelled for the member. */
 export const EVIDENCE_LABEL: Record<EvidenceKind, string> = {
   scripture: "Biblical account",

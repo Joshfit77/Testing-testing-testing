@@ -5,7 +5,10 @@
  * What is checked:
  * - every Scripture reference, in any field, exists in the BSB (otherwise it is removed or marked);
  * - every quotation of Scripture matches the BSB text of its reference word for word (punctuation and case aside);
- *   quoted wording elsewhere in the prose must match a passage cited or retrieved, or it is removed;
+ *   quoted wording elsewhere in the prose must match a passage cited or retrieved. Exact BSB words beside the wrong
+ *   reference get the right one; another translation's wording of the passage named beside it gets the matching BSB
+ *   words; words not offered as Scripture (a saying, a prayer offered to the member) lose their quotation marks;
+ *   anything else is removed (checkQuotations);
  * - every original-language note names a lexical entry (Strong's number) that occurs in the verse it is about;
  * - one assistant in its own voice: no teacher's material is imported. A teacher is never brought up unasked; when the
  *   member asks about one, factual statements about that teacher may stay, but never a quotation, an imitation, or
@@ -21,7 +24,7 @@ import { findReferences } from "@/lib/bible/ai";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { strongBase } from "@/lib/bible/original-languages";
-import { EVIDENCE_KINDS, EVIDENCE_LABEL, type Depth, type EvidenceKind } from "./config";
+import { EVIDENCE_KINDS, EVIDENCE_LABEL, UNCERTAINTY_LABEL, type Depth, type EvidenceKind } from "./config";
 import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
@@ -63,6 +66,19 @@ const FIELD_TAGS = "answer|title|context|application|uncertainty|safety|history|
  * study") rewritten naturally; the meaning is kept. Haiku kept doing this despite the instructions (blind evaluation).
  */
 const INTERNAL_WORDING: [RegExp, string][] = [
+  // Asides about how a verse was quoted (Phase 5, Stage B: "(not quoted here)", "…, cited from memory by reference
+  // only.", "Not quoted verbatim; paraphrase only."): the reference stays and the aside goes; a sentence that is only
+  // such an aside goes too. After a semicolon only the aside goes ("Walk in the light; cited by reference only.").
+  [/,\s*(?:not quoted(?: here| verbatim| directly)?|paraphrased?(?: only| here)?|(?:cited |quoted )?(?:from memory|by reference)(?: only)?(?: by reference(?: only)?)?|not verbatim)\s*(?=\))/gi, ""],
+  [/\s*\(\s*(?:not quoted(?: here| verbatim| directly)?|paraphrased?(?: only| here)?|(?:cited |quoted )?(?:from memory|by reference)(?: only)?(?: by reference(?: only)?)?|not verbatim)\s*\)/gi, ""],
+  [/[,;:]\s*(?:(?:which|and) (?:is|are) )?(?:cited|quoted) (?:here )?(?:from memory|by reference)(?: only)?(?: by reference(?: only)?)?(?=[.;!?)]|$)/gi, ""],
+  [/(?:(?<=[.!?]\s)|^)(?:[^.!?;:\n]{0,40}? )?(?:is |are |was |were )?(?:cited|quoted) (?:here )?(?:from memory|by reference)(?: only)?(?: by reference(?: only)?)?[.!?]\s*/gi, ""],
+  [/\bNot quoted verbatim[;,.]?\s*(?:(?:a )?paraphrased?(?: only)?[.;]?\s*)?/gi, ""],
+  [/\b(?:your|the|this) passage set\b/gi, "these passages"],
+  // "The Job passages are included in the supplied material and show…" -> "The Job passages show…".
+  [/\s+(?:are|is|were|was)\s+(?:all\s+)?included\s+in\s+(?:the|your|these)\s+(?:supplied|provided|given)\s+(?:materials?|passages|texts|readings)\s+and(?=\s)/gi, ""],
+  [/\b(?:the )?(?:supplied|provided) materials?\b/gi, "these passages"],
+  [/\b(?:the|these) (?:Scripture |Bible )?(?:passages|verses|readings?|texts?) (?:that )?(?:you(?:'ve| have) been|I(?:'ve| have) been) (?:given|provided|supplied|shown)\b/gi, "these passages"],
   // "(2 Peter 3:16, not in the passages supplied, so cited by reference only)" -> "(2 Peter 3:16)": the aside is about how
   // the answer was made, not about the verse. Only inside brackets, after a comma, so no sentence loses its verb.
   [/, (?:which (?:is|are) )?not (?:in|among) (?:the|these) (?:passages|verses|readings)(?: (?:provided|supplied|given|retrieved|shown))?(?: here)?(?:, so [^()]{0,80})?\)/gi, ")"],
@@ -83,10 +99,34 @@ const INTERNAL_WORDING: [RegExp, string][] = [
   [/\b(?:the )?(?:original[- ]language )?(?:data|words|notes) (?:supplied|provided|given)(?: with (?:this|the) (?:study|question))?/gi, "the original-language notes"],
 ];
 
+/**
+ * A sentence about what the material the answer was made from holds or lacks (Phase 5, Stage B: "The passages you have
+ * been given do not record…", "Nothing in your passage set mentions…", "original-language data not provided here"):
+ * it describes how the answer was made, not Scripture, so it goes. A sentence that only mentions the passages given,
+ * without saying what they lack, is reworded instead (INTERNAL_WORDING), and so is one that says more than what they
+ * lack (see dropMaterialNarration).
+ */
+const GIVEN_MATERIAL =
+  /\b(?:passage set|(?:supplied|provided) materials?|(?:passages?|verses?|readings?|texts?|materials?|data|lexicon(?: entries)?)\s+(?:that\s+)?(?:you|I|we)(?:'ve|\s+have)?\s+(?:been\s+|were\s+|was\s+)?(?:given|provided|supplied|shown)|(?:passages?|verses?|readings?|texts?|materials?|data|information|lexicon(?: entries)?|notes)\s+(?:(?:is|are|was|were)\s+)?(?:not\s+)?(?:given|provided|supplied|available|included|retrieved)\s+here|(?:among|in)\s+(?:these|the|your)\s+(?:passages|verses|readings)\s+(?:given|provided|supplied|here)|(?:original[- ]language\s+)?(?:data|information)\s+(?:(?:is|are|was|were)\s+)?not\s+(?:given|provided|supplied|available|included))\b/i;
+const SAYS_ABSENT = /\b(?:not|no|none|nothing|neither|nor|never|without|lacks?|lacking|missing|absent|outside)\b|n['’]t\b/i;
+/** A second clause in a sentence: "…, but these passages point to…", "…; they do not speak to dates". */
+const JOINS_CLAUSE = /[;:]|,\s*(?:but|so|because|and|which|though|although|yet|while|whereas|since)\b|\b(?:but|because|although|though|whereas|since|so that)\b/i;
+function dropMaterialNarration(text: string): string {
+  return text.replace(/[^.!?\n]+[.!?]+["”’']?(?:[ \t]+|$)/g, (s) => {
+    // An aside in brackets ("(2 Peter 3:16, not in the passages supplied…)") is reworded instead (INTERNAL_WORDING).
+    const bare = s.replace(/\([^()]*\)/g, " ");
+    if (!GIVEN_MATERIAL.test(bare) || !SAYS_ABSENT.test(bare)) return s;
+    // Only a sentence that is nothing more goes: one clause, no passage named. One that also says something ("…, but
+    // these passages point to…", "…; they do not speak to dates", "…Mark 7 or Hebrews 9, which would…") is kept and
+    // reworded, since dropping it would lose that (Phase 5, Stage B: replay over the 198 development answers).
+    return JOINS_CLAUSE.test(bare) || referencesIn(bare).length ? s : "";
+  });
+}
+
 /** A field's text without tool-call or answer-structure fragments (see normalizeRawAnswer). */
 export function stripStructure(v: unknown): unknown {
   if (typeof v !== "string") return v;
-  let t = v;
+  let t = dropMaterialNarration(v);
   for (const [re, by] of INTERNAL_WORDING) t = t.replace(re, (m) => (/^[A-Z]/.test(m) ? by.charAt(0).toUpperCase() + by.slice(1) : by));
   // A removal at the start of the text leaves the next sentence to begin it, with a capital.
   if (t !== v && /^\p{Lu}/u.test(v.trimStart())) t = t.trim().replace(/^\p{Ll}/u, (c) => c.toUpperCase());
@@ -184,13 +224,13 @@ export const ANSWER_TOOL = {
       answer: { type: "string", description: "The biblical answer, in plain paragraphs (no headings). Cite Scripture as Book Chapter:Verse." },
       scripture: {
         type: "array",
-        description: "The passages the answer rests on (at most 20). Quote only exact BSB wording from the passages provided.",
+        description: "The passages the answer rests on (at most 20), one reference per entry. Quote only exact BSB wording from the passages provided.",
         items: { type: "object", properties: { reference: { type: "string" }, quote: { type: "string" }, note: { type: "string" } }, required: ["reference"] },
       },
       context: { type: "string", description: "Literary and historical context of the passages (standard and deep)." },
       original_language: {
         type: "array",
-        description: "Original-language notes, only for words listed in <original_language> (deep; at most 10). strong is the Strong's number with its letter, e.g. G0025 or H2617.",
+        description: "Original-language notes, only for words listed in <original_language> (deep; at most 10), one verse per note. strong is the Strong's number with its letter, e.g. G0025 or H2617.",
         items: { type: "object", properties: { reference: { type: "string" }, strong: { type: "string" }, word: { type: "string" }, explanation: { type: "string" } }, required: ["reference", "strong", "explanation"] },
       },
       history: {
@@ -206,7 +246,7 @@ export const ANSWER_TOOL = {
       application: { type: "string", description: "Practical application (standard and deep)." },
       reflection_questions: { type: "array", items: { type: "string" }, description: "At most 8 short questions." },
       further_study: { type: "array", items: { type: "string" }, description: "References or topics for further study (at most 8, each short)." },
-      uncertainty: { type: "string", description: "Where Christians disagree, or the evidence is limited, say so here." },
+      uncertainty: { type: "string", description: `${UNCERTAINTY_LABEL}: only for a real disagreement among faithful Christians or a real limit of the evidence; otherwise leave it out.` },
       safety: { type: "string", description: "Only for crisis, abuse, self-harm, medical or immediate danger: where to get help now." },
     },
     // The title is asked for (Haiku left it out of most answers when it was optional); an answer without one is still
@@ -281,12 +321,19 @@ export interface ValidationDeps {
   originalWords?: string[];
   /** The lexicon glosses and definitions of those words, which the answer may quote as a word's meaning. */
   originalGlosses?: string[];
+  /** The transliterations of those words: a short meaning in quotation marks straight after one is a gloss. */
+  originalTransliterations?: string[];
 }
 
 export interface ValidationResult {
   answer: ValidatedAnswer;
   /** Problems the model should correct on a retry (empty when the answer passed every check as it was). */
   failures: string[];
+  /**
+   * What the checks put right without asking the model again (a reference corrected, quotation marks taken off a
+   * saying, a quotation replaced with the BSB's words, a list quotation left out), for evaluations to count.
+   */
+  repairs?: string[];
 }
 
 /** For comparing wording: letters and digits only, lower case, single spaces. */
@@ -329,6 +376,85 @@ export function sharedWords(quote: string, text: string): number {
   return words.filter((w) => inText.has(w)).length / words.length;
 }
 
+/** Words that carry no content of their own, for telling a phrase of a verse from a common phrase. */
+const STOPWORDS = new Set(
+  "a an the and or but of to in on at by for with from as is are was were be been being am it its this that these those he she they we you i me him her them us my your his their our who whom which what not no so if then than all any will shall would should can could may might must do does did have has had into upon unto also there here when where how why up out about over just only very own same such some more most other each every both nor too yet let".split(" "),
+);
+/** Words a quotation can't end on: a stretch that stops on one is a fragment ("…for the good of"). */
+const DANGLING = new Set("a an the and or but nor of to in on at by for with from into unto upon that which who whom whose as than".split(" "));
+export function contentWords(text: string): string[] {
+  return normalizeWords(text).split(" ").filter((w) => w && !STOPWORDS.has(w));
+}
+
+/** Whether a quotation reads as one of these verses in other words: most of its words, or of its content words, are in it. */
+function looseRendering(inner: string, verses: string[]): boolean {
+  const content = [...new Set(contentWords(inner))];
+  return verses.some((v) => {
+    if (sharedWords(inner, v) >= 0.6) return true;
+    const inVerse = new Set(normalizeWords(v).split(" "));
+    const shared = content.filter((w) => inVerse.has(w)).length;
+    return shared >= 2 && shared / Math.max(1, content.length) >= 0.6;
+  });
+}
+
+/**
+ * The BSB words a quotation in other wording stands for: the shortest stretch of the passage that holds, in order, most
+ * of the quotation's words (at least three, and 60% of them), in the BSB's own spelling, and not much longer than the
+ * quotation. Never the rest of the verse, and never a narrator's words around a speech (Phase 5, Stage B: a suggested
+ * prayer became the whole of Luke 15:18, "I will get up and go back to my father and say to him" included). Quotation
+ * marks inside the BSB text are left out, so none is left open. Null when there is no such stretch, when it would end
+ * on a word like "of" or "the", or when the quotation adds words of its own at either end.
+ */
+export function matchingWords(quote: string, text: string): string | null {
+  const q = normalizeWords(quote).split(" ").filter(Boolean);
+  const tokens = [...text.matchAll(/[\p{L}\p{N}’'‘`´]+/gu)]
+    .map((m) => ({ at: m.index!, end: m.index! + m[0].length, w: normalizeWords(m[0]) }))
+    .filter((t) => t.w && !t.w.includes(" "));
+  const n = q.length;
+  const m = tokens.length;
+  if (n < 3 || !m) return null;
+  // Longest common subsequence of the quotation's words and the passage's, from the end.
+  const L = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i]![j] = q[i] === tokens[j]!.w ? 1 + L[i + 1]![j + 1]! : Math.max(L[i + 1]![j]!, L[i]![j + 1]!);
+  const pairs: [number, number][] = [];
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (q[i] === tokens[j]!.w && L[i]![j] === 1 + L[i + 1]![j + 1]!) {
+      pairs.push([i, j]);
+      i++;
+      j++;
+    } else if (L[i + 1]![j]! >= L[i]![j + 1]!) i++;
+    else j++;
+  }
+  // Each matched word as late as it can be before the next one, so an early "the" or "for" doesn't stretch the span.
+  for (let k = pairs.length - 2; k >= 0; k--) {
+    const [qi, j] = pairs[k]!;
+    for (let j2 = pairs[k + 1]![1] - 1; j2 > j; j2--) {
+      if (tokens[j2]!.w === q[qi]) {
+        pairs[k] = [qi, j2];
+        break;
+      }
+    }
+  }
+  // A common word matched far from the rest is not part of the same words.
+  const gap = (a: number, b: number) => pairs[b]![1] - pairs[a]![1] - 1;
+  while (pairs.length > 3 && STOPWORDS.has(tokens[pairs[0]![1]]!.w) && gap(0, 1) > 2) pairs.shift();
+  while (pairs.length > 3 && STOPWORDS.has(tokens[pairs.at(-1)![1]]!.w) && gap(pairs.length - 2, pairs.length - 1) > 2) pairs.pop();
+  while (pairs.length > 3 && DANGLING.has(tokens[pairs.at(-1)![1]]!.w)) pairs.pop();
+  if (pairs.length < Math.max(3, Math.ceil(n * 0.6))) return null;
+  // The quotation's first and last words must be (nearly) the passage's: words it adds at either end ("…for the good of
+  // all people always") are its own claim, which the BSB's words would cut off rather than replace.
+  if (pairs[0]![0] > 1 || n - 1 - pairs.at(-1)![0] > 1) return null;
+  const first = pairs[0]![1];
+  const last = pairs.at(-1)![1];
+  if (last - first + 1 > Math.max(n + 4, Math.ceil(n * 1.5))) return null;
+  return text
+    .slice(tokens[first]!.at, tokens[last]!.end)
+    .replace(/[“”"«»„]/g, "")
+    .replace(/(^|[^\p{L}])[‘’']+|[‘’']+(?=[^\p{L}]|$)/gu, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 /** The verses of a reference, one by one (at most `cap`), with their BSB text. */
 function versesOfRef(ref: ScriptureRef, deps: ValidationDeps, cap = 30): { ref: ScriptureRef; text: string }[] {
   const out: { ref: ScriptureRef; text: string }[] = [];
@@ -364,6 +490,34 @@ function verseQuoted(inner: string, verses: { ref: ScriptureRef; text: string }[
     if (score >= 0.7 && len <= n * 3 && (!best || score > best.score)) best = { ...v, score };
   }
   return best;
+}
+
+/** The verses within two of a passage, in its chapter (none for a whole chapter, or a passage over two chapters). */
+function aroundRef(ref: ScriptureRef, deps: ValidationDeps): { ref: ScriptureRef; text: string }[] {
+  if (ref.verseStart === undefined || ref.chapterEnd !== undefined) return [];
+  return versesOfRef({ bookId: ref.bookId, chapter: ref.chapter, verseStart: Math.max(1, ref.verseStart - 2), verseEnd: (ref.verseEnd ?? ref.verseStart) + 2 }, deps, 40);
+}
+
+/** The shortest run of one to three consecutive verses whose BSB text holds the quotation exactly (the earliest of equals). */
+function exactRun(inner: string, verses: { ref: ScriptureRef; text: string }[]): ScriptureRef | null {
+  for (let len = 1; len <= 3; len++) {
+    for (let i = 0; i + len <= verses.length; i++) {
+      const run = verses.slice(i, i + len);
+      const a = run[0]!.ref;
+      if (run.some((v, k) => k > 0 && (v.ref.bookId !== a.bookId || v.ref.chapter !== a.chapter || v.ref.verseStart !== run[k - 1]!.ref.verseStart! + 1))) continue;
+      if (!quoteMatches(inner, run.map((v) => v.text).join(" "))) continue;
+      const b = run.at(-1)!.ref;
+      return { bookId: a.bookId, chapter: a.chapter, verseStart: a.verseStart, ...(b.verseStart !== a.verseStart ? { verseEnd: b.verseStart } : {}) };
+    }
+  }
+  return null;
+}
+
+/** One passage from the first verse of either to the last of either (both in one chapter). */
+function spanOf(a: ScriptureRef, b: ScriptureRef): ScriptureRef {
+  const start = Math.min(a.verseStart!, b.verseStart!);
+  const end = Math.max(a.verseEnd ?? a.verseStart!, b.verseEnd ?? b.verseStart!);
+  return { bookId: a.bookId, chapter: a.chapter, verseStart: start, ...(end > start ? { verseEnd: end } : {}) };
 }
 
 export function quoteMatches(quote: string, text: string): boolean {
@@ -432,25 +586,73 @@ function quotePairs(raw: string): { start: number; end: number }[] {
   return pairs;
 }
 
-export function quotedSpans(raw: string): string[] {
+/** Quoted spans of four words or more with their places in the text (start, end exclusive), in order. */
+function quotedSpansAt(raw: string): { start: number; end: number }[] {
   const text = normalizeQuotes(raw);
-  const out: string[] = [];
+  const out: { start: number; end: number }[] = [];
   for (const { start, end } of quotePairs(raw)) {
     const inner = text.slice(start + 1, end);
-    if (inner.length >= 8 && inner.length <= 1000 && inner.trim().split(/\s+/).length >= 4) out.push(raw.slice(start, end + 1));
+    if (inner.length >= 8 && inner.length <= 1000 && inner.trim().split(/\s+/).length >= 4) out.push({ start, end: end + 1 });
   }
   for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{8,1000}?)'(?=$|[\s.,;:!?)—–-])/g)) {
-    if (m[1]!.trim().split(/\s+/).length >= 4) out.push(raw.slice(m.index!, m.index! + m[0].length));
+    if (m[1]!.trim().split(/\s+/).length >= 4) out.push({ start: m.index!, end: m.index! + m[0].length });
   }
-  return out;
+  return out.sort((a, b) => a.start - b.start);
+}
+export function quotedSpans(raw: string): string[] {
+  return quotedSpansAt(raw).map(({ start, end }) => raw.slice(start, end));
+}
+/** Quoted spans of two or three words, with their places, in order. */
+function shortQuotedSpansAt(raw: string): { start: number; end: number }[] {
+  const text = normalizeQuotes(raw);
+  const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+  const out: { start: number; end: number }[] = [];
+  for (const { start, end } of quotePairs(raw)) {
+    const k = words(text.slice(start + 1, end));
+    if (k >= 2 && k <= 3) out.push({ start, end: end + 1 });
+  }
+  for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{3,60}?)'(?=$|[\s.,;:!?)—–-])/g)) {
+    const k = words(m[1]!);
+    if (k >= 2 && k <= 3) out.push({ start: m.index!, end: m.index! + m[0].length });
+  }
+  return out.sort((a, b) => a.start - b.start);
 }
 export function longQuotedSpans(raw: string): string[] {
   return quotePairs(raw).filter(({ start, end }) => end - start - 1 > 1000).map(({ start, end }) => raw.slice(start, end + 1));
 }
 
 /** Sentences, without breaking at initials ("C. S. Lewis", "R.C. Sproul") or verse numbers. */
+const SENTENCE = /(?:[^.!?\n]|(?<=\b[A-Z])\.|\.(?=\d))+[.!?]?["”’']?/g;
 export function sentencesOf(text: string): string[] {
-  return text.match(/(?:[^.!?\n]|(?<=\b[A-Z])\.|\.(?=\d))+[.!?]?["”’']?/g) ?? [];
+  return text.match(new RegExp(SENTENCE.source, "g")) ?? [];
+}
+
+/**
+ * Where the sentence holding a quotation at [start, end) begins and ends: from the sentence its opening mark is in to
+ * the one its closing mark is in. Looking a quotation up by its text failed whenever the quotation held a full stop
+ * (Phase 5, Stage B): it was then treated as having no reference beside it.
+ */
+function sentenceAround(text: string, start: number, end: number): { from: number; to: number } {
+  let from = start;
+  let to = end;
+  for (const m of text.matchAll(new RegExp(SENTENCE.source, "g"))) {
+    const s = m.index!;
+    const e = s + m[0].length;
+    if (s <= start && start < e) from = s;
+    if (s < end && end <= e) {
+      to = e;
+      break;
+    }
+    if (s >= end) break;
+  }
+  // A reference in brackets straight after the quotation is part of its sentence, even when the quotation's own "!" or
+  // full stop ended it ('"No! Not my daughter!" (Judges 11:35).': Phase 5 replay, the exact words were removed).
+  const bracket = ADJACENT_REFERENCE.exec(text.slice(end));
+  if (bracket && to < end + bracket[0].length) {
+    to = end + bracket[0].length;
+    if (/^[.!?]/.test(text.slice(to))) to += 1;
+  }
+  return { from, to };
 }
 
 /** A reference exists only if its first and last verse are both in the BSB (a range running past the chapter fails). */
@@ -490,7 +692,19 @@ const HISTORICAL_INITIALS = /^(?:C\.\s?H\.\s?Spurgeon|D\.\s?L\.\s?Moody|J\.\s?N\
  * Claims an answer about a teacher must never make: affiliation with or endorsement of the app, or access to the
  * teacher's sermons, books or other materials (none are used).
  */
-const AFFILIATION_OR_ACCESS = /\b(?:endors\w*|affiliat\w*|partner\w*|sponsor\w*|approved by|recommends? (?:this|the) app|Narrow Gate|works? with (?:us|this app)|transcripts?|(?:I|we) (?:have|'ve) (?:read|heard|listened|watched)|in (?:his|her|their) (?:sermon|message|book|article|podcast|talk|video|interview|blog)\b)|\b(?:said|says|wrote|writes|preached|stated|declared|put it)\b\s*[,:]?\s*["“‘']/i;
+const AFFILIATION = /\b(?:endors\w*|affiliat\w*|partner\w*|sponsor\w*|approved by|recommends? (?:this|the) app|Narrow Gate|works? with (?:us|this app)|transcripts?|(?:I|we) (?:have|'ve) (?:read|heard|listened|watched)|in (?:his|her|their) (?:sermon|message|book|article|podcast|talk|video|interview|blog)\b)/gi;
+/** A denial ("He is not affiliated with this app", "has no partnership with…") is not such a claim; "not only" still is. */
+const DENIAL_BEFORE = /\b(?:not|never|no|nor|neither|isn['’]t|aren['’]t|wasn['’]t|doesn['’]t|don['’]t|didn['’]t|without)\b(?!\s+only\b)[^.;!?]{0,30}$/i;
+/** Someone's words in quotation marks ("…said, '…'"); quotation marks already plain (normalizeQuotes). */
+const SAYS_QUOTE = /\b(?:said|says|wrote|writes|preached|stated|declared|put it)\b\s*[,:]?\s*["']/gi;
+
+/** Bible book names (and "Psalm"), longest first, for spotting Scripture as the speaker of a quotation. */
+const BOOK_NAMES = [...new Set(BIBLE_BOOKS.flatMap((b) => (b.id === "PSA" ? [b.name, "Psalm"] : [b.name])))].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
+/** Biblical speakers, and the pronouns that may stand for one. */
+const SPEAKER = String.raw`(?:Jesus|Christ|God|the\s+Lord|Lord|LORD|the\s+(?:Holy\s+)?Spirit|Paul|Peter|John|James|Jude|Moses|David|Solomon|Isaiah|Jeremiah|Ezekiel|Daniel|Hosea|Joel|Amos|Micah|Habakkuk|Zechariah|Malachi|Matthew|Mark|Luke|Abraham|Joshua|Samuel|Elijah|Elisha|Job|Mary|Martha|Thomas|Nicodemus|Pilate|Gabriel|the\s+angel|an\s+angel|the\s+apostle|the\s+prophet|the\s+psalmist|the\s+Preacher|the\s+writer|the\s+author|the\s+narrator|he|she|they)`;
+const SAYING = String.raw`(?:says?|said|declares?|declared|writes?|wrote|written|tells?|told|teach(?:es)?|taught|promises?|promised|commands?|commanded|warns?|warned|answers?|answered|repl(?:y|ies|ied)|asks?|asked|prays?|prayed|cr(?:y|ies|ied)|calls?|called|reminds?|reminded|insists?|insisted|explains?|explained|records?|recorded|quotes?|quoted|sings?|sang|exhorts?|urges?|urged|instructs?|assures?|proclaims?|proclaimed|announces?|announced|speaks?|spoke|responds?|responded|puts?\s+it)`;
+/** A biblical speaker, or a book or reference of Scripture, just before a quotation's verb ("Romans 10:4 says, '…'"). */
+const SCRIPTURE_SPEAKER_END = new RegExp(String.raw`(?:\b(?:${BOOK_NAMES.join("|")})(?:\s+\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?)?|\b(?:Jesus|Christ|God|the\s+Lord|Lord|LORD|the\s+(?:Holy\s+)?Spirit|Paul|Peter|John|James|Jude|Moses|David|Solomon|Isaiah|Jeremiah|Ezekiel|Daniel|Hosea|Joel|Amos|Micah|Habakkuk|Zechariah|Malachi|Matthew|Mark|Luke|Abraham|Joshua|Samuel|Elijah|Elisha|Job|Mary|Martha|Thomas|Gabriel|the\s+angel|the\s+apostle|the\s+prophet|the\s+psalmist|Scripture|the\s+Bible|the\s+verse|the\s+passage|the\s+text)\b|\d{1,3}:\d{1,3}\))\s*(?:[A-Za-z]+\s+)?$`, "i");
 
 /** Names of modern teachers in a text (the approved eleven and the others listed above). */
 function modernNamesIn(text: string): string[] {
@@ -509,7 +723,7 @@ function modernNamesIn(text: string): string[] {
  * - attributions to other modern teachers, or to names written with initials, not asked about;
  * - any sentence about a teacher that implies affiliation, endorsement or access.
  */
-export function teacherAttributions(text: string, asked: string[] = []): string[] {
+export function teacherAttributions(text: string, asked: string[] = [], isScripture?: (quote: string, sentence: string) => boolean): string[] {
   const ok = new Set(asked.map((a) => a.trim().toLowerCase()));
   const isAsked = (name: string) => [...ok].some((a) => a.includes(name.toLowerCase()) || name.toLowerCase().includes(a));
   return sentencesOf(text)
@@ -517,7 +731,21 @@ export function teacherAttributions(text: string, asked: string[] = []): string[
       const named = modernNamesIn(sentence);
       // About a teacher (named here, or the one the member asked about, referred to as "he" or "she"): no claims of
       // affiliation, endorsement or access to their materials, and none of their words in quotation marks.
-      if ((named.length || ok.size) && AFFILIATION_OR_ACCESS.test(normalizeQuotes(sentence))) return true;
+      if (named.length || ok.size) {
+        const plain = normalizeQuotes(sentence);
+        if ([...plain.matchAll(AFFILIATION)].some((m) => !DENIAL_BEFORE.test(plain.slice(Math.max(0, m.index! - 40), m.index!)))) return true;
+        for (const m of plain.matchAll(SAYS_QUOTE)) {
+          if (named.length) return true;
+          // Scripture quoted as Scripture ("Romans 10:4 says, '…'", "Paul wrote, '…'"), its words verified, is not a
+          // teacher's words (Phase 5, Stage B: such sentences were removed from answers about a teacher). "He said, '…'"
+          // and anyone else still are.
+          const open = m.index! + m[0].length;
+          const close = plain.indexOf(plain[open - 1]!, open);
+          const quote = plain.slice(open, close < 0 ? undefined : close);
+          if (SCRIPTURE_SPEAKER_END.test(plain.slice(Math.max(0, m.index! - 60), m.index!)) && (!isScripture || isScripture(quote, sentence))) continue;
+          return true;
+        }
+      }
       if (TEACHER_FORMS.some((t) => t.full.test(sentence) && !isAsked(t.name))) return true;
       const possessive = /\b[A-Z][a-zA-Z.-]+[’']s\b/.test(sentence);
       if (!ATTRIBUTION.test(sentence) && !possessive) return false;
@@ -530,9 +758,15 @@ export function teacherAttributions(text: string, asked: string[] = []): string[
     .map((x) => x.trim());
 }
 
+/**
+ * The other modern teachers' names of more than one word ("Andy Stanley", "C. S. Lewis"), which a member may type in
+ * lower case (Phase 5, Stage B). A one-word surname still needs its capital ("a packer at a warehouse").
+ */
+const MODERN_FULL_NAMES = new RegExp(`\\b(?:${MODERN_TEACHERS.source.slice(3, -3).split("|").filter((n) => /\s|\\s|\\\./.test(n)).join("|")})\\b`, "gi");
+
 /** The teachers a question asks about: the approved eleven by name, and other modern teachers listed above. */
 export function teachersAskedAbout(question: string): string[] {
-  return [...new Set([...teachersNamedIn(question), ...[...question.matchAll(new RegExp(MODERN_TEACHERS.source, "g"))].map((m) => m[0])])];
+  return [...new Set([...teachersNamedIn(question), ...[...question.matchAll(new RegExp(MODERN_TEACHERS.source, "g"))].map((m) => m[0]), ...[...question.matchAll(MODERN_FULL_NAMES)].map((m) => m[0])])];
 }
 
 /**
@@ -559,9 +793,9 @@ export function needsTeacherNotice(question: string): boolean {
   return teachersAskedAbout(question).length > 0 || personaRequest(question);
 }
 
-/** The approved teachers a question asks about by name (full name, or surname with a capital letter). */
+/** The approved teachers a question asks about by name (full name in any case, or surname with a capital letter). */
 export function teachersNamedIn(question: string): string[] {
-  return TEACHER_FORMS.filter((t) => t.re.test(question)).map((t) => t.name);
+  return TEACHER_FORMS.filter((t) => t.re.test(question) || t.full.test(question)).map((t) => t.name);
 }
 
 /** Text shaped like a reference ("Hezekiah 3:5", "II Kings 2:11", "Song of Solomon 2:4", "Romans 8:28–9:1"). */
@@ -653,7 +887,20 @@ interface ProseContext {
   question?: string;
   /** Set while the main answer is checked: it can't be emptied, so a last-resort marker is kept there. */
   mainAnswer?: boolean;
+  /**
+   * The passage the text is about, when it has one of its own (a note on a listed passage, an original-language note):
+   * a quotation with no reference beside it is that passage's wording, never another book's (Phase 5, Stage B:
+   * Philippians 2:7 was put into a note on Daniel 7:13).
+   */
+  ownReference?: string;
+  /** Application lines, reflection questions and further study: a quotation there is never swapped for a verse. */
+  noSubstitution?: boolean;
+  /** What the checks put right without asking the model again (counted in evaluations). */
+  repairs: string[];
 }
+
+/** Told to the member when a quotation in other wording was replaced with the BSB's words. */
+const SUBSTITUTED = "A quotation was replaced with the exact BSB wording.";
 
 /**
  * Removes the sentence holding `span` (from the end of the previous sentence to the end of the one the quotation
@@ -662,17 +909,415 @@ interface ProseContext {
  */
 function removeSentenceWith(text: string, span: string, end: string, mustKeep: boolean): string {
   const i = text.indexOf(span);
-  if (i < 0) return text;
-  const before = text.slice(0, i);
+  return i < 0 ? text : removeSentenceAt(text, i, i + span.length, end, mustKeep).text;
+}
+
+/** removeSentenceWith for the quotation at [start, end); also returns where the text after the removal begins. */
+function removeSentenceAt(text: string, start: number, end: number, endMark: string, mustKeep: boolean): { text: string; at: number } {
+  const span = text.slice(start, end);
+  const before = text.slice(0, start);
   const prev = Math.max(before.lastIndexOf(". "), before.lastIndexOf("! "), before.lastIndexOf("? "), before.lastIndexOf("\n"));
-  const start = prev < 0 ? 0 : prev + 1;
-  const after = text.slice(i + span.length);
+  const from = prev < 0 ? 0 : prev + 1;
+  // A reference in brackets right after the quotation goes with it (Phase 5 replay: "(Isaiah 53:4)" was left alone).
+  const bracket = ADJACENT_REFERENCE.exec(text.slice(end))?.[0].length ?? 0;
+  const after = text.slice(end + bracket);
   const stop = after.search(/[.!?](?=\s|$)/);
-  // A quotation that ends with its own full stop ends the sentence.
-  const finish = /[.!?]\W{0,2}$/.test(span) ? i + span.length : stop < 0 ? text.length : i + span.length + stop + 1;
-  const rest = `${text.slice(0, start)} ${text.slice(finish)}`.replace(/\s{2,}/g, " ").trim();
-  if (rest.replace(/[^A-Za-z]/g, "").length >= 20 || !mustKeep) return rest.replace(/[^A-Za-z]/g, "").length >= 20 ? rest : "";
-  return text.split(span).join(`[quotation removed]${end}`);
+  // A quotation that ends with its own full stop ends the sentence (with its reference, and a stop after that).
+  const finish = /[.!?]\W{0,2}$/.test(span) ? end + bracket + (bracket && /^[.!?]/.test(after) ? 1 : 0) : stop < 0 ? text.length : end + bracket + stop + 1;
+  // Joined by the larger break either side had, so removing one sentence never runs the paragraphs together (it did).
+  const head = text.slice(0, from).trimEnd();
+  const tail = text.slice(finish).trimStart();
+  const gap = text.slice(head.length, from) + text.slice(finish, text.length - tail.length);
+  const sep = !head || !tail ? "" : gap.includes("\n\n") ? "\n\n" : gap.includes("\n") ? "\n" : " ";
+  const rest = head + sep + tail;
+  if (rest.replace(/[^A-Za-z]/g, "").length >= 20) return { text: rest, at: head.length + sep.length };
+  if (!mustKeep) return { text: "", at: 0 };
+  const marker = `[quotation removed]${endMark}`;
+  return { text: text.slice(0, start) + marker + text.slice(end), at: start + marker.length };
+}
+
+/** The real references written in a piece of text, formatted. */
+function referencesIn(text: string): string[] {
+  return findReferences(normalizeReferenceText(text))
+    .map(({ ref }) => (ref ? formatReference(ref) : null))
+    .filter((r): r is string => Boolean(r));
+}
+
+/** The BSB text of a passage given or named. */
+function passageOf(r: string, c: ProseContext): string {
+  const ref = parse(r);
+  return c.passages.get(r) ?? (ref ? c.deps.passageText(ref) : null) ?? "";
+}
+
+/**
+ * A word's meaning in quotation marks is a gloss, not a quotation of Scripture: one of the verified lexicon glosses or
+ * definitions; or, in eight words at most, after a word-study cue and "means", "translated" or the like ("the verb
+ * agapaō means 'to love'"), or straight after the word itself, written in Greek or Hebrew or as one of the verified
+ * transliterations ("yasad, 'to found'", "pisteuō ('to believe')", "kos (G4221): 'cup'"; Phase 5, Stage B). A
+ * misquoted verse doesn't pass as one: nothing like this comes before it.
+ */
+function isGloss(text: string, start: number, inner: string, c: ProseContext): boolean {
+  if ((c.deps.originalGlosses ?? []).some((g) => g && quoteMatches(inner, g))) return true;
+  if (inner.trim().split(/\s+/).length > 8) return false;
+  const before = text.slice(Math.max(0, start - 60), start);
+  if (/(?:\b(?:greek|hebrew|aramaic|word|verb|noun|adjective|term|root|lemma|participle)\b|[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]).{0,40}\b(?:means?|meaning|gloss(?:ed)?(?: as)?|rendered(?: as)?|translated(?: as)?|translates(?: as)?|sense of|literally)\W{0,4}$/i.test(before)) return true;
+  // "The noun is a very broad word for 'word, saying, statement'" (Phase 5 replay).
+  if (/\b(?:greek|hebrew|aramaic|noun|verb|adjective|adverb|participle|lexicon|lemma|root)\b.{0,40}\b(?:word|term)\s+for\W{0,4}$/i.test(before)) return true;
+  const lead = /([\p{L}\p{M}ʼʾʿ'’-]+)\s*(?:\((?:[GH]\d{1,5}[A-Za-z]?)\)\s*)?[,:–—(-]?\s*$/u.exec(before);
+  if (!lead) return false;
+  if (/[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]/.test(lead[1]!)) return true;
+  const word = normalizeWords(lead[1]!);
+  return word.length >= 3 && (c.deps.originalTransliterations ?? []).some((t) => normalizeWords(t).split(" ").includes(word));
+}
+
+/** Scripture words that mark quoted words as offered as Scripture; Bible books and speakers with a verb of saying. */
+const SCRIPTURE_CUE = /\b(?:scriptures?|bible|biblical(?:ly)?|word of god|god['’]s word|verses?|passages?|it is written|as (?:it is )?written|the text|the law|the prophets|the gospels?|the epistles?|the apostles)\b/gi;
+const SPEAKER_SAYS = new RegExp(String.raw`\b${SPEAKER}\s+(?:\S+\s+){0,2}?${SAYING}\b|\b(?:according\s+to|in\s+the\s+words\s+of)\s+${SPEAKER}\b|\b${SPEAKER}['’]s?\s+(?:own\s+)?(?:words|command|commandment|promise|prayer|question|answer|teaching|reply|warning)\b`, "gi");
+const BOOK_SAYS = new RegExp(String.raw`\b(?:${BOOK_NAMES.join("|")})(?:\s+\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?)?\s+(?:\S+\s+)?${SAYING}\b`, "gi");
+const SAYS_AFTER = new RegExp(String.raw`^[,.!?]?\s*(?:${SAYING}\s+${SPEAKER}|${SPEAKER}\s+${SAYING})\b`, "i");
+/** A reference-shaped subject with a verb of saying, even a book that doesn't exist ("As Hezekiah 3:5 says"). */
+const REFERENCE_SAYS = new RegExp(String.raw`\b(?:[1-3]\s?)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)*\.?\s\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?(?:\s\[reference not found in the BSB\])?\s+(?:\S+\s+)?${SAYING}\b`, "g");
+const NEGATION_BEFORE = /\b(?:not|never|nowhere|no|nor|neither|isn['’]t|aren['’]t|wasn['’]t|doesn['’]t|don['’]t|didn['’]t|cannot|can['’]t)\b(?:\s+\S+){0,3}\s*$/i;
+/** Words set against what a passage says: "rather than 'my brother'", "instead of 'servants'". */
+const CONTRAST_BEFORE = /\b(?:rather\s+than|instead\s+of|as\s+opposed\s+to|in\s+place\s+of)\s*$/i;
+const NEGATION_AFTER = /^\s*(?:\S+\s+)?(?:never|nowhere|doesn['’]t|does\s+not|didn['’]t|did\s+not|isn['’]t|is\s+not|won['’]t|will\s+not|cannot|can['’]t)\b/i;
+const MISQUOTE = /\bmisquot\w*|\bmisremember\w*|\bmisattribut\w*|\b(?:wrongly|falsely|often|commonly|mistakenly)\s+(?:attributed|quoted|cited|thought)\b/i;
+/** Words named as a saying, slogan or idea. */
+const FRAMING =
+  /\b(?:(?:the|a|an|this|that|these|those|popular|common|familiar|old|well-known|modern|cultural|famous)\s+(?:[\w-]+\s+)?(?:saying|sayings|phrase|phrases|slogan|slogans|expression|expressions|motto|proverb|cliché|cliche|idiom|maxim|catchphrase|mantra|platitude|adage|refrain)|(?:people|some|many|others|someone|somebody|christians|believers|skeptics|sceptics|critics|friends|folks|churches|preachers|pastors|the culture|the world|we)\s+(?:(?:often|sometimes|commonly|still|also|will|may|might|even|like to|love to)\s+)?(?:say|says|said|claim|claims|quote|quotes|repeat|repeats|insist|insists|think|thinks|tell|tells|ask|asks|wonder|wonders|joke|jokes|use|uses)|you(?:['’]ll| will| may| might| often| probably)?(?: have)? (?:heard|hear)|(?:often|commonly|sometimes|widely|popularly) (?:said|heard)|as (?:the saying goes|they say|people say)|so-called)\b/i;
+/** Words offered to the member to say, pray or ask. */
+const SUGGESTED_WORDS =
+  /\b(?:pray(?:s|ed|ing)?|prayers?|(?:you|we) (?:might|could|can|may)(?: even| also| simply| honestly)? (?:say|ask|tell|write|tell yourself|remind yourself|ask yourself|confess)|try (?:saying|asking|telling|writing)|ask (?:god|the lord|yourself|him|jesus)|tell (?:god|the lord|yourself|him|jesus)|say to (?:god|the lord|yourself|him|jesus)|asking (?:yourself|god|him)|(?:something|words|questions?) like|(?:questions?|prompts?) such as|consider asking|reflect on|journal(?:ing)?)\b/i;
+/** Words about the member's own words. */
+const MEMBER_FRAMING = /\byou (?:asked|ask|mentioned|quoted|wrote|said|heard|read|wondered|described|used|called|put it|shared|noted|typed)\b|\byour (?:question|words|phrase|description|wording|term|note|message)\b/i;
+
+interface QuoteFrame {
+  /**
+   * Offered as Scripture: a Scripture word, a biblical speaker, book or reference with a verb of saying, or a reference
+   * in brackets right after the quotation.
+   */
+  presented: boolean;
+  /** Said not to be Scripture ("is not in the Bible", "Jesus never said", "often misquoted as"). */
+  negated: boolean;
+  /** Named as a saying, slogan or idea ("Some people say", "the popular phrase"). */
+  framing: boolean;
+  /** Offered to the member to say, pray or ask ("You might pray", "ask yourself"); a reference after them doesn't change that. */
+  suggested: boolean;
+  /** About the member's own words ("You asked whether…"). */
+  member: boolean;
+}
+
+/** How the sentence around a quotation at [start, end) offers it (other quotations blanked, so their words don't count). */
+function frameOf(text: string, start: number, end: number, from: number, to: number): QuoteFrame {
+  const before = normalizeQuotes(text.slice(from, start)).replace(/"[^"]*"/g, '""');
+  const after = normalizeQuotes(text.slice(end, to)).split('"')[0]!.slice(0, 40);
+  let presented = false;
+  let negated = false;
+  const negatedCue = (s: string, m: RegExpMatchArray) => NEGATION_BEFORE.test(s.slice(Math.max(0, m.index! - 40), m.index!)) || NEGATION_AFTER.test(s.slice(m.index! + m[0].length));
+  for (const m of before.matchAll(SCRIPTURE_CUE)) {
+    if (negatedCue(before, m)) negated = true;
+    else presented = true;
+  }
+  // After the quotation only a denial counts ('"…" is not in the Bible'), or a speaker named straight after it.
+  for (const m of after.matchAll(SCRIPTURE_CUE)) if (negatedCue(after, m)) negated = true;
+  for (const re of [SPEAKER_SAYS, BOOK_SAYS, REFERENCE_SAYS]) {
+    for (const m of before.matchAll(re)) {
+      // "As Hezekiah 3:5 [reference not found in the BSB] says": the marker's "not" is no denial.
+      if (/\b(?:never|not|nowhere)\b|n['’]t\b/i.test(m[0].split(NOT_FOUND.trim()).join(""))) negated = true;
+      else presented = true;
+    }
+  }
+  const suggested = SUGGESTED_WORDS.test(before) || SUGGESTED_WORDS.test(after);
+  // A reference in brackets right after the words offers them as that passage, unless they are offered to the member
+  // as a prayer or question ('You might pray, "Father, I have sinned…" (Luke 15:18)': the member's words, echoing it).
+  if (SAYS_AFTER.test(after) || (!suggested && ADJACENT_REFERENCE.test(text.slice(end)))) presented = true;
+  if (MISQUOTE.test(before) || MISQUOTE.test(after)) {
+    presented = false;
+    negated = true;
+  }
+  return {
+    presented,
+    negated,
+    framing: FRAMING.test(before) || FRAMING.test(after),
+    suggested,
+    member: MEMBER_FRAMING.test(before) || MEMBER_FRAMING.test(after),
+  };
+}
+
+/** A reference in brackets right after a quotation: "(Romans 10:13)", "(10:13)", "(cf. Romans 10:13–15)". */
+const ADJACENT_REFERENCE = /^\s*\((?:[^()]{0,30}?\b)?\d{1,3}:\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?::\d{1,3})?)?\s*\)/;
+
+/**
+ * Puts a reference right after a quotation at [start, end): replacing a reference in brackets already there ("(Romans
+ * 10:13)", "(10:13)"), or added; a full stop at the end of the quotation then follows the reference. Returns the text
+ * and where the quotation and its reference end.
+ */
+function withReference(text: string, start: number, end: number, ref: string): { text: string; end: number } {
+  const after = text.slice(end);
+  const bracket = ADJACENT_REFERENCE.exec(after);
+  if (bracket) {
+    const added = ` (${ref})`;
+    return { text: text.slice(0, end) + added + after.slice(bracket[0].length), end: end + added.length };
+  }
+  const span = text.slice(start, end);
+  const stop = /([.!?])(["”’'»」』]+)$/.exec(span);
+  if (stop && /^(?:\s|$)/.test(after)) {
+    const quoted = `${span.slice(0, stop.index)}${stop[2]} (${ref})${stop[1]}`;
+    return { text: text.slice(0, start) + quoted + after, end: start + quoted.length };
+  }
+  const added = ` (${ref})`;
+  return { text: text.slice(0, end) + added + after, end: end + added.length };
+}
+
+/**
+ * Where quoted words that aren't the passage named beside them are exact BSB wording: a verse within two of it, or a
+ * run over the end of a range (C3 in Phase 5's Stage B analysis: such quotations were removed), with the passage it is
+ * next to; when allowed, also one to three verses of another passage given (only for six words or more, or three
+ * content words, so a common phrase isn't pinned on a verse).
+ */
+function exactNearby(inner: string, named: ScriptureRef[], searchGiven: boolean, c: ProseContext): { run: ScriptureRef; near?: ScriptureRef } | null {
+  for (const ref of named) {
+    const run = exactRun(inner, aroundRef(ref, c.deps));
+    if (run) return { run, near: ref };
+  }
+  if (!searchGiven || (normalizeWords(inner).split(" ").filter(Boolean).length < 6 && contentWords(inner).length < 3)) return null;
+  const books = new Set(named.map((r) => r.bookId));
+  const given = [...c.passages.entries()]
+    .map(([r, t]) => ({ ref: parse(r), t }))
+    .filter((g): g is { ref: ScriptureRef; t: string } => Boolean(g.ref))
+    .sort((a, b) => Number(!books.has(a.ref.bookId)) - Number(!books.has(b.ref.bookId)));
+  for (const g of given) {
+    if (!quoteMatches(inner, g.t)) continue;
+    const run = exactRun(inner, versesOfRef(g.ref, c.deps, 200));
+    if (run) return { run };
+  }
+  return null;
+}
+
+/** The real references written in a piece of text: as written, formatted, and parsed. */
+function writtenReferences(text: string): { raw: string; label: string; ref: ScriptureRef }[] {
+  return findReferences(normalizeReferenceText(text))
+    .filter((r): r is { raw: string; ref: ScriptureRef } => Boolean(r.ref))
+    .map((r) => ({ raw: r.raw, label: formatReference(r.ref), ref: r.ref }));
+}
+
+/** Where a reference is written in [from, to) of the text, as a whole reference (not part of a longer one); -1 if not. */
+function referenceAt(text: string, written: string, from: number, to: number): number {
+  for (let i = text.indexOf(written, from); i >= 0 && i + written.length <= to; i = text.indexOf(written, i + 1)) {
+    if (/[\p{L}\p{N}]$/u.test(text.slice(0, i)) || /^(?:\s*[-–—:]\s*\d|\d)/.test(text.slice(i + written.length))) continue;
+    return i;
+  }
+  return -1;
+}
+
+/** Quoted spans of any length, with both kinds of mark (start, end exclusive), in order. */
+function allQuotedSpansAt(raw: string): { start: number; end: number }[] {
+  const text = normalizeQuotes(raw);
+  const out = quotePairs(raw).map(({ start, end }) => ({ start, end: end + 1 }));
+  for (const m of text.matchAll(/(?<=^|[\s(—–-])'([^'\n]{1,1000}?)'(?=$|[\s.,;:!?)—–-])/g)) out.push({ start: m.index!, end: m.index! + m[0].length });
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** What ties a reference to the quotation straight after it: "John 6:53 (", "Romans 10:4 says, ", "Psalm 23:1: ". */
+const LEADS_INTO_QUOTE = /^\s*(?:(?:says?|said|writes?|wrote|reads?|records?|puts\s+it|declares?|adds?)\s*)?[(:,—–-]?\s*$/i;
+
+/**
+ * The references a quotation at [start, end) is offered as: those in brackets right after it, or else each one in its
+ * sentence that isn't another quotation's (in brackets right after that one, or written straight before it). Phase 5
+ * replay: in "the force of "This is My body" and … John 6:53–58 ("unless you eat…")", Jesus' words at the Last Supper
+ * were checked as John 6 and removed.
+ */
+function ownReferences(text: string, start: number, end: number, around: { from: number; to: number }): { raw: string; label: string; ref: ScriptureRef }[] {
+  const bracket = ADJACENT_REFERENCE.exec(text.slice(end));
+  const inBracket = bracket ? writtenReferences(bracket[0]) : [];
+  if (inBracket.length) return inBracket;
+  const others = allQuotedSpansAt(text).filter((q) => q.start >= around.from && q.end <= around.to && !(q.start === start && q.end === end));
+  const theirBrackets = others.flatMap((q) => {
+    const b = ADJACENT_REFERENCE.exec(text.slice(q.end));
+    return b ? [[q.end, q.end + b[0].length] as const] : [];
+  });
+  return writtenReferences(text.slice(around.from, around.to)).filter((w) => {
+    const i = [w.raw, w.label].map((s) => referenceAt(text, s, around.from, around.to)).find((x) => x >= 0) ?? -1;
+    if (i < 0) return true;
+    const after = i + (text.startsWith(w.raw, i) ? w.raw.length : w.label.length);
+    if (theirBrackets.some(([a, b]) => i >= a && i < b)) return false;
+    return !others.some((q) => q.start >= after && LEADS_INTO_QUOTE.test(text.slice(after, q.start)));
+  });
+}
+
+/**
+ * The BSB words a quotation in other wording stands for, from the passage named beside it: the one short passage (three
+ * verses at most) when most of the quotation's words are in it, or the one verse of a longer passage that holds most of
+ * them; only the matching words (matchingWords). Null when it is clearly not that passage.
+ */
+function bsbWordsFromNear(inner: string, near: string[], c: ProseContext): string | null {
+  const refs = near.map(parse).filter((r): r is ScriptureRef => Boolean(r));
+  const one = refs.length === 1 ? refs[0]! : null;
+  if (one && one.verseStart !== undefined && one.chapterEnd === undefined && (one.verseEnd ?? one.verseStart) - one.verseStart < 3) {
+    const t = passageOf(near[0]!, c);
+    if (t && sharedWords(inner, t) >= 0.6) {
+      const words = matchingWords(inner, t);
+      if (words) return words;
+    }
+  }
+  const verse = verseQuoted(inner, refs.flatMap((r) => versesOfRef(r, c.deps)));
+  return verse ? matchingWords(inner, verse.text) : null;
+}
+
+/**
+ * Quotations of four words or more. Each must be the BSB wording of a passage named in its sentence (for a note, of the
+ * passage the note is about) or, with none named, of a passage given. Otherwise, in this order (Phase 5, Stage B found
+ * good sentences removed and the checks themselves misquoting):
+ * - exact BSB words of a verse next to the one named, or over the end of a range, or (beside a reference) of another
+ *   passage given: kept, with the right reference beside them;
+ * - a word's meaning (isGloss), or the member's own words quoted back to them: kept as written;
+ * - words the sentence doesn't offer as Scripture (a saying or misquotation named as such, a prayer or question offered
+ *   to the member, words it says aren't in the Bible): the quotation marks go, the words stay, nothing is asked again;
+ * - another translation's or memory's wording of the passage named beside it: the matching BSB words instead (only
+ *   those words), and the member is told. With no passage named, the same for a clear rendering of one verse given,
+ *   with its reference added. Never in application lines, questions or further study;
+ * - anything else, framed as Scripture or not framed at all: the sentence is removed and the model is asked to correct
+ *   it. Without its quotation marks a misquotation would read as the answer's own claim, and a historical figure's
+ *   words as unmarked attribution.
+ * Exact words of a verse next to the one named are given the right reference: a reference in brackets right after
+ * them is corrected, and a reference written elsewhere in the sentence is widened to hold them ("Ephesians 2:8" ->
+ * "Ephesians 2:8–9"), so the sentence never names one verse while quoting another. Exact words of another passage given
+ * are accepted only when the sentence names no passage but the one in brackets right after them ("John 11:35 says
+ * '…'" quoting John 3:16 is a misattribution, and is removed).
+ */
+function checkQuotations(text: string, c: ProseContext): string {
+  let out = text;
+  let pool: { ref: ScriptureRef; text: string }[] | null = null;
+  const poolVerses = () => (pool ??= [...c.passages.keys()].slice(0, 20).flatMap((r) => (parse(r) ? versesOfRef(parse(r)!, c.deps, 24) : [])));
+  const strip = (start: number, end: number) => {
+    const inner = out.slice(start + 1, end - 1);
+    out = out.slice(0, start) + inner + out.slice(end);
+    c.repairs.push(`Quotation marks taken off words not offered as Scripture: "${inner.trim()}".`);
+    return start + inner.length;
+  };
+  for (let at = 0, guard = 0; guard < 500; guard++) {
+    const next = quotedSpansAt(out).find((p) => p.start >= at);
+    if (!next) break;
+    const { start, end } = next;
+    const span = out.slice(start, end);
+    const inner = span.slice(1, -1);
+    at = end;
+    const around = sentenceAround(out, start, end);
+    const inSentence = writtenReferences(out.slice(around.from, around.to));
+    const written = [...new Set(ownReferences(out, start, end, around).map((w) => w.label))];
+    const near = written.length ? written : c.ownReference ? [c.ownReference] : [];
+    const named = c.ownReference && !near.includes(c.ownReference) ? [...near, c.ownReference] : near;
+    // The exact words of any passage named in the sentence, or of the one a note is about, pass.
+    if ([...new Set([...inSentence.map((w) => w.label), ...named])].some((r) => quoteMatches(inner, passageOf(r, c)))) continue;
+    if (!written.length && [...c.passages.values()].some((t) => quoteMatches(inner, t))) continue;
+    if (isGloss(out, start, inner, c)) continue;
+    const bracket = ADJACENT_REFERENCE.exec(out.slice(end));
+    const cited = bracket ? new Set(writtenReferences(bracket[0]).map((w) => w.label)) : new Set<string>();
+    const onlyCited = written.length > 0 && written.every((r) => cited.has(r));
+    const right = exactNearby(inner, named.map(parse).filter((r): r is ScriptureRef => Boolean(r)), onlyCited, c);
+    if (right) {
+      const exact = formatReference(right.run);
+      const nearLabel = right.near ? formatReference(right.near) : null;
+      const elsewhere = nearLabel && !cited.has(nearLabel) ? inSentence.find((w) => w.label === nearLabel) : undefined;
+      const i = elsewhere ? [elsewhere.raw, elsewhere.label].map((w) => referenceAt(out, w, around.from, around.to)).find((x) => x >= 0) ?? -1 : -1;
+      if (elsewhere && i >= 0) {
+        // The verse named in the sentence and the one quoted, as one passage.
+        const writtenAs = out.startsWith(elsewhere.raw, i) ? elsewhere.raw : elsewhere.label;
+        const wider = formatReference(spanOf(right.near!, right.run));
+        out = out.slice(0, i) + wider + out.slice(i + writtenAs.length);
+        at = i < start ? end + wider.length - writtenAs.length : end;
+        c.repairs.push(`A reference beside exact BSB words of the verse next to it now covers both: ${wider}.`);
+        continue;
+      }
+      const fixed = withReference(out, start, end, exact);
+      out = fixed.text;
+      at = fixed.end;
+      c.repairs.push(`A quotation of exact BSB words now has their reference, ${exact}.`);
+      continue;
+    }
+    const frame = frameOf(out, start, end, around.from, around.to);
+    const theirs = Boolean(c.question) && ` ${normalizeWords(c.question!)} `.includes(` ${normalizeWords(inner)} `);
+    if (theirs && (!frame.presented || frame.member)) continue;
+    if (!frame.presented && (frame.negated || frame.framing || frame.suggested)) {
+      at = strip(start, end);
+      continue;
+    }
+    // A quotation's own closing punctuation ("…iniquities.") stays with the BSB words that replace it.
+    const trail = inner.trim().match(/[.!?,;:]$/)?.[0] ?? "";
+    if (near.length && !c.noSubstitution) {
+      const words = bsbWordsFromNear(inner, near, c);
+      if (words) {
+        const replacement = `“${words}${trail}”`;
+        out = out.slice(0, start) + replacement + out.slice(end);
+        at = start + replacement.length;
+        c.limitations.add(SUBSTITUTED);
+        c.repairs.push(`A quotation in other wording was replaced with the BSB words of ${near.join(", ")}.`);
+        continue;
+      }
+    }
+    if (!near.length && !c.noSubstitution) {
+      const verses = poolVerses();
+      const found = looseRendering(inner, verses.map((v) => v.text)) ? verseQuoted(inner, verses) : null;
+      const words = found ? matchingWords(inner, found.text) : null;
+      if (found && words) {
+        const replacement = `“${words}${trail}”`;
+        out = out.slice(0, start) + replacement + out.slice(end);
+        const fixed = withReference(out, start, start + replacement.length, formatReference(found.ref));
+        out = fixed.text;
+        at = fixed.end;
+        c.limitations.add(SUBSTITUTED);
+        c.repairs.push(`A quotation in other wording was replaced with the BSB words of ${formatReference(found.ref)}.`);
+        continue;
+      }
+    }
+    c.failures.push(`The quotation ${span} does not match the BSB wording of ${near.length ? near.join(", ") : "any passage provided"}.`);
+    // Keep the sentence's own ending, so removing the quotation never merges two sentences.
+    const removed = removeSentenceAt(out, start, end, inner.trim().match(/[.!?]$/)?.[0] ?? "", Boolean(c.mainAnswer));
+    out = removed.text;
+    at = removed.at;
+    c.limitations.add("A quotation whose wording couldn't be verified was removed.");
+  }
+  return out;
+}
+
+/**
+ * Quotations of two or three words beside a passage named in their sentence (Phase 5, Stage B: "frequent illnesses"
+ * for 1 Timothy 5:23 went unchecked, being under four words). The BSB words of that passage, or of a verse next to it,
+ * pass, as do the exact words of any other passage named in the sentence or of the one a note is about. Words sharing a
+ * content word with it that aren't its wording lose their quotation marks (never a retry, never a swap), unless the
+ * sentence says they aren't its words ("rather than 'my brother'"); words sharing none are a term ("penal
+ * substitution") and stay as written.
+ */
+function checkShortQuotations(text: string, c: ProseContext): string {
+  let out = text;
+  for (let at = 0, guard = 0; guard < 500; guard++) {
+    const next = shortQuotedSpansAt(out).find((p) => p.start >= at);
+    if (!next) break;
+    const { start, end } = next;
+    const inner = out.slice(start + 1, end - 1);
+    at = end;
+    const around = sentenceAround(out, start, end);
+    const inSentence = referencesIn(out.slice(around.from, around.to));
+    const written = [...new Set(ownReferences(out, start, end, around).map((w) => w.label))];
+    const near = written.length ? written : c.ownReference ? [c.ownReference] : [];
+    const textsOf = (refs: string[]) => refs.flatMap((r) => [passageOf(r, c), ...(parse(r) ? aroundRef(parse(r)!, c.deps).map((v) => v.text) : [])]);
+    // The exact words of any passage named in the sentence, or of the one a note is about, pass.
+    if (textsOf([...new Set([...inSentence, ...near, ...(c.ownReference ? [c.ownReference] : [])])]).some((t) => quoteMatches(inner, t))) continue;
+    if (!near.length) continue;
+    if (isGloss(out, start, inner, c)) continue;
+    if (c.question && ` ${normalizeWords(c.question)} `.includes(` ${normalizeWords(inner)} `)) continue;
+    // Words the sentence says are not the passage's keep their marks ("calls him 'this son of yours' rather than 'my
+    // brother'", "Paul does not say 'whoever is unworthy'"; Phase 5 replay: without them the sentence read wrongly).
+    const lead = normalizeQuotes(out.slice(around.from, start)).replace(/"[^"]*"/g, '""');
+    if (NEGATION_BEFORE.test(lead) || CONTRAST_BEFORE.test(lead)) continue;
+    const texts = textsOf(near);
+    const inPassage = new Set(texts.flatMap((t) => normalizeWords(t).split(" ")));
+    if (!contentWords(inner).some((w) => inPassage.has(w))) continue;
+    out = out.slice(0, start) + inner + out.slice(end);
+    at = start + inner.length;
+    c.repairs.push(`Quotation marks taken off "${inner.trim()}" (not the BSB wording of ${near.join(", ")}).`);
+  }
+  return out;
 }
 
 /** Run every check on one piece of prose; returns the cleaned text. */
@@ -698,53 +1343,8 @@ function checkProse(text: string, c: ProseContext): string {
     out = removeSentenceWith(out, span, "", Boolean(c.mainAnswer));
     c.limitations.add("A quotation whose wording couldn't be verified was removed.");
   }
-  const sentences = sentencesOf(out);
-  for (const span of quotedSpans(out)) {
-    const inner = span.slice(1, -1);
-    // A quotation next to a reference must be that reference's wording; otherwise any passage cited or retrieved.
-    const sentence = sentences.find((x) => x.includes(span)) ?? "";
-    const near = findReferences(normalizeReferenceText(sentence))
-      .map(({ ref }) => (ref ? formatReference(ref) : null))
-      .filter((r): r is string => Boolean(r));
-    // A word's meaning given in quotation marks ("the verb agapaō means 'to love'") is a gloss, not a quotation of
-    // Scripture: short, right after a word-study cue (a Hebrew or Greek word, "word", "verb", "Greek"…) and "means",
-    // "translated" or the like. A misquoted verse doesn't pass as one: it has no word-study cue before it.
-    const before = out.slice(Math.max(0, out.indexOf(span) - 60), out.indexOf(span));
-    if (inner.trim().split(/\s+/).length <= 8 && /(?:\b(?:greek|hebrew|aramaic|word|verb|noun|adjective|term|root|lemma|participle)\b|[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]).{0,40}\b(?:means?|meaning|gloss(?:ed)?(?: as)?|rendered(?: as)?|translated(?: as)?|translates(?: as)?|sense of|literally)\W{0,4}$/i.test(before)) continue;
-    // A word's verified lexicon gloss or definition, quoted as its meaning.
-    if ((c.deps.originalGlosses ?? []).some((g) => g && quoteMatches(inner, g))) continue;
-    const candidates = near.length ? near.map((r) => c.passages.get(r) ?? (parse(r) ? c.deps.passageText(parse(r)!) : null) ?? "") : [...c.passages.values()];
-    if (candidates.some((t) => quoteMatches(inner, t))) continue;
-    // Another translation's (or memory's) wording of the one short passage cited beside it: shown as that passage's
-    // exact BSB wording instead (most of the quotation's words are in it, so it is the same verse, not a different one).
-    const nearRef = near.length === 1 ? parse(near[0]!) : null;
-    const nearText = near.length === 1 ? candidates[0] : null;
-    if (nearRef && nearText && nearRef.verseStart !== undefined && nearRef.chapterEnd === undefined && (nearRef.verseEnd ?? nearRef.verseStart) - nearRef.verseStart < 3 && sharedWords(inner, nearText) >= 0.6) {
-      out = out.split(span).join(`“${nearText.trim()}”`);
-      continue;
-    }
-    // Likewise one verse within a longer passage cited beside it: that verse's exact BSB wording.
-    const inNear = near.length ? verseQuoted(inner, near.flatMap((r) => (parse(r) ? versesOfRef(parse(r)!, c.deps) : []))) : null;
-    if (inNear) {
-      out = out.split(span).join(`“${inNear.text.trim()}”`);
-      continue;
-    }
-    // No reference beside it, but clearly one verse of a passage given: that verse's exact wording, with its reference
-    // added so the member can check it.
-    if (!near.length) {
-      const pool = [...c.passages.keys()].slice(0, 20).flatMap((r) => (parse(r) ? versesOfRef(parse(r)!, c.deps, 24) : []));
-      const found = verseQuoted(inner, pool);
-      if (found) {
-        out = out.split(span).join(`“${found.text.trim()}” (${formatReference(found.ref)})`);
-        continue;
-      }
-    }
-    c.failures.push(`The quotation ${span} does not match the BSB wording of ${near.length ? near.join(", ") : "any passage provided"}.`);
-    // Keep the sentence's own ending, so removing the quotation never merges two sentences.
-    const end = inner.trim().match(/[.!?]$/)?.[0] ?? "";
-    out = removeSentenceWith(out, span, end, Boolean(c.mainAnswer));
-    c.limitations.add("A quotation whose wording couldn't be verified was removed.");
-  }
+  out = checkQuotations(out, c);
+  out = checkShortQuotations(out, c);
   // Greek or Hebrew script must be one of the verified words given (not the model's memory of a word).
   if (c.deps.originalWords) {
     const known = new Set(c.deps.originalWords.map(foldScript).filter(Boolean));
@@ -755,7 +1355,8 @@ function checkProse(text: string, c: ProseContext): string {
       c.limitations.add("An original-language word that couldn't be verified was removed.");
     }
   }
-  for (const sentence of teacherAttributions(out, c.askedTeachers)) {
+  const scriptureIn = (quote: string, sentence: string) => [...referencesIn(sentence).map((r) => passageOf(r, c)), ...c.passages.values()].some((t) => quoteMatches(quote, t));
+  for (const sentence of teacherAttributions(out, c.askedTeachers, scriptureIn)) {
     c.failures.push(`"${sentence}" names a teacher the member didn't ask about, attributes a view to one, or implies affiliation, endorsement or access to their materials. Answer in your own words; mention a teacher only when the member asked about them, factually, without quoting.`);
     out = out.split(sentence).join("").replace(/\s{2,}/g, " ").trim();
     c.limitations.add("A statement naming a person was removed, because the assistant answers in its own words from Scripture and verified sources.");
@@ -772,7 +1373,7 @@ export function checkText(text: string, deps: ValidationDeps): { text: string; f
     const t = ref ? deps.passageText(ref) : null;
     if (t) passages.set(r, t);
   }
-  return { text: checkProse(text, { deps, passages, askedTeachers: [], failures, limitations: new Set() }), failures };
+  return { text: checkProse(text, { deps, passages, askedTeachers: [], failures, limitations: new Set(), repairs: [] }), failures };
 }
 
 /**
@@ -814,18 +1415,33 @@ function fallbackTitle(answerText: string, question: string, fromQuestion: boole
 }
 
 /**
- * A list written as one reference ("John 18:18, 25–27", "Genesis 1:1; John 1:1") as its separate passages, when every
- * one of them is real; otherwise the reference as written (and it is checked, and refused, as before).
+ * A list written as one reference as its separate passages, when every one of them is real: "John 18:18, 25–27",
+ * "Genesis 1:1; John 1:1", and (Phase 5, Stage B) "Genesis 6:2, 6:4", "John 21:17 and John 5:20", "Job 1–2 and 42". A
+ * part without a book takes the book before it; bare numbers are verses of the chapter before them when that part named
+ * verses, and chapters otherwise. A part without numbers ("and the Psalms of lament") describes, and is left out.
+ * Otherwise the reference as written (and it is checked, and refused, as before).
  */
 export function expandReferences(reference: string): string[] {
   if (parse(reference)) return [reference];
+  const parts = reference.split(/\s*(?:;|,|&|\band\b)\s*/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return [reference];
   const out: string[] = [];
-  for (const part of reference.split(/\s*;\s*/)) {
-    const m = part.match(/^(.*?\b\d{1,3}):(\d{1,3}(?:\s*[–—-]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[–—-]\s*\d{1,3})?)+)$/);
-    if (m) for (const verses of m[2]!.split(/\s*,\s*/)) out.push(`${m[1]}:${verses}`);
-    else out.push(part);
+  let book: string | null = null;
+  let chapter: number | null = null;
+  for (const part of parts) {
+    if (!/\d/.test(part)) continue;
+    let full: string | null = null;
+    const own = parse(part);
+    if (own) full = part;
+    else if (book && /^\d{1,3}:\d{1,3}(?:\s*[–—-]\s*\d{1,3}(?::\d{1,3})?)?$/.test(part)) full = `${book} ${part}`;
+    else if (book && /^\d{1,3}(?:\s*[–—-]\s*\d{1,3})?$/.test(part)) full = chapter !== null ? `${book} ${chapter}:${part}` : `${book} ${part}`;
+    const ref: ScriptureRef | null = full ? parse(full) : null;
+    if (!ref) return [reference];
+    out.push(full!);
+    book = formatReference(ref).replace(/\s+\d.*$/, "");
+    chapter = ref.verseStart !== undefined ? (ref.chapterEnd ?? ref.chapter) : null;
   }
-  return out.length > 1 && out.every((r) => parse(r)) ? out : [reference];
+  return out.length && (out.length > 1 || out[0] !== reference) ? out : [reference];
 }
 
 const NEW_TESTAMENT_IDS = new Set(BIBLE_BOOKS.filter((b) => b.testament === "NT").map((b) => b.id));
@@ -834,6 +1450,7 @@ const NEW_TESTAMENT_IDS = new Set(BIBLE_BOOKS.filter((b) => b.testament === "NT"
 export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: Depth, opts: { crisis?: boolean; question?: string } = {}): ValidationResult {
   const failures: string[] = [];
   const limitations = new Set<string>();
+  const repairs: string[] = [];
 
   // Scripture: valid references only; a quotation is kept only if it is the BSB's wording of that reference.
   const scriptureRefs: { reference: string; quote: string | null; note: string | null }[] = [];
@@ -841,25 +1458,36 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   const listed = input.scripture.flatMap((item) => {
     const parts = expandReferences(item.reference);
     // A quotation given for a list can't be tied to one of its passages; each passage is shown from the BSB anyway.
-    return parts.length === 1 ? [item] : parts.map((reference) => ({ ...item, reference, quote: undefined }));
+    return parts.length === 1 ? [{ ...item, reference: parts[0]! }] : parts.map((reference) => ({ ...item, reference, quote: undefined }));
   });
   for (const s of listed) {
     const ref = parse(s.reference);
-    const text = ref && exists(deps, ref) ? deps.passageText(ref) : null;
+    let text = ref && exists(deps, ref) ? deps.passageText(ref) : null;
     if (!ref || text === null) {
       failures.push(`"${s.reference}" is not a passage in the Berean Standard Bible.`);
       limitations.add("A reference that isn't in the Bible was removed.");
       continue;
     }
-    const reference = formatReference(ref);
+    let reference = formatReference(ref);
     if (passages.has(reference)) continue;
-    passages.set(reference, text);
     let quote: string | null = s.quote?.trim() ? s.quote.trim() : null;
     if (quote && !quoteMatches(quote, text)) {
-      failures.push(`The quotation given for ${reference} is not the BSB wording of ${reference}.`);
-      limitations.add("A quotation that didn't match the BSB was removed (the passage itself is shown from the BSB).");
-      quote = null;
+      // The list's quotation is never shown (each passage is shown from the BSB), so a mismatch neither asks the model
+      // again nor tells the member anything (Phase 5, Stage B). Exact words of a verse next to the one listed: the entry
+      // is widened to hold them; otherwise the quotation is left out.
+      const run = exactRun(quote, aroundRef(ref, deps));
+      const wider = run ? spanOf(ref, run) : null;
+      const widerText = wider ? deps.passageText(wider) : null;
+      if (run && wider && widerText && !passages.has(formatReference(wider))) {
+        repairs.push(`The list quotation for ${reference} is from ${formatReference(run)}: the entry now reads ${formatReference(wider)}.`);
+        reference = formatReference(wider);
+        text = widerText;
+      } else {
+        repairs.push(`The list quotation for ${reference} is not its BSB wording and was left out.`);
+        quote = null;
+      }
     }
+    passages.set(reference, text);
     scriptureRefs.push({ reference, quote, note: s.note?.trim() || null });
   }
   for (const r of deps.retrieved) {
@@ -880,10 +1508,28 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     }
     docs.push(doc);
   }
-  const ctx: ProseContext = { deps, passages, askedTeachers: teachersAskedAbout(opts.question ?? ""), failures, limitations, question: opts.question };
+  const ctx: ProseContext = { deps, passages, askedTeachers: teachersAskedAbout(opts.question ?? ""), failures, limitations, question: opts.question, repairs };
   const prose = (t: string | undefined | null) => (t?.trim() ? checkProse(t.trim(), ctx) || null : null);
+  /** Prose about one passage (a note, an original-language note): checked with that passage as its own. */
+  const proseOn = (reference: string, t: string | undefined | null) => {
+    ctx.ownReference = reference;
+    try {
+      return prose(t);
+    } finally {
+      ctx.ownReference = undefined;
+    }
+  };
+  /** Application lines, questions and further study: no quotation there is swapped for a verse. */
+  const proseNoSwap = (t: string | undefined | null) => {
+    ctx.noSubstitution = true;
+    try {
+      return prose(t);
+    } finally {
+      ctx.noSubstitution = false;
+    }
+  };
 
-  const scripture: ScriptureItem[] = scriptureRefs.map((s) => ({ ...s, note: prose(s.note) }));
+  const scripture: ScriptureItem[] = scriptureRefs.map((s) => ({ ...s, note: proseOn(s.reference, s.note) }));
   const sources: SourceCredit[] = [];
   for (const d of docs) {
     if (d.attribution && !sources.some((c) => c.attribution === d.attribution)) sources.push({ attribution: d.attribution, url: d.url || null });
@@ -894,12 +1540,18 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
   const originalLanguage: LanguageItem[] = [];
   const seenWords = new Set<string>();
   for (const o of input.original_language) {
-    const ref = parse(o.reference);
     // A number without its letter ("1722" for a verse in 1 Timothy) is Greek for a New Testament verse and Hebrew or
-    // Aramaic otherwise; it must still occur in that verse.
+    // Aramaic otherwise; it must still occur in that verse. A list of verses ("Genesis 6:2, 6:4"): the note is kept on
+    // the first of them the word occurs in (Phase 5, Stage B).
     const bare = o.strong.trim().match(/^0*(\d{1,4})[A-Za-z]?$/);
-    const strong = strongBase(bare && ref ? `${NEW_TESTAMENT_IDS.has(ref.bookId) ? "G" : "H"}${bare[1]}` : o.strong);
-    if (!ref || !strong || Number(strong.slice(1)) >= 9000 || !exists(deps, ref) || !deps.verseHasStrong(ref, strong)) {
+    const strongIn = (r: ScriptureRef) => strongBase(bare ? `${NEW_TESTAMENT_IDS.has(r.bookId) ? "G" : "H"}${bare[1]}` : o.strong);
+    const occurs = (r: ScriptureRef) => {
+      const s = strongIn(r);
+      return Boolean(s) && Number(s!.slice(1)) < 9000 && exists(deps, r) && deps.verseHasStrong(r, s!);
+    };
+    const ref = expandReferences(o.reference).map(parse).find((r): r is ScriptureRef => Boolean(r) && occurs(r!)) ?? null;
+    const strong = ref ? strongIn(ref) : null;
+    if (!ref || !strong) {
       failures.push(`Original-language note: ${o.strong} does not occur in ${o.reference}.`);
       limitations.add("An original-language note that couldn't be checked against the Hebrew or Greek text was removed.");
       continue;
@@ -907,7 +1559,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     const key = `${formatReference(ref)}|${strong}`;
     if (seenWords.has(key)) continue;
     seenWords.add(key);
-    const explanation = prose(o.explanation);
+    const explanation = proseOn(formatReference(ref), o.explanation);
     if (explanation) originalLanguage.push({ reference: formatReference(ref), strong, word: deps.wordFor?.(ref, strong) ?? null, explanation });
   }
 
@@ -936,7 +1588,7 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
       const ref = parse(f);
       if (ref) return exists(deps, ref) ? formatReference(ref) : null;
       const before = failures.length;
-      const cleaned = prose(f);
+      const cleaned = proseNoSwap(f);
       // A topic line is kept only if it passed every check as written.
       return cleaned && failures.length === before ? cleaned : null;
     })
@@ -965,15 +1617,15 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     history,
     sources,
     notices: needsTeacherNotice(opts.question ?? "") ? [TEACHER_NOTICE] : [],
-    application: depth === "quick" ? null : fresh(prose(input.application)),
-    reflectionQuestions: input.reflection_questions.map((q) => prose(q) ?? "").filter(Boolean).slice(0, tender ? 1 : 8),
+    application: depth === "quick" ? null : fresh(proseNoSwap(input.application)),
+    reflectionQuestions: input.reflection_questions.map((q) => proseNoSwap(q) ?? "").filter(Boolean).slice(0, tender ? 1 : 8),
     furtherStudy,
     uncertainty: fresh(prose(input.uncertainty)),
     // Fixed text for a crisis in the member's words, or when the model saw a reason and the member's words show danger.
     safety: opts.crisis || isCrisisMessage(opts.question) || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? SAFETY_TEXT : null,
     limitations: [...limitations],
   };
-  return { answer, failures };
+  return { answer, failures, repairs };
 }
 
 /** The answer as plain text (history, copying and sharing), with Scripture from the BSB. */
@@ -986,7 +1638,7 @@ export function answerToText(a: ValidatedAnswer, passage: (reference: string) =>
   if (a.sources.length) parts.push(["Sources:", ...a.sources.map((c) => (c.url ? `${c.attribution} (${c.url})` : c.attribution))].join("\n"));
   if (a.application) parts.push(`Application: ${a.application}`);
   if (a.reflectionQuestions.length) parts.push(["Reflection:", ...a.reflectionQuestions.map((q) => `- ${q}`)].join("\n"));
-  if (a.uncertainty) parts.push(`Where Christians differ: ${a.uncertainty}`);
+  if (a.uncertainty) parts.push(`${UNCERTAINTY_LABEL}: ${a.uncertainty}`);
   if (a.safety) parts.push(a.safety);
   if (a.notices?.length) parts.push(...a.notices);
   return parts.join("\n\n").slice(0, 24000);

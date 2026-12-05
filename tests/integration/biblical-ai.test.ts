@@ -218,17 +218,31 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
 
   it("asks once more with the failures listed, and keeps the corrected answer", async () => {
     await setFlag(true);
-    queue = [{ ...GOOD, scripture: [{ reference: "John 3:16", quote: "For God so loved the world, that he gave his only begotten Son" }] }, GOOD];
+    // Words offered as the verse that aren't its wording. (Another translation's wording of it is replaced with the
+    // BSB's without asking again, and a list quotation is never shown: Phase 5, Stage B.)
+    queue = [{ ...GOOD, answer: 'John 3:16 says "God helps those who help themselves." God loved the world and gave His Son.' }, GOOD];
     const calls = requests.length;
     const r = await ask(pro, "pro");
     expect(r.ok).toBe(true);
     expect(requests.length).toBe(calls + 2);
     const retry = requests.at(-1)!.messages;
     expect(retry.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
-    expect(JSON.stringify(retry.at(-1)!.content)).toMatch(/is not the BSB wording of John 3:16/);
+    expect(JSON.stringify(retry.at(-1)!.content)).toMatch(/does not match the BSB wording of John 3:16/);
     if (r.ok) expect(r.answer.limitations).toEqual([]);
     const { data: usage } = await svc.from("bible_ai_usage").select("validation_failures").eq("user_id", pro.id).order("created_at", { ascending: false }).limit(1).single();
     expect(usage!.validation_failures).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a list quotation in other wording is left out without asking again: the list shows each passage from the BSB", async () => {
+    await setFlag(true);
+    queue = [{ ...GOOD, scripture: [{ reference: "John 3:16", quote: "For God so loved the world, that he gave his only begotten Son" }] }];
+    const calls = requests.length;
+    const r = await ask(pro, "pro");
+    expect(r.ok).toBe(true);
+    expect(requests.length).toBe(calls + 1);
+    if (!r.ok) return;
+    expect(r.answer.scripture[0]).toMatchObject({ reference: "John 3:16", quote: null });
+    expect(r.answer.limitations).toEqual([]);
   });
 
   it("when the retry still fails, removes what failed and says so (never shows an unverified quotation or attribution)", async () => {

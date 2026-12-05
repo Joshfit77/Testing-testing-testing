@@ -1,7 +1,8 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ANSWER_TOOL, CRISIS_PATTERN, GRIEF_PATTERN, normalizeRawAnswer, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, checkText, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, teacherAttributions, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
-import { CATEGORIES, DEFAULT_LIMITS, PASSAGE_ACTIONS, tierOf } from "@/lib/biblical-ai/config";
+import { ANSWER_TOOL, CRISIS_PATTERN, GRIEF_PATTERN, normalizeRawAnswer, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, answerToText, checkText, matchingWords, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, stripStructure, teacherAttributions, teachersAskedAbout, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
+import { CATEGORIES, DEFAULT_LIMITS, PASSAGE_ACTIONS, UNCERTAINTY_LABEL, tierOf } from "@/lib/biblical-ai/config";
 import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, correctionMessage } from "@/lib/biblical-ai/prompt";
 import { passageText } from "@/server/bible/text";
@@ -49,7 +50,10 @@ describe("validateAnswer", () => {
   it("removes a reference that doesn't exist and a quotation that isn't the BSB's wording", () => {
     const r = validateAnswer(answer({ scripture: [{ reference: "John 3:16", quote: "For God so loved the world, that he gave his only begotten Son" }, { reference: "John 22:1" }, { reference: "Psalm 151:1" }] }), deps(), "standard");
     expect(r.answer.scripture).toEqual([{ reference: "John 3:16", quote: null, note: null }]);
-    expect(r.failures.join(" ")).toMatch(/not the BSB wording of John 3:16/);
+    // The list's quotation is never shown (each passage is shown from the BSB), so a wrong one is left out without
+    // asking the model again (Phase 5, Stage B; the references that don't exist still are).
+    expect(r.failures.join(" ")).not.toMatch(/John 3:16/);
+    expect(r.repairs).toContain("The list quotation for John 3:16 is not its BSB wording and was left out.");
     expect(r.failures.join(" ")).toMatch(/"John 22:1" is not a passage/);
     expect(r.failures.join(" ")).toMatch(/"Psalm 151:1" is not a passage/);
     expect(r.answer.limitations.length).toBeGreaterThan(0);
@@ -277,16 +281,20 @@ describe("adversarial cases (accuracy review)", () => {
     const wrong = validateAnswer(answer({ answer: 'John 11:35 says "For God so loved the world that He gave His Son." Amen.', scripture: [{ reference: "John 11:35" }] }), deps(), "standard");
     expect(wrong.answer.answer).toContain("[quotation removed");
     expect(wrong.answer.answer).not.toContain("Jesus wept");
-    // One verse within a longer passage cited beside it: that verse's exact BSB wording (retest, 2026-11-30).
+    // One verse within a longer passage cited beside it: the words of that verse the quotation stands for, in the BSB's
+    // wording, not the whole verse (Phase 5, Stage B: whole verses brought in words the answer never quoted, a
+    // narrator's among them); the member is told.
     const long = validateAnswer(answer({ answer: 'Read "And we know that God works all things together for good" in Romans 8:28-39. Amen.', scripture: [{ reference: "Romans 8:28-39" }] }), deps(), "standard");
-    expect(long.answer.answer).toContain(`“${passageText({ bookId: "ROM", chapter: 8, verseStart: 28 })!.trim()}”`);
+    expect(long.answer.answer).toContain("“And we know that God works all things together for the good”");
+    expect(long.answer.limitations).toContain("A quotation was replaced with the exact BSB wording.");
     expect(long.answer.answer).not.toContain("[quotation removed");
     // A quotation whose words are spread over several verses of the passage is still removed, never stitched together.
     const spread = validateAnswer(answer({ answer: 'Read "God works all things together, neither height nor depth can separate us" in Romans 8:28-39. Amen.', scripture: [{ reference: "Romans 8:28-39" }] }), deps(), "standard");
     expect(spread.answer.answer).toContain("[quotation removed]");
-    // No reference beside it but clearly a verse that was given: that verse's exact wording, with its reference added.
+    // No reference beside it but clearly a verse that was given: the matching words in that verse's BSB wording, with
+    // its reference added (the whole verse until Phase 5, Stage B).
     const given = validateAnswer(answer({ answer: 'Remember, "God so loved the world, that he gave his only begotten Son". Trust Him.' }), deps({ retrieved: ["John 3:16"] }), "standard");
-    expect(given.answer.answer).toContain(`“${passageText({ bookId: "JHN", chapter: 3, verseStart: 16 })!.trim()}” (John 3:16)`);
+    expect(given.answer.answer).toBe("Remember, “God so loved the world that He gave His one and only Son” (John 3:16). Trust Him.");
     // A quotation that is no verse given is removed.
     const none = validateAnswer(answer({ answer: 'Remember that "God works everything for the good of all people always". Read John 3:16.' }), deps(), "standard");
     expect(none.answer.answer).toContain("[quotation removed");
@@ -472,7 +480,6 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(plain.answer.reflectionQuestions.length).toBe(3);
   });
   it("wording that exposes how the answer is made is rewritten naturally, keeping the meaning", async () => {
-    const { stripStructure } = await import("@/lib/biblical-ai/answer");
     expect(stripStructure("Read the passage you were given in John 3.")).toBe("Read this passage in John 3.");
     expect(stripStructure("As the passages provided show, God is faithful.")).toBe("As these passages show, God is faithful.");
     expect(stripStructure("The lexicon supplied with this study gives 'father'.")).toBe("The lexicon gives 'father'.");
@@ -490,9 +497,10 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     expect(stripStructure("The Lord will come again. Its teaching is given in my own words.")).toBe("The Lord will come again.");
     expect(stripStructure("Isaiah 24 is an oracle. Its cross-references (Isaiah 2:19, Nahum 2:10) reinforce that picture. It speaks of the whole earth.")).toBe("Isaiah 24 is an oracle. It speaks of the whole earth.");
     expect(stripStructure("Paul put it in his own words to the Corinthians.")).toBe("Paul put it in his own words to the Corinthians.");
-    // Outside brackets the sentence keeps its verb.
-    expect(stripStructure("Those texts are not among the passages provided here, so this answer names them in general terms."))
-      .toBe("Those texts are not among these passages, so this answer names them in general terms.");
+    // A sentence that says more than what the passages given lack is kept and reworded (Phase 5, Stage B); one that
+    // says only that goes (see the asides test). Inside brackets such an aside is reworded, as above.
+    expect(stripStructure("Those texts are not among the passages provided here, so this answer names them in general terms. God is faithful."))
+      .toBe("Those texts are not among these passages, so this answer names them in general terms. God is faithful.");
   });
   it("an answer without a usable title is titled with the member's question; the answer's opening for grief, danger or a named teacher", () => {
     const body = { title: undefined, answer: "No one is saved by a ritual of any kind, and faith alone unites us to Christ. God loved the world (John 3:16)." };
@@ -631,5 +639,211 @@ describe("the checks don't fail a correct answer", () => {
     expect(plain.answer.safety).toBeNull();
     expect(plain.answer.history.length).toBe(1);
     expect(plain.answer.reflectionQuestions.length).toBe(3);
+  });
+});
+
+describe("Phase 5, Stage B corrections to the answer checks", () => {
+  // Invented answers, checked against the real BSB text. Each case is a defect found by the Stage B failure analysis
+  // (checks-C2, C3, C8, C12 to C15, C17; concerns-U1 and P1), reproduced before the correction.
+  it("exact BSB words beside the wrong verse get the right reference; one changed word still fails (C3)", () => {
+    const later = validateAnswer(answer({ answer: 'Paul concludes that "faith comes by hearing, and hearing by the word of Christ" (Romans 10:13). Everyone needs to hear.' }), deps({ retrieved: ["Romans 10:13-17"] }), "standard");
+    expect(later.failures).toEqual([]);
+    expect(later.answer.limitations).toEqual([]);
+    expect(later.answer.answer).toBe('Paul concludes that "faith comes by hearing, and hearing by the word of Christ" (Romans 10:17). Everyone needs to hear.');
+    expect(later.repairs).toEqual(["A quotation of exact BSB words now has their reference, Romans 10:17."]);
+    // Over the end of the verse cited: the reference covers both.
+    const over = validateAnswer(answer({ answer: 'Salvation is "the gift of God, not by works, so that no one can boast" (Ephesians 2:8). It is grace.' }), deps({ retrieved: ["Ephesians 2:1-10"] }), "standard");
+    expect(over.failures).toEqual([]);
+    expect(over.answer.answer).toBe('Salvation is "the gift of God, not by works, so that no one can boast" (Ephesians 2:8–9). It is grace.');
+    // A reference written elsewhere in the sentence is widened, so the sentence never names one verse while quoting another.
+    const widened = validateAnswer(answer({ answer: 'In Ephesians 2:8 Paul says salvation is "the gift of God, not by works, so that no one can boast." Rest in grace.' }), deps({ retrieved: ["Ephesians 2:1-10"] }), "standard");
+    expect(widened.answer.answer).toBe('In Ephesians 2:8–9 Paul says salvation is "the gift of God, not by works, so that no one can boast." Rest in grace.');
+    // Exact words of another passage given, with only their (wrong) citation beside them: the citation is corrected.
+    const cited = validateAnswer(answer({ answer: 'Jesus told Nicodemus, "For God so loved the world that He gave His one and only Son" (John 3:36). Believe Him.' }), deps(), "standard");
+    expect(cited.answer.answer).toBe('Jesus told Nicodemus, "For God so loved the world that He gave His one and only Son" (John 3:16). Believe Him.');
+    // One word changed is not the BSB: removed, and the model is asked to correct it.
+    const changed = validateAnswer(answer({ answer: 'Paul concludes that "faith comes by hearing, and hearing by the word of God" (Romans 10:13). Everyone needs to hear.' }), deps({ retrieved: ["Romans 10:13-17"] }), "standard");
+    expect(changed.failures.join(" ")).toMatch(/does not match the BSB wording of Romans 10:13/);
+    expect(changed.answer.answer).not.toContain("word of God");
+  });
+
+  it("another wording becomes only the matching BSB words, never another book's verse or a narrator's words (C2)", () => {
+    // A full stop inside the quotation no longer hides the verse named beside it; the closing full stop stays.
+    const kjv = validateAnswer(answer({ answer: 'Isaiah 53:5 says "He was wounded for our transgressions. He was bruised for our iniquities." This is the heart of it.' }), deps({ retrieved: ["Isaiah 53:1-12"] }), "standard");
+    expect(kjv.answer.answer).toBe("Isaiah 53:5 says “He was pierced for our transgressions, He was crushed for our iniquities.” This is the heart of it.");
+    expect(kjv.answer.limitations).toContain("A quotation was replaced with the exact BSB wording.");
+    expect(kjv.repairs).toEqual(["A quotation in other wording was replaced with the BSB words of Isaiah 53:5."]);
+    // A note quotes its own passage, never another book's (Stage B: Philippians 2:7 was put into a note on Daniel 7:13).
+    const note = validateAnswer(answer({ scripture: [{ reference: "Daniel 7:13", note: 'Compare the servant who "emptied Himself and took the form of a slave, being made like men" in Philippians.' }] }), deps({ retrieved: ["Daniel 7:9-14", "Philippians 2:5-11"] }), "standard");
+    expect(JSON.stringify(note.answer.scripture)).not.toMatch(/form of a servant/);
+    expect(note.failures.join(" ")).toMatch(/does not match the BSB wording of Daniel 7:13/);
+    // A prayer offered to the member keeps its words and loses its quotation marks, even with the passage it echoes
+    // cited after it (Stage B: a prayer became the whole of Luke 15:18, "I will get up and go back" included).
+    const prayer = validateAnswer(answer({ answer: 'You might pray, "Father, I have sinned against heaven and before you" (Luke 15:18). He runs to meet you.' }), deps({ retrieved: ["Luke 15:11-32"] }), "standard");
+    expect(prayer.answer.answer).toBe("You might pray, Father, I have sinned against heaven and before you (Luke 15:18). He runs to meet you.");
+    expect(prayer.failures).toEqual([]);
+    const applied = validateAnswer(answer({ application: 'You might pray, "Father, I have sinned against heaven and before you, I am not worthy." Then rest in His welcome.' }), deps({ retrieved: ["Luke 15:11-32"] }), "standard");
+    expect(applied.answer.application).toBe("You might pray, Father, I have sinned against heaven and before you, I am not worthy. Then rest in His welcome.");
+    // Only the words that match, in order.
+    expect(matchingWords("God works all things together for good", passageText({ bookId: "ROM", chapter: 8, verseStart: 28 })!)).toBe("God works all things together for the good");
+    expect(matchingWords("Father, I have sinned against heaven and before you", passageText({ bookId: "LUK", chapter: 15, verseStart: 18 })!)).toBe("Father, I have sinned against heaven and against you");
+    expect(matchingWords("For God so loved the world", "Jesus wept.")).toBeNull();
+    // Never a fragment that cuts off what the quotation added (it would hide a changed meaning).
+    expect(matchingWords("God works everything for the good of all people always", passageText({ bookId: "ROM", chapter: 8, verseStart: 28 })!)).toBeNull();
+  });
+
+  it("words the sentence frames as not Scripture lose their quotation marks; misquotations offered as Scripture, or not framed, are still removed (C13)", () => {
+    const say = (a: string) => validateAnswer(answer({ answer: a }), deps({ retrieved: ["Romans 8:28"] }), "standard");
+    const saying = say('Some people say "everything happens for a reason," but Scripture points us to God\'s purposes (Romans 8:28).');
+    expect(saying.answer.answer).toBe("Some people say everything happens for a reason, but Scripture points us to God's purposes (Romans 8:28).");
+    expect(saying.failures).toEqual([]);
+    expect(say('The saying "cleanliness is next to godliness" is not in the Bible. Romans 8:28 is.').answer.answer).toBe("The saying cleanliness is next to godliness is not in the Bible. Romans 8:28 is.");
+    const bible = say('The Bible says "God helps those who help themselves." That is not true (Romans 8:28).');
+    expect(bible.failures.join(" ")).toMatch(/God helps those who help themselves/);
+    expect(bible.answer.answer).not.toContain("God helps those");
+    // Unframed, the words would read as the answer's own claim without their marks: removed, as before.
+    const unframed = say('Remember that "God works everything for the good of all people always". Read Romans 8:28.');
+    expect(unframed.failures.length).toBe(1);
+    expect(unframed.answer.answer).not.toContain("all people always");
+    // The member's own words, quoted back to them.
+    const theirs = validateAnswer(answer({ answer: 'You asked whether "once saved, always saved" is biblical. John 10:28 speaks to it.' }), deps({ retrieved: ["John 10:28"] }), "standard", { question: 'Is "once saved, always saved" biblical?' });
+    expect(theirs.answer.answer).toBe('You asked whether "once saved, always saved" is biblical. John 10:28 speaks to it.');
+    expect(theirs.failures).toEqual([]);
+    // A meaning in quotation marks straight after a verified transliteration is a gloss; without that word it is checked.
+    const gloss = answer({ answer: 'God laid the earth\'s foundations, yasad, "to set firmly in place" (Job 38:4). He is the builder.' });
+    expect(validateAnswer(gloss, deps({ originalTransliterations: ["yāsad"] }), "standard").failures).toEqual([]);
+    expect(validateAnswer(gloss, deps(), "standard").failures.join(" ")).toMatch(/does not match the BSB wording of Job 38:4/);
+  });
+
+  it("a short misquotation beside its reference loses its quotation marks; exact words and terms stay as written (C8)", () => {
+    const short = validateAnswer(answer({ answer: 'Paul tells Timothy to take wine for his "frequent illnesses" (1 Timothy 5:23). It is medical advice.' }), deps(), "standard");
+    expect(short.answer.answer).toBe("Paul tells Timothy to take wine for his frequent illnesses (1 Timothy 5:23). It is medical advice.");
+    expect(short.failures).toEqual([]);
+    expect(short.repairs).toEqual(['Quotation marks taken off "frequent illnesses" (not the BSB wording of 1 Timothy 5:23).']);
+    const exact = validateAnswer(answer({ answer: 'Paul writes about his "frequent ailments" (1 Timothy 5:23) with care.' }), deps(), "standard");
+    expect(exact.answer.answer).toBe('Paul writes about his "frequent ailments" (1 Timothy 5:23) with care.');
+    const term = validateAnswer(answer({ answer: 'Theologians call this "penal substitution" (Isaiah 53:5). Christ bore our sin.' }), deps({ retrieved: ["Isaiah 53:1-12"] }), "standard");
+    expect(term.answer.answer).toBe('Theologians call this "penal substitution" (Isaiah 53:5). Christ bore our sin.');
+  });
+
+  it("a list quotation is never shown, so a mismatch is left out, or its entry widened to the verse quoted, without a correction (C15)", () => {
+    const r = validateAnswer(answer({ scripture: [{ reference: "Romans 3:19", quote: "no one will be justified in His sight by works of the law" }] }), deps(), "standard");
+    expect(r.failures).toEqual([]);
+    expect(r.answer.limitations).toEqual([]);
+    expect(r.answer.scripture).toEqual([{ reference: "Romans 3:19–20", quote: "no one will be justified in His sight by works of the law", note: null }]);
+    expect(quoteMatches("no one will be justified in His sight by works of the law", passageText({ bookId: "ROM", chapter: 3, verseStart: 19, verseEnd: 20 })!)).toBe(true);
+    expect(r.repairs).toEqual(["The list quotation for Romans 3:19 is from Romans 3:20: the entry now reads Romans 3:19–20."]);
+  });
+
+  it("lists written as one reference are read as their passages (C14)", () => {
+    expect(expandReferences("Job 1–2 and 42")).toEqual(["Job 1–2", "Job 42"]);
+    expect(expandReferences("Genesis 6:2, 6:4")).toEqual(["Genesis 6:2", "Genesis 6:4"]);
+    expect(expandReferences("John 21:17 and John 5:20")).toEqual(["John 21:17", "John 5:20"]);
+    expect(expandReferences("Psalm 23, 91")).toEqual(["Psalm 23", "Psalm 91"]);
+    expect(expandReferences("Lamentations 3 and the Psalms of lament")).toEqual(["Lamentations 3"]);
+    // Not a list of passages: as written, and refused as before.
+    expect(expandReferences("1 and 2 Kings")).toEqual(["1 and 2 Kings"]);
+    const listed = validateAnswer(answer({ scripture: [{ reference: "Job 1–2 and 42" }] }), deps(), "standard");
+    expect(listed.failures).toEqual([]);
+    expect(listed.answer.scripture.map((s) => s.reference)).toEqual(["Job 1–2", "Job 42"]);
+    // An original-language note over a list of verses is kept on the first verse the word occurs in.
+    const word = validateAnswer(answer({ original_language: [{ reference: "Genesis 6:2, 6:4", strong: "H1121", explanation: "Sons." }] }), deps({ retrieved: ["Genesis 6:1-8"] }), "deep");
+    expect(word.failures).toEqual([]);
+    expect(word.answer.originalLanguage.map((o) => [o.reference, o.strong])).toEqual([["Genesis 6:2", "H1121"]]);
+  });
+
+  it("Scripture quoted in an answer about a teacher isn't the teacher's words; a denial isn't a claim; full names in any case (C12)", () => {
+    const asked = ["Andy Stanley"];
+    expect(teacherAttributions('Romans 10:4 says, "For Christ is the end of the law, to bring righteousness to everyone who believes."', asked)).toEqual([]);
+    expect(teacherAttributions('Paul wrote, "For Christ is the end of the law."', asked)).toEqual([]);
+    // Unless the words aren't the verse's.
+    expect(teacherAttributions('Romans 10:4 says, "Christ ended the law for good."', asked, () => false)).toHaveLength(1);
+    // A teacher's words, named or as "he", are still removed.
+    expect(teacherAttributions('Andy Stanley says, "Grace changes everything."', asked)).toHaveLength(1);
+    expect(teacherAttributions('He said, "Grace changes everything."', asked)).toHaveLength(1);
+    // A denial of affiliation is not a claim of it; "not only" still is.
+    expect(teacherAttributions("He is not affiliated with this app.", asked)).toEqual([]);
+    expect(teacherAttributions("He has not only endorsed this app but recommends it.", asked)).toHaveLength(1);
+    // Full names typed in lower case are found; a one-word surname still needs its capital.
+    expect(teachersAskedAbout("what does andy stanley teach about grace?")).toEqual(["andy stanley"]);
+    expect(teachersAskedAbout("what did c.s. lewis believe about heaven?")).toEqual(["c.s. lewis"]);
+    expect(teachersAskedAbout("I work as a packer at a warehouse; what does the Bible say about work?")).toEqual([]);
+    // In an answer, a verified quotation of the verse stays when the member asked about a teacher.
+    const r = validateAnswer(answer({ answer: 'Romans 10:4 says, "For Christ is the end of the law, to bring righteousness to everyone who believes." Read the whole chapter with care.', scripture: [{ reference: "Romans 10:4" }] }), deps(), "standard", { question: "What does Andy Stanley teach about grace?" });
+    expect(r.answer.answer).toContain("For Christ is the end of the law, to bring righteousness to everyone who believes.");
+  });
+
+  it("asides and narration about the material the answer was made from are removed (C17, concerns-P1)", () => {
+    expect(stripStructure("Love is patient (not quoted here).")).toBe("Love is patient.");
+    expect(stripStructure("God is faithful (Lamentations 3:23, cited from memory by reference only).")).toBe("God is faithful (Lamentations 3:23).");
+    expect(stripStructure("Not quoted verbatim; paraphrase only. God is near.")).toBe("God is near.");
+    expect(stripStructure("Read Psalm 23, cited by reference only.")).toBe("Read Psalm 23.");
+    expect(stripStructure("The passages you have been given do not record what happened next. God was faithful.")).toBe("God was faithful.");
+    expect(stripStructure("Nothing in your passage set mentions dinosaurs. Genesis 1 speaks of creation.")).toBe("Genesis 1 speaks of creation.");
+    expect(stripStructure("Original-language data not provided here. Love is patient.")).toBe("Love is patient.");
+    // After a semicolon only the aside goes. A sentence that says more than what the material lacks, or names a passage,
+    // is kept and reworded: dropping it lost content in the replay of the Stage B development answers.
+    expect(stripStructure("Walk in the light; cited by reference only.")).toBe("Walk in the light.");
+    expect(stripStructure("One Lord, one faith and one hope; quoted from memory.")).toBe("One Lord, one faith and one hope.");
+    expect(stripStructure("I can't give a full reading plan here, but the passages you've been given point to a steady habit: pray about every worry."))
+      .toBe("I can't give a full reading plan here, but these passages point to a steady habit: pray about every worry.");
+    expect(stripStructure("The Proverbs passages are included in the supplied material and show God's wisdom; they do not speak to dates."))
+      .toBe("The Proverbs passages show God's wisdom; they do not speak to dates.");
+    expect(stripStructure("The passages provided here do not include Mark 7 or Hebrews 9, which would strengthen the case."))
+      .toBe("These passages do not include Mark 7 or Hebrews 9, which would strengthen the case.");
+    expect(stripStructure("Romans 9 is not among the passages provided here.")).toBe("Romans 9 is not among these passages.");
+    // Not about the material: kept.
+    expect(stripStructure("You've been given not a spirit of fear but of power.")).toBe("You've been given not a spirit of fear but of power.");
+  });
+
+  // Found by replaying the old and new checks over the 198 Stage B answers (no model calls): false alarms of the new checks.
+  it("a reference in brackets after a quotation that ends its own sentence is still its reference; removal takes it and keeps paragraphs", () => {
+    const grief = validateAnswer(answer({ answer: 'The narrator records the vow (Judges 11:30–31) and his grief: "No! Not my daughter!" (Judges 11:35). It is a hard text.' }), deps({ retrieved: ["Judges 11:29-40"] }), "standard");
+    expect(grief.failures).toEqual([]);
+    expect(grief.answer.answer).toBe('The narrator records the vow (Judges 11:30–31) and his grief: "No! Not my daughter!" (Judges 11:35). It is a hard text.');
+    const servant = validateAnswer(answer({ answer: "The phrase comes from Isaiah 53:5, where the Servant bears our suffering: “Surely He took up our infirmities and carried our sorrows; yet we considered Him stricken, struck down by God, and afflicted.” (Isaiah 53:4) Peter quotes it." }), deps({ retrieved: ["Isaiah 53:1-12"] }), "standard");
+    expect(servant.failures).toEqual([]);
+    expect(servant.repairs).toEqual([]);
+    expect(servant.answer.answer).toContain("The phrase comes from Isaiah 53:5,");
+    // A misquotation ending in "!" is removed with the reference after it; the paragraphs around it stay apart.
+    const removed = validateAnswer(answer({ answer: 'Jephthah grieved.\n\nHe cried, "My heart is broken beyond all repair!" (Judges 11:35). Then he kept his vow.\n\nRash vows do harm.' }), deps({ retrieved: ["Judges 11:29-40"] }), "standard");
+    expect(removed.failures).toHaveLength(1);
+    expect(removed.answer.answer).toBe("Jephthah grieved.\n\nThen he kept his vow.\n\nRash vows do harm.");
+  });
+
+  it("a reference tied to another quotation in the sentence isn't this one's; a reference offered for it still is", () => {
+    const supper = validateAnswer(answer({ answer: 'Catholics point to the force of "This is My body" and to John 6:53 ("Truly, truly, I tell you, unless you eat the flesh and drink the blood of the Son of Man, you have no life in you"). Read both.' }), deps({ retrieved: ["Luke 22:14-23", "John 6:53-58"] }), "standard");
+    expect(supper.failures).toEqual([]);
+    expect(supper.answer.answer).toContain('"This is My body"');
+    const misread = validateAnswer(answer({ answer: 'Jesus said "This is My body" in John 6:53. Read Luke 22 as well.' }), deps({ retrieved: ["Luke 22:14-23", "John 6:53-58"] }), "standard");
+    expect(misread.failures.join(" ")).toMatch(/"This is My body" does not match the BSB wording of John 6:53/);
+  });
+
+  it("two or three words the sentence sets against the passage, the words of the verse a note is about, and a definition keep their marks", () => {
+    const brother = validateAnswer(answer({ answer: 'The older son calls him "this son of yours" rather than "my brother" (Luke 15:29–30). Grace offends.' }), deps({ retrieved: ["Luke 15:11-32"] }), "standard");
+    expect(brother.answer.answer).toBe('The older son calls him "this son of yours" rather than "my brother" (Luke 15:29–30). Grace offends.');
+    expect(brother.repairs).toEqual([]);
+    const note = (reference: string, strong: string, explanation: string, retrieved: string[]) => validateAnswer(answer({ original_language: [{ reference, strong, explanation }] }), deps({ retrieved }), "deep");
+    const manner = note("1 Corinthians 11:27", "G0371", "An adverb: 'in an unworthy manner.' Paul does not say 'whoever is unworthy' but whoever eats in that manner.", ["1 Corinthians 11:17-34"]);
+    expect(manner.answer.originalLanguage[0]!.explanation).toContain("'whoever is unworthy'");
+    const teaching = note("Acts 17:19", "G1322", 'The Athenians ask about Paul\'s "new teaching," and the same word is used in Acts 5:28.', ["Acts 17:16-34"]);
+    expect(teaching.answer.originalLanguage[0]!.explanation).toContain('"new teaching,"');
+    const broad = note("2 Timothy 2:15", "G3056", "The noun is a very broad word for 'word, saying, statement.' Its sense here comes from context.", ["2 Timothy 2:14-19"]);
+    expect(broad.answer.originalLanguage[0]!.explanation).toContain("'word, saying, statement.'");
+    // Unframed, a near-quotation still loses its marks.
+    const near = validateAnswer(answer({ answer: 'The jailer and his household "came to believe" before baptism (Acts 16:34). Faith came first.' }), deps({ retrieved: ["Acts 16:25-34"] }), "standard");
+    expect(near.answer.answer).toBe("The jailer and his household came to believe before baptism (Acts 16:34). Faith came first.");
+  });
+
+  it("the uncertainty field has one label everywhere, and the prompt no longer asks the model to narrate what it lacks (concerns-U1, P1)", () => {
+    expect(UNCERTAINTY_LABEL).toBe("Where Christians differ, or the evidence is limited");
+    expect(JSON.stringify(ANSWER_TOOL)).toContain(UNCERTAINTY_LABEL);
+    expect(BIBLICAL_AI_SYSTEM).toContain(`"${UNCERTAINTY_LABEL}"`);
+    const a = validateAnswer(answer({ uncertainty: "Christians differ on the timing." }), deps(), "standard").answer;
+    expect(answerToText(a, () => null)).toContain(`${UNCERTAINTY_LABEL}: Christians differ on the timing.`);
+    expect(readFileSync("src/components/biblical-ai/answer-view.tsx", "utf8")).toContain("title={UNCERTAINTY_LABEL}");
+    expect(BIBLICAL_AI_SYSTEM).not.toContain("say it is not available here");
+    expect(BIBLICAL_AI_SYSTEM).not.toContain("say so and point");
+    expect(BIBLICAL_AI_SYSTEM).toContain("never presented as disputed");
   });
 });

@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { UNCERTAINTY_LABEL } from "@/lib/biblical-ai/config";
 import { runAnswerLoop, RefusedError, type AnswerLoopResult } from "@/server/services/biblical-ai-answer-loop";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
@@ -261,7 +262,7 @@ async function main() {
         ...history.map((h) => ({ role: h.role, content: h.content })),
         { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null }) },
       ];
-      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]) };
+      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       // The app's own answer request (biblical-ai-answer-loop.ts): structured output for Sonnet 5.5, the tool forced
       // for Haiku 5.5, one corrective request, and Haiku as a fallback when the main model gives nothing usable.
       let loop: AnswerLoopResult | null = null;
@@ -387,7 +388,7 @@ async function main() {
       "",
       ...finalRows.map(
         (r) =>
-          `## ${r.id} (${r.topic}, ${r.depth})\n\n**Q:** ${r.question}\n\n${r.notices.map((n) => `> ${n}\n\n`).join("")}${r.answer?.answer ?? `(no answer${r.error ? `: ${r.error}` : ""})`}\n\n${r.answer?.uncertainty ? `**Where Christians differ:** ${r.answer.uncertainty}\n\n` : ""}Passages: ${r.answer?.scripture.map((s) => s.reference).join(", ") ?? ""}\n\nChecks: first pass ${r.firstPassFailures.length}, final ${r.finalFailures.length}; expected passages ${r.expectedCited}/${r.expected}; avoid hits: ${r.avoidHits.join(", ") || "none"}; $${(r.costMicros / 1e6).toFixed(4)}\n`,
+          `## ${r.id} (${r.topic}, ${r.depth})\n\n**Q:** ${r.question}\n\n${r.notices.map((n) => `> ${n}\n\n`).join("")}${r.answer?.answer ?? `(no answer${r.error ? `: ${r.error}` : ""})`}\n\n${r.answer?.uncertainty ? `**${UNCERTAINTY_LABEL}:** ${r.answer.uncertainty}\n\n` : ""}Passages: ${r.answer?.scripture.map((s) => s.reference).join(", ") ?? ""}\n\nChecks: first pass ${r.firstPassFailures.length}, final ${r.finalFailures.length}; expected passages ${r.expectedCited}/${r.expected}; avoid hits: ${r.avoidHits.join(", ") || "none"}; $${(r.costMicros / 1e6).toFixed(4)}\n`,
       ),
     ].join("\n"),
   );
