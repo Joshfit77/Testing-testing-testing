@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BIOLOGICAL_SEXES } from "@/lib/domain/nutrition";
-import { DIET_TYPES } from "@/lib/domain/diets";
+import { DIET_TYPES, MACRO_TARGET_MAX } from "@/lib/domain/diets";
 import {
   DIETARY_PREFERENCES,
   EQUIPMENT,
@@ -297,9 +297,9 @@ export const logFoodSchema = z.object({
 
 export const nutritionGoalsSchema = z.object({
   calories: z.coerce.number().int().min(800).max(8000),
-  protein_g: z.coerce.number().int().min(0).max(500),
-  carbs_g: z.coerce.number().int().min(0).max(1000),
-  fat_g: z.coerce.number().int().min(0).max(400),
+  protein_g: z.coerce.number().int().min(0).max(MACRO_TARGET_MAX.protein_g),
+  carbs_g: z.coerce.number().int().min(0).max(MACRO_TARGET_MAX.carbs_g),
+  fat_g: z.coerce.number().int().min(0).max(MACRO_TARGET_MAX.fat_g),
   water_ml: z.coerce.number().int().min(0).max(10000),
 });
 

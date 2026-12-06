@@ -8,7 +8,7 @@
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { ACTIVITY_LEVELS, calorieBudget, calorieFloor, isWeeklyRate, rateTowardGoal, type ActivityLevel, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
-import type { DietType } from "@/lib/domain/diets";
+import { MACRO_TARGET_MAX, type DietType } from "@/lib/domain/diets";
 import type { Sex } from "@/lib/domain/nutrition";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import { EQUIPMENT, type PrimaryGoal } from "@/lib/domain/types";
@@ -61,9 +61,9 @@ export const TOOL_INPUT_SCHEMAS = {
   }),
   propose_nutrition_targets: z.strictObject({
     calories: z.number().int().min(800).max(8000),
-    protein_g: z.number().int().min(0).max(500),
-    carbs_g: z.number().int().min(0).max(1000),
-    fat_g: z.number().int().min(0).max(400),
+    protein_g: z.number().int().min(0).max(MACRO_TARGET_MAX.protein_g),
+    carbs_g: z.number().int().min(0).max(MACRO_TARGET_MAX.carbs_g),
+    fat_g: z.number().int().min(0).max(MACRO_TARGET_MAX.fat_g),
     reason: z.string().trim().min(3).max(300),
   }),
   propose_bodyweight_log: z.strictObject({
@@ -484,9 +484,9 @@ export const coachProposalSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("nutrition_targets"),
     calories: z.number().int().min(800).max(8000),
-    protein_g: z.number().int().min(0).max(500),
-    carbs_g: z.number().int().min(0).max(1000),
-    fat_g: z.number().int().min(0).max(400),
+    protein_g: z.number().int().min(0).max(MACRO_TARGET_MAX.protein_g),
+    carbs_g: z.number().int().min(0).max(MACRO_TARGET_MAX.carbs_g),
+    fat_g: z.number().int().min(0).max(MACRO_TARGET_MAX.fat_g),
     reason: z.string().max(300),
     previous: z.object({ calories: z.number(), protein_g: z.number(), carbs_g: z.number(), fat_g: z.number() }).nullable(),
   }),
