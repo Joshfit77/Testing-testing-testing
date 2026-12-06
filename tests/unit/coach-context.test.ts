@@ -202,3 +202,22 @@ describe("context helpers", () => {
     expect(suggestedQuestions(athleteFixture({ program: { ...base.program!, isDeload: true } }))).toContain("How should I run this deload week?");
   });
 });
+
+describe("step counts the coach can't see (Phase 5, QC-3)", () => {
+  it("never treats a health platform's step days as days without steps, and says what the average covers", () => {
+    // Only a phone's days, sharing off: said to exist and not shared, with nothing to average.
+    const none = formatAthleteContext(athleteFixture({ steps: [], stepDaysNotShared: 5 })).split("\n");
+    expect(none).toContain(
+      "Steps: in the last 7 days 5 days of steps from Apple Health or Health Connect aren't shared with the coach, and no other day was entered. Say you can't see their steps, not that none were logged, and don't estimate them; they can turn sharing on under You > Privacy & data.",
+    );
+    // One day typed in as well: the average covers that day only and says what it leaves out.
+    const one = formatAthleteContext(athleteFixture({ steps: [{ date: "2026-10-19", steps: 7000 }], stepDaysNotShared: 1 })).split("\n");
+    expect(one).toContain("Steps: avg 7,000/day over 1 day entered in the app (goal 8,000); in the last 7 days 1 day of steps from Apple Health or Health Connect isn't shared with the coach and isn't in the average.");
+    const two = formatAthleteContext(athleteFixture({ stepDaysNotShared: 3 })).split("\n");
+    expect(two).toContain("Steps: avg 8,000/day over 2 days entered in the app (goal 8,000); in the last 7 days 3 days of steps from Apple Health or Health Connect aren't shared with the coach and aren't in the average.");
+    // Nothing left out: as before; and with no steps at all, nothing is said.
+    expect(formatAthleteContext(athleteFixture({ stepDaysNotShared: 0 }))).toContain("Steps: avg 8,000/day over 2 logged days (goal 8,000).");
+    expect(formatAthleteContext(athleteFixture())).toContain("Steps: avg 8,000/day over 2 logged days (goal 8,000).");
+    expect(formatAthleteContext(emptyAthlete())).not.toContain("Steps:");
+  });
+});

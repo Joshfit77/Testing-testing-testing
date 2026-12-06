@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromHealthPlatform, HEALTH_SHARING_OFF_NOTE, healthAiSharingAllowed, healthPlatformNightsLeftOut, nightsFromHealthPlatform, withHealthPlatformNote, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
+import { fromHealthPlatform, HEALTH_SHARING_OFF_NOTE, healthAiSharingAllowed, healthPlatformNightsLeftOut, nightsFromHealthPlatform, stepDaysFromHealthPlatform, withHealthPlatformNote, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { buildWeeklyMetrics, weeklyInputForProvider, type WeeklyReportInput } from "@/lib/domain/weekly-report";
 
 describe("Apple Health / Health Connect data and the AI provider", () => {
@@ -90,5 +90,12 @@ describe("Apple Health / Health Connect data and the AI provider", () => {
     expect(nightsFromHealthPlatform(2)).toBe("2 nights from Apple Health, Health Connect or a wearable aren't shared with the coach");
     expect(withHealthPlatformNote({ a: 1 }, 0)).toEqual({ a: 1 });
     expect(withHealthPlatformNote({ a: 1 }, 2)).toEqual({ a: 1, health_platform_nights_not_shared: 2, health_platform_note: HEALTH_SHARING_OFF_NOTE });
+  });
+});
+
+describe("step days the coach can't see (Phase 5, QC-3)", () => {
+  it("are named as not shared, never as days without steps", () => {
+    expect(stepDaysFromHealthPlatform(1)).toBe("1 day of steps from Apple Health or Health Connect isn't shared with the coach");
+    expect(stepDaysFromHealthPlatform(4)).toBe("4 days of steps from Apple Health or Health Connect aren't shared with the coach");
   });
 });

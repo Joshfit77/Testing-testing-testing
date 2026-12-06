@@ -38,6 +38,14 @@ export function nightsFromHealthPlatform(n: number): string {
   return `${n} night${n === 1 ? "" : "s"} from ${HEALTH_PLATFORM_LABEL} ${n === 1 ? "isn't" : "aren't"} shared with the coach`;
 }
 
+/**
+ * "5 days of steps from Apple Health or Health Connect aren't shared with the coach", for the athlete summary. Step
+ * counts come only from those two or from the member's own entry (daily_steps.source).
+ */
+export function stepDaysFromHealthPlatform(n: number): string {
+  return `${n} day${n === 1 ? "" : "s"} of steps from Apple Health or Health Connect ${n === 1 ? "isn't" : "aren't"} shared with the coach`;
+}
+
 /** What the coach is told when imported data was left out, so it says so instead of guessing. */
 export const HEALTH_SHARING_OFF_NOTE =
   "Data from Apple Health, Health Connect or a wearable is not included: the athlete hasn't turned on sharing of health-platform data with the AI Coach. If they ask about it, say you can't see it and that they can turn it on under You > Privacy & data. Don't estimate it.";

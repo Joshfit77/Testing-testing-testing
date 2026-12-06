@@ -1,5 +1,5 @@
 import "server-only";
-import { healthAiSharingAllowed, wellnessAiAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
+import { fromHealthPlatform, healthAiSharingAllowed, wellnessAiAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CHALLENGE_DAYS, CHALLENGE_NAME, CHALLENGE_SLUG } from "@/data/devotionals";
 import { getSupplement } from "@/data/supplements";
@@ -242,6 +242,11 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
     : null;
   const goals = goalsRes.data;
   const b = budgetCtx?.budget ?? null;
+  // Step counts imported from Apple Health or Health Connect go to the AI provider only with the member's separate
+  // permission (migration 079); typed-in counts are covered by the general AI consent. The days left out were logged:
+  // the coach is told how many (never their counts), so it doesn't call them unlogged (Phase 5, QC-3).
+  const stepRows = (stepsRes.data ?? []) as { day: string; steps: number; source: string | null }[];
+  const shareHealthSteps = healthAiSharingAllowed(profile);
 
   return {
     today,
@@ -278,9 +283,9 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
       return { name: ex?.name ?? "Exercise", slug: ex?.slug ?? "", e1rmKg: Number(r.value), achievedOn: (r.achieved_at as string).slice(0, 10) };
     }),
     weights: (weightsRes.data ?? []).map((w) => ({ date: w.recorded_on as string, kg: Number(w.weight_kg) })),
-    // Step counts imported from Apple Health or Health Connect go to the AI provider only with the member's separate
-    // permission (migration 079); typed-in counts are covered by the general AI consent.
-    steps: withoutHealthPlatformData((stepsRes.data ?? []) as { day: string; steps: number; source: string | null }[], healthAiSharingAllowed(profile)).map((s) => ({ date: s.day, steps: s.steps })),
+    // See stepRows above.
+    steps: withoutHealthPlatformData(stepRows, shareHealthSteps).map((s) => ({ date: s.day, steps: s.steps })),
+    stepDaysNotShared: shareHealthSteps ? 0 : stepRows.filter((s) => fromHealthPlatform(s.source)).length,
     stepGoal: (profile?.step_goal as number) ?? null,
     supplements: (suppRes.data ?? []).map((s) => getSupplement(s.supplement_id as string)?.name ?? (s.supplement_id as string)),
     // Whether optional wellness data (check-ins, sleep, limitations) may reach the coach; the context says so when not.

@@ -10,7 +10,7 @@ import { dailyStreak, weeklyStreak } from "@/lib/domain/streak";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
 import type { UnitSystem } from "@/lib/domain/types";
-import { WELLNESS_CONTEXT_OFF_LINE } from "@/lib/domain/health-ai-sharing";
+import { stepDaysFromHealthPlatform, WELLNESS_CONTEXT_OFF_LINE } from "@/lib/domain/health-ai-sharing";
 import { inertText, untrustedBlock } from "@/lib/ai/untrusted";
 import { JOURNAL_KIND_LABELS, type SharedJournalEntry } from "@/lib/domain/journal";
 import type { CoachMemory } from "./memory";
@@ -116,6 +116,11 @@ export interface AthleteSnapshot {
   weights: { date: string; kg: number }[];
   steps: { date: string; steps: number }[];
   stepGoal: number | null;
+  /**
+   * Days in the last 7 with steps Apple Health or Health Connect supplied, left out of `steps` because the member hasn't
+   * allowed sharing them with the AI. They were logged, so they are never reported as unlogged (Phase 5, QC-3).
+   */
+  stepDaysNotShared?: number;
   supplements: string[];
   readiness: { score: number; date: string } | null;
   /** False when optional wellness data (check-ins, sleep, limitation notes) is not shared with the AI provider. */
@@ -377,9 +382,21 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   if (s.prs.length) lines.push(`Best e1RMs: ${s.prs.map((r) => `${inertText(r.name, 80)} ${w(r.e1rmKg)} (${r.achievedOn})`).join("; ")}.`);
 
   // Other signals
+  // Days left out because they aren't shared with the AI were logged: the coach is told they exist, and the average
+  // says what it covers, so it never treats them as days without steps (Phase 5, QC-3).
+  const stepsNotShared = s.stepDaysNotShared ?? 0;
   if (s.steps.length) {
     const avg = Math.round(s.steps.reduce((acc, d) => acc + d.steps, 0) / s.steps.length);
-    lines.push(`Steps: avg ${avg.toLocaleString("en-US")}/day over ${s.steps.length} logged days${s.stepGoal ? ` (goal ${s.stepGoal.toLocaleString("en-US")})` : ""}.`);
+    const goal = s.stepGoal ? ` (goal ${s.stepGoal.toLocaleString("en-US")})` : "";
+    lines.push(
+      stepsNotShared
+        ? `Steps: avg ${avg.toLocaleString("en-US")}/day over ${s.steps.length} day${s.steps.length === 1 ? "" : "s"} entered in the app${goal}; in the last 7 days ${stepDaysFromHealthPlatform(stepsNotShared)} and ${stepsNotShared === 1 ? "isn't" : "aren't"} in the average.`
+        : `Steps: avg ${avg.toLocaleString("en-US")}/day over ${s.steps.length} logged days${goal}.`,
+    );
+  } else if (stepsNotShared) {
+    lines.push(
+      `Steps: in the last 7 days ${stepDaysFromHealthPlatform(stepsNotShared)}, and no other day was entered. Say you can't see their steps, not that none were logged, and don't estimate them; they can turn sharing on under You > Privacy & data.`,
+    );
   }
   if (s.readiness) lines.push(`Latest readiness check-in: ${s.readiness.score}/100 on ${s.readiness.date}.`);
   if (s.wellnessShared === false) lines.push(WELLNESS_CONTEXT_OFF_LINE);
