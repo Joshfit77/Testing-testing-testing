@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXERCISES } from "@/data/exercises";
 import { describeExercise, rankAlternatives, type ExerciseRecord } from "@/lib/coach/exercise-details";
+import type { Equipment } from "@/lib/domain/types";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Markdown } from "@/components/coach/markdown";
 
@@ -61,6 +62,37 @@ describe("get_exercise_details", () => {
       expect(eq.some((q) => ["dumbbell", "bodyweight", "mat", "bench", "box"].includes(q))).toBe(true);
     }
     expect(describeExercise(get("bench-press"), CATALOG, { listed: [], equipment: null, painSkipped: ["bench-press"] }).for_this_athlete.skipped_for_pain_recently).toBe(true);
+  });
+
+  it("says what the member's equipment is missing (Phase 5, QC-3): a barbell without a rack doesn't do a back squat", () => {
+    const d = describeExercise(get("back-squat"), CATALOG, { listed: [], equipment: ["barbell"], painSkipped: [] });
+    expect(d.for_this_athlete).toMatchObject({ equipment_allows: false, equipment_missing: "a squat rack" });
+    const ok = describeExercise(get("back-squat"), CATALOG, { listed: [], equipment: ["barbell", "rack"], painSkipped: [] });
+    expect(ok.for_this_athlete.equipment_allows).toBe(true);
+    expect(ok.for_this_athlete).not.toHaveProperty("equipment_missing");
+    // Alternatives follow the same rule (a front squat needs the rack too) and say in words what each needs.
+    const listed = EXERCISES.find((e) => e.slug === "back-squat")!.alternatives;
+    expect(listed).toEqual(expect.arrayContaining(["front-squat", "goblet-squat", "bulgarian-split-squat"]));
+    const barbellOnly = describeExercise(get("back-squat"), CATALOG, { listed, equipment: ["barbell"], painSkipped: [] });
+    expect(barbellOnly.alternatives.map((a) => a.slug)).not.toContain("front-squat");
+    const any = describeExercise(get("back-squat"), CATALOG, { listed, equipment: null, painSkipped: [] });
+    const why = (slug: string) => any.alternatives.find((a) => a.slug === slug)?.why;
+    expect(why("front-squat")).toMatch(/; needs a barbell and a squat rack$/);
+    expect(why("goblet-squat")).toMatch(/; needs dumbbells or a kettlebell$/);
+    expect(why("bulgarian-split-squat")).toMatch(/; needs no equipment beyond a bench \(or anything as sturdy\)$/);
+  });
+
+  it("reads each exercise's own exceptions, for the exercise and its alternatives (Phase 5, QC-3)", () => {
+    const forAthlete = (slug: string, equipment: Equipment[]) => describeExercise(get(slug), CATALOG, { listed: [], equipment, painSkipped: [] }).for_this_athlete;
+    // Listed with a bench, but a sturdy chair or box will do (its own text).
+    expect(forAthlete("one-arm-dumbbell-row", ["dumbbell"])).toMatchObject({ equipment_allows: true });
+    // The band and the bar are needed together.
+    expect(forAthlete("band-assisted-pull-up", ["pull_up_bar"])).toMatchObject({ equipment_allows: false, equipment_missing: "a resistance band" });
+    expect(forAthlete("band-assisted-pull-up", ["pull_up_bar", "band"])).toMatchObject({ equipment_allows: true });
+    const alternatives = (equipment: Equipment[]) =>
+      describeExercise(get("barbell-row"), CATALOG, { listed: ["one-arm-dumbbell-row"], equipment, painSkipped: [] }).alternatives.map((a) => a.slug);
+    expect(alternatives(["dumbbell"])).toContain("one-arm-dumbbell-row");
+    expect(alternatives(["kettlebell"])).not.toContain("one-arm-dumbbell-row");
   });
 });
 

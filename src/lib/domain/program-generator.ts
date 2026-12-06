@@ -2,6 +2,7 @@ import type { ProgramDaySeed, ProgramExerciseSeed, ProgramSeed } from "@/data/pr
 import { STANDARD_COOLDOWN, STANDARD_WARMUP } from "@/data/programs";
 import { fitSessionToMinutes, framingMinutes } from "./session-time";
 import { canAccessTier } from "./plans";
+import { isExerciseAvailable } from "./equipment-rule";
 import type { Difficulty, Equipment, ExerciseCategory, ExperienceLevel, MovementPattern, Plan, PrimaryGoal, ProgramType } from "./types";
 
 export interface CatalogExercise {
@@ -24,19 +25,8 @@ export interface GeneratorAnswers {
   preferred_types: ProgramType[];
 }
 
-/** Equipment that supports an exercise but isn't the main implement. */
-const ACCESSORIES: Equipment[] = ["bench", "rack", "mat", "box"];
-
-/**
- * An exercise is available when the user owns at least one of its main implements
- * (or it only needs bodyweight/accessories).
- */
-export function isExerciseAvailable(ex: Pick<CatalogExercise, "equipment">, owned: Equipment[]): boolean {
-  const have = new Set<Equipment>([...owned, "bodyweight", "mat"]);
-  const main = ex.equipment.filter((e) => !ACCESSORIES.includes(e));
-  if (main.length === 0) return ex.equipment.every((e) => have.has(e) || e === "box" || e === "bench");
-  return main.some((e) => have.has(e));
-}
+/** The app's one equipment rule is in ./equipment-rule (Phase 5, QC-3); exported here too for existing callers. */
+export { isExerciseAvailable };
 
 const DIFFICULTY_RANK: Record<Difficulty, number> = { beginner: 0, intermediate: 1, advanced: 2 };
 const EXPERIENCE_MAX: Record<ExperienceLevel, number> = { new: 0, beginner: 0, intermediate: 1, advanced: 2 };
@@ -257,11 +247,16 @@ export interface ProgramRecommendation {
   locked: boolean;
 }
 
-/** Rank library programs against a user's answers. Locked programs are still returned (marked). */
+/**
+ * Rank library programs against a user's answers. Locked programs are still returned (marked). `prescribed` gives the
+ * catalog exercises a program prescribes, with their equipment (src/lib/coach/program-recommendations.ts
+ * prescribedExercises).
+ */
 export function recommendPrograms(
   answers: GeneratorAnswers,
   programs: Pick<ProgramSeed, "slug" | "goals" | "types" | "equipment" | "difficulty" | "tier" | "days" | "lowImpact">[],
   plan: Plan,
+  prescribed: (programSlug: string) => readonly { slug: string; equipment: readonly Equipment[] }[],
 ): ProgramRecommendation[] {
   const maxDifficulty = EXPERIENCE_MAX[answers.experience];
   const owned = new Set<Equipment>([...answers.equipment, "bodyweight", "mat"]);
@@ -278,13 +273,21 @@ export function recommendPrograms(
         score += 2 * typeMatches.length;
         reasons.push("Fits your preferred training style");
       }
-      const mainEquipment = p.equipment.filter((e) => !ACCESSORIES.includes(e) && e !== "bodyweight");
-      const missing = mainEquipment.filter((e) => !owned.has(e));
-      if (mainEquipment.length === 0 || missing.length === 0) {
+      // Judged from the program's own exercises by the app's equipment rule: every one the program's equipment list
+      // allows must be one the member's allows too (the rest are the program's own optional extras). Until Phase 5, QC-3
+      // only the listed implements were compared, so a member with a barbell and no rack or bench was told a barbell
+      // program worked with their equipment.
+      // A program none of whose exercises are known here is judged by every item on its own list instead.
+      const exercises = prescribed(p.slug);
+      const fits = exercises.length
+        ? exercises.every((e) => !isExerciseAvailable(e, p.equipment) || isExerciseAvailable(e, answers.equipment))
+        : p.equipment.every((e) => owned.has(e));
+      if (fits) {
         score += 2;
         reasons.push("Works with your equipment");
       } else {
-        score -= Math.min(4, missing.length * 1.5);
+        const missing = p.equipment.filter((e) => !owned.has(e));
+        score -= Math.min(4, Math.max(1, missing.length) * 1.5);
       }
       const diff = DIFFICULTY_RANK[p.difficulty] - maxDifficulty;
       if (diff <= 0) score += 1;

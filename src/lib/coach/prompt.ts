@@ -73,6 +73,7 @@ export function buildSystemBlocks(opts: { contextText: string; memoryText?: stri
 export const PLAN_INSTRUCTIONS = `Plan mode: create a training plan for this athlete as structured output.
 Rules:
 - Use ONLY exercise slugs from the provided catalog list, and only exercises the athlete's equipment allows.
+- Catalog equipment lists the implements an exercise can be done with (any one will do; the band-assisted pull-up and chin-up need both the bar and the band) and what it is done on or from: a listed bench, rack or box is needed too when the exercise is done with free weights (a barbell, dumbbells or a kettlebell), but not for a bodyweight, machine or cable form. A few exercises have their own exceptions, which the plan check applies.
 - 1–7 days per week (match the athlete's available days unless they asked otherwise), 3–8 exercises per day, realistic for their session length.
 - Order each day: main lifts first, then accessories, then core or conditioning.
 - reps as a string like "5", "8-12", "10 per side" or "AMRAP"; use seconds (and reps null) for timed exercises.

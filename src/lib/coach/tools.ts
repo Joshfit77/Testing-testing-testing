@@ -46,7 +46,7 @@ export const TOOL_INPUT_SCHEMAS = {
   }),
   search_exercises: z.strictObject({
     query: z.string().trim().max(80),
-    equipment: z.array(z.enum(EQUIPMENT)).max(10),
+    equipment: z.array(z.enum(EQUIPMENT)).max(EQUIPMENT.length),
     limit: z.number().int().min(1).max(15),
   }),
   get_food_nutrition: z.strictObject({
@@ -212,7 +212,12 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
       "Search the app's exercise catalog by name/muscle/pattern and filter by equipment. Returns slugs, equipment, muscles, form cues, common mistakes and listed alternatives. Call this to find substitutes, to check technique cues, or to get a valid slug before proposing a swap.",
     input_schema: obj({
       query: str("Words to match, e.g. 'row', 'hamstrings', 'squat'. Empty string lists by equipment only."),
-      equipment: { type: "array", items: { type: "string", enum: [...EQUIPMENT] }, description: "Only exercises doable with these items (bodyweight is always allowed). Empty array = no filter." },
+      equipment: {
+        type: "array",
+        items: { type: "string", enum: [...EQUIPMENT] },
+        description:
+          "Only exercises this equipment allows, by the app's rule: any one listed implement will do, and a listed bench, rack or box is needed too for barbell, dumbbell or kettlebell work. Pass the athlete's whole equipment list ([\"bodyweight\"] if they have none saved) or the items asked about; bodyweight is always allowed. Empty array = no filter.",
+      },
       limit: int("Max results, 1–15."),
     }),
   },
@@ -243,7 +248,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   {
     name: "propose_exercise_swap",
     description:
-      "Suggest replacing one exercise in the athlete's active program with another. Nothing changes until the athlete taps Confirm on the card. Only call this when the athlete asked for a swap or agreed to one, with slugs from get_program_week/search_exercises. scope: next_workout (only the next session that has it) or rest_of_program (every remaining week).",
+      "Suggest replacing one exercise in the athlete's active program with another. Nothing changes until the athlete taps Confirm on the card. Only call this when the athlete asked for a swap or agreed to one, with slugs from get_program_week/search_exercises; the replacement must be one the athlete's saved equipment allows. scope: next_workout (only the next session that has it) or rest_of_program (every remaining week).",
     input_schema: obj({
       from_exercise_slug: str("Slug of the exercise currently in the program."),
       to_exercise_slug: str("Slug of the replacement from the catalog."),

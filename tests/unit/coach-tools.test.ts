@@ -16,6 +16,8 @@ import {
 } from "@/lib/coach/tools";
 import { executeCoachTool, type ToolContext } from "@/server/coach/tools";
 import { MAX_STRICT_TOOLS, requestLimitProblems } from "@/lib/ai/request-limits";
+import { EQUIPMENT } from "@/lib/domain/types";
+import { EXERCISES } from "@/data/exercises";
 import { athleteFixture, fakeSupabase } from "./fixtures/coach-fixtures";
 
 vi.mock("@/server/services/usda-local", () => ({
@@ -98,6 +100,8 @@ describe("tool input validation", () => {
     expect(validateToolInput("get_recent_workouts", { days: 14, limit: 6, user_id: "someone-else" }).ok).toBe(false);
     expect(validateToolInput("get_exercise_history", { exercise: "bench-press" }).ok).toBe(false);
     expect(validateToolInput("search_exercises", { query: "row", equipment: ["laser_cannon"], limit: 5 }).ok).toBe(false);
+    // The athlete's whole list can be passed (until Phase 5, QC-3 more than 10 items was refused).
+    expect(validateToolInput("search_exercises", { query: "row", equipment: [...EQUIPMENT], limit: 5 }).ok).toBe(true);
     expect(validateToolInput("propose_exercise_swap", { from_exercise_slug: "Bench Press!", to_exercise_slug: "push-up", scope: "next_workout", reason: "Shoulder" }).ok).toBe(false);
     expect(validateToolInput("propose_nutrition_targets", { calories: 500, protein_g: 100, carbs_g: 10, fat_g: 10, reason: "x".repeat(10) }).ok).toBe(false);
     expect(validateToolInput("propose_bodyweight_log", { weight: 82, unit: "kg", date: "19/10/2026", reason: "Weigh-in" }).ok).toBe(false);
@@ -197,7 +201,7 @@ describe("tool handlers (mocked Supabase, user-scoped)", () => {
     },
     exercises: (calls: [string, unknown[]][]) => {
       const slugEq = calls.find(([m, a]) => m === "eq" && a[0] === "slug");
-      return slugEq?.[1][1] === "dumbbell-bench-press" ? { data: { slug: "dumbbell-bench-press", name: "Dumbbell Bench Press" }, error: null } : { data: null, error: null };
+      return slugEq?.[1][1] === "dumbbell-bench-press" ? { data: { slug: "dumbbell-bench-press", name: "Dumbbell Bench Press", equipment: ["dumbbell", "bench"] }, error: null } : { data: null, error: null };
     },
   };
 
@@ -283,6 +287,87 @@ describe("tool handlers (mocked Supabase, user-scoped)", () => {
     expect(unknownTo.proposal).toBeUndefined();
     const notInProgram = await executeCoachTool(ctx(client), "propose_exercise_swap", { from_exercise_slug: "deadlift", to_exercise_slug: "dumbbell-bench-press", scope: "next_workout", reason: "Because." });
     expect(notInProgram.isError).toBe(true);
+  });
+
+  it("refuses a swap to an exercise the athlete's saved equipment doesn't allow, saying what's missing (Phase 5, QC-3)", async () => {
+    const { client } = fakeSupabase(programTables);
+    const input = { from_exercise_slug: "bench-press", to_exercise_slug: "dumbbell-bench-press", scope: "rest_of_program", reason: "Easier on the shoulder." } as const;
+    const noBench = await executeCoachTool(ctx(client, { snapshot: athleteFixture({ equipment: ["dumbbell"] }) }), "propose_exercise_swap", input);
+    expect(noBench.isError).toBe(true);
+    expect(noBench.proposal).toBeUndefined();
+    expect(JSON.parse(noBench.content).error).toMatch(/^Dumbbell Bench Press needs a bench, which the athlete's saved equipment doesn't include\. /);
+    // Equipment isn't known until the member has onboarded, so it isn't judged.
+    const notOnboarded = await executeCoachTool(ctx(client, { snapshot: athleteFixture({ equipment: [], experience: null, daysPerWeek: null }) }), "propose_exercise_swap", input);
+    expect(notOnboarded.isError).toBe(false);
+    expect(notOnboarded.proposal).toMatchObject({ kind: "exercise_swap", to: { slug: "dumbbell-bench-press" } });
+  });
+
+  it("judges a swap by the replacement's own exceptions (Phase 5, QC-3)", async () => {
+    const { client } = fakeSupabase({
+      ...programTables,
+      exercises: (calls: [string, unknown[]][]) => {
+        const slug = calls.find(([m, a]) => m === "eq" && a[0] === "slug")?.[1][1];
+        const e = EXERCISES.find((x) => x.slug === slug);
+        return { data: e ? { slug: e.slug, name: e.name, equipment: e.equipment } : null, error: null };
+      },
+    });
+    const swap = (to: string, equipment: (typeof EQUIPMENT)[number][]) =>
+      executeCoachTool(ctx(client, { snapshot: athleteFixture({ equipment }) }), "propose_exercise_swap", { from_exercise_slug: "bench-press", to_exercise_slug: to, scope: "next_workout", reason: "Asked for one." });
+    // A band-assisted pull-up needs the band and the bar together; any one listed item would do for most exercises.
+    const noBand = await swap("band-assisted-pull-up", ["pull_up_bar"]);
+    expect(noBand.isError).toBe(true);
+    expect(JSON.parse(noBand.content).error).toMatch(/^Band-Assisted Pull-Up needs a resistance band, which the athlete's saved equipment doesn't include\. /);
+    expect((await swap("band-assisted-pull-up", ["pull_up_bar", "band"])).isError).toBe(false);
+    // A one-arm dumbbell row lists a bench, but its own text says a sturdy chair or box will do.
+    expect((await swap("one-arm-dumbbell-row", ["dumbbell"])).proposal).toMatchObject({ to: { slug: "one-arm-dumbbell-row" } });
+  });
+
+  it("searches the catalog with the app's equipment rule (Phase 5, QC-3)", async () => {
+    const row = (slug: string, equipment: string[]) => ({
+      id: `id-${slug}`,
+      slug,
+      name: slug,
+      equipment,
+      primary_muscles: ["quadriceps"],
+      secondary_muscles: [],
+      movement_pattern: "squat",
+      category: "strength",
+      difficulty: "beginner",
+      form_cues: [],
+      common_mistakes: [],
+    });
+    const rows = [row("back-squat", ["barbell", "rack"]), row("dumbbell-bench-press", ["dumbbell", "bench"]), row("goblet-squat", ["dumbbell", "kettlebell"]), row("reverse-lunge", ["bodyweight", "dumbbell"])];
+    const { client } = fakeSupabase({ exercises: { data: rows, error: null }, exercise_alternatives: { data: [], error: null } });
+    const search = async (equipment: (typeof EQUIPMENT)[number][]) =>
+      (JSON.parse((await executeCoachTool(ctx(client), "search_exercises", { query: "", equipment, limit: 15 })).content).results as { slug: string }[]).map((r) => r.slug).sort();
+    // Until QC-3 the search needed every listed item, so a goblet squat (dumbbells or a kettlebell) was hidden here.
+    expect(await search(["dumbbell"])).toEqual(["goblet-squat", "reverse-lunge"]);
+    expect(await search(["dumbbell", "bench"])).toEqual(["dumbbell-bench-press", "goblet-squat", "reverse-lunge"]);
+    expect(await search(["barbell"])).toEqual(["reverse-lunge"]);
+    expect(await search([])).toEqual(["back-squat", "dumbbell-bench-press", "goblet-squat", "reverse-lunge"]);
+  });
+
+  it("searches by each exercise's own exceptions, and filters each result's listed alternatives the same way (Phase 5, QC-3)", async () => {
+    const row = (slug: string) => {
+      const e = EXERCISES.find((x) => x.slug === slug)!;
+      return { id: `id-${slug}`, slug, name: e.name, equipment: e.equipment, primary_muscles: e.primary, secondary_muscles: e.secondary, movement_pattern: e.pattern, category: e.category, difficulty: e.difficulty, form_cues: [], common_mistakes: [] };
+    };
+    const slugs = ["one-arm-dumbbell-row", "barbell-row", "seated-cable-row", "chest-supported-row"];
+    const listed = slugs.slice(1).map((s) => ({ exercise_id: "id-one-arm-dumbbell-row", alternative_id: `id-${s}` }));
+    const { client } = fakeSupabase({ exercises: { data: slugs.map(row), error: null }, exercise_alternatives: { data: listed, error: null } });
+    const search = async (equipment: (typeof EQUIPMENT)[number][]) =>
+      JSON.parse((await executeCoachTool(ctx(client), "search_exercises", { query: "row", equipment, limit: 15 })).content).results as { slug: string; alternatives: string[] }[];
+    // The one-arm row lists a bench, but its own text says a sturdy chair or box will do; the chest-supported row's
+    // dumbbell form needs its bench.
+    const dumbbells = await search(["dumbbell"]);
+    expect(dumbbells.map((r) => r.slug)).toEqual(["one-arm-dumbbell-row"]);
+    // Until the QC-3 review its listed alternatives were returned unfiltered: a barbell row, a cable row and a
+    // chest-supported row, none of which dumbbells alone allow.
+    expect(dumbbells[0]!.alternatives).toEqual([]);
+    const more = await search(["dumbbell", "cable"]);
+    expect(more.find((r) => r.slug === "one-arm-dumbbell-row")!.alternatives).toEqual(["seated-cable-row"]);
+    const unfiltered = await search([]);
+    expect(unfiltered.find((r) => r.slug === "one-arm-dumbbell-row")!.alternatives).toEqual(["barbell-row", "seated-cable-row", "chest-supported-row"]);
   });
 
   it("allows only one proposal per reply", async () => {

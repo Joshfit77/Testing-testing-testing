@@ -2593,7 +2593,7 @@ const BASE_PROGRAMS: ProgramSeed[] = [
     weeks: 4,
     sessionMinutes: 45,
     goals: ["combat_sports", "improve_conditioning"],
-    equipment: ["kettlebell", "sandbag", "pull_up_bar", "mat", "barbell", "dumbbell", "landmine"],
+    equipment: ["kettlebell", "sandbag", "pull_up_bar", "mat", "barbell", "rack", "dumbbell", "landmine"],
     tier: "plus",
     needsSpecialistReview: true,
     progression: "Conditioning intervals add a round or cut 10 seconds of rest each week; lifts hold at RPE 7–8. Week 4 reduces volume by a third.",

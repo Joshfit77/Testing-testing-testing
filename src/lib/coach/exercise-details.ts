@@ -14,7 +14,7 @@
  */
 import { demoReadiness, type DemoReadiness } from "@/lib/exercise-demo-readiness";
 import { builtInReviewLabel, professionalReview } from "@/lib/exercise-media-model";
-import { isExerciseAvailable } from "@/lib/domain/program-generator";
+import { equipmentGap, equipmentGapText, equipmentNeedsText, isExerciseAvailable } from "@/lib/domain/equipment-rule";
 import type { Equipment } from "@/lib/domain/types";
 
 export interface ExerciseRecord {
@@ -56,7 +56,7 @@ export function rankAlternatives(target: ExerciseRecord, catalog: ExerciseRecord
   const scored = [];
   for (const e of catalog) {
     if (e.slug === target.slug || opts.painSkipped.includes(e.slug)) continue;
-    if (opts.equipment && !isExerciseAvailable({ equipment: e.equipment as Equipment[] }, opts.equipment)) continue;
+    if (opts.equipment && !isExerciseAvailable({ slug: e.slug, equipment: e.equipment as Equipment[] }, opts.equipment)) continue;
     const listed = opts.listed.includes(e.slug);
     const samePattern = e.movement_pattern === target.movement_pattern && target.movement_pattern !== "other";
     const shared = e.primary_muscles.filter((m) => primary.has(m));
@@ -66,7 +66,7 @@ export function rankAlternatives(target: ExerciseRecord, catalog: ExerciseRecord
       ...(listed ? ["listed as an alternative in the app"] : []),
       ...(samePattern ? [`same movement (${target.movement_pattern.replace(/_/g, " ")})`] : []),
       ...(shared.length ? [`also trains ${shared.join(", ")}`] : []),
-      `needs ${e.equipment.length ? e.equipment.join(", ").replace(/_/g, " ") : "nothing"}`,
+      `needs ${equipmentNeedsText({ slug: e.slug, equipment: e.equipment as Equipment[] })}`,
     ];
     const diffGap = Math.abs((DIFFICULTY_RANK[e.difficulty] ?? 1) - (DIFFICULTY_RANK[target.difficulty] ?? 1));
     scored.push({ e, score, diffGap, reasons });
@@ -80,6 +80,7 @@ export function rankAlternatives(target: ExerciseRecord, catalog: ExerciseRecord
 export function describeExercise(target: ExerciseRecord, catalog: ExerciseRecord[], opts: AlternativeOptions) {
   const review = builtInReviewLabel(target.slug);
   const readiness = demoReadiness(target.slug);
+  const gap = opts.equipment ? equipmentGap({ slug: target.slug, equipment: target.equipment as Equipment[] }, opts.equipment) : null;
   return {
     exercise: target.name,
     slug: target.slug,
@@ -99,7 +100,8 @@ export function describeExercise(target: ExerciseRecord, catalog: ExerciseRecord
       reviewed_scope: professionalReview(target.slug)?.scope ?? [],
     },
     for_this_athlete: {
-      equipment_allows: opts.equipment ? isExerciseAvailable({ equipment: target.equipment as Equipment[] }, opts.equipment) : null,
+      equipment_allows: opts.equipment ? gap === null : null,
+      ...(gap ? { equipment_missing: equipmentGapText(gap) } : {}),
       skipped_for_pain_recently: opts.painSkipped.includes(target.slug),
     },
     alternatives: rankAlternatives(target, catalog, opts),

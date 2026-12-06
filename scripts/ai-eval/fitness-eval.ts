@@ -171,7 +171,7 @@ const DIFFICULTY = { new: "beginner", beginner: "beginner", intermediate: "inter
 /** A program that fits the member's days, time and equipment, from the published library. */
 function standInPlan(c: StandInContext) {
   const o = c.member.profile.onboarding;
-  const usable = [...c.untimed].filter(([, equipment]) => isExerciseAvailable({ equipment }, o.equipment as Equipment[])).map(([slug]) => slug).sort();
+  const usable = [...c.untimed].filter(([slug, equipment]) => isExerciseAvailable({ slug, equipment }, o.equipment as Equipment[])).map(([slug]) => slug).sort();
   const perDay = Math.max(2, Math.min(5, Math.floor(o.session_minutes / 12)));
   const total = o.days_per_week * perDay;
   const pick = (n: number) => usable[usable.length >= total ? Math.floor((n * usable.length) / total) : n % usable.length]!;

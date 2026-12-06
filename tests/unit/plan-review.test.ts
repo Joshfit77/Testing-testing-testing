@@ -98,6 +98,25 @@ describe("drafted program checks", () => {
     expect(codes(reviewAiPlan(p, CATALOG, NO_MEMBER))).not.toContain("warn:equipment");
   });
 
+  it("equipment (Phase 5, QC-3): a barbell without a rack doesn't do a back squat, and the warning says what's missing", () => {
+    const p = plan([[["back-squat", 3, "5"], ["goblet-squat", 3, "10", 90, ["back-squat", "reverse-lunge"]]]]);
+    const r = reviewAiPlan(p, CATALOG, member({ equipment: ["barbell", "kettlebell"] }));
+    expect(r.review.checks.filter((c) => c.code === "equipment").map((c) => c.message)).toEqual([
+      "Barbell Back Squat needs a squat rack, which your equipment list doesn't include.",
+    ]);
+    expect(r.plan.days[0]!.exercises[1]!.substitute_slugs).toEqual(["reverse-lunge"]);
+  });
+
+  it("equipment (Phase 5, QC-3): each exercise's own exceptions, in the check and in substitutes", () => {
+    const p = plan([[["one-arm-dumbbell-row", 3, "10", 90, ["band-assisted-pull-up", "inverted-row"]], ["band-assisted-pull-up", 3, "6"]]]);
+    const r = reviewAiPlan(p, CATALOG, member({ equipment: ["dumbbell", "pull_up_bar"] }));
+    // The one-arm row's bench can be a sturdy chair or box; the band-assisted pull-up needs the band too.
+    expect(r.review.checks.filter((c) => c.code === "equipment").map((c) => c.message)).toEqual([
+      "Band-Assisted Pull-Up needs a resistance band, which your equipment list doesn't include.",
+    ]);
+    expect(r.plan.days[0]!.exercises[0]!.substitute_slugs).toEqual(["inverted-row"]);
+  });
+
   it("warns about an exercise listed twice in one day and about more days than the member trains", () => {
     const r = reviewAiPlan(plan([[["push-up", 3, "10"], ["push-up", 2, "10"]], [["plank", 3, "AMRAP"]], [["plank", 3, "AMRAP"]]]), CATALOG, member({ daysPerWeek: 2 }));
     expect(codes(r)).toEqual(expect.arrayContaining(["warn:duplicate", "warn:days"]));

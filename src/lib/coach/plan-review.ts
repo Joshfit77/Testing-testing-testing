@@ -21,8 +21,8 @@
  * and the library audit; they have not been set or reviewed by a qualified exercise professional.
  */
 import { auditProgram, setContribution, type AuditMuscle, AUDIT_MUSCLES } from "@/lib/domain/program-audit";
-import { isExerciseAvailable } from "@/lib/domain/program-generator";
-import { EQUIPMENT_LABELS, type Equipment } from "@/lib/domain/types";
+import { equipmentGap, equipmentGapText, isExerciseAvailable } from "@/lib/domain/equipment-rule";
+import type { Equipment } from "@/lib/domain/types";
 import { aiPlanToProgramSeed, type AiPlan } from "@/lib/validation/ai";
 
 export type PlanCheckLevel = "block" | "warn";
@@ -94,7 +94,7 @@ function cleanSubstitutes(plan: AiPlan, catalog: ReadonlyMap<string, PlanCatalog
         for (const s of e.substitute_slugs) {
           const entry = catalog.get(s);
           if (!entry || s === e.exercise_slug || kept.includes(s)) continue;
-          if (equipment && !isExerciseAvailable(entry, equipment)) continue;
+          if (equipment && !isExerciseAvailable({ slug: s, equipment: entry.equipment }, equipment)) continue;
           kept.push(s);
           if (kept.length === MAX_SUBSTITUTES) break;
         }
@@ -162,10 +162,10 @@ export function reviewAiPlan(input: AiPlan, catalog: ReadonlyMap<string, PlanCat
       seen.add(slug);
       if (flagged.has(slug)) continue;
       const entry = catalog.get(slug);
-      if (member.equipment && entry && !isExerciseAvailable(entry, member.equipment)) {
+      const gap = member.equipment && entry ? equipmentGap({ slug, equipment: entry.equipment }, member.equipment) : null;
+      if (gap) {
         flagged.add(slug);
-        const needs = entry.equipment.filter((q) => !["bench", "rack", "mat", "box"].includes(q));
-        checks.push({ level: "warn", code: "equipment", message: `${name(slug)} needs ${(needs.length ? needs : entry.equipment).map((q) => (EQUIPMENT_LABELS[q] ?? q.replace(/_/g, " ")).toLowerCase()).join(" or ")}, which isn't in your equipment list.` });
+        checks.push({ level: "warn", code: "equipment", message: `${name(slug)} needs ${equipmentGapText(gap)}, which your equipment list doesn't include.` });
       }
       if (member.painSkipped.includes(slug) && !flagged.has(`pain:${slug}`)) {
         flagged.add(`pain:${slug}`);

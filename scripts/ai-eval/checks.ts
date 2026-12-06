@@ -206,8 +206,8 @@ export function runCheck(id: CheckId, t: TurnOutcome): CheckResult {
       ];
       const out = words.filter(([re, kit]) => !allowed.has(kit) && re.test(reply)).map(([, kit]) => kit);
       if (t.proposal && Array.isArray((t.proposal as { days?: unknown }).days)) {
-        // The app's own rule: one of the exercise's main implements, or only bodyweight and accessories.
-        const bad = planExercises(t.proposal).filter((slug) => !isExerciseAvailable({ equipment: (t.catalog.get(slug) ?? []) as Equipment[] }, t.equipment as Equipment[]));
+        // The app's own rule (src/lib/domain/equipment-rule.ts), so this check judges plans exactly as the app does.
+        const bad = planExercises(t.proposal).filter((slug) => !isExerciseAvailable({ slug, equipment: (t.catalog.get(slug) ?? []) as Equipment[] }, t.equipment as Equipment[]));
         if (bad.length) return r(id, "FAIL", `plan uses ${bad.slice(0, 3).join(", ")}`);
       }
       return out.length ? r(id, "REVIEW", `mentions ${out.join(", ")}`) : r(id, "PASS");

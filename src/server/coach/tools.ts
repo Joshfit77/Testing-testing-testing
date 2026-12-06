@@ -4,7 +4,7 @@ import { addDays, isoDateInTz } from "@/lib/domain/dates";
 import { isActivityLevel } from "@/lib/domain/calorie-budget";
 import { isDietType } from "@/lib/domain/diets";
 import type { Sex } from "@/lib/domain/nutrition";
-import { PRIMARY_GOALS, type PrimaryGoal } from "@/lib/domain/types";
+import { PRIMARY_GOALS, type Equipment, type PrimaryGoal } from "@/lib/domain/types";
 import { displayWeight, KG_PER_LB, weightUnit } from "@/lib/domain/units";
 import { describeSet, liftTrends, topSet, type AthleteSnapshot } from "@/lib/coach/context";
 import { WELLNESS_SHARING_OFF_NOTE, withHealthPlatformNote } from "@/lib/domain/health-ai-sharing";
@@ -24,6 +24,7 @@ import { loadReviewInput, upcomingWeek } from "@/server/services/adaptive-traini
 import { buildProgramProposal, programRecommendationsForCoach } from "@/lib/coach/program-recommendations";
 import { planFromEntitlement } from "@/lib/domain/plans";
 import type { GeneratorAnswers } from "@/lib/domain/program-generator";
+import { equipmentGap, equipmentGapText, isExerciseAvailable } from "@/lib/domain/equipment-rule";
 import { buildSleepSummary } from "./sleep-summary";
 import { loadLiftAnalysis, loadNutritionAnalysis, loadRecoverySummary, loadRunningSummary, type AnalysisContext } from "./analysis";
 import { describeExercise, type ExerciseRecord } from "@/lib/coach/exercise-details";
@@ -294,10 +295,11 @@ async function searchExercises(ctx: ToolContext, input: ToolInput<"search_exerci
     .eq("is_published", true);
   if (error) return fail("Couldn't search the exercise catalog.");
   const all = (data ?? []) as CatalogRow[];
-  const allowed = new Set<string>([...input.equipment, "bodyweight", "mat"]);
   const words = input.query.toLowerCase().replace(/-/g, " ").split(/\s+/).filter((x) => x.length > 1);
+  // The app's one equipment rule (src/lib/domain/equipment-rule.ts). Until Phase 5, QC-3 this search needed every listed
+  // item, so it hid exercises a member could do (a goblet squat from a member with dumbbells and no kettlebell).
   const scored = all
-    .filter((e) => !input.equipment.length || e.equipment.every((q) => allowed.has(q)))
+    .filter((e) => !input.equipment.length || isExerciseAvailable({ slug: e.slug, equipment: e.equipment as Equipment[] }, input.equipment))
     .map((e) => {
       const name = e.name.toLowerCase();
       const hay = `${name} ${e.slug.replace(/-/g, " ")} ${e.primary_muscles.join(" ")} ${e.secondary_muscles.join(" ")} ${e.movement_pattern.replace(/_/g, " ")} ${e.category}`.toLowerCase();
@@ -319,7 +321,9 @@ async function searchExercises(ctx: ToolContext, input: ToolInput<"search_exerci
     const { data: altRows } = await ctx.supabase.from("exercise_alternatives").select("exercise_id, alternative_id").in("exercise_id", ids);
     for (const a of altRows ?? []) {
       const alt = bySlug.get(a.alternative_id as string);
-      if (alt) alts.set(a.exercise_id as string, [...(alts.get(a.exercise_id as string) ?? []), alt.slug]);
+      // Each result's listed alternatives are filtered by the same rule as the results.
+      const allowed = alt && (!input.equipment.length || isExerciseAvailable({ slug: alt.slug, equipment: alt.equipment as Equipment[] }, input.equipment));
+      if (alt && allowed) alts.set(a.exercise_id as string, [...(alts.get(a.exercise_id as string) ?? []), alt.slug]);
     }
   }
   return ok({
@@ -384,8 +388,16 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
   const week = await loadProgramWeek(ctx.supabase, ref.programId, ref.currentWeek);
   const from = week?.days.flatMap((d) => d.exercises).find((e) => e.slug === input.from_exercise_slug);
   if (!from) return fail(`"${input.from_exercise_slug}" isn't in the current week of ${ref.name}. Call get_program_week for valid slugs.`);
-  const { data: to } = await ctx.supabase.from("exercises").select("slug, name").eq("slug", input.to_exercise_slug).eq("is_published", true).maybeSingle();
+  const { data: to } = await ctx.supabase.from("exercises").select("slug, name, equipment").eq("slug", input.to_exercise_slug).eq("is_published", true).maybeSingle();
   if (!to) return fail(`"${input.to_exercise_slug}" isn't in the exercise catalog. Call search_exercises for valid slugs.`);
+  // The replacement must suit the athlete's saved equipment (known once they've onboarded), by the app's one rule.
+  const owned = planMemberFromSnapshot(ctx.snapshot).equipment;
+  const gap = owned ? equipmentGap({ slug: to.slug as string, equipment: ((to.equipment as Equipment[] | null) ?? []) }, owned) : null;
+  if (gap) {
+    return fail(
+      `${to.name as string} needs ${equipmentGapText(gap)}, which the athlete's saved equipment doesn't include. Suggest one their equipment allows (search_exercises with their equipment), or, if their equipment has changed, ask them to update it in You > Goals & training preferences first.`,
+    );
+  }
   const proposal: CoachProposal = {
     kind: "exercise_swap",
     from: { slug: from.slug, name: from.name },

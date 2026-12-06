@@ -2,6 +2,9 @@ import { EXERCISES } from "@/data/exercises";
 import { PROGRAMS } from "@/data/programs";
 import { buildStarterProgram, chooseSplit, isExerciseAvailable, recommendPrograms, type CatalogExercise } from "@/lib/domain/program-generator";
 import type { GeneratorAnswers } from "@/lib/domain/program-generator";
+import { prescribedExercises } from "@/lib/coach/program-recommendations";
+import { isListedProgram } from "@/data/program-retirements";
+import type { Equipment } from "@/lib/domain/types";
 
 const catalog: CatalogExercise[] = EXERCISES.map((e) => ({
   slug: e.slug,
@@ -25,12 +28,14 @@ const base: GeneratorAnswers = {
 };
 
 describe("equipment availability", () => {
-  it("requires a main implement", () => {
-    expect(isExerciseAvailable({ equipment: ["barbell", "bench", "rack"] }, ["bench"])).toBe(false);
-    expect(isExerciseAvailable({ equipment: ["barbell", "bench", "rack"] }, ["barbell"])).toBe(true);
-    expect(isExerciseAvailable({ equipment: ["dumbbell", "kettlebell"] }, ["kettlebell"])).toBe(true);
-    expect(isExerciseAvailable({ equipment: ["bodyweight"] }, [])).toBe(true);
-    expect(isExerciseAvailable({ equipment: ["mat"] }, [])).toBe(true);
+  it("requires a main implement and, for free weights, the bench or rack it's done on (the full rule: equipment-rule.test.ts)", () => {
+    expect(isExerciseAvailable({ slug: "bench-press", equipment: ["barbell", "bench", "rack"] }, ["bench"])).toBe(false);
+    // Until Phase 5, QC-3 a barbell alone was enough for a bench press: the bench and the rack were never required.
+    expect(isExerciseAvailable({ slug: "bench-press", equipment: ["barbell", "bench", "rack"] }, ["barbell"])).toBe(false);
+    expect(isExerciseAvailable({ slug: "bench-press", equipment: ["barbell", "bench", "rack"] }, ["barbell", "bench", "rack"])).toBe(true);
+    expect(isExerciseAvailable({ slug: "goblet-squat", equipment: ["dumbbell", "kettlebell"] }, ["kettlebell"])).toBe(true);
+    expect(isExerciseAvailable({ slug: "push-up", equipment: ["bodyweight"] }, [])).toBe(true);
+    expect(isExerciseAvailable({ slug: "cat-cow", equipment: ["mat"] }, [])).toBe(true);
   });
 });
 
@@ -93,11 +98,58 @@ describe("program recommendations", () => {
       { ...base, primary_goal: "mobility", equipment: [], preferred_types: ["mobility", "low_impact"], experience: "new", days_per_week: 4 },
       PROGRAMS,
       "free",
+      prescribedExercises,
     );
-    expect(recs[0]!.slug).toBe("daily-mobility-flow");
+    // Every mobility program here lists a band. Since Phase 5, QC-3 a towel or broomstick stands in for it in some
+    // stretches (their own text), so this routine works with no equipment and comes first; until then none fitted and
+    // daily-mobility-flow came first alphabetically.
+    expect(recs[0]!.slug).toBe("flexibility-recovery-routines");
+    expect(recs[0]!.reasons).toContain("Works with your equipment");
     // Since 2026-11 every structured library program is Pro: a Free member sees them all as locked, a Pro member none.
     expect(recs[0]!.locked).toBe(true);
     expect(recs.find((r) => r.slug === "powerlifting-base-block")!.locked).toBe(true);
-    expect(recommendPrograms({ ...base, primary_goal: "mobility", equipment: [], preferred_types: ["mobility"], experience: "new", days_per_week: 4 }, PROGRAMS, "pro").every((r) => !r.locked)).toBe(true);
+    expect(recommendPrograms({ ...base, primary_goal: "mobility", equipment: [], preferred_types: ["mobility"], experience: "new", days_per_week: 4 }, PROGRAMS, "pro", prescribedExercises).every((r) => !r.locked)).toBe(true);
+  });
+
+  it("says a program works with the member's equipment only when every exercise it prescribes does (Phase 5, QC-3)", () => {
+    const p = PROGRAMS.find((x) => x.slug === "powerlifting-base-block")!;
+    expect(p.equipment).toEqual(expect.arrayContaining(["barbell", "rack", "bench"]));
+    expect(prescribedExercises(p.slug).map((e) => e.slug)).toEqual(expect.arrayContaining(["back-squat", "bench-press"]));
+    // A barbell but no rack or bench: until QC-3 only the listed implements were compared, so this program "worked".
+    const noRackOrBench: GeneratorAnswers = { ...base, equipment: p.equipment.filter((e) => e !== "rack" && e !== "bench") };
+    const without = recommendPrograms(noRackOrBench, [p], "pro", prescribedExercises)[0]!;
+    expect(without.reasons).not.toContain("Works with your equipment");
+    const withAll = recommendPrograms({ ...noRackOrBench, equipment: p.equipment }, [p], "pro", prescribedExercises)[0]!;
+    expect(withAll.reasons).toContain("Works with your equipment");
+    expect(withAll.score - without.score).toBe(2 + 2 * 1.5);
+    // Every listed program prescribes catalog exercises the ranking can judge.
+    for (const q of PROGRAMS.filter((x) => x.category !== "custom")) expect(prescribedExercises(q.slug).length, q.slug).toBeGreaterThan(0);
+  });
+
+  it("doesn't count a program's own optional extras against it (Phase 5, QC-3)", () => {
+    const p = PROGRAMS.find((x) => x.slug === "womens-strength-progression")!;
+    // It prescribes a trap-bar deadlift, noted "Use a conventional deadlift if no trap bar.", and lists no trap bar.
+    expect(p.equipment).not.toContain("trap_bar");
+    expect(prescribedExercises(p.slug).map((e) => e.slug)).toContain("trap-bar-deadlift");
+    const r = recommendPrograms({ ...base, equipment: [...p.equipment] }, [p], "pro", prescribedExercises)[0]!;
+    expect(r.reasons).toContain("Works with your equipment");
+  });
+
+  it("every listed program's own equipment list allows what it prescribes, but for that one optional extra (Phase 5, QC-3)", () => {
+    // The ranking trusts these lists: an exercise a program's own list doesn't allow is taken as an optional extra.
+    const gaps = PROGRAMS.filter((x) => x.category !== "custom" && isListedProgram(x.slug)).flatMap((x) =>
+      prescribedExercises(x.slug)
+        .filter((e) => !isExerciseAvailable(e, [...x.equipment]))
+        .map((e) => `${x.slug}: ${e.slug}`),
+    );
+    expect(gaps).toEqual(["womens-strength-progression: trap-bar-deadlift"]);
+  });
+
+  it("judges a program none of whose exercises are known by every item on its own list (Phase 5, QC-3)", () => {
+    const real = PROGRAMS.find((x) => x.slug === "powerlifting-base-block")!;
+    const unknown = { ...real, slug: "not-in-the-catalog", equipment: ["barbell", "rack"] as Equipment[] };
+    const reasons = (equipment: Equipment[]) => recommendPrograms({ ...base, equipment }, [unknown], "pro", () => [])[0]!.reasons;
+    expect(reasons(["barbell"])).not.toContain("Works with your equipment");
+    expect(reasons(["barbell", "rack"])).toContain("Works with your equipment");
   });
 });
