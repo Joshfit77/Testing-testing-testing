@@ -141,18 +141,56 @@ conversation kept the earlier question's passages, words and topics: in the deve
 119 questions on a new subject were retrieved with passages from the question before. Now only a question that points
 back gets them (`follow-up.ts`: "Tell me more", "Verse 12?", "Is it used anywhere else?", "Why did he say that?",
 "No, I meant Romans 8:38"): 0 of 119, and no question lost a key passage to an unrelated earlier one (7 of 135
-before). The follow-ups' key-passage recall in the development set is unchanged (12 of 40). The router keeps the
-earlier question's areas for a question that points back, and carries a word study into a follow-up only (before,
-every later question in a conversation that began with one kept it).
+before). The follow-ups' key-passage recall in the development set is unchanged (12 of 40). The router carries a word
+study into a follow-up only (before, every later question in a conversation that began with one kept it); the second
+part, below, takes the earlier question's other areas off a question on a new subject too.
 
 Measured on the frozen sets in totals only, and not tuned on them (key passages, set 5 → now): development 427 of 694
 and held-out 426 of 453 unchanged; independent 615 → 614 of 983; blind 274 of 434 unchanged; blind 2 213 → 210 of
 412; independent 2 365 → 363 of 846; blind 3 218 → 219 of 453. Against set 6's first version, which gave every later
 question the passages named before it, independent is 620 → 614 and blind 275 → 274. Routing, totals: the held-out
-half of the unseen set 128 → 127 of 139 (follow-ups 22 → 21 of 24; 133 → 132 with member data); its development half
-and the other routing sets unchanged. **Known gaps:** a question that follows up without pointing back ("Honestly
-which soil am I?") is retrieved alone; a short question the router counts as a follow-up by its length still keeps
-the earlier question's areas (7 of the 119 development subject changes; areas only, not passages).
+half of the unseen set 128 → 127 of 139 (follow-ups 22 → 21 of 24; 133 → 132 as the app routes, with its data); its
+development half and the other routing sets unchanged.
+
+**Second part: the router (Phase 5, QC-1, 6 December 2026).** The router had its own, looser test for a follow-up (an
+opening such as "why", "is it" or "what if"; twelve words or fewer with any pronoun, possessives and "there"
+included; or four words or fewer), and every other later question kept a little (0.3) of the earlier question's
+areas. In a conversation, a question on its own subject therefore often got areas it doesn't get when asked alone,
+original-language data among them ("What is grace?" after a question about the Hebrew word chesed;
+"How should a church choose its elders and deacons?" after a question about Romans 8:38, found by the new
+conversation test). Now a question keeps the earlier question's areas only when it points back (the test retrieval
+uses) or is short (twelve words or fewer) with a personal or demonstrative pronoun other than "it" as a dummy subject
+("Did they believe that too?", but not "Is it wrong to be cremated?"); every other question is routed exactly as if it
+were asked alone (`lib/biblical-ai/routing.ts`). Measured on development data only, as the app routes (the learned
+router with the app's topic and original-language data), each question on its own subject asked after each of seven
+unrelated earlier questions:
+
+| Questions on their own subject | Pairs | Areas changed by the earlier question, before → now | Original-language data added, before → now |
+|---|---|---|---|
+| Routing development set | 812 | 28.6% → 7.3% | 27 → 9 |
+| Retrieval development questions | 2,464 | 37.7% → 2.9% | 82 → 11 |
+| Development set K | 1,050 | 4.7% → 0.8% | 7 → 0 |
+| New-subject questions written for this check | 350 | 66.3% → 6.0% | 35 → 4 |
+
+Follow-ups keep their subject as before: 24 of the routing development set's 24, 9 of K's 10, 11 of the earlier
+routing cases' 11. Retrieval's test alone would bring the changed pairs under 1%, but it loses 2 of those 24
+follow-ups (91.7%, below the 93% floor for follow-ups); the small carry (0.3) kept no follow-up on any set.
+
+Routing, totals, measured once on the final version and not tuned on (set 6 → now): as the app routes, with its
+data, every set is unchanged (the held-out half of the unseen set 132 of 139 with follow-ups 21 of 24, its development
+half 139 of 140, the second unseen set 215 of 220, the earliest set 67 of 70). The learned router alone loses one
+follow-up on the held-out half, 127 → 126 of 139 (follow-ups 21 → 20 of 24); its development half (134 of 140), the
+second unseen set (206 of 220) and the earliest set (64 of 70) are unchanged, and so is every other kind of question
+on the held-out half; fewer unneeded areas are added on every set. Across both unseen sets the learned
+router alone keeps 78 of 83 follow-ups (94.0%; 79 before). Three of the unit tests' floors now have no question to
+spare: the first unseen set overall (260 of 279, floor 93%), its held-out half (126 of 139, floor 90%) and follow-ups
+(78 of 83, floor 93%). The floors are unchanged.
+
+**Known gaps:** a question that follows up without pointing back ("Honestly which soil am I?") is retrieved alone; of
+the routing development set's 24 follow-ups, retrieval's test recognises 11, and the other 13 are retrieved as if they
+were asked alone, though all 24 are routed to their subject; a short question whose pronoun stands for something in
+the question itself still keeps the earlier question's areas (the changed pairs that remain above; areas only, not
+passages).
 
 **Theological integrity.** Retrieval only chooses which BSB passages the model sees. It adds no wording, teacher or
 interpretation, always sends passages with their surrounding verses, and the instructions say to read each in context

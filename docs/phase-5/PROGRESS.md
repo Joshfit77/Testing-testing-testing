@@ -372,6 +372,7 @@ re-run evaluates `762894c5` with an empty ledger and would not count what this a
 | Corrections, set 6 | Stage B findings for Biblical AI. A quick answer cut off at its output limit is asked again with more room without using up its corrective request (C18). The corrective request says how to put each failure right (the BSB words of the verse cited, the passage the quoted words come from, or to take the quotation marks off), within 6,000 characters (C11). A follow-up is asked with the same history in the app and both evaluation runners; the passages the member named earlier are given again; a whole chapter keeps its opening verses; a passage across a chapter break shows its first 30 verses, not the whole range (C16, Isaiah 36–39). The evaluation records every request (model, stop reason, tokens, cost, time; failed ones too), the first checked answer beside the corrected one, and the scored question's own time (C19). Judge version 2 (J1 to J3, P1): the answer as the member sees it, every quotation with where a program found it in the BSB, concerns with a severity, item problems kept apart, a D-1 "yes" counted only when a program confirms a case, founder-decision items whose key says "no settled position" flagged. Costs in ECONOMICS.md (updated 5 December) | 01f76032 |
 | QC-1, first part | Conversations: only a question that points back to the earlier one gets its passages, words and topics (a shared detector, `lib/biblical-ai/follow-up.ts`); a question on a new subject is retrieved exactly as if it were asked alone. Development conversations: 117 of 119 new-subject questions contaminated before, 0 after; follow-up recall unchanged. Frozen sets in totals only (RETRIEVAL.md): independent −1 and blind 2 −3 passages against set 5, held-out unchanged; routing's held-out half −1 of 139 | 01f76032 |
 | Checks for set 6 | Unit 6,181 passed, 1 skipped (403 files); integration 838 passed, 1 skipped (isolated test database); typecheck and lint clean; stand-in rehearsal 9 of 10 steps (the key check runs only live), both judged steps on judge version 2. Each new or changed test was run against the code before set 6 (dd49534b): 34 of the 35 new unit tests, 3 changed unit tests and the new C18 integration test fail there. The 35th (a question on a new subject gets none of the passages named before it) passes there because the defect it guards came with set 6's own C16 change; it fails on that version of the retrieval | — |
+| QC-1, second part | Routing: a question on a new subject in a conversation is routed exactly as if it were asked alone; only a follow-up (it points back, or it is short with a personal or demonstrative pronoun) keeps the earlier question's areas. Development data, as the app routes: areas changed by an unrelated earlier question 28.6% → 7.3% (routing development set), 37.7% → 2.9% (retrieval development questions), 4.7% → 0.8% (K); follow-ups kept 24 of 24 and 9 of 10. Held-out totals, measured once: unchanged as the app routes; the learned router alone 127 → 126 of 139, one follow-up (RETRIEVAL.md). New conversation test through both assistants' routes: conversations of 5, 10 and 20 messages, long coach replies, and isolation between members and between the assistants (8 tests). Its first run found the routing defect | this commit |
 | Failure analysis | Six read-only analysts (coach requests, Biblical answer loop, Biblical checks, judge scores, judge concerns, cost), with adversarial verification of the three quality areas. Development set K only; no sealed or held-out set opened. Corrections in sets 2 to 4; the rest go into the Stage B report | done |
 
 **Set 4 measured before commit, at no cost.** The old and new checks were replayed over the 198 stored Stage B
@@ -415,14 +416,44 @@ accuracy is not claimed improved until live testing shows it. State at this entr
 
 | Check | What it covers | State |
 |---|---|---|
-| QC-1 Conversations | follow-ups, earlier references, corrections, changes of subject; conversations of 5, 10 and 20 messages; no stray earlier context; history kept apart between members and between the two assistants | retrieval part in set 6 (`01f76032`); conversation and isolation tests being written |
+| QC-1 Conversations | follow-ups, earlier references, corrections, changes of subject; conversations of 5, 10 and 20 messages; no stray earlier context; history kept apart between members and between the two assistants | retrieval in set 6 (`01f76032`); routing and the conversation and isolation tests in the second part (below); what a model makes of a follow-up needs live testing |
 | QC-2 Biblical accuracy | BSB quotations checked against the text; exact words, paraphrase and other translations told apart; nothing invented (references, Greek or Hebrew, history, sources); framework kept; repairs never change meaning; uncertainty without needless refusal | not started (includes the spelling-correction finding above) |
 | QC-3 Fitness intelligence | exercise choice, muscles, overload, volume, recovery, programs at every level; calculations exact (calories, macros, estimated one-rep max, volume, progression); equipment, goals, injuries and member data respected; nothing invented; proportionate warnings | not started |
 | QC-4 Response quality | answer first, length matched, no repeated disclaimers or robotic formatting, Christian identity natural in fitness answers | not started |
 | QC-5 Self-correction | cut-off answers, wrong citations and failed checks handled; corrective requests specific; bounded retries; no double charges; corrected answers coherent | partly in set 6 (C11, C18); the rest not started |
-| QC-6 Verification | frozen sets untouched, criteria not weakened, AI faults told from evaluator faults, new tests shown to fail on the defective code, harness matches the app | per-commit check done for set 6 (above); the rest not started |
+| QC-6 Verification | frozen sets untouched, criteria not weakened, AI faults told from evaluator faults, new tests shown to fail on the defective code, harness matches the app | per-commit check done for set 6 and QC-1 (above); the rest not started |
 | QC-7 Cost | costs updated for retries, caching, routing and corrective requests; prices and allowances unchanged; Stage C and D priced from Stage B's actual costs | judge version 2 estimated; the rest not started |
 | QC-8 Readiness report | Stage B results and spending, every defect and correction, before and after, open weaknesses, regression results, Stage C and D coverage and cost, outstanding professional reviews | after QC-1 to QC-7 |
+
+**QC-1, what the conversation test checks** (`tests/integration/conversation-context.test.ts`, through the routes the
+app calls, on the isolated test database, with a local stand-in for the Messages API that records every request; no
+real provider is reached):
+
+- Biblical AI, conversations of 5, 10 and 20 questions: each request carries exactly the last four questions and
+  answers as saved, in order (questions cut to 1,200 characters, answers to 1,500); follow-ups ("Does that apply to
+  everyone?", "And verse 7?", "Why does he mention a table?") and a correction ("Sorry, I meant Romans 8:38") get
+  the passage they mean; each question on a new subject is sent word for word as it is when asked alone; one request
+  and one charge per question; the 20th question doesn't carry the first.
+- AI Coach, conversations of 5, 10 and 20 messages: the last 20 messages as saved, in order, starting with the
+  member's; one request and one charge per message; a new conversation with coaching memory off gets nothing from the
+  earlier one. Long replies: newest first within 24,000 characters, each cut to 8,000, never starting with a reply.
+- Isolation: a conversation of one assistant can't be continued through the other, or by another member (refused,
+  nothing sent, saved or charged); marked words from one member's conversation with one assistant never reach the
+  other assistant, another conversation or another member, and do reach the same conversation (the positive controls
+  show the check can see them); with coaching memory on, recall brings back the member's own coach conversations only.
+
+Every new test was shown to fail on the defective code: two of the three new routing tests fail on the routing before
+this part, and the third, which keeps follow-ups, fails on the stricter rule it guards against; eight planted faults
+were each caught by the conversation test (the old routing; Biblical AI history read without the member's
+filter; a fifth earlier turn; 40 coach messages; a tenfold coach history budget; every question counted as pointing
+back; the coaching memory switch ignored; coach history from any conversation). The test's second run failed on the
+test's own reading of a whole chapter ("Psalm 23"), which was corrected in the test; the app was right.
+
+**QC-1, what remains.** Whether a model understands a follow-up, an earlier reference or a correction is a question
+for live testing (proposed for Stage C), not for these tests. Biblical AI keeps the last four questions and answers;
+an earlier reference beyond them relies on retrieval. Retrieval's follow-up test misses a follow-up that doesn't point
+back ("Honestly which soil am I?"; 13 of the routing development set's 24 follow-ups are retrieved as if asked alone,
+though all 24 are routed to their subject). Nothing was changed on the strength of the held-out totals.
 
 **In a scratch working copy (not durable until committed):** the corrections from the independent review of set 4
 (the review's confirmed findings, in five groups, each with a test that fails first and a replay of the 198 stored

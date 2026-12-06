@@ -105,9 +105,12 @@ export const BIBLICAL_PEOPLE = /\b(adam|eve|cain|abel|noah|abraham|sarah|isaac|j
 export const RULERS_AND_PEOPLES = /\b(pharaoh|nebuchadnezzar|cyrus|darius|herod|pilate|caesar|augustus|tiberius|nero|pharisees|sadducees|samaritans|philistines|romans(?!\s*\d)|babylonians|assyrians|persians)\b/i;
 export const BOOK_NAMES = new RegExp(`\\b(${BIBLE_BOOKS.map((b) => b.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length).join("|")})\\b`, "i");
 
-/** A message that only makes sense after an earlier one. */
-export const FOLLOW_UP_START = /^(?:and|but|so|then|also|or|what about|how about|why|why not|how so|is that|does that|was that|are they|is it|was it|did he|did she|did they|tell me more|more on|say more|go on|continue|explain (?:that|this|it|more)|can you (?:explain|expand|give)|in what way|what if|which one|where is that|and in|and what|okay|ok)\b/i;
-export const PRONOUN = /\b(?:it|this|that|these|those|he|she|they|him|her|them|his|its|there)\b/i;
+/**
+ * A personal or demonstrative pronoun, which in a short question in a conversation usually stands for something said
+ * before ("Did they believe that too?"). Possessives ("How should a church choose its elders?") and "there" ("Is there
+ * evidence…?") nearly always stand for something in the question itself, so they don't count (Phase 5, QC-1).
+ */
+export const POINTING_PRONOUN = /\b(?:it|this|that|these|those|he|she|they|him|her|them)\b/i;
 
 export function words(text: string): string[] {
   return text.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9'\s-]/g, " ").split(/\s+/).filter(Boolean);

@@ -10,7 +10,7 @@
  * - every area whose probability reaches the threshold is included, the most likely first, so a question about
  *   several subjects gets all of them;
  * - a follow-up ("And in Greek?", "Has anyone found proof it happened?") carries over the areas of the conversation's
- *   earlier questions; a question with its own clear subject keeps only a little of them;
+ *   earlier questions; a question on a new subject keeps none of them and is routed as if it were asked alone;
  * - with nothing recognised, the question goes to Scripture.
  *
  * Scripture is always retrieved whatever the areas; the areas add guidance and, for languages, original-language data.
@@ -19,8 +19,8 @@ import { findReferences } from "@/lib/bible/ai";
 import type { CategoryId } from "./config";
 import MODEL from "./routing-model.json";
 import { AREAS, routingFeatures } from "./routing-features";
-import { pointsBack } from "./follow-up";
-import { FOLLOW_UP_START, PRONOUN, lexiconScores, words } from "./routing-lexicon";
+import { DUMMY_IT, RELATED_TO, pointsBack } from "./follow-up";
+import { POINTING_PRONOUN, lexiconScores, words } from "./routing-lexicon";
 
 export interface Route {
   /** Every area the question touches, most specific first. Never empty. */
@@ -38,9 +38,8 @@ export const AREA_THRESHOLD = 0.4;
 const SECOND_AREA = 0.3;
 /** Below this, no area is clear and the question goes to Scripture. */
 const WEAK = 0.45;
-/** How much of the last question's areas a follow-up keeps: a clear follow-up, and any later question. */
+/** How much of the last question's areas a follow-up keeps. A question on a new subject keeps none of them. */
 const FOLLOW_UP_CARRY = 0.9;
-const CONTEXT_CARRY = 0.3;
 
 const WEIGHTS = MODEL.weights as Record<CategoryId, Record<string, number>>;
 
@@ -80,9 +79,29 @@ function languageSignal(question: string): boolean {
   return lexiconScores(question).languages > 0 || /["“'‘][a-z]+["”'’]/i.test(question) || /\b(?:word|words|translat\w*|version\w*|kjv|niv|esv|nasb|bsb|literally)\b/i.test(question);
 }
 
-function isFollowUp(question: string): boolean {
-  const n = words(question).length;
-  return FOLLOW_UP_START.test(question.trim()) || (n <= 12 && PRONOUN.test(question)) || n <= 4;
+/**
+ * Whether a question in a conversation follows up the one before it, for routing: it points back by follow-up.ts's
+ * test (the one retrieval uses), or it is short (twelve words or fewer) and has a personal or demonstrative pronoun
+ * ("Has anyone found proof it happened?", which that test misses) other than "it" as a dummy subject ("Is it wrong to
+ * be cremated?").
+ *
+ * Phase 5, QC-1 (6 December 2026), measured on development data only (scripts/eval/routing-accuracy.ts --set dev, set
+ * K, the retrieval development questions and phrases written for QC-1, each standalone question asked after seven
+ * unrelated earlier questions). The rule before, "an opening such as why, is it or what if; twelve words or fewer with
+ * any pronoun, possessives and "there" included; or four words or fewer", plus a small carry (0.3) of the earlier areas
+ * for every other question, changed the areas of a question on its own subject in 28.6% of the pairs of the routing
+ * development set's standalone questions, 37.7% of the retrieval development questions' and 4.7% of set K's, and gave
+ * 27, 82 and 7 of those pairs original-language data ("What is grace?" after a question on chesed). This rule: 7.3%,
+ * 2.9% and 0.8%, and 9, 11 and 0. Follow-ups keep their subject as before: 24 of the routing development set's 24, 9 of
+ * K's 10, 11 of the earlier routing cases' 11. follow-up.ts's test alone would bring the changed pairs under 1%, but
+ * loses 2 of those 24 follow-ups (below the 93% floor for follow-ups); the small carry kept no follow-up on any set.
+ */
+function followsUp(question: string): boolean {
+  if (pointsBack(question)) return true;
+  if (words(question).length > 12) return false;
+  // A dummy "it" stands for nothing said before; "is it related to…" compares the earlier word with something.
+  const own = question.replace(new RegExp(DUMMY_IT.source, "gi"), (m) => (RELATED_TO.test(m) ? m : " "));
+  return POINTING_PRONOUN.test(own);
 }
 
 /**
@@ -92,16 +111,14 @@ function isFollowUp(question: string): boolean {
 export function routeQuestion(question: string, opts: { passage?: string | null; hint?: CategoryId | null; previous?: string[] } = {}): Route {
   const p = areaProbabilities(question);
   const carried = new Set<CategoryId>();
-  // A follow-up by the router's own test (short, or opening as follow-ups do) or by follow-up.ts (a longer question
-  // that points back: "Why did he say that to the Pharisees when…").
-  const followUp = Boolean(opts.previous?.length) && (isFollowUp(question) || pointsBack(question));
-  if (opts.previous?.length) {
-    const carry = followUp ? FOLLOW_UP_CARRY : CONTEXT_CARRY;
-    // The last earlier question counts most; one before it less. Each is itself read in its own context.
-    const prev = opts.previous.slice(-3);
+  // A follow-up ("And in Greek?", "Why did he say that to the Pharisees when…") keeps the earlier question's areas.
+  const followUp = Boolean(opts.previous?.length) && followsUp(question);
+  if (followUp) {
+    // The last earlier question's areas, that question itself read in its own context.
+    const prev = opts.previous!.slice(-3);
     const last = routeQuestion(prev.at(-1)!, { previous: prev.slice(0, -1) }).areas;
     for (const a of last) {
-      p[a] = Math.max(p[a], carry);
+      p[a] = Math.max(p[a], FOLLOW_UP_CARRY);
       carried.add(a);
     }
   }

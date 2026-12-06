@@ -1,8 +1,8 @@
 /**
  * Whether a question in a conversation points back to what came before (Phase 5, QC-1). In retrieval, only a question
  * that points back gets the earlier question's passages, words and topics; a question that changes the subject is
- * retrieved as if it were asked alone. Routing keeps its own, looser test for how much of the earlier question's areas
- * to keep (routing.ts) and adds this one for original-language data.
+ * retrieved as if it were asked alone. Routing adds one looser rule to this test, a short question with a personal or
+ * demonstrative pronoun, to decide whether the earlier question's areas are kept (routing.ts).
  */
 import { normalizeText, STOP_WORDS } from "./retrieval-text";
 
@@ -24,9 +24,9 @@ export const CHAPTER_N = /\bchapter\s+(\d{1,3})\b/i;
 // ── Pointing back ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** "It" as a dummy subject ("is it okay to…", "what does it mean to…", "is it true that…"), not pointing back. */
-const DUMMY_IT = /\bit\s+(?:(?:is|was|'s)\s+)?(?:[\w'’-]+\s+){1,4}(?:to|that)\b/i;
+export const DUMMY_IT = /\bit\s+(?:(?:is|was|'s)\s+)?(?:[\w'’-]+\s+){1,4}(?:to|that)\b/i;
 /** …but not "is it related to…", "is it used to…": the earlier word or passage, compared with something. */
-const RELATED_TO = /\b(?:related|connected|linked|similar|equivalent|compared|close|tied|used|applied|translated|attached|referring|referred|akin|identical|opposite)\s+to$/i;
+export const RELATED_TO = /\b(?:related|connected|linked|similar|equivalent|compared|close|tied|used|applied|translated|attached|referring|referred|akin|identical|opposite)\s+to$/i;
 /** A conversational opening that carries on from before ("And…", "But…", "Wait,", "Ok so…", "What about…"; not "So many…"). */
 const CARRIES_ON = /^(?:and|but|or|then|also|wait|ok(?:ay)?|so(?!\s+(?:many|much|far|often|long)\b)|(?:what|how)\s+about)\b|^in\s+what\s+(?:way|sense)\s*[?.!]*$|^(?:the\s+)?same\s+(?:for|in|with|thing|root|word|here|there|meaning|idea|question)\b|^same\s*[?.!]*$/i;
 /** A correction of the earlier question or answer ("No, I meant…", "Sorry, the other one", "Not that verse"). */

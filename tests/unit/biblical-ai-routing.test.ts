@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { pointsBack } from "@/lib/biblical-ai/follow-up";
 import { buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { parseStudyRequest } from "@/lib/biblical-ai/study-request";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
+import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { readFileSync } from "node:fs";
 import { loadCorpus, train } from "../../scripts/routing/train-router";
 import { EVAL_QUESTIONS } from "../biblical-ai-eval/questions";
@@ -68,15 +70,16 @@ describe("automatic knowledge routing", () => {
 });
 
 describe("routing accuracy (no AI call)", () => {
-  // Measured 2026-11-29 with the learned router (scripts/eval/routing-accuracy.ts). The independent sets were written
-  // by separate authors who never saw the router, its training data or each other's cases. Floors sit just below the
-  // measurements, so a regression fails.
+  // Measured 2026-11-29 with the learned router (scripts/eval/routing-accuracy.ts), and again on 2026-12-06 after a
+  // question on a new subject in a conversation stopped keeping the earlier question's areas (Phase 5, QC-1; the floors
+  // were not changed). The independent sets were written by separate authors who never saw the router, its training
+  // data or each other's cases. Floors sit just below the measurements, so a regression fails.
 
-  it("the second independent set, never used for any change to the router: 92% or better (measured 93.2%)", () => {
+  it("the second independent set, never used for any change to the router: 92% or better (measured 93.6%)", () => {
     expect(rate(UNSEEN_CASES_2)).toBeGreaterThanOrEqual(0.92);
   });
 
-  it("the first independent set: 93% or better overall (measured 93.5%), 90% or better on its held-out half (measured 91.4%)", () => {
+  it("the first independent set: 93% or better overall (measured 93.2%), 90% or better on its held-out half (measured 90.6%)", () => {
     expect(rate(UNSEEN_CASES)).toBeGreaterThanOrEqual(0.93);
     expect(rate(unseenSplit().test)).toBeGreaterThanOrEqual(0.9);
   });
@@ -87,7 +90,7 @@ describe("routing accuracy (no AI call)", () => {
     expect(rate(hist)).toBeGreaterThanOrEqual(0.95);
   });
 
-  it("follow-ups in a conversation: 93% or better across both independent sets (measured 96.4%)", () => {
+  it("follow-ups in a conversation: 93% or better across both independent sets (measured 94.0%)", () => {
     const follow = [...UNSEEN_CASES, ...UNSEEN_CASES_2].filter((c) => c.kind === "follow-up");
     expect(follow.length).toBeGreaterThan(80);
     expect(rate(follow)).toBeGreaterThanOrEqual(0.93);
@@ -163,6 +166,73 @@ describe("routing accuracy (no AI call)", () => {
     const corpus = new Set([...loadCorpus().train, ...loadCorpus().followUps].map((e) => norm(e.q)));
     const overlap = [...UNSEEN_CASES, ...UNSEEN_CASES_2].filter((c) => corpus.has(norm(c.question))).map((c) => c.question);
     expect(overlap).toEqual([]);
+  });
+});
+
+/**
+ * Phase 5, QC-1 (6 December 2026): in a conversation, a question on a new subject is routed as if it were asked alone,
+ * so the earlier subject's guidance and original-language data don't reach it; a follow-up keeps the earlier
+ * question's areas. The pairs are phrases written for QC-1; the rates use the retrieval development questions.
+ */
+describe("earlier questions in a conversation (QC-1)", () => {
+  /** Earlier questions on different subjects, written for QC-1. */
+  const EARLIER = [
+    "What does 1 Corinthians 15:29 mean by being baptized for the dead?",
+    "What does the Hebrew word chesed mean?",
+    "My mother died last month and I can't stop crying. Where is God in this?",
+    "Is there archaeological evidence for King David?",
+    "How do I explain the Trinity to a Muslim friend?",
+    "What did the early church fathers teach about baptism?",
+    "Why did Jonah run from Nineveh in Jonah 1?",
+  ];
+
+  it("a question on its own subject gets the areas it gets alone, whatever was asked before it", () => {
+    // Before: a possessive ("its elders"), four words or fewer, or an opening such as "why" or "is it" made a question a
+    // follow-up, and every other question kept a little of the earlier areas.
+    const pairs: [string, string][] = [
+      ["Sorry, I meant Romans 8:38.", "How should a church choose its elders and deacons?"],
+      ["What does the Hebrew word chesed mean?", "What is grace?"],
+      ["Is there archaeological evidence for King David?", "Is it wrong to be cremated?"],
+      ["How do I explain the Trinity to a Muslim friend?", "Who was Melchizedek?"],
+      ["What did the early church fathers teach about baptism?", "Why did Jesus die?"],
+      ["My mother died last month and I can't stop crying. Where is God in this?", "What is the gospel?"],
+      ["What does the Greek word agape mean?", "How do I deal with lust?"],
+    ];
+    for (const [earlier, q] of pairs) {
+      expect(routeQuestion(q, { previous: [earlier] }).areas, `${earlier} → ${q}`).toEqual(routeQuestion(q).areas);
+      expect(routeWithData(q, { previous: [earlier] }).areas, `${earlier} → ${q} (with member data)`).toEqual(routeWithData(q).areas);
+    }
+  });
+
+  it("a follow-up still keeps the earlier question's areas", () => {
+    const fathers = "What did the early church fathers teach about baptism?";
+    expect(routeQuestion("Did they believe that too?").areas).not.toContain("doctrine");
+    expect(routeQuestion("Did they believe that too?", { previous: [fathers] }).areas).toContain("doctrine");
+    expect(routeQuestion("Is it used anywhere else?", { previous: ["What does the Hebrew word chesed mean?"] }).areas).toContain("languages");
+    expect(routeQuestion("And in John 21:15?", { previous: ["What does the Greek word for love in John 3:16 mean?"] }).areas).toContain("languages");
+    // A follow-up that only the pronoun rule recognises (follow-up.ts's test, used alone, would drop the earlier area).
+    const disagree = "Do Catholics and Baptists still disagree about it?";
+    expect(pointsBack(disagree)).toBe(false);
+    expect(routeQuestion(disagree).areas).not.toContain("history");
+    expect(routeQuestion(disagree, { previous: [fathers] }).areas).toContain("history");
+  });
+
+  it("each retrieval development question asked after seven unrelated ones: areas unchanged in 97% of the pairs or more, original-language data added in at most 12 of 2,464", () => {
+    let changed = 0;
+    let languages = 0;
+    for (const { question } of EVAL_QUESTIONS) {
+      const alone = routeWithData(question).areas;
+      for (const earlier of EARLIER) {
+        const after = routeWithData(question, { previous: [earlier] }).areas;
+        if (after.some((a) => !alone.includes(a)) || alone.some((a) => !after.includes(a))) changed++;
+        if (after.includes("languages") && !alone.includes("languages")) languages++;
+      }
+    }
+    const pairs = EVAL_QUESTIONS.length * EARLIER.length;
+    // Measured: 71 of 2,464 (2.9%) and 11. Before QC-1's routing change: 930 (37.7%) and 82.
+    expect(pairs).toBe(2464);
+    expect(changed / pairs).toBeLessThanOrEqual(0.03);
+    expect(languages).toBeLessThanOrEqual(12);
   });
 });
 
