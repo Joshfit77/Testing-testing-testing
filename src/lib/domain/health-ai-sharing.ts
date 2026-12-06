@@ -38,6 +38,9 @@ export function wellnessAiAllowed(profile: { ai_data_consent_at?: string | null;
 export const WELLNESS_SHARING_OFF_NOTE =
   "Recovery check-ins (readiness, energy, soreness, stress, sleep quality) and sleep are not included: the athlete hasn't allowed optional wellness data. If they ask, say you can't see them and that they can allow wellness data under You > Privacy & data. Don't estimate them.";
 
-/** The athlete-context line for the same case: short, and naming no figures, so it can't read as data. */
+/**
+ * The athlete-context line for the same case: short, and naming no figures, so it can't read as data. It names the
+ * limitation notes too (wellness data as well), so the coach doesn't take their absence for "no injuries" (Phase 5, QC-3).
+ */
 export const WELLNESS_CONTEXT_OFF_LINE =
-  "Optional wellness data: not shared (the athlete hasn't allowed it), so recovery check-ins aren't included. Don't guess them; they can allow it under You > Privacy & data.";
+  "Optional wellness data: not shared (the athlete hasn't allowed it), so recovery check-ins and notes on injuries or physical limitations aren't included. Don't guess them; they can allow it under You > Privacy & data.";

@@ -279,8 +279,12 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   lines.push(
     `Equipment: ${s.equipment.length ? s.equipment.map(label).join(", ") : "not answered (ask; until they say, suggest only bodyweight exercises)"}.${s.preferredTypes.length ? ` Likes: ${s.preferredTypes.map(label).join(", ")}.` : ""}`,
   );
-  // Member-written text: one line, inside <member_text>, so it reads as their note and never as an instruction.
+  // Member-written text: one line, inside <member_text>, so it reads as their note and never as an instruction. With
+  // wellness data shared and no note, that is said too, so the coach can tell "none noted" from "not shared": limitation
+  // notes are wellness data, saved and sent only with that consent, and when it is off the wellness line below says they
+  // aren't included (Phase 5, QC-3).
   if (s.limitations) lines.push(`Self-reported limitations (consented; don't diagnose; the athlete's own words): <member_text>${inertText(s.limitations, 600)}</member_text>`);
+  else if (s.wellnessShared === true) lines.push("Self-reported limitations: none noted.");
 
   // Nutrition
   lines.push(`Diet type: ${s.dietType ? label(s.dietType) : "not set (the app's budget assumes a balanced diet)"}.`);

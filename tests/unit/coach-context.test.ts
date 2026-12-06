@@ -89,6 +89,24 @@ describe("coach context builder", () => {
     expect(formatAthleteContext(athleteFixture({ limitations: "Old knee injury" }))).toContain("Self-reported limitations (consented; don't diagnose; the athlete's own words): <member_text>Old knee injury</member_text>");
   });
 
+  it("says when no limitation is noted, and that notes aren't included when wellness data isn't shared (Phase 5, QC-3)", () => {
+    // Shared and no note: said, so the coach can tell "none noted" from "not shared".
+    const shared = formatAthleteContext(athleteFixture({ wellnessShared: true }));
+    expect(shared).toContain("Self-reported limitations: none noted.");
+    expect(shared).not.toContain("Optional wellness data: not shared");
+    // Not shared: no limitation line (none can be saved or sent), and the wellness line names the notes.
+    const off = formatAthleteContext(athleteFixture({ wellnessShared: false }));
+    expect(off).not.toContain("Self-reported limitations");
+    expect(off).toContain(
+      "Optional wellness data: not shared (the athlete hasn't allowed it), so recovery check-ins and notes on injuries or physical limitations aren't included. Don't guess them;",
+    );
+    // A note is always given as written, never with "none noted" beside it.
+    const noted = formatAthleteContext(athleteFixture({ wellnessShared: true, limitations: "Old knee injury" }));
+    expect(noted.match(/Self-reported limitations/g)).toHaveLength(1);
+    expect(noted).toContain("<member_text>Old knee injury</member_text>");
+    expect(noted).not.toContain("none noted");
+  });
+
   it("mentions a library program can't be edited and a deload week", () => {
     const base = athleteFixture();
     const text = formatAthleteContext({ ...base, program: { ...base.program!, source: "curated", editable: false, isDeload: true } });

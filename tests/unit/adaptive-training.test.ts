@@ -3,6 +3,7 @@ import {
   analyzeTraining,
   applyModification,
   consistencyText,
+  describeReviewForCoach,
   friendlyDay,
   loadIncrementKg,
   repTarget,
@@ -78,6 +79,27 @@ describe("training review", () => {
     expect(r.recommendations).toEqual([]);
     expect(r.dataGaps.join(" ")).toMatch(/Only 1 logged workout/);
     expect(r.dataGaps.join(" ")).toMatch(/No recovery check-ins/);
+  });
+
+  it("says plainly when no workouts are logged, and gives the coach no per-muscle judgement then (Phase 5, QC-3)", () => {
+    const none = analyzeTraining(input({ program: null }));
+    expect(none.dataGaps).toContain("No workouts logged in the last 8 weeks, so there is no training to review yet.");
+    expect(none.dataGaps.join(" ")).not.toMatch(/Only 0/);
+    expect(none.recommendations).toEqual([]);
+    // The member's screen still has every region at 0 sets; the coach gets none, so it can't call unseen training "below".
+    expect(none.volume.length).toBeGreaterThan(0);
+    expect(none.volume.every((v) => v.setsPerWeek === 0)).toBe(true);
+    const coach = describeReviewForCoach(none, "metric");
+    expect(coach.weekly_sets_by_region).toEqual([]);
+    expect(coach.data_gaps).toContain("No workouts logged in the last 8 weeks, so there is no training to review yet.");
+
+    // One logged workout: the regions come back, the trained one counted, and the gap is the "only 1" one.
+    const oneReview = analyzeTraining(input({ program: null, workouts: [wo(2, [{ ...bench, sets: sets(3, 80, 5) }])] }));
+    const one = describeReviewForCoach(oneReview, "metric");
+    expect(one.weekly_sets_by_region.find((v) => v.region === "Chest")).toMatchObject({ sets_per_week: 3, usual_range: [10, 20], status: "below" });
+    expect(one.weekly_sets_by_region.length).toBe(none.volume.filter((v) => v.range).length);
+    expect(oneReview.dataGaps.join(" ")).toMatch(/Only 1 logged workout in the last 8 weeks/);
+    expect(oneReview.dataGaps.join(" ")).not.toMatch(/No workouts logged/);
   });
 
   it("suggests the next load when the last two sessions hit every prescribed rep at or under the target RPE", () => {
@@ -201,7 +223,8 @@ describe("logged sleep in the review", () => {
     expect(r.recovery.sleep).toEqual({ nights7: 4, avgAsleep7: 390, goalMinutes: 480 });
     expect(r.dataGaps.join(" ")).not.toMatch(/No sleep logged/);
 
-    const none = analyzeTraining(input());
+    // Sleep logging on, no night logged. (Left out, the input now means sleep logging is off: see the next test.)
+    const none = analyzeTraining(input({ sleep: { goalMinutes: 480, nights: [] } }));
     expect(none.recommendations.some((x) => x.kind === "short_sleep")).toBe(false);
     expect(none.recovery.sleep).toBeNull();
     expect(none.dataGaps.join(" ")).toMatch(/No sleep logged/);
@@ -209,6 +232,18 @@ describe("logged sleep in the review", () => {
     // Enough sleep: nothing to say.
     const fine = analyzeTraining(input({ sleep: { goalMinutes: 480, nights: nights.map((n) => ({ ...n, asleepMinutes: 470 })) } }));
     expect(fine.recommendations.some((x) => x.kind === "short_sleep")).toBe(false);
+  });
+
+  it("tells sleep logging switched off apart from no sleep logged (Phase 5, QC-3)", () => {
+    // Off: sleep entries made before consent was withdrawn stay, so saying none was logged could be false.
+    for (const off of [analyzeTraining(input({ sleep: null })), analyzeTraining(input())]) {
+      expect(off.dataGaps).toContain("Sleep isn't part of this review: sleep logging (optional wellness data) isn't switched on.");
+      expect(off.dataGaps.join(" ")).not.toMatch(/No sleep logged/);
+      expect(off.recovery.sleep).toBeNull();
+    }
+    const on = analyzeTraining(input({ sleep: { goalMinutes: 480, nights: [] } }));
+    expect(on.dataGaps).toContain("No sleep logged in the last two weeks, so sleep isn't part of this review.");
+    expect(on.dataGaps.join(" ")).not.toMatch(/isn't switched on/);
   });
 
   it("carries what the wearable recorded as context, averaged, and never as a change", () => {

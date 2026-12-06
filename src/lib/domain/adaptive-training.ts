@@ -93,6 +93,10 @@ export interface ReviewInput {
   decided: Set<string>;
   /** The subset of `decided` that was turned down, listed separately so the member can bring one back. */
   rejected?: Set<string>;
+  /**
+   * Logged sleep. `null` (or left out) when sleep logging, which is optional wellness data, isn't switched on: then no
+   * sleep is read, although entries made before consent was withdrawn can still exist, so "none logged" would be wrong.
+   */
   sleep?: ReviewSleep | null;
 }
 
@@ -265,7 +269,8 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
     const daysLeft = 7 - ((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7);
     consistency.missedThisWeek = Math.max(0, program.daysPerWeek - doneThisWeek - daysLeft);
   }
-  if (workouts.length < 4) dataGaps.push(`Only ${workouts.length} logged workout${workouts.length === 1 ? "" : "s"} in the last 8 weeks, so trends are limited.`);
+  if (!workouts.length) dataGaps.push("No workouts logged in the last 8 weeks, so there is no training to review yet.");
+  else if (workouts.length < 4) dataGaps.push(`Only ${workouts.length} logged workout${workouts.length === 1 ? "" : "s"} in the last 8 weeks, so trends are limited.`);
 
   // Weekly volume per region (last 3 full weeks of logs, or fewer if training started recently) -------------------
   const volWindowStart = addDays(today, -20);
@@ -347,7 +352,9 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
   const sleep7 = (input.sleep?.nights ?? []).filter((n) => n.date >= addDays(today, -6) && n.date <= today);
   const avgAsleep7 = sleep7.length ? Math.round(sleep7.reduce((a, n) => a + n.asleepMinutes, 0) / sleep7.length) : null;
   const sleepSummary = input.sleep && input.sleep.nights.length ? { nights7: sleep7.length, avgAsleep7, goalMinutes: input.sleep.goalMinutes } : null;
-  if (!sleepSummary) dataGaps.push("No sleep logged in the last two weeks, so sleep isn't part of this review.");
+  if (!sleepSummary) {
+    dataGaps.push(input.sleep == null ? "Sleep isn't part of this review: sleep logging (optional wellness data) isn't switched on." : "No sleep logged in the last two weeks, so sleep isn't part of this review.");
+  }
   // Wearable nights: what the device recorded, averaged over each window. Context for the member and the coach only.
   const recorded14 = (input.sleep?.nights ?? []).filter((n) => n.recorded && n.date >= addDays(today, -13) && n.date <= today);
   const recorded7 = recorded14.filter((n) => n.date >= addDays(today, -6));
@@ -572,7 +579,10 @@ export function describeReviewForCoach(r: TrainingReview, units: UnitSystem) {
   const w = (kg: number) => `${displayWeight(kg, units)} ${weightUnit(units)}`;
   return {
     consistency: r.consistency,
-    weekly_sets_by_region: r.volume.filter((v) => v.setsPerWeek > 0 || v.range).map((v) => ({ region: v.label, sets_per_week: v.setsPerWeek, usual_range: v.range, status: v.status })),
+    // With no workout logged in the 8 weeks every region would read "below" from no data at all, which the coach could
+    // pass on as a judgement of training the app hasn't seen; none is given then, and data_gaps says why (Phase 5, QC-3).
+    weekly_sets_by_region:
+      r.consistency.lastSession == null ? [] : r.volume.filter((v) => v.setsPerWeek > 0 || v.range).map((v) => ({ region: v.label, sets_per_week: v.setsPerWeek, usual_range: v.range, status: v.status })),
     lifts: r.lifts.slice(0, 10).map((l) => ({ lift: l.name, slug: l.slug, sessions: l.sessions, e1rm_first: w(l.firstE1rmKg), e1rm_last: w(l.lastE1rmKg), e1rm_best: w(l.bestE1rmKg), change_pct: l.changePct, sessions_since_best: l.sessionsSinceBest, plateau: l.plateau })),
     recovery: r.recovery,
     weeks_since_lighter_week: r.weeksSinceDeload,
