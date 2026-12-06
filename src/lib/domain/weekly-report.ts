@@ -73,6 +73,11 @@ export interface WeeklyReportInput {
   sleepGoalMinutes: number;
   /** Sleep schedule steadiness for the week, when at least three nights exist. */
   sleepSteadiness: "steady" | "variable" | "irregular" | null;
+  /**
+   * Only on the AI provider's copy: nights a health platform or wearable supplied were left out (no permission to share
+   * them). They were logged, so the AI must not say sleep wasn't (Phase 5, QC-3).
+   */
+  sleepNotShared?: boolean;
   /** Weight entries inside the week plus the last one before it, oldest first. */
   weights: { date: string; kg: number }[];
 }
@@ -116,6 +121,8 @@ export interface WeeklyMetrics {
     /** Average stage minutes over the nights that came with stage data from a device; null when none did. */
     stages: { nights: number; rem: number; deep: number; light: number; awake: number } | null;
     anyEstimated: boolean;
+    /** Only in the AI provider's copy: see WeeklyReportInput.sleepNotShared. */
+    notShared?: true;
   };
   body: { coverage: Coverage; entries: number; startKg: number | null; endKg: number | null; changeKg: number | null };
 }
@@ -133,7 +140,10 @@ const coverage = (have: number, of: number): Coverage => (have <= 0 ? "none" : h
  */
 export function weeklyInputForProvider(input: WeeklyReportInput, allowed: { wellness: boolean; healthPlatform: boolean }): WeeklyReportInput {
   const sleep = !allowed.wellness ? [] : allowed.healthPlatform ? input.sleep : input.sleep.filter((n) => !n.imported);
-  return sleep.length === input.sleep.length ? input : { ...input, sleep, sleepSteadiness: null };
+  if (sleep.length === input.sleep.length) return input;
+  // Imported nights left out were logged, and the AI is told so (Phase 5, QC-3). Without wellness consent nothing about
+  // sleep is said, not even that.
+  return { ...input, sleep, sleepSteadiness: null, ...(allowed.wellness ? { sleepNotShared: true } : {}) };
 }
 
 export function buildWeeklyMetrics(input: WeeklyReportInput): WeeklyMetrics {
@@ -205,6 +215,7 @@ export function buildWeeklyMetrics(input: WeeklyReportInput): WeeklyMetrics {
       steadiness: input.sleepSteadiness,
       stages: staged.length ? { nights: staged.length, rem: stageAvg("rem"), deep: stageAvg("deep"), light: stageAvg("light"), awake: stageAvg("awake") } : null,
       anyEstimated: nights.some((n) => n.estimated),
+      ...(input.sleepNotShared ? { notShared: true as const } : {}),
     },
     body: { coverage: weekWeights.length ? "complete" : "none", entries: weekWeights.length, startKg, endKg, changeKg },
   };
@@ -350,6 +361,7 @@ export const REPORT_AI_INSTRUCTIONS = `You write the analysis part of a member's
 You are given this week's numbers as JSON. Use only those numbers: never invent workouts, foods, records, measurements, feelings or health conditions.
 Running distances in the JSON are in kilometres: write them in the unit named by writeDistancesIn (1 mile = 1.609 km).
 A section whose coverage is "none" has no records: say nothing about it except, at most, suggesting the member log it. Coverage "partial" means some days are missing; say so when you use those numbers.
+Sleep marked notShared has nights from a health platform or wearable that the member hasn't allowed you to see: use only the nights given, if any; never say sleep wasn't logged, and don't suggest logging it.
 Write short, encouraging, specific sentences in second person. Observations must be things the numbers show. Mark anything inferred as possible ("may", "could").
 You are not a medical professional: no diagnoses, no injury or illness claims, no supplement or medication advice. For anything that sounds like a health concern, suggest speaking to a qualified professional.
 Return wentWell (up to 4), toImprove (up to 4, including possible plateaus), recovery (up to 3 recovery considerations), and exactly 3 practical recommendations for next week.`;

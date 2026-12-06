@@ -12,6 +12,7 @@ import {
   formatPace,
   metricsForAi,
   REPORT_AI_INSTRUCTIONS,
+  weeklyInputForProvider,
 } from "@/lib/domain/weekly-report";
 
 const period = { weekStart: "2026-11-02", weekEnd: "2026-11-08" };
@@ -165,5 +166,29 @@ describe("weekly report distances follow the member's units", () => {
     expect(formatDistance(6.4, "mi")).toBe("4 mi");
     expect(formatPace(300)).toBe("5:00 /km");
     expect(formatPace(300, "mi")).toBe("8:03 /mi");
+  });
+});
+
+describe("sleep the AI can't see (Phase 5, QC-3)", () => {
+  const night = (asleepMinutes: number, imported: boolean) => ({ asleepMinutes, estimated: false, recorded: imported, imported, stages: null });
+
+  it("marks the AI's copy when a watch's nights are left out, so the AI never says sleep wasn't logged", () => {
+    const all = input({ sleep: [night(420, true), night(450, true)], sleepSteadiness: "steady" });
+    const forAi = weeklyInputForProvider(all, { wellness: true, healthPlatform: false });
+    expect(forAi.sleepNotShared).toBe(true);
+    const m = buildWeeklyMetrics(forAi);
+    expect(m.sleep).toMatchObject({ coverage: "none", nights: 0, notShared: true });
+    expect(JSON.parse(metricsForAi(m)).sleep.notShared).toBe(true);
+    expect(REPORT_AI_INSTRUCTIONS).toContain("Sleep marked notShared has nights from a health platform or wearable that the member hasn't allowed you to see: use only the nights given, if any; never say sleep wasn't logged, and don't suggest logging it.");
+
+    // Some nights entered in the app: those are used, and the mark stays.
+    const mixed = buildWeeklyMetrics(weeklyInputForProvider(input({ sleep: [night(420, false), night(450, true)] }), { wellness: true, healthPlatform: false }));
+    expect(mixed.sleep).toMatchObject({ coverage: "partial", nights: 1, avgAsleepMinutes: 420, notShared: true });
+
+    // The member's own report, sharing allowed, and no wellness consent: no mark (without wellness consent nothing
+    // about sleep goes to the AI, not even that).
+    expect(buildWeeklyMetrics(all).sleep).not.toHaveProperty("notShared");
+    expect(weeklyInputForProvider(all, { wellness: true, healthPlatform: true })).toBe(all);
+    for (const healthPlatform of [true, false]) expect(weeklyInputForProvider(all, { wellness: false, healthPlatform })).not.toHaveProperty("sleepNotShared");
   });
 });

@@ -4,6 +4,7 @@
  * Pure (no I/O).
  */
 import { addDays } from "@/lib/domain/dates";
+import { nightsFromHealthPlatform } from "@/lib/domain/health-ai-sharing";
 import { inRange, isHardSet, mean, r1, summarizeCheckins, summarizeSleepNights, type AnalysisSet, type CheckinInput, type Finding, type SleepNightInput } from "./lift-analysis";
 
 export interface LoadSession {
@@ -18,6 +19,8 @@ export interface RecoverySummaryInput {
   checkins: CheckinInput[];
   /** null = sleep not available (wellness data not allowed). */
   sleep: SleepNightInput[] | null;
+  /** Nights in the window a health platform or wearable supplied, left out because sharing them with the AI isn't allowed. */
+  sleepNightsNotShared?: number;
   sleepGoalMinutes: number;
   /** Completed workouts from at least the last max(days, 28) days. */
   sessions: LoadSession[];
@@ -103,9 +106,12 @@ export function summarizeRecovery(input: RecoverySummaryInput) {
   const missing: string[] = [];
   if (!checkins) missing.push(`no recovery check-ins in the last ${days} days`);
   else if (!readinessTrend) missing.push("too few check-ins in each half of the window for a readiness trend");
+  // Nights left out because they aren't shared with the AI were logged: never "no sleep logged" (Phase 5, QC-3).
+  const notShared = input.sleepNightsNotShared ?? 0;
   if (!sleep.available) missing.push("no sleep data (sleep logging isn't switched on)");
-  else if (!sleep.nights) missing.push(`no sleep logged in the last ${days} days`);
+  else if (!sleep.nights) missing.push(notShared ? `no sleep the coach can see in the last ${days} days: ${nightsFromHealthPlatform(notShared)}, and no other night was logged` : `no sleep logged in the last ${days} days`);
   else if (sleep.in_bed_only_nights === sleep.nights) missing.push("sleep entries are time in bed only (no fell-asleep detail)");
+  if (sleep.available && sleep.nights && notShared) missing.push(`in the last ${days} days ${nightsFromHealthPlatform(notShared)}, so the sleep figures cover only nights entered in the app`);
   if (!inWin.length) missing.push(`no workouts logged in the last ${days} days`);
   if (!acwr) missing.push(`fewer than ${ACWR_MIN_WEEKS} of the last 4 weeks have workouts, so no acute vs chronic load`);
   if (inWin.length && !rpeSets) missing.push("no RPE logged, so every working set counts as hard");

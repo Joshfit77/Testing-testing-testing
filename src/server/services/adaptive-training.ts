@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, isoDateInTz } from "@/lib/domain/dates";
-import { healthAiSharingAllowed, wellnessAiAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
+import { healthAiSharingAllowed, healthPlatformNightsLeftOut, wellnessAiAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { DEFAULT_SLEEP_GOAL_MINUTES, summarizeNights } from "@/lib/domain/sleep";
 import { rowToSession, SLEEP_SESSION_COLUMNS, type SleepSessionRow } from "@/server/services/sleep";
 import { programDays, programExercisesOnDays } from "@/server/services/training";
@@ -138,6 +138,12 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
     if (t.exercise) targets[t.exercise.slug] = { weightKg: t.weight_kg == null ? null : Number(t.weight_kg), reps: t.reps };
   }
 
+  // Sleep for the AI provider: nights a health platform or wearable supplied are left out without the separate
+  // permission (migration 079), and counted, so the coach is told they were logged (Phase 5, QC-3).
+  const sleepSessions = ((sleepRes.data ?? []) as unknown as SleepSessionRow[]).map(rowToSession);
+  const shareHealthNights = !opts.forAiProvider || healthAiSharingAllowed(profile);
+  const notSharedNights = healthPlatformNightsLeftOut(sleepSessions, shareHealthNights, addDays(today, -13), today);
+
   return {
     timeZone,
     input: {
@@ -157,7 +163,8 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
       sleep: profile?.wellness_consent_at
         ? {
             goalMinutes: (profile?.sleep_goal_minutes as number | null) ?? DEFAULT_SLEEP_GOAL_MINUTES,
-            nights: summarizeNights(withoutHealthPlatformData(((sleepRes.data ?? []) as unknown as SleepSessionRow[]).map(rowToSession), !opts.forAiProvider || healthAiSharingAllowed(profile))).map((n) => ({ date: n.nightOf, asleepMinutes: n.asleepMinutes, recorded: n.recorded, hrAvg: n.vitals?.heartRate?.avg ?? null, hrvAvgMs: n.vitals?.hrv?.avgMs ?? null })),
+            nights: summarizeNights(withoutHealthPlatformData(sleepSessions, shareHealthNights)).map((n) => ({ date: n.nightOf, asleepMinutes: n.asleepMinutes, recorded: n.recorded, hrAvg: n.vitals?.heartRate?.avg ?? null, hrvAvgMs: n.vitals?.hrv?.avgMs ?? null })),
+            ...(notSharedNights ? { notSharedNights } : {}),
           }
         : null,
     },

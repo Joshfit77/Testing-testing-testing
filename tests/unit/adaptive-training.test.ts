@@ -83,7 +83,7 @@ describe("training review", () => {
 
   it("says plainly when no workouts are logged, and gives the coach no per-muscle judgement then (Phase 5, QC-3)", () => {
     const none = analyzeTraining(input({ program: null }));
-    expect(none.dataGaps).toContain("No workouts logged in the last 8 weeks, so there is no training to review yet.");
+    expect(none.dataGaps).toContain("No workouts logged in the last 8 weeks, so there is no recent training to review.");
     expect(none.dataGaps.join(" ")).not.toMatch(/Only 0/);
     expect(none.recommendations).toEqual([]);
     // The member's screen still has every region at 0 sets; the coach gets none, so it can't call unseen training "below".
@@ -91,7 +91,7 @@ describe("training review", () => {
     expect(none.volume.every((v) => v.setsPerWeek === 0)).toBe(true);
     const coach = describeReviewForCoach(none, "metric");
     expect(coach.weekly_sets_by_region).toEqual([]);
-    expect(coach.data_gaps).toContain("No workouts logged in the last 8 weeks, so there is no training to review yet.");
+    expect(coach.data_gaps).toContain("No workouts logged in the last 8 weeks, so there is no recent training to review.");
 
     // One logged workout: the regions come back, the trained one counted, and the gap is the "only 1" one.
     const oneReview = analyzeTraining(input({ program: null, workouts: [wo(2, [{ ...bench, sets: sets(3, 80, 5) }])] }));
@@ -244,6 +244,27 @@ describe("logged sleep in the review", () => {
     const on = analyzeTraining(input({ sleep: { goalMinutes: 480, nights: [] } }));
     expect(on.dataGaps).toContain("No sleep logged in the last two weeks, so sleep isn't part of this review.");
     expect(on.dataGaps.join(" ")).not.toMatch(/isn't switched on/);
+  });
+
+  it("never says no sleep was logged for a health platform's nights the coach can't see (Phase 5, QC-3)", () => {
+    // The coach's copy: three nights from a watch, not shared with the AI, and none entered in the app.
+    const zero = analyzeTraining(input({ sleep: { goalMinutes: 480, nights: [], notSharedNights: 3 } }));
+    expect(zero.dataGaps).toContain("Sleep isn't part of this review: in the last two weeks 3 nights from Apple Health, Health Connect or a wearable aren't shared with the coach, and no other night was logged.");
+    expect(zero.dataGaps.join(" ")).not.toMatch(/No sleep logged|isn't switched on/);
+    expect(zero.recovery.sleep).toBeNull();
+
+    // One night entered in the app as well: the figures cover it and say what they leave out, and the watch's nights
+    // are not "no night recorded by a wearable".
+    const one = [{ date: addDays(TODAY, -1), asleepMinutes: 420 }];
+    const mixed = analyzeTraining(input({ sleep: { goalMinutes: 480, nights: one, notSharedNights: 1 } }));
+    expect(mixed.recovery.sleep).toEqual({ nights7: 1, avgAsleep7: 420, goalMinutes: 480 });
+    expect(mixed.dataGaps).toContain("In the last two weeks 1 night from Apple Health, Health Connect or a wearable isn't shared with the coach, so the sleep figures here cover only nights entered in the app.");
+    expect(mixed.dataGaps.join(" ")).not.toMatch(/No sleep logged|recorded by a wearable/);
+
+    // The member's own review (every night; nothing left out) is unchanged.
+    const own = analyzeTraining(input({ sleep: { goalMinutes: 480, nights: one } }));
+    expect(own.dataGaps.join(" ")).toMatch(/No night in the last two weeks was recorded by a wearable/);
+    expect(own.dataGaps.join(" ")).not.toMatch(/shared with the coach/);
   });
 
   it("carries what the wearable recorded as context, averaged, and never as a change", () => {

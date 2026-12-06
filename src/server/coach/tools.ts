@@ -7,7 +7,7 @@ import type { Sex } from "@/lib/domain/nutrition";
 import { PRIMARY_GOALS, type PrimaryGoal } from "@/lib/domain/types";
 import { displayWeight, KG_PER_LB, weightUnit } from "@/lib/domain/units";
 import { describeSet, liftTrends, topSet, type AthleteSnapshot } from "@/lib/coach/context";
-import { WELLNESS_SHARING_OFF_NOTE } from "@/lib/domain/health-ai-sharing";
+import { WELLNESS_SHARING_OFF_NOTE, withHealthPlatformNote } from "@/lib/domain/health-ai-sharing";
 import {
   ANALYSIS_DEFAULTS,
   checkNutritionTargets,
@@ -436,11 +436,11 @@ function proposeBodyweightLog(ctx: ToolContext, input: ToolInput<"propose_bodywe
 }
 
 async function getTrainingReviewTool(ctx: ToolContext): Promise<ToolOutcome> {
-  // Goes to the AI provider: imported sleep only with the member's separate permission (migration 079).
-  // Check-ins and sleep only with wellness consent (loadReviewInput leaves them out otherwise).
+  // Goes to the AI provider: imported sleep only with the member's separate permission (migration 079), with a count
+  // of the nights left out. Check-ins and sleep only with wellness consent (loadReviewInput leaves them out otherwise).
   const { input } = await loadReviewInput(ctx.supabase, ctx.userId, { forAiProvider: true });
   const review = { unit: weightUnit(input.units), ...describeReviewForCoach(analyzeTraining(input), input.units) };
-  return ok(ctx.snapshot.wellnessShared === false ? { ...review, wellness_data: WELLNESS_SHARING_OFF_NOTE } : review);
+  return ok(ctx.snapshot.wellnessShared === false ? { ...review, wellness_data: WELLNESS_SHARING_OFF_NOTE } : withHealthPlatformNote(review, input.sleep?.notSharedNights ?? 0));
 }
 
 const analysisCtx = (ctx: ToolContext): AnalysisContext => ({ supabase: ctx.supabase, userId: ctx.userId, timeZone: ctx.timeZone, today: ctx.snapshot.today, units: ctx.snapshot.units });

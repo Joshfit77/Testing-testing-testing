@@ -8,7 +8,7 @@ import { summarizeRunning, type RunRecord } from "@/lib/coach/running-summary";
 import { summarizeRecovery } from "@/lib/coach/recovery-summary";
 import { analyzeNutrition, WEIGHT_WINDOW_DAYS, type FoodLogItem, type MealType, type NutritionAnalysisInput } from "@/lib/coach/nutrition-analysis";
 import type { ActivitySource } from "@/lib/domain/activities";
-import { healthAiSharingAllowed, WELLNESS_SHARING_OFF_NOTE, wellnessAiAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
+import { healthAiSharingAllowed, healthPlatformNightsLeftOut, WELLNESS_SHARING_OFF_NOTE, wellnessAiAllowed, withHealthPlatformNote, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { listSleepSessions } from "@/server/services/sleep";
 import { getActiveProgramRef } from "./snapshot";
 
@@ -43,10 +43,10 @@ const workingSets = (sets: RawSet[] | null | undefined): AnalysisSet[] =>
  * Sleep nights and recovery check-ins from `from` to today, for the AI provider. Both are optional wellness data: without
  * wellness consent (on top of the AI consent) neither is read, and `withheld` says so for the coach.
  */
-async function loadRecoveryInputs(ctx: AnalysisContext, from: string): Promise<{ sleep: SleepNightInput[] | null; goalMinutes: number; checkins: CheckinInput[]; withheld: boolean }> {
+async function loadRecoveryInputs(ctx: AnalysisContext, from: string): Promise<{ sleep: SleepNightInput[] | null; goalMinutes: number; checkins: CheckinInput[]; withheld: boolean; sleepNightsNotShared: number }> {
   const { data: profile } = await ctx.supabase.from("profiles").select("wellness_consent_at, sleep_goal_minutes, ai_data_consent_at, health_ai_share_consent_at").eq("id", ctx.userId).maybeSingle();
   const goalMinutes = (profile?.sleep_goal_minutes as number | null) ?? DEFAULT_SLEEP_GOAL_MINUTES;
-  if (!wellnessAiAllowed(profile)) return { sleep: null, goalMinutes, checkins: [], withheld: true };
+  if (!wellnessAiAllowed(profile)) return { sleep: null, goalMinutes, checkins: [], withheld: true, sleepNightsNotShared: 0 };
   const { data: rows } = await ctx.supabase.from("recovery_checkins").select("checked_on, sleep_quality, energy, soreness, stress, readiness_score").eq("user_id", ctx.userId).gte("checked_on", from).lte("checked_on", ctx.today).order("checked_on");
   const checkins = (rows ?? []).map((r) => ({
     date: r.checked_on as string,
@@ -57,10 +57,12 @@ async function loadRecoveryInputs(ctx: AnalysisContext, from: string): Promise<{
     sleepQuality: Number(r.sleep_quality),
   }));
   // Everything here goes to the AI provider (coach tools): nights a health platform or wearable supplied are left out
-  // unless the member has allowed sharing them (migration 079).
-  const sessions = withoutHealthPlatformData(await listSleepSessions(ctx.supabase, ctx.userId, { fromNight: from, toNight: ctx.today }), healthAiSharingAllowed(profile));
-  const sleep = summarizeNights(sessions).map((n) => ({ date: n.nightOf, asleepMinutes: n.asleepMinutes, recorded: n.recorded, estimated: n.asleepEstimated }));
-  return { sleep, goalMinutes, checkins, withheld: false };
+  // unless the member has allowed sharing them (migration 079). They are counted, so the coach is told they were logged
+  // and never that no sleep was (Phase 5, QC-3).
+  const allSessions = await listSleepSessions(ctx.supabase, ctx.userId, { fromNight: from, toNight: ctx.today });
+  const shareHealth = healthAiSharingAllowed(profile);
+  const sleep = summarizeNights(withoutHealthPlatformData(allSessions, shareHealth)).map((n) => ({ date: n.nightOf, asleepMinutes: n.asleepMinutes, recorded: n.recorded, estimated: n.asleepEstimated }));
+  return { sleep, goalMinutes, checkins, withheld: false, sleepNightsNotShared: healthPlatformNightsLeftOut(allSessions, shareHealth, from, ctx.today) };
 }
 
 export async function loadLiftAnalysis(ctx: AnalysisContext, exercise: { id: string; slug: string; name: string }, weeks: number) {
@@ -95,8 +97,8 @@ export async function loadLiftAnalysis(ctx: AnalysisContext, exercise: { id: str
       completedDates: (done ?? []).map((d) => isoDateInTz(new Date(d.started_at as string), ctx.timeZone)),
     };
   }
-  const analysis = analyzeLiftProgress({ exercise, today: ctx.today, weeks, units: ctx.units, sessions, program, sleep: recovery.sleep, checkins: recovery.checkins });
-  return recovery.withheld ? { ...analysis, wellness_data: WELLNESS_SHARING_OFF_NOTE } : analysis;
+  const analysis = analyzeLiftProgress({ exercise, today: ctx.today, weeks, units: ctx.units, sessions, program, sleep: recovery.sleep, sleepNightsNotShared: recovery.sleepNightsNotShared, checkins: recovery.checkins });
+  return recovery.withheld ? { ...analysis, wellness_data: WELLNESS_SHARING_OFF_NOTE } : withHealthPlatformNote(analysis, recovery.sleepNightsNotShared);
 }
 
 export async function loadRunningSummary(ctx: AnalysisContext, weeks: number) {
@@ -147,8 +149,8 @@ export async function loadRecoverySummary(ctx: AnalysisContext, days: number) {
     date: isoDateInTz(new Date(s.started_at), ctx.timeZone),
     sets: (s.workout_exercises ?? []).filter((e) => !e.skipped).flatMap((e) => workingSets(e.sets)),
   }));
-  const summary = summarizeRecovery({ today: ctx.today, days, checkins: recovery.checkins, sleep: recovery.sleep, sleepGoalMinutes: recovery.goalMinutes, sessions });
-  return recovery.withheld ? { ...summary, wellness_data: WELLNESS_SHARING_OFF_NOTE } : summary;
+  const summary = summarizeRecovery({ today: ctx.today, days, checkins: recovery.checkins, sleep: recovery.sleep, sleepNightsNotShared: recovery.sleepNightsNotShared, sleepGoalMinutes: recovery.goalMinutes, sessions });
+  return recovery.withheld ? { ...summary, wellness_data: WELLNESS_SHARING_OFF_NOTE } : withHealthPlatformNote(summary, recovery.sleepNightsNotShared);
 }
 
 /** Food log, water and weigh-ins for analyze_nutrition; the numbers are worked out by analyzeNutrition. */

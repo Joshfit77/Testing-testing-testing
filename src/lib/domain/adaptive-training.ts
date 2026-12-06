@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 import { addDays } from "./dates";
+import { nightsFromHealthPlatform } from "./health-ai-sharing";
 import { BODY_REGION_LABELS, LOWER_BODY, countsTowardVolume, primaryRegions, regionShares, WEEKLY_SET_RANGES, type BodyRegion } from "./body-regions";
 import { estimateOneRepMax } from "./strength";
 import { displayWeight, KG_PER_LB, weightUnit } from "./units";
@@ -77,6 +78,11 @@ export interface ReviewSleep {
   goalMinutes: number;
   /** `recorded` nights came from a wearable through the health platform; `hrAvg`/`hrvAvgMs` are its overnight readings when it took any. */
   nights: { date: string; asleepMinutes: number; recorded?: boolean; hrAvg?: number | null; hrvAvgMs?: number | null }[];
+  /**
+   * Only in the AI provider's copy: nights a health platform or wearable supplied that are left out because the member
+   * hasn't allowed sharing them with the AI. They were logged, so they are never reported as no sleep logged.
+   */
+  notSharedNights?: number;
 }
 
 export interface ReviewInput {
@@ -269,7 +275,7 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
     const daysLeft = 7 - ((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7);
     consistency.missedThisWeek = Math.max(0, program.daysPerWeek - doneThisWeek - daysLeft);
   }
-  if (!workouts.length) dataGaps.push("No workouts logged in the last 8 weeks, so there is no training to review yet.");
+  if (!workouts.length) dataGaps.push("No workouts logged in the last 8 weeks, so there is no recent training to review.");
   else if (workouts.length < 4) dataGaps.push(`Only ${workouts.length} logged workout${workouts.length === 1 ? "" : "s"} in the last 8 weeks, so trends are limited.`);
 
   // Weekly volume per region (last 3 full weeks of logs, or fewer if training started recently) -------------------
@@ -352,8 +358,19 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
   const sleep7 = (input.sleep?.nights ?? []).filter((n) => n.date >= addDays(today, -6) && n.date <= today);
   const avgAsleep7 = sleep7.length ? Math.round(sleep7.reduce((a, n) => a + n.asleepMinutes, 0) / sleep7.length) : null;
   const sleepSummary = input.sleep && input.sleep.nights.length ? { nights7: sleep7.length, avgAsleep7, goalMinutes: input.sleep.goalMinutes } : null;
+  // Nights the AI provider's copy leaves out (a health platform's, not shared with the AI) were logged: they are never
+  // "no sleep logged", and the figures say what they cover (Phase 5, QC-3).
+  const notShared = input.sleep?.notSharedNights ?? 0;
   if (!sleepSummary) {
-    dataGaps.push(input.sleep == null ? "Sleep isn't part of this review: sleep logging (optional wellness data) isn't switched on." : "No sleep logged in the last two weeks, so sleep isn't part of this review.");
+    dataGaps.push(
+      input.sleep == null
+        ? "Sleep isn't part of this review: sleep logging (optional wellness data) isn't switched on."
+        : notShared
+          ? `Sleep isn't part of this review: in the last two weeks ${nightsFromHealthPlatform(notShared)}, and no other night was logged.`
+          : "No sleep logged in the last two weeks, so sleep isn't part of this review.",
+    );
+  } else if (notShared) {
+    dataGaps.push(`In the last two weeks ${nightsFromHealthPlatform(notShared)}, so the sleep figures here cover only nights entered in the app.`);
   }
   // Wearable nights: what the device recorded, averaged over each window. Context for the member and the coach only.
   const recorded14 = (input.sleep?.nights ?? []).filter((n) => n.recorded && n.date >= addDays(today, -13) && n.date <= today);
@@ -365,7 +382,7 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
   const recordedSummary = recorded14.length
     ? { nights7: recorded7.length, nights14: recorded14.length, hrAvg7: avgOf(recorded7.map((n) => n.hrAvg), 0), hrAvg14: avgOf(recorded14.map((n) => n.hrAvg), 0), hrvAvg7: avgOf(recorded7.map((n) => n.hrvAvgMs), 1), hrvAvg14: avgOf(recorded14.map((n) => n.hrvAvgMs), 1) }
     : null;
-  if (sleepSummary && !recordedSummary) dataGaps.push("No night in the last two weeks was recorded by a wearable, so overnight heart rate and HRV aren't part of this review.");
+  if (sleepSummary && !recordedSummary && !notShared) dataGaps.push("No night in the last two weeks was recorded by a wearable, so overnight heart rate and HRV aren't part of this review.");
 
   // Weeks since the last deload in this program ------------------------------------------------------------------
   let weeksSinceDeload: number | null = null;

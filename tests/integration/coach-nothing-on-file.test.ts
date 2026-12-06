@@ -104,7 +104,7 @@ describe.skipIf(!available)("coach with nothing on file", async () => {
       const review = await call(u, "get_training_review", {});
       expect(review.out.consistency).toMatchObject({ sessionsLast28: 0, lastSession: null, sessionsInWindow: 0 });
       expect(review.out).toMatchObject({ weekly_sets_by_region: [], lifts: [], app_recommendations: [], weeks_since_lighter_week: null });
-      expect(review.out.data_gaps).toContain("No workouts logged in the last 8 weeks, so there is no training to review yet.");
+      expect(review.out.data_gaps).toContain("No workouts logged in the last 8 weeks, so there is no recent training to review.");
       expect(review.out.data_gaps.join(" ")).not.toMatch(/Only 0/);
       expect(review.out.data_gaps).toContain(
         wellness ? "No sleep logged in the last two weeks, so sleep isn't part of this review." : "Sleep isn't part of this review: sleep logging (optional wellness data) isn't switched on.",

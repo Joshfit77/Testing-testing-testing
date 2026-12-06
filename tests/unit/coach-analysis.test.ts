@@ -150,6 +150,19 @@ describe("analyze_lift_progress", () => {
     expect(a.records.best_e1rm).toBe(116.7);
     expect(JSON.stringify(a)).not.toMatch(/predict|projected|forecast/i);
   });
+
+  it("never says no sleep was logged for a health platform's nights the coach can't see (Phase 5, QC-3)", () => {
+    const zero = analyzeLiftProgress(base(plateauSessions(), { sleep: [], sleepNightsNotShared: 2 }));
+    expect(zero.missing).toContain("no sleep the coach can see in this window: 2 nights from Apple Health, Health Connect or a wearable aren't shared with the coach, and no other night was logged");
+    expect(zero.missing.join(" ")).not.toMatch(/no sleep logged/);
+    const typed: SleepNightInput[] = [1, 2, 3, 4, 5, 6].map((d) => ({ date: ago(d), asleepMinutes: 360, recorded: false, estimated: false }));
+    const mixed = analyzeLiftProgress(base(plateauSessions(), { sleep: typed, sleepNightsNotShared: 1 }));
+    expect(mixed.recovery.sleep).toMatchObject({ nights: 6, recorded_nights: 0 });
+    expect(mixed.missing).toContain("in this window 1 night from Apple Health, Health Connect or a wearable isn't shared with the coach, so the sleep figures cover only nights entered in the app");
+    // Nothing left out: as before.
+    expect(analyzeLiftProgress(base(plateauSessions(), { sleep: [] })).missing).toContain("no sleep logged in this window");
+    expect(analyzeLiftProgress(base(plateauSessions(), { sleep: typed })).missing.join(" ")).not.toMatch(/shared with the coach/);
+  });
 });
 
 const run = (daysAgo: number, km: number | null, minutesPerKm = 6, source: RunRecord["source"] = "gps", extra: Partial<RunRecord> = {}): RunRecord => ({
@@ -255,6 +268,15 @@ describe("get_recovery_summary", () => {
     expect(s.training_load.acute_chronic).toMatchObject({ hard_sets: { last_7_days: 32, weekly_avg_28_days: 14, ratio: 2.29 } });
     expect(ids(s.observations)).toContain("load_above_usual");
     expect(s.missing).toContain("no sleep logged in the last 7 days");
+  });
+
+  it("never says no sleep was logged for a health platform's nights the coach can't see (Phase 5, QC-3)", () => {
+    const zero = summarizeRecovery({ today: TODAY, days: 7, checkins: [], sleep: [], sleepNightsNotShared: 3, sleepGoalMinutes: 480, sessions: [] });
+    expect(zero.missing).toContain("no sleep the coach can see in the last 7 days: 3 nights from Apple Health, Health Connect or a wearable aren't shared with the coach, and no other night was logged");
+    expect(zero.missing.join(" ")).not.toMatch(/no sleep logged/);
+    const mixed = summarizeRecovery({ today: TODAY, days: 7, checkins: [], sleep: [{ date: ago(1), asleepMinutes: 420, recorded: false, estimated: false }], sleepNightsNotShared: 2, sleepGoalMinutes: 480, sessions: [] });
+    expect(mixed.sleep).toMatchObject({ available: true, nights: 1, recorded_nights: 0 });
+    expect(mixed.missing).toContain("in the last 7 days 2 nights from Apple Health, Health Connect or a wearable aren't shared with the coach, so the sleep figures cover only nights entered in the app");
   });
 });
 

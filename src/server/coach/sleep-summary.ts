@@ -8,7 +8,7 @@ import { sleepDebt } from "@/lib/domain/sleep-debt";
 import { averageScore, nightlyScore } from "@/lib/domain/sleep-score";
 import { sleepWindows } from "@/lib/domain/sleep-schedule";
 import { averageAsleepMinutes, scheduleStats } from "@/lib/domain/sleep-stats";
-import { fromHealthPlatform, HEALTH_SHARING_OFF_NOTE, healthAiSharingAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
+import { HEALTH_SHARING_OFF_NOTE, healthAiSharingAllowed, healthPlatformNightsLeftOut, nightsFromHealthPlatform, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { listSleepCheckins, listSleepSessions, listSleepStages } from "@/server/services/sleep";
 
 /**
@@ -25,20 +25,30 @@ export async function buildSleepSummary(supabase: SupabaseClient, userId: string
   const goal = (profile.sleep_goal_minutes as number | null) ?? DEFAULT_SLEEP_GOAL_MINUTES;
   const [allSessions, checkins] = await Promise.all([listSleepSessions(supabase, userId, { fromNight: addDays(start, -14), toNight: today }), listSleepCheckins(supabase, userId, start, today)]);
   // Nights a health platform or wearable supplied are left out unless the member has allowed sharing them with the AI
-  // provider (migration 079). The coach is told how many were left out so it doesn't guess.
+  // provider (migration 079). The coach is told how many were left out so it doesn't guess, and never that the nights it
+  // can't see had no sleep logged (Phase 5, QC-3).
   const shareHealth = healthAiSharingAllowed(profile);
   const sessions = withoutHealthPlatformData(allSessions, shareHealth);
-  const withheld = shareHealth ? 0 : new Set(allSessions.filter((s) => fromHealthPlatform(s.source) && s.nightOf >= start).map((s) => s.nightOf)).size;
+  const withheld = healthPlatformNightsLeftOut(allSessions, shareHealth, start, today);
   const all = summarizeNights(sessions);
   const nights = all.filter((n) => n.nightOf >= start);
   const fortnight = all.filter((n) => n.nightOf >= addDays(today, -13));
+  if (!nights.length && withheld) {
+    return {
+      available: true,
+      nights_shared_with_coach: 0,
+      goal: formatDuration(goal),
+      note: `No night you can see in the last ${days} days: ${nightsFromHealthPlatform(withheld)}, and no other night was logged. Say you can't see their sleep, not that none was logged, and don't estimate it.`,
+      health_platform_nights_not_shared: withheld,
+      health_platform_note: HEALTH_SHARING_OFF_NOTE,
+    };
+  }
   if (!nights.length) {
     return {
       available: true,
       nights_logged: 0,
       goal: formatDuration(goal),
       note: `No nights logged in the last ${days} days. Say so plainly and suggest the sleep timer or entering a night by hand; don't estimate their sleep.`,
-      ...(withheld ? { health_platform_nights_not_shared: withheld, health_platform_note: HEALTH_SHARING_OFF_NOTE } : {}),
     };
   }
   const pattern = scheduleStats(fortnight);
@@ -56,7 +66,9 @@ export async function buildSleepSummary(supabase: SupabaseClient, userId: string
   if (pattern.typicalBed === null) gaps.push("Fewer than three nights in the last two weeks, so there is no typical bedtime or wake time yet.");
   if (!checkins.length) gaps.push("No check-ins, so there are no habit patterns and no reported energy.");
   const recordedNights = nights.filter((n) => n.recorded);
-  if (!recordedNights.length) gaps.push("No night in this window was recorded by a wearable, so there are no sleep stages and no overnight heart rate, HRV or breathing (the app never infers them).");
+  // Wearable nights left out are not "no night recorded by a wearable": say what they are instead.
+  if (withheld) gaps.push(`In this window ${nightsFromHealthPlatform(withheld)}, so these figures cover only nights entered in the app.`);
+  else if (!recordedNights.length) gaps.push("No night in this window was recorded by a wearable, so there are no sleep stages and no overnight heart rate, HRV or breathing (the app never infers them).");
   const recorded = recordedNights.length ? await describeRecorded(supabase, userId, recordedNights) : null;
   return {
     available: true,

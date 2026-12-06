@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromHealthPlatform, healthAiSharingAllowed, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
+import { fromHealthPlatform, HEALTH_SHARING_OFF_NOTE, healthAiSharingAllowed, healthPlatformNightsLeftOut, nightsFromHealthPlatform, withHealthPlatformNote, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { buildWeeklyMetrics, weeklyInputForProvider, type WeeklyReportInput } from "@/lib/domain/weekly-report";
 
 describe("Apple Health / Health Connect data and the AI provider", () => {
@@ -71,5 +71,24 @@ describe("Apple Health / Health Connect data and the AI provider", () => {
     // Nothing imported and wellness allowed: unchanged.
     const typed = { ...input, sleep: input.sleep.filter((n) => !n.imported) };
     expect(weeklyInputForProvider(typed, { wellness: true, healthPlatform: false })).toBe(typed);
+  });
+
+  it("counts the nights a health platform supplied that sharing leaves out, so they are never 'no sleep logged' (Phase 5, QC-3)", () => {
+    const sessions = [
+      { nightOf: "2026-11-10", source: "apple_health" },
+      { nightOf: "2026-11-10", source: "manual" },
+      { nightOf: "2026-11-11", source: "health_connect" },
+      { nightOf: "2026-11-11", source: "wearable" },
+      { nightOf: "2026-11-12", source: "manual" },
+      { nightOf: "2026-11-01", source: "apple_health" },
+    ];
+    // Distinct nights inside the window only; nothing is left out when sharing is allowed.
+    expect(healthPlatformNightsLeftOut(sessions, false, "2026-11-05", "2026-11-12")).toBe(2);
+    expect(healthPlatformNightsLeftOut(sessions, false, "2026-11-11", "2026-11-11")).toBe(1);
+    expect(healthPlatformNightsLeftOut(sessions, true, "2026-11-01", "2026-11-12")).toBe(0);
+    expect(nightsFromHealthPlatform(1)).toBe("1 night from Apple Health, Health Connect or a wearable isn't shared with the coach");
+    expect(nightsFromHealthPlatform(2)).toBe("2 nights from Apple Health, Health Connect or a wearable aren't shared with the coach");
+    expect(withHealthPlatformNote({ a: 1 }, 0)).toEqual({ a: 1 });
+    expect(withHealthPlatformNote({ a: 1 }, 2)).toEqual({ a: 1, health_platform_nights_not_shared: 2, health_platform_note: HEALTH_SHARING_OFF_NOTE });
   });
 });

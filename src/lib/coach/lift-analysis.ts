@@ -6,6 +6,7 @@
  * `insufficient_data`. Pure (no I/O) so it can be unit-tested with fixtures.
  */
 import { addDays, daysBetween } from "@/lib/domain/dates";
+import { nightsFromHealthPlatform } from "@/lib/domain/health-ai-sharing";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import type { UnitSystem } from "@/lib/domain/types";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
@@ -122,6 +123,8 @@ export interface LiftAnalysisInput {
   program: ProgramAttendanceInput | null;
   /** null = sleep not available (wellness data not allowed). */
   sleep: SleepNightInput[] | null;
+  /** Nights in the window a health platform or wearable supplied, left out because sharing them with the AI isn't allowed. */
+  sleepNightsNotShared?: number;
   checkins: CheckinInput[];
 }
 
@@ -292,8 +295,11 @@ export function analyzeLiftProgress(input: LiftAnalysisInput) {
   if (thin) missing.push(`fewer than ${MIN_SESSIONS} ${name} sessions in the last ${weeks} weeks`);
   if (inWin.length && !inWin.some((s) => s.e1rm != null)) missing.push("no sets with a load and 1–12 reps, so no e1RM");
   if (inWin.length && !winRpes.length) missing.push(`no RPE logged for ${name}`);
+  // Nights left out because they aren't shared with the AI were logged: never "no sleep logged" (Phase 5, QC-3).
+  const notShared = input.sleepNightsNotShared ?? 0;
   if (input.sleep == null) missing.push("no sleep data (sleep logging isn't switched on)");
-  else if (!sleep?.nights) missing.push("no sleep logged in this window");
+  else if (!sleep?.nights) missing.push(notShared ? `no sleep the coach can see in this window: ${nightsFromHealthPlatform(notShared)}, and no other night was logged` : "no sleep logged in this window");
+  else if (notShared) missing.push(`in this window ${nightsFromHealthPlatform(notShared)}, so the sleep figures cover only nights entered in the app`);
   if (!checkins) missing.push("no recovery check-ins in this window");
   if (!input.program) missing.push("no active program, so attendance against a plan can't be checked");
 

@@ -20,9 +20,32 @@ export function withoutHealthPlatformData<T extends { source?: string | null }>(
   return allowed ? rows : rows.filter((r) => !fromHealthPlatform(r.source));
 }
 
+/** How the AI's notes name where those nights came from. */
+export const HEALTH_PLATFORM_LABEL = "Apple Health, Health Connect or a wearable";
+
+/**
+ * How many nights from `from` to `to` (inclusive) have sleep a health platform or wearable supplied that is left out
+ * because sharing it with the AI isn't allowed (0 when it is). Those nights were logged: the AI is given the count, so a
+ * night it can't see is never reported as a night with no sleep logged (Phase 5, QC-3).
+ */
+export function healthPlatformNightsLeftOut(sessions: readonly { source?: string | null; nightOf: string }[], allowed: boolean, from: string, to: string): number {
+  if (allowed) return 0;
+  return new Set(sessions.filter((s) => fromHealthPlatform(s.source) && s.nightOf >= from && s.nightOf <= to).map((s) => s.nightOf)).size;
+}
+
+/** "3 nights from Apple Health, Health Connect or a wearable aren't shared with the coach", for the coach's notes. */
+export function nightsFromHealthPlatform(n: number): string {
+  return `${n} night${n === 1 ? "" : "s"} from ${HEALTH_PLATFORM_LABEL} ${n === 1 ? "isn't" : "aren't"} shared with the coach`;
+}
+
 /** What the coach is told when imported data was left out, so it says so instead of guessing. */
 export const HEALTH_SHARING_OFF_NOTE =
   "Data from Apple Health, Health Connect or a wearable is not included: the athlete hasn't turned on sharing of health-platform data with the AI Coach. If they ask about it, say you can't see it and that they can turn it on under You > Privacy & data. Don't estimate it.";
+
+/** A coach tool's result plus, when nights were left out, how many and what to say about them (as the sleep summary gives). */
+export function withHealthPlatformNote<T extends object>(result: T, nightsNotShared: number): T | (T & { health_platform_nights_not_shared: number; health_platform_note: string }) {
+  return nightsNotShared ? { ...result, health_platform_nights_not_shared: nightsNotShared, health_platform_note: HEALTH_SHARING_OFF_NOTE } : result;
+}
 
 /**
  * Optional wellness information (recovery check-ins: readiness, energy, soreness, stress, sleep quality; limitation
