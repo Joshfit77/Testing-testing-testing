@@ -200,7 +200,7 @@ describe("earlier questions in a conversation (QC-1)", () => {
     ];
     for (const [earlier, q] of pairs) {
       expect(routeQuestion(q, { previous: [earlier] }).areas, `${earlier} → ${q}`).toEqual(routeQuestion(q).areas);
-      expect(routeWithData(q, { previous: [earlier] }).areas, `${earlier} → ${q} (with member data)`).toEqual(routeWithData(q).areas);
+      expect(routeWithData(q, { previous: [earlier] }).areas, `${earlier} → ${q} (as the app routes, with its data)`).toEqual(routeWithData(q).areas);
     }
   });
 

@@ -122,13 +122,18 @@ describe.skipIf(!available)("AI policy: configured values and enforcement", () =
   it("at most 2 requests run at once per member through the real request path; the third is refused and nothing of it is counted", async () => {
     const { coachTurn } = await import("@/server/services/ai-coach");
     await clear();
-    answer = () => ({ blocks: [{ type: "text", text: "Three sets of five." }], delayMs: 900 });
+    answer = () => ({ blocks: [{ type: "text", text: "Three sets of five." }], delayMs: 2500 });
     const sent = api.requests.length;
     const ask = (message: string) => coachTurn({ supabase: pro.client, userId: pro.id, plan: "pro", conversationId: null, message, mode: "chat" });
     const a = ask("How many sets of squats?");
     const b = ask("How many sets of bench?");
-    // Let both reservations land before the third arrives.
-    await new Promise((r) => setTimeout(r, 450));
+    // The third arrives once both reservations are in and neither has finished. (A fixed 450 ms wait was not enough on
+    // a busy machine: on 6 December one run sent the third before both reservations had landed, and it was answered.)
+    const deadline = Date.now() + 10_000;
+    while ((await rows()).filter((r) => !r.finalized_at).length < 2) {
+      expect(Date.now(), "both reservations within 10 s").toBeLessThan(deadline);
+      await new Promise((r) => setTimeout(r, 25));
+    }
     const third = await ask("And deadlifts?").catch((e: unknown) => e);
     expect(third).toMatchObject({ name: "AiError", code: "in_progress" });
     const [ra, rb] = await Promise.all([a, b]);
