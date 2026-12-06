@@ -15,6 +15,7 @@ import {
 import { countsTowardVolume, primaryRegions, regionShares, VOLUME_CATEGORIES } from "@/lib/domain/body-regions";
 import { EXERCISES } from "@/data/exercises";
 import { addDays } from "@/lib/domain/dates";
+import { KG_PER_LB } from "@/lib/domain/units";
 
 const TODAY = "2026-10-22"; // a Thursday
 const bench = { slug: "bench-press", name: "Bench Press", primaryMuscles: ["chest"], secondaryMuscles: ["triceps", "front delts"], category: "strength", equipment: ["barbell"] };
@@ -58,7 +59,7 @@ describe("helpers", () => {
     expect(repTarget(null)).toBeNull();
     expect(loadIncrementKg(primaryRegions(squat.primaryMuscles), ["barbell"], "metric")).toBe(5);
     expect(loadIncrementKg(primaryRegions(bench.primaryMuscles), ["barbell"], "metric")).toBe(2.5);
-    expect(loadIncrementKg(["chest"], ["dumbbells"], "metric")).toBe(2);
+    expect(loadIncrementKg(["chest"], ["dumbbell"], "metric")).toBe(2);
     expect(roundLoadKg(101.2, "metric")).toBe(100);
     expect(Math.round((roundLoadKg(102.5, "imperial") / 0.45359237) * 10) / 10).toBe(225);
   });
@@ -99,6 +100,19 @@ describe("training review", () => {
       input({ targets: { "bench-press": { weightKg: 102.5, reps: 5 } }, workouts: [wo(9, [{ ...bench, sets: sets(3, 100, 5), prescribed: presc }]), wo(2, [{ ...bench, sets: sets(3, 100, 5), prescribed: presc }])] }),
     );
     expect(already.recommendations.filter((x) => x.kind === "progress_load")).toEqual([]);
+  });
+
+  it("steps a heavy dumbbell lift by a dumbbell's step, not a barbell's (Phase 5, QC-3)", () => {
+    const rdl = { slug: "romanian-deadlift", name: "Romanian Deadlift", primaryMuscles: ["hamstrings", "glutes"], secondaryMuscles: ["lower back"], category: "strength", equipment: ["barbell", "dumbbell"] };
+    const presc = { reps: "8", rpe: 8 };
+    const two = (kg: number) => [wo(9, [{ ...rdl, sets: sets(3, kg, 8, 7), prescribed: presc }]), wo(2, [{ ...rdl, sets: sets(3, kg, 8, 7.5), prescribed: presc }])];
+    const next = (r: ReturnType<typeof analyzeTraining>) => r.recommendations.find((x) => x.kind === "progress_load")?.change;
+    // 40 kg a hand + 2 kg = 42 kg → 42.5 kg on the 2.5 kg grid. A barbell's lower-body step made it 45 kg.
+    expect(next(analyzeTraining(input({ workouts: two(40) })))).toMatchObject({ exerciseSlug: "romanian-deadlift", weightKg: 42.5, reps: 8 });
+    // 80 lb + 5 lb = 85 lb. A barbell's lower-body step made it 90 lb.
+    expect((next(analyzeTraining(input({ units: "imperial", workouts: two(80 * KG_PER_LB) }))) as { weightKg: number }).weightKg).toBeCloseTo(85 * KG_PER_LB, 2);
+    // A barbell-only lower-body lift keeps its 5 kg step.
+    expect(next(analyzeTraining(input({ workouts: two(100).map((w) => ({ ...w, exercises: w.exercises.map((e) => ({ ...e, slug: "back-squat", name: "Back Squat", equipment: ["barbell"] })) })) })))).toMatchObject({ weightKg: 105 });
   });
 
   it("flags a stall and suggests a reset to about 90%", () => {

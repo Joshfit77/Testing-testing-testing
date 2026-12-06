@@ -13,7 +13,7 @@ import { addDays } from "./dates";
 import { BODY_REGION_LABELS, LOWER_BODY, countsTowardVolume, primaryRegions, regionShares, WEEKLY_SET_RANGES, type BodyRegion } from "./body-regions";
 import { estimateOneRepMax } from "./strength";
 import { displayWeight, KG_PER_LB, weightUnit } from "./units";
-import type { UnitSystem } from "./types";
+import type { Equipment, UnitSystem } from "./types";
 
 export interface ReviewSet {
   reps: number | null;
@@ -168,9 +168,18 @@ export function repTarget(reps: string | null | undefined): number | null {
   return Math.max(...nums);
 }
 
-/** Next load step: 5 kg / 10 lb for lower-body barbell lifts, 2 kg / 5 lb per hand for dumbbells, otherwise 2.5 kg / 5 lb. */
+/** Held in the hands, by the catalog's own equipment names (typed, so a misspelt name can't compile). */
+const HANDHELD: readonly Equipment[] = ["dumbbell", "kettlebell"];
+
+/**
+ * Next load step: 5 kg / 10 lb for lower-body barbell lifts, 2 kg / 5 lb per hand for dumbbells and kettlebells,
+ * otherwise 2.5 kg / 5 lb. A lift the catalog lists for either a barbell or dumbbells (a Romanian deadlift) gets the
+ * smaller, hand-held step: the log doesn't say which was used. Until Phase 5, QC-3 this looked for "dumbbells" and
+ * "kettlebells", names the catalog never uses, so a heavy dumbbell lift was given a barbell's step (40 kg a hand on a
+ * dumbbell Romanian deadlift → 45 kg, where 42.5 kg was meant).
+ */
 export function loadIncrementKg(regions: BodyRegion[], equipment: string[], units: UnitSystem): number {
-  const handheld = equipment.some((e) => e === "dumbbells" || e === "kettlebells");
+  const handheld = equipment.some((e) => (HANDHELD as readonly string[]).includes(e));
   if (units === "imperial") return (handheld ? 5 : regions.some((r) => LOWER_BODY.has(r)) ? 10 : 5) * KG_PER_LB;
   return handheld ? 2 : regions.some((r) => LOWER_BODY.has(r)) ? 5 : 2.5;
 }

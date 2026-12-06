@@ -7,7 +7,17 @@
  */
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
-import { ACTIVITY_LEVELS, calorieBudget, calorieFloor, isWeeklyRate, rateTowardGoal, type ActivityLevel, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
+import {
+  ACTIVITY_LEVELS,
+  calorieBudget,
+  calorieFloor,
+  isWeeklyRate,
+  MAX_CALORIE_TARGET,
+  rateTowardGoal,
+  WEEKLY_RATES_KG,
+  type ActivityLevel,
+  type WeeklyRateKg,
+} from "@/lib/domain/calorie-budget";
 import { MACRO_TARGET_MAX, type DietType } from "@/lib/domain/diets";
 import type { Sex } from "@/lib/domain/nutrition";
 import { estimateOneRepMax } from "@/lib/domain/strength";
@@ -50,7 +60,13 @@ export const TOOL_INPUT_SCHEMAS = {
     percent: z.number().min(1).max(110).nullable(),
     unit: z.enum(["kg", "lb"]).nullable(),
     bar_weight: z.number().min(0).max(100).nullable(),
-    weekly_change_kg: z.number().min(-1).max(0.5).nullable(),
+    // Only the paces the app offers, the same list as the JSON schema's enum. Any other number used to pass here, and
+    // the calculator then answered for no change at all without saying so (Phase 5, QC-3); now it is refused with the
+    // reason, so the model can ask again with one of them.
+    weekly_change_kg: z
+      .number()
+      .refine(isWeeklyRate, { message: `use one of the app's paces: ${WEEKLY_RATES_KG.join(", ")} kg per week` })
+      .nullable(),
     activity: z.enum(ACTIVITY_LEVELS).nullable(),
   }),
   propose_exercise_swap: z.strictObject({
@@ -220,7 +236,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
       percent: nullable(num("Percent of 1RM, 1–110 (percent_of_1rm only).")),
       unit: nullable({ type: "string", enum: ["kg", "lb"], description: "Unit of `weight` and `bar_weight`; null = athlete's preferred unit." }),
       bar_weight: nullable(num("Bar weight in `unit`; null = 20 kg / 45 lb.")),
-      weekly_change_kg: nullable({ type: "number", enum: [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5], description: "Weekly weight change in kg (calorie_budget only)." }),
+      weekly_change_kg: nullable({ type: "number", enum: [...WEEKLY_RATES_KG], description: "Weekly weight change in kg (calorie_budget only)." }),
       activity: nullable({ type: "string", enum: [...ACTIVITY_LEVELS], description: "Daily-life activity level (calorie_budget only)." }),
     }),
   },
@@ -588,7 +604,7 @@ export function runCalculation(input: ToolInput<"calculate">, profile: CalcProfi
       const weight = need(input.weight, "weight");
       const reps = need(input.reps, "reps");
       const e1rm = estimateOneRepMax(weight, reps);
-      if (e1rm == null) return { unit, note: "An e1RM isn't reliable above 12 reps; use a heavier set." };
+      if (e1rm == null) return { unit, note: weight <= 0 ? "An e1RM needs the load lifted, above zero." : "An e1RM isn't reliable above 12 reps; use a heavier set." };
       return { unit, e1rm: r2(e1rm), formula: "Epley: weight × (1 + reps/30)", rounded_loadable: roundLoadable(e1rm, unit) };
     }
     case "percent_of_1rm": {
@@ -620,7 +636,16 @@ export function runCalculation(input: ToolInput<"calculate">, profile: CalcProfi
       const weeklyChangeKg = input.weekly_change_kg == null ? rateTowardGoal(weightKg, profile.goalWeightKg, asked) : asked;
       const b = calorieBudget({ sex: profile.sex, age: profile.age, heightCm: profile.heightCm, weightKg, activity, weeklyChangeKg, goal: profile.goal ?? "general_health", diet: profile.diet });
       const atGoal = weeklyChangeKg !== asked ? ` The saved pace (${asked} kg/week) was adjusted to ${weeklyChangeKg} kg/week because of the goal weight (${profile.goalWeightKg} kg).` : "";
-      return { ...b, inputs: { weightKg: r2(weightKg), activity, weeklyChangeKg }, note: `Estimate (Mifflin–St Jeor × activity); logged exercise is added back on the day.${atGoal}` };
+      // The budget keeps a deficit within 25% of maintenance and 1,000 kcal a day and never goes below the floor (or
+      // above the largest target), so the pace it gives can be slower than the one asked for: say so, with the pace
+      // the budget does give (Phase 5, QC-3).
+      const why = b.floored
+        ? `the app never sets a budget below ${calorieFloor(profile.sex).toLocaleString("en-US")} kcal`
+        : b.calories >= MAX_CALORIE_TARGET
+          ? `the app's largest daily target is ${MAX_CALORIE_TARGET.toLocaleString("en-US")} kcal`
+          : "the app keeps a deficit within 25% of maintenance and at most 1,000 kcal a day";
+      const limited = Math.abs(b.effectiveWeeklyChangeKg - weeklyChangeKg) >= 0.05 ? ` This budget gives about ${b.effectiveWeeklyChangeKg} kg/week, not ${weeklyChangeKg}: ${why}.` : "";
+      return { ...b, inputs: { weightKg: r2(weightKg), activity, weeklyChangeKg }, note: `Estimate (Mifflin–St Jeor × activity); logged exercise is added back on the day.${atGoal}${limited}` };
     }
   }
 }
