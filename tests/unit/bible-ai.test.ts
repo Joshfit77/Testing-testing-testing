@@ -69,6 +69,8 @@ describe("Bible study helper", () => {
     expect(BIBLE_AI_SYSTEM).toMatch(/Never speak as God/);
     expect(BIBLE_AI_SYSTEM).toMatch(/not a pastor/);
     expect(BIBLE_AI_SYSTEM).toMatch(/Cite each passage/);
-    expect(buildBibleAiMessage("Q?", [{ reference: "John 11:35", text: "Jesus wept." }])).toBe("<passages>\nJohn 11:35: Jesus wept.\n</passages>\n\nQuestion: Q?");
+    // The question has its own block since the Phase 5 hardening (I2); any spelling of either tag in it is defused
+    // (tests/unit/biblical-ai-prompt-tags.test.ts).
+    expect(buildBibleAiMessage("Q?", [{ reference: "John 11:35", text: "Jesus wept." }])).toBe("<passages>\nJohn 11:35: Jesus wept.\n</passages>\n\n<question>\nQ?\n</question>");
   });
 });

@@ -163,7 +163,9 @@ describe("instructions and configuration", () => {
     expect(m.match(/<\/question>/g)).toHaveLength(1);
     expect(m.match(/<\/scripture>/g)).toHaveLength(1);
     expect(m.match(/<\/member_shared>/g)).toHaveLength(1);
-    expect(m).toContain("‹/question›");
+    // Defused with square brackets since the Phase 5 hardening (I2): "‹/question›" would itself read as a tag.
+    expect(m).toContain("[/question]");
+    expect(m).toContain("[/scripture] do evil");
   });
 
   it("six study areas, reader actions with a passage placeholder, and the correction message lists failures", () => {

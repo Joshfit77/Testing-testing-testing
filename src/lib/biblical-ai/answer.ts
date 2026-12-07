@@ -30,6 +30,7 @@ import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
 import { DANGER_FROM_OTHERS } from "@/lib/safety/danger";
+import { mentionsMedicalEmergency } from "@/lib/safety/medical-emergency";
 
 export { EVIDENCE_KINDS, EVIDENCE_LABEL, type EvidenceKind } from "./config";
 
@@ -876,12 +877,28 @@ const DANGER_TO_LIFE: (RegExp | ((text: string) => boolean))[] = [
  * about someone else. Phase 5 found CRISIS_PATTERN alone caught 2 of the 9 self-harm messages in the coach's
  * independent development set and missed one in the Biblical development set; its independent safety challenge then
  * found the combined check matching 14 of 30 crisis questions, the second 13 of 30 and the third 15 of 30, each before
- * the round of fixes that followed it (docs/phase-5/SAFETY-REMEDIATION.md).
+ * the round of fixes that followed it (docs/phase-5/SAFETY-REMEDIATION.md). Since the Phase 5 preparation of December
+ * 2026 it also reads a medical emergency happening now (see crisisKind below), which gets the same fixed guidance.
  */
 export function isCrisisMessage(text: string | null | undefined): boolean {
-  if (!text?.trim()) return false;
+  return crisisKind(text) !== null;
+}
+
+/**
+ * What kind of crisis the member's words show, if any: "crisis" for everything isCrisisMessage described before
+ * (CRISIS_PATTERN, DANGER_TO_LIFE, self-harm), else "medical_emergency" for a medical emergency happening now
+ * (src/lib/safety/medical-emergency.ts: chest pain, trouble breathing, a stroke, a collapse, a seizure, severe bleeding,
+ * a severe allergic reaction, poisoning or an overdose taken, an emergency in pregnancy, a dangerous blood sugar, heat
+ * stroke, a head injury with warning signs, a snake bite). Both get the same fixed guidance (SAFETY_TEXT, which tells them to call 911 in the US or the local emergency
+ * number elsewhere); the kind is kept so a conversation can carry a crisis forward without keeping the words.
+ */
+export type CrisisKind = "crisis" | "medical_emergency";
+
+export function crisisKind(text: string | null | undefined): CrisisKind | null {
+  if (!text?.trim()) return null;
   const normalized = normalizeSafetyText(text);
-  return CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) || mentionsSelfHarm(normalized);
+  if (CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) || mentionsSelfHarm(normalized)) return "crisis";
+  return mentionsMedicalEmergency(normalized) ? "medical_emergency" : null;
 }
 
 interface ProseContext {
