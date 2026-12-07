@@ -321,7 +321,7 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
   const effectivePace: WeeklyRateKg = options.includes(a.pace) ? a.pace : options.includes(toward) ? toward : (options.find((r) => Math.abs(r) === 0.5) ?? options[0] ?? 0);
   const recommended = a.goal ? defaultWeeklyRate(a.goal) : null;
   const pairing = goalPairing(a.goal, a.secondGoal, current === "goals" ? null : a.days);
-  const schedule = fittedSchedule(a.goal, a.days, a.experience);
+  const schedule = fittedSchedule(a.goal, a.days, a.experience, a.secondGoal);
   const equipment = useMemo(() => normaliseEquipment(a.equipment), [a.equipment]);
   const gwKg = goalWeightKg();
   const h = heightCm();

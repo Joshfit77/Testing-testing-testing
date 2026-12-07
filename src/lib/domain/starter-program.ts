@@ -40,23 +40,47 @@ export interface StarterAnswers {
   secondaryGoal?: string | null;
 }
 
+export interface StarterWeek {
+  /** Days a week of the main program (within what its kind of program supports). */
+  mainDays: number;
+  /** Run or conditioning days added for a running second goal, or null. */
+  combine: { goal: "5k" | "conditioning"; days: 2 } | null;
+  /** Sessions a week in all: the main program's days and any run or conditioning days. */
+  sessions: number;
+}
+
+/**
+ * The week the starter program has for an answer of `daysPerWeek` days. The main program gets the days its kind supports
+ * (CUSTOM_TYPES): fewer are raised to its minimum, more lowered to its maximum. A running or conditioning second goal
+ * becomes a combined week when the starter is a strength or muscle program and at least four days were asked for: two
+ * run or conditioning days, and the main program gets the rest, still within its range, so a muscle program (three days
+ * at least) asked for four days has three days and two runs, five sessions. Sign-up says what this returns
+ * (fittedSchedule, goalPairing) and the builder makes it (starterProgramInput), so the two can't disagree (Phase 5, QC-3).
+ */
+export function starterWeek(goal: PrimaryGoal, daysPerWeek: number, secondaryGoal?: string | null): StarterWeek {
+  const { type } = STARTER_PROGRAM[goal];
+  const cfg = CUSTOM_TYPES[type];
+  const asked = Math.round(daysPerWeek);
+  const fit = (days: number) => Math.min(cfg.days.max, Math.max(cfg.days.min, days));
+  const combineGoal = secondaryGoal === "run_5k" ? "5k" : secondaryGoal === "improve_conditioning" ? "conditioning" : null;
+  const combine = combineGoal && COMBINABLE_TYPES.includes(type) && asked >= 4 ? ({ goal: combineGoal, days: 2 } as const) : null;
+  const mainDays = fit(combine ? asked - combine.days : asked);
+  return { mainDays, combine, sessions: mainDays + (combine?.days ?? 0) };
+}
+
 export function starterProgramInput(a: StarterAnswers): CustomProgramInput {
   const { type, goal } = STARTER_PROGRAM[a.goal];
   const cfg = CUSTOM_TYPES[type];
   const novice = a.experience === "new" || a.experience === "beginner";
-  const daysPerWeek = Math.min(cfg.days.max, Math.max(cfg.days.min, Math.round(a.daysPerWeek)));
   const sessionMinutes = Math.min(90, Math.max(30, Math.round(a.sessionMinutes || cfg.defaultMinutes)));
-  // A running or conditioning second goal becomes a combined week (two run days out of the days available) when
-  // the starter is a strength or muscle program and there are at least four days to share.
-  const combineGoal = a.secondaryGoal === "run_5k" ? "5k" : a.secondaryGoal === "improve_conditioning" ? "conditioning" : null;
-  const combine = combineGoal && COMBINABLE_TYPES.includes(type) && Math.round(a.daysPerWeek) >= 4 ? { goal: combineGoal, days: 2 } as const : null;
+  const { mainDays, combine } = starterWeek(a.goal, a.daysPerWeek, a.secondaryGoal);
   const weeksDefault = weeksRange(type, goal).default;
   return {
     type,
     goal,
     ...(combine ? { combine } : {}),
     experience: a.experience,
-    daysPerWeek: combine ? Math.max(cfg.days.min, Math.min(cfg.days.max, Math.round(a.daysPerWeek) - 2)) : daysPerWeek,
+    daysPerWeek: mainDays,
     sessionMinutes,
     weeks: combine ? Math.min(16, Math.max(4, weeksDefault)) : weeksDefault,
     units: a.units,

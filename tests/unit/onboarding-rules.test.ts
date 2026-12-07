@@ -20,8 +20,9 @@ import {
 } from "@/lib/domain/onboarding";
 import { expandProgram } from "@/lib/domain/program-expansion";
 import { isExerciseAvailable, type CatalogExercise } from "@/lib/domain/program-generator";
-import { STARTER_PROGRAM, starterProgramInput } from "@/lib/domain/starter-program";
-import { EQUIPMENT, EXPERIENCE_LEVELS, PRIMARY_GOALS, SECONDARY_GOALS, type Equipment } from "@/lib/domain/types";
+import { STARTER_PROGRAM, starterProgramInput, type StarterAnswers } from "@/lib/domain/starter-program";
+import { missedSessions, planSchedule, type PendingSession } from "@/lib/domain/training-schedule";
+import { EQUIPMENT, EXPERIENCE_LEVELS, PRIMARY_GOALS, SECONDARY_GOALS, type Equipment, type PrimaryGoal } from "@/lib/domain/types";
 
 /**
  * The first-time questionnaire's rules (Phase 2): what each choice means, how goals, schedule and equipment are kept
@@ -170,6 +171,88 @@ describe("your week", () => {
         else expect(fitted.note).toBeNull();
       }
     }
+  });
+
+  it("tells a member who asks for fewer days than the program's week what their calendar will do (Phase 5, QC-3)", () => {
+    const answers = (goal: PrimaryGoal, days: number, secondaryGoal: string | null): StarterAnswers =>
+      ({ goal, experience: "intermediate", daysPerWeek: days, sessionMinutes: 45, age: 34, heightCm: 175, bodyweightKg: 82, equipment: ["bodyweight"], units: "imperial", secondaryGoal });
+    // Week of Monday 7 December, after a workout on Sunday the 6th: the dates the calendar gives the program's sessions.
+    const plannedThatWeek = (sessions: number) => {
+      const pending: PendingSession[] = Array.from({ length: 2 * sessions }, (_, i) => ({ dayId: `d${i}`, week: 1 + Math.floor(i / sessions), day: 1 + (i % sessions), name: `Day ${i}`, minutes: 45 }));
+      return planSchedule({ pending, overrides: {}, today: "2026-12-07", daysPerWeek: sessions, lastCompleted: "2026-12-06" }).filter((s) => s.date <= "2026-12-13").length;
+    };
+    let checked = 0;
+    for (const goal of PRIMARY_GOALS)
+      for (const secondary of [null, ...SECONDARY_GOALS]) {
+        if (secondary === goal) continue;
+        for (const days of [1, 2, 3, 4, 5, 6, 7]) {
+          const { programDays, note } = fittedSchedule(goal, days, "intermediate", secondary);
+          if (days >= programDays) continue;
+          // The number in the note is the program the builder makes (its first week's days are what is saved as the
+          // program's days a week), and the calendar plans that many sessions in a week, more than the member asked for.
+          const built = buildCustomProgram(starterProgramInput(answers(goal, days, secondary)), catalog);
+          expect(built.days.length, `${goal}+${secondary} @${days}`).toBe(programDays);
+          expect(plannedThatWeek(built.days.length), `${goal}+${secondary} @${days}`).toBe(programDays);
+          expect(note, `${goal}+${secondary} @${days}`).toContain(`your calendar plans them on ${programDays} days a week (so do workout reminders, if you turn them on)`);
+          expect(note, `${goal}+${secondary} @${days}`).toContain(`Training ${days} ${days === 1 ? "day" : "days"} a week still works`);
+          expect(note, `${goal}+${secondary} @${days}`).toContain("a session you miss waits for your next workout");
+          checked++;
+        }
+      }
+    // 103 answers: the 11 goal-and-days choices with no second goal, the same with each other second goal (less the
+    // goal itself), and with a running or conditioning second goal the muscle and fat-loss programs at four days too
+    // (three days and two runs, five sessions).
+    expect(checked).toBe(103);
+    // What the note says about a missed session, on a program built two days a week from one day asked for (Tuesday and
+    // Friday): a member who trained on Tuesday 8 December and not since is shown Friday's session as missed on
+    // Saturday, and it is then planned for that day, not dropped.
+    const two = buildCustomProgram(starterProgramInput(answers("build_strength", 1, null)), catalog).days.length;
+    expect(two).toBe(2);
+    const pending: PendingSession[] = [1, 2, 3].map((day) => ({ dayId: `d${day}`, week: 1, day, name: `Day ${day}`, minutes: 45 }));
+    const input = { pending, overrides: {}, today: "2026-12-12", daysPerWeek: two, lastCompleted: "2026-12-08" };
+    expect(missedSessions(input).missed.map((m) => [m.dayId, m.wasDue])).toEqual([["d1", "2026-12-11"]]);
+    expect(planSchedule(input)[0]).toMatchObject({ dayId: "d1", date: "2026-12-12" });
+  });
+
+  it("says how many sessions a week the program it builds has, with any second goal and at every level (Phase 5, QC-3)", () => {
+    const wrong: string[] = [];
+    for (const goal of PRIMARY_GOALS)
+      for (const secondary of [null, ...SECONDARY_GOALS]) {
+        if (secondary === goal) continue;
+        for (const experience of EXPERIENCE_LEVELS)
+          for (const days of [1, 2, 3, 4, 5, 6, 7]) {
+            const { programDays, note } = fittedSchedule(goal, days, experience, secondary);
+            const input = starterProgramInput({ goal, experience, daysPerWeek: days, sessionMinutes: 45, age: 34, heightCm: 175, bodyweightKg: 82, equipment: ["bodyweight"], units: "imperial", secondaryGoal: secondary });
+            const sessions = buildCustomProgram(input, catalog).days.length;
+            const at = `${goal}+${secondary} ${experience} @${days}`;
+            if (programDays !== sessions) wrong.push(`${at}: told ${programDays}, built ${sessions}`);
+            // "At most" only when the program really has fewer sessions than the days asked for.
+            if (/at most/.test(note ?? "") !== days > sessions) wrong.push(`${at}: "at most" note ${note ? "shown" : "not shown"} with ${sessions} sessions`);
+          }
+      }
+    expect(wrong).toEqual([]);
+  });
+
+  it("describes a combined week as the builder makes it (Phase 5, QC-3)", () => {
+    const at = (goal: PrimaryGoal, secondary: "run_5k" | "improve_conditioning", days: number) => {
+      const input = starterProgramInput({ goal, experience: "intermediate", daysPerWeek: days, sessionMinutes: 45, age: 34, heightCm: 175, bodyweightKg: 82, equipment: ["bodyweight"], units: "imperial", secondaryGoal: secondary });
+      return { text: goalPairing(goal, secondary, days).text, main: input.daysPerWeek, sessions: buildCustomProgram(input, catalog).days.length };
+    };
+    // A strength program gives up two of the days asked for.
+    const strength = at("build_strength", "run_5k", 4);
+    expect([strength.main, strength.sessions]).toEqual([2, 4]);
+    expect(strength.text).toBe("Two of your 4 training days become run days; the rest follow build strength.");
+    // A muscle program keeps its three days and adds the two: five sessions, not "two of your 4 days".
+    const muscle = at("build_muscle", "improve_conditioning", 4);
+    expect([muscle.main, muscle.sessions]).toEqual([3, 5]);
+    expect(muscle.text).toBe("With 4 training days, your program keeps its 3 days of build muscle and adds two conditioning days: 5 sessions a week.");
+    expect(at("lose_fat", "run_5k", 5).text).toBe("Two of your 5 training days become run days; the rest follow lose body fat.");
+    // Before the days are chosen.
+    expect(goalPairing("build_muscle", "run_5k").text).toContain("With four, your program keeps its 3 days of build muscle and adds two run days: 5 sessions a week.");
+    expect(goalPairing("build_strength", "run_5k").text).toContain("With four or more training days a week, two of them become run days.");
+    // The week summary agrees: seven days with a strength program and a running second goal are seven sessions.
+    expect(fittedSchedule("build_strength", 7, "intermediate", "run_5k")).toEqual({ programDays: 7, note: null });
+    expect(at("build_strength", "run_5k", 7).sessions).toBe(7);
   });
 
   it("suggests fewer days to someone starting out who asks for five or more", () => {

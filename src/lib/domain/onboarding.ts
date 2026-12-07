@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { ACTIVITY_LEVELS, WEEKLY_RATES_KG, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
-import { COMBINABLE_TYPES, CUSTOM_TYPES } from "@/lib/domain/custom-programs";
+import { COMBINABLE_TYPES } from "@/lib/domain/custom-programs";
 import { DIET_TYPES, type DietType } from "@/lib/domain/diets";
 import { EQUIPMENT_PRESETS } from "@/lib/domain/equipment-presets";
 import { BIOLOGICAL_SEXES } from "@/lib/domain/nutrition";
-import { SESSION_MINUTES, STARTER_PROGRAM } from "@/lib/domain/starter-program";
+import { SESSION_MINUTES, STARTER_PROGRAM, starterWeek } from "@/lib/domain/starter-program";
 import {
   EQUIPMENT,
   EXPERIENCE_LEVELS,
@@ -88,10 +88,25 @@ export function goalPairing(primary: PrimaryGoal | null, secondary: SecondaryGoa
   const running = secondary === "run_5k" || secondary === "improve_conditioning";
   if (running && COMBINABLE_TYPES.includes(STARTER_PROGRAM[primary].type)) {
     const what = secondary === "run_5k" ? "run days" : "conditioning days";
-    if (daysPerWeek === null) return { kind: "combined", text: `With four or more training days a week, two of them become ${what}. With fewer, your program stays on ${main} and this is noted on your plan.` };
-    return daysPerWeek >= 4
+    // A muscle program keeps three days at least, so with four days asked for it keeps three and adds the two
+    // (starterWeek): five sessions, said here rather than "two of your four days" (Phase 5, QC-3).
+    const atFour = starterWeek(primary, 4, secondary);
+    if (daysPerWeek === null) {
+      return {
+        kind: "combined",
+        text:
+          atFour.sessions === 4
+            ? `With four or more training days a week, two of them become ${what}. With fewer, your program stays on ${main} and this is noted on your plan.`
+            : `With five or more training days a week, two of them become ${what}. With four, your program keeps its ${atFour.mainDays} days of ${main} and adds two ${what}: ${atFour.sessions} sessions a week. With fewer, it stays on ${main} and this is noted on your plan.`,
+      };
+    }
+    if (daysPerWeek < 4) {
+      return { kind: "noted", text: `With ${daysPerWeek} training ${daysPerWeek === 1 ? "day" : "days"} a week your program stays on ${main}. Choose four or more days to add ${what}.` };
+    }
+    const week = starterWeek(primary, daysPerWeek, secondary);
+    return week.sessions === Math.round(daysPerWeek)
       ? { kind: "combined", text: `Two of your ${daysPerWeek} training days become ${what}; the rest follow ${main}.` }
-      : { kind: "noted", text: `With ${daysPerWeek} training ${daysPerWeek === 1 ? "day" : "days"} a week your program stays on ${main}. Choose four or more days to add ${what}.` };
+      : { kind: "combined", text: `With ${daysPerWeek} training days, your program keeps its ${week.mainDays} days of ${main} and adds two ${what}: ${week.sessions} sessions a week.` };
   }
   if (pairIn(OPPOSED, primary, secondary)) {
     return {
@@ -149,7 +164,8 @@ export function normaliseEquipment(items: readonly string[]): Equipment[] {
 // --------------------------------------------------------------------------------------------------- schedule
 
 export interface FittedSchedule {
-  /** Days a week the starter program will actually have. */
+  /** Sessions a week the starter program will actually have, a combined week's run or conditioning days included
+   *  (starterWeek): the days the calendar plans. */
   programDays: number;
   /** Null when the program has exactly the days the member asked for. */
   note: string | null;
@@ -158,17 +174,25 @@ export interface FittedSchedule {
 /**
  * The week the starter program will really have for an answer of `daysPerWeek`. Each kind of program supports a range
  * of days (CUSTOM_TYPES): asking for fewer or more is fitted to it, and the member is told rather than surprised.
- * Sessions are done in order, whatever the day of the week, so fewer days only means the program takes longer.
+ * Sessions are done in order, so fewer days means the program takes longer. The calendar, the missed-session prompt
+ * and workout reminders (off until the member turns them on) still follow the program's own days (training-schedule.ts),
+ * so the note says so: a session the member doesn't get to waits for their next workout, unless they choose to skip it
+ * (Phase 5, QC-3). With a running or conditioning second goal the week is the combined one the builder makes
+ * (starterWeek): its run or conditioning days count, so seven days asked for with a strength program are seven
+ * sessions (five and two runs), not "five at most", and four with a muscle program are five (three and two runs).
  */
-export function fittedSchedule(goal: PrimaryGoal | null, daysPerWeek: number, experience: ExperienceLevel | null = null): FittedSchedule {
+export function fittedSchedule(goal: PrimaryGoal | null, daysPerWeek: number, experience: ExperienceLevel | null = null, secondaryGoal: SecondaryGoal | null = null): FittedSchedule {
   const asked = Math.round(daysPerWeek);
   if (!goal) return { programDays: asked, note: null };
-  const cfg = CUSTOM_TYPES[STARTER_PROGRAM[goal].type];
-  const programDays = Math.min(cfg.days.max, Math.max(cfg.days.min, asked));
+  const week = starterWeek(goal, asked, secondaryGoal);
+  const programDays = week.sessions;
   if (asked < programDays) {
+    const has = week.combine
+      ? `With its two ${week.combine.goal === "5k" ? "run" : "conditioning"} days, your program has ${programDays} sessions in its week`
+      : `This kind of program has ${programDays} sessions in its week`;
     return {
       programDays,
-      note: `This kind of program has ${programDays} sessions in its week. Training ${asked} ${asked === 1 ? "day" : "days"} a week still works: sessions are done in order, so it simply takes longer.`,
+      note: `${has}, and your calendar plans them on ${programDays} days a week (so do workout reminders, if you turn them on). Training ${asked} ${asked === 1 ? "day" : "days"} a week still works: sessions are done in order, so it takes longer, and a session you miss waits for your next workout.`,
     };
   }
   if (asked > programDays) {
