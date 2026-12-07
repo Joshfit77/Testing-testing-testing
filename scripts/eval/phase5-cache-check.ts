@@ -23,12 +23,18 @@
  * writes of about 26,000, 25,500 and 6,700 tokens, and the everyday model's 5-minute write):
  *
  *   AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/phase5-cache-check.ts \
- *     --label pilot --live --stage B --confirm-spend --max-usd 0.5
+ *     --label stage-p --cases biblical-deep-larger-1h,coach-chat-everyday-5m --live --stage P --confirm-spend --max-usd 0.25
  *
- * Before every live request, its worst case (every input token at the dearest write it asks for, every output token)
- * is added to what this run has spent; the request is not sent if that could pass --max-usd. The run belongs to a stage
- * (--stage) and is recorded in docs/phase-5/results/spend.json as it goes; it is not started if its cap could take the
- * stage past the stage's cap (scripts/eval/phase5-ledger.ts).
+ * --cases name,name runs only those cases (each still two requests), e.g. the pilot's two smallest:
+ *   --cases biblical-deep-larger-1h,coach-chat-everyday-5m
+ *
+ * Every request, the SDK's own re-sends included, goes through the budget proxy (scripts/ai-eval/run-proxy.ts), which
+ * meters it, counts one whose billing is uncertain at its worst case and one the API did not bill at nothing, and
+ * refuses any request that could take the run past --max-usd; the run's spending is the proxy's total. Before every
+ * live request, its worst case (every input token at the dearest write it asks for, every output token) is added to
+ * what this run has spent; the request is not sent if that could pass --max-usd. The run belongs to a stage (--stage)
+ * and is recorded in docs/phase-5/results/spend.json as it goes; it is not started if its cap could take the stage past
+ * the stage's cap (scripts/eval/phase5-ledger.ts).
  */
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -50,6 +56,7 @@ import { aiPlanOutputSchema } from "@/lib/validation/ai";
 import { ANSWER_FORMAT, STRUCTURED_NOTE } from "@/server/services/biblical-ai-answer-loop";
 import { startMockMessagesApi, type MockRequestBody } from "../ai-eval/mock-api";
 import { redactProviderMessage } from "../ai-eval/budget-proxy";
+import { callTotals, proxiedClient, proxyRefused, startRunProxy } from "../ai-eval/run-proxy";
 import { asksForOneHourCache, costUsd, worstCaseUsd } from "../ai-eval/pricing";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 
@@ -186,7 +193,14 @@ async function main() {
   const commit = git("git rev-parse HEAD");
   const uncommittedChanges = git("git status --porcelain -- src scripts").length > 0;
   const runId = randomUUID().slice(0, 8);
-  const cases = cacheCases(runId);
+  const all = cacheCases(runId);
+  const named = value("--cases")?.split(",").map((x) => x.trim()).filter(Boolean) ?? null;
+  const unknown = (named ?? []).filter((n) => !all.some((c) => c.name === n));
+  if (named && (!named.length || unknown.length)) {
+    console.error(`--cases takes case names from: ${all.map((c) => c.name).join(", ")}${unknown.length ? ` (no case ${unknown.join(", ")})` : ""}. Nothing was sent.`);
+    process.exit(2);
+  }
+  const cases = named ? all.filter((c) => named.includes(c.name)) : all;
 
   // The stand-in: the usage a working cache would report (about 3.1 characters a token for the shared part).
   const sharedTokens = (b: MockRequestBody) => {
@@ -209,11 +223,13 @@ async function main() {
           : { input_tokens: 60, output_tokens: MAX_TOKENS, cache_read_input_tokens: shared, cache_creation_input_tokens: 0, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } };
         return { blocks: [{ type: "text", text: "(stand-in)" }], stop: "max_tokens", usage };
       });
-  const client = live ? new Anthropic({ apiKey: key, maxRetries: 2 }) : new Anthropic({ apiKey: "standin-no-key", baseURL: mock!.url, maxRetries: 0 });
+  // Every request goes through the budget proxy, each SDK re-send included (live: to the provider, with the run's cap).
+  const proxy = await startRunProxy({ live, key, standInUrl: mock?.url ?? null, maxUsd });
+  const client = proxiedClient(proxy, live ? 2 : 0);
 
-  // What the requests cost by their reported usage: real money when live; in stand-in mode, what the same requests
+  // What the requests cost, as the proxy counts them: real money when live; in stand-in mode, what the same requests
   // would cost at the stand-in's token estimate (nothing is spent).
-  let spent = 0;
+  const spent = () => proxy.spentUsd();
   let sent = 0;
   let stoppedBy: string | null = null;
   mkdirSync(OUT, { recursive: true });
@@ -227,12 +243,14 @@ async function main() {
       process.exit(1);
     }
   }
-  const saveLedger = () => ledgerRun?.save(spent, sent);
+  const saveLedger = () => ledgerRun?.save(spent(), sent);
 
   const send = async (c: CacheCase, member: 0 | 1): Promise<Reading> => {
     const body = c.body(member);
     const raw = JSON.stringify(body);
-    if (live && spent + worstCaseUsd(c.model, raw.length, MAX_TOKENS, asksForOneHourCache(raw)) > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
+    if (proxy.stopped()) throw new BudgetStop(`the budget proxy: ${proxy.stopped()}`);
+    if (live && spent() + worstCaseUsd(c.model, raw, MAX_TOKENS, asksForOneHourCache(raw)) > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
+    proxy.setTag(`${c.name}:${member === 0 ? "A" : "B"}`);
     let msg: { usage: ProviderUsage };
     // Counted when sent: a refused request is still a request (it is not billed).
     sent++;
@@ -240,6 +258,7 @@ async function main() {
       msg = (await client.beta.messages.create(body as unknown as Anthropic.Beta.MessageCreateParamsNonStreaming)) as unknown as { usage: ProviderUsage };
     } catch (err) {
       if (err instanceof Anthropic.APIError && (err.status === 401 || err.status === 403)) throw new BudgetStop("credentials refused");
+      if (proxyRefused(err, proxy)) throw new BudgetStop(`the budget proxy: ${proxy.stopped()}`);
       if (err instanceof Anthropic.APIError) throw new CaseFailure(`the API refused the request for member ${member === 0 ? "A" : "B"}: ${refusalReason(err)}`);
       throw err;
     } finally {
@@ -247,7 +266,6 @@ async function main() {
     }
     const usage = msg.usage;
     const evalCostUsd = costUsd(c.model, usage as Parameters<typeof costUsd>[1]);
-    spent += evalCostUsd;
     saveLedger();
     return { usage, appCostMicros: costMicros(c.model, tokenUsage(usage, c.ttl)), evalCostUsd };
   };
@@ -275,7 +293,9 @@ async function main() {
       stoppedBy = `unexpected error: ${redactProviderMessage((err as Error).message ?? String(err))}`;
     }
   } finally {
-    ledgerRun?.finish(spent, stoppedBy, sent);
+    // A request still open is counted at its worst case when the proxy closes, before the ledger is settled.
+    await proxy.close();
+    ledgerRun?.finish(spent(), stoppedBy, sent);
     await mock?.close();
   }
 
@@ -287,9 +307,13 @@ async function main() {
     uncommittedChanges,
     measuredAt: new Date().toISOString(),
     stoppedBy,
-    ...(live ? { spentUsd: Number(spent.toFixed(6)) } : { spentUsd: 0, estimatedLiveCostUsd: Number(spent.toFixed(4)) }),
+    ...(live ? { spentUsd: Number(spent().toFixed(6)) } : { spentUsd: 0, estimatedLiveCostUsd: Number(spent().toFixed(4)) }),
+    casesRun: cases.map((c) => c.name),
     passed: !stoppedBy && rows.length === cases.length && rows.every((r) => r.passed),
     cases: rows,
+    /** Every request the run sent, each attempt apart, as the budget proxy counted it. */
+    requests: callTotals(proxy.calls),
+    calls: proxy.calls,
   };
   const file = path.join(OUT, `cache-check-${label}-${commit.slice(0, 8)}.json`);
   writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
@@ -297,7 +321,7 @@ async function main() {
   for (const r of rows) {
     console.log(`  ${r.passed ? "pass" : "FAIL"}  ${r.label}: wrote ${r.wroteTokens} (1-hour ${r.wrote1hTokens}), then read ${r.readTokens}; costs agree: ${r.costsAgree}${(r.problems as string[]).length ? `; ${(r.problems as string[]).join("; ")}` : ""}`);
   }
-  console.log(`${live ? `Spent $${record.spentUsd} (cap $${maxUsd})` : `Nothing spent (stand-in); the same requests live would cost about $${spent.toFixed(2)} at the stand-in's token estimate`}. Written: ${file}`);
+  console.log(`${live ? `Spent $${record.spentUsd} (cap $${maxUsd})` : `Nothing spent (stand-in); the same requests live would cost about $${spent().toFixed(2)} at the stand-in's token estimate`}. Written: ${file}`);
   if (unexpected) console.error(unexpected);
   if (!record.passed) process.exitCode = 1;
 }

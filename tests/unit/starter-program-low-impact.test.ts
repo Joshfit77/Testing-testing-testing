@@ -70,7 +70,7 @@ describe("low impact in the starter program", () => {
               expect(plain.description).not.toContain(LEFT_OUT_NOTE);
               expect(low.lowImpact).toBe(false); // the library's "Low impact" mark is not claimed for a built plan
             }
-    });
+    }, 30_000); // a full sweep of every setup: about 3 s alone, slower when the whole suite shares the machine
   }
 
   it("a run that stays in a low-impact plan (a 5K second goal) says how to swap it for brisk incline walking or a bike", () => {

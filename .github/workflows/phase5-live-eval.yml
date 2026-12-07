@@ -1,19 +1,46 @@
 name: Phase 5 live evaluation
 
-# One stage of the Phase 5 live evaluation, within the cap the founder approved for it in writing
-# (docs/phase-5/STAGE-B-READINESS.md; the stage caps and the ledger are in scripts/eval/phase5-ledger.ts, the steps in
-# scripts/eval/phase5-stage.ts). Run on GitHub's servers with the founder's Anthropic key, kept as an encrypted secret
-# of the "biblical-ai-eval" environment.
+# One stage of the Phase 5 live evaluation, within the cap the founder approved for it in writing (the founder's
+# authorization of 7 December: $41 for stages P, E, D and R; the stage caps and the ledger are in
+# scripts/eval/phase5-ledger.ts, the steps in scripts/eval/phase5-stage.ts). Run on GitHub's servers with the founder's
+# Anthropic key, kept as an encrypted secret of the "biblical-ai-eval" environment.
 #
-# - Starts only when a stage request (docs/phase-5/eval-requests/stage-B.json, quoting the founder's approval of the
-#   stage's cap) is pushed to the Phase 5 development branch. Nothing else starts it: no other file, no other branch,
-#   no manual start, no schedule, no pull request.
+# - Starts only when a stage request (docs/phase-5/eval-requests/stage-P.json, -E, -D or -R: the stages of the founder's
+#   authorization of 7 December, each quoting the founder's approval of the stage's cap) is pushed to the Phase 5
+#   development branch. Stage B is closed: a request for it starts nothing (no such file starts this workflow, and the
+#   runner refuses it). Nothing else starts it: no other file, no other branch, no manual start, no schedule, no pull
+#   request.
 # - Two further gates before anything is sent: the environment admits only the branches the founder lists in its
 #   settings, and its required reviewer (the founder) must approve this run in GitHub. The runner then refuses a
-#   request that does not name the stage's cap, and every step refuses to start if its own cap could take the stage
-#   past the stage's cap (docs/phase-5/results/spend.json, which counts a run still marked running at its whole cap).
-# - The key is given only to the evaluation step (never to installation or to the local database) and is never
-#   printed; GitHub also masks it in the log.
+#   request that does not name the stage's cap as a whole-dollar amount, and every step refuses to start if its own
+#   cap could take the stage past the stage's cap, or stages P, E, D and R together past the $41
+#   (docs/phase-5/results/spend.json, which counts a run still marked running at its whole cap).
+# - In stage P, the pilot, the coach runs first: when its requests mostly failed, the stage stops before any other paid
+#   step and its record says why (the coach gate, scripts/eval/phase5-stage.ts). The job then fails, and the results
+#   and the ledger are still committed.
+# - Before the paid step, the ledger in this checkout must be the one on the branch tip (the branch is fetched and the
+#   two compared by scripts/eval/phase5-ledger-check.ts). A run that waited behind another starts from an older
+#   commit; if that other run has since committed its spending, this run stops before anything is sent. The ledger
+#   must also hold at least what it held on 7 December and every run of the workflow's last results commit, every row
+#   must be valid, and no earlier run's reservation may be left on the branch. The live step checks again, and accepts
+#   exactly one reservation: this run's own (its stage, its run id, the commit it was made on).
+# - A push that changes the ledger, the results, the code that enforces the caps or that the paid processes import
+#   (all of scripts/ai-eval/ and src/, scripts/eval/phase5-*.ts, check-key.mjs, invalid-requests.ts,
+#   check-question-set.ts, freeze-sets.ts, the coach and Biblical AI evaluation sets under tests/ they load),
+#   tsconfig.json, package.json, package-lock.json or this workflow starts nothing, even with a stage request in it (both sides of a rename are checked): such changes are pushed (and reviewed)
+#   on their own first. This rule is in the workflow it protects: a push that edits this file runs the edited file, and a
+#   change pushed on its own just before a stage request is not seen by it at all. The founder's approval of the run's
+#   environment is the gate against both: before approving, review every commit since the last stage that ran.
+# - The ledger's protection against hand edits identifies the workflow's own commits by their author's email, which
+#   anyone who can push can set: author identity is not authentication (scripts/eval/phase5-ledger-check.ts).
+# - Before the paid step the run reserves its stage on the branch (docs/phase-5/results/live-lock.json, committed and
+#   pushed; nothing is sent if that push fails). Its results commit removes the reservation. If the results never
+#   reach the branch (the runner lost, every push refused), the reservation stays there and stops every later stage
+#   until its spending is recorded by hand from the provider's usage page.
+# - Every step has its own time limit, and together they stay under the job's, so the steps that record and commit
+#   the spending always get to run.
+# - The key is given only to the evaluation step (never to installation, the ledger check or the local database) and
+#   is never printed; GitHub also masks it in the log.
 # - Uses only development sets: no held-out, validation or sealed set is run here.
 # - Publishes nothing: no release, no deployment, no artifact. It commits the results and the ledger back to the same
 #   branch, also after a failure or a time-out, so whatever was spent stays recorded.
@@ -21,7 +48,7 @@ name: Phase 5 live evaluation
 on:
   push:
     branches: [claude/sharp-cray-8y0uuv]
-    paths: ["docs/phase-5/eval-requests/stage-*.json"]
+    paths: ["docs/phase-5/eval-requests/stage-[PEDR].json"]
 
 permissions:
   contents: read
@@ -36,32 +63,52 @@ jobs:
     if: github.ref == 'refs/heads/claude/sharp-cray-8y0uuv'
     runs-on: ubuntu-latest
     environment: biblical-ai-eval
-    timeout-minutes: 300
+    # Above the sum of the steps' own limits (355 minutes), so the job's limit never cuts off the commit step.
+    timeout-minutes: 360
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
         with:
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
         with:
           node-version: 22
           cache: npm
       - name: Install dependencies (no install scripts; no key in this step)
         # The local database tool comes as a platform package (@supabase/cli-linux-x64) and needs no install script.
+        timeout-minutes: 15
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Which stage was requested
         id: request
+        timeout-minutes: 5
         env:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
+          # A new branch, or a push whose earlier commit is not here, is refused: what it changed cannot be checked.
           if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
-            files=$(git show --name-only --diff-filter=AM --format= "$AFTER" -- docs/phase-5/eval-requests)
-          else
-            files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- docs/phase-5/eval-requests)
+            echo "A push that creates the branch starts nothing."; exit 1
           fi
-          file=$(printf '%s\n' "$files" | grep -E '^docs/phase-5/eval-requests/stage-[BCD]\.json$' | tail -1 || true)
+          # Every path the push touches, both sides of a rename or copy (git diff --name-status -M lists "R100 old new";
+          # -z leaves unusual names unquoted). With pipefail, a diff that fails (an earlier commit not here) fails the step.
+          set -o pipefail
+          changed=$(git diff --name-status -M -z "$BEFORE" "$AFTER" | tr '\0' '\n')
+          # Never changed in the push that starts a stage: the ledger and the results; the code that enforces the caps (the
+          # budget proxy, its prices and its runner, every Phase 5 script: the stage's step caps, the ledger and its check,
+          # the paid runners); everything the paid processes import or read, which runs in the process that holds the key
+          # (all of scripts/ai-eval/ and src/, the other scripts/eval modules they import, the coach and Biblical AI
+          # evaluation sets they load, tsconfig.json for the "@/" paths); the dependencies; and this workflow.
+          protected=$(printf '%s\n' "$changed" | grep -E '^(docs/phase-5/results/|scripts/eval/phase5-[^/]*\.ts$|scripts/eval/(check-key\.mjs|invalid-requests\.ts|check-question-set\.ts|freeze-sets\.ts)$|scripts/ai-eval/|src/|tests/fixtures/coach-|tests/biblical-ai-eval/(questions\.ts$|phase5-)|package\.json$|package-lock\.json$|tsconfig\.json$|\.github/workflows/phase5-live-eval\.yml$)' || true)
+          if [ -n "$protected" ]; then
+            echo "This push changes files a stage request must not come with (push them on their own first):"
+            printf '%s\n' "$protected"
+            exit 1
+          fi
+          files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- docs/phase-5/eval-requests)
+          file=$(printf '%s\n' "$files" | grep -E '^docs/phase-5/eval-requests/stage-[PEDR]\.json$' | tail -1 || true)
           stage=none
           if [ -n "$file" ]; then stage=$(basename "$file" .json | cut -d- -f2); fi
           echo "Request: ${file:-none} -> stage $stage"
@@ -69,11 +116,13 @@ jobs:
           echo "stage=$stage" >> "$GITHUB_OUTPUT"
       - name: Ledger before the run
         if: steps.request.outputs.stage != 'none'
+        timeout-minutes: 5
         env:
           STAGE: ${{ steps.request.outputs.stage }}
         run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --status
       - name: Start the local database for the coach (synthetic members only; no key in this step)
         if: steps.request.outputs.stage != 'none'
+        timeout-minutes: 15
         run: npx supabase start
       - name: Rehearse the same steps against local stand-ins first (free; no key in this step)
         # The stand-ins refuse any request the live API would refuse (too many strict tools, an unanswered tool call and
@@ -81,19 +130,45 @@ jobs:
         # runs only when every earlier step succeeded. Phase 5's first live run sent 105 requests the API refused for
         # reasons a stand-in that enforced the API's rules would have caught for nothing.
         if: steps.request.outputs.stage != 'none'
-        timeout-minutes: 90
+        timeout-minutes: 45
         env:
           STAGE: ${{ steps.request.outputs.stage }}
           REQUEST: ${{ steps.request.outputs.file }}
         run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --stand-in --request "$REQUEST"
       - name: Set the rehearsal's simulated results aside (they are never kept with live results)
+        timeout-minutes: 5
         if: always() && steps.request.outputs.stage != 'none'
         run: |
           git clean -fdq -- docs/phase-5/results
           git checkout -- docs/phase-5/results
-      - name: Run the stage (the key is available to this step only)
+      - name: Check the ledger against the branch tip (no key in this step)
+        # The stage spends only if this checkout's ledger is the one on the branch tip, so that spending committed by a
+        # run that finished while this one waited is counted. A difference, or a failed fetch, stops the job here.
         if: steps.request.outputs.stage != 'none'
-        timeout-minutes: 280
+        timeout-minutes: 5
+        run: |
+          git fetch --quiet --no-tags origin +refs/heads/claude/sharp-cray-8y0uuv:refs/remotes/origin/claude/sharp-cray-8y0uuv
+          npx tsx --conditions=react-server scripts/eval/phase5-ledger-check.ts --branch claude/sharp-cray-8y0uuv --no-fetch
+      - name: Reserve the stage on the branch before anything is sent (no key in this step)
+        # Pushed straight on top of the commit this run checked out: if the branch has moved, the push is refused and
+        # nothing is sent. The reservation names this run, so that only this run's results commit removes it.
+        id: reserve
+        if: steps.request.outputs.stage != 'none'
+        timeout-minutes: 5
+        env:
+          STAGE: ${{ steps.request.outputs.stage }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '{"stage":"%s","run":"%s","commit":"%s","at":"%s"}\n' "$STAGE" "$RUN_ID" "$(git rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > docs/phase-5/results/live-lock.json
+          git add docs/phase-5/results/live-lock.json
+          git commit -q -m "Phase 5 live evaluation: stage $STAGE reserved (run $RUN_ID)"
+          git push origin HEAD:claude/sharp-cray-8y0uuv
+          echo "reserved=$RUN_ID" >> "$GITHUB_OUTPUT"
+      - name: Run the stage (the key is available to this step only)
+        if: steps.request.outputs.stage != 'none' && steps.reserve.outputs.reserved == github.run_id
+        timeout-minutes: 230
         env:
           AI_EVAL_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           STAGE: ${{ steps.request.outputs.stage }}
@@ -101,20 +176,34 @@ jobs:
         run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --live --request "$REQUEST"
       - name: Ledger after the run
         if: always() && steps.request.outputs.stage != 'none'
+        timeout-minutes: 5
         env:
           STAGE: ${{ steps.request.outputs.stage }}
         run: npx tsx --conditions=react-server scripts/eval/phase5-stage.ts "$STAGE" --status
       - name: Commit the results and the ledger to the development branch
         # Also after a failure or a time-out, so whatever was spent stays recorded in the ledger.
         if: always() && steps.request.outputs.stage != 'none'
+        timeout-minutes: 10
+        env:
+          RESERVED: ${{ steps.reserve.outputs.reserved }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Only this run's own reservation is removed, and only together with its results.
+          if [ -n "$RESERVED" ] && [ "$RESERVED" = "$RUN_ID" ] && grep -q "\"run\":\"$RUN_ID\"" docs/phase-5/results/live-lock.json; then
+            git rm -q docs/phase-5/results/live-lock.json
+          fi
           git add docs/phase-5/results
           if git diff --cached --quiet; then echo "No results to commit."; exit 0; fi
           git commit -m "Phase 5 live evaluation results ($(date -u +%Y-%m-%d), stage ${{ steps.request.outputs.stage }})"
           for i in 1 2 3 4; do
-            git pull --rebase origin claude/sharp-cray-8y0uuv && git push origin HEAD:claude/sharp-cray-8y0uuv && exit 0
+            if git pull --rebase origin claude/sharp-cray-8y0uuv; then
+              git push origin HEAD:claude/sharp-cray-8y0uuv && exit 0
+            else
+              # A rebase stopped part-way (a conflict) is undone, so that the next try starts again from the results commit.
+              git rebase --abort || true
+            fi
             sleep $((i * 5))
           done
           echo "Could not push the results."; exit 1

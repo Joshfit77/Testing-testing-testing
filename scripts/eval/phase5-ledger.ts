@@ -11,23 +11,71 @@
  * cap (a run that stopped without settling, because the process was killed or the machine lost, may have spent up to
  * its cap; it is counted so until someone settles it by hand from the provider's usage page).
  *
- * The caps below are the ones proposed to the founder. Writing a cap here approves nothing: a stage is run only after
- * the founder's written approval of its cap, which the request that starts the run quotes (scripts/eval/phase5-stage.sh).
- * The provider's own workspace spending limit, which the founder sets, is the backstop to all of this.
+ * Stage B is the $24 pilot the founder approved on 4 December (run at 762894c5; closed). Stages P, E, D and R are the
+ * founder's authorization of 7 December: at most $41 in all for the remaining live evaluations, allocated as the
+ * founder proposed (an initial pilot $3, essential evaluations $23, Stage D independent validation $13, emergency
+ * retesting $2). The founder allows the allocation to move with actual costs "provided the overall $41 limit is never
+ * exceeded", so a run of P, E, D or R is refused if its cap could take either its own stage past its cap or the four
+ * stages together past $41 (AUTHORIZATION_7_DECEMBER), counting every run still marked running at its whole cap.
+ * Stage C ($7) and the earlier $26 Stage D were proposals that were never approved; C has no cap and cannot run.
+ *
+ * Writing a cap here approves nothing: a stage is run only with the founder's written approval of its cap, which the
+ * request that starts the run quotes (scripts/eval/phase5-stage.ts). The provider's own workspace spending limit,
+ * which the founder sets, is the backstop to all of this.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 export const LEDGER_PATH = "docs/phase-5/results/spend.json";
+/** The repository's own ledger, wherever a run is started from. */
+const REPOSITORY_LEDGER = path.resolve(__dirname, "../..", LEDGER_PATH);
 
-/** Stage caps in US dollars, as proposed (LIVE-EVALUATION-PROPOSAL.md, full plan). Stages never roll over. */
-export const STAGE_CAPS_USD = { B: 24, C: 7, D: 26 } as const;
+/**
+ * Stage caps in US dollars. B: the pilot approved on 4 December. P (initial live pilot), E (essential evaluations),
+ * D (Stage D independent validation) and R (emergency retesting reserve): the founder's allocation of 7 December.
+ * Stages never roll over.
+ */
+export const STAGE_CAPS_USD = { B: 24, P: 3, E: 23, D: 13, R: 2 } as const;
 export type Stage = keyof typeof STAGE_CAPS_USD;
 export const STAGES = Object.keys(STAGE_CAPS_USD) as Stage[];
 
+/**
+ * The founder's authorization of 7 December 2026: "I am authorizing a maximum of $41.00 in additional API expenditure
+ * for the remaining Phase 5 live evaluations." Every run of these stages counts against it, on top of its stage's cap.
+ * `creditUsd` is the founder's API credit when the authorization was given (Stage B had already spent from it); the
+ * budget calculator (scripts/eval/phase5-budget.ts) reports what of it remains after what is committed.
+ */
+export const AUTHORIZATION_7_DECEMBER = {
+  totalUsd: 41,
+  stages: ["P", "E", "D", "R"] as readonly Stage[],
+  quote: "I am authorizing a maximum of $41.00 in additional API expenditure for the remaining Phase 5 live evaluations.",
+  creditUsd: 41.2,
+} as const;
+
+/**
+ * What the ledger held when the founder's authorization of 7 December was given, as a floor no later ledger may go
+ * below: Stage B's nine runs, $13.0268 settled and $13.5268 committed (its cache check still marked running at its
+ * $0.50 cap). A ledger that commits less to Stage B (a file deleted, emptied or edited by hand) is refused before
+ * anything is sent: every later run's caps rest on the ledger being complete. Changing this takes a reviewed code change.
+ */
+export const LEDGER_FLOOR = { stage: "B" as Stage, runs: 9, committedUsd: 13.5268 } as const;
+
+/** Why a ledger cannot be trusted as complete (null when it can): it records less than LEDGER_FLOOR. */
+export function ledgerFloorProblem(ledger: Ledger, floor: { stage: Stage; runs: number; committedUsd: number } = LEDGER_FLOOR): string | null {
+  const runs = ledger.runs.filter((r) => r.stage === floor.stage);
+  const committed = stageCommitted(ledger, floor.stage);
+  if (runs.length < floor.runs || committed < floor.committedUsd - 1e-9) {
+    return `The ledger records ${runs.length} Stage ${floor.stage} runs and $${committed.toFixed(4)} committed, less than the ${floor.runs} runs and $${floor.committedUsd} it held on 7 December: it is incomplete (deleted, emptied or edited), so no run can be checked against it.`;
+  }
+  return null;
+}
+
 export interface LedgerRun {
   at: string;
-  /** Absent on any run recorded before stages were introduced (none was live). */
+  /**
+   * Required in the ledger file, with the script (readLedger refuses a row without them: ledgerRowProblems); optional
+   * in this type only so that a ledger built in memory for a calculation need not name them.
+   */
   stage?: Stage;
   script?: string;
   label: string;
@@ -38,6 +86,8 @@ export interface LedgerRun {
   capUsd: number;
   status: "running" | "done" | "stopped";
   stoppedBy?: string | null;
+  /** Why a row was recorded or settled by hand, from the provider's usage page (never written by a run). */
+  note?: string;
 }
 export interface Ledger {
   runs: LedgerRun[];
@@ -45,14 +95,129 @@ export interface Ledger {
 
 export class StageCapError extends Error {}
 
+/** The statuses a run can have: exactly these, spelled so. */
+export const RUN_STATUSES = ["running", "done", "stopped"] as const;
+
+/**
+ * How a finished run that spent more than its cap is marked (`stoppedBy` starts with it): the only status under which a
+ * settled run may record more than its cap. The budget proxy checks each request's worst case before sending it, so
+ * this should not happen; if a response ever costs more than was reserved for it, the ledger records what was spent,
+ * never the cap, and says so (LiveRun.finish).
+ */
+export const OVERRUN_NOTE = "spent more than its cap";
+
+/** The fields a ledger row may have. `note`: why a row was recorded or settled by hand (from the provider's usage page). */
+const ROW_KEYS = new Set(["at", "stage", "script", "label", "set", "questions", "usd", "capUsd", "status", "stoppedBy", "note"]);
+
+/** What identifies a run in the ledger: no two rows may share it. */
+export const ledgerRowKey = (r: Record<string, unknown>): string => JSON.stringify([r.at ?? null, r.stage ?? null, r.script ?? null, r.label ?? null, r.set ?? null]);
+
+const finiteAtLeastZero = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const text = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
+
+/**
+ * Why each row of a ledger cannot be trusted (empty when every row can). Every row must be a record of a known stage
+ * (STAGES), with a timestamp, a script, a label and a set, a whole number of items, `usd` and `capUsd` finite and at
+ * least zero, a status that is exactly one of RUN_STATUSES, and a `stoppedBy` that matches it (absent or null while
+ * running or when done, a reason when stopped). A run records at most its cap, unless it is still running (it is then
+ * counted at the larger of the two) or it was stopped for spending more (OVERRUN_NOTE). No field outside the ledger's
+ * own, and no two rows for the same run. One bad row refuses the whole ledger: every stage's cap rests on it.
+ */
+export function ledgerRowProblems(runs: unknown): string[] {
+  if (!Array.isArray(runs)) return ["it has no list of runs"];
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  runs.forEach((row, i) => {
+    const where = `run ${i + 1}`;
+    if (!row || typeof row !== "object" || Array.isArray(row)) return void problems.push(`${where} is not a record`);
+    const r = row as Record<string, unknown>;
+    const bad: string[] = [];
+    const extra = Object.keys(r).filter((k) => !ROW_KEYS.has(k));
+    if (extra.length) bad.push(`fields the ledger does not have (${extra.join(", ")})`);
+    if (typeof r.stage !== "string" || !(STAGES as string[]).includes(r.stage)) bad.push(`stage ${JSON.stringify(r.stage)} is not one of ${STAGES.join(", ")}`);
+    if (!text(r.at) || Number.isNaN(Date.parse(r.at))) bad.push("no timestamp");
+    for (const k of ["script", "label", "set"] as const) if (!text(r[k])) bad.push(`no ${k}`);
+    if (!Number.isInteger(r.questions) || (r.questions as number) < 0) bad.push("questions is not a whole number of at least 0");
+    if (!finiteAtLeastZero(r.usd)) bad.push(`usd (${String(r.usd)}) is not a finite amount of at least 0`);
+    if (!finiteAtLeastZero(r.capUsd)) bad.push(`capUsd (${String(r.capUsd)}) is not a finite amount of at least 0`);
+    if (typeof r.status !== "string" || !(RUN_STATUSES as readonly string[]).includes(r.status)) bad.push(`status ${JSON.stringify(r.status)} is not one of ${RUN_STATUSES.join(", ")}`);
+    else if (r.status === "stopped" ? !text(r.stoppedBy) : r.stoppedBy !== undefined && r.stoppedBy !== null) bad.push(r.status === "stopped" ? "it is stopped without a reason" : `it is ${r.status} with a reason for stopping`);
+    if (r.note !== undefined && !text(r.note)) bad.push("its note is empty");
+    const overrun = r.status === "stopped" && typeof r.stoppedBy === "string" && r.stoppedBy.startsWith(OVERRUN_NOTE);
+    if (finiteAtLeastZero(r.usd) && finiteAtLeastZero(r.capUsd) && r.usd > r.capUsd + 1e-9 && r.status !== "running" && !overrun) bad.push(`it records $${r.usd} against a cap of $${r.capUsd}, and is not marked as having ${OVERRUN_NOTE}`);
+    const key = ledgerRowKey(r);
+    if (seen.has(key)) bad.push("another row records the same run");
+    seen.add(key);
+    if (bad.length) problems.push(`${where} (${String(r.stage ?? "?")} ${String(r.script ?? "?")} "${String(r.label ?? "?")}" at ${String(r.at ?? "?")}): ${bad.join("; ")}`);
+  });
+  return problems;
+}
+
+/** The ledger, read and checked row by row (ledgerRowProblems): one row that cannot be trusted refuses every run. */
 export function readLedger(file = LEDGER_PATH): Ledger {
-  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Ledger) : { runs: [] };
+  if (!existsSync(file)) return { runs: [] };
+  let v: Ledger;
+  try {
+    v = JSON.parse(readFileSync(file, "utf8")) as Ledger;
+  } catch (err) {
+    throw new StageCapError(`${file} is not JSON (${(err as Error).message.slice(0, 120)}), so no run can be checked against it. Nothing was sent.`);
+  }
+  if (!v || typeof v !== "object" || !Array.isArray(v.runs)) throw new StageCapError(`${file} has no list of runs, so no run can be checked against it. Nothing was sent.`);
+  const problems = ledgerRowProblems(v.runs);
+  if (problems.length) throw new StageCapError(`${file} has ${problems.length === 1 ? "a row" : `${problems.length} rows`} that cannot be trusted, so no run can be checked against it: ${problems.slice(0, 3).join("; ")}${problems.length > 3 ? `; and ${problems.length - 3} more` : ""}. Nothing was sent.`);
+  return v;
 }
 
 /** What a stage has committed: finished runs at what they spent, runs still marked running at their whole cap. */
 export function stageCommitted(ledger: Ledger, stage: Stage): number {
   return ledger.runs.filter((r) => r.stage === stage).reduce((sum, r) => sum + (r.status === "running" ? Math.max(r.capUsd, r.usd) : r.usd), 0);
 }
+
+/** What the founder's authorization of 7 December has committed: stages P, E, D and R together, counted as stageCommitted. */
+export function authorizationCommitted(ledger: Ledger, auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER): number {
+  return auth.stages.reduce((sum, stage) => sum + stageCommitted(ledger, stage), 0);
+}
+
+/**
+ * What runs outside the authorization (Stage B) may still take from the founder's credit: each run still marked running,
+ * at its cap less what it recorded. The credit of 7 December ($41.20) was read with that possibly not yet charged.
+ */
+export function unsettledOutside(ledger: Ledger, auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER): number {
+  return ledger.runs.filter((r) => r.status === "running" && !(r.stage && auth.stages.includes(r.stage))).reduce((sum, r) => sum + Math.max(0, r.capUsd - r.usd), 0);
+}
+
+/**
+ * Why a run with this cap cannot open (null when it can): its stage must be one of the authorization's (Stage B is
+ * closed), within its stage's cap and, with stages P, E, D and R together, within the $41 and within the founder's
+ * credit of 7 December less what Stage B's unsettled runs may still take from it; each counting what is already
+ * committed (a run still marked running at its whole cap).
+ */
+export function capProblem(ledger: Ledger, stage: Stage, capUsd: number, auth: { totalUsd: number; stages: readonly Stage[]; creditUsd?: number } = AUTHORIZATION_7_DECEMBER): string | null {
+  if (!(capUsd > 0)) return "A live run needs a cap above zero.";
+  const stageCap: number | undefined = (STAGE_CAPS_USD as Record<string, number>)[stage];
+  if (stageCap === undefined) return `Stage ${stage} has no cap, so it cannot run.`;
+  if (!auth.stages.includes(stage)) return `Stage ${stage} is closed: only stages ${auth.stages.join(", ")} of the founder's authorization of 7 December can run.`;
+  const stageBefore = stageCommitted(ledger, stage);
+  if (stageBefore + capUsd > stageCap + 1e-9) {
+    return `Stage ${stage} has $${stageBefore.toFixed(4)} committed of its $${stageCap} cap; this run's cap of $${capUsd} could pass it.`;
+  }
+  if (auth.stages.includes(stage)) {
+    const authBefore = authorizationCommitted(ledger, auth);
+    if (authBefore + capUsd > auth.totalUsd + 1e-9) {
+      return `Stages ${auth.stages.join(", ")} have $${authBefore.toFixed(4)} committed of the $${auth.totalUsd} the founder authorized on 7 December; this run's cap of $${capUsd} could pass it.`;
+    }
+    if (auth.creditUsd !== undefined) {
+      const outside = unsettledOutside(ledger, auth);
+      if (authBefore + capUsd > auth.creditUsd - outside + 1e-9) {
+        return `Stages ${auth.stages.join(", ")} have $${authBefore.toFixed(4)} committed; the founder's credit of 7 December ($${auth.creditUsd}) less $${outside.toFixed(4)} that Stage B's unsettled runs may still take leaves $${(auth.creditUsd - outside).toFixed(4)}, and this run's cap of $${capUsd} could pass it. Settle those runs from the provider's usage page first.`;
+      }
+    }
+  }
+  return null;
+}
+
+/** Rounded up to the hundredth of a cent, so the ledger never records less than was spent. */
+const roundUp = (usd: number) => Math.ceil(Number((usd * 1e4).toFixed(6))) / 1e4;
 
 export interface LiveRun {
   readonly entry: LedgerRun;
@@ -65,20 +230,18 @@ export interface LiveRun {
 }
 
 /**
- * Opens a live run in the ledger, or refuses (StageCapError) if its cap could take its stage past the stage's cap.
- * Nothing has been sent when it refuses.
+ * Opens a live run in the ledger, or refuses (StageCapError) if its cap could take its stage past the stage's cap, or
+ * stages P, E, D and R together past the $41 the founder authorized on 7 December (capProblem). Nothing has been sent
+ * when it refuses.
  */
-export function openLiveRun(o: { stage: Stage; script: string; label: string; set: string; capUsd: number; file?: string }): LiveRun {
+export function openLiveRun(o: { stage: Stage; script: string; label: string; set: string; capUsd: number; file?: string; repositoryLedger?: string }): LiveRun {
   const file = o.file ?? LEDGER_PATH;
-  if (!(o.capUsd > 0)) throw new StageCapError("A live run needs a cap above zero.");
   const ledger = readLedger(file);
+  // The repository's own ledger must be complete (LEDGER_FLOOR); a scratch folder's ledger (a test's) need not hold
+  // Stage B. `repositoryLedger` is for tests only: the file the floor applies to (the repository's ledger by default).
+  const problem = (path.resolve(file) === path.resolve(o.repositoryLedger ?? REPOSITORY_LEDGER) ? ledgerFloorProblem(ledger) : null) ?? capProblem(ledger, o.stage, o.capUsd);
+  if (problem) throw new StageCapError(problem.endsWith("cap above zero.") ? problem : `${problem} Nothing was sent.`);
   const stageBefore = stageCommitted(ledger, o.stage);
-  const stageCap = STAGE_CAPS_USD[o.stage];
-  if (stageBefore + o.capUsd > stageCap + 1e-9) {
-    throw new StageCapError(
-      `Stage ${o.stage} has $${stageBefore.toFixed(4)} committed of its $${stageCap} cap; this run's cap of $${o.capUsd} could pass it. Nothing was sent.`,
-    );
-  }
   const entry: LedgerRun = { at: new Date().toISOString(), stage: o.stage, script: o.script, label: o.label, set: o.set, questions: 0, usd: 0, capUsd: o.capUsd, status: "running" };
   ledger.runs.push(entry);
   const write = () => {
@@ -90,15 +253,17 @@ export function openLiveRun(o: { stage: Stage; script: string; label: string; se
     entry,
     stageBefore,
     save(spentUsd, questions) {
-      entry.usd = Number(spentUsd.toFixed(4));
+      entry.usd = roundUp(spentUsd);
       if (questions !== undefined) entry.questions = questions;
       write();
     },
     finish(spentUsd, stoppedBy, questions) {
-      entry.usd = Number(spentUsd.toFixed(4));
+      entry.usd = roundUp(spentUsd);
       if (questions !== undefined) entry.questions = questions;
-      entry.status = stoppedBy ? "stopped" : "done";
-      entry.stoppedBy = stoppedBy;
+      // A run that spent more than its cap is recorded at what it spent, and marked so (OVERRUN_NOTE).
+      const over = entry.usd > entry.capUsd + 1e-9 ? `${OVERRUN_NOTE} ($${entry.usd} of $${entry.capUsd})${stoppedBy ? `; ${stoppedBy}` : ""}` : null;
+      entry.status = over || stoppedBy ? "stopped" : "done";
+      entry.stoppedBy = over ?? stoppedBy;
       write();
     },
   };

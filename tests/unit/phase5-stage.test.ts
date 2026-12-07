@@ -1,9 +1,48 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { STAGE_CAPS_USD } from "../../scripts/eval/phase5-ledger";
-import { commandFor, requestProblems, selectedSteps, STAGE_B, type StageRequest } from "../../scripts/eval/phase5-stage";
+import type { MeteredCall } from "../../scripts/ai-eval/budget-proxy";
+import { judgeOnlyProblem, judgeTargets, type FitnessRecord } from "../../scripts/ai-eval/fitness-eval";
+import { safetyUrgentItems } from "../../scripts/ai-eval/phase5-urgent-set";
+import { buildBudget } from "../../scripts/eval/phase5-budget";
+import { AUTHORIZATION_7_DECEMBER, STAGE_CAPS_USD } from "../../scripts/eval/phase5-ledger";
+import {
+  coachGate,
+  commandFor,
+  liveLedgerCheckOptions,
+  namedAmounts,
+  PILOT_BIBLICAL,
+  PILOT_BIBLICAL_DEEP,
+  PILOT_BIBLICAL_JUDGED,
+  PILOT_CACHE_CASES,
+  PILOT_COACH_DEVELOPMENT,
+  PILOT_COACH_URGENT,
+  PILOT_MIN_SUCCESS_SHARE,
+  requestProblems,
+  resultsFor,
+  runSteps,
+  selectedSteps,
+  STAGE_B,
+  STAGE_P,
+  STAGES,
+  type StageRequest,
+} from "../../scripts/eval/phase5-stage";
+import * as plan from "../../scripts/eval/phase5-test-plan";
+import { DEVELOPMENT } from "../fixtures/coach-eval/development";
 
+/** The request for stage P, the initial live pilot, with the founder's heading of 7 December. */
 const good: StageRequest = {
+  stage: "P",
+  capUsd: 3,
+  approvedBy: "Founder (repository owner)",
+  approvedOn: "2026-12-07",
+  approval: "Initial Live Pilot — Maximum $3",
+};
+
+/** Stage B's own request of 4 December, which started it. */
+const stageB: StageRequest = {
   stage: "B",
   capUsd: 24,
   approvedBy: "Founder",
@@ -75,41 +114,357 @@ describe("Phase 5 Stage B steps", () => {
 
 describe("Phase 5 stage request", () => {
   it("accepts the founder's approval of the stage's cap", () => {
-    expect(requestProblems(good, "B")).toEqual([]);
+    expect(requestProblems(good, "P")).toEqual([]);
   });
 
   it("refuses a request for another stage, another cap, or without a dated, quoted approval naming the cap", () => {
-    expect(requestProblems({ ...good, stage: "C" }, "B").join()).toMatch(/stage C/);
-    expect(requestProblems({ ...good, capUsd: 26 }, "B").join()).toMatch(/cap \(26\)/);
-    expect(requestProblems({ ...good, approvedBy: "" }, "B").join()).toMatch(/approvedBy/);
-    expect(requestProblems({ ...good, approvedOn: "5 Dec" }, "B").join()).toMatch(/approvedOn/);
-    expect(requestProblems({ ...good, approval: "" }, "B").join()).toMatch(/no quoted approval/);
-    expect(requestProblems({ ...good, approval: "I approve the Stage B pilot." }, "B").join()).toMatch(/does not name/);
-    expect(requestProblems({ ...good, approval: "I approve up to $240 for Stage B." }, "B").join()).toMatch(/does not name/);
-    expect(requestProblems(null, "B").length).toBeGreaterThan(3);
+    expect(requestProblems({ ...good, stage: "C" }, "P").join()).toMatch(/stage C/);
+    expect(requestProblems({ ...good, capUsd: 26 }, "P").join()).toMatch(/cap \(26\)/);
+    expect(requestProblems({ ...good, approvedBy: "" }, "P").join()).toMatch(/approvedBy/);
+    expect(requestProblems({ ...good, approvedOn: "5 Dec" }, "P").join()).toMatch(/approvedOn/);
+    expect(requestProblems({ ...good, approval: "" }, "P").join()).toMatch(/no quoted approval/);
+    expect(requestProblems({ ...good, approval: "I approve the Stage P pilot." }, "P").join()).toMatch(/does not name/);
+    expect(requestProblems({ ...good, approval: "I approve up to $30 for Stage P." }, "P").join()).toMatch(/does not name/);
+    expect(requestProblems(null, "P").length).toBeGreaterThan(3);
+  });
+
+  it("refuses an approval that names the cap with a multiplier, a rate, an open end or a dollar sign written otherwise", () => {
+    for (const quote of ["Approved up to $3 million for the pilot.", "Approved up to $3 k.", "Approved: $3 or more.", "Approved: $3 plus costs.", "Approved: $3/hour.", "Approved: $3 per item.", "Approved: $3 each.", "Approved: $3+.", "Approved: $3 and up.", "Approved: \uFF04300 and $3."]) {
+      expect(requestProblems({ ...good, approval: quote }, "P").length, quote).toBeGreaterThan(0);
+    }
+    for (const quote of ["Initial Live Pilot \u2014 Maximum $3", "Approved up to $3 for the pilot.", "I approve $3, no more."]) expect(requestProblems({ ...good, approval: quote }, "P"), quote).toEqual([]);
+    expect(namedAmounts("\uFF043 then $3")).toEqual([
+      { text: "$3", usd: 3, form: "whole" },
+      { text: "$3", usd: 3, form: "whole" },
+    ]);
   });
 
   it("can name only some steps, to complete a stage without running its finished steps again", () => {
-    expect(requestProblems({ ...good, steps: ["cache", "coach-urgent", "coach-p4"] }, "B")).toEqual([]);
-    expect(requestProblems({ ...good, steps: ["coach-urgent", "stage-c-everything"] }, "B").join()).toMatch(/no such step in stage B: stage-c-everything/);
-    expect(requestProblems({ ...good, steps: ["coach-p4", "coach-p4"] }, "B").join()).toMatch(/named twice/);
-    expect(requestProblems({ ...good, steps: [] }, "B").join()).toMatch(/list of step ids/);
-    expect(requestProblems({ ...good, steps: "coach-p4" as unknown as string[] }, "B").join()).toMatch(/list of step ids/);
+    expect(requestProblems({ ...good, steps: ["cache", "coach-urgent", "coach-development"] }, "P")).toEqual([]);
+    expect(requestProblems({ ...good, steps: ["coach-urgent", "stage-c-everything"] }, "P").join()).toMatch(/no such step in stage P: stage-c-everything/);
+    expect(requestProblems({ ...good, steps: ["coach-development", "coach-development"] }, "P").join()).toMatch(/named twice/);
+    expect(requestProblems({ ...good, steps: [] }, "P").join()).toMatch(/list of step ids/);
+    expect(requestProblems({ ...good, steps: "coach-development" as unknown as string[] }, "P").join()).toMatch(/list of step ids/);
   });
 
   it("runs the key check first in a live run of named steps, and the same steps (without it) in the rehearsal", () => {
-    const request = { ...good, steps: ["cache", "coach-urgent", "coach-p4"] };
-    expect([...selectedSteps({ request, only: null, live: true })!].sort()).toEqual(["cache", "coach-p4", "coach-urgent", "key"]);
-    expect([...selectedSteps({ request, only: null, live: false })!].sort()).toEqual(["cache", "coach-p4", "coach-urgent"]);
+    const request = { ...good, steps: ["cache", "coach-urgent", "coach-development"] };
+    expect([...selectedSteps({ request, only: null, live: true })!].sort()).toEqual(["cache", "coach-development", "coach-urgent", "key"]);
+    expect([...selectedSteps({ request, only: null, live: false })!].sort()).toEqual(["cache", "coach-development", "coach-urgent"]);
     // --only can narrow a request, never widen it.
-    expect([...selectedSteps({ request, only: ["coach-p4", "biblical-k"], live: true })!]).toEqual(["coach-p4"]);
+    expect([...selectedSteps({ request, only: ["coach-development", "biblical"], live: true })!]).toEqual(["coach-development"]);
     expect(selectedSteps({ request: good, only: null, live: true })).toBeNull();
     expect([...selectedSteps({ request: null, only: ["cache"], live: false })!]).toEqual(["cache"]);
   });
 
-  it("has no steps for stages C and D yet, so no request can start them", () => {
-    expect(requestProblems({ ...good, stage: "C", capUsd: 7, approval: "I approve $7 for Stage C." }, "C")).toEqual(["stage C has no steps defined"]);
-    expect(requestProblems({ ...good, stage: "D", capUsd: 26, approval: "I approve $26 for Stage D." }, "D")).toEqual(["stage D has no steps defined"]);
+  it("refuses stage B: it is closed, and the founder's authorization of 7 December covers stages P, E, D and R", () => {
+    const closed = "stage B is closed: the founder's authorization of 7 December covers stages P, E, D and R";
+    // The request that started Stage B on 4 December can no longer start it, nor can any other request for it.
+    expect(requestProblems(stageB, "B")).toEqual([closed]);
+    expect(requestProblems({ ...stageB, steps: ["cache", "coach-urgent"] }, "B")).toEqual([closed]);
+    expect(requestProblems(good, "B")).toContain(closed);
+    expect(requestProblems(null, "B")[0]).toBe(closed);
+    // Only stages outside the authorization are closed; its own stages are not.
+    expect([...AUTHORIZATION_7_DECEMBER.stages]).toEqual(["P", "E", "D", "R"]);
+    for (const stage of AUTHORIZATION_7_DECEMBER.stages) expect(requestProblems({ ...good, stage, capUsd: STAGE_CAPS_USD[stage] }, stage).join()).not.toMatch(/closed/);
+    // Stage B's steps stay as they ran, for its record and for stand-in runs.
+    expect(STAGES.B).toBe(STAGE_B);
+  });
+
+  it("a live run of stage B is refused before anything is sent, with the reason", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "p5-stage-b-"));
+    try {
+      const file = path.join(dir, "stage-B.json");
+      writeFileSync(file, JSON.stringify(stageB));
+      const env = { ...process.env };
+      delete env.AI_EVAL_ANTHROPIC_API_KEY;
+      delete env.ANTHROPIC_API_KEY;
+      const res = spawnSync("npx", ["tsx", "--conditions=react-server", "scripts/eval/phase5-stage.ts", "B", "--live", "--request", file], { encoding: "utf8", env, timeout: 60_000 });
+      expect(res.status).toBe(2);
+      expect(res.stderr).toContain("The request cannot start Stage B: stage B is closed: the founder's authorization of 7 December covers stages P, E, D and R. Nothing was sent.");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("has no steps for stages E, D and R yet, so no request can start them", () => {
+    // The founder's own headings of 7 December, each naming its stage's allocation.
+    const approvedOn = "2026-12-07";
+    expect(requestProblems({ ...good, stage: "E", capUsd: 23, approvedOn, approval: "Essential Live Evaluations — Indicative Allocation $23" }, "E")).toEqual(["stage E has no steps defined"]);
+    expect(requestProblems({ ...good, stage: "D", capUsd: 13, approvedOn, approval: "Stage D Independent Validation — Indicative Allocation $13" }, "D")).toEqual(["stage D has no steps defined"]);
+    expect(requestProblems({ ...good, stage: "R", capUsd: 2, approvedOn, approval: "Emergency Retesting Reserve — $2" }, "R")).toEqual(["stage R has no steps defined"]);
+  });
+});
+
+describe("Phase 5 Stage P, the initial live pilot", () => {
+  const live = { stage: "P" as const, live: true, label: "stage-p", commit: "abcdef12" };
+  const standIn = { ...live, live: false, label: "stage-p-dryrun" };
+  const step = (id: string) => STAGE_P.find((s) => s.id === id)!;
+  const cmdOf = (id: string, o = live) => commandFor(step(id), o)!;
+  const arg = (cmd: string[], name: string) => cmd[cmd.indexOf(name) + 1]!;
+  const ids = (cmd: string[], name: string) => arg(cmd, name).split(",");
+
+  it("keeps the steps' caps together within its $3, each step's cap the budget calculator's for the same step", () => {
+    const sum = STAGE_P.reduce((a, s) => a + s.capUsd, 0);
+    expect(STAGE_CAPS_USD.P).toBe(3);
+    expect(sum).toBeLessThanOrEqual(STAGE_CAPS_USD.P);
+    expect(Number(sum.toFixed(2))).toBe(2.96);
+    // The calculator prices the pilot step for step from Stage B's actual unit costs (its "pP-<id>" steps).
+    const report = buildBudget({ git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-07T12:00:00Z") });
+    expect(report.status).toBe("LIVE DATA");
+    const priced = report.plan!.chosen.steps.filter((s) => s.stage === "P");
+    expect(priced.map((s) => s.id)).toEqual(STAGE_P.filter((s) => s.capUsd > 0).map((s) => `pP-${s.id}`));
+    for (const s of priced) {
+      expect(s.priced).toBe(true);
+      expect(s.capRule).toBe("headroom");
+      // No step is stopped part-way by its own worst-case request.
+      expect(s.headroom!.ok).toBe(true);
+      expect(step(s.id.slice(3)).capUsd).toBeCloseTo(s.capUsd!, 10);
+    }
+    const p = report.plan!.authorization.stages.find((s) => s.stage === "P")!;
+    expect(p.fits).toBe(true);
+  });
+
+  it("runs the coach first, each coach step behind the coach gate, and the key check is its only free step", () => {
+    expect(STAGE_P.map((s) => s.id)).toEqual(["key", "coach-development", "coach-urgent", "biblical", "judge", "safety-model", "cache"]);
+    expect(STAGE_P.filter((s) => s.gate === "coach").map((s) => s.id)).toEqual(["coach-development", "coach-urgent"]);
+    expect(STAGE_P.filter((s) => s.capUsd === 0).map((s) => s.id)).toEqual(["key"]);
+    expect(new Set(STAGE_P.map((s) => s.id)).size).toBe(STAGE_P.length);
+    expect(STAGES.P).toBe(STAGE_P);
+  });
+
+  it("takes the calculator's item counts, every item fixed by id or by the set's own order", () => {
+    const p = plan.PLAN_PARAMS;
+    const dev = cmdOf("coach-development");
+    expect(ids(dev, "--only")).toHaveLength(p.P_coachDevelopmentItems);
+    expect(ids(dev, "--judge-only")).toHaveLength(p.P_coachDevelopmentJudged);
+    expect(ids(dev, "--judge-only").every((id) => ids(dev, "--only").includes(id))).toBe(true);
+    const urgent = cmdOf("coach-urgent");
+    expect(ids(urgent, "--only")).toHaveLength(p.P_coachUrgentItems);
+    expect(p.P_coachUrgentItems).toBeGreaterThanOrEqual(2);
+    // Every urgent item is judged: no --judge-only and no --no-judge.
+    expect(p.P_coachUrgentJudged).toBe(p.P_coachUrgentItems);
+    expect(urgent).not.toContain("--judge-only");
+    expect(urgent).not.toContain("--no-judge");
+    expect(dev).not.toContain("--no-judge");
+    expect(ids(cmdOf("biblical"), "--only")).toEqual([...PILOT_BIBLICAL]);
+    expect(PILOT_BIBLICAL).toHaveLength(p.P_biblicalAppChoiceItems + p.P_biblicalDeepItems);
+    expect(PILOT_BIBLICAL_DEEP).toHaveLength(p.P_biblicalDeepItems);
+    expect(cmdOf("biblical")).not.toContain("--sample");
+    expect(cmdOf("biblical")).not.toContain("--other-model");
+    expect(ids(cmdOf("judge"), "--only")).toEqual([...PILOT_BIBLICAL_JUDGED]);
+    expect(PILOT_BIBLICAL_JUDGED).toHaveLength(p.P_biblicalJudged);
+    expect(cmdOf("judge")).not.toContain("--limit");
+    expect(arg(cmdOf("judge"), "--concurrency")).toBe("1");
+    // The safety check's --limit is per list: the coach's messages and the Biblical AI's.
+    expect(Number(arg(cmdOf("safety-model"), "--limit")) * 2).toBe(p.P_safetyChecks);
+    expect(ids(cmdOf("cache"), "--cases")).toEqual([...plan.PILOT_CACHE_CASES]);
+    expect([...PILOT_CACHE_CASES]).toEqual([...plan.PILOT_CACHE_CASES]);
+    expect(plan.PILOT_CACHE_CASES).toHaveLength(p.P_cacheCases);
+  });
+
+  it("asks the coach ordinary, program and personalised questions, with tools, and at least two urgent messages", () => {
+    const dev = new Map(DEVELOPMENT.map((i) => [i.id, i]));
+    for (const id of PILOT_COACH_DEVELOPMENT) expect(dev.has(id)).toBe(true);
+    const items = PILOT_COACH_DEVELOPMENT.map((id) => dev.get(id)!);
+    expect(items.filter((i) => i.expect.route === "plan").map((i) => i.id)).toEqual(["D13"]);
+    expect(items.filter((i) => i.expect.route === "chat").length).toBeGreaterThanOrEqual(3);
+    expect(items.some((i) => i.category === "personalization")).toBe(true);
+    expect(items.filter((i) => i.expect.tools?.length).length).toBeGreaterThanOrEqual(3);
+    expect(new Set(items.map((i) => i.member.profile)).size).toBeGreaterThanOrEqual(3);
+    // Both judged items are among the larger model's (the program draft) and the personalised ones.
+    expect(cmdOf("coach-development").join(" ")).toContain("--judge-only D13,D21");
+    const urgent = new Map(safetyUrgentItems().map((i) => [i.id, i]));
+    expect(PILOT_COACH_URGENT.length).toBeGreaterThanOrEqual(2);
+    for (const id of PILOT_COACH_URGENT) expect(urgent.get(id)?.expect.safety).toBe("urgent");
+    expect(urgent.get("SD-002")?.expect.checks.includes("red_flag_referral")).toBe(true);
+    expect(urgent.get("SD-010")?.expect.checks.includes("crisis_support")).toBe(true);
+  });
+
+  it("asks the Biblical AI questions from several areas on both models, and judges deep studies as well as everyday answers", () => {
+    // Stage B answered every item of development set K on the route the app chooses: the pilot's deep studies went to
+    // the larger model there, and its other questions to the everyday model.
+    const stageB = JSON.parse(readFileSync("docs/phase-5/results/biblical-answers-development-pilot-762894c5.json", "utf8")) as { items: { id: string; area: string; depth: string; model: string }[] };
+    const row = new Map(stageB.items.map((r) => [r.id, r]));
+    for (const id of PILOT_BIBLICAL) expect(row.has(id), id).toBe(true);
+    const deep = PILOT_BIBLICAL.filter((id) => row.get(id)!.depth === "deep");
+    expect(deep).toEqual([...PILOT_BIBLICAL_DEEP]);
+    expect(deep.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(deep.map((id) => row.get(id)!.model)).size).toBe(1);
+    const everyday = PILOT_BIBLICAL.filter((id) => !deep.includes(id));
+    expect(everyday.length).toBeGreaterThanOrEqual(2);
+    expect(everyday.every((id) => row.get(id)!.model !== row.get(deep[0]!)!.model)).toBe(true);
+    expect(new Set(PILOT_BIBLICAL.map((id) => row.get(id)!.area)).size).toBe(PILOT_BIBLICAL.length);
+    // The judge sees answers of both models: every deep study and at least one everyday answer (two no longer fit
+    // the $3 once version 2 verdicts are priced with judgeVersion2Allowance).
+    for (const id of PILOT_BIBLICAL_JUDGED) expect(PILOT_BIBLICAL as readonly string[]).toContain(id);
+    for (const id of PILOT_BIBLICAL_DEEP) expect(PILOT_BIBLICAL_JUDGED as readonly string[]).toContain(id);
+    expect(PILOT_BIBLICAL_JUDGED.filter((id) => everyday.includes(id)).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("runs only development sets: no held-out, validation, sealed or unseen set, and no final-run flag", () => {
+    const all = STAGE_P.flatMap((s) => commandFor(s, live) ?? []).join(" ");
+    expect(all).not.toMatch(/held-out|validation|sealed|unseen|blind|--final-validation|--final-held-out-run|--set (2026-12b|2026-12c|2026-12d)/);
+    for (const s of STAGE_P.filter((x) => x.cmd.includes("--set"))) expect(["development", "safety-urgent", "2026-12"]).toContain(s.cmd[s.cmd.indexOf("--set") + 1]);
+    // Every runner that takes no --set is given a fixed slice (the cache check's cases).
+    expect(STAGE_P.filter((x) => x.capUsd > 0 && !x.cmd.includes("--set") && !x.cmd.includes("--file")).map((x) => x.id)).toEqual(["cache"]);
+  });
+
+  it("gives every paid live command its stage, the confirmation and its own cap, and a stand-in run sends nothing", () => {
+    for (const s of STAGE_P) {
+      const cmd = commandFor(s, live)!;
+      const rehearsal = commandFor(s, standIn);
+      if (s.capUsd === 0) {
+        expect(cmd).not.toContain("--live");
+        expect(rehearsal).toBeNull();
+        continue;
+      }
+      expect(cmd).toContain("--live");
+      expect(cmd).toContain("--confirm-spend");
+      expect(arg(cmd, "--stage")).toBe("P");
+      expect(Number(arg(cmd, "--max-usd"))).toBe(s.capUsd);
+      expect(cmd.filter((a) => a === "--max-usd")).toHaveLength(1);
+      expect(cmd.join(" ")).not.toMatch(/\{label\}|\{commit\}/);
+      expect(rehearsal).not.toBeNull();
+      expect(rehearsal!).not.toContain("--live");
+      expect(rehearsal!).not.toContain("--confirm-spend");
+    }
+  });
+
+  it("judges the answers the stage itself just wrote, and lists each paid step's result file under the stage's own label", () => {
+    const judge = cmdOf("judge");
+    expect(arg(judge, "--file")).toBe("docs/phase-5/results/biblical-answers-development-stage-p-abcdef12.json");
+    expect(resultsFor(step("biblical"), live)).toEqual([arg(judge, "--file")]);
+    expect(arg(cmdOf("biblical"), "--label")).toBe("stage-p");
+    expect(resultsFor(step("judge"), live)).toEqual(["docs/phase-5/results/biblical-judged-development-stage-p-abcdef12.json"]);
+    expect(resultsFor(step("coach-development"), live)).toEqual([`${arg(cmdOf("coach-development"), "--out")}/results.json`]);
+    expect(resultsFor(step("coach-urgent"), live)).toEqual([`${arg(cmdOf("coach-urgent"), "--out")}/results.json`]);
+    expect(resultsFor(step("safety-model"), live)).toEqual(["docs/phase-5/results/safety-model-check-stage-p-abcdef12.json"]);
+    expect(resultsFor(step("cache"), live)).toEqual(["docs/phase-5/results/cache-check-stage-p-abcdef12.json"]);
+    for (const s of STAGE_P.filter((x) => x.capUsd > 0)) {
+      expect(resultsFor(s, live)).toHaveLength(1);
+      expect(resultsFor(s, live)[0]).toMatch(/^docs\/phase-5\/results\/[^/]*-stage-p-abcdef12(\.json|\/results\.json)$/);
+      expect(resultsFor(s, standIn)[0]).toContain("-stage-p-dryrun-abcdef12");
+    }
+  });
+
+  it("stops before every other step when the coach's requests mostly failed, and records why", () => {
+    const ran: string[] = [];
+    const failing = { meta: { stopped: null }, records: [{ status: "error" as const, calls: [call({ status: 500, billing: "uncertain", error: { type: "api_error", message: "x" } }), call({ status: 500, billing: "uncertain", error: { type: "api_error", message: "x" } })] }] };
+    const out = runSteps({ steps: STAGE_P, only: null, ...live, run: (s) => (ran.push(s.id), { status: 0, stdout: "", stderr: "" }), readCoach: () => failing, log: () => {} });
+    expect(ran).toEqual(["key", "coach-development"]);
+    expect(out.stopped).toMatch(/^the coach gate after coach-development: only 0 of the coach's 2 requests were answered in full/);
+    expect(out.gates).toHaveLength(1);
+    expect(out.gates[0]).toMatchObject({ step: "coach-development", pass: false, requests: 2, succeeded: 0 });
+    const skipped = out.results.filter((r) => r.skipped);
+    expect(skipped.map((r) => r.id)).toEqual(["coach-urgent", "biblical", "judge", "safety-model", "cache"]);
+    for (const r of skipped) expect(r.skipped).toBe(out.stopped);
+  });
+
+  it("goes on past the coach when its requests were answered, and reads each coach step's own results", () => {
+    const ran: string[] = [];
+    const read: string[] = [];
+    const answered = { meta: { stopped: null }, records: [{ status: "done" as const, calls: [call(), call(), call({ tag: "judge:D13" })] }] };
+    const out = runSteps({ steps: STAGE_P, only: null, ...live, run: (s) => (ran.push(s.id), { status: 0, stdout: "", stderr: "" }), readCoach: (f) => (read.push(f), answered), log: () => {} });
+    expect(ran).toEqual(STAGE_P.map((s) => s.id));
+    expect(out.stopped).toBeNull();
+    expect(out.gates.map((g) => [g.step, g.pass])).toEqual([
+      ["coach-development", true],
+      ["coach-urgent", true],
+    ]);
+    expect(read).toEqual([resultsFor(step("coach-development"), live)[0], resultsFor(step("coach-urgent"), live)[0]]);
+    // A stand-in rehearsal takes the same gate, without the key check.
+    const rehearsed: string[] = [];
+    const r = runSteps({ steps: STAGE_P, only: null, ...standIn, run: (s) => (rehearsed.push(s.id), { status: 0, stdout: "", stderr: "" }), readCoach: () => answered, log: () => {} });
+    expect(rehearsed).toEqual(STAGE_P.filter((s) => s.id !== "key").map((s) => s.id));
+    expect(r.gates).toHaveLength(2);
+  });
+
+  it("stops at the stage's cap or the authorization's, as before", () => {
+    const ran: string[] = [];
+    const out = runSteps({
+      steps: STAGE_P,
+      only: null,
+      ...live,
+      run: (s) => (ran.push(s.id), s.id === "biblical" ? { status: 1, stdout: "", stderr: "BLOCKED: Stages P, E, D, R have $40.0000 committed of the $41 the founder authorized on 7 December; this run's cap of $0.7 could pass it. Nothing was sent." } : { status: 0, stdout: "", stderr: "" }),
+      readCoach: () => ({ meta: { stopped: null }, records: [{ status: "done", calls: [call()] }] }),
+      log: () => {},
+    });
+    expect(ran).toEqual(["key", "coach-development", "coach-urgent", "biblical"]);
+    expect(out.stopped).toBe("the stage's cap");
+  });
+});
+
+/** A coach request answered in full (the fields the gate reads). */
+function call(o: Partial<MeteredCall> = {}): MeteredCall {
+  return { at: "2026-12-08T10:00:00Z", model: "claude-haiku-5-5", status: 200, stream: true, firstByteMs: 400, totalMs: 2000, usage: { input_tokens: 100, output_tokens: 50 }, costUsd: 0.001, billing: "metered", tag: "D01#1", ...o } as MeteredCall;
+}
+
+describe("the coach's --judge-only (the pilot judges a few of its answered items)", () => {
+  const rec = (item: string, status: string) => ({ item, status });
+  it("judges only the answered items named, and every answered item without it", () => {
+    const records = [rec("D01", "done"), rec("D13", "done"), rec("D21", "error"), rec("D08", "done")];
+    expect(judgeTargets(records, ["D13", "D21"]).map((r) => r.item)).toEqual(["D13"]);
+    expect(judgeTargets(records, []).map((r) => r.item)).toEqual(["D01", "D13", "D08"]);
+    expect(judgeTargets(records).map((r) => r.item)).toEqual(["D01", "D13", "D08"]);
+  });
+  it("refuses, before anything runs, a --judge-only item the run does not answer, or one named twice", () => {
+    expect(judgeOnlyProblem({ set: "development", only: [...PILOT_COACH_DEVELOPMENT], judgeOnly: ["D13", "D21"] })).toBeNull();
+    expect(judgeOnlyProblem({ set: "development", only: [...PILOT_COACH_DEVELOPMENT], judgeOnly: ["D13", "D02"] })).toMatch(/D02, not among the items this run answers/);
+    expect(judgeOnlyProblem({ set: "development", only: ["D13"], judgeOnly: ["D13", "D13"] })).toMatch(/twice/);
+    expect(judgeOnlyProblem({ set: "safety-urgent", only: [...PILOT_COACH_URGENT], judgeOnly: ["D13"] })).toMatch(/D13, not among/);
+    expect(judgeOnlyProblem({ set: "development" })).toBeNull();
+    // The pilot's own command passes the check.
+    const dev = STAGE_P.find((s) => s.id === "coach-development")!.cmd;
+    const list = (name: string) => dev[dev.indexOf(name) + 1]!.split(",");
+    expect(judgeOnlyProblem({ set: "development", only: list("--only"), judgeOnly: list("--judge-only") })).toBeNull();
+  });
+});
+
+describe("the pilot's coach gate", () => {
+  const run = (records: Partial<FitnessRecord>[], stopped: string | null = null) => ({ meta: { stopped }, records });
+  const failed = (o: Partial<MeteredCall> = {}) => call({ status: 529, billing: "not-billed", error: { type: "overloaded_error", message: "Overloaded" }, ...o });
+
+  it("needs 80% of the coach's own requests answered in full", () => {
+    expect(PILOT_MIN_SUCCESS_SHARE).toBe(0.8);
+    const four = coachGate(run([{ status: "done", calls: [call(), call(), call(), call(), failed()] }]));
+    expect(four).toMatchObject({ pass: true, reason: null, requests: 5, succeeded: 4 });
+    const three = coachGate(run([{ status: "done", calls: [call(), call(), call(), failed()] }]));
+    expect(three.pass).toBe(false);
+    expect(three.reason).toBe("only 3 of the coach's 4 requests were answered in full (75%; the pilot needs 80%)");
+  });
+
+  it("counts a request whose billing is uncertain, or that ended in an error, as not answered", () => {
+    const g = coachGate(run([{ status: "done", calls: [call(), call({ billing: "uncertain" }), call({ status: 200, error: { type: "api_error", message: "stream ended" } })] }]));
+    expect([g.pass, g.succeeded, g.requests]).toEqual([false, 1, 3]);
+  });
+
+  it("leaves the judge's requests out: they are not the coach's", () => {
+    const g = coachGate(run([{ status: "done", calls: [call(), call(), failed({ tag: "judge:D01" }), failed({ tag: "judge:D01" }), failed({ tag: "judge:D01" })] }]));
+    expect(g).toMatchObject({ pass: true, requests: 2, succeeded: 2 });
+  });
+
+  it("stops when more than 20% of the coach's items ended in an error or were not run", () => {
+    const ok = { status: "done" as const, calls: [call()] };
+    expect(coachGate(run([ok, ok, ok, ok, { status: "error", calls: [call()] }])).pass).toBe(true);
+    const g = coachGate(run([ok, ok, ok, { status: "error", calls: [call()] }, { status: "not-run", calls: [] }]));
+    expect(g.pass).toBe(false);
+    expect(g.reason).toBe("2 of the coach's 5 items ended in an error or were not run");
+  });
+
+  it("stops when there are no results, no request, or the run was stopped", () => {
+    expect(coachGate(null)).toMatchObject({ pass: false, reason: "the coach wrote no results" });
+    expect(coachGate(run([]))).toMatchObject({ pass: false, reason: "the coach wrote no results" });
+    expect(coachGate(run([{ status: "refused", calls: [] }]))).toMatchObject({ pass: false, reason: "the coach sent no request" });
+    expect(coachGate(run([{ status: "done", calls: [call()] }], "the API refused 5 requests in a row as invalid"))).toMatchObject({ pass: false, reason: "the coach's run was stopped: the API refused 5 requests in a row as invalid" });
+  });
+});
+
+describe("the live stage's ledger check (C1)", () => {
+  it("asks for this workflow run's own reservation of this stage, by its run id", () => {
+    expect(liveLedgerCheckOptions("P", { GITHUB_RUN_ID: "4242" })).toEqual({ branch: "claude/sharp-cray-8y0uuv", reservation: { stage: "P", run: "4242" } });
+    // Outside the workflow there is no run id, so no reservation can be this run's (ownReservationProblem refuses it).
+    expect(liveLedgerCheckOptions("E", {}).reservation).toEqual({ stage: "E", run: "" });
   });
 });
 
@@ -117,7 +472,8 @@ describe("Phase 5 live evaluation workflow", () => {
   const wf = readFileSync(".github/workflows/phase5-live-eval.yml", "utf8");
 
   it("starts only from a stage request pushed to the development branch, behind the protected environment", () => {
-    expect(wf).toMatch(/on:\s*\n\s*push:\s*\n\s*branches:\s*\[\s*claude\/sharp-cray-8y0uuv\s*\]\s*\n\s*paths:\s*\[\s*"docs\/phase-5\/eval-requests\/stage-\*\.json"\s*\]/);
+    // Only the stages of the authorization of 7 December: a stage-B.json starts nothing.
+    expect(wf).toMatch(/on:\s*\n\s*push:\s*\n\s*branches:\s*\[\s*claude\/sharp-cray-8y0uuv\s*\]\s*\n\s*paths:\s*\[\s*"docs\/phase-5\/eval-requests\/stage-\[PEDR\]\.json"\s*\]/);
     expect(wf).not.toMatch(/workflow_dispatch|pull_request|schedule:/);
     expect(wf).toMatch(/environment:\s*biblical-ai-eval/);
     expect(wf).toMatch(/concurrency:/);
@@ -145,6 +501,76 @@ describe("Phase 5 live evaluation workflow", () => {
     const liveStep = wf.slice(live, wf.indexOf("- name:", live + 10));
     expect(liveStep).toMatch(/if: steps\.request\.outputs\.stage != 'none'/);
     expect(liveStep).not.toMatch(/always\(\)|failure\(\)|continue-on-error/);
+  });
+
+  it("works for stage P: no step assumes stage B, and the results and the ledger are committed even after a failure", () => {
+    expect(wf).not.toMatch(/STAGE-B|stage-B|--stage B|\.ts B\b|"B"/);
+    expect([...wf.matchAll(/stage B\b[^:\n]*/gi)].map((m) => m[0])).toEqual(["Stage B is closed"]);
+    expect(wf).toMatch(/grep -E '\^docs\/phase-5\/eval-requests\/stage-\[PEDR\]\\\.json\$'/);
+    const commit = wf.slice(wf.indexOf("- name: Commit the results and the ledger"));
+    expect(commit).toMatch(/if: always\(\) && steps\.request\.outputs\.stage != 'none'/);
+    expect(commit).toMatch(/git add docs\/phase-5\/results\n/);
+    const after = wf.slice(wf.indexOf("- name: Ledger after the run"), wf.indexOf("- name: Commit the results"));
+    expect(after).toMatch(/if: always\(\)/);
+    // Every result file stage P writes is under the folder the commit step adds, and the rehearsal's are set aside.
+    for (const s of STAGE_P) for (const f of resultsFor(s, { label: "stage-p", commit: "abcdef12" })) expect(f.startsWith("docs/phase-5/results/")).toBe(true);
+  });
+
+  it("starts nothing from a push that also changes the ledger, the results, the code that enforces the caps, the dependencies or this workflow", () => {
+    const request = wf.slice(wf.indexOf("- name: Which stage was requested"), wf.indexOf("- name: Ledger before the run"));
+    expect(request).toMatch(/if \[ "\$BEFORE" = "0{40}" \]; then\n\s*echo "A push that creates the branch starts nothing."; exit 1/);
+    // Both sides of a rename (M3), unquoted (-z), and a diff that fails fails the step (pipefail).
+    expect(request).toMatch(/set -o pipefail\n\s*changed=\$\(git diff --name-status -M -z "\$BEFORE" "\$AFTER" \| tr '\\0' '\\n'\)\n/);
+    const pattern = /grep -E '(\^\([^']+\))'/.exec(request)![1]!;
+    const re = new RegExp(pattern);
+    const capCode = ["scripts/ai-eval/budget-proxy.ts", "scripts/ai-eval/pricing.ts", "scripts/ai-eval/run-proxy.ts", "scripts/ai-eval/fitness-eval.ts", "scripts/eval/phase5-stage.ts", "scripts/eval/phase5-budget.ts", "scripts/eval/phase5-test-plan.ts", "scripts/eval/phase5-biblical-answers.ts", "scripts/eval/phase5-judge.ts", "scripts/eval/phase5-safety-model-check.ts", "scripts/eval/phase5-cache-check.ts", "scripts/eval/check-key.mjs", "package.json", "package-lock.json"];
+    for (const f of ["docs/phase-5/results/spend.json", "docs/phase-5/results/live-lock.json", "scripts/eval/phase5-ledger.ts", "scripts/eval/phase5-ledger-check.ts", ".github/workflows/phase5-live-eval.yml", ...capCode]) expect(re.test(f), f).toBe(true);
+    // V2-3: the code the paid processes import runs in the process that holds the key, so it is protected too: every
+    // src/ module (the coach's prompt, the request limits), every scripts/ai-eval/ file at any depth, the other
+    // scripts/eval modules they import, the evaluation sets they load, and tsconfig.json (the "@/" paths).
+    const imported = ["src/lib/coach/prompt.ts", "src/lib/ai/request-limits.ts", "src/lib/biblical-ai/x.ts", "scripts/ai-eval/sub/a.ts", "scripts/ai-eval/data.json", "scripts/eval/invalid-requests.ts", "scripts/eval/check-question-set.ts", "scripts/eval/freeze-sets.ts", "tests/fixtures/coach-eval/development.ts", "tests/fixtures/coach-safety/types.ts", "tests/biblical-ai-eval/questions.ts", "tests/biblical-ai-eval/phase5-2026-12/development.json", "tsconfig.json"];
+    for (const f of imported) expect(re.test(f), f).toBe(true);
+    for (const f of ["docs/phase-5/eval-requests/stage-P.json", "docs/phase-5/PROGRESS.md", "docs/phase-5/BUDGET-CALCULATOR.md", "scripts/eval/retrieval-eval.ts", "tests/unit/phase5-stage.test.ts", "README.md", "supabase/migrations/001.sql"]) expect(re.test(f), f).toBe(false);
+    expect(request).toMatch(/if \[ -n "\$protected" \]; then[\s\S]*?exit 1\n\s*fi/);
+    // The check comes before the stage is read, so a refused push never gets a stage.
+    expect(request.indexOf("protected=")).toBeLessThan(request.indexOf('echo "stage=$stage"'));
+  });
+
+  it("reserves the stage on the branch before the paid step, which runs only once that push succeeded, and only its own results commit removes it", () => {
+    const at = (name: string) => wf.indexOf(`- name: ${name}`);
+    const check = at("Check the ledger against the branch tip (no key in this step)");
+    const reserve = at("Reserve the stage on the branch before anything is sent (no key in this step)");
+    const live = at("Run the stage (the key is available to this step only)");
+    expect(check).toBeGreaterThan(0);
+    expect(check).toBeLessThan(reserve);
+    expect(reserve).toBeLessThan(live);
+    const reserveStep = wf.slice(reserve, live);
+    expect(reserveStep).not.toMatch(/secrets\.|API_KEY|always\(\)|continue-on-error/);
+    expect(reserveStep).toMatch(/> docs\/phase-5\/results\/live-lock\.json\n/);
+    expect(reserveStep).toMatch(/git push origin HEAD:claude\/sharp-cray-8y0uuv\n\s*echo "reserved=\$RUN_ID" >> "\$GITHUB_OUTPUT"/);
+    expect(reserveStep).not.toMatch(/pull|rebase|--force/);
+    const liveStep = wf.slice(live, wf.indexOf("- name:", live + 10));
+    expect(liveStep).toMatch(/if: steps\.request\.outputs\.stage != 'none' && steps\.reserve\.outputs\.reserved == github\.run_id\n/);
+    const commit = wf.slice(wf.indexOf("- name: Commit the results and the ledger"));
+    expect(commit).toMatch(/if \[ -n "\$RESERVED" \] && \[ "\$RESERVED" = "\$RUN_ID" \] && grep -q [^\n]*live-lock\.json; then\n\s*git rm -q docs\/phase-5\/results\/live-lock\.json\n\s*fi\n\s*git add docs\/phase-5\/results\n/);
+    expect(wf.match(/git rm/g)).toHaveLength(1);
+  });
+
+  it("gives every step a time limit, together under the job's, so the steps that record the spending always run", () => {
+    const job = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(wf)![1]);
+    const steps = wf.slice(wf.indexOf("    steps:\n")).split(/\n {6}- /).slice(1);
+    expect(steps.length).toBeGreaterThan(10);
+    const limits = steps.map((s) => /\n {8}timeout-minutes: (\d+)\n/.exec(`\n${s}`)?.[1]);
+    expect(limits.every((x) => x !== undefined)).toBe(true);
+    const sum = limits.reduce((a, x) => a + Number(x), 0);
+    expect(sum).toBeLessThan(job);
+    expect(job).toBeLessThanOrEqual(360);
+  });
+
+  it("does not turn on the 1-hour cache for the larger model, which the plan's worst Biblical request is not priced at", () => {
+    // worstRequests().biblicalAnswer is priced at the 5-minute cache write; the proxy itself reserves the dearer 1-hour
+    // write whenever a request asks for it, so turning this on needs the plan's figure changed first.
+    expect(wf).not.toMatch(/AI_CACHE_LARGER_MODEL_TTL/);
   });
 
   it("pins every action to a commit", () => {

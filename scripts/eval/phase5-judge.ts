@@ -18,11 +18,15 @@
  * Live mode needs the founder's written approval of the stage's cap first, and a live answers file:
  *
  *   AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/phase5-judge.ts \
- *     --file docs/phase-5/results/<answers>.json --live --stage B --confirm-spend --max-usd 9.5
+ *     --file docs/phase-5/results/<answers>.json --limit 3 --concurrency 1 --live --stage P --confirm-spend --max-usd 0.31
  *
- * Before every live call the worst that call can cost (all input at the uncached write price, the whole output limit)
- * is added to what this run has spent and to what calls in progress could still spend; the call is not sent if that
- * could pass --max-usd. The run is recorded in the stage ledger as it goes (scripts/eval/phase5-ledger.ts).
+ * Every request, the SDK's own re-sends included, goes through the budget proxy (scripts/ai-eval/run-proxy.ts), which
+ * meters it, counts one whose billing is uncertain at its worst case and one the API did not bill at nothing, and
+ * refuses any request that could take the run past --max-usd; the run's spending is the proxy's total. Before every
+ * live call the harness also adds that call's worst case (all input at the cache-write price, the whole output limit)
+ * to what has been spent and what calls in progress could still spend, and does not send it if that could pass
+ * --max-usd. The run is recorded in the stage ledger as it goes (scripts/eval/phase5-ledger.ts). --concurrency sets
+ * how many verdicts are asked for at once (default 3; the first is always asked alone).
  *
  * Sealed sets: totals only on screen; item verdicts are written compressed. The validation set needs
  * --final-validation.
@@ -56,6 +60,7 @@ import { costMicros, priceFor, tokenUsage } from "@/lib/domain/ai-economics";
 import { CITED_PASSAGE_VERSES, citedPassage, getChapter, getPassage, passageText } from "@/server/bible/text";
 import type { Phase5Area, Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
 import { startMockMessagesApi } from "../ai-eval/mock-api";
+import { callTotals, proxiedClient, proxyRefused, startRunProxy } from "../ai-eval/run-proxy";
 import { readSet } from "./check-question-set";
 import { type Manifest, sha256 } from "./freeze-sets";
 import type { AnswerRow } from "./phase5-biblical-answers";
@@ -600,6 +605,28 @@ interface AnswersRecord {
 
 class BudgetStop extends Error {}
 
+const onlyArg = (v: string | undefined): string[] | null =>
+  v
+    ? v
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : null;
+
+/**
+ * The answers a run judges: with --only, exactly the answers named (in the file's order; an id the file does not have
+ * is refused, so that a fixed slice cannot silently shrink); otherwise all of them; then --limit.
+ */
+export function selectRows<T extends { id: string }>(rows: T[], o: { only: string[] | null; limit: number }): T[] {
+  if (o.only) {
+    const missing = o.only.filter((id) => !rows.some((r) => r.id === id));
+    if (missing.length) throw new Error(`--only names ${missing.join(", ")}, not among the answers`);
+    if (new Set(o.only).size !== o.only.length) throw new Error("--only names an answer twice");
+    return rows.filter((r) => o.only!.includes(r.id)).slice(0, o.limit);
+  }
+  return rows.slice(0, o.limit);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const value = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -612,7 +639,7 @@ async function main() {
   const limit = value("--limit") ? Number(value("--limit")) : Infinity;
   const concurrency = Math.max(1, Math.min(6, Number(value("--concurrency") ?? 3)));
   if (!file || !existsSync(file)) {
-    console.error("usage: phase5-judge.ts --file <phase5-biblical-answers result .json> [--label name] [--limit N] [--judge-model id] [--live --stage B|C|D --confirm-spend --max-usd X]");
+    console.error("usage: phase5-judge.ts --file <phase5-biblical-answers result .json> [--label name] [--limit N] [--only id,id] [--concurrency N] [--judge-model id] [--live --stage P|E|D|R --confirm-spend --max-usd X]");
     process.exit(2);
   }
   const record = JSON.parse(readFileSync(file, "utf8")) as AnswersRecord;
@@ -645,8 +672,14 @@ async function main() {
     process.exit(1);
   }
 
+  let rows: AnswerRow[];
+  try {
+    rows = selectRows(rowsIn, { only: onlyArg(value("--only")), limit });
+  } catch (err) {
+    console.error(`${(err as Error).message}. Nothing was judged.`);
+    process.exit(2);
+  }
   const items = new Map((readSet(path.join(DIR, set.file)) as Phase5Item[]).map((it) => [it.id, it]));
-  const rows = rowsIn.slice(0, limit);
   const label = value("--label") ?? (live ? "live" : "standin");
   const git = (c: string) => execSync(c, { encoding: "utf8" }).trim();
   const commit = git("git rev-parse HEAD");
@@ -654,10 +687,13 @@ async function main() {
   const mock = live
     ? null
     : await startMockMessagesApi(() => ({ blocks: [{ type: "text", text: JSON.stringify(simulatedVerdict()) }], usage: { input_tokens: 0, output_tokens: 0 } }));
-  // No server-side fallback: a fallback could serve the verdict from the model that wrote the answer.
-  const client = live ? new Anthropic({ apiKey: key, maxRetries: 4 }) : new Anthropic({ apiKey: "standin-no-key", baseURL: mock!.url, maxRetries: 0 });
+  // No server-side fallback: a fallback could serve the verdict from the model that wrote the answer. Every request goes
+  // through the budget proxy, each SDK re-send included (live: to the provider, with the run's cap).
+  const proxy = await startRunProxy({ live, key, standInUrl: mock?.url ?? null, maxUsd });
+  const client = proxiedClient(proxy, live ? 4 : 0);
 
-  let spent = 0;
+  // Spending: the proxy's total. `reserved`: the harness's own worst cases for verdicts in progress.
+  const spent = () => proxy.spentUsd();
   let reserved = 0;
   let stoppedBy: string | null = null;
   // Judge requests the API refused as invalid: the step fails (scripts/eval/invalid-requests.ts).
@@ -699,7 +735,8 @@ async function main() {
     if (!answer) return { ...base, unjudged: row.error ? `no answer (${row.error})` : "no answer" };
     const content = judgeContent(item, row, answer);
     const worst = (((SYSTEM.length + content.length) / 3) * price.cacheWrite + MAX_TOKENS * price.output) / 1e6;
-    if (live && spent + reserved + worst > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
+    if (proxy.stopped()) throw new BudgetStop(`the budget proxy: ${proxy.stopped()}`);
+    if (live && spent() + reserved + worst > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
     reserved += worst;
     try {
       const res = await client.beta.messages.parse(
@@ -712,8 +749,8 @@ async function main() {
         },
         { headers: { "x-ai-eval-tag": `judge:${row.id}` }, maxRetries: live ? 4 : 0 },
       );
+      // The verdict's own cost as the app prices it (the run's spending is the proxy's, every attempt included).
       const cost = live ? costMicros(res.model || judgeModel, tokenUsage(res.usage)) : 0;
-      spent += cost / 1e6;
       servedBy.add(res.model || judgeModel);
       if (answerModels.has(res.model)) return { ...base, costMicros: cost, judgedBy: res.model, unjudged: "served by a model that wrote answers; verdict discarded" };
       if (res.stop_reason === "refusal") return { ...base, costMicros: cost, judgedBy: res.model, unjudged: "the judge refused" };
@@ -723,11 +760,12 @@ async function main() {
       return { ...base, verdict, quotationReplay: quotation.verdict === "yes" ? replayQuotations(quotation.cases, answer) : null, judgedBy: res.model || judgeModel, costMicros: cost };
     } catch (err) {
       if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) throw new BudgetStop("credentials refused");
+      if (proxyRefused(err, proxy)) throw new BudgetStop(`the budget proxy: ${proxy.stopped()}`);
       if (err instanceof Anthropic.BadRequestError) invalidRequests++;
       return { ...base, unjudged: `judge error: ${err instanceof Error ? err.message.slice(0, 200) : String(err)}` };
     } finally {
       reserved -= worst;
-      ledgerRun?.save(spent, out.length + 1);
+      ledgerRun?.save(spent(), out.length + 1);
     }
   };
 
@@ -747,8 +785,10 @@ async function main() {
   // The first verdict on its own, so that it writes the cache of the instructions and the others read it.
   await worker(true);
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  // A request still open is counted at its worst case when the proxy closes, before the ledger is settled.
+  await proxy.close();
   await mock?.close();
-  ledgerRun?.finish(spent, stoppedBy, out.length);
+  ledgerRun?.finish(spent(), stoppedBy, out.length);
 
   const order = new Map(rows.map((r, i) => [r.id, i]));
   out.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
@@ -759,7 +799,10 @@ async function main() {
       : "SIMULATED: a stand-in returned a fixed verdict for every answer; no model read them. Measures the harness only.",
     answers: { file, kind: record.kind, label: record.label, mode: record.run.mode, commit: record.run.commit ?? null },
     set: { name: set.name, role: set.role, sha256: set.sha256, items: rowsIn.length, run: out.length },
-    run: { at: new Date().toISOString(), commit, mode: live ? "live" : "stand-in", judgeModel, judgeVersion: JUDGE_VERSION, servedBy: [...servedBy], instructionsVersion: sha256(SYSTEM).slice(0, 12), stoppedBy, spentUsd: Number(spent.toFixed(4)) },
+    run: { at: new Date().toISOString(), commit, mode: live ? "live" : "stand-in", judgeModel, judgeVersion: JUDGE_VERSION, servedBy: [...servedBy], instructionsVersion: sha256(SYSTEM).slice(0, 12), stoppedBy, spentUsd: Number(spent().toFixed(4)) },
+    /** Every request the run sent, each attempt apart, as the budget proxy counted it (totals only for a sealed set). */
+    requests: callTotals(proxy.calls),
+    ...(set.sealed ? {} : { calls: proxy.calls }),
     rubric: RUBRIC,
     limitations: [
       "The judge is a language model. It can be wrong in either direction, and it shares training data and habits with the models it judges.",
@@ -778,7 +821,7 @@ async function main() {
     writeFileSync(`${base}.items.sealed.json.gz`, gzipSync(JSON.stringify({ summary, items: out }), { level: 9 }));
   } else writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, items: out }, null, 2)}\n`);
 
-  console.log(`${live ? "LIVE (automated assessment, not professional approval)" : "STAND-IN (SIMULATED verdicts; no model; nothing sent)"}: ${set.name}, ${out.length} of ${rowsIn.length} answers; judge ${judgeModel}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}; spent $${spent.toFixed(4)}`);
+  console.log(`${live ? "LIVE (automated assessment, not professional approval)" : "STAND-IN (SIMULATED verdicts; no model; nothing sent)"}: ${set.name}, ${out.length} of ${rowsIn.length} answers; judge ${judgeModel}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}; spent $${spent().toFixed(4)}`);
   console.log(JSON.stringify(set.sealed ? sealedTotals(summary) : summary, null, 2));
   console.log(`Written: ${base}.json${set.sealed ? ` and ${base}.items.sealed.json.gz` : ""}`);
   failOnInvalidRequests(invalidRequests, "judge");

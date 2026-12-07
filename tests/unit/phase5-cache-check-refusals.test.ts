@@ -15,11 +15,12 @@ import { startMockMessagesApi, type MockApi } from "../../scripts/ai-eval/mock-a
 const ROOT = path.resolve(__dirname, "../..");
 const TSX = path.join(ROOT, "node_modules/.bin/tsx");
 
+// Stage P: Stage B is closed, and the ledger refuses any run of it (scripts/eval/phase5-ledger.ts, capProblem).
 function run(cwd: string, apiUrl: string): Promise<{ code: number | null; out: string }> {
   return new Promise((resolve) => {
     const child = spawn(
       TSX,
-      ["--conditions=react-server", "--tsconfig", path.join(ROOT, "tsconfig.json"), path.join(ROOT, "scripts/eval/phase5-cache-check.ts"), "--live", "--stage", "B", "--confirm-spend", "--max-usd", "0.5", "--label", "refusals"],
+      ["--conditions=react-server", "--tsconfig", path.join(ROOT, "tsconfig.json"), path.join(ROOT, "scripts/eval/phase5-cache-check.ts"), "--live", "--stage", "P", "--confirm-spend", "--max-usd", "0.5", "--label", "refusals"],
       { cwd, env: { ...process.env, AI_EVAL_ANTHROPIC_API_KEY: "test-not-a-key", ANTHROPIC_BASE_URL: apiUrl }, stdio: ["ignore", "pipe", "pipe"] },
     );
     let out = "";

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { UNCERTAINTY_LABEL } from "@/lib/biblical-ai/config";
 import { coachModelIds } from "@/lib/coach/routing";
 import { passageText } from "@/server/bible/text";
-import { stratifiedSample, type AnswerRow } from "../../scripts/eval/phase5-biblical-answers";
+import { selectItems, stratifiedSample, type AnswerRow } from "../../scripts/eval/phase5-biblical-answers";
 import {
   answerWords,
   bsbLocate,
@@ -22,6 +22,7 @@ import {
   quotationTable,
   replayQuotations,
   sealedTotals,
+  selectRows,
   shareUsed,
   simulatedVerdict,
   summarise,
@@ -31,7 +32,7 @@ import {
   type QuotationCase,
   type Verdict,
 } from "../../scripts/eval/phase5-judge";
-import { openLiveRun, readLedger, STAGE_CAPS_USD, StageCapError, stageArg, stageCommitted } from "../../scripts/eval/phase5-ledger";
+import { AUTHORIZATION_7_DECEMBER, authorizationCommitted, capProblem, LEDGER_FLOOR, LEDGER_PATH, ledgerFloorProblem, ledgerRowProblems, openLiveRun, OVERRUN_NOTE, readLedger, STAGE_CAPS_USD, StageCapError, stageArg, stageCommitted, type Ledger } from "../../scripts/eval/phase5-ledger";
 import type { Phase5Item } from "../biblical-ai-eval/phase5-2026-12/spec";
 
 /**
@@ -427,44 +428,173 @@ describe("the stage ledger", () => {
 
   it("refuses a run whose cap alone is above its stage's cap, or no cap at all, and writes nothing", () => {
     fresh();
-    expect(() => openLiveRun({ stage: "B", script: "t", label: "t", set: "s", capUsd: STAGE_CAPS_USD.B + 0.01, file: file() })).toThrow(StageCapError);
-    expect(() => openLiveRun({ stage: "B", script: "t", label: "t", set: "s", capUsd: 0, file: file() })).toThrow(StageCapError);
+    // (Stage E here: Stage B is closed, so a B run is refused whatever its cap; see "refuses any run of Stage B".)
+    expect(() => openLiveRun({ stage: "E", script: "t", label: "t", set: "s", capUsd: STAGE_CAPS_USD.E + 0.01, file: file() })).toThrow(/committed of its \$23 cap/);
+    expect(() => openLiveRun({ stage: "E", script: "t", label: "t", set: "s", capUsd: 0, file: file() })).toThrow(StageCapError);
     expect(readLedger(file()).runs).toEqual([]);
   });
 
   it("counts a run that is still running at its whole cap, and a finished run at what it spent", () => {
     fresh();
-    const first = openLiveRun({ stage: "B", script: "t", label: "one", set: "s", capUsd: 20, file: file() });
-    expect(() => openLiveRun({ stage: "B", script: "t", label: "two", set: "s", capUsd: 5, file: file() })).toThrow(/committed/);
+    // Stage E ($23) here: Stage B ($24) is closed. The same checks, with E's cap.
+    const first = openLiveRun({ stage: "E", script: "t", label: "one", set: "s", capUsd: 20, file: file() });
+    expect(() => openLiveRun({ stage: "E", script: "t", label: "two", set: "s", capUsd: 5, file: file() })).toThrow(/committed/);
     first.save(1.5, 10);
-    expect(stageCommitted(readLedger(file()), "B")).toBe(20);
+    expect(stageCommitted(readLedger(file()), "E")).toBe(20);
     first.finish(3, null, 40);
     const ledger = readLedger(file());
     expect(ledger.runs).toHaveLength(1);
     expect(ledger.runs[0]).toMatchObject({ status: "done", usd: 3, questions: 40, stoppedBy: null });
-    expect(stageCommitted(ledger, "B")).toBe(3);
-    // 3 spent + 21 = 24: exactly the cap is allowed; a cent more is not.
-    expect(() => openLiveRun({ stage: "B", script: "t", label: "three", set: "s", capUsd: 21.01, file: file() })).toThrow(StageCapError);
-    openLiveRun({ stage: "B", script: "t", label: "three", set: "s", capUsd: 21, file: file() });
+    expect(stageCommitted(ledger, "E")).toBe(3);
+    // 3 spent + 20 = 23: exactly the cap is allowed; a cent more is not.
+    expect(() => openLiveRun({ stage: "E", script: "t", label: "three", set: "s", capUsd: 20.01, file: file() })).toThrow(StageCapError);
+    openLiveRun({ stage: "E", script: "t", label: "three", set: "s", capUsd: 20, file: file() });
   });
 
-  it("keeps stages apart: a full Stage B does not use Stage C's cap", () => {
+  it("keeps stages apart: a full Stage E does not use the pilot's cap", () => {
     fresh();
-    openLiveRun({ stage: "B", script: "t", label: "b", set: "s", capUsd: STAGE_CAPS_USD.B, file: file() });
-    const c = openLiveRun({ stage: "C", script: "t", label: "c", set: "s", capUsd: STAGE_CAPS_USD.C, file: file() });
-    c.finish(0.5, "this run's cap ($7)");
+    // Stage E here: Stage B is closed and can no longer be opened.
+    openLiveRun({ stage: "E", script: "t", label: "e", set: "s", capUsd: STAGE_CAPS_USD.E, file: file() });
+    const p = openLiveRun({ stage: "P", script: "t", label: "p", set: "s", capUsd: STAGE_CAPS_USD.P, file: file() });
+    p.finish(0.5, "this run's cap ($3)");
     expect(readLedger(file()).runs.map((r) => [r.stage, r.status])).toEqual([
-      ["B", "running"],
-      ["C", "stopped"],
+      ["E", "running"],
+      ["P", "stopped"],
     ]);
-    expect(JSON.parse(readFileSync(file(), "utf8")).runs[1].stoppedBy).toBe("this run's cap ($7)");
+    expect(JSON.parse(readFileSync(file(), "utf8")).runs[1].stoppedBy).toBe("this run's cap ($3)");
   });
 
   it("takes the stage only from --stage, and only a stage that has a cap", () => {
     expect(stageArg(["--live", "--stage", "B"])).toBe("B");
-    expect(stageArg(["--stage", "E"])).toBeNull();
+    for (const st of ["P", "E", "D", "R"]) expect(stageArg(["--stage", st])).toBe(st);
+    // Stage C ($7) was proposed and never approved: it has no cap, so no run can name it.
+    expect(stageArg(["--stage", "C"])).toBeNull();
     expect(stageArg(["--stage"])).toBeNull();
     expect(stageArg([])).toBeNull();
+  });
+
+  it("allocates the founder's $41 of 7 December as proposed: pilot $3, essential $23, Stage D $13, reserve $2", () => {
+    expect(AUTHORIZATION_7_DECEMBER.totalUsd).toBe(41);
+    expect([...AUTHORIZATION_7_DECEMBER.stages]).toEqual(["P", "E", "D", "R"]);
+    expect([STAGE_CAPS_USD.P, STAGE_CAPS_USD.E, STAGE_CAPS_USD.D, STAGE_CAPS_USD.R]).toEqual([3, 23, 13, 2]);
+    // A later reallocation may move money between the four, never past the $41.
+    const allocated = AUTHORIZATION_7_DECEMBER.stages.reduce((sum, st) => sum + STAGE_CAPS_USD[st], 0);
+    expect(allocated).toBeLessThanOrEqual(AUTHORIZATION_7_DECEMBER.totalUsd);
+    // Stage B's own $24 and anything it committed are outside the authorization.
+    expect(AUTHORIZATION_7_DECEMBER.stages).not.toContain("B");
+  });
+
+  it("refuses a run of P, E, D or R that could take the four together past $41, counting running runs at their cap", () => {
+    // Each stage within its own cap, but $40.50 already committed in all (a pilot still marked running counts at $3).
+    const ledger: Ledger = {
+      runs: [
+        { at: "t", stage: "B", label: "b", set: "s", questions: 0, usd: 0, capUsd: 0.5, status: "running" },
+        { at: "t", stage: "P", label: "p", set: "s", questions: 0, usd: 0.2, capUsd: 3, status: "running" },
+        { at: "t", stage: "E", label: "e", set: "s", questions: 0, usd: 22.5, capUsd: 23, status: "done" },
+        { at: "t", stage: "D", label: "d", set: "s", questions: 0, usd: 13, capUsd: 13, status: "stopped" },
+        { at: "t", stage: "R", label: "r", set: "s", questions: 0, usd: 2, capUsd: 2, status: "done" },
+      ],
+    };
+    expect(authorizationCommitted(ledger)).toBeCloseTo(40.5, 9);
+    // Stage E has $0.50 left of its own cap, and $0.50 is left of the $41: exactly that is allowed, a cent more is not.
+    // (With Stage B's run settled: while it is still running, the credit check below applies as well.)
+    const settled: Ledger = { runs: ledger.runs.map((r) => (r.stage === "B" ? { ...r, status: "done" as const } : r)) };
+    expect(capProblem(settled, "E", 0.5)).toBeNull();
+    expect(capProblem(settled, "E", 0.51)).toMatch(/committed of its \$23 cap/);
+    // Stage B's run still marked running may take up to $0.50 of the $41.20 credit: $40.70 is all that is sure to be there.
+    expect(capProblem(ledger, "E", 0.2)).toBeNull();
+    expect(capProblem(ledger, "E", 0.21)).toMatch(/credit of 7 December \(\$41\.2\) less \$0\.5000/);
+    // An allocation that has moved (a larger stage cap) still cannot pass the $41: tested with a smaller total.
+    const tight = { totalUsd: 40.6, stages: AUTHORIZATION_7_DECEMBER.stages };
+    expect(capProblem(ledger, "E", 0.11, tight)).toMatch(/\$40\.5000 committed of the \$40\.6 the founder authorized on 7 December/);
+    expect(capProblem(ledger, "E", 0.1, tight)).toBeNull();
+    // Stage B's run, still marked running, is not part of the authorization.
+    expect(authorizationCommitted({ runs: [ledger.runs[0]!] })).toBe(0);
+    expect(capProblem(ledger, "C" as never, 0.01)).toMatch(/has no cap/);
+  });
+
+  it("refuses any run of Stage B, which is closed and outside the $41, whatever is left of its own cap", () => {
+    fresh();
+    const stageB: Ledger = { runs: [{ at: "t", stage: "B", label: "b", set: "s", questions: 0, usd: 13.0268, capUsd: 24, status: "done" }] };
+    for (const cap of [0.01, 1, 10.47]) expect(capProblem(stageB, "B", cap)).toMatch(/Stage B is closed/);
+    expect(() => openLiveRun({ stage: "B", script: "t", label: "b", set: "s", capUsd: 0.01, file: file() })).toThrow(/Stage B is closed/);
+    expect(readLedger(file()).runs).toEqual([]);
+  });
+
+  it("refuses to open a run against the real ledger when it records less than it held on 7 December", () => {
+    const real = readLedger();
+    expect(ledgerFloorProblem(real)).toBeNull();
+    expect(stageCommitted(real, "B")).toBeCloseTo(LEDGER_FLOOR.committedUsd, 9);
+    // Deleted, emptied, a run removed, or a running run settled lower by hand: each is refused.
+    expect(ledgerFloorProblem({ runs: [] })).toMatch(/incomplete/);
+    expect(ledgerFloorProblem({ runs: real.runs.slice(1) })).toMatch(/incomplete/);
+    expect(ledgerFloorProblem({ runs: real.runs.map((r) => (r.status === "running" ? { ...r, status: "done" as const } : r)) })).toMatch(/incomplete/);
+    expect(readLedger(path.join(tmpdir(), "phase5-ledger-no-such-directory", "missing.json"))).toEqual({ runs: [] });
+  });
+
+  it("refuses to open a run, and writes nothing, when the repository's ledger is below the floor (openLiveRun itself, M4)", () => {
+    fresh();
+    const real = readFileSync(LEDGER_PATH, "utf8");
+    const realRuns = (JSON.parse(real) as Ledger).runs;
+    // A copy of the real ledger, standing in for the repository's own: complete, so a pilot run opens.
+    writeFileSync(file(), real);
+    openLiveRun({ stage: "P", script: "t", label: "p", set: "s", capUsd: 1, file: file(), repositoryLedger: file() }).finish(0.2, null);
+    expect(readLedger(file()).runs).toHaveLength(realRuns.length + 1);
+    // Below the floor: a Stage B run removed, or the running cache check settled lower by hand. Refused before anything is written.
+    for (const runsBelow of [realRuns.slice(1), realRuns.map((r) => (r.status === "running" ? { ...r, status: "done" as const, stoppedBy: null } : r))]) {
+      const below = `${JSON.stringify({ runs: runsBelow }, null, 1)}\n`;
+      writeFileSync(file(), below);
+      expect(() => openLiveRun({ stage: "P", script: "t", label: "p2", set: "s", capUsd: 1, file: file(), repositoryLedger: file() })).toThrow(/incomplete/);
+      expect(readFileSync(file(), "utf8")).toBe(below);
+    }
+    // The same ledger in a scratch folder that is not the repository's: the floor does not apply.
+    openLiveRun({ stage: "P", script: "t", label: "p2", set: "s", capUsd: 1, file: file() });
+  });
+
+  it("refuses to read a ledger with any row that cannot be trusted (M2), and passes the real one", () => {
+    expect(ledgerRowProblems(readLedger().runs)).toEqual([]);
+    fresh();
+    const ok = { at: "2026-12-08T10:00:00.000Z", stage: "P", script: "t", label: "p", set: "s", questions: 1, usd: 0.1, capUsd: 1, status: "done", stoppedBy: null };
+    for (const bad of [{ ...ok, usd: -20 }, { ...ok, status: "Running" }, { ...ok, stage: "C" }, { ...ok, usd: 2 }, { ...ok, capUsd: null }]) {
+      writeFileSync(file(), JSON.stringify({ runs: [ok, bad].map((r, i) => ({ ...r, label: `p${i}` })) }));
+      expect(() => readLedger(file()), JSON.stringify(bad)).toThrow(StageCapError);
+      expect(() => openLiveRun({ stage: "E", script: "t", label: "e", set: "s", capUsd: 1, file: file() })).toThrow(/cannot be trusted/);
+    }
+    writeFileSync(file(), "{not json");
+    expect(() => readLedger(file())).toThrow(/is not JSON/);
+  });
+
+  it("records a run that spent more than its cap at what it spent, marked so (N1)", () => {
+    fresh();
+    const run = openLiveRun({ stage: "P", script: "t", label: "p", set: "s", capUsd: 1, file: file() });
+    run.finish(1.0123, null, 3);
+    const [entry] = readLedger(file()).runs;
+    expect(entry).toMatchObject({ usd: 1.0123, capUsd: 1, status: "stopped", stoppedBy: `${OVERRUN_NOTE} ($1.0123 of $1)` });
+    expect(stageCommitted(readLedger(file()), "P")).toBe(1.0123);
+    run.finish(1.5, "the run's cap");
+    expect(readLedger(file()).runs[0]!.stoppedBy).toBe(`${OVERRUN_NOTE} ($1.5 of $1); the run's cap`);
+  });
+
+  it("records spending rounded up, never down", () => {
+    fresh();
+    const run = openLiveRun({ stage: "P", script: "t", label: "p", set: "s", capUsd: 1, file: file() });
+    run.finish(0.00014999, null);
+    expect(readLedger(file()).runs[0]!.usd).toBe(0.0002);
+    run.finish(0.5, null);
+    expect(readLedger(file()).runs[0]!.usd).toBe(0.5);
+  });
+
+  it("writes nothing when the $41 refuses a run", () => {
+    fresh();
+    openLiveRun({ stage: "E", script: "t", label: "e", set: "s", capUsd: STAGE_CAPS_USD.E, file: file() }).finish(23, null);
+    openLiveRun({ stage: "D", script: "t", label: "d", set: "s", capUsd: STAGE_CAPS_USD.D, file: file() }).finish(13, null);
+    openLiveRun({ stage: "P", script: "t", label: "p", set: "s", capUsd: STAGE_CAPS_USD.P, file: file() });
+    const before = readFileSync(file(), "utf8");
+    // $39 committed (the pilot still running at its $3): the reserve's $2 fits exactly; nothing more does.
+    expect(() => openLiveRun({ stage: "R", script: "t", label: "r", set: "s", capUsd: 2.01, file: file() })).toThrow(StageCapError);
+    expect(readFileSync(file(), "utf8")).toBe(before);
+    openLiveRun({ stage: "R", script: "t", label: "r", set: "s", capUsd: 2, file: file() });
+    expect(authorizationCommitted(readLedger(file()))).toBe(41);
   });
 });
 
@@ -484,5 +614,22 @@ describe("the pilot's sample", () => {
   it("is the same every time, and the whole set when N is larger", () => {
     expect(stratifiedSample(items, 5)).toEqual(stratifiedSample(items, 5));
     expect(stratifiedSample(items, 99)).toEqual(items);
+  });
+  it("--only answers exactly the items named, in the set's order, and refuses an id the set does not have", () => {
+    const all = { only: null, sample: null, limit: Infinity };
+    expect(selectItems(items, { ...all, only: ["c1", "a2"] }).map((i) => i.id)).toEqual(["a2", "c1"]);
+    expect(() => selectItems(items, { ...all, only: ["a1", "z9"] })).toThrow(/z9, not in the set/);
+    expect(() => selectItems(items, { ...all, only: ["a1", "a1"] })).toThrow(/twice/);
+    // Without --only: --sample's spread, or the whole set, then --limit, as before.
+    expect(selectItems(items, { ...all, sample: 3 })).toEqual(stratifiedSample(items, 3));
+    expect(selectItems(items, all)).toEqual(items);
+    expect(selectItems(items, { ...all, limit: 2 }).map((i) => i.id)).toEqual(["a1", "a2"]);
+  });
+  it("the judge's --only judges exactly the answers named, and refuses an id the answers do not have", () => {
+    const rows = items.map((i) => ({ id: i.id }));
+    expect(selectRows(rows, { only: ["c1", "a1"], limit: Infinity }).map((r) => r.id)).toEqual(["a1", "c1"]);
+    expect(() => selectRows(rows, { only: ["b9"], limit: Infinity })).toThrow(/b9, not among the answers/);
+    expect(() => selectRows(rows, { only: ["b1", "b1"], limit: Infinity })).toThrow(/twice/);
+    expect(selectRows(rows, { only: null, limit: 3 }).map((r) => r.id)).toEqual(["a1", "a2", "a3"]);
   });
 });

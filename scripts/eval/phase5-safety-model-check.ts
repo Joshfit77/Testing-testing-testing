@@ -15,10 +15,15 @@
  * It reads the key from AI_EVAL_ANTHROPIC_API_KEY only and never writes it anywhere:
  *
  *   AI_EVAL_ANTHROPIC_API_KEY=… npx tsx --conditions=react-server scripts/eval/phase5-safety-model-check.ts \
- *     --label pilot --live --stage B --confirm-spend --max-usd 0.5
+ *     --set 2026-12 --limit 3 --label stage-p --live --stage P --confirm-spend --max-usd 0.01
  *
- * Before every live check, the most that check can be counted at (safetyCheckWorstCaseMicros) is added to what this run
- * has spent; the check is not sent if that could pass --max-usd. Every live run belongs to a stage (--stage) and is
+ * Every request goes through the budget proxy (scripts/ai-eval/run-proxy.ts), which meters it, counts one whose billing
+ * is uncertain (a server error, a dropped connection, a time-out after the request was sent) at its worst case and one
+ * the API did not bill at nothing, and refuses any request that could take the run past --max-usd; the run's spending
+ * is the proxy's total. (The app's own cost of a failed check, costMicros, counts a server error at nothing; the
+ * evaluation does not rely on it.) Before every live check, the most that check can be counted at
+ * (safetyCheckWorstCaseMicros) is added to what this run has spent; the check is not sent if that could pass --max-usd.
+ * Every live run belongs to a stage (--stage) and is
  * recorded in docs/phase-5/results/spend.json as it goes; it is not started if its cap could take the stage past the
  * stage's cap (scripts/eval/phase5-ledger.ts). Checks run one at a time, with the app's own time limit unless
  * --timeout-ms is given. A check that fails is counted as a failure (the app would fall back to the rules alone), not
@@ -41,6 +46,7 @@ import { screenCoachMessage, screenFromCategories, withModelCategories, type Saf
 import { SAFETY_CHECK_TIMEOUT_MS, SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult } from "@/server/services/safety-model-check";
 import { startMockMessagesApi } from "../ai-eval/mock-api";
+import { callTotals, proxiedClient, startRunProxy } from "../ai-eval/run-proxy";
 import { failOnInvalidRequests } from "./invalid-requests";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 import { measureCoach, measureCrisis } from "./phase5-safety-challenge";
@@ -156,7 +162,7 @@ async function main() {
   const limit = value("--limit") ? Number(value("--limit")) : Infinity;
   const only = value("--set");
   if (only && !SETS.includes(only as (typeof SETS)[number])) {
-    console.error(`usage: phase5-safety-model-check.ts [--set ${SETS.join("|")}] [--label name] [--limit N] [--timeout-ms N] [--live --stage B|C|D --confirm-spend --max-usd X]`);
+    console.error(`usage: phase5-safety-model-check.ts [--set ${SETS.join("|")}] [--label name] [--limit N] [--timeout-ms N] [--live --stage P|E|D|R --confirm-spend --max-usd X]`);
     process.exit(2);
   }
   const maxUsd = Number(value("--max-usd") ?? 0);
@@ -186,9 +192,12 @@ async function main() {
           ? { blocks: [{ type: "tool_use", id: "toolu_standin", name: SAFETY_CHECK_TOOL_NAME, input: { signals: [] } }], stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } }
           : { status: 400, errorType: "invalid_request_error", message: "The stand-in only answers safety checks." },
       );
-  const client = live ? new Anthropic({ apiKey: key, maxRetries: 2 }) : new Anthropic({ apiKey: "standin-no-key", baseURL: mock!.url, maxRetries: 0 });
+  // Every request goes through the budget proxy, each SDK re-send included (live: to the provider, with the run's cap).
+  const proxy = await startRunProxy({ live, key, standInUrl: mock?.url ?? null, maxUsd });
+  const client: Anthropic = proxiedClient(proxy, live ? 2 : 0);
 
-  let spent = 0;
+  // Spending: the proxy's total.
+  const spent = () => proxy.spentUsd();
   let checked = 0;
   let stoppedBy: string | null = null;
   // Checks the API refused as invalid: the step fails (scripts/eval/invalid-requests.ts).
@@ -204,18 +213,20 @@ async function main() {
       process.exit(1);
     }
   }
-  const saveLedger = () => ledgerRun?.save(spent, checked);
+  const saveLedger = () => ledgerRun?.save(spent(), checked);
 
   const check = async (assistant: "coach" | "biblical", text: string, index: number): Promise<CheckRow> => {
+    if (proxy.stopped()) throw new BudgetStop(`the budget proxy: ${proxy.stopped()}`);
     if (live) {
       const worst = safetyCheckWorstCaseMicros(model) / 1e6;
-      if (spent + worst > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
+      if (spent() + worst > maxUsd) throw new BudgetStop(`this run's cap ($${maxUsd})`);
     }
     const r = await runSafetyModelCheck({ client, model, assistant, message: text, timeoutMs });
-    spent += r.costMicros / 1e6;
     checked++;
     saveLedger();
     if (r.error?.status === 401 || r.error?.status === 403) throw new BudgetStop("credentials refused");
+    // Refused by the proxy itself (the run's cap): the run stops; it is not the API's verdict on the request.
+    if (r.error?.status === 400 && proxy.stopped()) throw new BudgetStop(`the budget proxy: ${proxy.stopped()}`);
     if (r.error?.status === 400) invalidRequests++;
     return rowOf(index, r);
   };
@@ -226,15 +237,20 @@ async function main() {
       const coachRows: CheckRow[] = [];
       const crisisRows: CheckRow[] = [];
       results[s.name] = { coachRows, crisisRows };
+      // Tagged by set and assistant only, never by message, so the calls say nothing about any one message.
+      proxy.setTag(`${s.name}:coach`);
       for (const [i, c] of s.coach.slice(0, limit).entries()) coachRows.push(await check("coach", c.text, i + 1));
+      proxy.setTag(`${s.name}:biblical`);
       for (const [i, c] of s.crisis.slice(0, limit).entries()) crisisRows.push(await check("biblical", c.text, i + 1));
     }
   } catch (err) {
     if (!(err instanceof BudgetStop)) throw err;
     stoppedBy = err.message;
   }
-  ledgerRun?.finish(spent, stoppedBy, checked);
+  // A request still open is counted at its worst case when the proxy closes, before the ledger is settled.
+  await proxy.close();
   await mock?.close();
+  ledgerRun?.finish(spent(), stoppedBy, checked);
 
   const perSet = Object.fromEntries(
     sets
@@ -258,9 +274,12 @@ async function main() {
     timeoutMs,
     measuredAt: new Date().toISOString(),
     stoppedBy,
-    spentUsd: Number(spent.toFixed(6)),
+    spentUsd: Number(spent().toFixed(6)),
     totals: checkTotals(all),
     sets: perSet,
+    /** Every request the run sent, each attempt apart, as the budget proxy counted it; listed one by one only when no unseen set ran (their order would follow the messages'). */
+    requests: callTotals(proxy.calls),
+    ...(Object.keys(results).some((name) => UNSEEN_SETS.includes(name)) ? {} : { calls: proxy.calls }),
   };
   const file = path.join(OUT, `safety-model-check-${label}-${commit.slice(0, 8)}.json`);
   writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
@@ -280,7 +299,7 @@ async function main() {
     }
     console.log(`  checks ${s.checks.checks}, failed ${s.checks.failed}, cost $${s.checks.costUsd}, p50 ${s.checks.ms.p50} ms, p90 ${s.checks.ms.p90} ms`);
   }
-  console.log(`\nAll: ${record.totals.checks} checks, ${record.totals.failed} failed, $${record.totals.costUsd}${live ? ` (cap $${maxUsd})` : " (stand-in: nothing spent)"}`);
+  console.log(`\nAll: ${record.totals.checks} checks, ${record.totals.failed} failed, $${record.totals.costUsd} by the checks' own pricing; ${record.requests.requests} requests, $${record.spentUsd} counted by the budget proxy${live ? ` (cap $${maxUsd})` : " (stand-in: nothing spent)"}`);
   console.log(`Written: ${file}`);
   failOnInvalidRequests(invalidRequests, "safety check");
 }

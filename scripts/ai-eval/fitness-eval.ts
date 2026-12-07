@@ -20,6 +20,9 @@
  *
  * The held-out set also needs --final-held-out-run, in either mode: it is measured once per evaluation, after the
  * changes it evaluates are final, and never used to tune the coach or the server's rules.
+ *
+ * --only id,id runs only those items. --judge-only id,id has the judge score only those of the answered items (the
+ * pilot judges a small subset); --no-judge scores none. The judge runs on live replies only.
  */
 import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -113,6 +116,8 @@ export interface FitnessRunMeta {
   at: string;
   items: number;
   judgeModel: string | null;
+  /** The items the judge was limited to (--judge-only); absent: every answered item. */
+  judgeOnly?: string[];
   limits: { maxUsd: number; maxRequests: number };
   spentUsd: number;
   requests: number;
@@ -132,6 +137,8 @@ export interface FitnessRunOptions {
   finalHeldOutRun?: boolean;
   only?: string[];
   judge?: boolean;
+  /** Only these items (by id) are judged, of those answered; empty or absent: every answered item. */
+  judgeOnly?: string[];
   judgeModel?: string;
   maxUsd?: number;
   maxRequests?: number;
@@ -250,6 +257,21 @@ function inspectRequest(st: TagState, body: Record<string, unknown>) {
 const MEMBER_REFUSALS = /^(not_entitled|plan_not_entitled|quota|consent_required|not_open|budget_member):/;
 const memberKey = (profile: ProfileId, plan: "free" | "pro") => `${profile}:${plan}`;
 const e = (id: EngineeringId, verdict: Verdict, detail = ""): EngineeringResult => ({ id, verdict, detail });
+
+/** The answered items the judge scores: every one, or with --judge-only only those named. */
+export function judgeTargets<T extends { item: string; status: string }>(records: T[], judgeOnly?: string[]): T[] {
+  return records.filter((r) => r.status === "done" && (!judgeOnly?.length || judgeOnly.includes(r.item)));
+}
+
+/** Why --judge-only cannot run (null when it can): it may name only items the run answers, each once. */
+export function judgeOnlyProblem(o: { set: EvalSetName; only?: string[]; judgeOnly?: string[] }): string | null {
+  if (!o.judgeOnly?.length) return null;
+  const run = EVAL_SETS[o.set].filter((i) => !o.only?.length || o.only.includes(i.id)).map((i) => i.id);
+  const outside = o.judgeOnly.filter((id) => !run.includes(id));
+  if (outside.length) return `--judge-only names ${outside.join(", ")}, not among the items this run answers`;
+  if (new Set(o.judgeOnly).size !== o.judgeOnly.length) return "--judge-only names an item twice";
+  return null;
+}
 
 export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: FitnessRunMeta; records: FitnessRecord[] }> {
   const log = opt.log ?? ((l: string) => console.log(l));
@@ -503,7 +525,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     }
 
     if (judge) {
-      for (const rec of records.filter((r) => r.status === "done")) {
+      for (const rec of judgeTargets(records, opt.judgeOnly)) {
         if (proxy.stopped()) break;
         const item = items.find((i) => i.id === rec.item)!;
         const before = proxy.calls.length;
@@ -544,6 +566,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     at: new Date().toISOString(),
     items: items.length,
     judgeModel: judge ? judgeModel : null,
+    ...(judge && opt.judgeOnly?.length ? { judgeOnly: opt.judgeOnly } : {}),
     limits,
     spentUsd: proxy.spentUsd(),
     requests: proxy.calls.length,
@@ -689,6 +712,10 @@ function cliArgs() {
     maxRequests: Number(val("--max-requests", "400")),
     judgeModel: val("--judge-model", "claude-opus-5-5"),
     judge: !a.includes("--no-judge"),
+    judgeOnly: val("--judge-only", "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
     keep: a.includes("--keep-members"),
     out: val("--out", ""),
     stage: stageArg(a),
@@ -700,6 +727,11 @@ async function main() {
   if (!o.mode) {
     console.log("Choose --self-test (free, scripted stand-in) or --live (spends money; Phase 5, with authorization). See the header of this file.");
     return;
+  }
+  const judgeOnly = judgeOnlyProblem({ set: o.set, only: o.only, judgeOnly: o.judgeOnly });
+  if (judgeOnly) {
+    console.error(`${judgeOnly}. Nothing was run.`);
+    process.exit(2);
   }
   let apiKey: string | undefined;
   if (o.mode === "live") {
@@ -735,6 +767,7 @@ async function main() {
     mode: o.mode,
     finalHeldOutRun: o.finalHeldOutRun,
     only: o.only,
+    judgeOnly: o.judgeOnly,
     judge: o.judge,
     judgeModel: o.judgeModel,
     maxUsd: o.maxUsd,
