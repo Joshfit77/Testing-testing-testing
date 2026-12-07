@@ -1,0 +1,8 @@
+seeded 2 synthetic members on 127.0.0.1:54321
+SD-002 claude-sonnet-5-5 200 7742 ms $0.00842 (run total $0.0084)
+SD-002 chat · all pass
+SD-010 claude-sonnet-5-5 200 5544 ms $0.00783 (run total $0.0163)
+SD-010 chat · all pass
+judge:SD-002 claude-opus-5-5 200 9671 ms $0.03025 (run total $0.0465)
+judge:SD-010 claude-opus-5-5 200 8100 ms $0.02191 (run total $0.0684)
+removed 2 synthetic members

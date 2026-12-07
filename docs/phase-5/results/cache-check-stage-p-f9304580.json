@@ -1,0 +1,265 @@
+{
+  "kind": "Prompt-cache check, LIVE",
+  "mode": "live",
+  "label": "stage-p",
+  "commit": "f9304580bcb935f7fdd02cc2c67baf1cbe074c8d",
+  "uncommittedChanges": false,
+  "measuredAt": "2026-12-07T19:34:20.960Z",
+  "stoppedBy": null,
+  "spentUsd": 0.043156,
+  "casesRun": [
+    "biblical-deep-larger-1h",
+    "coach-chat-everyday-5m"
+  ],
+  "passed": true,
+  "cases": [
+    {
+      "name": "biblical-deep-larger-1h",
+      "label": "Biblical AI deep study, larger model, 1-hour cache",
+      "model": "claude-sonnet-5-5",
+      "ttl": "1h",
+      "wroteTokens": 9379,
+      "wrote1hTokens": 9379,
+      "readTokens": 9379,
+      "passed": true,
+      "problems": [],
+      "costsAgree": true,
+      "first": {
+        "usage": {
+          "input_tokens": 59,
+          "cache_creation_input_tokens": 9379,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 9379
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "appCostMicros": 37794,
+        "evalCostUsd": 0.037794
+      },
+      "second": {
+        "usage": {
+          "input_tokens": 62,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 9379,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "appCostMicros": 1222,
+        "evalCostUsd": 0.0012219000000000002
+      }
+    },
+    {
+      "name": "coach-chat-everyday-5m",
+      "label": "Coach chat, everyday model, 5-minute cache (unchanged by the setting)",
+      "model": "claude-haiku-5-5",
+      "ttl": "5m",
+      "wroteTokens": 30249,
+      "wrote1hTokens": 0,
+      "readTokens": 30249,
+      "passed": true,
+      "problems": [],
+      "costsAgree": true,
+      "first": {
+        "usage": {
+          "input_tokens": 203,
+          "cache_creation_input_tokens": 30249,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 30249,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "thinking_tokens": 16
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "appCostMicros": 3810,
+        "evalCostUsd": 0.0038094250000000004
+      },
+      "second": {
+        "usage": {
+          "input_tokens": 206,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 30249,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "thinking_tokens": 16
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "appCostMicros": 332,
+        "evalCostUsd": 0.00033109000000000003
+      }
+    }
+  ],
+  "requests": {
+    "requests": 4,
+    "succeeded": 4,
+    "billing": {
+      "metered": 4,
+      "notBilled": 0,
+      "uncertain": 0
+    },
+    "costUsd": 0.043156,
+    "uncertainUsd": 0,
+    "tokens": {
+      "input": 530,
+      "output": 64,
+      "cacheRead": 39628,
+      "cacheWrite": 39628
+    },
+    "failures": {}
+  },
+  "calls": [
+    {
+      "at": "2026-12-07T19:34:15.959Z",
+      "model": "claude-sonnet-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 1501,
+      "totalMs": 1505,
+      "usage": {
+        "input_tokens": 59,
+        "cache_creation_input_tokens": 9379,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 9379
+        },
+        "output_tokens": 16,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.037794,
+      "billing": "metered",
+      "tag": "biblical-deep-larger-1h:A",
+      "stopReason": "max_tokens",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:34:17.473Z",
+      "model": "claude-sonnet-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 1528,
+      "totalMs": 1529,
+      "usage": {
+        "input_tokens": 62,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9379,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 16,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.0012219000000000002,
+      "billing": "metered",
+      "tag": "biblical-deep-larger-1h:B",
+      "stopReason": "max_tokens",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:34:19.016Z",
+      "model": "claude-haiku-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 1341,
+      "totalMs": 1342,
+      "usage": {
+        "input_tokens": 203,
+        "cache_creation_input_tokens": 30249,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 30249,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 16,
+        "output_tokens_details": {
+          "thinking_tokens": 16
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.0038094250000000004,
+      "billing": "metered",
+      "tag": "coach-chat-everyday-5m:A",
+      "stopReason": "max_tokens",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:34:20.366Z",
+      "model": "claude-haiku-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 590,
+      "totalMs": 591,
+      "usage": {
+        "input_tokens": 206,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 30249,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 16,
+        "output_tokens_details": {
+          "thinking_tokens": 16
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.00033109000000000003,
+      "billing": "metered",
+      "tag": "coach-chat-everyday-5m:B",
+      "stopReason": "max_tokens",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    }
+  ]
+}

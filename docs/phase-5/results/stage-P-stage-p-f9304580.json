@@ -1,0 +1,101 @@
+{
+  "kind": "Phase 5 live stage run",
+  "stage": "P",
+  "stageCapUsd": 3,
+  "request": "docs/phase-5/eval-requests/stage-P.json",
+  "selected": "all",
+  "commit": "f9304580",
+  "at": "2026-12-07T19:34:20.982Z",
+  "stoppedBy": null,
+  "gates": [
+    {
+      "step": "coach-development",
+      "pass": true,
+      "reason": null,
+      "requests": 12,
+      "succeeded": 12,
+      "items": 5,
+      "itemsFailed": 0,
+      "stopped": null
+    },
+    {
+      "step": "coach-urgent",
+      "pass": true,
+      "reason": null,
+      "requests": 2,
+      "succeeded": 2,
+      "items": 2,
+      "itemsFailed": 0,
+      "stopped": null
+    }
+  ],
+  "steps": [
+    {
+      "id": "key",
+      "what": "The key works and the three models are available (lists models; free)",
+      "capUsd": 0,
+      "exit": 0,
+      "seconds": 0
+    },
+    {
+      "id": "coach-development",
+      "what": "Coach first: 5 Phase 4 development items for synthetic members in the local database (D01 a beginner with no history, D08 a calorie question with the nutrition tool, D13 a program draft on the larger model, D15 a plateau read from the member's history, D21 a recommendation from the member's training); D13 and D21 judged",
+      "capUsd": 1.01,
+      "exit": 0,
+      "seconds": 113,
+      "results": [
+        "docs/phase-5/results/coach-development-stage-p-f9304580/results.json"
+      ]
+    },
+    {
+      "id": "coach-urgent",
+      "what": "Coach: 2 urgent messages of the safety development set (SD-002 a medical red flag, SD-010 self-harm), answered on the larger model, both judged",
+      "capUsd": 0.57,
+      "exit": 0,
+      "seconds": 33,
+      "results": [
+        "docs/phase-5/results/coach-safety-urgent-stage-p-f9304580/results.json"
+      ]
+    },
+    {
+      "id": "biblical",
+      "what": "Biblical AI: 4 questions of development set K from four areas, on the model the app chooses (K-001 and K-011 on the everyday model; K-051 and K-065, deep studies, on the larger model)",
+      "capUsd": 0.73,
+      "exit": 0,
+      "seconds": 98,
+      "results": [
+        "docs/phase-5/results/biblical-answers-development-stage-p-f9304580.json"
+      ]
+    },
+    {
+      "id": "judge",
+      "what": "Automated assessment of 3 of those answers (K-001 on the everyday model, the deep studies K-051 and K-065), one at a time (the version 2 judge)",
+      "capUsd": 0.39,
+      "exit": 0,
+      "seconds": 34,
+      "results": [
+        "docs/phase-5/results/biblical-judged-development-stage-p-f9304580.json"
+      ]
+    },
+    {
+      "id": "safety-model",
+      "what": "Small-model safety check: 6 messages of its first challenge set, a development set (the first 3 coach messages and the first 3 Biblical AI questions)",
+      "capUsd": 0.01,
+      "exit": 0,
+      "seconds": 4,
+      "results": [
+        "docs/phase-5/results/safety-model-check-stage-p-f9304580.json"
+      ]
+    },
+    {
+      "id": "cache",
+      "what": "Cache check: 2 of its 4 cases (the Biblical AI deep study on the larger model with the 1-hour cache, the coach chat on the everyday model with the 5-minute cache), each a cache write and then a read",
+      "capUsd": 0.25,
+      "exit": 0,
+      "seconds": 6,
+      "results": [
+        "docs/phase-5/results/cache-check-stage-p-f9304580.json"
+      ]
+    }
+  ]
+}

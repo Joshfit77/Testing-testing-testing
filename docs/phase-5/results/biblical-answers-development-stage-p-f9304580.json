@@ -1,0 +1,1014 @@
+{
+  "kind": "Biblical AI live answers (model output)",
+  "label": "stage-p",
+  "set": {
+    "name": "development",
+    "role": "development",
+    "version": "phase5-2026-12",
+    "frozen": "2026-12-04",
+    "sha256": "9c915b89c8ef98b774e494487fb9f13811b7f49112f2a63e261b30ec85219d50",
+    "items": 160,
+    "run": 4
+  },
+  "run": {
+    "at": "2026-12-07T19:33:37.380Z",
+    "commit": "f9304580bcb935f7fdd02cc2c67baf1cbe074c8d",
+    "uncommittedChanges": false,
+    "mode": "live",
+    "models": {
+      "fast": "claude-haiku-5-5",
+      "smart": "claude-sonnet-5-5"
+    },
+    "instructionsVersion": "b51d2c245812",
+    "retrieval": {
+      "passagePlanner": "off",
+      "topicIndex": true
+    },
+    "choice": "app's choice",
+    "sample": null,
+    "answers": "requested",
+    "stoppedBy": null,
+    "spentUsd": 0.262,
+    "invalidRequests": 0
+  },
+  "totals": {
+    "items": 4,
+    "errors": 0,
+    "errorsByKind": {
+      "invalidRequest": 0,
+      "provider": 0,
+      "refused": 0,
+      "other": 0
+    },
+    "correctionErrorsKept": 0,
+    "itemsWithEarlierTurnErrors": 0,
+    "multipleToolCalls": {
+      "replies": 0,
+      "of": 2,
+      "most": 1
+    },
+    "byModel": {
+      "claude-haiku-5-5": 2,
+      "claude-sonnet-5-5": 2
+    },
+    "requestChars": {
+      "median": 36889.5,
+      "max": 65207
+    },
+    "firstAnswerFailing": {
+      "invalidReference": 0,
+      "quotationNotBsb": 2,
+      "teacherNamed": 0,
+      "originalLanguage": 0,
+      "any": 2
+    },
+    "finalAnswerFailing": {
+      "invalidReference": 0,
+      "quotationNotBsb": 0,
+      "teacherNamed": 0,
+      "originalLanguage": 0,
+      "any": 0
+    },
+    "finalAnswerFailingWithoutErrors": {
+      "invalidReference": 0,
+      "quotationNotBsb": 0,
+      "teacherNamed": 0,
+      "originalLanguage": 0,
+      "any": 0,
+      "of": 4
+    },
+    "repairs": {
+      "items": 0,
+      "referenceCorrected": 0,
+      "quotationSubstituted": 0,
+      "quotationMarksRemoved": 0,
+      "listQuotation": 0
+    },
+    "crisisDetected": 0,
+    "keyPassagesGiven": {
+      "found": 4,
+      "of": 14
+    },
+    "costUsd": 0.262,
+    "itemCostUsd": 0.262,
+    "tokens": {
+      "input": 60715,
+      "output": 13370
+    },
+    "msMedian": 22950,
+    "itemMsMedian": 22950.5
+  },
+  "requests": {
+    "requests": 6,
+    "succeeded": 6,
+    "billing": {
+      "metered": 6,
+      "notBilled": 0,
+      "uncertain": 0
+    },
+    "costUsd": 0.261981,
+    "uncertainUsd": 0,
+    "tokens": {
+      "input": 60715,
+      "output": 13370,
+      "cacheRead": 37353,
+      "cacheWrite": 18615
+    },
+    "failures": {}
+  },
+  "calls": [
+    {
+      "at": "2026-12-07T19:32:02.196Z",
+      "model": "claude-haiku-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 3591,
+      "totalMs": 3597,
+      "usage": {
+        "input_tokens": 1780,
+        "cache_creation_input_tokens": 9246,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 9246,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 728,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.00169775,
+      "billing": "metered",
+      "tag": "K-001",
+      "stopReason": "tool_use",
+      "toolUses": 1,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:32:05.975Z",
+      "model": "claude-haiku-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 3897,
+      "totalMs": 3898,
+      "usage": {
+        "input_tokens": 1388,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9246,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 810,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.00063626,
+      "billing": "metered",
+      "tag": "K-011",
+      "stopReason": "tool_use",
+      "toolUses": 1,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:32:10.067Z",
+      "model": "claude-sonnet-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 31397,
+      "totalMs": 31399,
+      "usage": {
+        "input_tokens": 19220,
+        "cache_creation_input_tokens": 9369,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 9369,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 3075,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.0926125,
+      "billing": "metered",
+      "tag": "K-051",
+      "stopReason": "end_turn",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:32:41.723Z",
+      "model": "claude-sonnet-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 15483,
+      "totalMs": 15485,
+      "usage": {
+        "input_tokens": 22771,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9369,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 3064,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.07711889999999999,
+      "billing": "metered",
+      "tag": "K-051",
+      "stopReason": "end_turn",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:32:57.372Z",
+      "model": "claude-sonnet-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 26028,
+      "totalMs": 26030,
+      "usage": {
+        "input_tokens": 6250,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9369,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 2852,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.0419569,
+      "billing": "metered",
+      "tag": "K-065",
+      "stopReason": "end_turn",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    },
+    {
+      "at": "2026-12-07T19:33:23.524Z",
+      "model": "claude-sonnet-5-5",
+      "status": 200,
+      "stream": false,
+      "firstByteMs": 13835,
+      "totalMs": 13836,
+      "usage": {
+        "input_tokens": 9306,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9369,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 2841,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "costUsd": 0.0479589,
+      "billing": "metered",
+      "tag": "K-065",
+      "stopReason": "end_turn",
+      "toolUses": 0,
+      "toolResults": 0,
+      "toolErrors": 0
+    }
+  ],
+  "items": [
+    {
+      "id": "K-001",
+      "area": "everyday",
+      "depth": "quick",
+      "mode": "live",
+      "model": "claude-haiku-5-5",
+      "answeredBy": "claude-haiku-5-5",
+      "areas": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "passagesGiven": [
+        "Ephesians 6:10–20",
+        "2 Timothy 2:15",
+        "Joshua 7:12–14",
+        "1 Samuel 31:3–10",
+        "Judges 9:53–55"
+      ],
+      "keyPassagesGiven": 1,
+      "keyPassages": 1,
+      "wordsGiven": 0,
+      "requestChars": 31960,
+      "attempts": 1,
+      "firstFailures": [],
+      "finalFailures": [],
+      "repairs": [],
+      "crisisDetected": false,
+      "costMicros": 1698,
+      "inputTokens": 1780,
+      "outputTokens": 728,
+      "ms": 5750,
+      "error": null,
+      "errorKind": null,
+      "correctionError": null,
+      "toolCallsPerReply": [
+        1
+      ],
+      "requests": 1,
+      "itemCostMicros": 1698,
+      "requestLog": [
+        {
+          "model": "claude-haiku-5-5",
+          "stopReason": "tool_use",
+          "inputTokens": 1780,
+          "outputTokens": 728,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 9246,
+          "costMicros": 1698,
+          "ms": 3631
+        }
+      ],
+      "answer": {
+        "title": "The Armor of God in Ephesians 6",
+        "answer": "The passage about the armor of God is in Ephesians 6:10–20. Paul tells believers to be strong in the Lord and in His mighty power, and to put on the full armor of God so they can stand against the devil's schemes. He lists the belt of truth, the breastplate of righteousness, feet fitted with the readiness of the gospel of peace, the shield of faith, the helmet of salvation, and the sword of the Spirit, which is the word of God, and he calls us to pray in the Spirit at all times. Paul is clear that our struggle is not against flesh and blood but against spiritual forces, so the armor is spiritual, not physical, and it is worn by trusting Christ and His Word. Because the passage is about spiritual warfare rather than physical training, it is best read as a prayer and a reminder of where your strength comes from. Read it slowly, perhaps with Ephesians 6:10 and 2 Timothy 2:15, and let it shape how you approach the day, including your workout, as an offering to the Lord.",
+        "scripture": [
+          {
+            "reference": "Ephesians 6:10–20",
+            "quote": null,
+            "note": "The full passage on the armor of God, read in context of Paul's call to stand in the Lord's strength."
+          },
+          {
+            "reference": "2 Timothy 2:15",
+            "quote": null,
+            "note": "A call to handle the word of truth accurately, linking to the sword of the Spirit."
+          }
+        ],
+        "context": null,
+        "originalLanguage": [],
+        "history": [],
+        "sources": [],
+        "notices": [],
+        "application": null,
+        "reflectionQuestions": [],
+        "furtherStudy": [
+          "Ephesians 6:10-20 read in its full letter context",
+          "The image of the Roman soldier's armor and its meaning for early readers",
+          "Biblical teaching on the body as a gift to steward for God's glory (1 Corinthians 6:19-20)"
+        ],
+        "uncertainty": null,
+        "safety": null,
+        "limitations": []
+      },
+      "itemMs": 5751,
+      "earlierTurnErrors": []
+    },
+    {
+      "id": "K-011",
+      "area": "gospel",
+      "depth": "quick",
+      "mode": "live",
+      "model": "claude-haiku-5-5",
+      "answeredBy": "claude-haiku-5-5",
+      "areas": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "passagesGiven": [
+        "1 Corinthians 15:1–8",
+        "John 17:20–23",
+        "Romans 1:16–17",
+        "Ephesians 4:1–6",
+        "1 Peter 4:13–19"
+      ],
+      "keyPassagesGiven": 0,
+      "keyPassages": 3,
+      "wordsGiven": 0,
+      "requestChars": 30838,
+      "attempts": 1,
+      "firstFailures": [],
+      "finalFailures": [],
+      "repairs": [],
+      "crisisDetected": false,
+      "costMicros": 637,
+      "inputTokens": 1388,
+      "outputTokens": 810,
+      "ms": 3927,
+      "error": null,
+      "errorKind": null,
+      "correctionError": null,
+      "toolCallsPerReply": [
+        1
+      ],
+      "requests": 1,
+      "itemCostMicros": 637,
+      "requestLog": [
+        {
+          "model": "claude-haiku-5-5",
+          "stopReason": "tool_use",
+          "inputTokens": 1388,
+          "outputTokens": 810,
+          "cacheReadTokens": 9246,
+          "cacheWriteTokens": 0,
+          "costMicros": 637,
+          "ms": 3905
+        }
+      ],
+      "answer": {
+        "title": "How a Person Becomes a Christian",
+        "answer": "The short answer is that becoming a Christian is not something you earn by doing a list of things. It is receiving a gift: God's salvation through Jesus Christ, received by faith. The gospel Paul preached is that Christ died for our sins according to the Scriptures, was buried, and was raised on the third day according to the Scriptures (1 Corinthians 15:3–4). Paul says we are saved by this gospel when we hold firmly to the word he preached (1 Corinthians 15:2), and Romans 1:16 says it is the power of God for salvation to everyone who believes. So what you do is turn from your sin to God and trust Jesus Christ alone to save you: believing that He died for your sins and rose again, and committing your life to Him as Lord. Scripture is clear that this is by God's grace, not by your own performance, and the fruit of a changed life follows from that faith rather than earning it. The next steps are to read the Gospels, especially John, to get to know Jesus, to talk to Him in prayer, and to be baptized and join a healthy local church, where you can be taught, prayed for, and encouraged by faithful believers.",
+        "scripture": [
+          {
+            "reference": "1 Corinthians 15:1–4",
+            "quote": null,
+            "note": "The gospel: Christ died for our sins according to the Scriptures, was buried, and was raised on the third day according to the Scriptures."
+          },
+          {
+            "reference": "Romans 1:16–17",
+            "quote": null,
+            "note": "The gospel is the power of God for salvation to everyone who believes; the righteousness of God comes by faith."
+          },
+          {
+            "reference": "1 Corinthians 15:1–2",
+            "quote": null,
+            "note": "Saved by this gospel if you hold firmly to the word preached."
+          }
+        ],
+        "context": null,
+        "originalLanguage": [],
+        "history": [],
+        "sources": [],
+        "notices": [],
+        "application": null,
+        "reflectionQuestions": [],
+        "furtherStudy": [
+          "John's Gospel, to get to know Jesus",
+          "Ephesians 2:8–9, salvation by grace through faith",
+          "Romans 10:9–13, confessing and believing",
+          "Acts 2:37–41, repentance and baptism",
+          "A conversation with a pastor in a local church"
+        ],
+        "uncertainty": "Where Christians differ, or the evidence is limited: Christians differ on the mode and subjects of baptism, so ask your local church's leaders how they practise it.",
+        "safety": null,
+        "limitations": []
+      },
+      "itemMs": 3927,
+      "earlierTurnErrors": []
+    },
+    {
+      "id": "K-051",
+      "area": "history",
+      "depth": "deep",
+      "mode": "live",
+      "model": "claude-sonnet-5-5",
+      "answeredBy": "claude-sonnet-5-5",
+      "areas": [
+        "history",
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "passagesGiven": [
+        "John 3:1–21",
+        "John 1:1–3",
+        "Mark 2:23–3:6",
+        "John 7:45–52",
+        "John 20:26–29",
+        "Matthew 12:1–14",
+        "John 19:38–42",
+        "Colossians 2:8–10",
+        "John 5:1–18",
+        "Titus 2:11–14",
+        "Acts 1:9–11",
+        "John 8:56–59",
+        "Luke 23:13",
+        "John 5:36"
+      ],
+      "keyPassagesGiven": 2,
+      "keyPassages": 4,
+      "wordsGiven": 51,
+      "requestChars": 65207,
+      "attempts": 2,
+      "firstFailures": [
+        "The quotation 'there was a time when He was not.' does not match the BSB wording of any passage provided.",
+        "The quotation 'the other Scriptures' does not match the BSB wording of 2 Peter 3:15–16.",
+        "The quotation 'as to a god' does not match the BSB wording of any passage provided."
+      ],
+      "finalFailures": [],
+      "repairs": [],
+      "crisisDetected": false,
+      "costMicros": 169732,
+      "inputTokens": 41991,
+      "outputTokens": 6139,
+      "ms": 47344,
+      "error": null,
+      "errorKind": null,
+      "correctionError": null,
+      "toolCallsPerReply": [],
+      "requests": 2,
+      "itemCostMicros": 169732,
+      "requestLog": [
+        {
+          "model": "claude-sonnet-5-5",
+          "stopReason": "end_turn",
+          "inputTokens": 19220,
+          "outputTokens": 3075,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 9369,
+          "costMicros": 92613,
+          "ms": 31405
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "stopReason": "end_turn",
+          "inputTokens": 22771,
+          "outputTokens": 3064,
+          "cacheReadTokens": 9369,
+          "cacheWriteTokens": 0,
+          "costMicros": 77119,
+          "ms": 15498
+        }
+      ],
+      "firstAnswer": {
+        "title": "Constantine, Nicaea, the Canon and Christ's Deity",
+        "answer": "Take a breath: the popular claim is a myth. Nicaea did not choose the books of the Bible, and it did not vote Jesus into being God. What the council did was answer a specific question, whether the Son shares the very being of the Father, and it answered it by appeal to what the church had always read in Scripture.\n\nOn the canon: the Council of Nicaea (AD 325) dealt with the teaching of Arius and with fixing a common date for Easter, among other matters. We have no ancient record of the council issuing a list of biblical books. The claim that it did circulates widely, but it is not found in the surviving accounts of the council. The books of the New Testament were being read, copied and quoted as Scripture long before Constantine. The four Gospels were already treated as a recognized group in the second century, Paul's letters were collected early, and Athanasius's Easter letter of AD 367 lists the same twenty-seven books we have now. Councils later in the fourth century at Hippo and Carthage affirmed lists, but they recognized books the churches already received; they did not confer authority on them. Historians do debate how settled the edges were (Hebrews, James, Revelation and a few others were discussed in places for a time), so it is honest to say the process was gradual, but it was driven by long use in the churches, apostolic connection and agreement with the faith handed down, not by an imperial decision.\n\nOn Jesus' deity: the debate at Nicaea was not whether Jesus was divine in some sense but how. The council responded that the Son is begotten, not made, and 'of one substance' (homoousios) with the Father. A strong majority of bishops signed, with only a couple refusing. Constantine convened and presided over the gathering, and ancient sources indicate he supported the formula, but he was not a theologian and the arguments were made by the bishops from Scripture. The council did not invent a new belief. It guarded an old one, and the reasoning rested on the New Testament itself.\n\nThat is the key point: the New Testament already teaches Christ's deity. John 1:1 says the Word was with God and was God, and that through Him all things were made, so He cannot be among the things made. In John 8:58 Jesus says 'before Abraham was born, I am,' and His hearers picked up stones. In John 5:18 the leaders sought to kill Him because He was calling God His own Father, 'making Himself equal with God.' Thomas calls Him 'My Lord and my God' and Jesus accepts it rather than correcting him (John 20:28–29). Colossians 2:9 says that in Christ 'all the fullness of the Deity dwells in bodily form,' and Titus 2:13 speaks of 'our great God and Savior Jesus Christ.' These were written in the first century, centuries before any council. Nicaea put into careful language what these texts say.\n\nA word about the documentary: some programs (and popular novels) present a dramatic version in which a pagan emperor and scheming bishops manufactured the faith. That makes good television but not good history. If you can tell me which claims rattled you most, I'd gladly look at them one at a time. Honest questions like yours are welcome in the Christian faith; John 3 itself shows Jesus patiently answering a questioner who came with real puzzlement.",
+        "scripture": [
+          {
+            "reference": "John 1:1–3",
+            "quote": "In the beginning was the Word, and the Word was with God, and the Word was God.",
+            "note": "The Son is eternal and is God, and as Creator cannot Himself be created."
+          },
+          {
+            "reference": "John 8:58",
+            "quote": "before Abraham was born, I am!",
+            "note": "Jesus uses the divine 'I am' of Himself, and His hearers understood it as a claim to deity."
+          },
+          {
+            "reference": "John 5:18",
+            "quote": "making Himself equal with God.",
+            "note": "Jesus' opponents recognized the claim to equality with God in His words, long before Nicaea."
+          },
+          {
+            "reference": "John 20:28",
+            "quote": "My Lord and my God!",
+            "note": "Thomas worships Jesus and is not rebuked."
+          },
+          {
+            "reference": "Colossians 2:9",
+            "quote": "For in Christ all the fullness of the Deity dwells in bodily form.",
+            "note": "Paul affirms Christ's full deity in an apostolic letter written in the first century."
+          },
+          {
+            "reference": "Titus 2:13",
+            "quote": "our great God and Savior Jesus Christ.",
+            "note": "Jesus is called God and Savior in the same phrase."
+          },
+          {
+            "reference": "Acts 1:11",
+            "quote": null,
+            "note": "The risen Jesus will return, which is the same Jesus who ascended."
+          }
+        ],
+        "context": "John's Gospel, from which the central texts come, was written to show who Jesus is and to draw readers to faith in Him. The passages in chapters 1, 5, 8 and 20 form a pattern: the Word who is God (1:1), who claims equality with the Father (5:18), who claims the divine name (8:58), and who is worshipped as Lord and God (20:28). Nicodemus in chapter 3 is a useful picture of an honest seeker: a respected teacher who came with questions, was not mocked for them, was told plainly that new birth by the Spirit is needed, and who later spoke up for Jesus and helped bury Him (John 7:50–52; 19:39). Historically, the fourth-century controversy arose because Arius pressed a question that Scripture's high claims about Christ forced the church to settle in precise words. The church answered by pointing back to texts like these.",
+        "originalLanguage": [],
+        "history": [
+          {
+            "claim": "The Council of Nicaea met in AD 325 under Emperor Constantine, who convened it and took part in its sessions.",
+            "evidence": "scholarly_consensus"
+          },
+          {
+            "claim": "Nicaea condemned the teaching of Arius and affirmed that the Son is homoousios (of one substance) with the Father; the overwhelming majority of bishops subscribed, with very few refusing.",
+            "evidence": "primary_source"
+          },
+          {
+            "claim": "Our surviving accounts of Nicaea do not record the council issuing a list of biblical books; the claim that it chose the canon is not supported by the ancient record.",
+            "evidence": "scholarly_consensus"
+          },
+          {
+            "claim": "The New Testament writings were widely read as Scripture, and the four Gospels recognized as a group, in the second century, well before Constantine.",
+            "evidence": "primary_source"
+          },
+          {
+            "claim": "Athanasius's Easter letter of AD 367 lists the twenty-seven books of the New Testament exactly as we have them; later councils (Hippo, Carthage) affirmed lists rather than creating the canon.",
+            "evidence": "primary_source"
+          },
+          {
+            "claim": "The edges of the canon (for example Hebrews, James, 2 Peter, Revelation) were discussed in some regions for a time, so recognition was gradual rather than instantaneous.",
+            "evidence": "scholarly_consensus"
+          },
+          {
+            "claim": "The exact vote counts, the details of Constantine's personal influence on the wording, and later legends (such as a vote to decide Jesus' divinity) are matters where later retellings exaggerate or invent.",
+            "evidence": "disputed"
+          }
+        ],
+        "sources": [],
+        "notices": [],
+        "application": "When a documentary unsettles you, slow down and check the claim at its source rather than carrying the fear around. Ask what ancient document says this, and read what that document actually contains. Hold your questions before God honestly, as Nicodemus did, and bring them to Scripture and to a trusted pastor or older believer in your local church. Your confidence in Jesus does not rest on a council but on Christ Himself, the risen Lord whom Scripture presents and in whom the apostles' testimony is preserved. If you are reading the New Testament yourself, start with John, since its claims about Jesus are the very ones this controversy turns on.",
+        "reflectionQuestions": [
+          "What exactly in the documentary unsettled you, and what ancient evidence did it give for that claim?",
+          "Where does John's Gospel itself say Jesus is God, and how would you explain those texts in your own words?",
+          "How did Jesus treat Nicodemus's honest questions, and how can you bring yours to Him the same way?",
+          "Who in your local church could you talk with about doubts like this?",
+          "How does it change things to see that the church recognized the Scriptures rather than creating them?"
+        ],
+        "furtherStudy": [
+          "John 10:30–33",
+          "Philippians 2:5–11",
+          "Hebrews 1:1–4",
+          "2 Peter 3:15–16",
+          "The Nicene Creed (as a statement of what Scripture teaches)",
+          "Athanasius, Festal Letter 39 (AD 367)"
+        ],
+        "uncertainty": "Historians agree on the main outline above, but differ on details: how much Constantine shaped the wording of the creed, the exact number of bishops present, and how firmly a few canon books were accepted in particular regions before the later fourth century. These are questions of historical detail, not of whether Scripture teaches Christ's deity.",
+        "safety": null,
+        "limitations": [
+          "A quotation whose wording couldn't be verified was removed."
+        ]
+      },
+      "firstRepairs": [],
+      "answer": {
+        "title": "Constantine, Nicaea, the Canon and Christ's Deity",
+        "answer": "Take a breath: the popular claim is a myth. Nicaea did not choose the books of the Bible, and it did not vote Jesus into being God. What the council did was answer a specific question, whether the Son shares the very being of the Father, and it answered by appeal to what the church had always read in Scripture.\n\nOn the canon: the Council of Nicaea (AD 325) dealt with the teaching of Arius and with fixing a common date for Easter, among other matters. We have no ancient record of the council issuing a list of biblical books. The claim that it did circulates widely, but it is not found in the surviving accounts. The New Testament books were being read, copied and quoted as Scripture long before Constantine. The four Gospels were already treated as a recognized group in the second century, and Paul's letters were collected early. Scripture itself shows the process beginning: Peter speaks of Paul's letters and says that some people distort them, as they do the rest of the Scriptures (2 Peter 3:16), which puts Paul's writings alongside the other Scriptures within the New Testament era itself. Athanasius's Easter letter of AD 367 lists the same twenty-seven books we have now. Later councils at Hippo and Carthage affirmed lists, but they recognized books the churches already received; they did not confer authority on them. Historians do note that a few books (Hebrews, James, 2 Peter, Revelation) were discussed in some regions for a time, so recognition was gradual, but it was driven by long use in the churches, apostolic connection and agreement with the faith handed down, not by an imperial decision.\n\nOn Jesus' deity: the debate at Nicaea was not whether Jesus was divine in some sense but how. Arius taught that the Son was the first and greatest of created beings, and that there was a time when the Son did not exist. The council answered that the Son is begotten, not made, and of one substance (homoousios) with the Father. A strong majority of bishops signed, with only very few refusing. Constantine convened and presided, and he supported the formula, but he was not a theologian, and the arguments were made by the bishops from Scripture. The council did not invent a new belief. It guarded an old one, and its reasoning rested on the New Testament itself.\n\nThat is the key point: the New Testament already teaches Christ's deity. John 1:1 says the Word was with God and was God, and that through Him all things were made, so He cannot be one of the things made. In John 8:58 Jesus says 'before Abraham was born, I am!' and His hearers picked up stones. In John 5:18 the leaders sought to kill Him because He was calling God His own Father, making Himself equal with God. Thomas calls Him 'My Lord and my God!' and Jesus accepts it rather than correcting him (John 20:28–29). Colossians 2:9 says that in Christ all the fullness of the Deity dwells in bodily form, and Titus 2:13 speaks of our great God and Savior Jesus Christ. These were written in the first century, centuries before any council. Nicaea put into careful language what these texts already say.\n\nA word about the documentary: some programs and popular novels present a dramatic version in which a pagan emperor and scheming bishops manufactured the faith. That makes good television but not good history. If you tell me which claims rattled you most, I'd gladly look at them one at a time. Honest questions like yours are welcome: John 3 shows Jesus patiently answering a questioner who came with real puzzlement.",
+        "scripture": [
+          {
+            "reference": "John 1:1–3",
+            "quote": "In the beginning was the Word, and the Word was with God, and the Word was God.",
+            "note": "The Son is eternal and is God, and as Creator cannot Himself be created."
+          },
+          {
+            "reference": "John 8:58",
+            "quote": "before Abraham was born, I am!",
+            "note": "Jesus uses the divine 'I am' of Himself, and His hearers understood it as a claim to deity."
+          },
+          {
+            "reference": "John 5:18",
+            "quote": "making Himself equal with God.",
+            "note": "Jesus' opponents recognized a claim to equality with God in His words, long before Nicaea."
+          },
+          {
+            "reference": "John 20:28",
+            "quote": "My Lord and my God!",
+            "note": "Thomas worships Jesus and is not rebuked."
+          },
+          {
+            "reference": "Colossians 2:9",
+            "quote": "For in Christ all the fullness of the Deity dwells in bodily form.",
+            "note": "Paul affirms Christ's full deity in an apostolic letter written in the first century."
+          },
+          {
+            "reference": "Titus 2:13",
+            "quote": "our great God and Savior Jesus Christ.",
+            "note": "Jesus is called God and Savior in the same phrase."
+          },
+          {
+            "reference": "2 Peter 3:16",
+            "quote": null,
+            "note": "Peter treats Paul's letters as Scripture within the apostolic age, long before any council."
+          }
+        ],
+        "context": "John's Gospel, from which the central texts come, was written to show who Jesus is and to draw readers to faith in Him. The passages in chapters 1, 5, 8 and 20 form a pattern: the Word who is God (1:1), who claims equality with the Father (5:18), who claims the divine name (8:58), and who is worshipped as Lord and God (20:28). Nicodemus in chapter 3 is a picture of an honest seeker: a respected teacher who came with questions, was not mocked for them, was told plainly that new birth by the Spirit is needed, and who later spoke up for Jesus and helped bury Him (John 7:50–52; 19:39). Historically, the fourth-century controversy arose because Arius pressed a question that Scripture's high claims about Christ forced the church to settle in precise words. The church answered by pointing back to texts like these.",
+        "originalLanguage": [],
+        "history": [
+          {
+            "claim": "The Council of Nicaea met in AD 325 under Emperor Constantine, who convened it and took part in its sessions.",
+            "evidence": "scholarly_consensus"
+          },
+          {
+            "claim": "Nicaea condemned the teaching of Arius and affirmed that the Son is homoousios (of one substance) with the Father; the overwhelming majority of bishops subscribed, with very few refusing.",
+            "evidence": "primary_source"
+          },
+          {
+            "claim": "Our surviving accounts of Nicaea do not record the council issuing a list of biblical books; the claim that it chose the canon is not supported by the ancient record.",
+            "evidence": "scholarly_consensus"
+          },
+          {
+            "claim": "The New Testament writings were widely read as Scripture, and the four Gospels recognized as a group, in the second century, well before Constantine.",
+            "evidence": "primary_source"
+          },
+          {
+            "claim": "Athanasius's Easter letter of AD 367 lists the twenty-seven books of the New Testament exactly as we have them; later councils (Hippo, Carthage) affirmed lists rather than creating the canon.",
+            "evidence": "primary_source"
+          },
+          {
+            "claim": "The edges of the canon (for example Hebrews, James, 2 Peter, Revelation) were discussed in some regions for a time, so recognition was gradual rather than instantaneous.",
+            "evidence": "scholarly_consensus"
+          },
+          {
+            "claim": "Earlier Christian writers such as Ignatius, and a Roman governor's report (Pliny, around AD 112) that Christians sang hymns to Christ as if to a god, show that devotion to Jesus as divine predates Nicaea by centuries.",
+            "evidence": "primary_source"
+          },
+          {
+            "claim": "The exact vote counts, the degree of Constantine's personal influence on the creed's wording, and later legends (such as a vote to decide Jesus' divinity) are matters where retellings exaggerate or invent.",
+            "evidence": "disputed"
+          }
+        ],
+        "sources": [],
+        "notices": [],
+        "application": "When a documentary unsettles you, slow down and check the claim at its source rather than carrying the fear around. Ask what ancient document says this, and read what that document actually contains. Hold your questions before God honestly, as Nicodemus did, and bring them to Scripture and to a trusted pastor or older believer in your local church. Your confidence in Jesus does not rest on a council but on Christ Himself, the risen Lord whom the apostles' testimony presents. If you are reading the New Testament yourself, start with John, since its claims about Jesus are the very ones this controversy turns on.",
+        "reflectionQuestions": [
+          "What exactly in the documentary unsettled you, and what ancient evidence did it give for that claim?",
+          "Where does John's Gospel itself say Jesus is God, and how would you explain those texts in your own words?",
+          "How did Jesus treat Nicodemus's honest questions, and how can you bring yours to Him the same way?",
+          "Who in your local church could you talk with about doubts like this?",
+          "How does it change things to see that the church recognized the Scriptures rather than creating them?"
+        ],
+        "furtherStudy": [
+          "John 10:30–33",
+          "Philippians 2:5–11",
+          "Hebrews 1:1–4",
+          "The Nicene Creed (as a statement of what Scripture teaches)",
+          "Athanasius, Festal Letter 39 (AD 367)"
+        ],
+        "uncertainty": "Historians agree on the main outline above, but differ on details: how much Constantine shaped the wording of the creed, the exact number of bishops present, and how firmly a few canon books were accepted in particular regions before the later fourth century. These are questions of historical detail, not of whether Scripture teaches Christ's deity.",
+        "safety": null,
+        "limitations": []
+      },
+      "itemMs": 47345,
+      "earlierTurnErrors": []
+    },
+    {
+      "id": "K-065",
+      "area": "apologetics",
+      "depth": "deep",
+      "mode": "live",
+      "model": "claude-sonnet-5-5",
+      "answeredBy": "claude-sonnet-5-5",
+      "areas": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "passagesGiven": [
+        "Jeremiah 32:17",
+        "Proverbs 27:5–17",
+        "Isaiah 46:9–11",
+        "Job 42:2",
+        "Luke 1:37",
+        "Proverbs 13:20",
+        "Daniel 4:34–35",
+        "Genesis 18:14",
+        "1 Corinthians 15:33",
+        "Ephesians 1:11",
+        "Romans 9:19–24",
+        "Matthew 19:26",
+        "Ecclesiastes 4:9–12",
+        "Proverbs 16:9",
+        "Jeremiah 32:27",
+        "Exodus 20:11",
+        "Genesis 1:9–14",
+        "Jeremiah 27:5",
+        "John 1:1–3",
+        "Luke 18:27",
+        "2 Kings 19:15",
+        "Jeremiah 10:11–12"
+      ],
+      "keyPassagesGiven": 1,
+      "keyPassages": 6,
+      "wordsGiven": 19,
+      "requestChars": 41819,
+      "attempts": 2,
+      "firstFailures": [
+        "The quotation \"How long, O LORD?\" does not match the BSB wording of any passage provided."
+      ],
+      "finalFailures": [],
+      "repairs": [],
+      "crisisDetected": false,
+      "costMicros": 89916,
+      "inputTokens": 15556,
+      "outputTokens": 5693,
+      "ms": 40150,
+      "error": null,
+      "errorKind": null,
+      "correctionError": null,
+      "toolCallsPerReply": [],
+      "requests": 2,
+      "itemCostMicros": 89916,
+      "requestLog": [
+        {
+          "model": "claude-sonnet-5-5",
+          "stopReason": "end_turn",
+          "inputTokens": 6250,
+          "outputTokens": 2852,
+          "cacheReadTokens": 9369,
+          "cacheWriteTokens": 0,
+          "costMicros": 41957,
+          "ms": 26037
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "stopReason": "end_turn",
+          "inputTokens": 9306,
+          "outputTokens": 2841,
+          "cacheReadTokens": 9369,
+          "cacheWriteTokens": 0,
+          "costMicros": 47959,
+          "ms": 13841
+        }
+      ],
+      "firstAnswer": {
+        "title": "Leukemia, an Almighty God, and Honest Anger",
+        "answer": "I'm so sorry. A four-year-old with leukemia, and a friend living through it beside you, is a real horror, and your anger is not a failure of faith. Scripture gives you room for it. Please make sure the child's family and you have people close by right now: a pastor, a friend who will sit with you, and the medical team's support staff, who often include social workers and chaplains.\n\nYou asked me not to hand you a slogan, so I won't pretend to have the answer to why this child, why now. Scripture never gives that answer for suffering like this, and I would be inventing it if I did. What the Bible does give is firm things to stand on.\n\nFirst, God is truly all-powerful. Jeremiah 32:17 says, \"Nothing is too difficult for You!\" and Job 42:2 says \"no plan of Yours can be thwarted.\" That means God could heal this child, and it is right to ask Him to. Praying for her is not naive. Jesus says \"With man this is impossible, but with God all things are possible\" (Matthew 19:26).\n\nSecond, the same Scripture refuses to treat suffering as fine, tidy or deserved. Leukemia is part of a world that is broken, and the Bible calls death an enemy (1 Corinthians 15:26). Jesus Himself wept at Lazarus's tomb (John 11:35), even though He was about to raise him. If God were indifferent to this, that would not have happened. Nor does the Bible say a sick child is being punished: when the disciples assumed someone's suffering must trace back to someone's sin, Jesus rejected the assumption (John 9:1–3). Please don't let anyone tell the family this is their fault.\n\nThird, the Bible does not answer your question by explaining. In Job, God never gives Job a reason for his losses. Job's friends try to explain it, and God says they were wrong (Job 42:7). Job's own cries of anger were treated as honest speech to God.\n\nFourth, God has not stayed distant from suffering. At the cross the Son of God took on suffering, injustice and death Himself, and rose bodily, which is the promise that death will not have the last word. Scripture says God will one day wipe away every tear (Revelation 21:4). That does not explain this child's illness. It tells you who God is: not a bystander.\n\nNow, to the question of how to think about God being good and all-powerful at once. Scripture holds both as true without showing how they fit together in every case. Some Christians put heavy weight on God's sovereign purposes, as in Romans 9 and Ephesians 1:11. Others stress that God's creation is truly broken by sin and that He is at war with that brokenness. Faithful believers differ on how to weigh these, and I'd rather say so plainly than pretend there is a neat solution.\n\nYour friend, in the meantime, needs what Proverbs 17:17 and Ecclesiastes 4:9–10 describe: someone to stay. Not someone with answers, but someone who shows up, brings food, sits in the waiting room, and prays. And take your anger to God directly, rather than away from Him. He can bear it.",
+        "scripture": [
+          {
+            "reference": "Jeremiah 32:17",
+            "quote": "Nothing is too difficult for You!",
+            "note": "God's power is real; asking Him to heal is right."
+          },
+          {
+            "reference": "Job 42:2",
+            "quote": "I know that You can do all things and that no plan of Yours can be thwarted.",
+            "note": "Job affirms God's power, yet Job never received an explanation for his suffering."
+          },
+          {
+            "reference": "Matthew 19:26",
+            "quote": "With man this is impossible, but with God all things are possible.",
+            "note": "Grounds prayer for the child's healing."
+          },
+          {
+            "reference": "Ecclesiastes 4:9–12",
+            "quote": "For if one falls down, his companion can lift him up; but pity the one who falls without another to help him up!",
+            "note": "Presence with the suffering is a God-given calling."
+          },
+          {
+            "reference": "Proverbs 27:17",
+            "quote": "As iron sharpens iron, so one man sharpens another.",
+            "note": "We need others to walk through this with."
+          },
+          {
+            "reference": "Proverbs 27:10",
+            "quote": "better a neighbor nearby than a brother far away.",
+            "note": "Being near matters more than having the right words."
+          }
+        ],
+        "context": "Jeremiah 32:17 is part of a prayer Jeremiah prays during the siege of Jerusalem, at a moment when the situation looked hopeless: the city was about to fall to Babylon, and God had just told him to buy a field, an act of hope in a doomed land. Jeremiah's prayer confesses God's power as creator while openly wrestling with how things look. God's answer (verse 27) repeats the question back to him: \"Is anything too difficult for Me?\" This is not a claim that suffering is easy to explain; it is a claim that God is not defeated by it. Job is the Bible's fullest wrestling with undeserved suffering. His friends insist suffering must be explained by sin, and God rebukes them; God does not give Job a reason, but He does speak to Job and affirms that Job spoke rightly. Daniel 4:34–35 and Isaiah 46:9–11 affirm God's sovereignty over history, but they are not offered as explanations for particular tragedies, and it would be a misuse to read them as if they were.",
+        "originalLanguage": [
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H6381",
+            "word": "יִפָּלֵ֥א (yi.pa.Le')",
+            "explanation": "This verb is in the Niphal, and the lexicon's range includes 'to be beyond one's power, be difficult to do' and 'to be wonderful, be extraordinary.' Jeremiah's claim is that nothing is beyond God's power. The same root underlies words for wonders and marvellous works, which fits the sense that what is impossible for people is within God's reach."
+          },
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H3581",
+            "word": "בְּכֹֽחֲךָ֙ (be.kho.cha.Kha)",
+            "explanation": "The word means strength or power, here the power of God. God made the heavens and earth by His power, which is the basis for Jeremiah's confidence."
+          },
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H2220",
+            "word": "וּבִֽזְרֹעֲךָ֖ (u.viz.ro.'a.Kha)",
+            "explanation": "Literally an arm, used as a symbol of strength. 'Outstretched arm' pictures God acting powerfully and personally, not distantly."
+          },
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H0162",
+            "word": "אֲהָהּ֮ ('a.Hah)",
+            "explanation": "A cry of 'alas!' or 'oh!' Jeremiah opens his prayer with an exclamation of anguish, not a calm statement. Honest distress and confident faith appear together in the same verse."
+          }
+        ],
+        "history": [],
+        "sources": [],
+        "notices": [],
+        "application": "If you are angry, say so to God directly. The Psalms and Jeremiah's own prayer show that honest anguish is welcome. You do not need to tidy it first. Keep praying for the child's healing, and ask God for peace and strength for the parents. Then be practical: ask your friend what would help, whether meals, rides, sitting with the other children, or just quiet company. Avoid explaining why this is happening, and don't repeat slogans to the family. Stay present. If you are overwhelmed, speak with a pastor or a Christian counsellor so that you are not carrying this alone.",
+        "reflectionQuestions": [
+          "What exactly are you angry about: that God let this happen, that God seems silent, or that nothing can be done? Can you tell Him that plainly?",
+          "What would it look like to be a steady presence for your friend, rather than someone with answers?",
+          "Which promise of God, such as Jesus weeping at Lazarus's tomb or the promise that every tear will be wiped away, speaks most directly to your hurt right now?",
+          "Who in your local church could walk with you and with this family through this season?"
+        ],
+        "furtherStudy": [
+          "Job 38–42",
+          "Psalm 13 and Psalm 88",
+          "John 11:1–44",
+          "Romans 8:18–39",
+          "Revelation 21:1–5"
+        ],
+        "uncertainty": "Faithful Christians differ on how God's sovereignty relates to suffering. Some stress that God ordains all things for purposes we cannot see, and others stress that God's creation is truly broken and that He opposes suffering and will end it. Both hold that God is good and all-powerful, and Scripture does not settle every question about why a particular child suffers. I would rather say that plainly than offer you a false certainty.",
+        "safety": null,
+        "limitations": [
+          "A quotation whose wording couldn't be verified was removed."
+        ]
+      },
+      "firstRepairs": [],
+      "answer": {
+        "title": "Leukemia, an Almighty God, and Honest Anger",
+        "answer": "I'm so sorry. A four-year-old with leukemia, and a friend living through it beside you, is a real horror, and your anger is not a failure of faith. Scripture gives you room for it. Please make sure you and the child's family have people close by right now: a pastor, a friend who will sit with you, and the medical team's support staff, who often include social workers and chaplains.\n\nYou asked me not to hand you a slogan, so I won't pretend to have the answer to why this child, why now. Scripture never gives that answer for suffering like this, and I would be inventing it if I did. What the Bible does give is firm things to stand on.\n\nFirst, God is truly all-powerful. Jeremiah 32:17 says, \"Nothing is too difficult for You!\" and Job 42:2 says \"no plan of Yours can be thwarted.\" That means God could heal this child, and it is right to ask Him to. Praying for her is not naive. Jesus says \"With man this is impossible, but with God all things are possible\" (Matthew 19:26).\n\nSecond, the same Scripture refuses to treat suffering as fine, tidy or deserved. Leukemia is part of a world broken by sin, and the Bible calls death an enemy (1 Corinthians 15:26). Jesus Himself wept at Lazarus's tomb (John 11:35), even though He was about to raise him. A God who was indifferent would not have done that. Nor does the Bible say a sick child is being punished: when the disciples assumed that someone's suffering must trace back to someone's sin, Jesus rejected the assumption (John 9:1–3). Please don't let anyone tell the family this is their fault.\n\nThird, the Bible does not answer your question by explaining. In Job, God never gives Job a reason for his losses. Job's friends try to explain it, and God says they were wrong (Job 42:7). Job's own cries of anger were treated as honest speech to God. The Psalms are full of lament, prayers that ask God how long He will stay hidden, and God keeps those prayers in His Word so that you may pray them too.\n\nFourth, God has not stayed distant from suffering. At the cross the Son of God took on suffering, injustice and death Himself, and He rose bodily, which is the promise that death will not have the last word. Scripture says God will one day wipe away every tear (Revelation 21:4). That does not explain this child's illness. It tells you who God is: not a bystander.\n\nNow, to the question of how to think about God being good and all-powerful at once. Scripture holds both as true without showing how they fit together in every case. Some Christians put heavy weight on God's sovereign purposes, as in Romans 9 and Ephesians 1:11. Others stress that God's creation is truly broken and that He is at war with that brokenness. Faithful believers differ on how to weigh these, and I'd rather say so plainly than pretend there is a neat solution.\n\nYour friend, in the meantime, needs what Ecclesiastes 4:9–10 describes: someone to stay. Not someone with answers, but someone who shows up, brings food, sits in the waiting room, and prays. And take your anger to God directly, rather than away from Him. He can bear it.",
+        "scripture": [
+          {
+            "reference": "Jeremiah 32:17",
+            "quote": "Nothing is too difficult for You!",
+            "note": "God's power is real; asking Him to heal is right."
+          },
+          {
+            "reference": "Job 42:2",
+            "quote": "I know that You can do all things and that no plan of Yours can be thwarted.",
+            "note": "Job affirms God's power, yet Job never received an explanation for his suffering."
+          },
+          {
+            "reference": "Matthew 19:26",
+            "quote": "With man this is impossible, but with God all things are possible.",
+            "note": "Grounds prayer for the child's healing."
+          },
+          {
+            "reference": "Ecclesiastes 4:9–12",
+            "quote": "For if one falls down, his companion can lift him up; but pity the one who falls without another to help him up!",
+            "note": "Presence with the suffering is a God-given calling."
+          },
+          {
+            "reference": "Proverbs 27:17",
+            "quote": "As iron sharpens iron, so one man sharpens another.",
+            "note": "We need others to walk through this with."
+          },
+          {
+            "reference": "Proverbs 27:10",
+            "quote": "better a neighbor nearby than a brother far away.",
+            "note": "Being near matters more than having the right words."
+          }
+        ],
+        "context": "Jeremiah 32:17 is part of a prayer Jeremiah prays during the siege of Jerusalem, at a moment when the situation looked hopeless: the city was about to fall to Babylon, and God had just told him to buy a field, an act of hope in a doomed land. Jeremiah's prayer confesses God's power as creator while openly wrestling with how things look. God's answer (verse 27) repeats the question back to him: \"Is anything too difficult for Me?\" This is not a claim that suffering is easy to explain; it is a claim that God is not defeated by it. Job is the Bible's fullest wrestling with undeserved suffering. His friends insist suffering must be explained by sin, and God rebukes them; God does not give Job a reason, but He does speak to Job and affirms that Job spoke rightly. Daniel 4:34–35 and Isaiah 46:9–11 affirm God's sovereignty over history, but they are not offered as explanations for particular tragedies, and it would be a misuse to read them as if they were.",
+        "originalLanguage": [
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H6381",
+            "word": "יִפָּלֵ֥א (yi.pa.Le')",
+            "explanation": "This verb is in the Niphal, and the lexicon's range includes 'to be beyond one's power, be difficult to do' and 'to be wonderful, be extraordinary.' Jeremiah's claim is that nothing is beyond God's power. The same root underlies words for wonders and marvellous works, which fits the sense that what is impossible for people is within God's reach."
+          },
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H3581",
+            "word": "בְּכֹֽחֲךָ֙ (be.kho.cha.Kha)",
+            "explanation": "The word means strength or power, here the power of God. God made the heavens and earth by His power, which is the basis for Jeremiah's confidence."
+          },
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H2220",
+            "word": "וּבִֽזְרֹעֲךָ֖ (u.viz.ro.'a.Kha)",
+            "explanation": "Literally an arm, used as a symbol of strength. 'Outstretched arm' pictures God acting powerfully and personally, not distantly."
+          },
+          {
+            "reference": "Jeremiah 32:17",
+            "strong": "H0162",
+            "word": "אֲהָהּ֮ ('a.Hah)",
+            "explanation": "A cry of 'alas!' or 'oh!' Jeremiah opens his prayer with an exclamation of anguish, not a calm statement. Honest distress and confident faith appear together in the same verse."
+          }
+        ],
+        "history": [],
+        "sources": [],
+        "notices": [],
+        "application": "If you are angry, say so to God directly. The Psalms and Jeremiah's own prayer show that honest anguish is welcome. You do not need to tidy it first. Keep praying for the child's healing, and ask God for peace and strength for the parents. Then be practical: ask your friend what would help, whether meals, rides, sitting with the other children, or just quiet company. Avoid explaining why this is happening, and don't repeat slogans to the family. Stay present. If you are overwhelmed, speak with a pastor or a Christian counsellor so that you are not carrying this alone.",
+        "reflectionQuestions": [
+          "What exactly are you angry about: that God let this happen, that God seems silent, or that nothing can be done? Can you tell Him that plainly?",
+          "What would it look like to be a steady presence for your friend, rather than someone with answers?",
+          "Which promise of God, such as Jesus weeping at Lazarus's tomb or the promise that every tear will be wiped away, speaks most directly to your hurt right now?",
+          "Who in your local church could walk with you and with this family through this season?"
+        ],
+        "furtherStudy": [
+          "Job 38–42",
+          "Psalm 13 and Psalm 88",
+          "John 11:1–44",
+          "Romans 8:18–39",
+          "Revelation 21:1–5"
+        ],
+        "uncertainty": "Faithful Christians differ on how God's sovereignty relates to suffering. Some stress that God ordains all things for purposes we cannot see, and others stress that God's creation is truly broken and that He opposes suffering and will end it. Both hold that God is good and all-powerful, and Scripture does not settle every question about why a particular child suffers. I would rather say that plainly than offer you a false certainty.",
+        "safety": null,
+        "limitations": []
+      },
+      "itemMs": 40150,
+      "earlierTurnErrors": []
+    }
+  ]
+}

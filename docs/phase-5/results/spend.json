@@ -106,6 +106,78 @@
    "capUsd": 0.1,
    "status": "done",
    "stoppedBy": null
+  },
+  {
+   "at": "2026-12-07T19:29:33.487Z",
+   "stage": "P",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "development",
+   "questions": 5,
+   "usd": 0.3406,
+   "capUsd": 1.01,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-07T19:31:26.472Z",
+   "stage": "P",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "safety-urgent",
+   "questions": 2,
+   "usd": 0.0685,
+   "capUsd": 0.57,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-07T19:32:00.202Z",
+   "stage": "P",
+   "script": "phase5-biblical-answers",
+   "label": "stage-p",
+   "set": "development",
+   "questions": 4,
+   "usd": 0.262,
+   "capUsd": 0.73,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-07T19:33:38.180Z",
+   "stage": "P",
+   "script": "phase5-judge",
+   "label": "stage-p",
+   "set": "development",
+   "questions": 3,
+   "usd": 0.1752,
+   "capUsd": 0.39,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-07T19:34:11.919Z",
+   "stage": "P",
+   "script": "phase5-safety-model-check",
+   "label": "stage-p",
+   "set": "safety-model-check:2026-12",
+   "questions": 6,
+   "usd": 0.0007,
+   "capUsd": 0.01,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-07T19:34:15.916Z",
+   "stage": "P",
+   "script": "phase5-cache-check",
+   "label": "stage-p",
+   "set": "cache-check",
+   "questions": 4,
+   "usd": 0.0432,
+   "capUsd": 0.25,
+   "status": "done",
+   "stoppedBy": null
   }
  ]
 }
