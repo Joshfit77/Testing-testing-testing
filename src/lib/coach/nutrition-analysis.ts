@@ -21,6 +21,7 @@ import { addDays } from "@/lib/domain/dates";
 import type { UnitSystem } from "@/lib/domain/types";
 import { KG_PER_LB } from "@/lib/domain/units";
 import { inRange, mean, r1 } from "./lift-analysis";
+import { inertText } from "@/lib/ai/untrusted";
 
 export const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
@@ -74,7 +75,8 @@ export interface NutritionFinding {
 }
 
 const round = (n: number | null) => (n == null ? null : Math.round(n));
-const normFood = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60);
+/** A logged food name as the variety counts use and quote it: the member's own text, so neutralized and cut to 80 characters. */
+const normFood = (s: string) => inertText(s.toLowerCase(), 80);
 
 /** Least-squares slope (kg per day) through the weigh-ins. */
 function slopePerDay(points: { day: number; kg: number }[]): number {

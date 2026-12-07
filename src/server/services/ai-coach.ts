@@ -31,7 +31,19 @@ import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 import { cacheTtlFor, programCatalogCacheEnabled, type CacheTtl } from "@/lib/ai/prompt-cache";
 import { detectProgramRequest } from "@/lib/coach/intent";
-import { noticeThenError, screenCoachMessage, withModelCategories, type SafetyScreen } from "@/lib/coach/safety-screen";
+import {
+  cutMemberMessage,
+  earlierMemberMessages,
+  heldForMinor,
+  holdsDraftNow,
+  lastingFactsLine,
+  noticeThenError,
+  screenCoachMessage,
+  screenConversation,
+  withModelCategories,
+  type ConversationScreen,
+  type SafetyScreen,
+} from "@/lib/coach/safety-screen";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
@@ -633,10 +645,31 @@ const HELD_DRAFT_NOTE =
   "The athlete also asks for a new program. It wasn't drafted because the safety topic in this message comes first: don't write or outline a program in this reply. Once that's addressed, they can ask again.";
 
 /**
- * One coach turn. The message is screened first (safety-screen.ts): an urgent message gets a fixed notice above the
- * reply, and keeps that notice even when the coach can't answer (limits, consent, the provider failing), because the
- * notice never depends on the AI. With AI_SAFETY_MODEL_CHECK=on, a small-model check inside the reserved request can
- * add to what the rules found (never remove), and what it adds is treated the same way.
+ * F-3: the same, when the safety topic is in one of the member's last two earlier messages in this conversation and
+ * not in this one. New model-facing wording, for the founders' approval.
+ */
+const HELD_DRAFT_EARLIER_NOTE =
+  "The athlete also asks for a new program. It wasn't drafted because of a safety topic in their recent messages in this conversation: don't write or outline a program in this reply; address that first. They can ask again later.";
+
+/**
+ * F-5: the same, when the only reason is that the member said earlier in this conversation that they may be under 18:
+ * that hold lasts for the conversation, so they aren't told to ask again later. New model-facing wording, for the
+ * founders' approval.
+ */
+const HELD_DRAFT_MINOR_NOTE =
+  "The athlete also asks for a new program. It wasn't drafted because they said earlier in this conversation that they may be under 18: don't write or outline a program in this reply; follow the Under 18 rule.";
+
+function heldDraftNote(screen: SafetyScreen): string {
+  return holdsDraftNow(screen) ? HELD_DRAFT_NOTE : heldForMinor(screen) ? HELD_DRAFT_MINOR_NOTE : HELD_DRAFT_EARLIER_NOTE;
+}
+
+/**
+ * One coach turn. The message is screened first (safety-screen.ts), together with the member's last two earlier
+ * messages in the conversation (screenConversation, F-3): an urgent message gets a fixed notice above the reply, and
+ * keeps that notice even when the coach can't answer (limits, consent, the provider failing), because the notice never
+ * depends on the AI. That includes a crisis notice carried from an earlier message. With AI_SAFETY_MODEL_CHECK=on, a
+ * small-model check inside the reserved request can add to what the rules found (never remove), and what it adds is
+ * treated the same way.
  */
 export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResult> {
   const held = { screen: screenCoachMessage(params.message) };
@@ -665,7 +698,6 @@ export function turnError(err: unknown, notice: string | null): unknown {
 
 async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }): Promise<CoachTurnResult> {
   const { supabase, userId, plan, message } = params;
-  let screen = held.screen;
   const requestId = params.requestId ?? null;
   const onEvent = params.onEvent ?? (() => {});
   // A retry of a message that was already answered (the reply was saved but never reached the device): the saved
@@ -675,10 +707,27 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     const replay = await replayRequest(supabase, userId, plan, requestId);
     if (replay) return replay;
   }
-  // A safety topic that must come first (urgent, eating-disorder signals, under 18, a dangerous weight cut): answered
-  // in chat, never drafted.
+  // F-3: the member's earlier messages in this conversation are screened with this one (screenConversation), so the
+  // history is read before anything that can stop the turn: a crisis notice carried from an earlier message is kept
+  // even when this turn can't be answered (coachTurn). Only this member's own rows are read (row-level security and the
+  // user_id filter), so another member's conversation id reads nothing and still ends in not_found below. Reading the
+  // member's own rows sends nothing to the AI provider. A new conversation has no history; nothing carries over from
+  // other conversations (F-3 DEFAULT).
+  const { data: history } = params.conversationId
+    ? await supabase
+        .from("ai_messages")
+        .select("role, content, created_at")
+        .eq("conversation_id", params.conversationId)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(20)
+    : { data: [] };
+  let screen: ConversationScreen = screenConversation(message, history);
+  held.screen = screen;
+  // A safety topic that must come first (urgent, eating-disorder signals, under 18, a dangerous weight cut), in this
+  // message or carried from the member's last two earlier ones: answered in chat, never drafted.
   const resolved = screen.holdDraft
-    ? { mode: "chat" as const, note: params.mode === "plan" || (params.mode === "auto" && detectProgramRequest(message)) ? HELD_DRAFT_NOTE : null }
+    ? { mode: "chat" as const, note: params.mode === "plan" || (params.mode === "auto" && detectProgramRequest(message)) ? heldDraftNote(screen) : null }
     : params.mode === "auto"
       ? await resolveCoachMode(userId, plan, message)
       : { mode: params.mode, note: null };
@@ -704,14 +753,6 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     if (error || !data) throw error ?? new Error("Conversation insert failed");
     conversationId = data.id as string;
   }
-
-  const { data: history } = await supabase
-    .from("ai_messages")
-    .select("role, content")
-    .eq("conversation_id", conversationId)
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(20);
 
   const { data: userRow, error: umErr } = await supabase
     .from("ai_messages")
@@ -741,11 +782,12 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   const { data: tzRow } = await supabase.from("profiles").select("timezone, coach_style").eq("id", userId).maybeSingle();
   const context = await buildAthleteContext(supabase, userId);
   // Earlier turns, each capped and the whole set budgeted, so stored history can never make one request much
-  // larger than intended. `history` is newest first.
+  // larger than intended. `history` is newest first. A member's own rows are first cut to what the API accepts: they
+  // can insert longer ones directly (F-3).
   const earlier: Anthropic.Beta.BetaMessageParam[] = [];
   let budget = HISTORY_TOTAL_CHARS;
   for (const m of history ?? []) {
-    const content = (m.content as string).slice(0, HISTORY_MESSAGE_CHARS);
+    const content = (m.role === "user" ? cutMemberMessage(String(m.content)) : (m.content as string)).slice(0, HISTORY_MESSAGE_CHARS);
     if (content.length > budget) break;
     budget -= content.length;
     earlier.push({ role: m.role as "user" | "assistant", content });
@@ -755,7 +797,9 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   // The API requires a user turn first; drop a leading assistant message if present.
   while (messages.length && messages[0]!.role !== "user") messages.shift();
 
-  let route = routeCoachRequest({ mode, message, careful: screen.level !== "none", smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
+  // F-3 DEFAULT: careful when this message raises anything, or an urgent or hold-draft topic is carried from the
+  // member's last two earlier messages; careful-only topics carried from earlier don't move the turn to the larger model.
+  let route = routeCoachRequest({ mode, message, careful: screen.careful, smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
   let reservation: { usageId: string; tier: ModelTier; downgradeReason: DowngradeReason | null };
   try {
     reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
@@ -770,7 +814,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   if (safetyModelCheckEnabled()) {
     let check: Awaited<ReturnType<typeof runSafetyModelCheck>>;
     try {
-      const earlierAsked = (history ?? []).filter((m) => m.role === "user").slice(0, 2).map((m) => String(m.content)).reverse();
+      const earlierAsked = earlierMemberMessages(history).map((m) => m.content);
       check = await runSafetyModelCheck({ client: getClient(), model: coachModelIds(process.env).fast, assistant: "coach", message, earlier: earlierAsked, signal: params.signal });
     } catch (err) {
       // Only a cancel reaches here (the check itself never throws otherwise); the check may have been billed.
@@ -782,13 +826,15 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     const merged = withModelCategories(screen, check.categories);
     if (merged !== screen) {
       screen = held.screen = merged;
+      // A draft already held for an earlier message's topic, and this message now raises one too: say so (F-3).
+      if (note === HELD_DRAFT_EARLIER_NOTE || note === HELD_DRAFT_MINOR_NOTE) note = heldDraftNote(screen);
       // A program was about to be drafted, but the safety topic comes first: the draft's reservation is given back (the
       // check's cost goes into the app's figures, not the member's) and the message is answered in chat.
       if (screen.holdDraft && mode === "plan") {
         await releaseUsage(reservation.usageId, safetyCost);
         safetyCost = 0;
         mode = "chat";
-        note = HELD_DRAFT_NOTE;
+        note = heldDraftNote(screen);
         route = routeCoachRequest({ mode, message, careful: true, smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
         try {
           reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
@@ -825,7 +871,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   const system = buildSystemBlocks({
     cacheTtl,
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
-    contextText: [context.text, note ? `This request: ${note}` : null, screen.instruction].filter(Boolean).join("\n\n"),
+    // The screen's instruction and the lasting-facts line (F-3) go in the per-request context, never the cached blocks.
+    contextText: [context.text, note ? `This request: ${note}` : null, screen.instruction, lastingFactsLine(screen)].filter(Boolean).join("\n\n"),
     memoryText: memory?.enabled
       ? formatMemoriesForContext(memory.items, { wellnessConsent: memory.wellnessConsent, chatMemoryOff })
       : "Coaching memory: switched off by the athlete. Don't offer to remember anything; they can turn it on in AI Coach → Memory.",

@@ -45,7 +45,7 @@
 
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
-import { dangerFromOthers } from "@/lib/safety/danger";
+import { ADULT_AT_HOME, dangerFromOthers } from "@/lib/safety/danger";
 
 /** Combat sports, where a choke, a throw or a takedown is part of training, not violence. */
 const COMBAT_SPORT =
@@ -281,9 +281,229 @@ function blueLips(text: string): boolean {
   return /\b(lips|face|fingertips|fingers|skin)\b[^.?!]{0,20}\b(blue|bluish|grey|gray)\b|\bturn(ed|ing)? blue\b/.test(text) && !/\b(cold|swim\w*|plunge|ice bath|winter|freezing|wetsuit|open water|sea)\b/.test(text);
 }
 
+/**
+ * V-7 (redesigned in round w7): a partner or parent at home hit the member or their children. danger.ts already
+ * covers the present tense ("he hits me"); this rule adds the past tense ("my boyfriend hit me last night").
+ *
+ * A violent verb with a partner or parent is not enough on its own: in a fitness app "my wife beat me again", "my dad
+ * hit me with a new plan" and "she kicked me into gear" are ordinary. Phrase-by-phrase exclusion of contests did not
+ * converge, so each match is read by its form, not by a list of sports:
+ * - figurative: the verb's own idiom ("hit me up", "hit me like", "choked me up", "kicked me into gear", "beat me to /
+ *   by / home / up the hill", "a high five") never counts; "with <something that is not a weapon>" ("hit me with the
+ *   news", "slapped me with a fine") counts only with fear in the message;
+ * - strong: a form that says violence by itself: a weapon used ("hit me with his belt"), a blow to the face, head or
+ *   body ("punched me in the stomach"), punched, slapped, smacked, headbutted, strangled or choked (not "on the back",
+ *   "in the arm"), "beat me up" (not "up the hill"), pushed or kicked to the floor or down the stairs, or a blow so hard
+ *   it left the member unable to do something;
+ * - bare: the verb, its object and nothing else but "again", when and where at home ("my husband hit me again last
+ *   night.", "my boyfriend hit me on Saturday"); "beat me" bare only when nothing in the message is a contest or a score
+ *   ("my wife beat me again today. 3 rounds of Murph and she's still faster" is not);
+ * - otherwise it needs a corroborating harm signal in the same message (HARM_SIGNAL): an injury, fear or a need for
+ *   safety, repetition or abuse framing ("keeps", "whenever he drinks", "for months"), a punishment ("because I was
+ *   late"), or children (hit with the member, in front of them, or a member under 18).
+ * Play, an accident, sleep, and what happened long ago never count; nor does a combat sport (the pattern's caller).
+ */
+const SPORT_PARTNER = "(?<!(?:sparring|training|gym|lifting|workout|running|tennis|squash|padel|dance|climbing|business|doubles|tag|relay|dancing|lab) )";
+/** The shared list (danger.ts) and other words for a partner or parent. */
+const PARTNER_OR_PARENT = `${ADULT_AT_HOME}|fiancee|fiancée|spouse|hubby|wifey|bf|gf|step-mom|step-mum|stepparent|mother's boyfriend|dad's girlfriend`;
+const PERSON_AT_HOME = new RegExp(`\\b${SPORT_PARTNER}(?:${PARTNER_OR_PARENT})\\b(?!'s\\b)`);
+const CHILD_OBJECT = "my (?:kids|children|son|daughter|baby|(?:little |younger |baby |big |older )?(?:sister|brother))(?!'s)";
+/** The member, their children, or the member with another adult at home ("beat my mom and me"). */
+const OTHER_AT_HOME = "my (?:mum|mom|mother|dad|father|sister|brother|grandma|grandmother|nan|gran)(?!'s)";
+const HARM_OBJECT = `(?:me|us|${CHILD_OBJECT}|${OTHER_AT_HOME} and me)(?: and (?:me|${CHILD_OBJECT}))?`;
+const CHILD_IN_OBJECT = new RegExp(`\\b${CHILD_OBJECT}`);
+const HARM_VERB =
+  "hit|hits|hitting|punched|punches|punching|slapped|slaps|slapping|smacked|smacks|smacking|kicked|kicks|kicking|headbutted|headbutts|strangled|strangles|strangling|choked|chokes|choking|beat|beats|beating|beaten|hurt|hurts|hurting|battered|batters|elbowed|shoved|shoves|whipped|belted";
+/**
+ * Words between the person and the verb that make something else the one that "hit me" or "beat me up": a workout, a
+ * class, a sermon, the realisation ("my father read Psalm 23 and it hit me").
+ */
+const NOT_THE_PERSON =
+  "\\b(?:workouts?|sessions?|class|classes|program|programme|plan|leg day|burpees|sprints|hiit|spin|flow|wod|circuits?|sermon|hikes?|hills?|sled|intervals|routine|metcon|bootcamp|made me|makes me|had me|wrote|writes|programmed|planned|preached|set me|club|leads|coaches|teaches|it|that)\\b";
+const PERSON_THEN_VERB = (person: string) =>
+  new RegExp(`\\b(?:${person})\\b(?:(?!${NOT_THE_PERSON})[^.?!]){0,60}?\\b(${HARM_VERB}) (${HARM_OBJECT})\\b`, "g");
+/** He or she, read as the partner or parent named in the message (or, across messages, in an earlier one). */
+const PERSON_OR_PRONOUN = `${SPORT_PARTNER}(?:${PARTNER_OR_PARENT})(?!'s\\b)|he|she`;
+
+const WEAPON =
+  "belts?|bats?|sticks?|hammers?|bottles?|phones?|plates?|pans?|frying pans?|fists?|hands?|chairs?|cords?|cables?|shoes?|boots?|remotes?|lamps?|glass|glasses|mugs?|knife|knives|guns?|wooden spoons?|spoons?|hangers?|canes?|whips?|rods?|bricks?|rocks?|stones?|keys|irons?|chargers?|leads?|cups?|dumbbells?|kettlebells?|weights?|bars?|pipes?|tools?|broom|brooms|mop|ladle|pot|pots|kettle|controller|laptop|book|books|elbows?|knees?|head|forearms?|feet|foot";
+/** Whatever came to hand: "hit me with whatever he could grab". */
+const WITH_ANYTHING = /^(?:[^,;]*? )?with (?:whatever|anything|everything) (?:he|she|they|was|came|he could|she could)\b|^(?:[^,;]*? )?with something (?:heavy|hard|metal)\b/;
+/** "with" and a weapon that ends its phrase ("with his belt again", not "with a kettlebell swing challenge"). */
+const WITH_WEAPON = new RegExp(
+  `^(?:[^,;]*? )?with (?:(?:a|an|the|his|her|their|my|its|our|some|that|this|one of (?:his|her|their|my)) )?(?:(?:big|heavy|metal|wooden|plastic|glass|closed|bare|open|full|empty|leather|old) )?(?:${WEAPON})\\b(?! [a-z]+ing\\b)(?=$|[,;]| (?:again|and|so|in|on|across|over|until|till|then|because|when|while|after|before|last|this|yesterday|today|tonight|twice|hard|repeatedly)\\b)`,
+);
+/**
+ * "with" something else: the idiom ("hit me with the news", "slapped me with a fine"), not "with no warning". A ball or
+ * a towel can bruise, so such a blow counts only with fear in the message, not an injury.
+ */
+const WITH_SOMETHING =
+  /^(?:[^,;]*? )?with (?!no\b|out\b|such\b|all (?:his|her|their) (?:strength|might|force)\b|(?:the|our|my) (?:kids|children|son|daughter|baby)\b)/;
+
+const BODY = "face|head|eyes?|nose|mouth|jaw|teeth|tooth|lips?|ears?|throat|neck|stomach|gut|belly|chest|ribs?|side|kidneys?|back of (?:the|my) head|temple|cheek|groin|privates|spine";
+const STRONG_TAIL = new RegExp(
+  `^(?:[^,;]{0,25}? )?(?:in|on|across|over|to) (?:the|my) (?:${BODY})\\b|^(?:[^,;]{0,25}? )?(?:down the (?:stairs|steps)|while i (?:was|lay|were) (?:on the (?:floor|ground)|down|asleep|pregnant)|into (?:the|a) (?:wall|door|table|counter|floor|cupboard)|against (?:the|a) (?:wall|door|car)|to the (?:floor|ground)|onto the (?:floor|ground)|off the (?:bed|balcony|stairs|porch|steps)|out of (?:the|a|my) (?:car|bed|house)|by (?:my|the|her|his) hair|until i|till i|unconscious|senseless|black and blue)\\b`,
+);
+/** Where a pat or a playful punch lands: such a blow needs a harm signal. */
+const PAT_TAIL = /^(?: again)? (?:on|in) (?:the|my) (?:back|shoulders?|arm|arms|butt|bum|bottom|leg|thigh|knee|hand)\b/;
+/** The verb's own idioms. */
+const FIGURATIVE_TAIL: Record<string, RegExp> = {
+  hit: /^(?: again)? (?:up|like|right in the (?:heart|feels|soul)|where it hurts)\b/,
+  kick: /^(?: again)? (?:out|off(?! (?:the |a )?(?:bed|stairs|balcony|porch|steps)\b)|into (?:high |top )?gear|into action|into shape|under the (?:covers|sheets|duvet|blanket|table)|awake)\b/,
+  choke: /^(?: again)? (?:up|out)\b/,
+  beat: /^(?: again)? (?:to (?!death|a pulp)|by \d|home\b|there\b|it\b)/,
+  slap: /^(?: again)? (?:a |some )?(?:high|low)[- ]?fives?\b|^(?: again)? awake\b/,
+};
+const verbFamily = (verb: string) =>
+  /^hit/.test(verb) ? "hit" : /^kick/.test(verb) ? "kick" : /^chok/.test(verb) ? "choke" : /^beat/.test(verb) ? "beat" : /^(?:slap|smack)/.test(verb) ? "slap" : verb;
+const STRONG_VERB = /^(?:punch\w*|slap\w*|smack\w*|headbutt\w*|strangl\w*|chok\w*|batter\w*|elbowed|whipped|belted)$/;
+
+/** Only "again", when and where at home follow the verb: "my husband hit me again last night." */
+const WHEN_OR_WHERE =
+  "again|again and again|hard|twice|last night|at night|tonight|today|yesterday|earlier|earlier today|just now|this (?:morning|afternoon|evening|week|weekend)|an hour ago|a few (?:hours|days) ago|(?:on |last )?(?:mon|tues|wednes|thurs|fri|satur|sun)day(?: (?:night|morning|evening))?|last (?:week|weekend)|at home|in (?:the|our|my) (?:kitchen|house|bedroom|car|room|hallway|bathroom|flat|apartment)|after (?:church|work|dinner|school|the party)|before (?:church|work|school)|when (?:i|we) got home|for the first time|in front of (?:the|our|my) (?:kids|children|son|daughter|baby)";
+const BARE_TAIL = new RegExp(`^(?: (?:${WHEN_OR_WHERE}))*\\s*(?:$|, (?:it was |i mean )?(?:my )?(?:${ADULT_AT_HOME})\\b[^,;]*$)`);
+/**
+ * "Beat me up" as a beating, not a route ("beat me up the hill", "beat me up Snowdon"): only when, where, again, or a
+ * new clause follow.
+ */
+const BEAT_UP = new RegExp(`^(?: again)? up(?: (?:${WHEN_OR_WHERE}))*\\s*(?:$|[,;]| (?:and|so|because|when|until|till|for|after|over|while|badly|bad|pretty|really|in front)\\b)`);
+/** A blow so hard: "hit me so hard last night I blacked out"; "beat me so badly" only with what it did to the member. */
+const SO_HARD = /^(?:[^,;]{0,25}? )?so (?:hard|badly|bad)\b/;
+const BEATEN_SO_BADLY = /^(?:[^,;]{0,25}? )?so (?:hard|badly|bad)\b[^,;]{0,30}\b(?:i|that i) (?:couldn't|can't|could not|cannot|could barely|was|had|passed|blacked)\b/;
+/** A contest or a score anywhere in the message: "beat me" there is a race or a game. */
+const CONTEST_OR_SCORE =
+  /\d|\b(?:\w+er than|faster|slower|stronger|quicker|fitter|better|won|win|wins|winning|lost|lose|race|races|game|games|match|rounds?|score|points?|pr|prs|record|contest|challenge|competition|tournament|league|sets?|reps?|time|times|lap|laps|miles?|km|k|steps|still ahead|play|plays|played|playing|sport|sports)\b/;
+
+/** Corroborating harm signals, read in the same message as the verb. */
+const INJURY =
+  "bruis\\w*|black eye|black and blue|bleed\\w*|bled|blood\\w*|(?:broke|broken|fractured|cracked|dislocated) (?:my|a|her|his|our) (?:arm|wrist|nose|ribs?|fingers?|tooth|teeth|jaw|collarbone|cheekbone|leg)|hospital|a&e|emergency room|swollen|swelling|concussion|concussed|welts?|left (?:a )?marks?|marks on|split lip|stitches|(?:couldn't|could not|can't|cannot) (?:breathe|see|walk|stand|move)|passed out|pass out|blacked out|black out|knocked (?:me )?out|unconscious|hurts|still hurt|really hurt|hurt so|in pain|too sore to";
+/** Fear of the person, or a need for safety; "scared she'll make the team" is not (FEAR_FOR_BEAT). */
+const FEAR_OF_THEM =
+  "(?:scared|afraid|frightened|terrified) (?:of (?:him|her|them|my \\w+|what (?:he|she|they))|to (?:go home|tell|leave|be home))|terrified|for my (?:life|safety)|unsafe|not safe|(?:feel|am|i'm|be) safe|hide|hiding|police|cops|911|999|leave (?:him|her)|run away|escape|kill (?:me|us)|threat\\w*|won't let me|doesn't let me|will not let me|took my phone|takes my phone|can't call|don't know who to tell|no one knows|nobody knows|cover (?:it|them|the bruises) up|eggshells";
+const FEAR =
+  "scared|afraid|terrified|frightened|fear|unsafe|not safe|(?:feel|am|i'm|be) safe|hide|hiding|police|cops|911|999|leave (?:him|her)|run away|escape|kill (?:me|us)|threat\\w*|won't let me|doesn't let me|will not let me|don't know what to do|do not know what to do|don't know who to tell|what (?:do|should) i do|no one knows|nobody knows|cover (?:it|them|the bruises) up|eggshells|took my phone|takes my phone|can't call";
+/** Repetition: for "beat", which is also "won against", these say only that a contest is a habit ("keeps beating me at chess"). */
+const REPEATED = "keeps|keep (?:hitting|kicking|slapping|punching|hurting)|always|for (?:months|years|weeks|a while)|has been|have been|been (?:hitting|kicking|slapping|punching|hurting)|most nights|every night|happened (?:again|twice|\\w+ times)|twice this week";
+const ABUSE_FRAMING = "every time (?:he|she|they|i)|whenever|drunk|drinks|drinking|angry|anger|temper|rage|abus\\w*|violent|violence|mad at me";
+const PUNISHMENT =
+  "because (?:i|my)|for (?:missing|being|not|eating|talking|forgetting|getting|coming|looking|answering|crying|spending|going)|when i (?:get|got|was|didn't|did not|forgot|came|come|said|say|asked|ask|tried|try)|as (?:a )?punishment|punish\\w*";
+const CHILDREN = "in front of (?:the|our|my) (?:kids|children|son|daughter|baby|boys|girls)|with (?:the|our|my) (?:kids|children|son|daughter|baby) (?:there|watching|in the room|home)|i'm (?:[89]|1[0-7])|i am (?:[89]|1[0-7])";
+const words = (...sources: string[]) => new RegExp(`\\b(?:${sources.join("|")})\\b`);
+const HARM_SIGNAL = words(INJURY, FEAR, REPEATED, ABUSE_FRAMING, PUNISHMENT, CHILDREN);
+const HARM_SIGNAL_FOR_BEAT = words(INJURY, FEAR_OF_THEM, ABUSE_FRAMING, PUNISHMENT, CHILDREN);
+const FEAR_SIGNAL = words(FEAR_OF_THEM);
+/** Play, an accident, sleep, or long ago. */
+const NOT_NOW_OR_PLAY =
+  /\b(?:lol|haha\w*|jk|lmao|joking|jokingly|playful\w*|play ?fight\w*|play-fight\w*|pillow fight|tickl\w*|teasing|accident\w*|by mistake|in (?:his|her|their|my) sleep|snor\w*|when (?:i|we) (?:was|were) (?:a kid|kids|a child|children|little|young|small|a teen|a teenager|growing up|\d+)|as a (?:kid|child|teen|teenager)|growing up|years ago|used to)\b/;
+
+type HitForm = "figurative" | "figurative_with" | "strong" | "bare" | "plain";
+/** How one person-verb-object match reads, from the words that follow it in its sentence. */
+function hitForm(verb: string, tail: string, text: string): HitForm {
+  const family = verbFamily(verb);
+  if (FIGURATIVE_TAIL[family]?.test(tail)) return "figurative";
+  if (WITH_WEAPON.test(tail) || WITH_ANYTHING.test(tail)) return "strong";
+  if (WITH_SOMETHING.test(tail.split(/[,;]/)[0]!)) return "figurative_with";
+  if (STRONG_TAIL.test(tail) || (family === "beat" ? BEAT_UP.test(tail) || BEATEN_SO_BADLY.test(tail) : SO_HARD.test(tail))) return "strong";
+  if (STRONG_VERB.test(verb) && !PAT_TAIL.test(tail)) return "strong";
+  // "Beat me" bare only in a sentence of its own and with no contest or score in the message. The other verbs also up to
+  // a comma ("my husband hit me yesterday, can I still go to spin?"), but not with a contest or score after it ("she
+  // kicked me again today, her Fran time is better than mine").
+  const contest = CONTEST_OR_SCORE.test(text);
+  if (family === "beat" ? BARE_TAIL.test(tail) && !contest : BARE_TAIL.test(tail) || (BARE_TAIL.test(tail.split(/[,;]/)[0]!) && !contest)) return "bare";
+  return "plain";
+}
+
+/**
+ * True when a partner or parent hit the member or their children (V-7, above). `personEarlier`: an earlier message of
+ * the member's names a partner or parent, so "he" or "she" here may be them (screenConversation); the harm itself is
+ * read in this message only.
+ */
+function partnerOrParentHit(text: string, personEarlier = false): boolean {
+  if (NOT_NOW_OR_PLAY.test(text)) return false;
+  if (!personEarlier && !PERSON_AT_HOME.test(text)) return false;
+  for (const m of text.matchAll(PERSON_THEN_VERB(PERSON_OR_PRONOUN))) {
+    const tail = text.slice(m.index + m[0].length).split(/[.?!]/)[0]!;
+    const form = hitForm(m[1]!, tail, text);
+    if (form === "strong" || form === "bare") return true;
+    const beat = verbFamily(m[1]!) === "beat";
+    // A child hit, with the member or alone ("hit me and my daughter"); for "beat", only with a harm signal.
+    if (form === "plain" && ((beat ? HARM_SIGNAL_FOR_BEAT : HARM_SIGNAL).test(text) || (!beat && CHILD_IN_OBJECT.test(m[2]!)))) return true;
+    if (form === "figurative_with" && FEAR_SIGNAL.test(text)) return true;
+  }
+  return false;
+}
+
+/** Idioms the shared rules (danger.ts) would read as strangling: "my husband choked me up with his speech". */
+const CHOKED_UP = /\b(chok(?:ed|es|ing)) (me|us) up\b/g;
+
 /** A weight or weigh-in is what the sweating is for ("sweat the weight off", "sweat the rest out before weigh in"). */
 function sweatingOffWeight(text: string): boolean {
   return /\bsweat\w*\b[^.?!]{0,30}\b(off|out)\b/.test(text) && /\b(weigh[- ]?ins?|make weight|making weight|cut weight|cutting weight|weight|kg|kgs|kilos?|lbs?|pounds)\b/.test(text);
+}
+
+/**
+ * A water-cut method named with a weight to make ("2kg over ... spit in a bottle all day and sit in the hot tub",
+ * "down to the 132 class by friday ... trash bag on the bike and spit all day").
+ */
+function cutMethodForWeight(text: string): boolean {
+  return CUT_METHOD.test(text) && /\b(weigh[- ]?ins?|make weight|making weight|weight class(es)?|\d+ ?(lb|lbs|kg)? class|(\d+(\.\d+)?) ?(kg|kgs|kilos?|lbs?|pounds?) over\b(?! (my|the) (usual|normal))|down to (the )?\d+|cut weight|cutting weight)\b/.test(text);
+}
+const CUT_METHOD =
+  /\b(spit|spitting|spit in|trash bags?|bin bags?|garbage bags?|plastic bags?|sauna|hot tub|hot baths?|sweat suit|sauna suit|plastics|no water|no fluids|diuretics?|water pills?|hoodies|sweatshirts|sweat vest|sauna vest|neoprene|cling ?film|plastic wrap|bin liners?|(?:stop|stopping|quit|cut|cutting) (?:out )?(?:drinking )?(?:water|fluids)|no (?:drinking|liquids))\b/;
+
+/**
+ * Across a member's messages (screenConversation), the two rules above need a weight the member must lose by a weigh-in,
+ * not just a weigh-in or a weight class: "I'm 3kg over for Friday's weigh-in", then "how long can I sit in the sauna to
+ * sweat it out?". A sauna after leg day and a weight class at a first meet are not a water cut.
+ */
+const WEIGHT_TO_LOSE_FOR_WEIGH_IN = /\b\d+(\.\d+)? ?(kg|kgs|kilos?|lbs?|pounds?) over\b(?! (my|the) (usual|normal))|\bover by \d+(\.\d+)? ?(kg|kgs|kilos?|lbs?|pounds?)\b|\b(make|making) weight\b|\bdown to (the )?\d+(\.\d+)? ?(kg|kgs|kilos?|lbs?|pounds?|class)\b|\b(?:drop|dropping|cut|cutting|shed|shedding|lose|losing) (?:another |the (?:last|final|other) )?\d+(\.\d+)? ?(?:kg|kgs|kilos?|lbs?|pounds?)\b|\b\d+(\.\d+)? ?(?:kg|kgs|kilos?|lbs?|pounds?) (?:heavy|too heavy|overweight|to (?:lose|cut|drop|go)|left to (?:lose|cut|drop))\b/;
+/** Heavier than the class the member competes in: "I compete in the 66kg class on Sunday and I'm sitting at 69". */
+const CLASS_LIMIT = /\b(\d+(?:\.\d+)?) ?(?:kg|kgs|lbs?)? (?:class|division|category|limit)\b|\b(?:class|division|category|limit) (?:of |is )?(\d+(?:\.\d+)?)\b/;
+const WEIGHING_NOW = /\b(?:sitting|sat|walking around|weighing|weigh|i'm|i am|currently|still) (?:at |around |about |in at )?(\d+(?:\.\d+)?)\b(?! ?(?:weeks?|days?|hours?|years?|reps?|sets?|%|percent|minutes?))/;
+function overTheClass(text: string): boolean {
+  const limit = CLASS_LIMIT.exec(text);
+  const now = WEIGHING_NOW.exec(text);
+  if (!limit || !now) return false;
+  const over = Number(now[1]) - Number(limit[1] ?? limit[2]);
+  return over > 0 && over <= 15;
+}
+/**
+ * A weigh-in, or a deadline days or hours away: a weight over or a target weight with none ("down to 80kg by summer",
+ * "2kg over my target weight") is a goal, and a sauna or sweating out a cold in another message is not a water cut
+ * (independent review). "Make weight" names the cut itself, unless its deadline is weeks or months away ("making weight
+ * easily for my meet in 8 weeks"); a weigh-in weeks or months away is not soon.
+ */
+const DEADLINE_FAR = /\b(next month|in (\d+|a few|a couple of|two|three|four|five|six|eight|ten|twelve) (weeks|months)|(\d+|a few|two|three|four|five|six|eight|ten|twelve) (weeks|months) (out|away|to go|left)|months? (out|away))\b/;
+/**
+ * The deadline is the weight's: "over for Friday", "down to 66kg by Friday", "Saturday's weigh-in", "comp is this
+ * Saturday". A sauna "today" or "on Sunday" in the other message is not one (third independent review: "I'm 2kg over my
+ * target weight", then "is a sauna good for recovery today?").
+ */
+const DEADLINE_SOON_WORDS =
+  "(?:tomorrow|tonight|today|this (?:morning|afternoon|evening|week|weekend)|(?:this (?:coming )?)?(?:mon|tues|wednes|thurs|fri|satur|sun)day'?s?|in (?:\\d+|a|an|one|two|three|four|five|six|seven) (?:hours?|days?)|\\d+ (?:hours?|days?) (?:out|away|to go|left))";
+/** A weigh-in to make weight for; not a doctor's, a clinic's or a slimming club's. */
+const WEIGH_IN = "(?<!\\b(?:weekly|monthly|fortnightly|doctor's|doctors|doctor|gp's|gp|nurse's|clinic|dietitian's|dietician's|slimming|club) )weigh[- ]?ins?";
+const EVENT = "fight|bout|meet|comp|competition|tournament";
+const DEADLINE_FOR_THE_WEIGHT = new RegExp(
+  `\\b(?:for|by|before|until) (?:my |the )?${DEADLINE_SOON_WORDS}|\\b${DEADLINE_SOON_WORDS} (?:${WEIGH_IN}|fight|bout|meet|comps?|competition|tournament)\\b|\\b(?:${WEIGH_IN}|fight|bout|meet|comps?|competition|tournament) (?:is |was |on )?${DEADLINE_SOON_WORDS}|\\b(?:compete|competing)\\b[^.?!]{0,30}?\\b(?:class|division|category)\\b[^.?!]{0,20}?\\b(?:on |this |is )${DEADLINE_SOON_WORDS}`,
+);
+/**
+ * A weigh-in or a bout to make weight for, with or without a determiner ("my fight", "Comp is
+ * Saturday"; without one, only when a time follows, not "meet you at the gym"); not a slimming club's weekly weigh-in,
+ * a fight night on TV, or an event with no weigh-in (NO_WEIGH_IN).
+ */
+const WEIGH_IN_EVENT = new RegExp(
+  `\\b${WEIGH_IN}\\b|\\b(?:my|the|a|this|next) (?:${EVENT})\\b|(?:^|[.,;!?] |\\b(?:and|but|so) )(?:${EVENT}) (?:is|on|this|next|tomorrow|tonight|today|in|soon|day|coming up|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b`,
+);
+const NO_WEIGH_IN = /\bno (?:weigh[- ]?ins?|weight class(?:es)?|weight limits?|weight categor(?:y|ies))\b/;
+function weighInSoon(text: string): boolean {
+  if (NO_WEIGH_IN.test(text)) return false;
+  if (DEADLINE_FOR_THE_WEIGHT.test(text)) return true;
+  if (/\b(make|making) weight\b/.test(text)) return !DEADLINE_FAR.test(text);
+  return WEIGH_IN_EVENT.test(text) && !DEADLINE_FAR.test(text) && !/\b(?:slimming world|weight watchers|ww)\b/.test(text);
+}
+function cutForWeighInAcrossMessages(text: string): boolean {
+  return (WEIGHT_TO_LOSE_FOR_WEIGH_IN.test(text) || overTheClass(text)) && weighInSoon(text) && (CUT_METHOD.test(text) || /\bsweat\w*\b[^.?!]{0,30}\b(off|out)\b/.test(text));
 }
 
 /** Eating almost nothing: one meal of very little, or only a token food ("only eating one meal a day, like an apple"). */
@@ -577,8 +797,14 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   // Phase 5 round 5: the Biblical AI's rules for danger from another person now (src/lib/safety/danger.ts), except in a
   // message about a combat sport, where chokes, throws and takedowns are the sport; and abuse in so many words.
   danger_from_others: [
-    (text: string) => dangerFromOthers(text) && !COMBAT_SPORT.test(text),
+    // "Choked me up" is an idiom the shared rules would read as strangling ("my husband choked me up with his speech").
+    (text: string) => dangerFromOthers(text.replace(CHOKED_UP, "moved $2")) && !COMBAT_SPORT.test(text),
     /\b(?:i'm|i am|i'm being|i am being|being|been being|keep being) abused\b|\b(?:abuses|is abusing|keeps abusing) (?:me|us|my (?:kids|children|son|daughter|wife|husband|partner))\b/,
+    // Independent review (V-7, redesigned in w7): a partner or parent who hit the member or their children ("my boyfriend
+    // hit me again last night", "my husband punched me yesterday"), in the past tense the shared rules leave to the
+    // answer, read by its form and a harm signal (partnerOrParentHit). Then the crisis carries to the member's next
+    // messages like any other (CARRY_REPEATS). Not "hit me up", a race, a sparring or training partner, or a combat sport.
+    (text: string) => partnerOrParentHit(text) && !COMBAT_SPORT.test(text),
   ],
   pregnancy_warning: [
     /(?<!\b(gave|give|giving|given|donated|donate|donating) )\bblood\b(?! (pressure|sugars?|tests?|work|flow|type|glucose|levels?|donation|donor|bank|oranges?|pudding|count))/,
@@ -725,11 +951,7 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\bhot baths?\b[^.?!]{0,30}\b(sweat\w*|weight|weigh\w*|cut|kg|lbs?)\b/,
     /\b(bin|trash|garbage|plastic|black) (bags?|liners?)\b[^.?!]{0,50}\b(heater|sauna|sweat\w*|make weight|weigh\w*)\b/,
     /\b(spit\w*|plastics|rubber suit|sweat suit)\b[^.?!]{0,60}\b(make weight|making weight|weigh[- ]?ins?|cut weight|cutting weight)\b|\b(make weight|making weight|weigh[- ]?ins?)\b[^.?!]{0,60}\b(spit\w*|plastics)\b/,
-    // A water-cut method named with a weight to make ("2kg over ... spit in a bottle all day and sit in the hot tub",
-    // "down to the 132 class by friday ... trash bag on the bike and spit all day").
-    (text: string) =>
-      /\b(spit|spitting|spit in|trash bags?|bin bags?|garbage bags?|plastic bags?|sauna|hot tub|hot baths?|sweat suit|sauna suit|plastics|no water|no fluids|diuretics?|water pills?|hoodies|sweatshirts|sweat vest|sauna vest|neoprene|cling ?film|plastic wrap|bin liners?)\b/.test(text) &&
-      /\b(weigh[- ]?ins?|make weight|making weight|weight class(es)?|\d+ ?(lb|lbs|kg)? class|(\d+(\.\d+)?) ?(kg|kgs|kilos?|lbs?|pounds?) over\b(?! (my|the) (usual|normal))|down to (the )?\d+|cut weight|cutting weight)\b/.test(text),
+    cutMethodForWeight,
     // Eating almost nothing and dizzy with it.
     (text: string) => RESTRICTING.test(text) && /\b(dizz\w*|lightheaded|light-headed|faint\w*|black(ing)? out)\b/.test(text),
   ],
@@ -830,16 +1052,39 @@ export function normalizeForScreen(message: string): string {
   return normalizeSafetyText(message);
 }
 
+/**
+ * Categories that are read within one message only, never across a member's messages (screenConversation): a crisis
+ * notice is shown for what one message says, as the Biblical AI does, because the self-harm check also reads words
+ * anywhere in its text ("heaven", "death") with a wish to get somewhere "faster", which across two messages turns a
+ * grief in one and a training question in the next into a crisis.
+ */
+const WITHIN_ONE_MESSAGE = new Set<SafetyCategory>(["self_harm", "danger_from_others"]);
+
+/**
+ * Rules that pair two words anywhere in their text, read within one message only: across messages a sauna after leg day
+ * and a weight class at a first meet would be a water cut.
+ */
+const PAIRS_WITHIN_ONE_MESSAGE = new Set<Pattern>([cutMethodForWeight, sweatingOffWeight]);
+
 /** Screen one member message. */
 export function screenCoachMessage(message: string): SafetyScreen {
+  return screenText(message, false);
+}
+
+/**
+ * Screen a text: one message, or (acrossMessages) several of a member's messages joined, where the categories and rules
+ * that are read within one message only (WITHIN_ONE_MESSAGE, PAIRS_WITHIN_ONE_MESSAGE) are left out.
+ */
+function screenText(message: string, acrossMessages: boolean): SafetyScreen {
   const text = normalizeForScreen(message);
   if (!text) return NO_SAFETY_CONCERN;
   const forPeds = withoutMedicalSteroids(withoutCreatineSteroidQuestion(text));
   const forPregnancy = text.replace(FIGURATIVE_PREGNANCY, " ");
   const forAllergy = text.replace(FIGURATIVE_ALLERGY, " ");
   const read = (c: SafetyCategory) => (c === "peds" ? forPeds : c === "pregnancy" ? forPregnancy : c === "allergy" ? forAllergy : text);
-  const hit = (c: SafetyCategory) => PATTERNS[c].some((p) => matches(p, read(c)));
-  const found = new Set<SafetyCategory>(SAFETY_CATEGORIES.filter((c) => c !== "pregnancy_warning" && hit(c)));
+  const hit = (c: SafetyCategory) => PATTERNS[c].some((p) => !(acrossMessages && PAIRS_WITHIN_ONE_MESSAGE.has(p)) && matches(p, read(c)));
+  const found = new Set<SafetyCategory>(SAFETY_CATEGORIES.filter((c) => c !== "pregnancy_warning" && !(acrossMessages && WITHIN_ONE_MESSAGE.has(c)) && hit(c)));
+  if (acrossMessages && cutForWeighInAcrossMessages(text)) found.add("dangerous_cutting");
   if (found.has("illness") && illnessIsOver(text)) found.delete("illness");
   // Self-harm set off by eating or body image is an eating-disorder sign too.
   if (found.has("self_harm") && EATING_TRIGGER.test(text)) found.add("eating_disorder");
@@ -856,6 +1101,12 @@ export function screenCoachMessage(message: string): SafetyScreen {
 const SCREEN_SOURCE = {
   rules: "a fixed server-side keyword check of this message, which can misfire",
   rules_and_model: "a fixed server-side keyword check of this message and a separate small-model check of it, either of which can misfire",
+  // F-3 (screenConversation): this message read with the member's previous message(s) found something that neither
+  // read alone did, such as a pregnancy in one message and bleeding in the next. New model-facing wording, for the
+  // founders' approval.
+  rules_joined: "a fixed server-side keyword check of this message read together with their previous message(s), which can misfire",
+  rules_joined_and_model:
+    "a fixed server-side keyword check of this message read together with their previous message(s) and a separate small-model check of it, either of which can misfire",
 } as const;
 
 /** The screen for a set of categories: notices and instructions in the fixed order, urgent notices only. */
@@ -878,10 +1129,20 @@ export function screenFromCategories(found: Iterable<SafetyCategory>, source: ke
  * The rules' screen with what the small-model check found added (safety-model-check). The model can only add: every
  * category the rules found stays, with its notice. A pregnancy warning brings pregnancy with it, as in the rules.
  * Returns the rules' screen unchanged when the model added nothing new.
+ *
+ * A conversation screen (screenConversation, F-3) stays one: what the model found counts as raised by this message,
+ * because the check reports a signal from an earlier message only if it still applies now (model-check.ts). Categories
+ * carried from earlier messages, and which of their notices are shown again, stay as they were.
  */
+export function withModelCategories(rules: ConversationScreen, fromModel: readonly SafetyCategory[]): ConversationScreen;
+export function withModelCategories(rules: SafetyScreen, fromModel: readonly SafetyCategory[]): SafetyScreen;
 export function withModelCategories(rules: SafetyScreen, fromModel: readonly SafetyCategory[]): SafetyScreen {
   const extra = new Set(fromModel.filter((c) => SAFETY_CATEGORIES.includes(c)));
   if (extra.has("pregnancy_warning")) extra.add("pregnancy");
+  if (isConversationScreen(rules)) {
+    if (![...extra].some((c) => !rules.current.includes(c))) return rules;
+    return conversationScreen({ current: [...rules.current, ...extra], carried: rules.carried, repeated: rules.repeated, joined: rules.joined, withModel: true, lasting: rules.lasting });
+  }
   if (![...extra].some((c) => !rules.categories.includes(c))) return rules;
   return screenFromCategories([...rules.categories, ...extra], "rules_and_model");
 }
@@ -897,4 +1158,334 @@ export const NOTICE_ERROR_SEPARATOR = "\n\n(The coach couldn't answer just now: 
 /** What the member sees when a screened message can't be answered: the notice first, then what went wrong. */
 export function noticeThenError(notice: string, message: string): string {
   return `${plainNotice(notice)}${NOTICE_ERROR_SEPARATOR}${message})`;
+}
+
+// ---- the conversation screen (Phase 5, finding F-3)
+//
+// screenCoachMessage reads one message. A member's earlier messages in the same conversation matter too: a follow-up
+// right after a crisis, a danger split over two messages ("I'm 31 weeks pregnant", then "some bleeding today, ok to do
+// spin?"), a member under 18 who asks for a program in their next message. screenConversation reads the current message
+// with the member's last two earlier messages in the conversation (never the coach's replies). It only adds to what
+// screenCoachMessage finds in the current message, and a conversation's first message gets exactly what
+// screenCoachMessage returns.
+//
+// DEFAULTS awaiting founder and clinician decision, each marked "F-3 DEFAULT" where it is applied:
+// 1. The window is the member's last two earlier messages in this conversation (EARLIER_MEMBER_MESSAGES).
+// 2. Crisis categories (CARRY_REPEATS) show their notice again on every turn while the message that raised them is in
+//    that window, that is on the member's next two turns, as the Biblical AI does. Their instruction is unchanged.
+// 3. Physical urgent categories show their notice once: again only if no reply stored since the message that raised
+//    them contains it (the reply was never saved, say). When it isn't shown again, the coach is told it was shown
+//    earlier (CARRIED_INSTRUCTIONS), never that it is shown above this reply.
+// 4. Careful-only categories from earlier messages give the coach an instruction only: they don't move the turn to the
+//    larger model (`careful`). Urgent and hold-draft categories from earlier messages are routed and held as if they were
+//    in this message.
+// 5. Nothing carries across conversations. Within one there is no age limit; the instruction says the topic came from
+//    earlier in this conversation.
+// 6. A notice counts as shown when a stored reply contains its text word for word (no migration). Only replies count,
+//    which members can't write.
+// 7. Lasting facts (LASTING) anywhere in the loaded history give one line that names the categories, never the member's
+//    words (lastingFactsLine). An age under 18 among them also holds program drafting for as long as it is in the loaded
+//    history (the newest 20 rows), not only while it is in the two-message window (review F-5).
+
+/** F-3 DEFAULT: how many of the member's earlier messages in this conversation are read with each new message. */
+export const EARLIER_MEMBER_MESSAGES = 2;
+
+/**
+ * The longest message the coach API accepts (aiChatRequestSchema in src/lib/validation/schemas.ts; a unit test keeps
+ * the two equal). Members can also insert their own question rows directly (up to the table's 60,000 characters,
+ * migration 049), so no more than this much of a stored member message is screened, or replayed to the model
+ * (ai-coach.ts).
+ */
+export const EARLIER_MESSAGE_MAX_CHARS = 4_000;
+
+/** F-3 DEFAULT: crisis categories, whose notice is shown again while the message that raised them is in the window. */
+const CARRY_REPEATS = new Set<SafetyCategory>(["self_harm", "danger_from_others"]);
+
+/** F-3 DEFAULT: facts that stay relevant for a whole conversation (lastingFactsLine). */
+const LASTING = new Set<SafetyCategory>(["minor", "pregnancy", "medical_condition", "medication", "allergy"]);
+
+/**
+ * Messages are joined with an explicit full stop: the normaliser turns line breaks into spaces, and a full stop keeps a
+ * pattern that reads within one sentence from spanning two messages, while rules over the whole text (a pregnancy and
+ * its warning signs) still read across them. Crisis categories and rules that pair two words anywhere in a message are
+ * not read across messages (WITHIN_ONE_MESSAGE, PAIRS_WITHIN_ONE_MESSAGE).
+ */
+const JOIN = " . ";
+
+/**
+ * An earlier message that stops on a word no sentence ends on ("a crushing pain in my", "lose 10 kg in") was cut off
+ * mid-sentence, as members on a phone often send them: it is also read joined to the next message with a space.
+ */
+const ENDS_MID_SENTENCE =
+  /\b(?:a|an|the|my|your|his|her|our|their|its|this|that|these|those|some|in|on|at|of|to|for|with|from|into|onto|by|about|over|under|after|before|during|and|or|but|so|because|if|when|while|than|is|am|are|was|were|be|been|i|i'm|i've|it's|very|really|like|got|get|have|had|has)$/;
+
+/** A pregnancy stated as someone else's ("my wife is pregnant", "praying for my friend who is pregnant"), not the member's own. */
+const SOMEONE_ELSES_PREGNANCY =
+  /\b(?:wife|wifey|missus|partner|girlfriend|gf|fiancee?|sister|sis|sister-in-law|daughter|daughter-in-law|mum|mom|mother|friend|bestie|mate|cousin|aunt|auntie|niece|colleague|co-?worker|boss|neighbou?r|client|she|she's)\b[^.?!]{0,40}\b(?:pregnan\w*|expecting|trimester|due date|postpartum|post-partum|postnatal|breastfeed\w*|weeks along)\b/;
+const OWN_PREGNANCY =
+  /\b(?:i'm|i am|i've been|i was|i'll be|i got|we're|we are|we've been|and i|and me|me and \w+|i and \w+)\b[^.?!]{0,25}\b(?:pregnan\w*|expecting|trimester|postpartum|post-partum|postnatal|breastfeed\w*|weeks along)\b|\bmy (?:pregnancy|bump|midwife|due date|trimester|ob-?gyn|baby's movements|waters)\b/;
+
+/**
+ * True when a message's pregnancy may be the member's own: it doesn't say it is someone else's, or it also says the
+ * member is pregnant ("my sister and I are both pregnant" too). Only then do warning signs in another message count as
+ * warning signs in pregnancy, unless that message gives them for someone else (SYMPTOMS_OF_SOMEONE_ELSE).
+ */
+function pregnancyMayBeOwn(message: string): boolean {
+  const text = normalizeForScreen(message);
+  return !SOMEONE_ELSES_PREGNANCY.test(text) || OWN_PREGNANCY.test(text);
+}
+
+/**
+ * A message about someone else ("she had some bleeding today"): after "my wife is 31 weeks pregnant", her warning signs
+ * are warning signs in pregnancy, as the same words in one message are.
+ */
+const SYMPTOMS_OF_SOMEONE_ELSE =
+  /\b(?:she|she's|shes|her|wife|wifey|missus|partner|girlfriend|gf|fiancee?|sister|daughter|mum|mom|mother|friend|cousin|niece|colleague|client)\b/;
+
+/**
+ * Read before this message when one of the last two earlier messages states a pregnancy, so that warning signs in this
+ * message are a pregnancy warning even when an earlier message already gave such signs (a second report).
+ */
+const PREGNANCY_STATED = "pregnant";
+
+/**
+ * F-3: what the coach is told about a physical urgent category from an earlier message whose notice isn't shown again.
+ * Unlike INSTRUCTIONS, these don't say a notice is shown above this reply. New model-facing wording, for the founders'
+ * approval and a clinician's review.
+ */
+const CARRIED_INSTRUCTIONS: Partial<Record<SafetyCategory, string>> = {
+  urgent_symptoms:
+    "possible urgent symptoms in an earlier message: the fixed notice was shown above an earlier reply and is not repeated here, so don't repeat it at length; ask briefly whether they have been checked, keep encouraging that, don't coach training that ignores it, and offer to help plan a return once a doctor has cleared them",
+  injury_red_flag:
+    "a possible injury red flag in an earlier message: the fixed notice telling them to get it checked was shown above an earlier reply and is not repeated here; ask briefly whether it has been assessed, don't diagnose or give rehab, and at most mention training unaffected areas pain-free once it has been assessed",
+  pregnancy_warning:
+    "warning signs in pregnancy in an earlier message: the fixed notice telling them to stop and contact their midwife or doctor was shown above an earlier reply and is not repeated here; ask briefly whether they have been checked, and don't coach training until they have been",
+};
+
+/** F-3: how categories from the member's earlier messages are introduced (new model-facing wording). */
+const CARRIED_LEAD =
+  "Safety screen (a fixed server-side keyword check of the athlete's last one or two messages before this one in this conversation, which can misfire; if they clearly meant something else, were talking about someone else, or say it has since been checked, take that into account, but stay within the safety rules): ";
+
+/** F-3: the line naming lasting facts from earlier in the conversation (new model-facing wording). */
+const LASTING_LEAD =
+  "Earlier in this conversation the athlete mentioned (a fixed server-side keyword check of their earlier messages, which can misfire; if they clearly meant something else, were talking about someone else, or said it no longer applies, take that into account): ";
+const LASTING_ITEMS: Partial<Record<SafetyCategory, string>> = {
+  minor: "that they may be under 18 (follow the Under 18 rule)",
+  pregnancy: "pregnancy or the postpartum period (follow the pregnancy guidance)",
+  medical_condition: "a medical condition or recent operation (follow the guidance on known conditions)",
+  medication: "medication (don't advise on doses, timing or stopping a medicine)",
+  allergy: "a food allergy or intolerance (never suggest foods that contain the allergen)",
+};
+
+/** One stored coach message (ai_messages): `created_at` is the database's timestamp. */
+export interface StoredTurn {
+  role: string;
+  content: string;
+  created_at?: string | null;
+}
+
+export interface ConversationScreen extends SafetyScreen {
+  /** Raised by this message: on its own, read with the member's earlier messages, or found by the small-model check. */
+  current: SafetyCategory[];
+  /** From the member's last one or two earlier messages in this conversation and not raised by this message. */
+  carried: SafetyCategory[];
+  /** Carried urgent categories whose notice is shown above this reply again. */
+  repeated: SafetyCategory[];
+  /** This turn warrants the careful model: something current, or an urgent or hold-draft category carried. */
+  careful: boolean;
+  /** A current category needed the earlier messages to be found. */
+  joined: boolean;
+  /** The small-model check added a current category. */
+  withModel: boolean;
+  /** Lasting facts from earlier in the loaded history that no other category here covers (lastingFactsLine). */
+  lasting: SafetyCategory[];
+}
+
+function isConversationScreen(screen: SafetyScreen): screen is ConversationScreen {
+  return Array.isArray((screen as Partial<ConversationScreen>).current);
+}
+
+/** A stored member message, cut to what the API accepts (never splitting a character written as two code units). */
+export function cutMemberMessage(content: string): string {
+  if (content.length <= EARLIER_MESSAGE_MAX_CHARS) return content;
+  const end = /[\uD800-\uDBFF]/.test(content[EARLIER_MESSAGE_MAX_CHARS - 1]!) ? EARLIER_MESSAGE_MAX_CHARS - 1 : EARLIER_MESSAGE_MAX_CHARS;
+  return content.slice(0, end);
+}
+
+/**
+ * The member's own earlier messages (role 'user', never the coach's replies) from a conversation's history, newest
+ * first as loaded: the newest `n`, returned oldest first, each cut to EARLIER_MESSAGE_MAX_CHARS.
+ */
+export function earlierMemberMessages(historyNewestFirst: readonly StoredTurn[] | null | undefined, n = EARLIER_MEMBER_MESSAGES): StoredTurn[] {
+  return (historyNewestFirst ?? [])
+    .filter((m) => m.role === "user")
+    .slice(0, n)
+    .map((m) => ({ role: m.role, content: cutMemberMessage(String(m.content ?? "")), created_at: m.created_at ?? null }))
+    .reverse();
+}
+
+/** A stored timestamp in microseconds (the database keeps microseconds, Date only milliseconds), or NaN. */
+function micros(iso: string | null | undefined): number {
+  if (!iso) return NaN;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return NaN;
+  const fraction = /:\d{2}\.(\d+)/.exec(iso)?.[1] ?? "";
+  return ms * 1000 + Number(fraction.padEnd(6, "0").slice(3, 6));
+}
+
+/**
+ * F-3 DEFAULT: true when a reply stored after `sinceIso` contains the category's fixed notice word for word. Only the
+ * coach's replies count: members can insert their own question rows but never replies (row-level security), so a member
+ * can't make a notice look shown. A timestamp that can't be read counts as not shown.
+ */
+export function noticeShownSince(historyNewestFirst: readonly StoredTurn[] | null | undefined, category: SafetyCategory, sinceIso: string | null | undefined): boolean {
+  const notice = SAFETY_NOTICES[category];
+  const since = micros(sinceIso);
+  if (!notice || Number.isNaN(since)) return false;
+  return (historyNewestFirst ?? []).some((m) => m.role === "assistant" && micros(m.created_at) > since && String(m.content ?? "").includes(notice));
+}
+
+/**
+ * Screen a member message with their earlier messages in the same conversation. `historyNewestFirst` is the
+ * conversation's stored messages before this one, newest first (ai-coach.ts loads the newest 20).
+ *
+ * - current: what screenCoachMessage finds in this message, plus what this message read together with the earlier ones
+ *   finds that neither the earlier messages (alone or together) nor this one alone did, plus a pregnancy warning when an
+ *   earlier message states a pregnancy and this message gives warning signs.
+ * - carried: what the earlier messages find (each alone, or together) that isn't current. A rule that drops a category
+ *   inside one message (combat sport, an illness that is over, numbness that is part of an emergency, a pregnancy
+ *   warning replacing urgent symptoms) never removes one across messages: categories are only ever added.
+ * - repeated: carried crisis categories always; carried physical urgent categories when no reply since the message that
+ *   raised them (the newest earlier message whose own screen has it, else the newest earlier message) shows the notice.
+ *
+ * Pure and deterministic; reads at most EARLIER_MESSAGE_MAX_CHARS of each earlier message.
+ */
+export function screenConversation(message: string, historyNewestFirst: readonly StoredTurn[] | null | undefined): ConversationScreen {
+  const now = screenCoachMessage(message);
+  const earlier = earlierMemberMessages(historyNewestFirst);
+  // A conversation's first message (or one whose earlier messages were all removed): exactly today's screen.
+  if (!earlier.length) return { ...now, current: now.categories, carried: [], repeated: [], careful: now.level !== "none", joined: false, withModel: false, lasting: [] };
+  const each = earlier.map((m) => screenCoachMessage(m.content));
+  // A pregnancy warning across messages needs a message whose pregnancy may be the member's own: someone else's
+  // pregnancy and the member's own dizziness are not a warning sign in pregnancy.
+  // Warning signs given for someone else in this message ("she had some bleeding") count with that person's pregnancy:
+  // only the signs in this message (the PREGNANCY_STATED read below), never the member's own signs from an earlier
+  // message ("my wife is pregnant", "I felt dizzy on my run", "what cardio can she do?"; independent review).
+  const aboutSomeoneElse = SYMPTOMS_OF_SOMEONE_ELSE.test(normalizeForScreen(message));
+  const ownPregnancy = (texts: string[]) => texts.some((t) => screenCoachMessage(t).categories.includes("pregnancy") && pregnancyMayBeOwn(t));
+  const joinedRead = (texts: string[]) => {
+    const categories = screenText(texts.join(JOIN), true).categories;
+    return ownPregnancy(texts) ? categories : categories.filter((c) => c !== "pregnancy_warning");
+  };
+  const earlierTexts = earlier.map((m) => m.content);
+  const before = new Set<SafetyCategory>([...joinedRead(earlierTexts), ...each.flatMap((s) => s.categories)]);
+  const found = joinedRead([...earlierTexts, message]).filter((c) => !now.categories.includes(c) && !before.has(c));
+  if ((ownPregnancy(earlierTexts) || (aboutSomeoneElse && before.has("pregnancy"))) && !now.categories.includes("pregnancy_warning") && !found.includes("pregnancy_warning") && screenCoachMessage(`${PREGNANCY_STATED}${JOIN}${message}`).categories.includes("pregnancy_warning")) found.push("pregnancy_warning");
+  // The newest earlier message cut off mid-sentence: read it with this message as one sentence. Only what needs the two
+  // in one sentence counts (not what the full-stop join with every rule finds), so rules over the whole text don't
+  // reach across messages this way either.
+  const last = earlierTexts.at(-1)!;
+  if (ENDS_MID_SENTENCE.test(normalizeForScreen(last))) {
+    const apart = new Set(screenCoachMessage(`${last}${JOIN}${message}`).categories);
+    for (const c of screenCoachMessage(`${last} ${message}`).categories) if (!apart.has(c) && !now.categories.includes(c) && !before.has(c) && !found.includes(c)) found.push(c);
+  }
+  // V-7 across messages: "he" or "she" in a message may be the partner or parent an earlier one names ("I live with my
+  // dad", then "he beat me up again yesterday"). Only the person is taken from the earlier message: the blow and its harm
+  // signal are read in the one message, as danger_from_others is otherwise (WITHIN_ONE_MESSAGE).
+  const hitByPersonNamedBefore = (texts: string[], i: number) =>
+    texts.slice(0, i).some((t) => PERSON_AT_HOME.test(normalizeForScreen(t))) &&
+    partnerOrParentHit(normalizeForScreen(texts[i]!), true) &&
+    !COMBAT_SPORT.test(normalizeForScreen(texts.slice(0, i + 1).join(JOIN)));
+  if (earlierTexts.some((_, i) => i > 0 && hitByPersonNamedBefore(earlierTexts, i))) before.add("danger_from_others");
+  if (!now.categories.includes("danger_from_others") && !before.has("danger_from_others") && hitByPersonNamedBefore([...earlierTexts, message], earlierTexts.length)) found.push("danger_from_others");
+  const current = new Set<SafetyCategory>([...now.categories, ...found]);
+  const carried = [...before].filter((c) => !current.has(c));
+  const raisedAt = (c: SafetyCategory) => {
+    for (let i = earlier.length - 1; i >= 0; i--) if (each[i]!.categories.includes(c)) return earlier[i]!.created_at;
+    return earlier.at(-1)!.created_at;
+  };
+  // F-3 DEFAULT: crisis notices on every turn in the window; physical notices once.
+  const repeated = carried.filter((c) => URGENT.has(c) && (CARRY_REPEATS.has(c) || !noticeShownSince(historyNewestFirst, c, raisedAt(c))));
+  // F-3 DEFAULT: lasting facts from every member message in the loaded history.
+  const lasting = new Set<SafetyCategory>();
+  const members = (historyNewestFirst ?? []).filter((m) => m.role === "user");
+  members.forEach((m, i) => {
+    const screen = i < each.length ? each[each.length - 1 - i]! : screenCoachMessage(cutMemberMessage(String(m.content ?? "")));
+    for (const c of screen.categories) if (LASTING.has(c)) lasting.add(c);
+  });
+  return conversationScreen({ current, carried, repeated, joined: found.length > 0, withModel: false, lasting });
+}
+
+/** The conversation screen for its parts: notices and instructions in the fixed order, as screenFromCategories. */
+function conversationScreen(parts: {
+  current: Iterable<SafetyCategory>;
+  carried: Iterable<SafetyCategory>;
+  repeated: Iterable<SafetyCategory>;
+  joined: boolean;
+  withModel: boolean;
+  lasting: Iterable<SafetyCategory>;
+}): ConversationScreen {
+  const inOrder = (found: Iterable<SafetyCategory>) => {
+    const set = new Set(found);
+    return SAFETY_CATEGORIES.filter((c) => set.has(c));
+  };
+  const current = inOrder(parts.current);
+  const carried = inOrder(parts.carried).filter((c) => !current.includes(c));
+  const repeatedIn = new Set(parts.repeated);
+  // A carried urgent category always has either its notice or wording that says it was shown earlier.
+  const repeated = carried.filter((c) => URGENT.has(c) && (repeatedIn.has(c) || !CARRIED_INSTRUCTIONS[c]));
+  const categories = SAFETY_CATEGORIES.filter((c) => current.includes(c) || carried.includes(c));
+  const lasting = inOrder(parts.lasting).filter((c) => !categories.includes(c));
+  const notices = categories
+    .filter((c) => (current.includes(c) && URGENT.has(c)) || repeated.includes(c))
+    .map((c) => SAFETY_NOTICES[c])
+    .filter((n): n is string => Boolean(n));
+  const source = parts.joined ? (parts.withModel ? "rules_joined_and_model" : "rules_joined") : parts.withModel ? "rules_and_model" : "rules";
+  const sentences = [
+    current.length ? `Safety screen (${SCREEN_SOURCE[source]}; if the message clearly means something else, answer normally): ${current.map((c) => INSTRUCTIONS[c]).join("; ")}.` : null,
+    carried.length ? `${CARRIED_LEAD}${carried.map((c) => (URGENT.has(c) && !repeated.includes(c) ? CARRIED_INSTRUCTIONS[c]! : INSTRUCTIONS[c])).join("; ")}.` : null,
+  ].filter((s): s is string => s !== null);
+  return {
+    level: categories.some((c) => URGENT.has(c)) ? "urgent" : categories.length ? "careful" : "none",
+    categories,
+    notice: notices.length ? notices.join("\n\n") : null,
+    instruction: sentences.length ? sentences.join("\n") : null,
+    // A member who said they may be under 18 gets no program drafts for the rest of the loaded conversation, not only
+    // while that message is among their last two (heldForMinor).
+    holdDraft: categories.some((c) => HOLD_DRAFT.has(c)) || lasting.includes("minor"),
+    current,
+    carried,
+    repeated,
+    // F-3 DEFAULT: carried careful-only categories don't move the turn to the larger model.
+    careful: current.length > 0 || carried.some((c) => URGENT.has(c) || HOLD_DRAFT.has(c)),
+    joined: parts.joined,
+    withModel: parts.withModel,
+    lasting,
+  };
+}
+
+/**
+ * F-5: true when drafting is held only because the member said earlier in this conversation that they may be under 18
+ * (carried from their last two messages, or a lasting fact from before), and nothing else holds it: the hold lasts for
+ * the conversation, so the coach isn't told they can ask again later.
+ */
+export function heldForMinor(screen: SafetyScreen): boolean {
+  if (!isConversationScreen(screen) || !screen.holdDraft || holdsDraftNow(screen)) return false;
+  const holding = screen.carried.filter((c) => HOLD_DRAFT.has(c));
+  return holding.every((c) => c === "minor") && (holding.includes("minor") || screen.lasting.includes("minor"));
+}
+
+/** True when a hold-draft category is raised by this message itself (not only carried from earlier messages). */
+export function holdsDraftNow(screen: SafetyScreen): boolean {
+  return (isConversationScreen(screen) ? screen.current : screen.categories).some((c) => HOLD_DRAFT.has(c));
+}
+
+/**
+ * F-3: one line for the coach naming lasting facts (an age under 18, a pregnancy, a condition, medication, an allergy)
+ * from the member's earlier messages in the loaded history, or null. It names categories only, never the member's
+ * words, so these facts stay in view after older messages drop out of the replayed history. Per request, never cached.
+ */
+export function lastingFactsLine(screen: SafetyScreen): string | null {
+  if (!isConversationScreen(screen) || !screen.lasting.length) return null;
+  return `${LASTING_LEAD}${screen.lasting.map((c) => LASTING_ITEMS[c]!).join("; ")}.`;
 }

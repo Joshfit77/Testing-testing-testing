@@ -113,6 +113,24 @@ export async function snapshotAiBudgets(now = new Date()): Promise<() => Promise
   };
 }
 
+/**
+ * Set today's and this month's app-wide AI spend to 0 (rows that exist only; budgets untouched), for suites whose checks
+ * need room in the app-wide budget (program drafts, the larger model) whatever earlier runs left there. Call it after
+ * snapshotAiBudgets, which puts the counters back. The integration global setup does the same for the whole run, but
+ * only when psql reaches the test database (TEST_DB_URL); this goes through the API like the rest of the suite.
+ */
+export async function clearAiSpend(now = new Date()): Promise<void> {
+  const svc = serviceClient();
+  const month = `${now.toISOString().slice(0, 7)}-01`;
+  const day = now.toISOString().slice(0, 10);
+  const [d, m] = await Promise.all([
+    svc.from("ai_budget_days").update({ spent_micros: 0, reserved_micros: 0 }).eq("day", day),
+    svc.from("ai_budget_months").update({ spent_micros: 0, reserved_micros: 0 }).eq("month", month),
+  ]);
+  if (d.error) throw d.error;
+  if (m.error) throw m.error;
+}
+
 /** RFC 6238 time-based one-time code (SHA-1, 30 s, 6 digits), as an authenticator app computes it, for tests. */
 export function totpCode(secretBase32: string, at: number = Date.now()): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

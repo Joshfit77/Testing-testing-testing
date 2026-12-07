@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { FoodChoice } from "@/lib/domain/food-basis";
-import { FOOD_PHOTO_INSTRUCTIONS, FOOD_PHOTO_TIMEOUT_MS, bestMatch, foodPhotoOutputSchema, normalizeFoodPhoto, type MatchedAnalysis, type MatchedEstimate, type PhotoEstimate } from "@/lib/domain/food-photo";
+import { FOOD_PHOTO_INSTRUCTIONS, FOOD_PHOTO_TIMEOUT_MS, bestMatch, foodPhotoOutputSchema, foodPhotoRequestText, normalizeFoodPhoto, type MatchedAnalysis, type MatchedEstimate, type PhotoEstimate } from "@/lib/domain/food-photo";
 import type { Plan } from "@/lib/domain/types";
 import { AiError, withAiRequest } from "@/server/services/ai-coach";
 import { searchUsda } from "@/server/services/usda-local";
@@ -63,7 +63,8 @@ export async function analyzeFoodPhoto(
               role: "user",
               content: [
                 { type: "image", source: { type: "base64", media_type: photo.mediaType, data: photo.base64 } },
-                { type: "text", text: notes ? `Estimate this meal. The member adds: ${notes}` : "Estimate this meal." },
+                // The member's note goes inside <member_text> (foodPhotoRequestText), never as bare text.
+                { type: "text", text: foodPhotoRequestText(notes) },
               ],
             },
           ],

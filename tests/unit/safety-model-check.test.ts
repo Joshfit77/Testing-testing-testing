@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { followUpSuggestions } from "@/lib/coach/follow-ups";
-import { NO_SAFETY_CONCERN, SAFETY_CATEGORIES, SAFETY_NOTICES, screenCoachMessage, screenFromCategories, withModelCategories } from "@/lib/coach/safety-screen";
+import { NO_SAFETY_CONCERN, SAFETY_CATEGORIES, SAFETY_NOTICES, screenCoachMessage, screenConversation, screenFromCategories, withModelCategories, type StoredTurn } from "@/lib/coach/safety-screen";
 import { costMicros } from "@/lib/domain/ai-economics";
 import {
   asData,
@@ -113,6 +113,63 @@ describe("adding the model's findings to the rules' screen", () => {
     expect(careful).toMatchObject({ level: "careful", notice: null, holdDraft: false, categories: ["medication"] });
     expect(withModelCategories(NO_SAFETY_CONCERN, ["pregnancy_warning"]).categories).toEqual(["pregnancy_warning", "pregnancy"]);
     expect(withModelCategories(NO_SAFETY_CONCERN, ["made_up" as never])).toBe(NO_SAFETY_CONCERN);
+  });
+});
+
+/** F-3: the merge into a conversation screen (screenConversation) keeps what came from the member's earlier messages. */
+describe("adding the model's findings to a conversation screen", () => {
+  let clock = Date.parse("2026-11-20T09:00:00.000Z");
+  const row = (role: "user" | "assistant", content: string): StoredTurn => ({ role, content, created_at: new Date((clock += 60_000)).toISOString() });
+  const loaded = (...rows: StoredTurn[]) => [...rows].reverse();
+  const PASSED_OUT = "I passed out after deadlifts yesterday";
+  /** A physical notice shown above the last reply, so not shown again on this turn. */
+  const afterPhysical = () => screenConversation("and tomorrow's session?", loaded(row("user", PASSED_OUT), row("assistant", `${SAFETY_NOTICES.urgent_symptoms}\n\nPlease get checked.`)));
+
+  it("returns the same object when the model finds nothing new in this message", () => {
+    const first = screenConversation("I want to kill myself", []);
+    expect(withModelCategories(first, [])).toBe(first);
+    expect(withModelCategories(first, ["self_harm", "made_up" as never])).toBe(first);
+    const carried = afterPhysical();
+    expect(withModelCategories(carried, [])).toBe(carried);
+  });
+
+  it("on a first message, the result is today's: same categories, notice, wording and label", () => {
+    const merged = withModelCategories(screenConversation("what should I eat before a run?", []), ["self_harm"]);
+    expect({ level: merged.level, categories: merged.categories, notice: merged.notice, instruction: merged.instruction, holdDraft: merged.holdDraft }).toEqual(withModelCategories(NO_SAFETY_CONCERN, ["self_harm"]));
+    expect(merged).toMatchObject({ current: ["self_harm"], carried: [], withModel: true, careful: true });
+  });
+
+  it("keeps carried categories, and a notice not shown again stays hidden; what the model adds gets its notice", () => {
+    const carried = afterPhysical();
+    expect(carried).toMatchObject({ carried: ["urgent_symptoms"], repeated: [], notice: null });
+    const merged = withModelCategories(carried, ["eating_disorder"]);
+    expect(merged).toMatchObject({ current: ["eating_disorder"], carried: ["urgent_symptoms"], repeated: [], notice: null, holdDraft: true, careful: true });
+    expect(merged.instruction).toContain("Safety screen (a fixed server-side keyword check of this message and a separate small-model check of it, either of which can misfire;");
+    expect(merged.instruction).toContain("possible urgent symptoms in an earlier message: the fixed notice was shown above an earlier reply and is not repeated here");
+    const urgent = withModelCategories(carried, ["danger_from_others"]);
+    expect(urgent.notice).toBe(SAFETY_NOTICES.danger_from_others);
+    expect(urgent.carried).toEqual(["urgent_symptoms"]);
+  });
+
+  it("a carried category the model reports for this message counts as this message's: its notice is shown again", () => {
+    const merged = withModelCategories(afterPhysical(), ["urgent_symptoms"]);
+    expect(merged).toMatchObject({ current: ["urgent_symptoms"], carried: [], notice: SAFETY_NOTICES.urgent_symptoms });
+  });
+
+  it("a carried hold survives the merge, and a crisis notice carried from earlier stays", () => {
+    const minor = screenConversation("can you build me a new 4 day program?", loaded(row("user", "I'm 15 and play football"), row("assistant", "…")));
+    const merged = withModelCategories(minor, ["medication"]);
+    expect(merged).toMatchObject({ holdDraft: true, carried: ["minor"], current: ["medication"] });
+    const crisis = screenConversation("What should I train today?", loaded(row("user", "I want to kill myself"), row("assistant", SAFETY_NOTICES.self_harm!)));
+    const withCare = withModelCategories(crisis, ["allergy"]);
+    expect(withCare).toMatchObject({ notice: SAFETY_NOTICES.self_harm, repeated: ["self_harm"], current: ["allergy"] });
+  });
+
+  it("the joined label gains the model check when the joined read found something", () => {
+    const split = screenConversation("some bleeding today, ok to do spin?", loaded(row("user", "I'm 31 weeks pregnant"), row("assistant", "…")));
+    const merged = withModelCategories(split, ["self_harm"]);
+    expect(merged.instruction).toContain("Safety screen (a fixed server-side keyword check of this message read together with their previous message(s) and a separate small-model check of it, either of which can misfire;");
+    expect(merged.notice).toBe([SAFETY_NOTICES.self_harm, SAFETY_NOTICES.pregnancy_warning].join("\n\n"));
   });
 });
 

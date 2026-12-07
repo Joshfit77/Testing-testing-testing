@@ -4,10 +4,13 @@
  *
  * None are offered after a message the safety screen flagged (safety-screen.ts): a training nudge under an urgent
  * notice, or a numbers question after eating-disorder signals, would be the wrong prompt. Nor under a reply that
- * carries the server's urgent notice, which the small-model safety check can add when the rules found nothing. None of the suggestions asks
- * for a new program, because drafting one uses an advanced request and should be the member's own choice.
+ * carries the server's urgent notice, which the small-model safety check can add when the rules found nothing. Nor
+ * when the server treats the turn as careful because of the member's two previous messages (F-3, screenConversation):
+ * something this message raises when read with them, or an urgent or hold-draft topic carried from them. The coach's
+ * reply still deals with it, even when its notice isn't shown again. None of the suggestions asks for a new program,
+ * because drafting one uses an advanced request and should be the member's own choice.
  */
-import { SAFETY_NOTICES, screenCoachMessage } from "./safety-screen";
+import { SAFETY_NOTICES, screenCoachMessage, screenConversation } from "./safety-screen";
 
 export const MAX_FOLLOW_UPS = 3;
 
@@ -18,6 +21,8 @@ export interface FollowUpInput {
   proposal: "plan" | "change" | null;
   /** The reply itself, when known: a reply carrying the server's urgent safety notice gets no follow-ups either. */
   reply?: string | null;
+  /** The member's earlier messages in this conversation before `userMessage`, oldest first: the last two are read, as the server reads them. */
+  earlierMessages?: readonly string[];
 }
 
 const NOTICE_LEADS = Object.values(SAFETY_NOTICES).map((n) => n!.slice(0, n!.indexOf("**", 2) + 2));
@@ -35,6 +40,11 @@ const DEFAULT = ["Review my training", "How has my eating been?", "What should I
 export function followUpSuggestions(input: FollowUpInput): string[] {
   if (screenCoachMessage(input.userMessage).level !== "none") return [];
   if (input.reply && NOTICE_LEADS.some((lead) => input.reply!.trimStart().startsWith(lead))) return [];
+  // F-3: the server's own decision (screenConversation's `careful`), so the two agree: a topic this message raises read
+  // with the two previous messages (a pregnancy, then bleeding), or an urgent or hold-draft topic carried from them.
+  // Careful-only topics carried from them (an allergy, say) don't stop suggestions.
+  const earlier = [...(input.earlierMessages ?? [])].reverse().map((content) => ({ role: "user", content }));
+  if (screenConversation(input.userMessage, earlier).careful) return [];
   const text = input.userMessage.toLowerCase();
   const pick = input.proposal === "plan" ? PLAN : input.proposal === "change" ? CHANGE : (SETS.find((s) => s.test.test(text))?.suggestions ?? DEFAULT);
   const asked = text.trim();

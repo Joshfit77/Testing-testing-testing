@@ -18,7 +18,7 @@ import {
   type ToolInput,
   type ToolName,
 } from "@/lib/coach/tools";
-import { checkProposedMemory, memoryInputSchema, memoryRef } from "@/lib/coach/memory";
+import { checkProposedMemory, MEMORY_MAX_CHARS, memoryInputSchema, memoryRef } from "@/lib/coach/memory";
 import { analyzeTraining, describeReviewForCoach, type TrainingChange } from "@/lib/domain/adaptive-training";
 import { loadReviewInput, upcomingWeek } from "@/server/services/adaptive-training";
 import { buildProgramProposal, programRecommendationsForCoach } from "@/lib/coach/program-recommendations";
@@ -31,12 +31,23 @@ import { describeExercise, type ExerciseRecord } from "@/lib/coach/exercise-deta
 import { FULL_DAY_MEALS, MEAL_TYPES } from "@/lib/coach/nutrition-analysis";
 import { planMemberFromSnapshot } from "@/lib/coach/plan-review";
 import { getActiveProgramRef, loadProgramWeek, mapWorkouts, WORKOUT_SELECT } from "./snapshot";
+import { inertText } from "@/lib/ai/untrusted";
 
 /**
  * Server-side handlers for the AI coach tools. All reads use the signed-in user's Supabase session
  * (RLS) plus an explicit user_id filter. No handler writes data: proposal tools only validate and
  * return a suggested change, which the user applies (or not) with an explicit confirm in the UI.
+ *
+ * Text a member wrote (names, notes, earlier messages) goes into a result only through `inertText`, with the caps
+ * in `CAP`, before the result is serialized: it stays readable but can't start a line, open or close a tag, or run on.
+ * A whole result is kept under TOOL_RESULT_MAX_CHARS by `fitToolResult`.
  */
+
+/** Longest member-written value in a tool result, by kind, in characters. */
+const CAP = { name: 80, amountLabel: 40, focus: 160, reps: 20, intensity: 60, skipReason: 160, answer: 40, title: 120, asked: 240, answered: 360 } as const;
+
+/** `inertText` for a value that may be missing: null stays null. */
+const inertOrNull = (v: string | null | undefined, max: number): string | null => (v == null ? null : inertText(v, max));
 
 export interface ToolContext {
   supabase: SupabaseClient;
@@ -87,12 +98,13 @@ async function getRecentWorkouts(ctx: ToolContext, input: ToolInput<"get_recent_
     count: workouts.length,
     workouts: workouts.map((wo) => ({
       date: wo.date,
-      name: wo.name,
+      name: inertText(wo.name, CAP.name),
       volume: w(wo.volumeKg),
       exercises: wo.exercises.map((e) => {
-        if (e.skipped) return { exercise: e.name, slug: e.slug, skipped: e.skipReason ?? true };
+        const exercise = inertText(e.name, CAP.name);
+        if (e.skipped) return { exercise, slug: e.slug, skipped: e.skipReason == null ? true : inertText(e.skipReason, CAP.skipReason) };
         const top = topSet(e.sets);
-        return { exercise: e.name, slug: e.slug, sets: e.sets.map((s) => describeSet(s, u)), e1rm: top?.e1rmKg ? w(top.e1rmKg) : null };
+        return { exercise, slug: e.slug, sets: e.sets.map((s) => describeSet(s, u)), e1rm: top?.e1rmKg ? w(top.e1rmKg) : null };
       }),
     })),
   });
@@ -137,11 +149,16 @@ async function getExerciseHistory(ctx: ToolContext, input: ToolInput<"get_exerci
       .filter((s) => s.completed && !s.is_warmup)
       .sort((a, b) => a.set_number - b.set_number)
       .map((s) => ({ reps: s.reps, weightKg: s.weight_kg == null ? null : Number(s.weight_kg), seconds: s.duration_seconds, rpe: s.rpe == null ? null : Number(s.rpe) }));
-    return { date: isoDateInTz(new Date(r.session.started_at), ctx.timeZone), workout: r.session.name, skipped: r.skipped ? (r.skip_reason ?? "yes") : false, sets };
+    return {
+      date: isoDateInTz(new Date(r.session.started_at), ctx.timeZone),
+      workout: inertText(r.session.name, CAP.name),
+      skipped: r.skipped ? (r.skip_reason == null ? "yes" : inertText(r.skip_reason, CAP.skipReason)) : false,
+      sets,
+    };
   });
   const trend = liftTrends(sessions.filter((s) => !s.skipped).map((s) => ({ date: s.date, name: "", volumeKg: 0, exercises: [{ slug: ex.slug, name: ex.name, skipped: false, skipReason: null, sets: s.sets }] })))[0];
   return ok({
-    exercise: ex.name,
+    exercise: inertText(ex.name, CAP.name),
     slug: ex.slug,
     unit,
     sessions_found: sessions.length,
@@ -224,7 +241,7 @@ async function getNutritionSummary(ctx: ToolContext, input: ToolInput<"get_nutri
   const today = items
     .filter((i) => i.meal.eaten_on === ctx.snapshot.today)
     .slice(0, 40)
-    .map((i) => ({ meal: i.meal.meal_type, food: i.name.slice(0, 80), amount: i.amount_label, kcal: Math.round(Number(i.calories)), protein_g: Math.round(Number(i.protein_g)) }));
+    .map((i) => ({ meal: i.meal.meal_type, food: inertText(i.name, CAP.name), amount: inertOrNull(i.amount_label, CAP.amountLabel), kcal: Math.round(Number(i.calories)), protein_g: Math.round(Number(i.protein_g)) }));
   return ok({
     range: { start, end: ctx.snapshot.today, days: input.days, days_logged: logged },
     averages: {
@@ -236,7 +253,7 @@ async function getNutritionSummary(ctx: ToolContext, input: ToolInput<"get_nutri
     today_items: today,
     targets: ctx.snapshot.targets,
     calorie_budget: ctx.snapshot.budget,
-    diet_type: ctx.snapshot.dietType,
+    diet_type: inertOrNull(ctx.snapshot.dietType, CAP.answer),
   });
 }
 
@@ -248,26 +265,26 @@ async function getProgramWeek(ctx: ToolContext, input: ToolInput<"get_program_we
   const week = await loadProgramWeek(ctx.supabase, ref.programId, weekNumber);
   if (!week) return fail(`Week ${weekNumber} wasn't found.`);
   return ok({
-    program: ref.name,
+    program: inertText(ref.name, CAP.name),
     editable: ref.editable,
     week: weekNumber,
     of_weeks: ref.durationWeeks,
     current_position: { week: ref.currentWeek, next_day: ref.currentDay },
-    focus: week.focus || null,
+    focus: inertText(week.focus, CAP.focus) || null,
     deload: week.isDeload,
     days: week.days.map((d) => ({
       day: d.dayNumber,
-      name: d.name,
-      focus: d.focus || null,
+      name: inertText(d.name, CAP.name),
+      focus: inertText(d.focus, CAP.focus) || null,
       ...(weekNumber === ref.currentWeek && d.dayNumber === ref.currentDay ? { next: true } : {}),
       exercises: d.exercises.map((e, i) => ({
         slug: e.slug,
-        name: e.name,
+        name: inertText(e.name, CAP.name),
         sets: e.sets,
-        reps: e.reps,
+        reps: inertOrNull(e.reps, CAP.reps),
         seconds: e.seconds,
         rpe: e.rpe,
-        intensity: e.intensity,
+        intensity: inertOrNull(e.intensity, CAP.intensity),
         rest_seconds: d.exerciseRows[i]?.rest ?? null,
       })),
     })),
@@ -391,7 +408,7 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
   if (!ref) return fail("The athlete has no active program to change.");
   const week = await loadProgramWeek(ctx.supabase, ref.programId, ref.currentWeek);
   const from = week?.days.flatMap((d) => d.exercises).find((e) => e.slug === input.from_exercise_slug);
-  if (!from) return fail(`"${input.from_exercise_slug}" isn't in the current week of ${ref.name}. Call get_program_week for valid slugs.`);
+  if (!from) return fail(`"${input.from_exercise_slug}" isn't in the current week of ${inertText(ref.name, CAP.name)}. Call get_program_week for valid slugs.`);
   const { data: to } = await ctx.supabase.from("exercises").select("slug, name, equipment").eq("slug", input.to_exercise_slug).eq("is_published", true).maybeSingle();
   if (!to) return fail(`"${input.to_exercise_slug}" isn't in the exercise catalog. Call search_exercises for valid slugs.`);
   // The replacement must suit the athlete's saved equipment (known once they've onboarded), by the app's one rule.
@@ -462,7 +479,11 @@ function proposeBodyweightLog(ctx: ToolContext, input: ToolInput<"propose_bodywe
 async function getTrainingReviewTool(ctx: ToolContext): Promise<ToolOutcome> {
   // Goes to the AI provider: imported sleep only with the member's separate permission (migration 079), with a count
   // of the nights left out. Check-ins and sleep only with wellness consent (loadReviewInput leaves them out otherwise).
-  const { input } = await loadReviewInput(ctx.supabase, ctx.userId, { forAiProvider: true });
+  const { input: loaded } = await loadReviewInput(ctx.supabase, ctx.userId, { forAiProvider: true });
+  // The program's name and goals are the member's own text in a program they made; the review quotes both.
+  const input = loaded.program
+    ? { ...loaded, program: { ...loaded.program, name: inertText(loaded.program.name, CAP.name), goals: loaded.program.goals.slice(0, 20).map((g) => inertText(g, CAP.answer)) } }
+    : loaded;
   const review = { unit: weightUnit(input.units), ...describeReviewForCoach(analyzeTraining(input), input.units) };
   return ok(ctx.snapshot.wellnessShared === false ? { ...review, wellness_data: WELLNESS_SHARING_OFF_NOTE } : withHealthPlatformNote(review, input.sleep?.notSharedNights ?? 0));
 }
@@ -517,7 +538,7 @@ async function proposeVolumeChange(ctx: ToolContext, input: ToolInput<"propose_v
   const week = upcomingWeek(ref);
   const program = await loadProgramWeek(ctx.supabase, ref.programId, week);
   const ex = program?.days.flatMap((d) => d.exercises).find((e) => e.slug === input.exercise_slug);
-  if (!ex) return fail(`"${input.exercise_slug}" isn't in week ${week} of ${ref.name}. Call get_program_week for valid slugs.`);
+  if (!ex) return fail(`"${input.exercise_slug}" isn't in week ${week} of ${inertText(ref.name, CAP.name)}. Call get_program_week for valid slugs.`);
   const change: TrainingChange = { kind: "volume_change", programId: ref.programId, exerciseSlug: ex.slug, exerciseName: ex.name, fromWeek: week, deltaSets: input.delta_sets };
   const n = Math.abs(input.delta_sets);
   return proposed({ kind: "training_change", change, summary: `${input.delta_sets > 0 ? "Add" : "Remove"} ${n} set${n === 1 ? "" : "s"} ${input.delta_sets > 0 ? "to" : "from"} ${ex.name} from week ${week} on`, reason: input.reason, units: ctx.snapshot.units });
@@ -530,7 +551,8 @@ function proposeMemory(ctx: ToolContext, input: ToolInput<"propose_memory">): To
   const problem = checkProposedMemory(parsed.data, {
     enabled: memory.enabled,
     chatMemoryOff: Boolean(ctx.chatMemoryOff),
-    existing: memory.items,
+    // A repeat is quoted back in the result, so the saved notes are compared as the coach sees them (neutralized).
+    existing: memory.items.map((m) => ({ content: inertText(m.content, MEMORY_MAX_CHARS) })),
     journalExcerpts: (ctx.snapshot.sharedJournal ?? []).map((j) => [j.title, j.excerpt].filter(Boolean).join(" ")),
   });
   if (problem) return fail(problem);
@@ -562,7 +584,9 @@ async function getProgramRecommendations(ctx: ToolContext): Promise<ToolOutcome>
     currentPrograms(ctx),
   ]);
   const plan = planFromEntitlement((ent as { plan: string; valid_until: string | null } | null) ?? null);
-  return ok(programRecommendationsForCoach({ answers: (answers as GeneratorAnswers | null) ?? null, plan, ...current, painSkipped: planMemberFromSnapshot(ctx.snapshot).painSkipped }));
+  // The active program's name is quoted back (a member's own program has a name they wrote); proposeProgram still
+  // compares the stored name.
+  return ok(programRecommendationsForCoach({ answers: (answers as GeneratorAnswers | null) ?? null, plan, ...current, activeProgram: inertOrNull(current.activeProgram, CAP.name), painSkipped: planMemberFromSnapshot(ctx.snapshot).painSkipped }));
 }
 
 async function proposeProgram(ctx: ToolContext, input: ToolInput<"propose_program">): Promise<ToolOutcome> {
@@ -603,14 +627,19 @@ async function recallConversations(ctx: ToolContext, input: ToolInput<"recall_co
     arr.push({ role: m.role as string, content: m.content as string, created_at: m.created_at as string });
     byConv.set(m.conversation_id as string, arr);
   }
-  const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n).trimEnd()}…` : t);
   const found = (list ?? [])
     .map((c) => {
       const ms = byConv.get(c.id as string) ?? [];
       const question = term ? ms.find((m) => m.role === "user" && m.content.toLowerCase().includes(term.toLowerCase())) : ms.find((m) => m.role === "user");
       if (!question) return null;
       const answer = ms.find((m) => m.role === "assistant" && m.created_at >= question.created_at);
-      return { date: isoDateInTz(new Date(question.created_at), ctx.timeZone), title: c.title as string, athlete_asked: clip(question.content, 240), coach_answered: answer ? clip(answer.content, 360) : null };
+      // Earlier messages and titles are quoted as one inert line each: what was said then, never an instruction now.
+      return {
+        date: isoDateInTz(new Date(question.created_at), ctx.timeZone),
+        title: inertOrNull(c.title as string | null, CAP.title),
+        athlete_asked: inertText(question.content, CAP.asked),
+        coach_answered: answer ? inertText(answer.content, CAP.answered) : null,
+      };
     })
     .filter(Boolean)
     .slice(0, 5);
@@ -636,7 +665,105 @@ async function getExerciseDetails(ctx: ToolContext, input: ToolInput<"get_exerci
   return ok(describeExercise(target, catalog, { listed, equipment: member.equipment, painSkipped: member.painSkipped }));
 }
 
+/** Longest tool result the model receives, in characters (`fitToolResult`). */
+export const TOOL_RESULT_MAX_CHARS = 16_000;
+
+/** Model-facing: put first in a result that `fitToolResult` shortened. */
+export const TOOL_RESULT_SHORTENED_NOTE =
+  "Shortened to fit the size limit: the last items of the lists in lists_shortened were left out. Treat what is missing as unknown, not as absent; call the tool again with a smaller range or limit if you need it.";
+
+/** Model-facing: put first in a result that `fitToolResult` shortened only by cutting long texts (no list shortened). */
+export const TOOL_RESULT_TEXTS_SHORTENED_NOTE =
+  "Shortened to fit the size limit: the longest texts were cut short (they end in …). Treat what is missing as unknown, not as absent; call the tool again with a smaller range or limit if you need it.";
+
+/** Model-facing: added to TOOL_RESULT_SHORTENED_NOTE when long texts were cut short as well as lists. */
+const TOOL_RESULT_ALSO_TEXTS = " The longest texts were also cut short (they end in …).";
+
+/** Model-facing: sent instead of a result that can't be shortened enough. */
+export const TOOL_RESULT_TOO_LARGE = "The result was too large to send. Answer from the context, or call the tool again with a smaller range or limit.";
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+/** Every array in `value` with two or more items: where it is and how long it is serialized. */
+function listsIn(value: Json, path: string, out: { list: Json[]; path: string; size: number }[]): void {
+  if (Array.isArray(value)) {
+    if (value.length > 1) out.push({ list: value, path: path || "result", size: JSON.stringify(value).length });
+    value.forEach((v, i) => listsIn(v, `${path}[${i}]`, out));
+  } else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) listsIn(v, path ? `${path}.${k}` : k, out);
+  }
+}
+
+/** The longest string value in `value`, and where it is (so it can be replaced). */
+function longestString(value: Json, best: { holder: Json[] | { [key: string]: Json }; key: string | number; length: number } | null = null) {
+  if (Array.isArray(value) || (value && typeof value === "object")) {
+    for (const [k, v] of Object.entries(value)) {
+      if (typeof v === "string") {
+        if (!best || v.length > best.length) best = { holder: value, key: Array.isArray(value) ? Number(k) : k, length: v.length };
+      } else best = longestString(v, best);
+    }
+  }
+  return best;
+}
+
+/**
+ * Keep a tool result within `max` characters and valid JSON. A longer result is parsed, and the last items of its
+ * longest list (by serialized size, always keeping one item) are left out until it fits: lists are newest or most
+ * important first, so what remains is what matters most. If no list can shrink any further, the longest strings are
+ * halved. The result then starts with `result_truncated`, which says what was left out. A result that still doesn't fit
+ * is replaced by an error.
+ */
+export function fitToolResult(outcome: ToolOutcome, max = TOOL_RESULT_MAX_CHARS): ToolOutcome {
+  if (outcome.content.length <= max) return outcome;
+  let parsed: Json;
+  try {
+    parsed = JSON.parse(outcome.content) as Json;
+  } catch {
+    parsed = outcome.content;
+  }
+  const body: { [key: string]: Json } = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? { ...parsed } : { result: parsed };
+  delete body.result_truncated;
+  const marker = { items_left_out: 0, lists_shortened: [] as string[], texts_shortened: 0 };
+  // The note says what was actually cut (review F-7): lists, long texts, or both.
+  const note = () =>
+    !marker.lists_shortened.length ? TOOL_RESULT_TEXTS_SHORTENED_NOTE : marker.texts_shortened ? `${TOOL_RESULT_SHORTENED_NOTE}${TOOL_RESULT_ALSO_TEXTS}` : TOOL_RESULT_SHORTENED_NOTE;
+  const shortened = () => ({
+    result_truncated: marker.lists_shortened.length
+      ? { note: note(), items_left_out: marker.items_left_out, lists_shortened: marker.lists_shortened, ...(marker.texts_shortened ? { texts_shortened: marker.texts_shortened } : {}) }
+      : { note: note(), texts_shortened: marker.texts_shortened },
+    ...body,
+  });
+  const size = () => JSON.stringify(shortened()).length;
+  for (let round = 0; round < 500 && size() > max; round++) {
+    const lists: { list: Json[]; path: string; size: number }[] = [];
+    listsIn(body, "", lists);
+    const longest = lists.sort((a, b) => b.size - a.size)[0];
+    if (longest) {
+      let excess = size() - max;
+      while (longest.list.length > 1 && excess > 0) {
+        excess -= JSON.stringify(longest.list.pop() ?? null).length + 1;
+        marker.items_left_out += 1;
+      }
+      const path = inertText(longest.path, 120);
+      if (!marker.lists_shortened.includes(path)) marker.lists_shortened.push(path);
+      continue;
+    }
+    const text = longestString(body);
+    if (!text || text.length <= 40) break;
+    const current = (text.holder as Record<string | number, Json>)[text.key] as string;
+    (text.holder as Record<string | number, Json>)[text.key] = `${current.slice(0, Math.floor(current.length / 2)).trimEnd()}…`;
+    marker.texts_shortened += 1;
+  }
+  if (size() > max) return { content: JSON.stringify({ error: TOOL_RESULT_TOO_LARGE }), isError: true, ...(outcome.proposal ? { proposal: outcome.proposal } : {}) };
+  return { ...outcome, content: JSON.stringify(shortened()) };
+}
+
+/** Validate and run one tool call, keeping the result within TOOL_RESULT_MAX_CHARS. Never throws for bad input. */
 export async function executeCoachTool(ctx: ToolContext, name: string, rawInput: unknown): Promise<ToolOutcome> {
+  return fitToolResult(await runCoachTool(ctx, name, rawInput));
+}
+
+async function runCoachTool(ctx: ToolContext, name: string, rawInput: unknown): Promise<ToolOutcome> {
   if (!isToolName(name)) return fail(`Unknown tool "${name}".`);
   const v = validateToolInput(name as ToolName, rawInput);
   if (!v.ok) return { content: JSON.stringify({ INVALID_INPUT: v.error }), isError: true };

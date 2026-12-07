@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { AlertTriangle, Bot, Check, CheckCircle2, ClipboardList, Copy, Loader2, RotateCcw, Search, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -331,16 +331,20 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
   const [status, setStatus] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const starters = suggestions?.length ? suggestions : DEFAULT_SUGGESTIONS;
-  // Follow-ups under the latest reply only (a fixed rule, no AI call): none while sending, on error, or read-only.
-  const lastReply = messages.at(-1);
-  const followUps =
-    !sending && !error && enabled && !readOnly && lastReply?.role === "assistant" && !lastReply.id.startsWith("tmp-")
-      ? followUpSuggestions({
-          userMessage: [...messages].reverse().find((m) => m.role === "user")?.content ?? "",
-          proposal: lastReply.proposal ? (isCoachProposal(lastReply.proposal) ? "change" : lastReply.proposal_status === "proposed" ? "plan" : null) : null,
-          reply: lastReply.content,
-        })
-      : [];
+  // Follow-ups under the latest reply only (a fixed rule, no AI call): none while sending, on error, or read-only, and
+  // none while the server's screen treats the turn as careful because of the member's latest message or the two before
+  // it (F-3). Worked out again when the messages change, not on every keystroke: the rule reads up to three messages.
+  const followUps = useMemo(() => {
+    const lastReply = messages.at(-1);
+    if (sending || error || !enabled || readOnly || lastReply?.role !== "assistant" || lastReply.id.startsWith("tmp-")) return [];
+    const asked = messages.filter((m) => m.role === "user").map((m) => m.content);
+    return followUpSuggestions({
+      userMessage: asked.at(-1) ?? "",
+      earlierMessages: asked.slice(-3, -1),
+      proposal: lastReply.proposal ? (isCoachProposal(lastReply.proposal) ? "change" : lastReply.proposal_status === "proposed" ? "plan" : null) : null,
+      reply: lastReply.content,
+    });
+  }, [messages, sending, error, enabled, readOnly]);
   // The same rule the server uses, so the member sees what a program draft costs before sending one.
   const draftingProgram = canGeneratePlans && detectProgramRequest(input);
   const pendingKey = "coach.pending";

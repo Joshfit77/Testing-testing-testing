@@ -9,7 +9,7 @@ import { addDays } from "@/lib/domain/dates";
 import { dailyStreak, weeklyStreak } from "@/lib/domain/streak";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
-import type { UnitSystem } from "@/lib/domain/types";
+import { EQUIPMENT, PROGRAM_TYPES, type UnitSystem } from "@/lib/domain/types";
 import { stepDaysFromHealthPlatform, WELLNESS_CONTEXT_OFF_LINE } from "@/lib/domain/health-ai-sharing";
 import { inertText, untrustedBlock } from "@/lib/ai/untrusted";
 import { JOURNAL_KIND_LABELS, type SharedJournalEntry } from "@/lib/domain/journal";
@@ -252,6 +252,44 @@ function describeProgramExercise(e: SnapshotProgramExercise): string {
 
 const label = (v: string | null | undefined) => (v ? v.replace(/_/g, " ") : "not set");
 
+/** Longest onboarding answer value the coach sees, in characters (the app's own values are far shorter). */
+const ANSWER_MAX = 40;
+/** Most values an onboarding list answer (equipment, liked program types) contributes besides the app's own values. */
+const ANSWER_LIST_MAX = 20;
+/** Most supplements listed (the app's catalog has fewer, and a stack holds each at most once). */
+const SUPPLEMENTS_MAX = 30;
+
+/**
+ * One onboarding answer (goal, experience, daily activity, diet). The app saves one of its own values, but the value is
+ * neutralized and cut like member text all the same, so anything else in the database reads as data. The app's own
+ * values read exactly as before.
+ */
+const answer = (v: string | null | undefined) => inertText(label(v), ANSWER_MAX) || "not set";
+
+/**
+ * A list answer from onboarding (equipment, liked program types), each value neutralized and cut like member text.
+ * Values from the app's own list (`known`) are all kept, in the member's order: the app's "Full gym" preset alone has
+ * more than `ANSWER_LIST_MAX` of them. Any other value (one written straight to the database, or from an older
+ * version) fills the remaining places up to `ANSWER_LIST_MAX`. Repeats and empty values are left out.
+ */
+function answerList(values: readonly unknown[] | null | undefined, known: readonly string[]): string[] {
+  const knownSet = new Set(known);
+  const list = (values ?? []).filter((v): v is string => typeof v === "string" && v.trim() !== "");
+  let room = Math.max(0, ANSWER_LIST_MAX - new Set(list.filter((v) => knownSet.has(v))).size);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of list) {
+    const isKnown = knownSet.has(v);
+    if (!isKnown && room === 0) continue;
+    const text = inertText(label(v), ANSWER_MAX);
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    out.push(text);
+    if (!isKnown) room -= 1;
+  }
+  return out;
+}
+
 /**
  * Build the compact context block. `maxWorkouts` keeps the token budget predictable (~1–2k tokens for
  * an active user).
@@ -275,14 +313,16 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   if (s.weights.length) known.push(`bodyweight ${w(s.weights[s.weights.length - 1]!.kg)}`);
   const profileParts = [known.join(", "), missing.length ? `not on file: ${missing.join(", ")}` : "", s.weights.length ? "" : "no bodyweight logged in the last 90 days"];
   lines.push(`Profile: ${profileParts.filter(Boolean).join("; ")}.`);
-  const goalBits = [label(s.goal), `experience ${label(s.experience)}`];
+  const goalBits = [answer(s.goal), `experience ${answer(s.experience)}`];
   if (s.goalWeightKg) goalBits.push(`goal weight ${w(s.goalWeightKg)}`);
   if (s.weeklyChangeKg != null) goalBits.push(`chosen pace ${s.weeklyChangeKg > 0 ? "+" : ""}${fmtWeight(s.weeklyChangeKg, u, 2)}/week`);
-  if (s.activity) goalBits.push(`daily activity ${label(s.activity)}`);
+  if (s.activity) goalBits.push(`daily activity ${answer(s.activity)}`);
   lines.push(`Goal: ${goalBits.join(", ")}.`);
   if (s.daysPerWeek || s.sessionMinutes) lines.push(`Schedule: ${s.daysPerWeek ?? "?"} days/week, ~${s.sessionMinutes ?? "?"} min.`);
+  const equipment = answerList(s.equipment, EQUIPMENT);
+  const liked = answerList(s.preferredTypes, PROGRAM_TYPES);
   lines.push(
-    `Equipment: ${s.equipment.length ? s.equipment.map(label).join(", ") : "not answered (ask; until they say, suggest only bodyweight exercises)"}.${s.preferredTypes.length ? ` Likes: ${s.preferredTypes.map(label).join(", ")}.` : ""}`,
+    `Equipment: ${equipment.length ? equipment.join(", ") : "not answered (ask; until they say, suggest only bodyweight exercises)"}.${liked.length ? ` Likes: ${liked.join(", ")}.` : ""}`,
   );
   // Member-written text: one line, inside <member_text>, so it reads as their note and never as an instruction. With
   // wellness data shared and no note, that is said too, so the coach can tell "none noted" from "not shared": limitation
@@ -292,7 +332,7 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   else if (s.wellnessShared === true) lines.push("Self-reported limitations: none noted.");
 
   // Nutrition
-  lines.push(`Diet type: ${s.dietType ? label(s.dietType) : "not set (the app's budget assumes a balanced diet)"}.`);
+  lines.push(`Diet type: ${s.dietType ? answer(s.dietType) : "not set (the app's budget assumes a balanced diet)"}.`);
   if (s.budget) {
     const range = s.budget.maintenanceRange;
     const basis = s.budget.basis === "midpoint" ? ` (sex not on file: the midpoint of the male and female estimates${range ? `, which puts it between ${range[0]} and ${range[1]} kcal` : ""})` : "";
@@ -338,7 +378,7 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   const p = s.program;
   if (p) {
     lines.push(
-      `Active program: ${inertText(p.name, 80)} (${p.source}${p.editable ? ", user's own — swaps can be applied" : ", library program — can't be edited; swaps happen in the workout logger"}), week ${p.week}/${p.durationWeeks}${p.isDeload ? " (deload week)" : ""}${p.weekFocus ? `, focus: ${inertText(p.weekFocus, 80)}` : ""}. Next workout: day ${p.nextDay}.`,
+      `Active program: ${inertText(p.name, 80)} (${inertText(p.source, 20)}${p.editable ? ", user's own — swaps can be applied" : ", library program — can't be edited; swaps happen in the workout logger"}), week ${p.week}/${p.durationWeeks}${p.isDeload ? " (deload week)" : ""}${p.weekFocus ? `, focus: ${inertText(p.weekFocus, 80)}` : ""}. Next workout: day ${p.nextDay}.`,
     );
     for (const d of p.days) {
       const marker = d.dayNumber === p.nextDay ? " ← next" : "";
@@ -400,8 +440,9 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   }
   if (s.readiness) lines.push(`Latest readiness check-in: ${s.readiness.score}/100 on ${s.readiness.date}.`);
   if (s.wellnessShared === false) lines.push(WELLNESS_CONTEXT_OFF_LINE);
-  lines.push(`Supplement stack: ${s.supplements.length ? s.supplements.map((x) => inertText(x, 64)).join(", ") : "none"}.`);
-  if (s.challenge) lines.push(`Challenge: ${s.challenge.name}, day ${s.challenge.day}/${s.challenge.totalDays}, ${s.challenge.completedDays} days completed.`);
+  lines.push(`Supplement stack: ${s.supplements.length ? s.supplements.slice(0, SUPPLEMENTS_MAX).map((x) => inertText(x, 64)).join(", ") : "none"}.`);
+  // The challenge name is the app's own text today; it is neutralized like member text so it can never carry an instruction.
+  if (s.challenge) lines.push(`Challenge: ${inertText(s.challenge.name, 80)}, day ${s.challenge.day}/${s.challenge.totalDays}, ${s.challenge.completedDays} days completed.`);
   const shared = (s.sharedJournal ?? []).filter((j) => j.excerpt);
   if (shared.length) {
     lines.push("Journal entries the athlete chose to share with you (private; refer to them gently and only when relevant):");

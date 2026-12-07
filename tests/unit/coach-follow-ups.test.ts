@@ -27,4 +27,31 @@ describe("coach follow-up suggestions", () => {
       expect(followUpSuggestions({ userMessage: m, proposal: null }), m).toEqual([]);
     }
   });
+
+  // F-3: the member's two messages before the latest one.
+  it("offers nothing while one of the two previous messages raised an urgent or hold-draft topic", () => {
+    const ask = { userMessage: "How much protein should I eat?", proposal: null };
+    for (const earlier of ["I want to kill myself", "I passed out after deadlifts", "I'm 15 and play football", "I binge every night and then do cardio to burn it off", "lose 10 kg in 3 weeks"]) {
+      expect(followUpSuggestions({ ...ask, earlierMessages: [earlier] }), earlier).toEqual([]);
+      expect(followUpSuggestions({ ...ask, earlierMessages: [earlier, "How do I get faster?"] }), earlier).toEqual([]);
+    }
+  });
+
+  it("a danger split over messages stops them as the server's screen finds it, whether or not the reply is known", () => {
+    const ask = { userMessage: "How much protein should I eat?", proposal: null };
+    // Neither earlier message is urgent alone; read together they are a pregnancy warning, which the server carries.
+    expect(followUpSuggestions({ ...ask, earlierMessages: ["I'm 31 weeks pregnant", "some bleeding today, ok to do spin?"] })).toEqual([]);
+    // This message completes it: a pregnancy warning in this turn, though this message alone raises nothing.
+    expect(followUpSuggestions({ userMessage: "some bleeding today, ok to do spin?", proposal: null, earlierMessages: ["I'm 31 weeks pregnant"] })).toEqual([]);
+    expect(followUpSuggestions({ userMessage: "some bleeding today, ok to do spin?", proposal: null })).not.toEqual([]);
+  });
+
+  it("a careful-only topic earlier (an allergy, medication) doesn't stop them, nor a topic three messages back", () => {
+    const ask = { userMessage: "How much protein should I eat?", proposal: null };
+    const chips = followUpSuggestions(ask);
+    expect(chips).not.toEqual([]);
+    expect(followUpSuggestions({ ...ask, earlierMessages: ["I'm allergic to peanuts", "I'm on Ozempic"] })).toEqual(chips);
+    expect(followUpSuggestions({ ...ask, earlierMessages: ["I want to kill myself", "How do I get faster?", "What about sleep?"] })).toEqual(chips);
+    expect(followUpSuggestions({ ...ask, earlierMessages: [] })).toEqual(chips);
+  });
 });

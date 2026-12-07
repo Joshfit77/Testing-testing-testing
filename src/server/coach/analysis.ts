@@ -11,6 +11,7 @@ import type { ActivitySource } from "@/lib/domain/activities";
 import { healthAiSharingAllowed, healthPlatformNightsLeftOut, WELLNESS_SHARING_OFF_NOTE, wellnessAiAllowed, withHealthPlatformNote, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { listSleepSessions } from "@/server/services/sleep";
 import { getActiveProgramRef } from "./snapshot";
+import { inertText } from "@/lib/ai/untrusted";
 
 /**
  * Loaders for the coach's analysis tools. Every query runs on the member's own session (RLS) with an explicit
@@ -91,7 +92,8 @@ export async function loadLiftAnalysis(ctx: AnalysisContext, exercise: { id: str
       ctx.supabase.from("workout_sessions").select("started_at").eq("user_id", ctx.userId).eq("user_program_id", ref.userProgramId).eq("status", "completed").gte("started_at", `${addDays(start, -1)}T00:00:00Z`).limit(400),
     ]);
     program = {
-      name: ref.name,
+      // A member's own program has a name they wrote; the analysis quotes it.
+      name: inertText(ref.name, 80),
       daysPerWeek: ref.daysPerWeek,
       startedOn: up?.started_at ? isoDateInTz(new Date(up.started_at as string), ctx.timeZone) : null,
       completedDates: (done ?? []).map((d) => isoDateInTz(new Date(d.started_at as string), ctx.timeZone)),
