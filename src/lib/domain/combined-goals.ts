@@ -23,6 +23,16 @@ export interface CombineOption {
 
 /** Exercises that make a day a hard run or conditioning session. */
 const HARD_CARDIO = new Set(["running-intervals", "bike-intervals", "rowing-intervals", "stair-climb", "air-bike-sprint"]);
+/**
+ * The bike and the rower are one catalog exercise each, used for intervals and for steady work alike. Prescribed as one
+ * continuous block (the endurance builder's zone 2 and long sessions), they are the easy session, as an easy run is.
+ */
+const STEADY_CAPABLE = new Set(["bike-intervals", "rowing-intervals"]);
+/**
+ * Running exercises: the same slugs as RUN_SLUGS in custom-programs.ts, which imports this module (so it can't import
+ * that list). A unit test checks the two lists match.
+ */
+export const RUNNING_SLUGS: ReadonlySet<string> = new Set(["zone-2-run", "running-intervals", "run-walk-intervals"]);
 const LEG_PATTERNS = new Set(["squat", "hinge", "lunge"]);
 
 export interface PatternLookup {
@@ -38,7 +48,7 @@ export function legLoad(day: ProgramDaySeed, lookup: PatternLookup): number {
 }
 
 export function isHardRun(day: ProgramDaySeed): boolean {
-  return day.exercises.some((e) => HARD_CARDIO.has(e.ex) || /5K day/.test(e.notes ?? ""));
+  return day.exercises.some((e) => (HARD_CARDIO.has(e.ex) && !(STEADY_CAPABLE.has(e.ex) && e.sets === 1 && !e.reps)) || /5K day/.test(e.notes ?? ""));
 }
 
 export function isLongRun(day: ProgramDaySeed): boolean {
@@ -113,7 +123,9 @@ export function scheduleCombinedWeek(heavy: boolean[], hard: boolean[], long: bo
   return best?.plan ?? null;
 }
 
-const MODERATE_NOTE = "Combined plan: keep squats, hinges and lunges at RPE 7 or below today — a hard run is within a day.";
+/** Said on a moderated strength day; names the hard session the plan holds (a run, or bike, rower or stairs work). */
+const moderateNote = (running: boolean) =>
+  `Combined plan: keep squats, hinges and lunges at RPE 7 or below today — a hard ${running ? "run" : "conditioning session"} is within a day.`;
 
 /**
  * One coordinated week: strength days and run days on weekdays, with weekday-prefixed names. When the strength
@@ -137,6 +149,7 @@ export function combineWeek(strength: ProgramDaySeed[], runs: ProgramDaySeed[], 
     plan = scheduleCombinedWeek(heavy, hard, long);
   }
   if (!plan) throw new Error("Can't schedule a combined week with this many sessions");
+  const note = moderateNote(runs.some((d) => d.exercises.some((e) => RUNNING_SLUGS.has(e.ex))));
   return plan.map((slot) => {
     const src = slot.kind === "strength" ? strength[slot.index]! : runs[slot.index]!;
     const day: ProgramDaySeed = { ...src, name: `${WEEKDAYS[slot.weekday]} · ${src.name}`.slice(0, 120) };
@@ -144,7 +157,7 @@ export function combineWeek(strength: ProgramDaySeed[], runs: ProgramDaySeed[], 
       day.exercises = src.exercises.map((e) => {
         const x = lookup(e.ex);
         if (!x || !LEG_PATTERNS.has(x.pattern) || !e.reps) return e;
-        const out = { ...e, notes: [e.notes, MODERATE_NOTE].filter(Boolean).join(" ").slice(0, 500) };
+        const out = { ...e, notes: [e.notes, note].filter(Boolean).join(" ").slice(0, 500) };
         if (out.rpe !== undefined) out.rpe = Math.min(out.rpe, 7);
         return out;
       });

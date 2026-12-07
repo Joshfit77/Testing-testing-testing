@@ -406,9 +406,39 @@ export const LOW_IMPACT_KEPT_TYPES: CustomProgramType[] = ["speed", "agility"];
 
 /** Running exercises. A low-impact plan takes another option in the slot when it has one, and a run that stays says how to swap it. */
 export const RUN_SLUGS: ReadonlySet<string> = new Set(["zone-2-run", "running-intervals", "run-walk-intervals"]);
+/** What strength work improves in an endurance cardio plan, named for the member's activity. */
+const STRENGTH_GAIN: Record<CardioModality, string> = {
+  run: "running economy",
+  bike: "pedalling efficiency",
+  row: "rowing efficiency",
+  walk: "walking efficiency",
+};
 export const RUN_SWAP_NOTE = "If running bothers your joints, walk briskly on an incline or use a bike instead.";
+/**
+ * The cardio a low-impact conditioning plan uses instead of running: the member's bike or rower, or brisk walking and
+ * stairs. Used for the conditioning starter (starterProgramInput) and for a conditioning second goal (Phase 5, QC-3).
+ */
+export function lowImpactCardioModality(equipment: readonly Equipment[]): CardioModality {
+  return equipment.includes("bike") ? "bike" : equipment.includes("rower") ? "row" : "walk";
+}
 /** Said in the plan's notes when low impact left exercises out (Phase 5, QC-3). */
 export const LOW_IMPACT_LEFT_OUT_NOTE = "Low impact, as you asked: jumping, skipping, sprinting on foot, throws, slams and explosive lifts are left out.";
+
+/**
+ * Warm-ups for a low-impact plan: the standard and combat warm-ups without skipping or jump rope, which the plan's note
+ * says are left out (Phase 5, QC-3 review). Same number of lines, so session estimates don't change.
+ */
+export const LOW_IMPACT_STANDARD_WARMUP: string[] = ["3–5 minutes easy cardio (walk, bike or rower)", ...STANDARD_WARMUP.slice(1)];
+export const MMA_WARMUP: string[] = [
+  "5 minutes jump rope or easy shadowboxing",
+  "Hip openers, neck circles and world's greatest stretch × 3 per side",
+  "2 × 10-second build-up efforts",
+];
+export const LOW_IMPACT_MMA_WARMUP: string[] = [
+  "5 minutes easy shadowboxing or brisk walking",
+  "Hip openers, neck circles and world's greatest stretch × 3 per side",
+  "2 × 10-second build-up efforts on a bike or rower, or in shadowboxing",
+];
 
 /** Program types that can take a combined running/conditioning goal. */
 export const COMBINABLE_TYPES: CustomProgramType[] = ["strength", "bodybuilding"];
@@ -585,6 +615,8 @@ function slotToExercise(ctx: Ctx, slot: Slot, slug: string, allowWarmup: boolean
   const specific = o?.notes;
   if (specific) notes.push(specific);
   else if (slot.notes) notes.push(slot.notes);
+  // Every run in a low-impact plan says once how to swap it; this is the one place that adds it for low impact (the
+  // endurance builder adds it to easy runs for a body mass index of 35 or more).
   if (ctx.lowImpact && RUN_SLUGS.has(slug) && !notes.some((n) => n.includes(RUN_SWAP_NOTE))) notes.push(RUN_SWAP_NOTE);
   if (notes.length) out.notes = notes.join(" ").slice(0, 500);
   return out;
@@ -1521,24 +1553,52 @@ function mmaDays(ctx: Ctx, goal: GoalOption): DayBuilder[] {
           `Crisp shadowboxing, ${pickSlug(ctx, rotational(wk).options, new Set())?.startsWith("medicine-ball") ? "a few throws" : "light rotational work"} and mobility`,
           [rounds(wk), rotational(wk), mobility()],
         )
-      : buildDay(ctx, `${MMA_SC_PREFIX} 2 — Power-Endurance + Glycolytic`, "Rotational and punch power, single-leg strength, then glycolytic intervals", [
-          rotational(wk),
-          punch(wk),
-          strength(wk, ["bulgarian-split-squat", "reverse-lunge", "step-up", "goblet-squat"], true),
-          acc(ctx, wk, ["chest-supported-row", "one-arm-dumbbell-row", "seated-cable-row", "inverted-row", "band-row"], "8", 75),
-          glycolytic(wk),
-          groin(wk),
-        ].filter((s): s is Slot => s !== null));
+      : powerEndurance(wk);
+  // As for day 3: the focus names what the session kept once it is fitted to the chosen length (shorter sessions cut
+  // the rotational and punch work, which are accessories, first).
+  const powerEndurance = (wk: WeekPlan): ProgramDaySeed => {
+    const rot = rotational(wk);
+    const pun = punch(wk);
+    const leg = strength(wk, ["bulgarian-split-squat", "reverse-lunge", "step-up", "goblet-squat"], true);
+    const gly = glycolytic(wk);
+    const day = buildDay(ctx, `${MMA_SC_PREFIX} 2 — Power-Endurance + Glycolytic`, "", [
+      rot,
+      pun,
+      leg,
+      acc(ctx, wk, ["chest-supported-row", "one-arm-dumbbell-row", "seated-cable-row", "inverted-row", "band-row"], "8", 75),
+      gly,
+      groin(wk),
+    ].filter((s): s is Slot => s !== null));
+    const has = (slot: Slot | null) => slot !== null && day.exercises.some((x) => slot.options.includes(x.ex));
+    const power = has(rot) ? (has(pun) ? "rotational and punch power" : "rotational power") : has(pun) ? "punch power" : null;
+    const lead = [power, has(leg) ? "single-leg strength" : null].filter((p): p is string => p !== null).join(", ");
+    const focus = has(gly) ? (lead ? `${lead}, then glycolytic intervals` : "glycolytic intervals") : lead || "power-endurance";
+    return { ...day, focus: focus.charAt(0).toUpperCase() + focus.slice(1) };
+  };
+  // The focus names what the session kept: shorter sessions drop accessories (fitSessionToMinutes), sprawl drills and
+  // mat work among them, and low impact swaps the sprawl for a step-back version.
+  const fightConditioning = (wk: WeekPlan): ProgramDaySeed => {
+    const day = buildDay(ctx, `${MMA_SC_PREFIX} 3 — Fight-Specific Conditioning`, "", [
+      rounds(wk),
+      sprawls(wk),
+      acc(ctx, wk, ["hip-escape", "bear-crawl"], "", 30, { reps: undefined, seconds: 30, rpe: undefined, notes: "Mat movement under fatigue: smooth and continuous." }),
+      neck(wk, true),
+      acc(ctx, wk, ["pallof-press", "side-plank", "dead-bug"], "10 per side", 45, { per: { "side-plank": { reps: null, seconds: 30 } } }),
+    ]);
+    const has = (...slugs: string[]) => day.exercises.some((x) => slugs.includes(x.ex));
+    const parts = [
+      has("heavy-bag-rounds", "shadowboxing") ? "Rounds matched to 5-minute fight rounds" : null,
+      has("sprawl", "burpee") ? "sprawls" : has("step-back-burpee") ? "step-back sprawl drills" : has("mountain-climber") ? "mountain climbers" : null,
+      has("hip-escape", "bear-crawl") ? "mat work" : null,
+      has("band-neck-training", "neck-isometrics") ? "neck" : null,
+    ].filter((p): p is string => p !== null);
+    const focus = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "Fight-specific conditioning");
+    return { ...day, focus: focus.charAt(0).toUpperCase() + focus.slice(1) };
+  };
   const C: DayBuilder = (wk) =>
     fightWeek(wk)
       ? buildDay(ctx, "Fight Week — Mobility & Breathing", "Loosen up and stay calm — the work is done", [mobility(), { options: ["thoracic-open-book", "childs-pose"], sets: 2, seconds: 45, rest: 15 }])
-      : buildDay(ctx, `${MMA_SC_PREFIX} 3 — Fight-Specific Conditioning`, `Rounds matched to 5-minute fight rounds, ${ctx.lowImpact ? "step-back sprawl drills" : "sprawls"}, mat work and neck`, [
-          rounds(wk),
-          sprawls(wk),
-          acc(ctx, wk, ["hip-escape", "bear-crawl"], "", 30, { reps: undefined, seconds: 30, rpe: undefined, notes: "Mat movement under fatigue: smooth and continuous." }),
-          neck(wk, true),
-          acc(ctx, wk, ["pallof-press", "side-plank", "dead-bug"], "10 per side", 45, { per: { "side-plank": { reps: null, seconds: 30 } } }),
-        ]);
+      : fightConditioning(wk);
   const D: DayBuilder = (wk) =>
     buildDay(ctx, fightWeek(wk) ? "Fight Week — Easy Walk & Stretch" : "Recovery — Aerobic Base & Mobility", "Zone 2 conditioning and mobility — recovery, not a hard day", [
       {
@@ -1590,7 +1650,7 @@ function cardioDays(ctx: Ctx, goal: GoalOption): DayBuilder[] {
   const total = ctx.input.weeks;
   const isDown = (wk: WeekPlan) => wk.kind === "deload";
   const frac = (wk: WeekPlan) => (total <= 1 ? 1 : (wk.weekNumber - 1) / (total - 1));
-  const lowImpactNote = (bmi >= 35 || ctx.input.lowImpact) && modality === "run" ? ` ${RUN_SWAP_NOTE}` : "";
+  const lowImpactNote = bmi >= 35 && modality === "run" ? ` ${RUN_SWAP_NOTE}` : "";
 
   if (goal.id === "first_5k") {
     // Run/walk until continuous running reaches 20 minutes, then extend to 30.
@@ -1655,13 +1715,13 @@ function cardioDays(ctx: Ctx, goal: GoalOption): DayBuilder[] {
     rest: 0,
     notes: note + lowImpactNote,
   });
-  // A member who asked for low impact is told on interval runs too (body mass alone adds it to easy runs only).
-  const intervalNote = ctx.input.lowImpact ? lowImpactNote : "";
   const intervals = (wk: WeekPlan): Slot => {
-    if (isDown(wk) || wk.kind === "test") return { options: hard, sets: 4, seconds: 60, rest: 120, notes: `Strides: 1 min brisk, 2 min easy. Stay smooth.${intervalNote}` };
-    if (base < 10 && modality === "run") return { options: ["run-walk-intervals", ...hard], sets: 6, seconds: 120, rest: 90, notes: `Run 2 min at a strong effort, walk 90 s.${intervalNote}` };
-    if (wk.kind === "base") return { options: hard, sets: 4 + Math.min(wk.k, 2), seconds: 180, rest: 120, notes: `Hard but controlled (about 8/10), easy 2 min between.${intervalNote}` };
-    return { options: hard, sets: 4, seconds: 240, rest: 180, notes: `4 × 4 min at about 85–90% of max heart rate (hard, few words), 3 min easy between.${intervalNote}` };
+    // Strides are a running word; on a bike, a rower or stairs the same light week is short pickups.
+    if (isDown(wk) || wk.kind === "test")
+      return { options: hard, sets: 4, seconds: 60, rest: 120, notes: `${modality === "run" ? "Strides" : "Short pickups"}: 1 min brisk, 2 min easy. Stay smooth.` };
+    if (base < 10 && modality === "run") return { options: ["run-walk-intervals", ...hard], sets: 6, seconds: 120, rest: 90, notes: "Run 2 min at a strong effort, walk 90 s." };
+    if (wk.kind === "base") return { options: hard, sets: 4 + Math.min(wk.k, 2), seconds: 180, rest: 120, notes: "Hard but controlled (about 8/10), easy 2 min between." };
+    return { options: hard, sets: 4, seconds: 240, rest: 180, notes: "4 × 4 min at about 85–90% of max heart rate (hard, few words), 3 min easy between." };
   };
   const circuit = (wk: WeekPlan, name: string) =>
     buildDay(ctx, name, "Full-body strength circuit to keep muscle", [
@@ -2312,12 +2372,12 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
     : input.type === "cardio"
       ? ["5 minutes brisk walking or very easy pace", "Leg swings × 10 each leg", "Ankle circles × 10 each direction"]
       : input.type === "mma"
-        ? [
-            "5 minutes jump rope or easy shadowboxing",
-            "Hip openers, neck circles and world's greatest stretch × 3 per side",
-            "2 × 10-second build-up efforts",
-          ]
+        ? input.lowImpact
+          ? LOW_IMPACT_MMA_WARMUP
+          : MMA_WARMUP
         : undefined;
+  // Low impact (never for LOW_IMPACT_KEPT_TYPES, whose plans stay as written): no skipping in the warm-up either.
+  const programWarmup = input.lowImpact && !LOW_IMPACT_KEPT_TYPES.includes(input.type) ? LOW_IMPACT_STANDARD_WARMUP : STANDARD_WARMUP;
 
   const ctx: Ctx = {
     input,
@@ -2325,7 +2385,7 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
     novice,
     mainSets: { new: 3, beginner: 3, intermediate: 4, advanced: 5 }[input.experience],
     accSets: { new: 2, beginner: 3, intermediate: 3, advanced: 3 }[input.experience],
-    framing: framingMinutes(dayWarmup ?? STANDARD_WARMUP, STANDARD_COOLDOWN),
+    framing: framingMinutes(dayWarmup ?? programWarmup, STANDARD_COOLDOWN),
     lowImpact: Boolean(input.lowImpact) && !LOW_IMPACT_KEPT_TYPES.includes(input.type),
   };
 
@@ -2380,6 +2440,13 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
   // Combined goal: run days come from the endurance builder, then each week is laid out on weekdays so a hard
   // run never sits on or next to a heavy leg day (see combined-goals.ts).
   const combine = input.combine && COMBINABLE_TYPES.includes(input.type) ? input.combine : null;
+  // A conditioning second goal for a member who asked for low impact uses their bike or rower, or brisk walking, as the
+  // conditioning starter does; a 5K second goal is a running goal and runs (each run says how to swap it).
+  const combineCardio = input.cardio ?? {
+    modality: ctx.lowImpact && combine?.goal === "conditioning" ? lowImpactCardioModality(input.equipment) : ("run" as CardioModality),
+    continuousMinutes: novice ? 10 : 20,
+  };
+  const combineRuns = combine?.goal === "5k" || combineCardio.modality === "run";
   if (combine) {
     const cardioGoal = combine.goal === "5k" ? "first_5k" : "endurance";
     const runs = buildCustomProgram(
@@ -2388,7 +2455,7 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
         type: "cardio",
         goal: cardioGoal,
         daysPerWeek: 4,
-        cardio: input.cardio ?? { modality: "run", continuousMinutes: novice ? 10 : 20 },
+        cardio: combineCardio,
         division: null,
         combine: null,
       },
@@ -2403,7 +2470,7 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
         .map((name) => runWeek.days.find((d) => d.name === name))
         .filter((d): d is ProgramDaySeed => Boolean(d))
         .map((d) => ({ ...d, warmup: d.warmup ?? ["5 minutes brisk walking or very easy pace", "Leg swings × 10 each leg", "Ankle circles × 10 each direction"] }));
-      return { ...w, focus: `${w.focus} · Running: ${runWeek.focus}`.slice(0, 300), days: combineWeek(w.days, picked, lookup) };
+      return { ...w, focus: `${w.focus} · ${combineRuns ? "Running" : "Conditioning"}: ${runWeek.focus}`.slice(0, 300), days: combineWeek(w.days, picked, lookup) };
     });
   }
   const bb = bodybuilding as BBResult | null;
@@ -2413,11 +2480,14 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
   const equipmentUsed = [...new Set([...usedSlugs].flatMap((s) => ctx.catalog.get(s)?.equipment ?? []))].filter((e) => owned.has(e));
 
   const hasMaxes = cfg.lifts.some((l) => Boolean(input.maxesKg[l]));
+  /** The cardio plan's modality, as cardioDays reads it (a first 5K always runs). */
+  const cardioModality: CardioModality = goal.id === "first_5k" ? "run" : (input.cardio?.modality ?? "run");
   const goalLabel = goal.label;
   const division = input.type === "show_prep" && input.division ? ` (${SHOW_DIVISION_LABELS[input.division]})` : "";
   const notes: string[] = [
     `Built for you: age ${input.age}, ${cmLabel(input.heightCm, input.units)}, ${bodyweightLabel(input.bodyweightKg, input.units)}, ${input.experience === "new" ? "new to training" : `${input.experience} lifter`}.`,
-    cfg.description,
+    // The cardio description names run/walk, which a bike, rower or walking plan doesn't hold.
+    input.type === "cardio" && cardioModality !== "run" ? "Build your aerobic engine with zone 2 and intervals." : cfg.description,
   ];
   if (hasMaxes) notes.push("Working loads are calculated from the numbers you entered and rounded to plates you can load.");
   else if (cfg.lifts.length) notes.push("No maxes were entered, so loads are set by RPE (how hard a set feels). Add your numbers any time by rebuilding the program.");
@@ -2445,7 +2515,9 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
   if (meetLifts)
     notes.push("Meet week: opener practice early, light technique sessions, then meet day with three attempts per lift. Pick openers you could triple on a bad day.");
   if (input.type === "cardio" && goal.id === "endurance" && input.daysPerWeek < 5)
-    notes.push("Add two short strength sessions a week (squats or split squats, calf raises, a hinge and a plank) — strength work improves running economy and resilience.");
+    notes.push(
+      `Add two short strength sessions a week (squats or split squats, calf raises, a hinge and a plank) — strength work improves ${STRENGTH_GAIN[cardioModality]} and resilience.`,
+    );
   if (input.type === "cardio" && goal.id === "fat_loss")
     notes.push("Fat loss mainly comes from a sustainable calorie deficit; this plan supports it with activity and strength work to protect muscle.");
   if (input.type === "mma")
@@ -2455,15 +2527,21 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
   if (speedish) notes.push("Speed and agility are trained fresh: rest fully between reps and stop if quality drops.");
   if (combine)
     notes.push(
-      `Combined goal: ${combine.days} ${combine.goal === "5k" ? "run" : "conditioning"} sessions a week from the ${combine.goal === "5k" ? "first-5K run/walk" : "endurance"} template sit on their own days. Hard runs are never on or next to a heavy leg day; keep easy runs truly easy so your lifting recovers.`,
+      `Combined goal: ${combine.days} ${combine.goal === "5k" ? "run" : "conditioning"} sessions a week from the ${combine.goal === "5k" ? "first-5K run/walk" : "endurance"} template sit on their own days. ${combineRuns ? "Hard runs are never on or next to a heavy leg day; keep easy runs truly easy" : "Hard sessions are never on or next to a heavy leg day; keep easy sessions truly easy"} so your lifting recovers.`,
     );
   if (ctx.lowImpact) {
     const runsLeft = weekTemplates.some((w) => w.days.some((d) => d.exercises.some((x) => RUN_SLUGS.has(x.ex))));
-    notes.push(runsLeft ? `${LOW_IMPACT_LEFT_OUT_NOTE} Runs stay for your running goal, and each says how to swap it.` : LOW_IMPACT_LEFT_OUT_NOTE);
+    // Runs stay only where running is what the member asked for: a 5K goal (main or second) or a running plan they chose.
+    const runningGoal = goal.id === "first_5k" || combine?.goal === "5k";
+    notes.push(
+      runsLeft
+        ? `${LOW_IMPACT_LEFT_OUT_NOTE} Runs stay ${runningGoal ? "for your running goal" : "because you chose running"}, and each says how to swap it.`
+        : LOW_IMPACT_LEFT_OUT_NOTE,
+    );
   }
   else if (input.lowImpact)
     notes.push(
-      `You asked for low impact, but ${input.type === "speed" ? "speed" : "agility"} training is built around sprints and jumps, so this plan keeps them. If impact is a concern, choose another main goal, or swap those exercises in the workout logger.`,
+      `You asked for low impact, but ${input.type === "speed" ? "speed" : "agility"} training is built around sprints and jumps, so this plan keeps them. If impact is a concern, build a plan for another goal or program style, or swap those exercises in the workout logger.`,
     );
   notes.push("Stop any exercise that causes pain. This is general fitness guidance, not medical advice.");
 
@@ -2498,7 +2576,7 @@ export function buildCustomProgram(input: CustomProgramInput, catalogList: Catal
     progression: progressionText(input.type, goal, hasMaxes),
     progressionModel: model,
     deloadFinalWeek: !peaking,
-    warmup: STANDARD_WARMUP,
+    warmup: programWarmup,
     cooldown: STANDARD_COOLDOWN,
     days: firstDays,
     weekTemplates,

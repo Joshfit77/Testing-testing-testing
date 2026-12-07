@@ -6,6 +6,7 @@ import { isDietType } from "@/lib/domain/diets";
 import { sexForEstimates } from "@/lib/domain/nutrition";
 import { requireOnboardedUser } from "@/server/auth";
 import { SchedulePreview } from "@/components/train/schedule-preview";
+import { previewAnswersFromSaved } from "@/lib/domain/member-answers";
 import { loadExercises, toCatalog } from "@/server/services/catalog";
 import { getActivePlanSummary } from "@/server/services/plan-summary";
 
@@ -22,24 +23,13 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
     loadExercises(supabase),
     getActivePlanSummary(supabase, user.id),
   ]);
+  const previewAnswers = previewAnswersFromSaved(profile, a, w?.weight_kg, new Date().getUTCFullYear());
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader back={{ href: "/profile", label: "You" }} title="Training preferences" description="Update any onboarding answer. Optionally rebuild your starter program from the new answers." />
-      {a?.primary_goal && profile.birth_year && profile.height_cm && w?.weight_kg && (
+      {previewAnswers && (
         <SchedulePreview
-          answers={{
-            goal: a.primary_goal as PrimaryGoal,
-            experience: a.experience as ExperienceLevel,
-            daysPerWeek: a.days_per_week as number,
-            sessionMinutes: a.session_minutes as number,
-            age: new Date().getUTCFullYear() - profile.birth_year,
-            heightCm: Number(profile.height_cm),
-            bodyweightKg: Number(w.weight_kg),
-            equipment: (a.equipment as Equipment[] | undefined) ?? [],
-            units: profile.unit_system,
-            secondaryGoal: (a.secondary_goal as string | null | undefined) ?? null,
-            lowImpact: ((a.preferred_types as string[] | null | undefined) ?? []).includes("low_impact"),
-          }}
+          answers={previewAnswers}
           catalog={toCatalog(exercises)}
           current={current}
           suggestedDays={suggestedDays >= 1 && suggestedDays <= 7 ? suggestedDays : undefined}

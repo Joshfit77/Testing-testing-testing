@@ -150,4 +150,28 @@ describe("ProgramBuilder", () => {
     while (!screen.queryByText("Your equipment")) next();
     expect(screen.getByText(/built around sprints and jumps, so this plan keeps them/)).toBeInTheDocument();
   });
+
+  // Phase 5, QC-3 review (LI-R4): the toggle sat in the fieldset named "Available equipment", its explanation wasn't tied
+  // to it, and "Prefilled from your training styles" stayed after the member turned it off.
+  it("low impact has its own group, is described by its explanation, and says it was prefilled only while it still is", () => {
+    render(
+      <ProgramBuilder initialType="mma" catalog={catalog} initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, equipment: [...EQUIPMENT], lowImpact: true }} />,
+    );
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /General fight shape/ }));
+    while (!screen.queryByText("Your equipment")) next();
+    const toggle = screen.getByRole("button", { name: /^Low impact/ });
+    const group = screen.getByRole("group", { name: "Impact" });
+    expect(group).toContainElement(toggle);
+    expect(screen.getByRole("group", { name: "Available equipment" })).not.toContainElement(toggle);
+    const help = document.getElementById(toggle.getAttribute("aria-describedby") ?? "");
+    expect(help).not.toBeNull();
+    expect(help).toHaveTextContent("Low impact leaves out jumping, skipping, sprinting on foot");
+    expect(help).toHaveTextContent("Prefilled from your training styles.");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText(/Prefilled from your training styles/)).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText(/Prefilled from your training styles/)).toBeInTheDocument();
+  });
 });

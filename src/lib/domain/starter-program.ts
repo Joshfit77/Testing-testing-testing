@@ -2,6 +2,7 @@ import {
   COMBINABLE_TYPES,
   CUSTOM_TYPES,
   LOW_IMPACT_KEPT_TYPES,
+  lowImpactCardioModality,
   weeksRange,
   type CustomProgramInput,
   type CustomProgramType,
@@ -92,9 +93,10 @@ export function starterProgramInput(a: StarterAnswers): CustomProgramInput {
     bodyweightKg: a.bodyweightKg,
     maxesKg: {},
     goalMaxesKg: {},
-    // Low impact: the conditioning plan uses the member's bike or rower, or brisk walking and stairs, instead of running.
+    // Low impact: the conditioning plan uses the member's bike or rower, or brisk walking and stairs, instead of running
+    // (a conditioning second goal does the same, in buildCustomProgram).
     cardio: cfg.cardioInput
-      ? { modality: a.lowImpact ? (a.equipment.includes("bike") ? "bike" : a.equipment.includes("rower") ? "row" : "walk") : "run", continuousMinutes: novice ? 10 : 20 }
+      ? { modality: a.lowImpact ? lowImpactCardioModality(a.equipment) : "run", continuousMinutes: novice ? 10 : 20 }
       : null,
     division: null,
     equipment: a.equipment,

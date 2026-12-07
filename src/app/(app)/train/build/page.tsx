@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PlanLocked } from "@/components/common/plan-locked";
 import { ProgramBuilder } from "@/components/train/program-builder";
 import { CUSTOM_PROGRAM_TYPES, type CustomProgramType } from "@/lib/domain/custom-programs";
-import type { Equipment, ExperienceLevel } from "@/lib/domain/types";
+import { builderInitialFromAnswers } from "@/lib/domain/member-answers";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { hasFeature } from "@/lib/domain/plans";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
@@ -45,17 +45,7 @@ export default async function BuildProgramPage({ searchParams }: { searchParams:
       />
       <ProgramBuilder
         initialType={initialType}
-        initial={{
-          units: profile.unit_system,
-          age: profile.birth_year ? new Date().getUTCFullYear() - profile.birth_year : undefined,
-          heightCm: profile.height_cm ? Number(profile.height_cm) : undefined,
-          weightKg: weight?.weight_kg ? Number(weight.weight_kg) : undefined,
-          experience: (answers?.experience as ExperienceLevel | undefined) ?? undefined,
-          daysPerWeek: (answers?.days_per_week as number | undefined) ?? undefined,
-          sessionMinutes: (answers?.session_minutes as number | undefined) ?? undefined,
-          equipment: (answers?.equipment as Equipment[] | undefined) ?? ["bodyweight", "mat"],
-          lowImpact: ((answers?.preferred_types as string[] | null | undefined) ?? []).includes("low_impact"),
-        }}
+        initial={builderInitialFromAnswers(profile, answers, weight?.weight_kg, new Date().getUTCFullYear())}
         catalog={toCatalog(exercises)}
         current={current}
       />

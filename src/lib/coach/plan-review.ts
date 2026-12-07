@@ -12,8 +12,10 @@
  *    muscle group, 0.5 for others). Above the suggestion for the member's experience is a warning (new or beginner
  *    16, intermediate 20, advanced 25, not given 20); above 30 blocks the draft.
  *  - Sets for one muscle group in one session: more than 10 is a warning (diminishing returns).
- *  - Equipment the member didn't list, an exercise twice in one day, more days than the member said they train, and
- *    an exercise the member recently skipped for pain: warnings.
+ *  - Equipment the member didn't list, an exercise twice in one day, more days than the member said they train, an
+ *    exercise the member recently skipped for pain, and, for a member who asked for low impact (a training style), the
+ *    jumps, throws, explosive lifts and on-foot sprint or jump drills the app's own plans leave out for them
+ *    (suitsLowImpact): warnings. One warning names them all; nothing is blocked, since the member can still swap them.
  * Substitutes are cleaned rather than checked: unknown, repeated, the exercise itself, or not possible with the
  * member's equipment are dropped, and at most two are kept.
  *
@@ -22,11 +24,13 @@
  */
 import { auditProgram, setContribution, type AuditMuscle, AUDIT_MUSCLES } from "@/lib/domain/program-audit";
 import { equipmentGap, equipmentGapText, isExerciseAvailable } from "@/lib/domain/equipment-rule";
+import { suitsLowImpact } from "@/lib/domain/program-generator";
+import { EXERCISES } from "@/data/exercises";
 import type { Equipment } from "@/lib/domain/types";
 import { aiPlanToProgramSeed, type AiPlan } from "@/lib/validation/ai";
 
 export type PlanCheckLevel = "block" | "warn";
-export type PlanCheckCode = "session_length" | "weekly_volume" | "session_volume" | "equipment" | "duplicate" | "days" | "pain_skip";
+export type PlanCheckCode = "session_length" | "weekly_volume" | "session_volume" | "equipment" | "duplicate" | "days" | "pain_skip" | "low_impact";
 export interface PlanCheck {
   level: PlanCheckLevel;
   code: PlanCheckCode;
@@ -57,9 +61,14 @@ export interface PlanMember {
   experience: string | null;
   /** Exercises skipped for pain in recent workouts. */
   painSkipped: string[];
+  /** "Low impact" is among their training styles (Training preferences). */
+  lowImpact: boolean;
 }
 
-export const NO_MEMBER: PlanMember = { equipment: null, daysPerWeek: null, sessionMinutes: null, experience: null, painSkipped: [] };
+export const NO_MEMBER: PlanMember = { equipment: null, daysPerWeek: null, sessionMinutes: null, experience: null, painSkipped: [], lowImpact: false };
+
+/** The library's exercises, for the low-impact check (the same marks the app's own plans use). */
+const LIBRARY = new Map(EXERCISES.map((e) => [e.slug, e]));
 
 export const SESSION_MINUTES_BLOCK = 150;
 export const SESSION_MINUTES_SLACK = 10;
@@ -81,6 +90,7 @@ export const MUSCLE_LABELS: Record<AuditMuscle, string> = {
 };
 
 const half = (n: number) => Math.round(n * 2) / 2;
+const listText = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : (items[0] ?? ""));
 const dayLabel = (plan: AiPlan, i: number) => `Day ${i + 1} (${plan.days[i]!.name})`;
 
 /** Clean each exercise's substitutes (see the module comment). */
@@ -178,6 +188,20 @@ export function reviewAiPlan(input: AiPlan, catalog: ReadonlyMap<string, PlanCat
     }
   });
 
+  // Low impact: one warning naming the exercises the app's own plans would leave out for them (Phase 5, QC-3 review).
+  if (member.lowImpact) {
+    const impact = [...new Set(plan.days.flatMap((d) => d.exercises.map((e) => e.exercise_slug)))].filter((slug) => {
+      const e = LIBRARY.get(slug);
+      return e !== undefined && !suitsLowImpact(e);
+    });
+    if (impact.length)
+      checks.push({
+        level: "warn",
+        code: "low_impact",
+        message: `You asked for low impact, and this plan includes ${listText(impact.map(name))}: jumps, throws, explosive lifts or on-foot sprint and jump drills, which the app leaves out of low-impact plans. Swap them for a gentler option in the workout logger, or ask for a low-impact version.`,
+      });
+  }
+
   checks.sort((a, b) => (a.level === b.level ? 0 : a.level === "block" ? -1 : 1));
   return { plan, review: { dayMinutes: audit.weeks[0]!.days.map((d) => d.estimatedMinutes), weeklySets, checks } };
 }
@@ -188,9 +212,11 @@ export function planMemberFromSnapshot(s: {
   daysPerWeek: number | null;
   sessionMinutes: number | null;
   equipment: string[];
+  /** Training styles from Training preferences ("low_impact" among them). */
+  preferredTypes?: readonly string[];
   workouts: { exercises: { slug: string; skipped: boolean; skipReason: string | null }[] }[];
 }): PlanMember {
   const onboarded = s.experience !== null || s.daysPerWeek !== null;
   const painSkipped = [...new Set(s.workouts.flatMap((w) => w.exercises.filter((e) => e.skipped && e.skipReason === "pain").map((e) => e.slug)))];
-  return { equipment: onboarded ? (s.equipment as Equipment[]) : null, daysPerWeek: s.daysPerWeek, sessionMinutes: s.sessionMinutes, experience: s.experience, painSkipped };
+  return { equipment: onboarded ? (s.equipment as Equipment[]) : null, daysPerWeek: s.daysPerWeek, sessionMinutes: s.sessionMinutes, experience: s.experience, painSkipped, lowImpact: (s.preferredTypes ?? []).includes("low_impact") };
 }

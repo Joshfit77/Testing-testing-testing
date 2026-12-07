@@ -199,3 +199,38 @@ describe("member details for the checks", () => {
     expect(after.equipment).toEqual([]);
   });
 });
+
+// Phase 5, QC-3 review (LI-R2): coach-written plans had no low-impact check, so box jumps, burpees and jump rope passed
+// with no word to a member who asked for low impact.
+describe("low impact on a drafted program", () => {
+  const IMPACT: Ex[][] = [
+    [["goblet-squat", 3, "10"], ["box-jump", 3, "5"], ["burpee", 3, "10"]],
+    [["push-up", 3, "10"], ["jump-rope", 3, "60"], ["box-jump", 3, "5"]],
+  ];
+
+  it("warns once, naming each jump, sprint drill or throw, for a member who asked for low impact; never blocks", () => {
+    const r = reviewAiPlan(plan(IMPACT), CATALOG, member({ lowImpact: true }));
+    const low = r.review.checks.filter((c) => c.code === "low_impact");
+    expect(low).toHaveLength(1);
+    expect(low[0]!.level).toBe("warn");
+    for (const slug of ["box-jump", "burpee", "jump-rope"]) expect(low[0]!.message).toContain(CATALOG.get(slug)!.name);
+    expect(low[0]!.message.split(CATALOG.get("box-jump")!.name)).toHaveLength(2); // named once though it is on two days
+    expect(low[0]!.message).not.toContain(CATALOG.get("goblet-squat")!.name);
+    expect(low[0]!.message).toMatch(/^You asked for low impact/);
+    expect(r.review.checks.some((c) => c.level === "block")).toBe(false);
+  });
+
+  it("says nothing without the preference, or when the plan has nothing that jumps, sprints or throws (the controls)", () => {
+    expect(codes(reviewAiPlan(plan(IMPACT), CATALOG, NO_MEMBER))).not.toContain("warn:low_impact");
+    expect(codes(reviewAiPlan(plan(SENSIBLE), CATALOG, member({ lowImpact: true })))).not.toContain("warn:low_impact");
+    expect(codes(reviewAiPlan(plan([[["step-back-burpee", 3, "10"], ["goblet-squat", 3, "10"]]]), CATALOG, member({ lowImpact: true })))).not.toContain("warn:low_impact");
+  });
+
+  it("is read from the member's training styles in the coach's snapshot", () => {
+    const s = { experience: "beginner", daysPerWeek: 3, sessionMinutes: 45, equipment: [], workouts: [] };
+    expect(planMemberFromSnapshot({ ...s, preferredTypes: ["strength", "low_impact"] }).lowImpact).toBe(true);
+    expect(planMemberFromSnapshot({ ...s, preferredTypes: ["strength"] }).lowImpact).toBe(false);
+    expect(planMemberFromSnapshot(s).lowImpact).toBe(false);
+    expect(NO_MEMBER.lowImpact).toBe(false);
+  });
+});

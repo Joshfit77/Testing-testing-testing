@@ -136,16 +136,20 @@ function Choice({
   onClick,
   children,
   className,
+  describedBy,
 }: {
   selected: boolean;
   onClick: () => void;
   children: React.ReactNode;
   className?: string;
+  /** Id of the text that explains this choice (aria-describedby). */
+  describedBy?: string;
 }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
+      aria-describedby={describedBy}
       onClick={onClick}
       className={cn(
         "flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-sm font-medium transition-colors",
@@ -731,40 +735,43 @@ export function ProgramBuilder({
         )}
 
         {step === "equipment" && (
-          <fieldset className="space-y-4">
-            <legend className="sr-only">Available equipment</legend>
-            <p className="text-sm text-muted-foreground">Prefilled from your onboarding answers. We only use exercises you can do with what you select.</p>
-            <div className="flex flex-wrap gap-2">
-              {EQUIPMENT_PRESETS.map((p) => (
-                <Button key={p.label} type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" onClick={() => setEquipment(p.items)}>
-                  {p.label}
-                </Button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {EQUIPMENT.map((e) => (
-                <Choice key={e} selected={equipment.includes(e)} onClick={() => toggleEquipment(e)}>
-                  {EQUIPMENT_LABELS[e]}
-                </Choice>
-              ))}
-            </div>
-            {missingRecommended.length > 0 && (
-              <Notice tone="info">
-                {cfg?.label} works best with: {missingRecommended.map((e) => EQUIPMENT_LABELS[e].toLowerCase()).join(", ")}.{" "}
-                {barbellType && !equipment.includes("barbell")
-                  ? "Without a barbell we'll substitute dumbbell or bodyweight versions and use effort (RPE) targets instead of percentages."
-                  : "We'll substitute the closest alternatives you can do."}
-              </Notice>
-            )}
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Impact</p>
+          <div className="space-y-4">
+            <fieldset className="space-y-4">
+              <legend className="sr-only">Available equipment</legend>
+              <p className="text-sm text-muted-foreground">Prefilled from your onboarding answers. We only use exercises you can do with what you select.</p>
+              <div className="flex flex-wrap gap-2">
+                {EQUIPMENT_PRESETS.map((p) => (
+                  <Button key={p.label} type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" onClick={() => setEquipment(p.items)}>
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {EQUIPMENT.map((e) => (
+                  <Choice key={e} selected={equipment.includes(e)} onClick={() => toggleEquipment(e)}>
+                    {EQUIPMENT_LABELS[e]}
+                  </Choice>
+                ))}
+              </div>
+              {missingRecommended.length > 0 && (
+                <Notice tone="info">
+                  {cfg?.label} works best with: {missingRecommended.map((e) => EQUIPMENT_LABELS[e].toLowerCase()).join(", ")}.{" "}
+                  {barbellType && !equipment.includes("barbell")
+                    ? "Without a barbell we'll substitute dumbbell or bodyweight versions and use effort (RPE) targets instead of percentages."
+                    : "We'll substitute the closest alternatives you can do."}
+                </Notice>
+              )}
+            </fieldset>
+            {/* Its own group, not under "Available equipment" (Phase 5, QC-3 review). */}
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Impact</legend>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <Choice selected={lowImpact} onClick={() => setLowImpact((v) => !v)}>
+                <Choice selected={lowImpact} onClick={() => setLowImpact((v) => !v)} describedBy="pb-low-impact-help">
                   Low impact
                 </Choice>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {initial.lowImpact ? "Prefilled from your training styles. " : ""}
+              <p id="pb-low-impact-help" className="text-sm text-muted-foreground">
+                {initial.lowImpact && lowImpact ? "Prefilled from your training styles. " : ""}
                 Low impact leaves out jumping, skipping, sprinting on foot, throws, slams and explosive lifts.
               </p>
               {lowImpact && type && LOW_IMPACT_KEPT_TYPES.includes(type) && (
@@ -772,8 +779,8 @@ export function ProgramBuilder({
                   {cfg?.label} is built around sprints and jumps, so this plan keeps them. If impact is a concern, choose another style.
                 </Notice>
               )}
-            </div>
-          </fieldset>
+            </fieldset>
+          </div>
         )}
 
         {step === "review" && (
