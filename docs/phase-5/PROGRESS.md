@@ -743,6 +743,31 @@ checked by a hash of all 3,584 lists).
 (the review's confirmed findings, in five groups, each with a test that fails first and a replay of the 198 stored
 answers), checked by three independent verifiers before it is brought here as set 7.
 
+## 7 December 2026: the founder's $41 authorization; why the coach failed in Stage B
+
+**The founder's authorization (7 December).** Up to **$41.00** more API spending for the rest of Phase 5 (credit then
+$41.20; about $13 already spent, all in Stage B). Indicative allocation: initial pilot $3, essential evaluations $23,
+Stage D independent validation $13, emergency retesting $2. The allocations may move with measured costs; the $41 total
+may not, and meaningful independent validation stays funded. The limit is enforced in code before each request, with
+the worst plausible cost of every request reserved before it is sent (successes, billed failures, grading, retries,
+input, output and cache tokens, concurrent requests, outstanding reservations); the run stops short of the limit when
+billing is uncertain. No credits bought, no automatic top-up, no higher spending limit. Order: finish the engineering
+corrections and reviews; find the exact cause of the coach's Stage B failures; finish and independently check the
+budget calculator; then a pilot of at most $3, which must show the coach giving successful, substantive answers before
+anything else is spent. Not authorized: Phase 6, public AI, live payments, production deployment, merging into main.
+
+**Why every coach chat request failed in Stage B** (`COACH-STAGE-B-ROOT-CAUSE.md`): the API refused all 69 with HTTP 400
+"Too many strict tools (25). The maximum number of strict tools supported is 20." (in the run's job log, with its
+request id). Corrected in `5d838615`: 15 strict tools. Every other possible cause was checked and ruled out with
+evidence (key, founder-only gate, entitlements, models, rate limits, budget, the app's validation, system prompt, tools,
+harness, connectivity, response handling). Nothing about a coach chat answered live is proven yet: the pilot's first
+coach requests settle it.
+
+| Step | What it did | Commit |
+|---|---|---|
+| AUTH-1 | The app's request rules (`request-limits.ts`, applied by the local stand-in API and by unit tests) also check the documented limits Stage B's request was measured against: 24 optional and 16 union parameters across all strict tools and the output schema of a request, and the schema keywords a strict schema may not use. The provider-error summary names each of these refusals. A new test builds every request the app sends (coach chat and its last round, the program draft, the Biblical answer in both modes, the study plan, the passage planner, the small-model safety check, the label and food photos, the meal plan, the weekly report, the food-quality explanation) and checks it against every rule; the coach chat's strict totals are pinned (15 strict tools, 0 optional, 11 union parameters), and Stage B's shape is refused with the API's own words. | this entry |
+| Checks for AUTH-1 | Unit 6,332 passed, 1 skipped; integration 860 passed, 1 skipped (isolated test database); typecheck and lint clean; stand-in rehearsal 9 of 10 steps (the key check runs only live); no secrets in the commit. On the code before (`ca9bb49c`), 17 of the 29 tests in the three changed or new test files fail (the three new limit tests, the error-summary test, and the 13 app-request tests, which need totals the old rules didn't count) and 12 pass. One existing fixture was corrected, not weakened: its strict tools were not closed objects, which the new keyword rule refuses as the API does; the test still checks the same refusal. The local test database had stopped with the container's restart; it was restarted and the integration suite run again in full. | — |
+
 ## Next, in order
 
 0. **Now (6 December):** ~~Biblical AI and eating-disorder wording (concerns-N1)~~ done (set 5); ~~judge J1 to J3,

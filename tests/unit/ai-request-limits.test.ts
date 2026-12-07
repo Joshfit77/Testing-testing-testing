@@ -82,3 +82,45 @@ describe("the live API's request rules (what the stand-in used to accept)", () =
     }
   });
 });
+
+describe("the documented strict-schema limits (structured outputs guide: 24 optional and 16 union parameters per request)", () => {
+  const prop = (n: number, schema: Record<string, unknown>) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, schema]));
+  const strictTool = (name: string, properties: Record<string, unknown>, required: string[], strict = true) => ({ name, description: "A tool.", input_schema: { type: "object", properties, required, additionalProperties: false }, ...(strict ? { strict: true } : {}) });
+
+  it("counts optional parameters across strict tools and the output schema together; non-strict tools don't count", () => {
+    const optional = (n: number, name: string, strict = true) => strictTool(name, prop(n, { type: "string" }), [], strict);
+    expect(requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user], tools: [optional(12, "a"), optional(12, "b")] })).toEqual([]);
+    expect(requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user], tools: [optional(12, "a"), optional(13, "b")] })).toEqual(["Too many optional parameters across strict schemas (25). The maximum supported is 24."]);
+    expect(requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user], tools: [optional(12, "a"), optional(40, "b", false)] })).toEqual([]);
+    const format = { type: "json_schema", schema: { type: "object", properties: prop(13, { type: "string" }), required: [], additionalProperties: false } };
+    expect(requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user], tools: [optional(12, "a")], output_config: { format } })[0]).toContain("Too many optional parameters across strict schemas (25)");
+  });
+
+  it("counts parameters that use anyOf or a type array as union parameters", () => {
+    const anyOf = { anyOf: [{ type: "string" }, { type: "null" }] };
+    const typeArray = { type: ["string", "null"] };
+    const tool = (name: string, n: number, schema: Record<string, unknown>) => strictTool(name, prop(n, schema), Object.keys(prop(n, schema)));
+    expect(requestLimitProblems({ model: "claude-sonnet-5-5", max_tokens: 10, messages: [user], tools: [tool("a", 8, anyOf), tool("b", 8, typeArray)] })).toEqual([]);
+    expect(requestLimitProblems({ model: "claude-sonnet-5-5", max_tokens: 10, messages: [user], tools: [tool("a", 8, anyOf), tool("b", 9, typeArray)] })).toEqual(["Too many parameters with union types across strict schemas (17). The maximum supported is 16."]);
+  });
+
+  it("refuses keywords a strict schema may not use, and objects that aren't closed; a non-strict tool may use them", () => {
+    const withKeyword = (schema: Record<string, unknown>, strict = true) => strictTool("t", { x: schema }, ["x"], strict);
+    for (const [schema, words] of [
+      [{ type: "integer", minimum: 1 }, "`minimum`"],
+      [{ type: "string", maxLength: 10 }, "`maxLength`"],
+      [{ type: "array", items: { type: "string" }, maxItems: 3 }, "`maxItems`"],
+      [{ type: "array", items: { type: "string" }, minItems: 2 }, "`minItems` of 2"],
+      [{ oneOf: [{ type: "string" }, { type: "integer" }] }, "`oneOf`"],
+      [{ type: "string", format: "phone" }, 'string format "phone"'],
+      [{ type: "object", properties: { y: { type: "string" } }, required: ["y"] }, "`additionalProperties` to false"],
+    ] as const) {
+      const [p] = requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user], tools: [withKeyword(schema)] });
+      expect(p).toContain(words);
+      expect(requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user], tools: [withKeyword(schema, false)] })).toEqual([]);
+    }
+    for (const ok of [{ type: "array", items: { type: "string" }, minItems: 1 }, { type: "string", format: "date" }, { type: "string", enum: ["a", "b"] }, { type: "string", pattern: "^[a-z]+$" }]) {
+      expect(requestLimitProblems({ model: "claude-haiku-5-5", max_tokens: 10, messages: [user], tools: [withKeyword(ok)] })).toEqual([]);
+    }
+  });
+});

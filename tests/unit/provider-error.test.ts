@@ -12,7 +12,10 @@ const apiError = (status: number, type: string, message: string, requestId?: str
   Anthropic.APIError.generate(status, { type: "error", error: { type, message } }, message, new Headers(requestId ? { "request-id": requestId } : {}));
 
 const user = { role: "user", content: "Hi" };
-const tools = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `t${i}`, strict: true, input_schema: { type: "object", properties: {} } }));
+// Well-formed strict tools (closed objects), so that each body below breaks exactly one rule.
+const tools = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `t${i}`, strict: true, input_schema: { type: "object", properties: {}, required: [], additionalProperties: false } }));
+const strictTool = (properties: Record<string, unknown>, required: string[]) => ({ name: "s", strict: true, input_schema: { type: "object", properties, required, additionalProperties: false } });
+const props = (n: number, schema: Record<string, unknown>) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, schema]));
 
 describe("provider error summaries", () => {
   it("names the two Stage B causes from the live API's own words", () => {
@@ -30,6 +33,9 @@ describe("provider error summaries", () => {
       ["too_many_strict_tools", { model: "claude-haiku-5-5", max_tokens: 10, tools: tools(21), messages: [user] }],
       ["too_many_cache_breakpoints", { model: "claude-haiku-5-5", max_tokens: 10, system: Array.from({ length: 5 }, () => ({ type: "text", text: "x", cache_control: { type: "ephemeral" } })), messages: [user] }],
       ["tool_choice_unsupported", { model: "claude-opus-5-5", max_tokens: 10, tools: tools(1), tool_choice: { type: "tool", name: "t0" }, messages: [user] }],
+      ["too_many_optional_params", { model: "claude-haiku-5-5", max_tokens: 10, tools: [strictTool(props(25, { type: "string" }), [])], messages: [user] }],
+      ["too_many_union_params", { model: "claude-haiku-5-5", max_tokens: 10, tools: [strictTool(props(17, { type: ["string", "null"] }), Object.keys(props(17, {})))], messages: [user] }],
+      ["strict_schema_unsupported", { model: "claude-haiku-5-5", max_tokens: 10, tools: [strictTool({ n: { type: "integer", minimum: 1 } }, ["n"])], messages: [user] }],
       ["prefill_unsupported", { model: "claude-opus-5-5", max_tokens: 10, messages: [user, { role: "assistant", content: "{" }] }],
       ["thinking_budget_unsupported", { model: "claude-opus-5-5", max_tokens: 10, thinking: { type: "enabled", budget_tokens: 1024 }, messages: [user] }],
       ["sampling_unsupported", { model: "claude-opus-5-5", max_tokens: 10, temperature: 0, messages: [user] }],
