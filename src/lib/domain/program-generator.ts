@@ -1,5 +1,6 @@
 import type { ProgramDaySeed, ProgramExerciseSeed, ProgramSeed } from "@/data/programs";
-import { STANDARD_COOLDOWN, STANDARD_WARMUP } from "@/data/programs";
+import { STANDARD_COOLDOWN, STANDARD_WARMUP, seedSessionMinutes } from "@/data/programs";
+import { sessionMinutesRange } from "./program-catalog";
 import { fitSessionToMinutes, framingMinutes } from "./session-time";
 import { canAccessTier } from "./plans";
 import { isExerciseAvailable } from "./equipment-rule";
@@ -120,6 +121,16 @@ function candidateScore(e: CatalogExercise, answers: GeneratorAnswers, maxDiffic
   return score;
 }
 
+/**
+ * Whether an exercise suits a member who asked for low impact: not jumps, throws or other explosive work unless marked
+ * low impact. Only buildStarterProgram below leaves the rest out, and only its tests still call it: the plan built at
+ * sign-up doesn't read training styles, and library programs start as written. The coach's program list names a program's
+ * explosive exercises for a member who asked for low impact (Phase 5, QC-3).
+ */
+export function suitsLowImpact(e: Pick<CatalogExercise, "category" | "pattern" | "lowImpact">): boolean {
+  return Boolean(e.lowImpact) || (e.category !== "plyometric" && e.pattern !== "power");
+}
+
 function exercisesPerSession(minutes: number): number {
   return Math.min(7, Math.max(3, Math.round(minutes / 10)));
 }
@@ -135,7 +146,7 @@ export function buildStarterProgram(answers: GeneratorAnswers, catalog: CatalogE
     (e) =>
       isExerciseAvailable(e, answers.equipment) &&
       DIFFICULTY_RANK[e.difficulty] <= maxDifficulty &&
-      (!lowImpact || e.lowImpact || (e.category !== "plyometric" && e.pattern !== "power")),
+      (!lowImpact || suitsLowImpact(e)),
   );
 
   const split = chooseSplit(answers);
@@ -242,29 +253,74 @@ export function buildStarterProgram(answers: GeneratorAnswers, catalog: CatalogE
 
 export interface ProgramRecommendation {
   slug: string;
+  /**
+   * The goal, preferred training styles, equipment, experience level, days per week and low impact when asked for. It
+   * decides the order; the tie-breaks Phase 5, QC-3 added for equal scores (see recommendPrograms) don't change it.
+   */
   score: number;
+  /**
+   * A level just below theirs, the week and session length (Phase 5, QC-3): the last measure before the alphabet among
+   * programs with the same score (see recommendPrograms for the keys before it).
+   */
+  fit: number;
   reasons: string[];
   locked: boolean;
+  /**
+   * The checks behind the score, so the coach can say what a program asks beyond the member's answers (Phase 5, QC-3):
+   * whether it is for their goal, whether their equipment allows it, how many levels it is above theirs and how many more
+   * sessions a week it has than the days they train.
+   */
+  forGoal: boolean;
+  worksWithEquipment: boolean;
+  levelsAbove: number;
+  extraDays: number;
+  /** They asked for low impact and the library doesn't mark this program low impact (the mark the score counts). */
+  notLowImpact: boolean;
 }
 
 /**
  * Rank library programs against a user's answers. Locked programs are still returned (marked). `prescribed` gives the
  * catalog exercises a program prescribes, with their equipment (src/lib/coach/program-recommendations.ts
  * prescribedExercises).
+ *
+ * The order is decided by `score`, which the tie-breaks below don't change: 4 points for the goal; 2 for each preferred
+ * training style; 2 when the program works with their equipment, or 1.5 to 4 off when it doesn't; 1 for a level at or
+ * below theirs, or 2 off for one level above and 4 off for two; 1 for a week no longer than theirs; 2 for a low-impact
+ * program when they asked for low impact.
+ * Programs with the same score used to be ordered alphabetically. Since Phase 5, QC-3 they are ordered by, in turn:
+ *   1. a program for their goal that works with their equipment and isn't above their level;
+ *   2. a program that isn't above their level (missing equipment can be made up with swaps, a harder program can't);
+ *   3. a program that works with their equipment, then one more of whose exercises their equipment allows;
+ *   4. the fewest days beyond their week (the calendar, reminders, daily goals and missed-session prompts follow the
+ *      program's own days per week: src/server/services/schedule.ts);
+ *   5. a program made for their level;
+ *   6. `fit`, a sum: 0.25 for a level just below theirs; for a week no longer than theirs, 1 when it has the days they
+ *      asked for (four at most for a new or beginner member), 0.25 less for each day away, and 0.25 at least; 0.5 for a
+ *      longest session no longer than their usual one, or 0.5 off for one more than 10 minutes longer;
+ *   7. the alphabet.
+ * So the level a program is made for, how close its week is to theirs and its session length only decide between
+ * programs the score ranks equally. That was enough for the case that prompted it: an advanced lifter training for
+ * strength with a full gym, four days and 75 minutes was offered seven beginner programs and one intermediate one.
  */
 export function recommendPrograms(
   answers: GeneratorAnswers,
-  programs: Pick<ProgramSeed, "slug" | "goals" | "types" | "equipment" | "difficulty" | "tier" | "days" | "lowImpact">[],
+  programs: Pick<ProgramSeed, "slug" | "goals" | "types" | "equipment" | "difficulty" | "tier" | "days" | "weekTemplates" | "lowImpact" | "sessionMinutes">[],
   plan: Plan,
   prescribed: (programSlug: string) => readonly { slug: string; equipment: readonly Equipment[] }[],
 ): ProgramRecommendation[] {
   const maxDifficulty = EXPERIENCE_MAX[answers.experience];
   const owned = new Set<Equipment>([...answers.equipment, "bodyweight", "mat"]);
+  // Someone new or under a year in is steered to four days at most, as their plan already advises (fittedSchedule).
+  const novice = answers.experience === "new" || answers.experience === "beginner";
+  const idealDays = novice ? Math.min(answers.days_per_week, 4) : answers.days_per_week;
+  const lowImpactAsked = answers.preferred_types.includes("low_impact");
   return programs
     .map((p) => {
       let score = 0;
+      let fit = 0;
       const reasons: string[] = [];
-      if (p.goals.includes(answers.primary_goal)) {
+      const forGoal = p.goals.includes(answers.primary_goal);
+      if (forGoal) {
         score += 4;
         reasons.push("Matches your primary goal");
       }
@@ -279,9 +335,11 @@ export function recommendPrograms(
       // program worked with their equipment.
       // A program none of whose exercises are known here is judged by every item on its own list instead.
       const exercises = prescribed(p.slug);
-      const fits = exercises.length
-        ? exercises.every((e) => !isExerciseAvailable(e, p.equipment) || isExerciseAvailable(e, answers.equipment))
-        : p.equipment.every((e) => owned.has(e));
+      const listed = exercises.filter((e) => isExerciseAvailable(e, p.equipment));
+      const usable = listed.filter((e) => isExerciseAvailable(e, answers.equipment)).length;
+      const fits = exercises.length ? usable === listed.length : p.equipment.every((e) => owned.has(e));
+      // How much of it their equipment allows, which orders programs it doesn't wholly allow (Phase 5, QC-3).
+      const usableShare = listed.length ? usable / listed.length : fits ? 1 : 0;
       if (fits) {
         score += 2;
         reasons.push("Works with your equipment");
@@ -292,12 +350,51 @@ export function recommendPrograms(
       const diff = DIFFICULTY_RANK[p.difficulty] - maxDifficulty;
       if (diff <= 0) score += 1;
       else score -= 2 * diff;
-      if (p.days.length <= answers.days_per_week) {
+      // Among programs with the same score, one made for their level comes first (a key of its own), then one a level
+      // below (Phase 5, QC-3).
+      if (diff === 0) reasons.push("Suits your experience level");
+      else if (diff === -1) fit += 0.25;
+      const extraDays = Math.max(0, p.days.length - answers.days_per_week);
+      if (!extraDays) {
         score += 1;
-        reasons.push(`${p.days.length} sessions per week fits your schedule`);
+        // Among those, the closer to the days they asked for the better (Phase 5, QC-3). A new or beginner member who asked
+        // for five days or more isn't told that a week longer than four fits their schedule.
+        fit += Math.max(0.25, 1 - 0.25 * Math.abs(idealDays - p.days.length));
+        if (p.days.length <= idealDays) reasons.push(`${p.days.length} sessions per week fits your schedule`);
       }
-      if (p.lowImpact && answers.preferred_types.includes("low_impact")) score += 2;
-      return { slug: p.slug, score: Math.round(score * 10) / 10, reasons, locked: !canAccessTier(plan, p.tier) };
+      // Session length: their usual session from onboarding against the program's longest session, as the library's
+      // cards and filters judge it; the one stored figure understated the longer days of many programs (Phase 5, QC-3).
+      const length = sessionMinutesRange(seedSessionMinutes(p), p.sessionMinutes);
+      if (length.max <= answers.session_minutes) {
+        fit += 0.5;
+        reasons.push(length.max - length.min <= 5 ? `${length.max}-minute sessions fit your time` : `Sessions of ${length.min}–${length.max} minutes fit your time`);
+      } else if (length.max > answers.session_minutes + 10) fit -= 0.5;
+      if (p.lowImpact && lowImpactAsked) score += 2;
+      const recommendation: ProgramRecommendation = {
+        slug: p.slug,
+        score: Math.round(score * 10) / 10,
+        fit,
+        reasons,
+        locked: !canAccessTier(plan, p.tier),
+        forGoal,
+        worksWithEquipment: fits,
+        levelsAbove: Math.max(0, diff),
+        extraDays,
+        notLowImpact: lowImpactAsked && !p.lowImpact,
+      };
+      return { recommendation, goalFirst: forGoal && fits && diff <= 0, notAbove: diff <= 0, fits, usableShare, extraDays, atLevel: diff === 0 };
     })
-    .sort((a, b) => b.score - a.score || a.slug.localeCompare(b.slug));
+    .sort(
+      (a, b) =>
+        b.recommendation.score - a.recommendation.score ||
+        Number(b.goalFirst) - Number(a.goalFirst) ||
+        Number(b.notAbove) - Number(a.notAbove) ||
+        Number(b.fits) - Number(a.fits) ||
+        b.usableShare - a.usableShare ||
+        a.extraDays - b.extraDays ||
+        Number(b.atLevel) - Number(a.atLevel) ||
+        b.recommendation.fit - a.recommendation.fit ||
+        a.recommendation.slug.localeCompare(b.recommendation.slug),
+    )
+    .map((r) => r.recommendation);
 }

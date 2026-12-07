@@ -355,8 +355,11 @@ describe("tool handlers (mocked Supabase, user-scoped)", () => {
     const slugs = ["one-arm-dumbbell-row", "barbell-row", "seated-cable-row", "chest-supported-row"];
     const listed = slugs.slice(1).map((s) => ({ exercise_id: "id-one-arm-dumbbell-row", alternative_id: `id-${s}` }));
     const { client } = fakeSupabase({ exercises: { data: slugs.map(row), error: null }, exercise_alternatives: { data: listed, error: null } });
+    // An athlete with no pain skips: the shared fixture's athlete skipped the barbell row for pain, and the search leaves
+    // an exercise skipped for pain out of other exercises' alternatives (QC-3, seventh part; coach-pain-skips.test.ts).
+    const noPainSkips = athleteFixture({ workouts: [] });
     const search = async (equipment: (typeof EQUIPMENT)[number][]) =>
-      JSON.parse((await executeCoachTool(ctx(client), "search_exercises", { query: "row", equipment, limit: 15 })).content).results as { slug: string; alternatives: string[] }[];
+      JSON.parse((await executeCoachTool(ctx(client, { snapshot: noPainSkips }), "search_exercises", { query: "row", equipment, limit: 15 })).content).results as { slug: string; alternatives: string[] }[];
     // The one-arm row lists a bench, but its own text says a sturdy chair or box will do; the chest-supported row's
     // dumbbell form needs its bench.
     const dumbbells = await search(["dumbbell"]);

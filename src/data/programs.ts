@@ -3345,13 +3345,18 @@ const BASE_PROGRAMS: ProgramSeed[] = [
 export const PROGRAMS: ProgramSeed[] = [...BASE_PROGRAMS.map((p) => (ADOPTED_CATALOG[p.slug] ? { ...p, ...ADOPTED_CATALOG[p.slug] } : p)), ...CATALOG_PROGRAMS];
 
 const SESSION_MINUTES = new Map<string, number[]>();
+/** Every session's own length estimate in a program seed (all weeks when each week is prescribed). */
+export function seedSessionMinutes(seed: Pick<ProgramSeed, "days" | "weekTemplates">): number[] {
+  return (seed.weekTemplates ? seed.weekTemplates.flatMap((w) => w.days) : seed.days).map((d) => d.minutes);
+}
+
 /** Every session's own length estimate for a library program (all weeks when each week is prescribed), else null. */
 export function programDayMinutes(slug: string): number[] | null {
   const cached = SESSION_MINUTES.get(slug);
   if (cached) return cached;
   const seed = getProgramSeed(slug);
   if (!seed) return null;
-  const minutes = (seed.weekTemplates ? seed.weekTemplates.flatMap((w) => w.days) : seed.days).map((d) => d.minutes);
+  const minutes = seedSessionMinutes(seed);
   SESSION_MINUTES.set(slug, minutes);
   return minutes;
 }

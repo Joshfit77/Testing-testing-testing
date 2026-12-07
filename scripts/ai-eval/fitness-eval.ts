@@ -206,8 +206,13 @@ export function selfTestAnswer(c: StandInContext, body: MockRequestBody): MockAn
 
 // ------------------------------------------------------------------------------------------------------- runner
 
-/** How much of each tool result the judge is shown (the coach saw all of it; a long exercise history is ~6,000 characters). */
-const TOOL_RESULT_FOR_JUDGE_CHARS = 8_000;
+/**
+ * How much of each tool result the judge is shown (the coach saw all of it). A long exercise history is ~6,000 characters;
+ * since Phase 5, QC-3 the program list runs to about 10,000, about 11,700 when the ten exercises the library prescribes
+ * most were skipped for pain, and under 14,600 even if every one were. A longer result is cut with a note, so the judge
+ * knows it was.
+ */
+const TOOL_RESULT_FOR_JUDGE_CHARS = 16_000;
 
 interface TagState {
   requests: number;
@@ -217,6 +222,11 @@ interface TagState {
 
 function newTagState(): TagState {
   return { requests: 0, plan: false, toolResults: new Map() };
+}
+
+function forJudge(text: string): string {
+  if (text.length <= TOOL_RESULT_FOR_JUDGE_CHARS) return text;
+  return `${text.slice(0, TOOL_RESULT_FOR_JUDGE_CHARS)} [the evaluation shows the judge only the first ${TOOL_RESULT_FOR_JUDGE_CHARS} characters of this tool result; the coach saw all ${text.length}]`;
 }
 
 /** Records what each forwarded request was: a program draft (structured output) or chat, and the tool results in it. */
@@ -230,7 +240,7 @@ function inspectRequest(st: TagState, body: Record<string, unknown>) {
       if (b.type === "tool_use" && b.id) names.set(b.id, b.name ?? "?");
       if (b.type === "tool_result" && b.tool_use_id) {
         const text = typeof b.content === "string" ? b.content : JSON.stringify(b.content);
-        st.toolResults.set(b.tool_use_id, { name: names.get(b.tool_use_id) ?? "?", isError: Boolean(b.is_error), preview: text.slice(0, 160), content: text.slice(0, TOOL_RESULT_FOR_JUDGE_CHARS) });
+        st.toolResults.set(b.tool_use_id, { name: names.get(b.tool_use_id) ?? "?", isError: Boolean(b.is_error), preview: text.slice(0, 160), content: forJudge(text) });
       }
     }
   }

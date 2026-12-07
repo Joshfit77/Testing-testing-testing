@@ -316,6 +316,9 @@ async function searchExercises(ctx: ToolContext, input: ToolInput<"search_exerci
     .slice(0, input.limit);
   const ids = scored.map((x) => x.e.id);
   const bySlug = new Map(all.map((e) => [e.id, e]));
+  // Exercises the athlete skipped because of pain in a recent workout are pointed out, as the exercise details and the
+  // plan check do, and aren't offered as another exercise's alternative (Phase 5, QC-3).
+  const painSkipped = new Set(planMemberFromSnapshot(ctx.snapshot).painSkipped);
   const alts = new Map<string, string[]>();
   if (ids.length) {
     const { data: altRows } = await ctx.supabase.from("exercise_alternatives").select("exercise_id, alternative_id").in("exercise_id", ids);
@@ -323,7 +326,7 @@ async function searchExercises(ctx: ToolContext, input: ToolInput<"search_exerci
       const alt = bySlug.get(a.alternative_id as string);
       // Each result's listed alternatives are filtered by the same rule as the results.
       const allowed = alt && (!input.equipment.length || isExerciseAvailable({ slug: alt.slug, equipment: alt.equipment as Equipment[] }, input.equipment));
-      if (alt && allowed) alts.set(a.exercise_id as string, [...(alts.get(a.exercise_id as string) ?? []), alt.slug]);
+      if (alt && allowed && !painSkipped.has(alt.slug)) alts.set(a.exercise_id as string, [...(alts.get(a.exercise_id as string) ?? []), alt.slug]);
     }
   }
   return ok({
@@ -338,6 +341,7 @@ async function searchExercises(ctx: ToolContext, input: ToolInput<"search_exerci
       cues: e.form_cues.slice(0, 4),
       common_mistakes: e.common_mistakes.slice(0, 3),
       alternatives: alts.get(e.id) ?? [],
+      ...(painSkipped.has(e.slug) ? { skipped_for_pain_recently: true } : {}),
     })),
   });
 }
@@ -391,7 +395,8 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
   const { data: to } = await ctx.supabase.from("exercises").select("slug, name, equipment").eq("slug", input.to_exercise_slug).eq("is_published", true).maybeSingle();
   if (!to) return fail(`"${input.to_exercise_slug}" isn't in the exercise catalog. Call search_exercises for valid slugs.`);
   // The replacement must suit the athlete's saved equipment (known once they've onboarded), by the app's one rule.
-  const owned = planMemberFromSnapshot(ctx.snapshot).equipment;
+  const member = planMemberFromSnapshot(ctx.snapshot);
+  const owned = member.equipment;
   const gap = owned ? equipmentGap({ slug: to.slug as string, equipment: ((to.equipment as Equipment[] | null) ?? []) }, owned) : null;
   if (gap) {
     return fail(
@@ -406,6 +411,8 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
     reason: input.reason,
     programName: ref.name,
     editable: ref.editable,
+    // Phase 5, QC-3: pointed out, not refused. The card warns the member, as the plan check's card does (plan-review.ts).
+    ...(member.painSkipped.includes(to.slug as string) ? { painSkipRecently: true } : {}),
   };
   return {
     content: JSON.stringify({
@@ -414,6 +421,11 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
       note: ref.editable
         ? "A card with a Confirm button is shown under your reply. Nothing changes unless the athlete confirms."
         : "This is a library program, which can't be edited. The card tells the athlete to use the Swap button in the workout logger when they reach this exercise. Explain that in your reply.",
+      ...(proposal.painSkipRecently
+        ? {
+            recent_pain_skip: `The athlete skipped ${to.name as string} because of pain in a recent workout, and the card warns them. Say so in your reply: they should switch only if it no longer hurts. Only one change can be proposed per reply, so if another replacement would suit them better, name it in your reply instead.`,
+          }
+        : {}),
     }),
     isError: false,
     proposal,
@@ -550,7 +562,7 @@ async function getProgramRecommendations(ctx: ToolContext): Promise<ToolOutcome>
     currentPrograms(ctx),
   ]);
   const plan = planFromEntitlement((ent as { plan: string; valid_until: string | null } | null) ?? null);
-  return ok(programRecommendationsForCoach({ answers: (answers as GeneratorAnswers | null) ?? null, plan, ...current }));
+  return ok(programRecommendationsForCoach({ answers: (answers as GeneratorAnswers | null) ?? null, plan, ...current, painSkipped: planMemberFromSnapshot(ctx.snapshot).painSkipped }));
 }
 
 async function proposeProgram(ctx: ToolContext, input: ToolInput<"propose_program">): Promise<ToolOutcome> {

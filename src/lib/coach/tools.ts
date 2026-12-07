@@ -209,7 +209,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   {
     name: "search_exercises",
     description:
-      "Search the app's exercise catalog by name/muscle/pattern and filter by equipment. Returns slugs, equipment, muscles, form cues, common mistakes and listed alternatives. Call this to find substitutes, to check technique cues, or to get a valid slug before proposing a swap.",
+      "Search the app's exercise catalog by name/muscle/pattern and filter by equipment. Returns slugs, equipment, muscles, form cues, common mistakes and listed alternatives; an exercise the athlete recently skipped because of pain is marked, and isn't listed as an alternative. Call this to find substitutes, to check technique cues, or to get a valid slug before proposing a swap.",
     input_schema: obj({
       query: str("Words to match, e.g. 'row', 'hamstrings', 'squat'. Empty string lists by equipment only."),
       equipment: {
@@ -248,7 +248,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   {
     name: "propose_exercise_swap",
     description:
-      "Suggest replacing one exercise in the athlete's active program with another. Nothing changes until the athlete taps Confirm on the card. Only call this when the athlete asked for a swap or agreed to one, with slugs from get_program_week/search_exercises; the replacement must be one the athlete's saved equipment allows. scope: next_workout (only the next session that has it) or rest_of_program (every remaining week).",
+      "Suggest replacing one exercise in the athlete's active program with another. Nothing changes until the athlete taps Confirm on the card. Only call this when the athlete asked for a swap or agreed to one, with slugs from get_program_week/search_exercises; the replacement must be one the athlete's saved equipment allows. If they recently skipped the replacement because of pain, the card warns them; say so in your reply. scope: next_workout (only the next session that has it) or rest_of_program (every remaining week).",
     input_schema: obj({
       from_exercise_slug: str("Slug of the exercise currently in the program."),
       to_exercise_slug: str("Slug of the replacement from the catalog."),
@@ -368,7 +368,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   {
     name: "get_program_recommendations",
     description:
-      "Get the app's ranked program suggestions for this athlete: training programs matched to their goal, experience, equipment, days per week and preferred training types (with the reasons and whether their plan includes each), and the habit programs (nutrition, faith & fitness, lifestyle). Also returns their active program, if any. Call this before recommending a program; recommend only programs it returns, and explain the fit in terms of their own goals, schedule, equipment, history and any limitations they told you.",
+      "Get the app's ranked program suggestions for this athlete: training programs matched to their goal, experience, equipment, days per week, session length and preferred training types (with the reasons, whether their plan includes each, what each asks beyond their answers, and any exercise in it they recently skipped because of pain; when none is for their goal, the highest-ranked program that is comes last), and the habit programs (nutrition, faith & fitness, lifestyle). Also returns their active program, if any. Call this before recommending a program; recommend only programs it returns, and explain the fit in terms of their own goals, schedule, equipment, history and any limitations they told you.",
     input_schema: obj({}),
   },
   {
@@ -484,7 +484,17 @@ export function toolActivityLabel(name: string, input: unknown): string {
 // --------------------------------------------------------------------------- Proposals
 
 export type CoachProposal =
-  | { kind: "exercise_swap"; from: { slug: string; name: string }; to: { slug: string; name: string }; scope: "next_workout" | "rest_of_program"; reason: string; programName: string; editable: boolean }
+  | {
+      kind: "exercise_swap";
+      from: { slug: string; name: string };
+      to: { slug: string; name: string };
+      scope: "next_workout" | "rest_of_program";
+      reason: string;
+      programName: string;
+      editable: boolean;
+      /** The athlete skipped the replacement because of pain in a recent workout: the card warns them (Phase 5, QC-3). */
+      painSkipRecently?: boolean;
+    }
   | { kind: "nutrition_targets"; calories: number; protein_g: number; carbs_g: number; fat_g: number; reason: string; previous: { calories: number; protein_g: number; carbs_g: number; fat_g: number } | null }
   | { kind: "bodyweight_log"; weightKg: number; date: string; display: string; reason: string }
   | { kind: "training_change"; change: TrainingChange; summary: string; reason: string; units: "metric" | "imperial" }
@@ -501,6 +511,7 @@ export const coachProposalSchema = z.discriminatedUnion("kind", [
     reason: z.string().max(300),
     programName: z.string().max(120),
     editable: z.boolean(),
+    painSkipRecently: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal("nutrition_targets"),

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Activity, ArrowRight, Brain, Check, Dumbbell, Loader2, Pencil, Scale, Utensils, X } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, Brain, Check, Dumbbell, Loader2, Pencil, Scale, Utensils, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -84,6 +84,15 @@ export function SuggestionCard({ messageId, proposal, status, onChange }: { mess
           <p className="mt-1 text-xs text-muted-foreground">
             {proposal.scope === "next_workout" ? "Next session only" : "Rest of the program"} · {proposal.programName}
           </p>
+          {/* On a library program the card only says how to swap in the logger, so the warning stays with that. */}
+          {proposal.painSkipRecently && (status === "proposed" || !proposal.editable) && (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-gold-highlight" data-testid="swap-pain-warning">
+              <AlertTriangle className="mt-px size-4 shrink-0" aria-hidden />
+              <span>
+                You recently skipped {proposal.to.name} because of pain. Switch only if it no longer hurts.
+              </span>
+            </p>
+          )}
           {!proposal.editable && (
             <p className="mt-2 text-xs text-muted-foreground">
               This is a library program, so it can&apos;t be edited here. When you reach {proposal.from.name} in the workout logger, tap <strong>Swap</strong> and pick {proposal.to.name}.{" "}
