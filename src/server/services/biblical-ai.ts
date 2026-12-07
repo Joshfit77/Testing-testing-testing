@@ -493,6 +493,9 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
+  // Phase 5 review of 9f745a0b, CI-9: what the checks put right in the answer kept, without asking the model again
+  // (a count, for the log; the usage table stores failures only, and storing repairs there would need a migration).
+  let repairsMade = 0;
   // For the log (counts and codes only): the most answer-tool calls in one reply, the status of a failed corrective
   // request after which the checked first answer was kept, and whether structured output was refused.
   let answerToolCallsMost = 0;
@@ -587,6 +590,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
           throw err;
         }
         validationFailures += loop.validationFailures;
+        repairsMade = loop.validated?.repairs?.length ?? 0;
         if (loop.answeredBy) modelUsed = loop.answeredBy;
         answerToolCallsMost = Math.max(0, ...loop.toolCallsPerReply);
         correctionErrorStatus = loop.correctionError?.status ?? null;
@@ -641,7 +645,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
     }
     // Counts and codes only: the most answer-tool calls in one reply (one is asked for), the status of a corrective
     // request that failed while the checked first answer was kept, and whether structured output was refused.
-    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
+    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
     return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
   } catch (err) {
     await releaseClaim(input.userId, claim);
@@ -676,13 +680,18 @@ const PLAN_TOKENS: Record<StudyDuration, number> = { 7: 4000, 14: 6500, 30: 1100
 /** One plan attempt may take this long; the whole request is limited by the page (180 s). */
 const PLAN_ATTEMPT_TIMEOUT_MS = 150_000;
 
-/** Run the prose checks over every free-text field of a plan; returns the cleaned plan and what was wrong. */
-function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan; failures: string[] } {
+/**
+ * Run the prose checks over every free-text field of a plan; returns the cleaned plan, what was wrong, and what was put
+ * right without asking the model again (Phase 5 review of 9f745a0b, CI-9: a plan's repairs were dropped).
+ */
+function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan; failures: string[]; repairs: string[] } {
   const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, documents: new Map<string, SourceDocument>(), retrieved };
   const failures: string[] = [];
+  const repairs: string[] = [];
   const clean = (t: string) => {
     const r = checkText(t, deps);
     failures.push(...r.failures);
+    repairs.push(...r.repairs);
     return r.text;
   };
   return {
@@ -693,6 +702,7 @@ function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan
       days: plan.days.map((d) => ({ ...d, title: clean(d.title) || `Day ${d.day}`, explanation: clean(d.explanation), questions: d.questions.map(clean).filter(Boolean), application: d.application ? clean(d.application) || null : null, prayer: d.prayer ? clean(d.prayer) || null : null })),
     },
     failures,
+    repairs,
   };
 }
 
@@ -730,6 +740,8 @@ async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Pro
   let modelUsed = "";
   // Most plan-tool calls in one reply (one is asked for; counts only, logged when a reply made more than one).
   let planToolCallsMost = 0;
+  // CI-9: how many repairs the checks made in each plan checked, for the log once the plan kept is saved (counts only).
+  const planRepairs = new WeakMap<StudyPlan, number>();
   // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
   // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
   let claimHeld = false;
@@ -773,7 +785,11 @@ async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Pro
           timeoutMs: PLAN_ATTEMPT_TIMEOUT_MS,
           signal: input.signal,
           checkPlan: (raw) => validatePlan(raw, { days, topic, verseCount: (r) => getPassage(r).filter((v) => v.text).length }),
-          checkProse: (plan) => checkPlanProse(plan, scripture.references),
+          checkProse: (plan) => {
+            const checked = checkPlanProse(plan, scripture.references);
+            planRepairs.set(checked.plan, checked.repairs.length);
+            return checked;
+          },
           onCost: (c) => {
             cost += c;
             spent = cost;
@@ -811,6 +827,8 @@ async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Pro
     }
     if (error || !row) throw error ?? new Error("study not saved");
     if (usageId !== null) await service.from("bible_ai_usage").update({ status: "done", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+    const repaired = planRepairs.get(study) ?? 0;
+    if (repaired > 0) logInfo("biblical_ai.study_plan_repaired", { repairs: repaired });
     return { ok: true, studyId: row.id as string, study, replayed: false };
   } catch (err) {
     // As for questions: a refusal or a stop after the provider was called counts as "cancelled" (it counts towards

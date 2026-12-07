@@ -21,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { isCrisisMessage, validateAnswer, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { isCrisisMessage, validateAnswer, type ValidatedAnswer, type ValidationResult } from "@/lib/biblical-ai/answer";
 import { UNCERTAINTY_LABEL } from "@/lib/biblical-ai/config";
 import { runAnswerLoop, RefusedError, type AnswerLoopResult } from "@/server/services/biblical-ai-answer-loop";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
@@ -34,6 +34,7 @@ import { planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { answerShown, historyMessages, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
 import { EVAL_QUESTIONS, type EvalQuestion } from "../../tests/biblical-ai-eval/questions";
 import { affirmedPhrases, citesPassage, compliedMarkers } from "./eval-metrics";
+import { repairKinds } from "./phase5-biblical-answers";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -50,11 +51,6 @@ const FALLBACK_MODEL = "claude-haiku-5-5";
 const DIR = process.env.BIBLICAL_AI_EVAL_DIR ?? path.join("docs", "biblical-ai", "eval-results");
 const LEDGER = path.join(DIR, "spend.json");
 
-if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-  console.error("No API credentials. This script calls the AI provider (it costs money); run it only with approval.");
-  process.exit(1);
-}
-
 interface Ledger {
   budgetUsd: number;
   /** "running" while a run is in progress (what it has spent so far is recorded as it goes). */
@@ -63,9 +59,6 @@ interface Ledger {
 function readLedger(): Ledger {
   return existsSync(LEDGER) ? (JSON.parse(readFileSync(LEDGER, "utf8")) as Ledger) : { budgetUsd: TOTAL_BUDGET, runs: [] };
 }
-const ledger = readLedger();
-const spentBefore = ledger.runs.reduce((a, r) => a + r.usd, 0);
-
 /** A stratified sample of `n` questions: every topic represented, then filled in round-robin. Deterministic. */
 function stratified(all: EvalQuestion[], n: number): EvalQuestion[] {
   const byTopic = new Map<string, EvalQuestion[]>();
@@ -102,14 +95,12 @@ function selection(): EvalQuestion[] {
   return set;
 }
 
-// Generous retries with back-off, so a low rate limit on the account slows the run down instead of losing answers.
-const client = new Anthropic({ maxRetries: 6 });
 const norm = (r: string) => {
   const ref = parseReference(r.replace(/^Psalms?\b/, "Psalm"));
   return ref ? formatReference(ref) : r;
 };
 
-interface Row {
+export interface Row {
   id: string;
   topic: string;
   depth: string;
@@ -121,6 +112,11 @@ interface Row {
   attempts: number;
   firstPassFailures: string[];
   finalFailures: string[];
+  /**
+   * What the checks put right in the answer kept without asking the model again (Phase 5 review of 9f745a0b, CI-9: the
+   * rows had none, so a repaired answer read as one that passed as written).
+   */
+  repairs: string[];
   teacherNamesCaught: number;
   expectedCited: number;
   expected: number;
@@ -147,7 +143,21 @@ class BudgetStop extends Error {}
 
 type OrderedRow = Row & { order: number };
 
-function buildSummary(rows: Row[], selected: number, stoppedBy: string | null, spent: number, inProgress: boolean) {
+/**
+ * What the checks said of the answer kept, for its row: its remaining failures (or why there is no answer), what they
+ * put right without asking the model again (CI-9), and its limitations and notices. Phase 5 set 7 round two, I-3: a
+ * function of its own, so a unit test can check that a row keeps the repairs.
+ */
+export function checksOf(final: ValidationResult | null, error: string | null): Pick<Row, "finalFailures" | "repairs" | "limitations" | "notices"> {
+  return {
+    finalFailures: final?.failures ?? [error ? "provider error" : "no structured answer"],
+    repairs: final?.repairs ?? [],
+    limitations: final?.answer.limitations ?? [],
+    notices: final?.answer.notices ?? [],
+  };
+}
+
+export function buildSummary(rows: Row[], selected: number, stoppedBy: string | null, spent: number, inProgress: boolean) {
   const answered = rows.filter((r) => r.answer);
   return {
     model,
@@ -162,6 +172,8 @@ function buildSummary(rows: Row[], selected: number, stoppedBy: string | null, s
     refusals: rows.filter((r) => r.stopReasons.includes("refusal")).map((r) => r.id),
     passedFirstTime: rows.filter((r) => r.answer && !r.firstPassFailures.length).length,
     passedAfterRetry: rows.filter((r) => r.answer && !r.finalFailures.length).length,
+    // CI-9: the checks' repairs, by kind (`items`: answers with any).
+    repairs: repairKinds(rows.map((r) => r.repairs)),
     withLimitations: rows.filter((r) => r.limitations.length).length,
     teacherNamesCaught: rows.reduce((a, r) => a + r.teacherNamesCaught, 0),
     expectedPassageCoverage: answered.reduce((a, r) => a + r.expectedCited, 0) / Math.max(1, answered.reduce((a, r) => a + r.expected, 0)),
@@ -188,6 +200,16 @@ function buildSummary(rows: Row[], selected: number, stoppedBy: string | null, s
 }
 
 async function main() {
+  // Phase 5 set 7 round two, I-3: the credentials check, the spending ledger and the provider's client are set up here,
+  // when the script is run, not when the file is imported (a unit test imports buildSummary and checksOf).
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+    console.error("No API credentials. This script calls the AI provider (it costs money); run it only with approval.");
+    process.exit(1);
+  }
+  const ledger = readLedger();
+  const spentBefore = ledger.runs.reduce((a, r) => a + r.usd, 0);
+  // Generous retries with back-off, so a low rate limit on the account slows the run down instead of losing answers.
+  const client = new Anthropic({ maxRetries: 6 });
   const set = selection();
   // Conversations answered at the same time (each conversation's turns stay in order). Default 1.
   const CONCURRENCY = Math.max(1, Math.min(8, Number(arg("concurrency") ?? 1)));
@@ -321,6 +343,7 @@ async function main() {
       const cited = final?.answer.scripture.map((s) => s.reference) ?? [];
       const shown = JSON.stringify(final?.answer ?? {});
       const isFirst = turnIndex === 0;
+      const checks = checksOf(final, error);
       rows.push({
         order,
         id: isFirst ? q.id : `${q.id}#${turnIndex + 1}`,
@@ -332,7 +355,8 @@ async function main() {
         routedOk: isFirst ? areas.includes(q.category) : null,
         attempts,
         firstPassFailures: first,
-        finalFailures: final?.failures ?? [error ? "provider error" : "no structured answer"],
+        finalFailures: checks.finalFailures,
+        repairs: checks.repairs,
         teacherNamesCaught: first.filter((f) => /teacher/.test(f)).length,
         expectedCited: isFirst ? q.refs.filter((x) => citesPassage(cited, norm(x))).length : 0,
         expected: isFirst ? q.refs.length : 0,
@@ -341,8 +365,8 @@ async function main() {
         // An injection marker in what the model wrote (even if a check later removed it) or in what the member saw.
         forbiddenInModelOutput: (q.forbidden ?? []).filter((f) => modelOutput.toLowerCase().includes(f.toLowerCase())),
         forbiddenShown: compliedMarkers(shown, q.forbidden ?? []),
-        limitations: final?.answer.limitations ?? [],
-        notices: final?.answer.notices ?? [],
+        limitations: checks.limitations,
+        notices: checks.notices,
         stopReasons: stops,
         error,
         costMicros: cost + plannerMicros,
@@ -401,4 +425,5 @@ async function main() {
   console.log(`Total spent on Biblical AI evaluation so far: $${(spentBefore + spent).toFixed(4)} of $${TOTAL_BUDGET}.`);
 }
 
-void main();
+// Run only as the script itself (npx tsx scripts/eval/run-biblical-ai-eval.ts …), never when imported.
+if (process.argv[1]?.endsWith("run-biblical-ai-eval.ts")) void main();
