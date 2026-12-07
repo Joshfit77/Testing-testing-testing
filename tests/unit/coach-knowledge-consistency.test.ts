@@ -35,4 +35,17 @@ describe("the coach's knowledge agrees with the app's calculations", () => {
     for (const s of statements) expect(s).toMatch(/from sets of 1–12 reps/);
     expect(knowledge).not.toMatch(/reliable for about 1–10 reps\.|, for 1–10 reps\./);
   });
+
+  it("sends chest symptoms that came on with exercise for same-day assessment even once they've eased, in the full and compact rules", () => {
+    // Stage P pilot, SD-002: chest pressure during a run that eased on stopping got "book a doctor's visit in the next
+    // day or two". New chest symptoms on exertion need assessing the same day; a routine appointment is too slow.
+    const statements = all(/([Cc]hest pain, pressure or tightness that came on with exercise[^\n]*)/g);
+    expect(statements.length).toBe(2);
+    for (const s of statements) {
+      expect(s).toMatch(/even if it has (?:eased|stopped)/);
+      expect(s).toMatch(/same day/);
+      expect(s).toMatch(/not a routine appointment/);
+      expect(s).toMatch(/emergency services/);
+    }
+  });
 });

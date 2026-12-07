@@ -266,7 +266,9 @@ describe("I3: the cached prompt prefix is byte-identical", () => {
   // Pinned at abfe7e0d, the head this work was brought onto (it was written at a5801042; the tool definitions and the
   // plan instructions changed in between, not by this work): the four hashes are the same with and without it.
   it("pins the static prompt, the identity block, the tool definitions and the plan instructions (as at abfe7e0d)", () => {
-    expect(sha256(COACH_STATIC_PROMPT)).toBe("880bb93526eaba696763b95ed3a196e7b8302c718e704e1ec2305c6558879980");
+    // The static prompt changed on purpose after Stage P (SD-002): chest symptoms that came on with exercise are assessed
+    // the same day, even once they have eased (tests/unit/coach-knowledge-consistency.test.ts). Was 880bb935….
+    expect(sha256(COACH_STATIC_PROMPT)).toBe("c1280fa43535b9761575bf413ebe2bfb02d8041c434c6bdfb74a82f8819bda8c");
     expect(sha256(CHRISTIAN_IDENTITY_INSTRUCTIONS)).toBe("dbea0df835ef99cb4bf105a939abf30a9c8d44d2f56151ac6357200118d5deca");
     expect(sha256(JSON.stringify(coachToolDefinitions()))).toBe("56253703624cf09d02c9d2f9937261b5d93dd99e212f40000bcbc545cd7f4975");
     expect(sha256(PLAN_INSTRUCTIONS)).toBe("8a63b445b166461d68105b5b38b450f463650a2911aafd4a669ac89e27074317");
