@@ -38,6 +38,7 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
             equipment: (a.equipment as Equipment[] | undefined) ?? [],
             units: profile.unit_system,
             secondaryGoal: (a.secondary_goal as string | null | undefined) ?? null,
+            lowImpact: ((a.preferred_types as string[] | null | undefined) ?? []).includes("low_impact"),
           }}
           catalog={toCatalog(exercises)}
           current={current}

@@ -85,6 +85,7 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
           equipment: [...new Set(v.equipment)],
           units: v.unitSystem,
           secondaryGoal: v.secondaryGoal ?? null,
+          lowImpact: v.preferredTypes.includes("low_impact"),
         }),
         "starter",
       );

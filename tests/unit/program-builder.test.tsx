@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { EXERCISES } from "@/data/exercises";
 import type { CatalogExercise } from "@/lib/domain/program-generator";
+import { EQUIPMENT } from "@/lib/domain/types";
 
 const buildAction = vi.fn();
 vi.mock("@/server/actions/custom-programs", () => ({ buildCustomProgramAction: (...args: unknown[]) => buildAction(...args) }));
@@ -100,5 +101,53 @@ describe("ProgramBuilder", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bikini" }));
     next();
     expect(screen.getByText("Your equipment")).toBeInTheDocument();
+  });
+
+  // Phase 5, QC-3 review (LI-4): the builder never passed low impact, so a member who asked for it got jumps and throws.
+  it("low impact: prefilled from training styles, used in the preview and sent with the plan", async () => {
+    buildAction.mockResolvedValue({ ok: false, message: "Test stop" });
+    render(
+      <ProgramBuilder
+        initialType="mma"
+        catalog={catalog}
+        initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, experience: "intermediate", daysPerWeek: 3, equipment: [...EQUIPMENT], lowImpact: true }}
+      />,
+    );
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /General fight shape/ }));
+    while (!screen.queryByText("Your equipment")) next();
+    expect(screen.getByRole("button", { name: /^Low impact/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Prefilled from your training styles/)).toBeInTheDocument();
+    next();
+    expect(screen.getByText("Review your program")).toBeInTheDocument();
+    expect(screen.getByText(/Low impact, as you asked/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Jumps, /)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Build & start program" }));
+    await waitFor(() => expect(buildAction).toHaveBeenCalledTimes(1));
+    expect(buildAction.mock.calls[0]![0]).toMatchObject({ type: "mma", goal: "fight_shape", lowImpact: true });
+  });
+
+  it("low impact can be turned off, and a speed plan says it keeps its sprints and jumps", async () => {
+    buildAction.mockResolvedValue({ ok: false, message: "Test stop" });
+    const { unmount } = render(
+      <ProgramBuilder initialType="mma" catalog={catalog} initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, equipment: [...EQUIPMENT] }} />,
+    );
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /General fight shape/ }));
+    while (!screen.queryByText("Your equipment")) next();
+    const toggle = screen.getByRole("button", { name: /^Low impact/ });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText(/Prefilled from your training styles/)).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Build & start program" }));
+    await waitFor(() => expect(buildAction).toHaveBeenCalledTimes(1));
+    expect("lowImpact" in buildAction.mock.calls[0]![0]).toBe(false);
+    unmount();
+
+    render(<ProgramBuilder initialType="speed" catalog={catalog} initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, equipment: [...EQUIPMENT], lowImpact: true }} />);
+    while (!screen.queryByText("Your equipment")) next();
+    expect(screen.getByText(/built around sprints and jumps, so this plan keeps them/)).toBeInTheDocument();
   });
 });

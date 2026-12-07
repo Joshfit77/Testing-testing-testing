@@ -79,6 +79,7 @@ export async function buildCustomProgramAction(input: CustomProgramFormInput, st
         division: v.division ?? null,
         equipment: v.equipment,
         combine: v.combine ?? null,
+        ...(v.lowImpact ? { lowImpact: true } : {}),
       },
       "custom",
       { activate: start !== false },

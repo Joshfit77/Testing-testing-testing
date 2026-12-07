@@ -132,10 +132,13 @@ describe("the coach is told what a program asks beyond the member's answers (Pha
   // Worked out here from the catalog and each program's weeks, not with the code under test.
   const own = (slug: string) => prescribedExercises(slug).filter((e) => isExerciseAvailable(e, bySlug.get(slug)!.equipment));
   const sessionsOf = (slug: string) => expandProgram(bySlug.get(slug)!).flatMap((w) => w.days.map((d) => d.exercises.map((e) => e.ex)));
+  // Conditioning drills that jump, land or sprint on foot: low impact leaves them out too (QC-3 follow-up), so the coach's
+  // list names them alongside the plyometric and power exercises.
+  const onFootImpact = new Set(["burpee", "sprawl", "jump-rope", "agility-ladder-drills", "pro-agility-shuttle", "t-drill", "three-cone-drill", "reactive-mirror-drill"]);
   const explosiveOf = (slug: string) =>
     prescribedExercises(slug).flatMap((e) => {
       const x = EXERCISE.get(e.slug)!;
-      return x.lowImpact || (x.category !== "plyometric" && x.pattern !== "power") ? [] : [x.name];
+      return x.lowImpact || (x.category !== "plyometric" && x.pattern !== "power" && !onFootImpact.has(x.slug)) ? [] : [x.name];
     });
   const expectedCache = new Map<string, { allowed: number; total: number; asWritten: string }>();
   const expected = (slug: string, equipment: Equipment[]) => {
@@ -331,7 +334,21 @@ describe("the coach is told what a program asks beyond the member's answers (Pha
     // Athletic performance with no equipment: the eight are low-impact, running and mobility programs; the program for
     // their goal comes ninth.
     const athletic = listFor(answersFor({ primary_goal: "athletic_performance", experience: "intermediate", days_per_week: 3, session_minutes: 45, equipment: kit("Bodyweight only"), preferred_types: ["low_impact"] }));
-    expect(athletic[8]).toMatchObject({ slug: "agility-footwork", not_a_low_impact_program: true, explosive_exercises: ["Lateral Bound (Skater Jump)", "Box Jump", "Pogo Jumps"] });
+    // Its agility drills are named too, since low impact leaves them out of the plans the app builds (QC-3 follow-up).
+    expect(athletic[8]).toMatchObject({
+      slug: "agility-footwork",
+      not_a_low_impact_program: true,
+      explosive_exercises: [
+        "Agility Ladder Drills",
+        "Lateral Bound (Skater Jump)",
+        "5-10-5 Pro Agility Shuttle",
+        "Box Jump",
+        "Pogo Jumps",
+        "T-Drill",
+        "Three-Cone (L) Drill",
+        "Reactive Mirror Drill",
+      ],
+    });
     expect(athletic.find((p) => p.slug === "5k-training")).toMatchObject({ not_a_low_impact_program: true });
     expect(athletic.find((p) => p.slug === "5k-training")!.explosive_exercises).toBeUndefined();
     expect(athletic.find((p) => p.slug === "walk-to-run-beginner")!.not_a_low_impact_program).toBeUndefined();

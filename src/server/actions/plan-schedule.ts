@@ -28,7 +28,7 @@ export async function applyScheduleChangeAction(input: unknown): Promise<ActionS
   try {
     const { data: a, error: aErr } = await supabase
       .from("onboarding_answers")
-      .select("primary_goal, experience, equipment, secondary_goal")
+      .select("primary_goal, experience, equipment, secondary_goal, preferred_types")
       .eq("user_id", user.id)
       .maybeSingle();
     if (aErr) throw aErr;
@@ -57,6 +57,7 @@ export async function applyScheduleChangeAction(input: unknown): Promise<ActionS
         equipment: (a.equipment as Equipment[]) ?? [],
         units: profile.unit_system,
         secondaryGoal: (a.secondary_goal as string | null) ?? null,
+        lowImpact: ((a.preferred_types as string[] | null) ?? []).includes("low_impact"),
       }),
       "starter",
     );

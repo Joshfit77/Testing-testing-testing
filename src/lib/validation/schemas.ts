@@ -159,6 +159,8 @@ export const customProgramSchema = z
     division: z.enum(SHOW_DIVISIONS).nullable().optional(),
     equipment: z.array(z.enum(EQUIPMENT)).max(EQUIPMENT.length),
     combine: z.object({ goal: z.enum(COMBINE_GOALS), days: z.number().int().min(2).max(3) }).nullable().optional(),
+    /** Leave out jumps, skipping, sprints on foot, throws and slams (speed and agility keep theirs and say so). */
+    lowImpact: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.combine) {

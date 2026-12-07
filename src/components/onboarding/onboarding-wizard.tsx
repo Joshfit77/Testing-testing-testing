@@ -37,6 +37,7 @@ import { saveOnboardingAction } from "@/server/actions/onboarding";
 import { DIET_TYPES, DIETS, type DietType } from "@/lib/domain/diets";
 import { BIOLOGICAL_SEX_PURPOSE, isBiologicalSex, type BiologicalSex } from "@/lib/domain/nutrition";
 import { useSafeTransition } from "@/lib/use-safe-transition";
+import { lowImpactKeptNote } from "@/lib/domain/starter-program";
 
 const DIET_LABELS: Record<DietaryPreference, string> = {
   no_preference: "No preference",
@@ -410,6 +411,7 @@ export function OnboardingWizard({ initial, mode = "create" }: { initial: Onboar
                   </Chip>
                 ))}
               </div>
+              {lowImpactKeptNote(goal, types) && <Notice>{lowImpactKeptNote(goal, types)}</Notice>}
             </fieldset>
             <fieldset className="space-y-3 rounded-xl border border-border bg-elevated/40 p-4">
               <legend className="px-1 text-sm font-semibold">Physical limitations (optional)</legend>

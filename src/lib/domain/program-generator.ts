@@ -122,14 +122,33 @@ function candidateScore(e: CatalogExercise, answers: GeneratorAnswers, maxDiffic
 }
 
 /**
- * Whether an exercise suits a member who asked for low impact: not jumps, throws or other explosive work unless marked
- * low impact. Only buildStarterProgram below leaves the rest out, and only its tests still call it: the plan built at
- * sign-up doesn't read training styles, and library programs start as written. The coach's program list names a program's
- * explosive exercises for a member who asked for low impact (Phase 5, QC-3).
+ * Whether an exercise suits a member who asked for low impact: not jumps, throws, explosive lifts or the conditioning
+ * drills that jump or sprint on foot (IMPACT_CONDITIONING), unless marked low impact. The starter program and the Pro
+ * program builder leave the rest out when the member asked for low impact (CustomProgramInput.lowImpact; speed and
+ * agility plans keep theirs and say so), as does buildStarterProgram below, which only its tests still call; library
+ * programs start as written. The coach's program list names a program's explosive exercises for a member who asked for
+ * low impact (Phase 5, QC-3).
  */
-export function suitsLowImpact(e: Pick<CatalogExercise, "category" | "pattern" | "lowImpact">): boolean {
-  return Boolean(e.lowImpact) || (e.category !== "plyometric" && e.pattern !== "power");
+export function suitsLowImpact(e: Pick<CatalogExercise, "slug" | "category" | "pattern" | "lowImpact">): boolean {
+  return Boolean(e.lowImpact) || (e.category !== "plyometric" && e.pattern !== "power" && !IMPACT_CONDITIONING.has(e.slug));
 }
+
+/**
+ * Conditioning drills that jump, land or sprint on foot but are filed as conditioning rather than plyometric or power, so
+ * the category check alone let them into low-impact plans (Phase 5, QC-3 review: burpees and sprawls in about one in ten
+ * low-impact combat plans). Runs are not here: a low-impact plan avoids them where it has another choice, and a run that
+ * stays (the member's own running goal) says how to swap it for brisk incline walking or a bike.
+ */
+export const IMPACT_CONDITIONING: ReadonlySet<string> = new Set([
+  "burpee",
+  "sprawl",
+  "jump-rope",
+  "agility-ladder-drills",
+  "pro-agility-shuttle",
+  "t-drill",
+  "three-cone-drill",
+  "reactive-mirror-drill",
+]);
 
 function exercisesPerSession(minutes: number): number {
   return Math.min(7, Math.max(3, Math.round(minutes / 10)));

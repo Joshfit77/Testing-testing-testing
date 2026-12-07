@@ -33,6 +33,7 @@ import {
   buildCustomProgram,
   COMBINABLE_TYPES,
   CARDIO_MODALITIES,
+  LOW_IMPACT_KEPT_TYPES,
   CARDIO_MODALITY_LABELS,
   CUSTOM_TYPES,
   MAIN_LIFT_LABELS,
@@ -126,6 +127,8 @@ export interface BuilderInitial {
   daysPerWeek?: number;
   sessionMinutes?: number;
   equipment: Equipment[];
+  /** Low impact among the member's training styles (Training preferences). */
+  lowImpact?: boolean;
 }
 
 function Choice({
@@ -201,6 +204,7 @@ export function ProgramBuilder({
   const [modality, setModality] = useState<CardioModality>("run");
   const [continuous, setContinuous] = useState("");
   const [equipment, setEquipment] = useState<Equipment[]>(initial.equipment.length ? initial.equipment : ["bodyweight", "mat"]);
+  const [lowImpact, setLowImpact] = useState(Boolean(initial.lowImpact));
 
   const steps: StepId[] = useMemo(
     () => ["type", "about", "goals", ...(cfg && (cfg.lifts.length || cfg.cardioInput) ? (["numbers"] as StepId[]) : []), "equipment", "review"],
@@ -329,6 +333,7 @@ export function ProgramBuilder({
       division: type === "show_prep" ? division : null,
       equipment: [...new Set(equipment)],
       combine: combineGoal && COMBINABLE_TYPES.includes(type) ? { goal: combineGoal, days: combineDays } : null,
+      ...(lowImpact ? { lowImpact: true } : {}),
     };
   };
 
@@ -356,6 +361,7 @@ export function ProgramBuilder({
           division: p.division ?? null,
           equipment: p.equipment,
           combine: p.combine ?? null,
+          ...(p.lowImpact ? { lowImpact: true } : {}),
         },
         catalog,
       );
@@ -364,7 +370,7 @@ export function ProgramBuilder({
     }
     // payload() reads the state listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, type, goal, experience, days, minutes, weeks, age, feet, inches, cm, weight, lifts, modality, continuous, division, equipment, catalog, units, combineGoal, combineDays]);
+  }, [step, type, goal, experience, days, minutes, weeks, age, feet, inches, cm, weight, lifts, modality, continuous, division, equipment, lowImpact, catalog, units, combineGoal, combineDays]);
   const changes = useMemo(() => (preview ? planChanges(current, summarizeSeed(preview)) : []), [preview, current]);
   const [previewWeek, setPreviewWeek] = useState(1);
   const names = useMemo(() => new Map(catalog.map((e) => [e.slug, e.name])), [catalog]);
@@ -750,6 +756,23 @@ export function ProgramBuilder({
                   : "We'll substitute the closest alternatives you can do."}
               </Notice>
             )}
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Impact</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Choice selected={lowImpact} onClick={() => setLowImpact((v) => !v)}>
+                  Low impact
+                </Choice>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {initial.lowImpact ? "Prefilled from your training styles. " : ""}
+                Low impact leaves out jumping, skipping, sprinting on foot, throws, slams and explosive lifts.
+              </p>
+              {lowImpact && type && LOW_IMPACT_KEPT_TYPES.includes(type) && (
+                <Notice tone="info">
+                  {cfg?.label} is built around sprints and jumps, so this plan keeps them. If impact is a concern, choose another style.
+                </Notice>
+              )}
+            </div>
           </fieldset>
         )}
 

@@ -28,7 +28,7 @@ export default async function BuildProgramPage({ searchParams }: { searchParams:
   }
   const supabase = await getServerSupabase();
   const [{ data: answers }, { data: weight }, exercises, current] = await Promise.all([
-    supabase.from("onboarding_answers").select("experience, days_per_week, session_minutes, equipment").eq("user_id", user.id).maybeSingle(),
+    supabase.from("onboarding_answers").select("experience, days_per_week, session_minutes, equipment, preferred_types").eq("user_id", user.id).maybeSingle(),
     supabase.from("weight_entries").select("weight_kg").eq("user_id", user.id).order("recorded_on", { ascending: false }).limit(1).maybeSingle(),
     loadExercises(supabase),
     getActivePlanSummary(supabase, user.id),
@@ -54,6 +54,7 @@ export default async function BuildProgramPage({ searchParams }: { searchParams:
           daysPerWeek: (answers?.days_per_week as number | undefined) ?? undefined,
           sessionMinutes: (answers?.session_minutes as number | undefined) ?? undefined,
           equipment: (answers?.equipment as Equipment[] | undefined) ?? ["bodyweight", "mat"],
+          lowImpact: ((answers?.preferred_types as string[] | null | undefined) ?? []).includes("low_impact"),
         }}
         catalog={toCatalog(exercises)}
         current={current}

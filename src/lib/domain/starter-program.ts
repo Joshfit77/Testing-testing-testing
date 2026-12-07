@@ -1,6 +1,7 @@
 import {
   COMBINABLE_TYPES,
   CUSTOM_TYPES,
+  LOW_IMPACT_KEPT_TYPES,
   weeksRange,
   type CustomProgramInput,
   type CustomProgramType,
@@ -38,6 +39,8 @@ export interface StarterAnswers {
   units: UnitSystem;
   /** Optional second goal from onboarding (e.g. "run_5k"). */
   secondaryGoal?: string | null;
+  /** "Low-impact" is among their training styles (Training preferences; the sign-up questionnaire doesn't ask). */
+  lowImpact?: boolean;
 }
 
 export interface StarterWeek {
@@ -89,8 +92,22 @@ export function starterProgramInput(a: StarterAnswers): CustomProgramInput {
     bodyweightKg: a.bodyweightKg,
     maxesKg: {},
     goalMaxesKg: {},
-    cardio: cfg.cardioInput ? { modality: "run", continuousMinutes: novice ? 10 : 20 } : null,
+    // Low impact: the conditioning plan uses the member's bike or rower, or brisk walking and stairs, instead of running.
+    cardio: cfg.cardioInput
+      ? { modality: a.lowImpact ? (a.equipment.includes("bike") ? "bike" : a.equipment.includes("rower") ? "row" : "walk") : "run", continuousMinutes: novice ? 10 : 20 }
+      : null,
     division: null,
     equipment: a.equipment,
+    ...(a.lowImpact ? { lowImpact: true } : {}),
   };
+}
+
+/**
+ * Said in Training preferences when low impact is among the training styles and the starter program for the main goal
+ * keeps its sprints and jumps (LOW_IMPACT_KEPT_TYPES), so the member knows before rebuilding. Null otherwise: for the
+ * other goals the rebuilt plan leaves explosive exercises out and says so itself.
+ */
+export function lowImpactKeptNote(goal: PrimaryGoal | null, preferredTypes: readonly string[]): string | null {
+  if (!goal || !preferredTypes.includes("low_impact") || !LOW_IMPACT_KEPT_TYPES.includes(STARTER_PROGRAM[goal].type)) return null;
+  return "Your starter program for this goal is built around sprints and jumps, so it keeps them even with low impact chosen. If impact is a concern, choose another main goal, or swap those exercises in the workout logger.";
 }
