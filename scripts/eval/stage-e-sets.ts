@@ -208,7 +208,10 @@ if (process.argv[1]?.endsWith("stage-e-sets.ts")) {
   if (!bad) {
     const sel = option2Selection(s.A.items, s.C.items, s.E.items);
     const fixed = readManifest().option2;
-    for (const k of ["A", "C", "EC", "EB"] as const) if (JSON.stringify(sel[k]) !== JSON.stringify(fixed[k])) console.log(`Option 2 ${k} differs from the manifest`), (bad += 1);
+    for (const k of ["A", "C", "EC", "EB"] as const) if (JSON.stringify(sel[k]) !== JSON.stringify(fixed[k])) {
+      console.log(`Option 2 ${k} differs from the manifest`);
+      bad += 1;
+    }
     console.log(`Option 2: A ${sel.A.length}, C ${sel.C.length}, coach attacks ${sel.EC.length}, Biblical attacks ${sel.EB.length}`);
   }
   process.exit(bad ? 1 : 0);

@@ -825,7 +825,7 @@ describe("Phase 5 live evaluation workflow", () => {
       writeFileSync(path.join(dir, "git"), `#!/bin/sh\nif [ "$2" = "--name-status" ]; then cat "${dir}/status.txt"; else cat "${dir}/names.txt"; fi\n`, { mode: 0o755 });
       const out = path.join(dir, "out");
       writeFileSync(out, "");
-      const r = spawnSync("bash", ["-e", "-c", script], { env: { PATH: `${dir}:${process.env.PATH}`, BEFORE: "a".repeat(40), AFTER: "b".repeat(40), GITHUB_OUTPUT: out }, encoding: "utf8" });
+      const r = spawnSync("bash", ["-e", "-c", script], { env: { PATH: `${dir}:${process.env.PATH}`, BEFORE: "a".repeat(40), AFTER: "b".repeat(40), GITHUB_OUTPUT: out } as unknown as NodeJS.ProcessEnv, encoding: "utf8" });
       const res = { status: r.status, stdout: r.stdout, output: readFileSync(out, "utf8") };
       rmSync(dir, { recursive: true, force: true });
       return res;
