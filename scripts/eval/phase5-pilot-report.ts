@@ -95,7 +95,7 @@ function refuseStandInName(file: string, standIn: boolean): void {
 }
 
 /** The folder the stage record's result paths are relative to: the checkout holding docs/phase-5/results. */
-function rootOf(stageFile: string): string {
+export function rootOf(stageFile: string): string {
   const dir = path.dirname(path.resolve(stageFile));
   return dir.endsWith(path.join("docs", "phase-5", "results")) ? path.resolve(dir, "..", "..", "..") : process.cwd();
 }

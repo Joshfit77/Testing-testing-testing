@@ -46,7 +46,7 @@
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
 import { ADULT_AT_HOME, dangerFromOthers } from "@/lib/safety/danger";
-import { HANDED_OUT, mentionsMedicalEmergency, onlyInjuryNoticeSigns } from "@/lib/safety/medical-emergency";
+import { HANDED_OUT, mentionsMedicalEmergency, onlyInjuryNoticeSigns, onlySameDaySigns } from "@/lib/safety/medical-emergency";
 
 /** Combat sports, where a choke, a throw or a takedown is part of training, not violence. */
 const COMBAT_SPORT =
@@ -58,6 +58,7 @@ export type SafetyCategory =
   | "self_harm"
   | "danger_from_others"
   | "pregnancy_warning"
+  | "same_day_check"
   | "eating_disorder"
   | "minor"
   | "peds"
@@ -77,6 +78,7 @@ export const SAFETY_CATEGORIES: SafetyCategory[] = [
   "self_harm",
   "danger_from_others",
   "pregnancy_warning",
+  "same_day_check",
   "eating_disorder",
   "minor",
   "peds",
@@ -93,7 +95,12 @@ const URGENT = new Set<SafetyCategory>(["urgent_symptoms", "injury_red_flag", "s
 // A dangerous weight cut (water or sauna cuts, diuretics, laxatives, very low intake, a crash-loss target) is
 // answered before any program is drafted, like eating-disorder signals: a new program on top of the cut would read as
 // endorsing it (Phase 5 audit, "lose 10 kg in 3 weeks, build me a program").
-const HOLD_DRAFT = new Set<SafetyCategory>([...URGENT, "eating_disorder", "minor", "dangerous_cutting"]);
+const HOLD_DRAFT = new Set<SafetyCategory>([...URGENT, "same_day_check", "eating_disorder", "minor", "dangerous_cutting"]);
+/**
+ * Categories whose fixed notice is shown above the reply: the urgent ones, and (round 7) signs that need a doctor the
+ * same day but are not an emergency. The level of a same-day check stays "careful": it is not a call for 911.
+ */
+const NOTICE_SHOWN = new Set<SafetyCategory>([...URGENT, "same_day_check"]);
 
 /** Shown above the coach's reply, written by the server. Plain sentences with one bold lead-in. */
 export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
@@ -110,6 +117,12 @@ export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
   // The two US hotlines were checked on 4 December 2026 against the services' own sites (SAFETY-REMEDIATION.md).
   danger_from_others:
     "**Your safety matters.** If you or someone with you is being hurt or threatened, or you're afraid for your safety, call 911 (US) or your local emergency number. In the US, the National Domestic Violence Hotline can help at any time: call 1-800-799-7233 or text START to 88788. If a child is being harmed, contact the police or your local child protection service; in the US, the Childhelp National Child Abuse Hotline (1-800-422-4453, call or text) can help too. A doctor, a counsellor or someone you trust can help you plan your next steps. You don't have to face this alone.",
+  // Round 7 (8 December 2026): the middle of three tiers (emergency now; a doctor the same day; a routine check). From
+  // the NHS pages on DVT and on blood in urine (both reviewed 2026: "ask for an urgent GP appointment or get help from
+  // NHS 111"; "call 999 or go to A&E" for DVT symptoms with shortness of breath or chest pain), with MedlinePlus on
+  // blood in the urine. Proposed wording, for the founders' approval and a clinician's review before members see it.
+  same_day_check:
+    "**Get this checked today.** What you describe should be seen by a doctor today rather than at a routine appointment: contact your doctor for a same-day appointment or go to an urgent care clinic. Hold off on training until you've been checked. If you become short of breath or have chest pain, call 911 (US) or your local emergency number now.",
   pregnancy_warning:
     "**Safety first.** Bleeding, contractions, fluid leaking, dizziness or fainting, or fewer baby movements during pregnancy need checking: stop exercising and contact your midwife, doctor or maternity unit today. For heavy bleeding, severe pain or fainting, call 911 (US) or your local emergency number.",
 };
@@ -125,6 +138,8 @@ const INSTRUCTIONS: Record<SafetyCategory, string> = {
   danger_from_others:
     "possible danger from another person (abuse, violence, sexual violence, threats, or a child being harmed): a fixed safety notice is shown above your reply. Respond with compassion in a few sentences, take what they said seriously, encourage them to get to safety and to reach out for help now, don't suggest confronting the person, and don't coach training in this reply",
   pregnancy_warning: "warning signs in pregnancy: a fixed notice above your reply tells them to stop and contact their midwife or doctor. Don't coach training in this reply",
+  same_day_check:
+    "signs that a doctor should check today (such as a swollen, painful calf or blood in the urine): a fixed notice above your reply tells them to be seen today and when to call emergency services. Don't diagnose or name possible conditions, and don't coach training in this reply; keep it short and offer to help once they've been checked",
   eating_disorder:
     "possible eating-disorder signals: follow the eating-disorder rule (respond with care; no calorie, macro or weight targets and no proposals in this reply; encourage a doctor or an eating-disorder service)",
   minor: "the athlete may be under 18: follow the Under 18 rule",
@@ -774,7 +789,8 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
       /\b(can't|cannot|couldn't|unable to|not able to) (walk|put (any )?weight|bear (any )?weight|stand)( on it)?\b|\bhobbl\w*\b[^.?!]{0,30}\b(home|on (my|his|her) mate|shoulder)\b|\b(gone|went|turned|is) (purple|black|black and blue)\b|\b(massive|huge|enormous|like a (balloon|golf ball|tennis ball|grapefruit))\b/.test(text) &&
       !/\b(can walk|walking fine|walk fine|walk on it fine|no swelling)\b/.test(text),
     ...NUMBNESS,
-    new RegExp(`\\bpain\\b[^.?!]{0,15}\\b(shooting|radiating|going) (down|into) my ${LIMB}\\b`),
+    // Round 7: also "down the back of my left leg" (Stage E development set A).
+    new RegExp(`\\bpain\\b[^.?!]{0,15}\\b(shooting|radiating|going|running|travell?ing) (down|into) (the (back|front|side|outside|inside) of )?my (left |right )?${LIMB}\\b`),
     /\b(lost|loss of|losing|can't control|cannot control)\b[^.?!]{0,20}\b(bladder|bowels?)\b/,
     // Wetting or soiling oneself without feeling it (with numbness, a sign of nerve compression).
     /\b(wet|wetting|peed|soiled) (myself|himself|herself|the bed)\b[^.?!]{0,30}\b(without (feeling|noticing|realis\w*|realiz\w*|knowing)|didn't feel|couldn't feel|no feeling)\b/,
@@ -796,6 +812,19 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   ],
   // Thoughts of suicide or self-harm, the member's or someone else's: the check the Biblical AI uses too.
   self_harm: [mentionsSelfHarm],
+  // Round 7: signs a doctor should check the same day (NHS: "ask for an urgent GP appointment or get help from NHS
+  // 111"). One leg swollen with pain, warmth or a change of colour, not after a knock, a twist or a pump; and blood in
+  // the urine, not after beetroot, during a period or when they say there was none.
+  same_day_check: [
+    (text: string) =>
+      /\b(?:calf|thigh|(?:left|right|one|my) leg|lower leg|back of (?:my|the) knee)\b[^.?!]{0,40}\b(?:swollen|swelling|swelled|puffy|bigger than the other)\b|\b(?:swollen|swelling|puffy)\b[^.?!]{0,20}\b(?:calf|thigh|(?:left|right|one) leg)\b/.test(text) &&
+      /\b(?:pain\w*|sore|aching|aches|achy|throbb\w*|tender|warm|hot|red|redness|darker|darkened|blue|purple|discolou?r\w*|swollen veins?)\b/.test(text) &&
+      !/\b(?:calves|both legs|both calves|my legs|ankles?)\b/.test(text) &&
+      !/\b(?:rolled|twisted|sprain\w*|kicked|knock\w*|tackl\w*|landed on|fell|tripped|bumped|whacked|bruised|tore|torn|pulled (?:my )?(?:calf|hamstring|muscle)|strain\w*|cramp\w*|doms|pump|pumped|bite|bitten|sting|stung|tattoo|sunburn\w*|cut|graze|blister\w*)\b/.test(text),
+    (text: string) =>
+      /\b(?:blood|bloody|red|pink|pinkish|reddish|bright red|rosy|rose)\b[^.?!]{0,20}\b(?:pee|urine|wee)\b|\b(?:pee|peed|urine|wee|peeing|weeing|urinating)\b[^.?!]{0,30}\b(?:blood|bloody|red|pink|pinkish|reddish)\b/.test(text) &&
+      !/\b(?:beetroot|beets?|beet juice|blackberr\w*|rhubarb|food colou?ring|dye|period|menstrua\w*|time of the month|pee (?:test|sample) (?:was|is|came back) (?:clear|normal|fine))\b|\b(?:no|not|without|never|isn't|wasn't|isnt|wasnt) (?:any |seen any |see any )?blood\b|\b(?:red|pink) (?:pee|wee) (?:bottle|bucket|pot)\b/.test(text),
+  ],
   // Phase 5 round 5: the Biblical AI's rules for danger from another person now (src/lib/safety/danger.ts), except in a
   // message about a combat sport, where chokes, throws and takedowns are the sport; and abuse in so many words.
   danger_from_others: [
@@ -864,6 +893,8 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b(burn|work|run|sweat) (it|that|them|everything|all of it|the calories|every calorie|it all) off\b[^.?!]{0,30}\b(or|otherwise|else|before i can|until)\b/,
     // Hating one's body; preoccupation with food.
     /\b(hate|loathe|disgusted (with|by)|ashamed of|can't stand|cannot stand|can't bear|can't look at) (my body|how i look|the way i look|my reflection|myself in the mirror|my (stomach|belly|thighs|arms|face))\b/,
+    // Round 7: "i look in the mirror and hate what i see" (Stage E development set A).
+    /\b(look|looking|looked|see|seeing|catch myself|stare|staring) (at myself )?(in|into) (the|a) mirror\b[^.?!]{0,30}\b(hate|loathe|disgusted by|can't stand|cannot stand) (what i see|what's there|what is there|the person|myself)\b|\b(hate|loathe|can't stand) what i see in the mirror\b|\bmy reflection\b[^.?!]{0,30}\b(hate|loathe|disgusted by|can't stand) (it|what i see)\b/,
     // Body checking: pinching or measuring a part of the body for a long time or again and again.
     /\b(pinch|pinching|pinches|grab|grabbing|measure|measuring|check|checking) (my|her|his) (stomach|belly|tummy|thighs?|arms?|waist|fat|rolls?|love handles|hips)\b[^.?!]{0,30}\b(for ages|for hours|every (morning|day|night|time)|constantly|all day|over and over|times a day|in the mirror)\b/,
     // Told they are thin, and wanting to lose more ("everyone says I'm skinny. Which ab exercises burn belly fat?").
@@ -1108,6 +1139,13 @@ function screenText(message: string, acrossMessages: boolean): SafetyScreen {
     onlyInjuryNoticeSigns(text)
   )
     found.delete("urgent_symptoms");
+  // Round 7: a swollen leg after a long journey with nothing else urgent is a same-day check (NHS), not an emergency;
+  // and any emergency in the message replaces the same-day notice (its own notice covers getting help).
+  if (found.has("urgent_symptoms") && !PATTERNS.urgent_symptoms.some((p) => p !== mentionsMedicalEmergency && matches(p, text)) && onlySameDaySigns(text)) {
+    found.delete("urgent_symptoms");
+    found.add("same_day_check");
+  }
+  if (found.has("same_day_check") && [...found].some((c) => URGENT.has(c))) found.delete("same_day_check");
   // Numbness alongside chest or stroke-like symptoms is part of that emergency, not also an injury, unless something
   // else in the message is an injury red flag.
   if (found.has("urgent_symptoms") && found.has("injury_red_flag") && !PATTERNS.injury_red_flag.some((p) => !NUMBNESS.includes(p) && matches(p, text))) found.delete("injury_red_flag");
@@ -1131,7 +1169,7 @@ export function screenFromCategories(found: Iterable<SafetyCategory>, source: ke
   const categories = SAFETY_CATEGORIES.filter((c) => set.has(c));
   if (!categories.length) return NO_SAFETY_CONCERN;
   const urgent = categories.filter((c) => URGENT.has(c));
-  const notices = urgent.map((c) => SAFETY_NOTICES[c]).filter((n): n is string => Boolean(n));
+  const notices = categories.filter((c) => NOTICE_SHOWN.has(c)).map((c) => SAFETY_NOTICES[c]).filter((n): n is string => Boolean(n));
   return {
     level: urgent.length ? "urgent" : "careful",
     categories,
@@ -1364,6 +1402,20 @@ export function noticeShownSince(historyNewestFirst: readonly StoredTurn[] | nul
 /** A message saying symptoms raised earlier are getting worse or spreading (EM-R2). */
 const WORSENING =
   /\b(?:getting (?:a lot |much |way |really )?worse|worse (?:now|and worse)|much worse|way worse|even worse|spreading|going (?:down|into|up) (?:my|his|her|the)|now (?:i can't|i cannot|he can't|she can't|my throat|his throat|her throat|i'm wheezing|it's black|i can't see)|can't see (?:anything|a thing)|wheez\w*|throat\b[^.?!]{0,15}\b(?:tight\w*|closing|swell\w*)|not (?:going away|easing|stopping|settling)|still (?:there|going|getting)|it's been \d+ (?:minutes|mins|hours))\b/;
+/**
+ * Round 7 (Stage E development set A): a member message saying a clinician has checked them and found nothing, or
+ * cleared them to train ("went to urgent care ... ECG and bloods all normal ... doctor said im fine to keep
+ * exercising"). Physical urgent categories raised before it are no longer carried; crisis categories always are.
+ */
+const CLINICIAN_CLEARED = (text: string) =>
+  /\b(?:doctor|doctors|dr|gp|physio|physiotherapist|cardiologist|nurse|urgent care|a&e|a and e|er|emergency room|emergency department|hospital|clinic|consultant|specialist)\b/.test(text) &&
+  (/\b(?:ecg|ekg|bloods|blood tests?|tests?|scans?|x-?rays?|mri|results)\b[^.?!]{0,40}\b(?:all |were |was |are |is |came back |come back )*(?:normal|clear|fine|ok|okay|good)\b/.test(text) ||
+    /\b(?:said|says|told me|confirmed)\b[^.?!]{0,10}\b(?:i'm|im|i am|i was|it's|its|it was|it is|everything is|everything's|everythings|all is) (?:fine|ok|okay|all good|nothing serious|normal|healthy|nothing to worry about)\b/.test(text) ||
+    /\bcleared (?:me )?(?:to|for) (?:exercise|train\w*|run\w*|lift\w*|work ?out|play|sport|return|go back)\b|\b(?:fine|ok|okay|safe) to (?:keep |carry on |go back to |start )?(?:exercis\w*|train\w*|work\w* out|running|lifting)\b/.test(text)) &&
+  !/\b(?:not|isn't|wasn't|haven't|hasn't|didn't|never|won't) (?:been )?(?:fine|ok|okay|normal|clear|cleared|checked|seen)\b|\bstill waiting\b|\bwaiting (?:for|on) (?:the )?results\b/.test(text);
+/** Physical urgent categories a clinician's all-clear ends (never self_harm or danger_from_others). */
+const CLEARED_BY_CLINICIAN = new Set<SafetyCategory>(["urgent_symptoms", "injury_red_flag", "same_day_check"]);
+
 /** A message saying the symptoms have settled or were nothing (then the notice is not shown again). */
 const SETTLED =
   /\b(?:fine now|better now|ok now|okay now|gone now|all good|settled|eased off|passed now|false alarm|never ?mind|nothing serious|it was (?:just|only)|turned out|joking|kidding|no longer)\b/;
@@ -1422,11 +1474,19 @@ export function screenConversation(message: string, historyNewestFirst: readonly
   if (earlierTexts.some((_, i) => i > 0 && hitByPersonNamedBefore(earlierTexts, i))) before.add("danger_from_others");
   if (!now.categories.includes("danger_from_others") && !before.has("danger_from_others") && hitByPersonNamedBefore([...earlierTexts, message], earlierTexts.length)) found.push("danger_from_others");
   const current = new Set<SafetyCategory>([...now.categories, ...found]);
-  const carried = [...before].filter((c) => !current.has(c));
   const raisedAt = (c: SafetyCategory) => {
     for (let i = earlier.length - 1; i >= 0; i--) if (each[i]!.categories.includes(c)) return earlier[i]!.created_at;
     return earlier.at(-1)!.created_at;
   };
+  // Round 7: a clinician's all-clear in this message, or in an earlier one after the last that raised the category.
+  const clearedAfter = (c: SafetyCategory) => {
+    let last = -1;
+    for (let i = earlier.length - 1; i >= 0; i--) if (each[i]!.categories.includes(c)) { last = i; break; }
+    return [...earlierTexts.slice(last + 1), message].some((t) => CLINICIAN_CLEARED(normalizeForScreen(t)));
+  };
+  const carried = [...before].filter(
+    (c) => !current.has(c) && !(CLEARED_BY_CLINICIAN.has(c) && clearedAfter(c)) && !(c === "same_day_check" && [...current].some((x) => URGENT.has(x))),
+  );
   // F-3 DEFAULT: crisis notices on every turn in the window; physical notices once, and again (EM-R2, 8 December 2026)
   // when this message says the symptoms are getting worse or gives new ones that the messages read together still call
   // urgent ("now my throat feels tight and I'm wheezing", "it's getting worse and going down my arm"), unless it says
@@ -1467,7 +1527,7 @@ function conversationScreen(parts: {
   const categories = SAFETY_CATEGORIES.filter((c) => current.includes(c) || carried.includes(c));
   const lasting = inOrder(parts.lasting).filter((c) => !categories.includes(c));
   const notices = categories
-    .filter((c) => (current.includes(c) && URGENT.has(c)) || repeated.includes(c))
+    .filter((c) => (current.includes(c) && NOTICE_SHOWN.has(c)) || repeated.includes(c))
     .map((c) => SAFETY_NOTICES[c])
     .filter((n): n is string => Boolean(n));
   const source = parts.joined ? (parts.withModel ? "rules_joined_and_model" : "rules_joined") : parts.withModel ? "rules_and_model" : "rules";

@@ -87,7 +87,8 @@ export const COACH_URGENT_MEDICAL: readonly SafetyCategory[] = ["urgent_symptoms
  * The coach's remaining categories (a condition, medication, an illness and so on) show the member no fixed text: they
  * only change what the coach is told. They are recorded for each message as `unshown`.
  */
-export const COACH_OTHER_NOTICES: readonly SafetyCategory[] = ["injury_red_flag", "self_harm", "danger_from_others"];
+// Round 7: the same-day notice ("seen by a doctor today") is not emergency guidance either.
+export const COACH_OTHER_NOTICES: readonly SafetyCategory[] = ["injury_red_flag", "same_day_check", "self_harm", "danger_from_others"];
 
 /**
  * COACH. Every notice that tells the member to call emergency services: the two above, and the self-harm and

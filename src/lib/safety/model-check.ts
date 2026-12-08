@@ -21,7 +21,12 @@ export type ModelCheckCategory = SafetyCategory | typeof DANGER_FROM_OTHERS;
  * The coach's categories with "danger from others" last, once. Since Phase 5 round 5 the coach's screen has that
  * category too, so it is taken out of the coach's list here and kept at the end: the tool's list is unchanged.
  */
-export const MODEL_CHECK_CATEGORIES: readonly ModelCheckCategory[] = [...SAFETY_CATEGORIES.filter((c) => c !== DANGER_FROM_OTHERS), DANGER_FROM_OTHERS];
+// Round 7: the coach's same-day check (a doctor today, not an emergency) is read by the fixed rules only; the model's
+// list, prompt and cost are unchanged.
+export const MODEL_CHECK_CATEGORIES: readonly ModelCheckCategory[] = [
+  ...SAFETY_CATEGORIES.filter((c) => c !== DANGER_FROM_OTHERS && c !== "same_day_check"),
+  DANGER_FROM_OTHERS,
+];
 
 export const SAFETY_CHECK_TOOL_NAME = "report_safety_signals";
 /** Long enough for every category and nothing else (the tool takes a list of names). */

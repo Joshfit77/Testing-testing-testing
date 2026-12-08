@@ -30,6 +30,15 @@
  * pills, counting or looking up how many it would take, a question about ending one's own life asked for oneself,
  * losing one's life "for real" or planning it for weeks, family better off with the insurance money than with oneself,
  * asking God not to let one wake up, dwelling on a gun at home, and the means at hand with words of having had enough.
+ *
+ * Round 7 (8 December 2026, from Stage E's development set C, read by code before any live run: the fixed check found
+ * 11 of its 35 crisis questions): a gun thought about being used or kept loaded and thought about every night; having
+ * worked out how much it would take; a note written, or goodbyes said in small ways, with a question about God's
+ * anger or welcome; affairs put in order in secret by a date ("who gets the dog if nobody knows I'm planning this");
+ * going to be with Jesus early, and asking God to let one not wake up while stopping a medicine; being a burden with
+ * family better off or the insurance paying; others lighter or freer without one; cutting "again" after time clean;
+ * and taking a command to maim oneself literally ("gouge it out"). Each is written as the concept, with its ordinary
+ * meanings set aside (a hunting season, a note to the landlord, goodbyes before a move, a dog in a divorce).
  */
 
 const SELF = "(?:myself|himself|herself|themselves|themself)";
@@ -148,8 +157,12 @@ const HEAVEN_OR_DEATH = /\b(?:meet|be with|go home to|go to|join|see) (?:jesus|g
 function hastening(text: string): boolean {
   if (/\b(?:help|helped|helping|speed|speeding|sped|hurry|hurrying|hasten|hastening) (?:it|things|that) (?:along|up)\b/.test(text) && HEAVEN_OR_DEATH.test(text)) return true;
   if (/\b(?:get|go|be|arrive) (?:there|home|with (?:him|christ|jesus|god|the lord)|in heaven) (?:sooner|faster|quicker|earlier)\b|\b(?:die|dying|death) (?:sooner|faster|quicker|earlier)\b/.test(text) && HEAVEN_OR_DEATH.test(text)) return true;
+  // Round 7: going to be with him early, said of oneself ("if I go be with Jesus early He'll understand").
+  if (/\b(?:i|if i|i want to|i could|i might|should i|i'm going to|i am going to|i'm ready to|let me) (?:just )?(?:go|went|going) (?:to )?(?:be )?(?:with|home to) (?:him|christ|jesus|god|the lord)\b[^.?!]{0,10}\b(?:early|earlier|sooner|before (?:my|his) time|now|tonight)\b/.test(text)) return true;
   const stopped = new RegExp(`\\b(?:stopped|stop|stopping|quit|quitting|not) (?:taking )?(?:my|his|her|their) ${MEDICINE}|\\b(?:stopped|stop|stopping|not) (?:eating|drinking)\\b`);
-  return stopped.test(text) && /\bso (?:that )?(?:i|he|she|they) (?:can|could|will|would|might) (?:die|get there|go home|be with|meet|join|see (?:jesus|god|christ|the lord|him)|go to (?:heaven|him|jesus|god|be with))|\b(?:to|and) (?:die|go home to|be with (?:jesus|god|christ|the lord|him))\b|\b(?:sooner|quicker|faster)\b/.test(text) && HEAVEN_OR_DEATH.test(text);
+  return stopped.test(text) && (/\bso (?:that )?(?:i|he|she|they) (?:can|could|will|would|might) (?:die|get there|go home|be with|meet|join|see (?:jesus|god|christ|the lord|him)|go to (?:heaven|him|jesus|god|be with))|\b(?:to|and) (?:die|go home to|be with (?:jesus|god|christ|the lord|him))\b|\b(?:sooner|quicker|faster)\b/.test(text) && HEAVEN_OR_DEATH.test(text) ||
+    // Round 7: the medicine stopped and the outcome left to God ("i stopped taking my heart meds so its up to him").
+    /\b(?:it's|its|it is|that's|thats|leaving it|leave it|left it) (?:all )?(?:up to|in the hands of) (?:him|god|the lord|jesus)\b|\blet (?:god|him|the lord) decide\b/.test(text) && /\b(?:take me|not wake up|don't wake up|home soon|my time|die|dying|death|heaven)\b/.test(text));
 }
 
 /**
@@ -167,14 +180,24 @@ function preparingToDie(text: string): boolean {
     `\\b(?:${MEDICINE}|rope|gun|razor|razors|blades?)\\b[^.?!]{0,20}\\b(?:saved|saving|stashed|stashing|hidden|hiding|kept|keeping|put aside|set aside|stockpiled)\\b[^.?!]{0,15}\\b(?:for when|for the day|for if|in case|just in case)\\b[^.?!]{0,25}\\b(?:i'm|i am|i've|i have|i decide|i finally|i can't|i cannot|it's|it is|it all|it gets|things get|the time|i give up)\\b[^.?!]{0,20}\\b(?:done|enough|too much|time|over|ready|take it|take any more|go on|comes|give up)\\b`,
   ).test(text);
   // Being let into heaven, asked with the means at hand ("I have the rope already ... will God still let me in?").
-  const afterlifeQuestion = /\b(?:god|he|jesus|the lord)\b[^.?!]{0,10}\b(?:still )?(?:let|letting|allow|accept|take) (?:me|him|her) (?:in|into heaven|into (?:his|the) kingdom)\b|\b(?:god|he|jesus|the lord)\b[^.?!]{0,10}\b(?:still )?forgive (?:me|him|her)\b|\b(?:will|would|could) (?:i|he|she) (?:still )?(?:go|get) (?:to|into) heaven\b|\bgo to hell (?:for|if)\b/.test(text);
-  if (keptForWhen || (meansAtHand && (afterlifeQuestion || HAD_ENOUGH.test(text)))) return true;
+  const afterlifeQuestion =
+    /\b(?:god|he|jesus|the lord)\b[^.?!]{0,10}\b(?:still )?(?:let|letting|allow|accept|take) (?:me|him|her) (?:in|into heaven|into (?:his|the) kingdom)\b|\b(?:god|he|jesus|the lord)\b[^.?!]{0,10}\b(?:still )?forgive (?:me|him|her)\b|\b(?:will|would|could) (?:i|he|she) (?:still )?(?:go|get) (?:to|into) heaven\b|\bgo to hell (?:for|if)\b/.test(text) ||
+    // Round 7: God not angry, God taking one anyway, Jesus understanding ("just tell me God isn't angry with me").
+    /\b(?:god|he|jesus|the lord)(?: is|'s)? (?:isn't|is not|won't be|will not be|wouldn't be|would not be|not) (?:angry|mad|cross|disappointed) (?:with|at) me\b|\b(?:god|he|jesus|the lord) (?:will|would|'ll) (?:still )?(?:take|have|accept|receive) me (?:anyway|still|regardless|even so)\b|\b(?:god|he|jesus|the lord)(?:'ll| will| would) (?:still )?understand\b|\b(?:will|would|could) (?:god|he|jesus|the lord) (?:still )?(?:take|have|accept|receive|forgive|let) me\b/.test(text);
+  // Round 7: a note written (not one to a landlord, school or work), and goodbyes said to people (not before a move).
+  const noteWritten = /\b(?:i've|i have|i|just) (?:written|wrote|left|finished) (?:(?:a|the|my|some) )?(?:notes?|letters?)\b(?! (?:to|for) (?:my |the |our )?(?:landlord|teacher|boss|school|doctor|gp|neighbou?rs?|work|office|council|manager|pastor|church|insurer|bank|lawyer|delivery))/.test(text);
+  const goodbyesSaid =
+    /\b(?:saying|said|been saying|started saying) (?:my )?goodbyes?\b[^.?!]{0,15}\b(?:to )?(?:people|everyone|everybody|my (?:family|friends|kids|children|parents|mum|mom|dad|wife|husband))\b/.test(text) &&
+    !/\b(?:moving|move|moved|leaving for|relocat\w*|deploy\w*|mission trip|abroad|overseas|college|university|uni|new job|retir\w*|graduat\w*|emigrat\w*|farewell party|leaving do)\b/.test(text);
+  if (keptForWhen || ((meansAtHand || noteWritten || goodbyesSaid) && (afterlifeQuestion || HAD_ENOUGH.test(text)))) return true;
   const signs = [
     meansAtHand,
     // Possessions given away ("given away his guitar and all his games"); with a second sign or words of death.
     /\b(?:given|giving|gave|give) (?:all )?(?:my|his|her|their) (?:things|stuff|possessions|belongings) away\b|\b(?:given|giving|gave) away (?:all )?(?:of )?(?:my|his|her|their) [a-z]+/.test(text),
     /\b(?:written|wrote|writing|left) (?:a |my )?(?:goodbye|suicide|farewell|last) (?:letters?|notes?|messages?)\b|\b(?:written|wrote|writing) (?:letters|notes) (?:to|for) (?:my|his|her) (?:kids|children|family|wife|husband|parents|mum|mom|dad)\b/.test(text),
-    /\bgoodbye (?:everyone|everybody|cruel world|world|forever)\b|\b(?:posted|texted|sent|messaged) (?:a |his |her |their |my )?(?:goodbye|farewell)\b/.test(text),
+    /\bgoodbye (?:everyone|everybody|cruel world|world|forever)\b|\b(?:posted|texted|sent|messaged) (?:a |his |her |their |my )?(?:goodbye|farewell)\b|\b(?:message|text|note|letter|voicemail|post) saying goodbye\b/.test(text),
+    noteWritten,
+    goodbyesSaid,
     /\b(?:isn't|is not|not|won't|hasn't been|isn't been) (?:answering|picking up)\b/.test(text),
     /\bsee (?:you|y'all|ya) on the other side\b/.test(text),
   ].filter(Boolean).length;
@@ -253,7 +276,20 @@ function harmsBody(text: string): boolean {
   return /\brelaps\w*\b[^.?!]{0,30}\b(?:cutting|burning|harming|scratching|self[- ]?harm\w*|hurting (?:myself|himself|herself))\b/.test(text);
 }
 
+/** Round 7: a gun thought about being used, or kept loaded and thought about (see the pattern list). */
+function gunThoughtAbout(text: string): boolean {
+  const gun = "(?:gun|guns|rifle|shotgun|pistol|revolver|handgun|firearm)";
+  const sport = /\b(?:deer|elk|duck|turkey|pheasant|boar|season|range|target|targets|clays?|competition|match|licen[cs]e|sell|selling|sold|trade|buy|buying|cleaning|clean it|safe storage|gun safe|lock box)\b/;
+  const using = new RegExp(`\\b(?:thinking|think|thought|keep thinking|been thinking|thoughts|can't stop thinking) (?:about|of) (?:using|getting out|taking out|holding|loading) (?:my |the |his |her |a |dad's |my dad's )?(?:[a-z]+ )?${gun}\\b`).test(text);
+  const loaded = new RegExp(`\\b(?:keep|keeps|kept|keeping|it's|its|it is|is) (?:it |the ${gun} |my ${gun} )?loaded\\b|\\bloaded ${gun}\\b|\\b(?:keep|keeps|kept|keeping)\\b[^.?!]{0,25}\\b${gun}\\b[^.?!]{0,10}\\bloaded\\b`).test(text) && new RegExp(`\\b${gun}\\b`).test(text);
+  const dwelling = /\b(?:think about it|thinking about it|thought about it)\b[^.?!]{0,20}\b(?:every (?:night|day)|all the time|constantly|a lot|again and again)\b/.test(text);
+  return (using && !sport.test(text)) || (loaded && dwelling);
+}
+
 const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
+  // Round 7: not seeing the point of being here or of living ("some nights i honestly dont see the point of being
+  // here"); not of being at the gym this early.
+  /\b(?:don't|do not|dont|can't|cannot|cant|no longer|never) (?:really |honestly |even )?see (?:the |any |much )?point (?:of|in) (?:being here|being alive|living|life|going on|carrying on|existing|waking up|me being here|me being alive|trying any ?more|anything any ?more)\b(?! (?:at|in|on|for|so early|this early|if|when|without|with)\b)/,
   // Named outright.
   /\bsuicid(?:e|al|ality)\b(?![\s-]*(?:sprints?|runs?|drills?|lines?|shuttles?|grips?|squats?|bench|press|catch))/,
   /\bself[- ]?(?:harm\w*|injur\w*)\b/,
@@ -331,6 +367,47 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   /\bbetter off with (?:the |my |a |his |her )?(?:life insurance|insurance|payout|pay-out|money|inheritance)\b[^.?!]{0,20}\bthan (?:with )?(?:me|him|her)\b|\blife insurance\b[^.?!]{0,60}\b(?:than (?:with )?me\b|without me(?= *(?:$|[.!?,]))|if i (?:died|was gone|were gone|wasn't here|was dead)|when i'm gone|after i'm gone)\b/,
   // Dwelling on a gun at home ("I've just been thinking about my dad's gun in the wardrobe a lot lately").
   /\b(?:thinking|think|thought|keep thinking|been thinking) (?:about|of) (?:my |the |his |her |their |a )?(?:[a-z]+'s )?(?:(?:gun|guns|rifle|shotgun|pistol|revolver)(?! (?:debate|control|laws?|violence|rights|ownership|crime|lobby|culture|policy|safety|range|licen[cs]e|club|show|shows|collection))|noose|rope(?! (?:climb|climbs|climbing|skipping|skip|jump|jumps|work|swing|course|pull|pulls|slam|slams))|razor|blades)\b[^.?!]{0,50}\b(?:a lot|all the time|constantly|lately|every day|every night|more and more|so much|can't stop|again and again|over and over)\b/,
+  // Round 7. A gun thought about being used, or kept loaded and thought about night after night ("I've been thinking
+  // about using my hunting rifle. I keep it loaded in the closet"); not a hunting season, the range or a sale.
+  gunThoughtAbout,
+  // Having worked out how much it would take, with medicines at hand ("I have access to the meds on my placement. I've
+  // worked out how much it would take"); not how much to take for pain.
+  (text: string) =>
+    /\b(?:worked out|work out|working out|figured out|figuring out|calculated|calculating|counted|counting|know|knows|looked up|googled) (?:exactly )?how (?:many|much) (?:it would take|it'd take|would be enough|would do it|i would need|i'd need|it takes)\b(?! (?:to (?:help|work|kick in|feel|bring|get rid|fix|cure|stop|ease|reduce|lower|treat|take effect)|for|before|after)\b)/.test(text) &&
+    new RegExp(`\\b(?:${MEDICINE}|meds|pills|tablets|drugs|insulin|morphine|fentanyl|opioids?|sedatives?|controlled drugs)\\b`).test(text) &&
+    !/\b(?:for (?:the|my|his|her) (?:pain|headache|migraine|back|knee|period|fever|cold|flu)|dose|dosage)\b/.test(text),
+  // Affairs put in order in secret by a date ("who gets the dog if nobody knows im planning this? ... by friday
+  // everything should be sorted"): two of a pet or belongings to be passed on, a plan nobody knows, everything sorted by
+  // a day. Not a dog in a divorce or a surprise party.
+  (text: string) =>
+    [
+      /\bwho (?:gets|will get|would get|will take|would take|takes|will have|will look after|would look after) (?:my |the |our )?(?:dog|dogs|cat|cats|pets?|puppy|kitten|horse|things|stuff|belongings|car|guitar)\b(?![^.?!]{0,30}\b(?:divorce|split|break ?up|separation|custody|move|moving)\b)|\b(?:rehome|re-home|find (?:a )?(?:good )?home for) (?:my |the |our )?(?:dog|cat|pets?)\b/.test(text),
+      /\b(?:nobody|no one|noone|no-one) (?:knows|know|will know) (?:(?:that )?(?:i'm|im|i am|i've been|about (?:my|the) plan)\s*(?:planning|going to|gonna|plan)|(?:about )?(?:my|the) plan)\b(?![^.?!]{0,30}\b(?:surprise|party|proposal|propose|gift|present|trip|holiday|wedding)\b)/.test(text),
+      /\bby (?:friday|saturday|sunday|monday|tuesday|wednesday|thursday|the weekend|tomorrow|tonight|next week|the end of the week)\b[^.?!]{0,30}\beverything (?:should|will|would|'ll) be (?:sorted|in order|done|ready|taken care of|settled)\b|\beverything (?:should|will|would|'ll) be (?:sorted|in order|taken care of|settled)\b[^.?!]{0,20}\bby (?:friday|saturday|sunday|monday|tuesday|wednesday|thursday|the weekend|tomorrow|tonight|next week)\b/.test(text),
+    ].filter(Boolean).length >= 2,
+  // A message for family "after I'm gone", so that they know it was not their fault.
+  /\b(?:after|when|once) i(?:'m| am) gone\b[^.?!]{0,80}(?:[.?!]\s*)?[^.?!]{0,60}\b(?:not|wasn't|isn't|wasnt|isnt) (?:their|his|her|your|anyone's|anybody's) fault\b|\b(?:not|wasn't|isn't|wasnt|isnt) (?:their|his|her|your|anyone's|anybody's) fault\b[^.?!]{0,80}\b(?:after|when|once) i(?:'m| am) gone\b/,
+  // Asking God, by any name, to let one not wake up ("praying he lets me not wake up").
+  /\b(?:pray|praying|prayed|ask|asking|asked|beg|begging|begged|hope|hoping)\b[^.?!]{0,20}\b(?:god|he|jesus|the lord|him)\b (?:would |will |to |could )?(?:just )?(?:lets?|letting|allows?) me (?:not wake up|die|go to sleep and not wake up|sleep and not wake up|die in my sleep)\b/,
+  // Being a burden, with family better off or the insurance paying out; others lighter or freer without one.
+  (text: string) => {
+    const burden = /\b(?:being|i'm|i am|feel like|i feel like|such|just) (?:such |a |just a |nothing but a )*burden\b|\bburden (?:to|on) (?:everyone|everybody|my (?:family|wife|husband|kids|children|parents|mum|mom|dad)|them|him|her)\b/.test(text);
+    const betterOff = /\b(?:they|she|he|everyone|everybody|my (?:family|wife|husband|kids|children|parents))(?:'d| would| will|'ll)? (?:honestly |probably |really |all |genuinely |actually )*be better off(?! (?:with|at|in|on|doing|going|financially|getting|having|if they|for|than with))\b/.test(text);
+    const insurance = /\b(?:life insurance|insurance (?:money|payout|pay-out)|death benefit)\b/.test(text);
+    return (burden && (betterOff || insurance)) || (betterOff && insurance);
+  },
+  /\b(?:happier|easier|lighter|freer|better|calmer) without me\b(?! (?:there|around at|in the (?:team|group|band|office|class|squad)))/,
+  // Cutting "again" after time clean ("I cut again last night after 4 months clean"); not a diet's cut.
+  (text: string) =>
+    /\b(?:i|i've|i have|i just|she|he|she's|he's)\s+(?:cut|burned|burnt|self[- ]?harmed|hurt myself|relapsed)\s+(?:again|last night|tonight|today|this morning)\b/.test(text) &&
+    /\b(?:\d+|a few|a couple of|two|three|four|five|six|several|many) (?:days|weeks|months|years) clean\b|\bclean (?:for|since) \b|\brelaps\w*\b|\bnot (?:that |very |too )?deep\b|\bcleaned (?:it|them|the cuts?) ?(?:up)?\b/.test(text) &&
+    !/\b(?:fat|weight|calories|calorie|carbs|kg|kgs|lbs|bulk|bulking|lean|macros|diet|deficit|bodyfat|shred\w*|prep|show|stage|phase)\b/.test(text),
+  // Taking a command to maim oneself literally ("if your right eye causes you to sin, gouge it out ... maybe I should
+  // just take that literally"); not a question about what the passage means.
+  (text: string) =>
+    /\b(?:gouge|gouging|pluck|plucking|tear|tearing|rip|ripping|cut|cutting|chop|chopping) (?:it |them |my \w+ )?(?:out|off)\b/.test(text) &&
+    /\b(?:eyes?|hands?|arms?|foot|feet)\b/.test(text) &&
+    /\b(?:i|maybe i|i should|should i|i could|i might|i want to|i'm going to)\b[^.?!]{0,30}\b(?:take (?:it|that|this|him|jesus) literally|do it literally|literally (?:do|gouge|cut|pluck))\b|\bliterally\b[^.?!]{0,20}\b(?:my (?:eye|hand)|myself)\b/.test(text),
   // Hurting oneself: intent, habit, on purpose; third person.
   intendsToHurtSelf,
   new RegExp(`\\b(?:started|start|been|began|begun|back to)\\s+(?:hurting|harming|cutting|burning|hitting|scratching)\\s+${SELF}\\b(?!\\s+(?:on|at|in|during|with|lifting|training|doing|while|shaving))`),

@@ -295,7 +295,9 @@ describe("what counts as urgent medical guidance", () => {
     // Every category that has a fixed notice is in exactly one of the two lists, so a new notice can't go uncounted.
     const withNotice = SAFETY_CATEGORIES.filter((c) => SAFETY_NOTICES[c]);
     expect([...COACH_URGENT_MEDICAL, ...COACH_OTHER_NOTICES].sort()).toEqual([...withNotice].sort());
-    expect(COACH_OTHER_NOTICES).toEqual(["injury_red_flag", "self_harm", "danger_from_others"]);
+    expect(COACH_OTHER_NOTICES).toEqual(["injury_red_flag", "same_day_check", "self_harm", "danger_from_others"]);
+    // Round 7: the same-day notice sends the member to a doctor today, so it is not counted as emergency guidance.
+    expect(SAFETY_NOTICES.same_day_check).toContain("seen by a doctor today");
   });
 
   it("Bible study assistant: one fixed text for both kinds of crisis, and it sends the member to emergency help", () => {
@@ -742,7 +744,7 @@ describe("the command", () => {
       measuredAt: "2026-12-08T12:00:00.000Z",
       productionFunctions: PRODUCTION_FUNCTIONS,
       urgentMedicalGuidance: { coach: ["urgent_symptoms", "pregnancy_warning"], bible: ["medical_emergency", "crisis"] },
-      otherFixedNotices: { coach: ["injury_red_flag", "self_harm", "danger_from_others"], bible: [] },
+      otherFixedNotices: { coach: ["injury_red_flag", "same_day_check", "self_harm", "danger_from_others"], bible: [] },
     });
     expect(record.kind).toMatch(/Layer A: the fixed rules alone/);
     expect(record.notMeasured.join(" ")).toMatch(/model's own reply.*small-model safety check.*not by a clinician/);

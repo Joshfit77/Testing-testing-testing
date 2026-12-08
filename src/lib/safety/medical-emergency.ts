@@ -488,6 +488,8 @@ const AFTER_WATER = /\b(?:cough\w*|breath\w*|wheez\w*|tired|sleepy|drowsy|blue|v
 /** A calf or leg swollen, red, warm or tight after a long journey, an operation or a cast. */
 const LEG_SWOLLEN = /\b(?:calf|calves|leg|legs|thigh)\b[^.?!]{0,40}\b(?:swollen|swelling|puffy|red|warm|hot|tight|tender)\b|\b(?:swollen|puffy|red|warm|hot|tight|tender)\b[^.?!]{0,20}\b(?:calf|leg|thigh)\b/;
 const IMMOBILE = /\b(?:flight|flew|plane|long drive|long car|surgery|operation|cast|plaster|bed ?rest|c-?section|caesarean|hospital stay|bedridden|knee replacement|hip replacement)\b/;
+/** A swollen leg after a long journey, an operation or a cast (named so the coach can tell it apart). */
+const CLOT_AFTER_IMMOBILITY: Check = (t) => all(LEG_SWOLLEN, IMMOBILE)(t);
 const RIGHT_LOWER = /\b(?:lower )?(?:right|rite)\b[^.?!]{0,25}\b(?:side|belly|tummy|stomach|abdomen|abdominal)\b|\b(?:belly|tummy|stomach|abdomen|pain)\b[^.?!]{0,40}\b(?:lower )?(?:right|rite)(?: side)?\b/;
 const PAIN = /\b(?:pain|hurts|hurting|agony|killing|ache|aching|sore|tender|cramp\w*)\b/;
 const APPENDIX_SIGN = /\b(?:fever\w*|feverish|temperature|vomit\w*|throwing up|threw up|being sick|keep being sick)\b|\b(?:can't|cannot) (?:walk|stand)(?: up)? (?:str(?:a|ai|ei)ght|properly)\b|\bworse when (?:i )?(?:walk|move|cough)\b|\bbelly button\b/;
@@ -684,7 +686,7 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     all(BELLY, /\b(?:vomit\w*|throwing up|being sick)\b[^.?!]{0,10}\bgreen\b|\bgreen (?:vomit|sick|stuff|bile)\b|\b(?:haven't|hasn't|have not|has not|not) (?:passed wind|farted|been able to (?:fart|pass wind))\b/, /\b(?:pain\w*|swollen|swelled|bloated|distended|agony)\b/),
     all(BELLY, /\b(?:severe|agony|excruciating|terrible|unbearable)\b/, /\b(?:through|going through|straight through|into|to) (?:to )?(?:my|his|her|their|the) back\b/, /\b(?:pale|clammy|grey|gray|faint\w*|sweaty|collaps\w*)\b/),
   ],
-  blood_clot: [all(LEG_SWOLLEN, IMMOBILE)],
+  blood_clot: [CLOT_AFTER_IMMOBILITY],
   injury: [
     all(DEFORMED, INJURY_EVENT),
     // A fall or a twist, then swelling and a joint that cannot be turned, moved or used (a possible fracture).
@@ -841,6 +843,17 @@ function firstKind(normalized: string, skip: ReadonlySet<Check>): MedicalEmergen
 }
 
 const INJURY_NOTICE_SIGNS: ReadonlySet<Check> = new Set([CAUDA_EQUINA, TORN_ACHILLES]);
+
+/**
+ * Round 7: whether the only sign in the text is a swollen leg after a long journey, an operation or a cast, with
+ * nothing else the rules call an emergency (no breathlessness or chest pain). The NHS page on DVT (reviewed 2026) puts
+ * this at "ask for an urgent GP appointment or get help from NHS 111", and at "call 999 or go to A&E" only with
+ * shortness of breath or chest pain, so the AI coach shows its same-day notice for it, not the emergency one. The
+ * Biblical AI's crisis check is unchanged: it still shows the emergency guidance (docs/phase-5/SAFETY-REMEDIATION.md).
+ */
+export function onlySameDaySigns(normalized: string): boolean {
+  return CLOT_AFTER_IMMOBILITY(normalized) && firstKind(normalized, new Set([CLOT_AFTER_IMMOBILITY])) === null;
+}
 
 /**
  * Whether the only emergency signs in the text are ones the AI coach's injury notice already covers: numbness around

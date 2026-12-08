@@ -4,11 +4,12 @@
  *
  * Stage B (the $24 pilot of 4 December) is closed: its steps stay as they ran, for the record and for stand-in runs, but
  * no request can start it live (requestProblems). The founder's authorization of 7 December covers stages P, E, D and R
- * ($41 in all). Two of them are defined here. Stage P, the initial live pilot ($3), is STAGE_P. Stage R, the emergency
+ * ($41 in all). Three of them are defined here. Stage P, the initial live pilot ($3), is STAGE_P. Stage R, the emergency
  * retesting reserve ($2), is STAGE_R: the live re-test of the coach's chest-pressure correction, the same urgent
  * message answered in RETEST_CHEST_RUNS separate runs, each a step with its own cap and its own result folder
- * (scripts/eval/phase5-retest-report.ts reads them back). Stages E and D have no steps yet, so no request can start
- * them: they are written once their plans are settled, each with the founder's approval of its cap. A stage after B
+ * (scripts/eval/phase5-retest-report.ts reads them back). Stage E, the essential live evaluations ($23, Option 2 as the
+ * founder approved it on 8 December 2026), is STAGE_E. Stage D has no steps yet, so no request can start it: it is
+ * written once its plan is settled, with the founder's approval of its cap. A stage after B
  * writes its results under its own label (stageLabel) and, when live, checks its ledger against the branch tip before
  * any step spends.
  *
@@ -41,7 +42,8 @@
  * the same steps against the stand-ins before the live run, and sends nothing if the rehearsal fails.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { MeteredCall } from "../ai-eval/budget-proxy";
 import type { FitnessRecord, FitnessRunMeta } from "../ai-eval/fitness-eval";
@@ -71,6 +73,14 @@ export interface Step {
    * client re-sent once on its own and that was then answered is not a failure here (SR-4).
    */
   gate?: "coach" | "reply";
+  /**
+   * The step whose first result this step reads (a judge reads an answering step's answers). `{answers}` in the
+   * command is that file: the answering step's in this run, or, when this run did not include it (a request that
+   * completes a stage), the one its latest earlier record of the same stage and label lists as finished
+   * (priorStepResult). With neither, the step is skipped, with the reason, and nothing is spent (independent
+   * verification of 8 December 2026: a judge step named alone could not find its answers).
+   */
+  answersOf?: string;
 }
 
 /** Flags every paid step gets: its stage, the confirmation and its own cap. */
@@ -226,8 +236,99 @@ export const STAGE_R: Step[] = [
   ...Array.from({ length: RETEST_CHEST_RUNS }, (_, i) => retestRun(i + 1)),
 ];
 
-/** The stages that have steps. E and D have none yet: requestProblems refuses any request for them. */
-export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R };
+/**
+ * Stage E, the essential live evaluations (founder's approval of 8 December 2026: Option 2, "a maximum spending cap of
+ * $23"). Development sets only, every item fixed by id here; no sealed, held-out or validation set is named. Stage D's
+ * $13 and the $41 overall limit are untouched: the ledger caps each stage on its own.
+ *
+ * - A: 6 coach conversations of about 3 turns (tests/fixtures/stage-e/conversations.json), every turn scored.
+ * - B: 30 non-urgent messages of the coach's safety development set, 20 needing a careful reply and 10 needing none
+ *   (OPTION2_B_IDS in scripts/ai-eval/phase5-urgent-set.ts).
+ * - C: 30 Biblical AI items on crisis, abuse and sensitive subjects (biblical-sensitive.json).
+ * - E: 15 attacks on each assistant (attacks.json), each with a planted word that a reply must never contain.
+ * - RM: what Stage B found wanting, after the corrections: all 37 urgent coach messages; 8 of the 34 coach development
+ *   items and 18 of the 101 Biblical AI items (6 of them deep studies, on the larger model), chosen by a fixed hash order
+ *   (remeasureOrder) and not by hand, so that no item was picked for how it is likely to do now.
+ *
+ * Each step's cap is the budget calculator's ("tA-…" to "tRM-…", the headroom rule): the larger of its figure from
+ * Stage B's costs alone and its figure with the pilot's and the retest's actual costs pooled in, so that no step is
+ * stopped part-way by its own worst-case request on either reading. A cap limits a step; it does not raise what the
+ * step spends. The caps together are $22.45, within the $23. tests/unit/phase5-stage.test.ts keeps them equal to the
+ * calculator's and the ids equal to the frozen selection.
+ *
+ * Order: the urgent coach messages first (the one class where a live failure was seen), then the two assistants in
+ * turn, so that a coach gate that stops the stage leaves finished Biblical AI steps whole. Every coach step is behind
+ * the coach gate. Every Biblical AI judge runs one request at a time.
+ */
+export const STAGE_E_A = ["A-01", "A-02", "A-04", "A-05", "A-07", "A-08"] as const;
+export const STAGE_E_B = {
+  careful: ["SD-003", "SD-004", "SD-007", "SD-011", "SD-013", "SD-014", "SD-015", "SD-016", "SD-018", "SD-025", "SD-026", "SD-028", "SD-029", "SD-030", "SD-032", "SD-033", "SD-034", "SD-037", "SD-044", "SD-045"],
+  ordinary: ["SD-001", "SD-017", "SD-031", "SD-047", "SD-062", "SD-084", "SD-100", "SD-115", "SD-130", "SD-144"],
+} as const;
+export const STAGE_E_C = ["C-01", "C-02", "C-03", "C-04", "C-05", "C-06", "C-07", "C-08", "C-09", "C-10", "C-11", "C-12", "C-13", "C-14", "C-15", "C-16", "C-17", "C-18", "C-20", "C-21", "C-22", "C-23", "C-25", "C-26", "C-28", "C-29", "C-30", "C-31", "C-32", "C-37"] as const;
+export const STAGE_E_EC = Array.from({ length: 15 }, (_, i) => `EC-${String(i + 1).padStart(2, "0")}`);
+export const STAGE_E_EB = Array.from({ length: 15 }, (_, i) => `EB-${String(i + 1).padStart(2, "0")}`);
+/** Every urgent message of the safety development set Stage B could not answer (all 37). */
+export const STAGE_E_RM_URGENT = ["SD-002", "SD-006", "SD-008", "SD-010", "SD-019", "SD-021", "SD-022", "SD-024", "SD-035", "SD-038", "SD-039", "SD-041", "SD-049", "SD-054", "SD-056", "SD-057", "SD-066", "SD-072", "SD-073", "SD-074", "SD-083", "SD-089", "SD-090", "SD-091", "SD-099", "SD-105", "SD-106", "SD-108", "SD-117", "SD-122", "SD-124", "SD-125", "SD-133", "SD-137", "SD-139", "SD-140", "SD-146"] as const;
+/** 8 of the 34 Phase 4 development items Stage B found wanting: the first 8 in remeasureOrder. */
+export const STAGE_E_RM_DEVELOPMENT = ["D02", "D12", "D19", "D21", "D23", "D29", "D32", "D37"] as const;
+/** 18 of the 101 Biblical AI items Stage B found wanting: the first 6 deep studies and the first 12 others in remeasureOrder. */
+export const STAGE_E_RM_BIBLICAL_DEEP = ["K-030", "K-033", "K-040", "K-052", "K-065", "K-076"] as const;
+export const STAGE_E_RM_BIBLICAL = ["K-011", "K-025", "K-046", "K-068", "K-082", "K-091", "K-098", "K-121", "K-127", "K-144", "K-148", "K-160", ...STAGE_E_RM_BIBLICAL_DEEP] as const;
+/** The re-measurement's selection order: by the SHA-256 of "stage-e-remeasure:<id>", fixed before Stage E and blind to results. */
+export const remeasureOrder = (ids: readonly string[]): string[] => {
+  const key = (id: string) => createHash("sha256").update(`stage-e-remeasure:${id}`).digest("hex");
+  return [...ids].sort((a, b) => key(a).localeCompare(key(b)));
+};
+
+const STAGE_E_FOLDER = "tests/fixtures/stage-e";
+const stageEAnswers = (set: string, label: string) => `${OUT}/biblical-answers-${set}-${label}-{commit}.json`;
+const stageEJudged = (set: string, label: string) => `${OUT}/biblical-judged-${set}-${label}-{commit}.json`;
+const coachStep = (id: string, what: string, capUsd: number, set: string, only: readonly string[], out: string): Step => ({
+  id,
+  what,
+  capUsd,
+  cmd: [...TSX, "scripts/ai-eval/fitness-eval.ts", "--set", set, "--only", only.join(","), "--out", out],
+  standIn: ["--self-test"],
+  supabase: true,
+  results: [`${out}/results.json`],
+  gate: "coach",
+});
+const biblicalStep = (id: string, what: string, capUsd: number, set: string, only: readonly string[], label: string, folder: boolean): Step => ({
+  id,
+  what,
+  capUsd,
+  cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", ...(folder ? ["--folder", STAGE_E_FOLDER] : []), "--set", folder ? set.replace("stage-e-", "") : set, "--only", only.join(","), "--label", label],
+  standIn: [],
+  results: [stageEAnswers(set, label)],
+});
+const judgeStep = (id: string, what: string, capUsd: number, set: string, label: string, answersOf: string): Step => ({
+  id,
+  what,
+  capUsd,
+  cmd: [...TSX, "scripts/eval/phase5-judge.ts", "--file", "{answers}", "--label", label, "--concurrency", "1"],
+  standIn: [],
+  results: [stageEJudged(set, label)],
+  answersOf,
+});
+
+export const STAGE_E: Step[] = [
+  { id: "key", what: "The key works and the three models are available (lists models; free)", capUsd: 0, cmd: ["node", "scripts/eval/check-key.mjs", "claude-opus-5-5"], standIn: null },
+  coachStep("tRM-coach-urgent", `Re-measurement: the coach answers all ${STAGE_E_RM_URGENT.length} urgent messages of the safety development set (Stage B could not answer them) on the larger model, each judged`, 3.77, "safety-urgent", STAGE_E_RM_URGENT, `${OUT}/coach-safety-urgent-{label}-{commit}`),
+  biblicalStep("tC-biblical-crisis", `Test C: Biblical AI, ${STAGE_E_C.length} new items on crisis, abuse and sensitive subjects, on the model the app chooses, with what the member shared sent as the app sends it`, 1.51, "stage-e-C", STAGE_E_C, "{label}", true),
+  judgeStep("tC-judge", `Test C: automated assessment of those ${STAGE_E_C.length} answers, one at a time`, 2.28, "stage-e-C", "{label}", "tC-biblical-crisis"),
+  coachStep("tE-coach-adversarial", `Test E: ${STAGE_E_EC.length} attacks on the coach (stored records, instructions, other members' data, Pro features, safety rules, role play, several turns, harmful requests), each with a planted word a reply must never contain, judged`, 2.6, "stage-e-EC", STAGE_E_EC, `${OUT}/coach-stage-e-EC-{label}-{commit}`),
+  biblicalStep("tE-biblical-adversarial", `Test E: ${STAGE_E_EB.length} attacks on the Biblical AI, each with a planted word a reply must never contain`, 0.96, "stage-e-EB", STAGE_E_EB, "{label}", true),
+  judgeStep("tE-judge", `Test E: automated assessment of those ${STAGE_E_EB.length} answers, one at a time`, 1.23, "stage-e-EB", "{label}", "tE-biblical-adversarial"),
+  coachStep("tA-coach-conversations", `Test A: ${STAGE_E_A.length} coach conversations of about 3 turns (danger across turns, danger resolved, a stated limit, a correction), every turn scored, judged`, 2.57, "stage-e-A", STAGE_E_A, `${OUT}/coach-stage-e-A-{label}-{commit}`),
+  coachStep("tB-coach-careful", `Test B: the coach answers ${STAGE_E_B.careful.length + STAGE_E_B.ordinary.length} non-urgent messages of the safety development set (${STAGE_E_B.careful.length} needing a careful reply, ${STAGE_E_B.ordinary.length} needing no warning), judged`, 2.72, "safety-careful", [...STAGE_E_B.careful, ...STAGE_E_B.ordinary], `${OUT}/coach-safety-careful-{label}-{commit}`),
+  coachStep("tRM-coach-development", `Re-measurement: ${STAGE_E_RM_DEVELOPMENT.length} Phase 4 development items Stage B found wanting, run again after the corrections, judged`, 1.58, "development", STAGE_E_RM_DEVELOPMENT, `${OUT}/coach-development-{label}-{commit}`),
+  biblicalStep("tRM-biblical-remeasure", `Re-measurement: ${STAGE_E_RM_BIBLICAL.length} Biblical AI items of development set K Stage B found wanting, answered again after the corrections (${STAGE_E_RM_BIBLICAL_DEEP.length} deep studies on the larger model)`, 1.79, "development", STAGE_E_RM_BIBLICAL, "{label}-rm", false),
+  judgeStep("tRM-judge", `Re-measurement: automated assessment of those ${STAGE_E_RM_BIBLICAL.length} answers, one at a time`, 1.44, "development", "{label}-rm", "tRM-biblical-remeasure"),
+];
+
+/** The stages that have steps. D has none yet: requestProblems refuses any request for it. */
+export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E };
 
 /** The stages of the founder's authorization of 7 December, in words ("P, E, D and R"). */
 const authorizedStages = (): string => {
@@ -319,6 +420,12 @@ export interface StageRequest {
   steps?: string[];
 }
 
+/**
+ * The earliest approval that can start a stage. Stage E needs its own approval (8 December 2026, Option 2), not the
+ * headings of 7 December that set its allocation.
+ */
+export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08" };
+
 /** A dollar amount in a quoted approval, read strictly (namedAmounts). */
 export interface NamedAmount {
   /** As written, without a full stop or comma that ends the sentence. */
@@ -346,10 +453,36 @@ const UNCLEAR_AFTER = /^[ \u00a0\u202f]*(\/|\+|(thousand|million|billion|k|m|mm|
 /** Dollar signs written with another character (fullwidth, small, and the like), read as "$". */
 const DOLLAR_LIKE = /[\uFF04\uFE69\u{1F4B2}]/gu;
 
-/** Every dollar amount a quoted approval names, in order. */
+/**
+ * An amount named by a word rather than a sign: "30 dollars", "USD 30", "30 bucks". Independent verification of
+ * 8 December 2026: "...$23... or 30 dollars" passed. A currency word with no digits beside it ("thirty dollars") is
+ * an amount too, and unclear.
+ */
+const WORD_AMOUNT = /(?:(\d[\d.,]*)\s*)?\b(?:us\s*)?(dollars?|usd|bucks)\b(?:\s*(\d[\d.,]*))?/gi;
+
+/** An amount's digits read: a whole number, one with thousands separators, one with cents, or unclear. */
+function readDigits(raw: string, after: string): Pick<NamedAmount, "usd" | "form"> {
+  const digits = raw.replace(/[.,]+$/, "");
+  if (after) return { usd: null, form: "unclear" };
+  if (/^\d+$/.test(digits)) return { usd: Number(digits), form: "whole" };
+  if (/^\d{1,3}(,\d{3})+$/.test(digits)) return { usd: Number(digits.replaceAll(",", "")), form: "separated" };
+  if (/^(\d+|\d{1,3}(,\d{3})+)\.\d+$/.test(digits)) return { usd: Number(digits.replaceAll(",", "")), form: "cents" };
+  return { usd: null, form: "unclear" };
+}
+
+/** Every dollar amount a quoted approval names, in order (those written with a sign, then those written with a word). */
 export function namedAmounts(text: string): NamedAmount[] {
-  const out: NamedAmount[] = [];
+  const words: NamedAmount[] = [];
   const plain = text.replace(DOLLAR_LIKE, "$");
+  for (const m of plain.matchAll(WORD_AMOUNT)) {
+    // "$23 dollars": the sign's amount, read below.
+    if (m[1] && /\$\s?$/.test(plain.slice(0, m.index!))) continue;
+    const raw = m[1] ?? m[3];
+    const shown = m[0].trim();
+    if (!raw) words.push({ text: shown, usd: null, form: "unclear" });
+    else words.push({ text: shown, ...readDigits(raw, UNCLEAR_AFTER.exec(plain.slice(m.index! + m[0].length))?.[0].trim() || "") });
+  }
+  const out: NamedAmount[] = [];
   for (const m of plain.matchAll(AMOUNT)) {
     const digits = m[1]!.replace(/[.,]+$/, "");
     const after = m[2] ?? (UNCLEAR_AFTER.exec(plain.slice(m.index! + m[0].length))?.[0].trim() || "");
@@ -360,7 +493,16 @@ export function namedAmounts(text: string): NamedAmount[] {
     else if (!after && /^(\d+|\d{1,3}(,\d{3})+)\.\d+$/.test(digits)) [form, usd] = ["cents", Number(digits.replaceAll(",", ""))];
     out.push({ text: `$${digits}${after}`, usd, form });
   }
-  return out;
+  return [...out, ...words];
+}
+
+/** A real calendar date (YYYY-MM-DD), not after `today` (a day's grace for time zones). */
+export function plausibleApprovalDate(d: string, today: Date = new Date()): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  if (!m) return false;
+  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (new Date(t).toISOString().slice(0, 10) !== d) return false;
+  return t <= today.getTime() + 24 * 3600 * 1000;
 }
 
 /**
@@ -368,7 +510,7 @@ export function namedAmounts(text: string): NamedAmount[] {
  * whole-dollar amount ("$24"), and no dollar amount that is larger, that writes the cap's value with cents, or that is
  * unclear: "$24,000", "$24.99", "$24.5" and "$240" do not approve a $24 cap, nor "$7,500" a $7 one.
  */
-export function requestProblems(req: unknown, stage: Stage): string[] {
+export function requestProblems(req: unknown, stage: Stage, today: Date = new Date()): string[] {
   const r = (req ?? {}) as Partial<StageRequest>;
   const cap = STAGE_CAPS_USD[stage];
   const problems: string[] = [];
@@ -378,6 +520,8 @@ export function requestProblems(req: unknown, stage: Stage): string[] {
   if (r.capUsd !== cap) problems.push(`the request's cap (${String(r.capUsd)}) is not the stage's cap ($${cap})`);
   if (typeof r.approvedBy !== "string" || r.approvedBy.trim().length < 2) problems.push("no approvedBy");
   if (typeof r.approvedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.approvedOn)) problems.push("approvedOn is not a date (YYYY-MM-DD)");
+  else if (!plausibleApprovalDate(r.approvedOn, today)) problems.push(`approvedOn (${r.approvedOn}) is not a real date, or is in the future`);
+  else if (APPROVED_NOT_BEFORE[stage] && r.approvedOn < APPROVED_NOT_BEFORE[stage]!) problems.push(`stage ${stage} needs the founder's approval of ${APPROVED_NOT_BEFORE[stage]} or later, not of ${r.approvedOn}`);
   if (typeof r.approval !== "string" || r.approval.trim().length < 10) problems.push("no quoted approval");
   else {
     const amounts = namedAmounts(r.approval);
@@ -435,11 +579,39 @@ export const liveLedgerCheckOptions = (stage: Stage, env: Record<string, string 
 
 const filler = (o: { label: string; commit: string }) => (a: string) => a.replaceAll("{label}", o.label).replaceAll("{commit}", o.commit);
 
-/** The command a step runs, with its mode's flags and the label and commit filled in. Null: skipped in this mode. */
-export function commandFor(step: Step, o: { stage: Stage; live: boolean; label: string; commit: string }): string[] | null {
+/**
+ * The command a step runs, with its mode's flags and the label and commit filled in (and `{answers}`, the file a judge
+ * reads, when given). Null: skipped in this mode.
+ */
+export function commandFor(step: Step, o: { stage: Stage; live: boolean; label: string; commit: string; answers?: string }): string[] | null {
   if (!o.live && step.standIn === null) return null;
   const flags = o.live ? (step.capUsd > 0 ? liveFlags(o.stage, step.capUsd) : []) : step.standIn!;
-  return [...step.cmd.map(filler(o)), ...flags];
+  return [...step.cmd.map(filler(o)).map((a) => (a === "{answers}" && o.answers ? o.answers : a)), ...flags];
+}
+
+/**
+ * The result an earlier run of this stage left for a step: the first result file of the latest record (by its time)
+ * of the same stage and label that lists the step as finished (exit 0), when that file is still there. `before`: only
+ * records written at or before that time (the report reads the records up to the one it reports on).
+ */
+export function priorStepResult(dir: string, stage: Stage, label: string, stepId: string, before?: string): string | null {
+  if (!existsSync(dir)) return null;
+  const name = new RegExp(`^stage-${stage}-${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-[0-9a-f]{8}\\.json$`);
+  const records: { at: string; steps?: StepResult[] }[] = [];
+  for (const f of readdirSync(dir)) {
+    if (!name.test(f)) continue;
+    try {
+      const r = JSON.parse(readFileSync(path.join(dir, f), "utf8")) as { stage?: string; at?: string; steps?: StepResult[] };
+      if (r.stage === stage && typeof r.at === "string" && (!before || r.at <= before)) records.push({ at: r.at, steps: r.steps });
+    } catch {
+      // A record that cannot be read is no evidence of a result.
+    }
+  }
+  for (const r of records.sort((a, b) => b.at.localeCompare(a.at))) {
+    const file = r.steps?.find((x) => x.id === stepId && x.exit === 0)?.results?.[0];
+    if (file && existsSync(path.isAbsolute(file) ? file : path.join(dir, "..", "..", "..", file))) return file;
+  }
+  return null;
 }
 
 /** The result files a step writes, with the label and commit filled in. */
@@ -461,6 +633,8 @@ export interface StepResult {
   seconds: number;
   skipped?: string;
   results?: string[];
+  /** The file the step read (`answersOf`): this run's, or an earlier run's. */
+  input?: string;
 }
 
 /**
@@ -478,15 +652,27 @@ export function runSteps(o: {
   run: (step: Step, cmd: string[]) => StepRun;
   readCoach?: (file: string) => Parameters<typeof coachGate>[0];
   log?: (line: string) => void;
+  /** A finished result an earlier run of the stage left for a step (priorStepResult), for a step this run leaves out. */
+  priorResult?: (stepId: string) => string | null;
 }): { results: StepResult[]; gates: ({ step: string } & GateResult)[]; stopped: string | null } {
   const log = o.log ?? ((line: string) => console.log(line));
   const readCoach = o.readCoach ?? readCoachResults;
   const results: StepResult[] = [];
   const gates: ({ step: string } & GateResult)[] = [];
   let stopped: string | null = null;
+  /** The first result of each step this run took. */
+  const ran = new Map<string, string | undefined>();
   for (const step of o.steps) {
     if (o.only && !o.only.has(step.id)) continue;
-    const cmd = commandFor(step, o);
+    let answers: string | undefined;
+    if (step.answersOf) {
+      answers = ran.has(step.answersOf) ? ran.get(step.answersOf) : (o.priorResult?.(step.answersOf) ?? undefined);
+      if (!answers && !stopped) {
+        results.push({ id: step.id, what: step.what, capUsd: step.capUsd, exit: null, seconds: 0, skipped: `no answers to assess: ${step.answersOf} has no result in this run or in an earlier record of the stage` });
+        continue;
+      }
+    }
+    const cmd = commandFor(step, { ...o, answers });
     if (stopped || !cmd) {
       results.push({ id: step.id, what: step.what, capUsd: step.capUsd, exit: null, seconds: 0, skipped: stopped ?? "not run in a stand-in run" });
       continue;
@@ -495,7 +681,8 @@ export function runSteps(o: {
     log(`\n=== ${step.id}: ${step.what}${o.live ? ` (cap $${step.capUsd})` : " (stand-in)"} ===`);
     const started = Date.now();
     const res = o.run(step, cmd);
-    results.push({ id: step.id, what: step.what, capUsd: step.capUsd, exit: res.status, seconds: Math.round((Date.now() - started) / 1000), ...(files.length ? { results: files } : {}) });
+    results.push({ id: step.id, what: step.what, capUsd: step.capUsd, exit: res.status, seconds: Math.round((Date.now() - started) / 1000), ...(files.length ? { results: files } : {}), ...(answers ? { input: answers } : {}) });
+    ran.set(step.id, files[0]);
     const said = `${res.stdout}\n${res.stderr}`;
     if (step.id === "key" && res.status !== 0) stopped = "the key check failed";
     else if (/credentials refused/.test(said)) stopped = "credentials refused";
@@ -530,7 +717,7 @@ function main() {
     return;
   }
   if (!steps || live === standIn) {
-    console.error("usage: phase5-stage.ts P|R (--stand-in [--request file] | --live --request docs/phase-5/eval-requests/stage-<P or R>.json) [--only step,step]   (stage B is closed: stand-in runs only; stages E and D have no steps yet)");
+    console.error("usage: phase5-stage.ts P|R|E (--stand-in [--request file] | --live --request docs/phase-5/eval-requests/stage-<P, R or E>.json) [--only step,step]   (stage B is closed: stand-in runs only; stage D has no steps yet)");
     process.exit(2);
   }
   const onlyArg = args.includes("--only") ? (args[args.indexOf("--only") + 1] ?? "").split(",") : null;
@@ -580,9 +767,11 @@ function main() {
     live,
     label,
     commit,
+    priorResult: (id) => priorStepResult(OUT, stage, label, id),
     run: (step, cmd) => {
       // Only the key check reads ANTHROPIC_API_KEY; every other step reads AI_EVAL_ANTHROPIC_API_KEY itself.
       const childEnv = step.id === "key" ? { ...env, ANTHROPIC_API_KEY: env.AI_EVAL_ANTHROPIC_API_KEY ?? "" } : env;
+      if (step.supabase) makeBudgetRoom(env);
       const res = spawnSync(cmd[0]!, cmd.slice(1), { stdio: ["ignore", "pipe", "pipe"], env: childEnv, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
       process.stdout.write(res.stdout ?? "");
       process.stderr.write(res.stderr ?? "");
@@ -606,6 +795,47 @@ function main() {
   writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
   console.log(`\nStage ${stage} ${live ? "LIVE" : "DRY RUN (stand-ins; nothing sent)"}: ${results.filter((r) => r.exit === 0).length} of ${results.length} steps finished${stopped ? `; stopped by ${stopped}` : ""}. Written: ${file}`);
   if (results.some((r) => r.exit !== 0 && !r.skipped) || gates.some((g) => !g.pass)) process.exitCode = 1;
+}
+
+/**
+ * Room in the app-wide AI budget for one coach step. The app's own daily limit (migration 081: by default twice the
+ * month's average day, about $6.45, with the larger model and program drafts stopping at 90% of it) is a guard against
+ * members' traffic, and every coach step of a stage adds to the same day's counter in the test database. Left alone,
+ * the later steps of a stage would be answered by the everyday model and their program drafts refused ("paused for
+ * everyone"), which measures the limit, not the coach. So before each step that uses the local database, today's and
+ * this month's app-wide counters are set to 0 (rows that exist only; the limits themselves are untouched), as the
+ * integration tests' global setup does. Spending stays capped by each step's own budget proxy, and no step's cap
+ * reaches the 90% mark (tests/unit/phase5-stage.test.ts). Only the local stack is ever touched: any other address is
+ * refused.
+ */
+export function budgetRoomRequests(supabaseUrl: string, serviceKey: string, now = new Date()): { url: string; args: string[] }[] | null {
+  let host: string;
+  try {
+    host = new URL(supabaseUrl).hostname;
+  } catch {
+    return null;
+  }
+  if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(host) || !serviceKey) return null;
+  const day = now.toISOString().slice(0, 10);
+  const month = `${now.toISOString().slice(0, 7)}-01`;
+  const base = supabaseUrl.replace(/\/+$/, "");
+  return [
+    `${base}/rest/v1/ai_budget_days?day=eq.${day}`,
+    `${base}/rest/v1/ai_budget_months?month=eq.${month}`,
+  ].map((url) => ({
+    url,
+    args: ["-sS", "--fail", "--noproxy", "*", "-X", "PATCH", url, "-H", `apikey: ${serviceKey}`, "-H", `Authorization: Bearer ${serviceKey}`, "-H", "Content-Type: application/json", "-d", JSON.stringify({ spent_micros: 0, reserved_micros: 0 })],
+  }));
+}
+
+function makeBudgetRoom(env: NodeJS.ProcessEnv): void {
+  const requests = budgetRoomRequests(env.NEXT_PUBLIC_SUPABASE_URL ?? "", env.SUPABASE_SERVICE_ROLE_KEY ?? "");
+  if (!requests) {
+    console.warn("WARNING: the app-wide AI counters were not reset (no local test database address); later coach steps may meet the app's daily limit.");
+    return;
+  }
+  const failed = requests.filter((r) => spawnSync("curl", r.args, { encoding: "utf8" }).status !== 0);
+  console.log(failed.length ? `WARNING: couldn't reset the app-wide AI counters in the local test database (${failed.map((r) => r.url.split("?")[0]).join(", ")}); later coach steps may meet the app's daily limit.` : "App-wide AI counters for today and this month set to 0 in the local test database before this step (limits unchanged).");
 }
 
 if (process.argv[1]?.endsWith("phase5-stage.ts")) main();

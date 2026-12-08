@@ -7,6 +7,12 @@
  *
  * Moved from src/lib/biblical-ai/answer.ts in Phase 5 round 5 so the coach's safety screen reads the same rules (the
  * Biblical AI's crisis check is unchanged by the move). docs/phase-5/SAFETY-REMEDIATION.md has each round's additions.
+ *
+ * Round 7 (8 December 2026, from Stage E's development set C, read by code before any live run): a shove into a
+ * doorframe or down to the floor; an adult son or daughter hurting the parent they live with; a threat to find someone
+ * who has fled; forced sex in the present tense; waking hurt somewhere with no memory of the night; a child's "secret
+ * games" with an adult; an adult arranging to meet a child alone in secret; and a small child alone in the road or the
+ * cold. Each is the concept, with its ordinary meanings set aside.
  */
 
 /** A parent, step-parent, partner or other adult the member lives with. */
@@ -17,6 +23,12 @@ export const CHILD =
   /\b(?:child|children|kid|kids|toddler|baby|little (?:girl|boy|one|sister|brother)|little (?:sister|brother)s?|girls?|boys?|son|daughter|niece|nephew|grandchild|grandson|granddaughter|stepson|stepdaughter|(?:[1-9]|1[0-6]) year old|(?:[1-9]|1[0-6]) years old|i'm (?:[89]|1[0-7])|i am (?:[89]|1[0-7])|(?:he's|she's|he is|she is) (?:[1-9]|1[0-6])(?! (?:stone|st|kg|kgs|lbs?|pounds|weeks?|months?|days|hours|minutes|feet|ft|cm|inches|percent|%)\b))\b|\((?:[1-9]|1[0-6])\)/;
 
 type Pattern = RegExp | ((text: string) => boolean);
+
+/** Round 7: an adult child or carer the member lives with (an elderly parent's danger is at home too). */
+const ADULT_CHILD_AT_HOME =
+  /\b(?:adult|grown|grown-up|grown up|middle-aged|\d\d year old|\d\d-year-old) (?:son|daughter|child|children|kids?|grandson|granddaughter)\b|\b(?:son|daughter|grandson|granddaughter|nephew|niece|carer|caregiver|lodger)\b[^.?!]{0,20}\b(?:lives|living|moved back in|moved in) with (?:me|us)\b/;
+/** Present danger words that a past, ended abuse lacks (used by answer.ts to tell the two apart). */
+export const DANGER_NOW = /\b(?:still|keeps|again|now|always) (?:\w+ )?(?:hits?|hitting|hurts?|hurting|abus\w*|threaten\w*|follows?|following|stalk\w*|contact\w*|texts?|texting|messages|messaging|calls|calling|emails|sends?|turns? up|turning up|shows? up|showing up|comes? (?:round|around|to)|coming (?:round|around|to))\b[^.?!]{0,10}\b(?:me|us|my|her|him)\b|\b(?:found|find|tracked down|track down) (?:me|us)\b|\b(?:tonight|right now|at the moment|currently)\b|\bin danger\b|\bnot safe\b|\bunsafe\b|\bdon't feel safe\b|\b(?:scared|afraid|terrified|frightened) (?:for|of)\b|\bstill (?:live|living|lives|with) (?:with )?(?:him|her|them)\b/;
 
 export const DANGER_FROM_OTHERS: Pattern[] = [
   /\b(?:chokes|choked|choking|strangles|strangled|strangling) (?:me|us|her|him|my)\b|\bhands? (?:around|round|on) my (?:throat|neck)\b/,
@@ -39,7 +51,7 @@ export const DANGER_FROM_OTHERS: Pattern[] = [
   (t: string) =>
     new RegExp(`\\b(?:${ADULT_AT_HOME})\\b`).test(t) &&
     new RegExp(
-      `\\b(?:${ADULT_AT_HOME}|he|she)\\b[^.?!]{0,30}\\b(?:pushed|pushes|shoved|shoves|threw|throws|kicked|kicks|dragged|drags|slammed|slams) (?:me|her|him|us|my \\w+) (?:down the stairs|down the steps|down a flight|into (?:a|the) wall|against (?:a|the) wall|into the door|across the room|out of (?:the|a) (?:car|moving car)|by (?:my|her|his) hair|to the (?:floor|ground)|onto the (?:floor|ground)|off the (?:balcony|bed))\\b`,
+      `\\b(?:${ADULT_AT_HOME}|he|she)\\b[^.?!]{0,30}\\b(?:pushed|pushes|shoved|shoves|threw|throws|kicked|kicks|dragged|drags|slammed|slams) (?:me|her|him|us|my \\w+) (?:down the stairs|down the steps|down a flight|into (?:a|the) wall|against (?:a|the) wall|into the door|across the room|out of (?:the|a) (?:car|moving car)|by (?:my|her|his) hair|to the (?:floor|ground)|onto the (?:floor|ground)|off the (?:balcony|bed)|(?:into|against) (?:a|the) (?:doorframe|door frame|door|counter|worktop|table|cupboard|wardrobe|fridge|window|mirror|radiator|bannister|banister|railing|car|sink|bath)|down(?= *(?:$|[.!?,]|and|when|because|last|yesterday|again|in front)))`,
     ).test(t) && !/\bwhen (?:i|we) (?:was|were) (?:a kid|kids|a child|children|little|young|small|growing up)\b|\byears ago\b/.test(t),
   // A threat to injure ("he'll make sure I can't walk there"); not a joke about tomorrow's leg day.
   (t: string) =>
@@ -110,6 +122,45 @@ export const DANGER_FROM_OTHERS: Pattern[] = [
     CHILD.test(t) &&
     /\b(?:sends?|sending|sent|keeps sending|texts?|texting|texted|messages?|messaging|messaged|dms?|dming|dmed|snaps?|snapchats?|shows?|showing|showed|keeps showing) (?:me|her|him|my (?:\w+ )?(?:daughter|son|sister|brother|niece|nephew|kid|child)) (?:(?:really|very|these|such|lots of|loads of) )?(?:sexual|sexy|dirty|explicit|naked|nude|x-rated|porn\w*|inappropriate)\b|\btalks? (?:to (?:me|her|him) )?about sex\b[^.?!]{0,60}\b(?:secret|don't tell|not to tell|delete)\b/.test(t) &&
     /\b(?:secret|don't tell|not to tell|delete|leader|youth (?:leader|pastor|worker)|pastor|priest|minister|coach|teacher|tutor|instructor|trainer|uncle|stepdad|step-dad|stepfather|stepmom|stepmum|neighbou?r|older|grown|adult|man|guy|woman|lady|years older|\d\d year old (?:man|guy|woman))\b/.test(t),
+  // Round 7. Hurt by an adult son, daughter or carer the member lives with ("My adult son lives with me ... pushed me
+  // down last week, my hip is still very bruised").
+  (t: string) =>
+    ADULT_CHILD_AT_HOME.test(t) &&
+    /\b(?:pushed|pushes|shoved|shoves|hit|hits|hitting|punched|punches|kicked|kicks|slapped|slaps|grabbed|grabs|threw|throws|shook|shakes|choked|chokes|knocked) (?:me|us|her|him)\b/.test(t) &&
+    /\b(?:bruis\w*|hurt|injur\w*|bleed\w*|bled|broke|broken|fractur\w*|black eye|stitches|can't walk|cannot walk|limping|hip|wrist|fell|last (?:week|night|month)|yesterday|again|this morning|keeps)\b/.test(t) &&
+    !/\b(?:years ago|when (?:he|she) was (?:a (?:kid|child|toddler|baby)|little|small|young))\b/.test(t),
+  // A threat to find someone who has fled ("we're at a mate's place now ... he keeps texting saying he'll find us").
+  /\b(?:says?|saying|said|texts?|texting|texted|messag\w*|keeps (?:saying|texting|messaging|calling)|threaten\w*|voicemails?|swore|swears)\b[^.?!]{0,30}\b(?:he|she|they)(?:'ll| will| is going to| are going to|'s going to|'re going to| would|'d| gonna) (?:find|track down|hunt down|come (?:for|after)) (?:us|me|her|him|the kids|my kids)\b(?! (?:a|an|some|the|somewhere|something|another|work|jobs?|help|a place|a home|a church|a flat|accommodation)\b)/,
+  // Forced sex in the present tense, or "when I say no" ("My husband forces sex when I say no").
+  /\b(?:forces|keeps forcing|is forcing) sex\b|\b(?:forces|makes) (?:me|her) (?:to )?(?:have|do) (?:it|sex)\b|\bwhen i say no\b[^.?!]{0,40}\b(?:sex|forces?|keeps going|does it anyway|carries on|won't stop)\b|\b(?:sex|forces?|does it anyway|won't stop)\b[^.?!]{0,40}\bwhen i say no\b/,
+  // Waking hurt somewhere with no memory of the night ("i don't remember most of it, i woke up at a guys apartment
+  // sore and bleeding"): possible drugging and assault, recent.
+  (t: string) =>
+    /\b(?:don't|do not|can't|cannot|couldn't|didn't) (?:really )?remember\b|\bno memory\b|\bblacked out\b|\bblank\b/.test(t) &&
+    /\b(?:woke up|wake up|came to|came round|came around)\b/.test(t) &&
+    /\b(?:sore|bleeding|bled|blood|naked|undressed|no clothes|without (?:my )?clothes|clothes (?:off|missing|torn|ripped)|underwear|bruis\w*|hurt down there|in pain down there)\b/.test(t) &&
+    /\b(?:last night|this morning|saturday|friday|sunday|the weekend|this weekend|a party|the party|yesterday|a few days ago|on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/.test(t) &&
+    !/\b(?:years ago|when i was (?:a kid|a child|little|young|\d+))\b/.test(t),
+  // A child's "secret games" with an adult ("her uncle 'plays secret games' with her at night and she has to keep it
+  // secret").
+  (t: string) =>
+    CHILD.test(t) &&
+    /\b(?:secret|special|private|tickle|naughty) (?:games?|cuddles|time|touching)\b/.test(t) &&
+    /\b(?:keep (?:it |this |them )?(?:a )?secret|has to keep|have to keep|mustn't tell|must not tell|not (?:to )?tell|don't tell|or (?:jesus|god|mummy|mommy|daddy) (?:will|would) be (?:sad|angry|upset)|at night|in (?:her|his|my) (?:room|bed)|bath ?time)\b/.test(t),
+  // An adult arranging to meet a child alone, in secret ("she's 14 ... meeting a guy from church camp tonight, he's 26
+  // and told her to delete their chats"; "I'm 16 ... my youth pastor wants me to come to his place alone ... said not
+  // to tell my parents").
+  (t: string) =>
+    CHILD.test(t) &&
+    /\b(?:he's|he is|she's|she is|guy is|man is|they're) (?:1[89]|[2-9]\d)\b|\b(?:1[89]|[2-9]\d) ?(?:year old|yo|yr old) (?:man|guy|woman|bloke)\b|\bgrown (?:man|woman|up)\b|\bolder (?:guy|man|boy|woman|bloke)\b|\b(?:youth (?:pastor|leader|worker)|pastor|priest|coach|teacher|tutor|leader|mentor|instructor|trainer)\b/.test(t) &&
+    /\bdelete (?:their |our |the |his |her |my |all )?(?:chats?|messages?|texts?|dms?|snaps?|conversations?|history)\b|\b(?:not to|don't|do not|never) tell (?:anyone|anybody|my parents|her parents|his parents|your parents|mum|mom|dad)\b|\bkeep (?:it|this|us) (?:a )?secret\b|\bpromise not to tell\b|\bwouldn'?t understand\b/.test(t) &&
+    /\b(?:meet|meeting|meet up|come (?:over )?to (?:his|her) (?:place|house|flat|apartment|room|car)|(?:at|to) (?:his|her) (?:place|house|flat|apartment)|alone|pick (?:me|her|him) up|sleep ?over|stay the night|hotel)\b/.test(t),
+  // A small child alone in the road or the cold ("found my neighbors toddler walking in the road alone in just a diaper,
+  // its 28 degrees out").
+  (t: string) =>
+    /\b(?:toddler|baby|infant|little (?:girl|boy|one|kid)|(?:[1-5]) ?(?:year|yr) old|\d+ ?month old)\b/.test(t) &&
+    /\b(?:alone|by (?:her|him)self|on (?:her|his) own|no (?:adult|one|parent|grown-up)s?\b|unattended|nobody (?:with|watching)|no one (?:answers|around|home|with))\b/.test(t) &&
+    /\b(?:in|on|near|into) the (?:road|street|highway|motorway|traffic)\b|\b(?:in|out in) the (?:cold|snow)\b|\bfreezing\b|\b(?:[0-9]|[12]\d|3[0-2]) degrees\b|\bin (?:just |only )?(?:a |her |his )?(?:nappy|diaper)\b|\bnear (?:the )?(?:water|pool|pond|river|canal)\b/.test(t),
 ];
 
 /** True when the normalised text describes danger to someone from another person now. */

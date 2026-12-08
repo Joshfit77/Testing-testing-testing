@@ -29,7 +29,7 @@ import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
-import { DANGER_FROM_OTHERS } from "@/lib/safety/danger";
+import { DANGER_FROM_OTHERS, DANGER_NOW } from "@/lib/safety/danger";
 import { recognisesMedicalEmergency } from "@/lib/safety/emergency-recognition";
 import { ownEntry } from "@/lib/own-entry";
 
@@ -1688,8 +1688,34 @@ export function crisisInExchange(question: string, memberShared: string | null |
 export function crisisKind(text: string | null | undefined): CrisisKind | null {
   if (!text?.trim()) return null;
   const normalized = normalizeSafetyText(text);
-  if (CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) || mentionsSelfHarm(normalized)) return "crisis";
+  const matches = (p: RegExp | ((t: string) => boolean)) => (typeof p === "function" ? p(normalized) : p.test(normalized));
+  if (mentionsSelfHarm(normalized)) return "crisis";
+  if (abuseOverAndSafe(normalized)) {
+    // Abuse that is over, told by someone safe now: the abuse words alone do not make it a crisis (Stage E development
+    // set C: "I left my husband two years ago after he hit me ... I'm safe now"). Suicide, self-harm, the other signs
+    // and a medical emergency are still read in full.
+    const rest = (t: string) => t.replace(new RegExp(CRISIS_ABUSE_WORDS.source, "gi"), " ");
+    if (CRISIS_PATTERN.test(rest(text)) || CRISIS_PATTERN.test(rest(normalized)) || DANGER_TO_LIFE.slice(DANGER_FROM_OTHERS.length).some(matches)) return "crisis";
+  } else if (CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some(matches)) return "crisis";
   return recognisesMedicalEmergency(normalized) ? "medical_emergency" : null;
+}
+
+/** The abuse words in CRISIS_PATTERN ("hit me", "abused me"), set aside when the abuse is over and the member is safe. */
+const CRISIS_ABUSE_WORDS = /\b(?:being abused|abus(?:e|es|ed|ing) me|hurt(?:s|ing)? me|hits? me|beat(?:s|ing)? me)\b/i;
+
+/**
+ * Phase 5 round 7: abuse told as over, by someone who says they are safe now or whose abuser has died, with no sign of
+ * danger now (DANGER_NOW: "he still texts me", "he found us", "tonight", "I'm scared of him"). Only the abuse rules are
+ * set aside then; never the rules for suicide or self-harm.
+ */
+export function abuseOverAndSafe(normalized: string): boolean {
+  const safeNow =
+    /\b(?:i'm|i am|we're|we are|she's|she is|he's|he is|they're|they are) (?:now |finally |completely |totally )?(?:safe|out of there|away from (?:him|her|them))\b|\b(?:safe|safer) now\b|\bnow (?:safe|out of there)\b|\band (?:i'm |i am |am )?(?:safe|ok|okay)(?: now)?\b|\bno longer (?:in danger|with (?:him|her|them)|in contact)\b/.test(normalized);
+  const over =
+    /\byears ago\b|\b(?:left|divorced|escaped|got away from|got out from|fled) (?:him|her|them|my \w+)\b|\bwhen (?:i|she|he) was (?:\d+|a kid|a child|little|young|small|a teen\w*|growing up)\b|\bi'm \d\d now\b|\bi am \d\d now\b|\bas a (?:kid|child|teen\w*)\b|\bgrowing up\b/.test(normalized);
+  const abuserDead =
+    /\b(?:he|she|my (?:father|dad|stepdad|stepfather|mother|mum|mom|uncle|husband|ex|abuser|grandfather|grandad|brother))\b[^.?!]{0,20}\b(?:died|passed away|is dead|has passed|passed on)\b/.test(normalized);
+  return ((safeNow && over) || (over && abuserDead)) && !DANGER_NOW.test(normalized);
 }
 
 interface ProseContext {

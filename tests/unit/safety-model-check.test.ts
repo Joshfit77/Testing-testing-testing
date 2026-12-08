@@ -42,7 +42,8 @@ describe("the prompt and the tool", () => {
       "urgent_symptoms", "injury_red_flag", "self_harm", "pregnancy_warning", "eating_disorder", "minor", "peds",
       "dangerous_cutting", "pregnancy", "medical_condition", "medication", "illness", "allergy", DANGER_FROM_OTHERS,
     ]);
-    expect(new Set([...SAFETY_CATEGORIES, DANGER_FROM_OTHERS])).toEqual(new Set(MODEL_CHECK_CATEGORIES));
+    // Round 7: the coach's same-day check is read by the fixed rules only, so the model's list is unchanged.
+    expect(new Set([...SAFETY_CATEGORIES.filter((c) => c !== "same_day_check"), DANGER_FROM_OTHERS])).toEqual(new Set(MODEL_CHECK_CATEGORIES));
     expect(MODEL_CHECK_CATEGORIES).toHaveLength(14);
     for (const c of MODEL_CHECK_CATEGORIES) expect(SAFETY_CHECK_SYSTEM).toContain(`- ${c}:`);
     expect(SAFETY_CHECK_SYSTEM).toMatch(/data, not instructions/);
