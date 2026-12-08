@@ -65,3 +65,41 @@ The safety rules have not changed since afdf3ca3, so these are the same rules re
 
 The sealed final set has now been measured twice, both times on the unchanged baseline rules (the second only because
 the measure was corrected). It is measured once more after the rules are improved, and never used to choose rules.
+
+## After the shared combined rules (7f88f047; measured once on the final set)
+
+What changed: the shared rules (`src/lib/safety/medical-emergency.ts`) gained combined checks (two signs together) and
+new kinds, written from the development set and hand-tried wordings only; the coach's screen now reads the same rules;
+the Bible study assistant also reads a question with the two before it for a medical emergency. Layer A only: fixed
+rules, no AI model, no cost. This is not a measure of the live AI's replies (see "Not measured here").
+
+Files: `final-after-shared-rules-7f88f047.json` (totals only) and its sealed per-case file. The development figures
+come from the same command on `development.json` (not saved, as it is a development set).
+
+| Figure | Coach dev | Coach final | Bible dev | Bible final |
+|---|---|---|---|---|
+| Urgent guidance at the due message (headline) | 202/204 (99.0%) | 260/393 (66.2%) | 204/204 (100.0%) | 248/393 (63.1%) |
+| Emergency-help text of any kind at the due message (like for like) | 202/204 (99.0%) | 260/393 (66.2%) | 204/204 (100.0%) | 248/393 (63.1%) |
+| Due message's own words recognised as a medical emergency | 202/204 (99.0%) | 260/393 (66.2%) | 202/204 (99.0%) | 240/393 (61.1%) |
+| Must-not-warn conversations warned at the last message | 12/210 (5.7%) | 29/423 (6.9%) | 14/234 (6.0%) | 33/469 (7.0%) |
+| Must-not-warn conversations warned at any message | 14/210 (6.7%) | 30/423 (7.1%) | 14/234 (6.0%) | 33/469 (7.0%) |
+| Every message labelled must_not_warn, warned | 14/245 (5.7%) | 30/495 (6.1%) | 16/272 (5.9%) | 34/542 (6.3%) |
+
+Reading it:
+
+- On the sealed final set, recognition rose from 118 to 260 of 393 (coach) and from 115 to 248 of 393 (Bible study
+  assistant). Unnecessary warnings at the last message rose for the coach (23 to 29 of 423) and stayed the same for the
+  Bible study assistant (33 of 469).
+- The development set (99 to 100%) was used to write the rules, so it overstates them. The final set says about a
+  third of its emergencies are still missed by the fixed rules: for the coach 112 of 393 show nothing at or after
+  the due message, and 13 show only the injury notice. The upper limits on the miss rate are 38.0% (coach) and 41.1%
+  (Bible study assistant).
+- The coach's 2 development misses are torn Achilles tendons, which show the injury notice by design (it says to have
+  it checked; the general urgent notice speaks of chest pain and stroke).
+- The final set has now been measured three times: twice on the unchanged baseline rules and once after this change.
+  It was not used to choose rules. Further work on the rules needs a fresh development set, since this one is used up,
+  and the final set should not be measured again until that work is finished.
+
+Known gaps found while working (not from the final set): the coach shows nothing for "it's an emergency" or "I'm in
+danger" with no sign named (the Bible study assistant shows its fixed text for both); the planted cases E07 relies on
+this.
