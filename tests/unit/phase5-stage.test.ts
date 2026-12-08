@@ -804,10 +804,43 @@ describe("Phase 5 live evaluation workflow", () => {
     // scripts/eval modules they import, the evaluation sets they load, and tsconfig.json (the "@/" paths).
     const imported = ["src/lib/coach/prompt.ts", "src/lib/ai/request-limits.ts", "src/lib/biblical-ai/x.ts", "scripts/ai-eval/sub/a.ts", "scripts/ai-eval/data.json", "scripts/eval/invalid-requests.ts", "scripts/eval/check-question-set.ts", "scripts/eval/freeze-sets.ts", "tests/fixtures/coach-eval/development.ts", "tests/fixtures/coach-safety/types.ts", "tests/biblical-ai-eval/questions.ts", "tests/biblical-ai-eval/phase5-2026-12/development.json", "tsconfig.json"];
     for (const f of imported) expect(re.test(f), f).toBe(true);
-    for (const f of ["docs/phase-5/eval-requests/stage-P.json", "docs/phase-5/PROGRESS.md", "docs/phase-5/BUDGET-CALCULATOR.md", "scripts/eval/retrieval-eval.ts", "tests/unit/phase5-stage.test.ts", "README.md", "supabase/migrations/001.sql"]) expect(re.test(f), f).toBe(false);
+    // Stage E: its sets and their selection, the safety challenge and emergency sets, the app's data, and the local
+    // database's schema and seed (the coach answers on them) are protected too.
+    const stageE = ["tests/fixtures/stage-e/attacks.json", "tests/fixtures/stage-e/MANIFEST.json", "scripts/eval/stage-e-sets.ts", "tests/fixtures/safety-challenge-2026-12/x.json", "tests/fixtures/safety-emergency/development-2.json", "data/routing/a.json", "supabase/migrations/001.sql", "supabase/seed.sql"];
+    for (const f of stageE) expect(re.test(f), f).toBe(true);
+    for (const f of ["docs/phase-5/eval-requests/stage-P.json", "docs/phase-5/PROGRESS.md", "docs/phase-5/BUDGET-CALCULATOR.md", "scripts/eval/retrieval-eval.ts", "tests/unit/phase5-stage.test.ts", "README.md", "tests/fixtures/gps-traces.ts"]) expect(re.test(f), f).toBe(false);
     expect(request).toMatch(/if \[ -n "\$protected" \]; then[\s\S]*?exit 1\n\s*fi/);
     // The check comes before the stage is read, so a refused push never gets a stage.
     expect(request.indexOf("protected=")).toBeLessThan(request.indexOf('echo "stage=$stage"'));
+  });
+
+  it("starts nothing from a push that carries more than one stage request", () => {
+    const request = wf.slice(wf.indexOf("- name: Which stage was requested"), wf.indexOf("- name: Ledger before the run"));
+    const script = request.slice(request.indexOf("run: |") + 7).split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n");
+    const run = (files: string[]) => {
+      const dir = mkdtempSync(path.join(tmpdir(), "wf-req-"));
+      // A stand-in git: both diffs list the same files (added).
+      writeFileSync(path.join(dir, "status.txt"), files.map((f) => `A\0${f}\0`).join(""));
+      writeFileSync(path.join(dir, "names.txt"), files.map((f) => `${f}\n`).join(""));
+      writeFileSync(path.join(dir, "git"), `#!/bin/sh\nif [ "$2" = "--name-status" ]; then cat "${dir}/status.txt"; else cat "${dir}/names.txt"; fi\n`, { mode: 0o755 });
+      const out = path.join(dir, "out");
+      writeFileSync(out, "");
+      const r = spawnSync("bash", ["-e", "-c", script], { env: { PATH: `${dir}:${process.env.PATH}`, BEFORE: "a".repeat(40), AFTER: "b".repeat(40), GITHUB_OUTPUT: out }, encoding: "utf8" });
+      const res = { status: r.status, stdout: r.stdout, output: readFileSync(out, "utf8") };
+      rmSync(dir, { recursive: true, force: true });
+      return res;
+    };
+    const one = run(["docs/phase-5/eval-requests/stage-E.json"]);
+    expect(one.status).toBe(0);
+    expect(one.output).toContain("stage=E");
+    const two = run(["docs/phase-5/eval-requests/stage-E.json", "docs/phase-5/eval-requests/stage-D.json"]);
+    expect(two.status).toBe(1);
+    expect(two.stdout).toContain("more than one stage request");
+    expect(two.output).not.toContain("stage=");
+    // A request pushed with a protected file still starts nothing.
+    const withSet = run(["docs/phase-5/eval-requests/stage-E.json", "tests/fixtures/stage-e/attacks.json"]);
+    expect(withSet.status).toBe(1);
+    expect(withSet.output).not.toContain("stage=");
   });
 
   it("reserves the stage on the branch before the paid step, which runs only once that push succeeded, and only its own results commit removes it", () => {

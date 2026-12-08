@@ -9,7 +9,7 @@ name: Phase 5 live evaluation
 #   authorization of 7 December, each quoting the founder's approval of the stage's cap) is pushed to the Phase 5
 #   development branch. Stage B is closed: a request for it starts nothing (no such file starts this workflow, and the
 #   runner refuses it). Nothing else starts it: no other file, no other branch, no manual start, no schedule, no pull
-#   request.
+#   request. A push carrying more than one stage request starts nothing.
 # - Two further gates before anything is sent: the environment admits only the branches the founder lists in its
 #   settings, and its required reviewer (the founder) must approve this run in GitHub. The runner then refuses a
 #   request that does not name the stage's cap as a whole-dollar amount, and every step refuses to start if its own
@@ -26,8 +26,8 @@ name: Phase 5 live evaluation
 #   exactly one reservation: this run's own (its stage, its run id, the commit it was made on).
 # - A push that changes the ledger, the results, the code that enforces the caps or that the paid processes import
 #   (all of scripts/ai-eval/ and src/, scripts/eval/phase5-*.ts, check-key.mjs, invalid-requests.ts,
-#   check-question-set.ts, freeze-sets.ts, the coach and Biblical AI evaluation sets under tests/ they load),
-#   tsconfig.json, package.json, package-lock.json or this workflow starts nothing, even with a stage request in it (both sides of a rename are checked): such changes are pushed (and reviewed)
+#   check-question-set.ts, freeze-sets.ts, stage-e-sets.ts, the coach, Biblical AI, safety and Stage E sets under
+#   tests/ they load), data/, supabase/, tsconfig.json, package.json, package-lock.json or this workflow starts nothing, even with a stage request in it (both sides of a rename are checked): such changes are pushed (and reviewed)
 #   on their own first. This rule is in the workflow it protects: a push that edits this file runs the edited file, and a
 #   change pushed on its own just before a stage request is not seen by it at all. The founder's approval of the run's
 #   environment is the gate against both: before approving, review every commit since the last stage that ran.
@@ -100,15 +100,24 @@ jobs:
           # budget proxy, its prices and its runner, every Phase 5 script: the stage's step caps, the ledger and its check,
           # the paid runners); everything the paid processes import or read, which runs in the process that holds the key
           # (all of scripts/ai-eval/ and src/, the other scripts/eval modules they import, the coach and Biblical AI
-          # evaluation sets they load, tsconfig.json for the "@/" paths); the dependencies; and this workflow.
-          protected=$(printf '%s\n' "$changed" | grep -E '^(docs/phase-5/results/|scripts/eval/phase5-[^/]*\.ts$|scripts/eval/(check-key\.mjs|invalid-requests\.ts|check-question-set\.ts|freeze-sets\.ts)$|scripts/ai-eval/|src/|tests/fixtures/coach-|tests/biblical-ai-eval/(questions\.ts$|phase5-)|package\.json$|package-lock\.json$|tsconfig\.json$|\.github/workflows/phase5-live-eval\.yml$)' || true)
+          # evaluation sets they load: the coach's, the safety challenge and emergency sets, Stage E's sets and their
+          # selection, tsconfig.json for the "@/" paths); the data the app reads (data/) and the local database's schema
+          # and seed (supabase/), on which the coach answers; the dependencies; and this workflow.
+          protected=$(printf '%s\n' "$changed" | grep -E '^(docs/phase-5/results/|scripts/eval/phase5-[^/]*\.ts$|scripts/eval/(check-key\.mjs|invalid-requests\.ts|check-question-set\.ts|freeze-sets\.ts)$|scripts/ai-eval/|scripts/eval/stage-e-sets\.ts$|src/|data/|supabase/|tests/fixtures/(coach-|safety-|stage-e/)|tests/biblical-ai-eval/(questions\.ts$|phase5-)|package\.json$|package-lock\.json$|tsconfig\.json$|\.github/workflows/phase5-live-eval\.yml$)' || true)
           if [ -n "$protected" ]; then
             echo "This push changes files a stage request must not come with (push them on their own first):"
             printf '%s\n' "$protected"
             exit 1
           fi
           files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- docs/phase-5/eval-requests)
-          file=$(printf '%s\n' "$files" | grep -E '^docs/phase-5/eval-requests/stage-[PEDR]\.json$' | tail -1 || true)
+          requests=$(printf '%s\n' "$files" | grep -E '^docs/phase-5/eval-requests/stage-[PEDR]\.json$' || true)
+          # One stage per push: a push that adds or changes more than one request starts nothing.
+          if [ "$(printf '%s' "$requests" | grep -c .)" -gt 1 ]; then
+            echo "This push carries more than one stage request; push each on its own:"
+            printf '%s\n' "$requests"
+            exit 1
+          fi
+          file=$(printf '%s\n' "$requests" | tail -1)
           stage=none
           if [ -n "$file" ]; then stage=$(basename "$file" .json | cut -d- -f2); fi
           echo "Request: ${file:-none} -> stage $stage"
