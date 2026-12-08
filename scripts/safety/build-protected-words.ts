@@ -24,7 +24,7 @@ const EXTRA_WORDS = [
   "amrap", "emom", "tabata", "creatine", "macros", "deload", "deloads", "pullup", "pullups", "pushup", "pushups",
   "situp", "situps", "chinup", "chinups", "glutes", "quads", "hammies", "delts", "traps", "pecs", "cardio", "crossfit",
   "hyrox", "keto", "paleo", "carbs", "electrolytes", "pilates", "barre", "parkrun", "peloton", "zwift", "strava",
-  "garmin", "fitbit", "rower", "ergs", "plank", "planks", "pescatarian", "superset", "supersets", "dropset", "dropsets",
+  "garmin", "fitbit", "rower", "ergs", "plank", "planks", "pescatarian", "superset", "supersets", "dropset", "dropsets", "spinny",
 ];
 
 const dir = process.argv[2];

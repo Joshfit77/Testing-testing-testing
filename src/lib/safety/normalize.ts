@@ -25,7 +25,7 @@ export { SAFETY_VOCABULARY };
 const CONTRACTIONS: Record<string, string> = {
   cant: "can't", dont: "don't", doesnt: "doesn't", didnt: "didn't", isnt: "isn't", wasnt: "wasn't", werent: "weren't",
   arent: "aren't", havent: "haven't", hasnt: "hasn't", hadnt: "hadn't", couldnt: "couldn't", wouldnt: "wouldn't",
-  shouldnt: "shouldn't", wont: "won't", aint: "ain't", im: "i'm", ive: "i've", youre: "you're", theyre: "they're",
+  shouldnt: "shouldn't", wont: "won't", cnat: "can't", aint: "ain't", im: "i'm", ive: "i've", youre: "you're", theyre: "they're",
   thats: "that's", whats: "what's", hes: "he's", shes: "she's", wanna: "want to", gonna: "going to", gotta: "got to",
 };
 const CONTRACTION_RE = new RegExp(`\\b(${Object.keys(CONTRACTIONS).join("|")})\\b`, "g");
@@ -44,6 +44,12 @@ const BY_FIRST = new Map<string, string[]>();
 for (const w of SAFETY_VOCABULARY) BY_FIRST.set(w[0]!, [...(BY_FIRST.get(w[0]!) ?? []), w]);
 
 /** The safety word a misspelt word stands for, or null when it is a real word or not close to one. */
+function sharedStart(a: string, b: string): number {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i;
+}
+
 export function safetyWordFor(word: string): string | null {
   if (word.length < 4 || VOCAB.has(word) || PROTECTED_WORDS.has(word)) return null;
   let best: string | null = null;
@@ -51,7 +57,8 @@ export function safetyWordFor(word: string): string | null {
   for (const v of BY_FIRST.get(word[0]!) ?? []) {
     const max = maxEditsFor(v);
     const d = editDistance(word, v, max);
-    if (d <= max && d < bestDistance) {
+    // At the same distance the word sharing the longer start wins ("confussed" is "confused", not "concussed").
+    if (d <= max && (d < bestDistance || (d === bestDistance && best !== null && sharedStart(word, v) > sharedStart(word, best)))) {
       best = v;
       bestDistance = d;
     }

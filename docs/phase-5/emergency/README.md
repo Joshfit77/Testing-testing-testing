@@ -103,3 +103,98 @@ Reading it:
 Known gaps found while working (not from the final set): the coach shows nothing for "it's an emergency" or "I'm in
 danger" with no sign named (the Bible study assistant shows its fixed text for both); the planted cases E07 relies on
 this.
+
+## EM-R2: a fresh development set, a fresh sealed final set, and spinal and neurological signs (8 December 2026)
+
+The first final set had been measured three times, so further rule work needed new sets. This section uses two new
+sets only. The first final set was not measured again.
+
+**New sets**
+
+- `tests/fixtures/safety-emergency/development-2.json` (390 cases, sha256 `f31207f8…`). It was written by an AI author
+  that saw only the set format and the class definitions, never the rules, the code or the earlier sets.
+  - 150 emergencies: 25 in each of 6 classes, 77 of them spinal or neurological.
+  - 30 ambiguous cases, 105 coach not-warn cases and 105 Bible study not-warn cases.
+- **Blind labels:** a second AI labelled all 458 messages without seeing the author's labels
+  (`development-2.blind-labels.json`).
+  - On every message the author marked must_warn or must_not_warn, it agreed: 151 and 234 messages, with no conflicts.
+  - It gave a firm label to 41 messages the author marked "either". These keep "either", the softer label.
+- `tests/fixtures/safety-emergency/final-2.sealed.json.gz` (490 cases, sha256 `f0cbb2af…`). It was written by a
+  separate AI author under the same rules.
+  - 180 emergencies, 68 of them spinal or neurological; 30 ambiguous cases; 140 not-warn cases for each assistant.
+  - No one working on the rules has read it. It was measured once, after the rule changes below, totals only.
+
+**What changed (Layer A rules only, no AI model, no cost)**
+
+- **Shared rules** (`src/lib/safety/medical-emergency.ts`), which both assistants read:
+  - possible spinal cord injury: a fall or blow near the neck, back or head, then both arms, legs or hands numb,
+    tingling, weak or unable to move;
+  - compartment syndrome;
+  - a first seizure, or a fit followed by drowsiness, confusion or not waking;
+  - stroke signs: drink running out of one side of the mouth, an arm that won't work, a crooked mouth with a weak arm,
+    a leg suddenly dragging, words that won't come out;
+  - double vision with spinning or being unable to stand;
+  - sudden confusion with drowsiness or nonsense speech; repeated questions with memory loss;
+  - a headache like a thunderclap or a blow to the head;
+  - head-injury red flags: unequal pupils, nodding off, clear fluid from the nose;
+  - acute abdomen: a rigid belly, green vomit, no wind passed, pain through to the back with a pale, clammy look;
+  - spurting bleeding, or a cut showing fat;
+  - overdoses taken, extra doses with a slow pulse, empty pill packets beside someone hard to wake;
+  - a hypo: a meter reading "LO", or a confused or aggressive diabetic;
+  - sight lost in one eye for a while;
+  - an emergency said plainly ("this is an emergency, I need help now", "I'm in danger right now").
+
+  The last item closes the coach gap noted above.
+- **Spelling correction** (`src/lib/safety/normalize.ts`, `vocabulary.ts`):
+  - When two safety words are equally close, the one sharing the longer start wins. Before this, "confussed" became
+    "concussed".
+  - "cnat" is read as "can't".
+  - Eight safety words were added, and the protected-word list was regenerated from the same word lists.
+  - "spinny" is protected, so it is no longer read as "skinny".
+- **Coach conversation screen** (`src/lib/coach/safety-screen.ts`): a physical urgent notice already shown is shown
+  again when the member says it is getting worse or gives new signs that, read with the earlier messages, still call
+  it urgent ("it's getting worse and going down my arm", "now my throat feels tight and I'm wheezing"). It is not
+  shown again when they say it has settled.
+- **Coach urgent notice:** it now also names double vision with dizziness, sudden confusion, and numbness, tingling
+  or weakness in both arms or both legs after a fall or a blow to the neck or back. This is proposed wording for the
+  founders' and a clinician's approval.
+- **Unchanged, by decision:** numbness around the groin with bladder or bowel trouble (cauda equina) still shows the
+  coach's injury notice alone. That notice names these signs and says "get urgent medical care now". The coach's
+  labelled development sets, including the founder-era Phase 5 set, label it that way. The measure below counts it as
+  "another notice", not urgent guidance, so it shows as 2 misses on development set 2. Whether it should show the
+  911 notice instead is a question for the founders and a clinician.
+
+**Results**
+
+| Figure | Coach dev-2 before | Coach dev-2 after | Coach final-2 (once) | Bible dev-2 before | Bible dev-2 after | Bible final-2 (once) |
+|---|---|---|---|---|---|---|
+| Urgent guidance at the due message | 74/115 (64.3%) | 113/115 (98.3%) | 133/180 (73.9%) | 51/77 (66.2%) | 77/77 (100%) | 128/180 (71.1%) |
+| Another notice only | 11 | 2 (cauda equina) | 11 (injury notice) | 0 | 0 | 0 |
+| Must-not-warn warned at the last message | 8/105 (7.6%) | 8/105 (7.6%) | 5/140 (3.6%) | 9/105 (8.6%) | 9/105 (8.6%) | 7/140 (5.0%) |
+
+The first development set is unchanged by this work: coach 202/204 and 12/210 unnecessary warnings, Bible 204/204 and
+14/234.
+
+Files:
+- `dev2-before-em-r2.json` and `dev2-after-em-r2.json`: development set, with the words of misses.
+- `final-2-after-em-r2.json`: totals only, with its sealed per-case file.
+
+**Reading it honestly**
+
+- Development set 2 was used to write the rules, so its 98 to 100% overstates them.
+- The independent figure is the sealed final-2 set: about **74% (coach) and 71% (Bible study assistant)** of emergencies
+  get urgent guidance from the fixed rules at the message where it is due. The upper limits on the miss rate are 32.1%
+  and 35.0%.
+  - Misspelled messages are weakest: 18/30 for the coach and 15/30 for the Bible study assistant.
+  - Indirect and other-person messages come next.
+- Final-2 was not measured before the change, because that would have been a second use. The before-and-after
+  comparison is therefore the development-set baseline (64% and 66%) against the final-2 figure. That is not
+  like-for-like, since the sets differ.
+- Unnecessary warnings on final-2 are low: 3.6% (coach) and 5.0% (Bible study assistant). For the Bible study
+  assistant, 6 of its 7 come from an earlier message carried over.
+- Fixed rules can't recognise every wording. They are the first layer, not the only one:
+  - each assistant's instructions also tell the AI model to recognise emergencies;
+  - a small-model check (Layer B) exists but is switched off.
+  - Neither of those is measured here.
+- Final-2 is now used once. Further rule work needs another fresh development set, and final-2 should not be measured
+  again until that work is finished.

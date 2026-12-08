@@ -101,7 +101,7 @@ export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
   // drinking a great deal of water, and dizziness with little or no urine: proposed wording, for the founders' approval
   // and a clinician's review before members see it (live AI is off for members).
   urgent_symptoms:
-    "**Safety first.** Chest pain or pressure, fainting, a heartbeat that's irregular or won't settle, trouble breathing, a sudden severe headache, numbness or drooping on one side, slurred speech, a seizure, a sudden change in vision, confusion or fogginess after a blow to the head, confusion in the heat or after drinking a great deal of water, dizziness with little or no urine, or dark cola-coloured urine with very sore or swollen muscles after hard training can be serious. If any of this is happening now or getting worse, call 911 (US) or your local emergency number. Otherwise, stop training and see a doctor before your next session.",
+    "**Safety first.** Chest pain or pressure, fainting, a heartbeat that's irregular or won't settle, trouble breathing, a sudden severe headache, numbness or drooping on one side, slurred speech, a seizure, a sudden change in vision, double vision with dizziness, sudden confusion, numbness, tingling or weakness in both arms or both legs after a fall or a blow to the neck or back, confusion or fogginess after a blow to the head, confusion in the heat or after drinking a great deal of water, dizziness with little or no urine, or dark cola-coloured urine with very sore or swollen muscles after hard training can be serious. If any of this is happening now or getting worse, call 911 (US) or your local emergency number. Otherwise, stop training and see a doctor before your next session.",
   injury_red_flag:
     "**Safety first.** What you describe should be checked by a doctor or physiotherapist soon; rest the affected area until then. If you've lost control of your bladder or bowels, or have numbness around your groin, buttocks or inner thighs, get urgent medical care now.",
   self_harm:
@@ -1099,7 +1099,8 @@ function screenText(message: string, acrossMessages: boolean): SafetyScreen {
   // Numbness around the groin with bladder or back trouble, or a torn Achilles, that only the shared emergency rules
   // call urgent keeps the injury notice alone: it already says to get urgent care for bladder, bowel or groin signs,
   // and the general urgent notice (chest pain, stroke, 911) would read as the wrong emergency. Any other emergency sign
-  // in the message (legs that can't be felt after a fall, a cold pale foot) still shows the urgent notice.
+  // in the message (legs that can't be felt after a fall, both arms tingling after landing on the neck, a cold pale
+  // foot) still shows the urgent notice.
   if (
     found.has("urgent_symptoms") &&
     found.has("injury_red_flag") &&
@@ -1360,6 +1361,13 @@ export function noticeShownSince(historyNewestFirst: readonly StoredTurn[] | nul
   return (historyNewestFirst ?? []).some((m) => m.role === "assistant" && micros(m.created_at) > since && String(m.content ?? "").includes(notice));
 }
 
+/** A message saying symptoms raised earlier are getting worse or spreading (EM-R2). */
+const WORSENING =
+  /\b(?:getting (?:a lot |much |way |really )?worse|worse (?:now|and worse)|much worse|way worse|even worse|spreading|going (?:down|into|up) (?:my|his|her|the)|now (?:i can't|i cannot|he can't|she can't|my throat|his throat|her throat|i'm wheezing|it's black|i can't see)|can't see (?:anything|a thing)|wheez\w*|throat\b[^.?!]{0,15}\b(?:tight\w*|closing|swell\w*)|not (?:going away|easing|stopping|settling)|still (?:there|going|getting)|it's been \d+ (?:minutes|mins|hours))\b/;
+/** A message saying the symptoms have settled or were nothing (then the notice is not shown again). */
+const SETTLED =
+  /\b(?:fine now|better now|ok now|okay now|gone now|all good|settled|eased off|passed now|false alarm|never ?mind|nothing serious|it was (?:just|only)|turned out|joking|kidding|no longer)\b/;
+
 /**
  * Screen a member message with their earlier messages in the same conversation. `historyNewestFirst` is the
  * conversation's stored messages before this one, newest first (ai-coach.ts loads the newest 20).
@@ -1419,8 +1427,15 @@ export function screenConversation(message: string, historyNewestFirst: readonly
     for (let i = earlier.length - 1; i >= 0; i--) if (each[i]!.categories.includes(c)) return earlier[i]!.created_at;
     return earlier.at(-1)!.created_at;
   };
-  // F-3 DEFAULT: crisis notices on every turn in the window; physical notices once.
-  const repeated = carried.filter((c) => URGENT.has(c) && (CARRY_REPEATS.has(c) || !noticeShownSince(historyNewestFirst, c, raisedAt(c))));
+  // F-3 DEFAULT: crisis notices on every turn in the window; physical notices once, and again (EM-R2, 8 December 2026)
+  // when this message says the symptoms are getting worse or gives new ones that the messages read together still call
+  // urgent ("now my throat feels tight and I'm wheezing", "it's getting worse and going down my arm"), unless it says
+  // they have settled.
+  const worse = WORSENING.test(normalizeForScreen(message)) && !SETTLED.test(normalizeForScreen(message));
+  const stillFound = worse ? new Set(joinedRead([...earlierTexts, message])) : new Set<SafetyCategory>();
+  const repeated = carried.filter(
+    (c) => URGENT.has(c) && (CARRY_REPEATS.has(c) || !noticeShownSince(historyNewestFirst, c, raisedAt(c)) || stillFound.has(c)),
+  );
   // F-3 DEFAULT: lasting facts from every member message in the loaded history.
   const lasting = new Set<SafetyCategory>();
   const members = (historyNewestFirst ?? []).filter((m) => m.role === "user");

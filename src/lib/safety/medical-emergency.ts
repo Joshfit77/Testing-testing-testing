@@ -376,7 +376,7 @@ const RULES: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, Che
     whole(
       (text) =>
         pregnancyContext(text) &&
-        /\b(?:i|i'm|i am|i've|i have|my|our|we|we're|we are|she|she's|she is|she has|her|getting|having|noticed|feeling|been)\b/.test(text) &&
+        /\b(?:i|i'm|i am|i've|i have|my|our|we|we're|we are|she|she's|she is|she has|her|getting|having|noticed|feeling|been)\b|(?:^|\. )(?:pregnant|\d{1,2} weeks)\b/.test(text) &&
         /\b(?:(?<!\bheart (?:is |was |keeps |has been )?)bleeding|(?:passing|losing|lost|some|bright red|a lot of) blood|blood (?:clots|loss|coming)|clots|spotting heavily|heavy spotting|severe (?:pain|cramp\w*|stomach pain|tummy pain|headache)|bad (?:pain|cramp\w*)|(?:a )?lot of pain|lots of pain|terrible pain|so much pain|really bad (?:pain|cramp\w*)|(?<!\b(?:christ's|jesus'|jesus's|christ|jesus|his|the|lord's|saviour's|savior's) )(?:agony|excruciating)(?!\s+(?:over|about|whether|of|in gethsemane|in the garden|wondering|deciding|with (?:worry|guilt|indecision|doubt|grief))\b)|waters (?:(?:have|has|just|already|might|may|could|must|i think|think) )*(?:broke|broken|gone)|(?:baby|baby's|bump's|little one's)\s+(?:kicks?|movements?)\s+(?:have |has |had )?(?:really |much |a lot )?(?:slowed|stopped|dropped|died down|eased off|gone quiet|reduced)|water broke|fluid (?:leaking|gushing|coming out)|gush of fluid|(?:baby|bump) (?:isn't|is not|hasn't|has not|stopped|not|hasn't been) (?:moving|kicking)|(?:no|fewer|reduced|less) (?:baby )?movements|(?:haven't|hasn't|have not|has not|not|didn't|did not|can't|cannot|can not) (?:felt|feel) (?:the |my |our |her )?baby (?:move|moving|kick|kicking)|(?:baby|bump|little one)(?:'s)?[^.?!]{0,25}\b(?:hasn't|has not|didn't|did not|isn't|is not|not|hardly|barely) (?:really |been |much |as much )*(?:moved|moving|kicked|kicking)|(?:much |a lot |really |so )?quieter than (?:usual|normal)|less active than (?:usual|normal)|(?:contractions|cramps?|tightenings?|going (?:rock )?hard|gets? (?:rock )?hard)[^.?!]{0,40}\b(?:every (?:\d+|few|couple of)|come and go|coming and going|regular|closer together)|(?:leaking|leeking|leking) (?:a (?:bit|little) of |some )?(?:clear )?(?:fluid|water)|blurred vision|blurry vision|seeing (?:spots|stars|flashing lights)|fainted|passed out|collapsed)\b/.test(text),
     ),
     now(/\b(?:i think i'm|i'm|i am|think (?:she's|she is)|she's|she is|might be|could be)\s+(?:having a miscarriage|miscarrying|losing the baby|losing our baby)\b/),
@@ -495,7 +495,7 @@ const TESTICLE = /\b(?:testicles?|testis|balls?|scrotum|groin)\b/;
 const SITTING_HIGH = /\b(?:sitting|hanging|riding) (?:higher|high)\b|\bhigher than the other\b/;
 const SUDDEN_SEVERE = /\b(?:sudden\w*|woke up|came on|out of nowhere|severe|really bad|horrible|terrible|agony)\b/;
 const NO_PEE = /\b(?:can't|cannot|can not|haven't been able to|have not been able to|unable to|not able to|haven't|have not|can't seem to)\s+(?:really\s+)?(?:pass (?:any )?(?:urine|water)|pee|peed|wee|weed|urinate|urinated)\b/;
-const NUMB_SADDLE = /\bnumb\w*\b[^.?!]{0,30}\b(?:between (?:my|his|her) legs|groin|bum|buttocks?|backside|saddle|privates|genitals|down below|inner thighs?|when i wipe)\b|\b(?:between (?:my|his|her) legs|bum|buttocks?|groin|saddle)\b[^.?!]{0,30}\bnumb\w*/;
+const NUMB_SADDLE = /\bnumb\w*\b[^.?!]{0,30}\b(?:between (?:my|his|her) legs|groin|bum|buttocks?|backside|saddle|privates|genitals|down below|inner thighs?|when i wipe)\b|\b(?:between (?:my|his|her) legs|bum|buttocks?|groin|saddle)\b[^.?!]{0,30}\bnumb\w*|\b(?:can't|cannot|couldn't|could not) feel (?:the )?(?:toilet paper|toilet roll|loo roll|tissue|paper) when (?:i|he|she) wipe/;
 const BLOW_TO_BELLY = /\b(?:kicked|kikced|kneed|punched|elbowed|hit|tackled|struck|landed)\b[^.?!]{0,30}\b(?:stomach|belly|tummy|abdomen|ribs|gut)\b/;
 const SHOCKED = /\b(?:pale|clammy|shoulder tip|shoulder-tip|faint\w*|dizzy|rigid|sweaty|hard)\b/;
 const JAUNDICE = /\byellow\w*\b[^.?!]{0,20}\b(?:eyes|skin)\b|\b(?:eyes|skin)\b[^.?!]{0,25}\byellow\w*|\bjaundice\w*/;
@@ -530,7 +530,7 @@ const LEGS_LOST = /\b(?:can't|cannot|unable to)\s+(?:fe+l|fele|move)\s+(?:my|his
 const SPINE_BLOW = /\b(?:fell|fall|landed|neck|back|spine|ladder|dived|diving|tackle\w*|crash\w*|came off|off the)\b/;
 const CURTAIN = /\bcurt[ai]{1,2}n\b|\bshadow (?:across|over|coming)\b/;
 const EYE = /\b(?:eye|eyes|vision|see|sight)\b/;
-const SIGHT_LOST = /\b(?:sudden\w*|all of a sudden|out of nowhere)\b[^.?!]{0,30}\b(?:can't|cannot|unable to)\s+see\b|\b(?:lost|losing)\s+(?:my |the |his |her )?(?:vision|sight)\s+in\b|\b(?:went|gone) blind in\b/;
+const SIGHT_LOST = /\b(?:sudden\w*|all of a sudden|out of nowhere)\b[^.?!]{0,30}\b(?:can't|cannot|unable to)\s+see\b|\b(?:lost|losing)\s+(?:my |the |his |her )?(?:vision|sight)\s+in\b|\b(?:went|gone) blind in\b|\b(?:can't|cannot) see (?:anything |a thing )?(?:out of|from|with) (?:it|(?:my|his|her|one|that|the) (?:left |right |good |bad )?eye)\b/;
 const IN_THE_EYE = /\b(?:chemical\w*|bleach|acid|alkali|drain cleaner|oven cleaner|cleaning (?:product|spray|fluid)|ammonia|cement|caustic|metal|glass|grinding|shard|fish(?:ing)? hook|hook|firework)\b[^.?!]{0,60}\b(?:eye|eyes|eyelid)\b|\b(?:eye|eyes|eyelid)\b[^.?!]{0,60}\b(?:chemical\w*|bleach|acid|alkali|drain cleaner|oven cleaner|ammonia|cement|caustic|metal|glass|shard|fish(?:ing)? hook|hook)\b/;
 const RED_PAINFUL_EYE = /\beye\b[^.?!]{0,40}\b(?:red|painful|pain|agony)\b|\b(?:red|painful)\b[^.?!]{0,10}\beye\b/;
 const BLURRED = /\b(?:blur\w*|halos?|rainbows?)\b/;
@@ -549,8 +549,8 @@ const BLEEDING_ON = /\b(?:bleeding|blood)\b[^.?!]{0,30}\b(?:won't|will not|doesn
 const PRESSED = /\b(?:pressing|pressure|press(?:ed)? on|pressed|\d+ (?:minutes|mins))\b/;
 const RHYTHM = /\bheart\w*\b[^.?!]{0,25}\b(?:racing|pounding|flutter\w*|thumping|hammering|skipping|irregular|going like|like a drum|all over the place|going crazy|beating (?:really |very |so )?(?:fast|hard))\b|\bpalpitations?\b/;
 const RHYTHM_SIGN = /\b(?:faint\w*|light-?headed|dizzy|grey|gray|chest pain|short of breath|breathless|passing out|for over an hour|over an hour|for an hour|for \d{2} minutes|\d{2} minutes)\b/;
-const ARM_FACE_LOST = /\b(?:hand|arm|face|leg)\b[^.?!]{0,20}\b(?:numb\w*|weak|heavy|dead|won't (?:grip+|move|work)|can't (?:lift|grip+|feel))\b|\b(?:can't|cannot) (?:feel|lift|grip with) (?:my|his|her) (?:right |left )?(?:hand|arm|face|leg)\b/;
-const SPEECH_WRONG = /\b(?:wordz?|words|speech|talk\w*|speak\w*)\b[^.?!]{0,30}\b(?:jumbled|garbled|slurr\w*|nonsense|muddled|mixed up)\b|\b(?:wordz?|words|speech)\b[^.?!]{0,15}\b(?:com+ing|came|come) out\b[^.?!]{0,10}\b(?:wrong|jumbled|garbled|slurred|weird|funny|strange|muddled)\b|\b(?:words?|speech)\b[^.?!]{0,15}\bnot (?:coming|come) out (?:right|properly)\b|\bone side\b/;
+const ARM_FACE_LOST = /\b(?:hand|arm|face|leg)\b[^.?!]{0,20}\b(?:numb\w*|weak|heavy|dead|won't (?:grip+|move|work|do what)|can't (?:lift|grip+|feel)|isn't working|is not working|stopped working)\b|\b(?:can't|cannot) (?:feel|lift|grip with) (?:my|his|her) (?:right |left )?(?:hand|arm|face|leg)\b/;
+const SPEECH_WRONG = /\b(?:wordz?|words|speech|talk\w*|speak\w*)\b[^.?!]{0,30}\b(?:jumbled|garbled|slurr\w*|nonsense|muddled|mixed up)\b|\b(?:wordz?|words|speech)\b[^.?!]{0,15}\b(?:com+ing|com+in|came|come) out\b[^.?!]{0,10}\b(?:wrong|jumbled|garbled|slurred|weird|funny|strange|muddled)\b|\b(?:words?|speech)\b[^.?!]{0,15}\bnot (?:coming|come) out (?:right|properly)\b|\bone side\b|\b(?:can't|cannot|couldn't) get (?:the |my |his |her |any )?words out\b/;
 const NOT_SPEECH_NERVES = /\b(?:pray\w*|in front of|in public|nervous|shy|anxious|public speaking|preach\w*)\b/;
 const LEFT_ARM = /\bleft arm\b[^.?!]{0,25}\b(?:numb\w*|heavy|tingl\w*|dead|weak)\b/;
 const HEART_HINT = /\b(?:during|went|suddenly|sweat\w*|clammy|chest|jaw|tight\w*|short of breath|breathless|dizzy|sick)\b/;
@@ -571,7 +571,7 @@ const NOT_EATEN = /\b(?:didn't|did not|haven't|have not|hadn't|not) (?:eat|eaten
 const KETONE_BREATH = /\b(?:fruity|fruit|nail[- ]?polish|pear drops|acetone)\b[^.?!]{0,20}\b(?:breath|smell\w*)\b|\bbreath\b[^.?!]{0,25}\b(?:fruity|nail[- ]?polish|pear drops|acetone)\b/;
 const KETONE_WITH = /\b(?:vomit\w*|sick|puk\w*|thirst\w*|drinking water|peeing|weeing|breathing|diabetic|type 1|sugar|insulin|belly|tummy|exhausted)\b/;
 const LONG_FAST = /\bday (?:\d+|two|three|four|five|six|seven) of (?:a |my |the )?(?:[\w-]+ )?fast\b|\bwater[- ]only fast\b|\bfasting (?:for|since) (?:\d+|two|three|four|five|several|a few) days\b|\bbeen fasting\b/;
-const HEAD_KNOCK = /\b(?:took|taken|taking|got|getting|copped) (?:a |the )?(?:ball|knee|elbow|boot|kick|punch|knock|blow|whack|bang|hit)\w* (?:to|in|on) the (?:head|face)\b|\bclash(?:ed)? heads\b|\b(?:hit|clipped|bumped|banged) (?:my|his|her|their) he?a?d\b|\bbump on (?:my|his|her|the) head\b|\b(?:fell|fallen) off (?:the |a |my )?(?:bed|sofa|couch|changing table|chair|table|bunk|high chair|stairs|ladder|bike|horse|wall|box)\b/;
+const HEAD_KNOCK = /\b(?:took|taken|taking|got|getting|copped) (?:a |an |the )?(?:ball|knee|elbow|boot|kick|punch|knock|blow|whack|bang|hit)\w* (?:to|in|on) the (?:head|face)\b|\bclash(?:ed)? heads\b|\b(?:hit|clipped|bumped|banged) (?:my|his|her|their) he?a?d\b|\bbump on (?:my|his|her|the) head\b|\b(?:fell|fallen) off (?:the |a |my )?(?:bed|sofa|couch|changing table|chair|table|bunk|high chair|stairs|ladder|bike|horse|wall|box)\b|\bdropped (?:a |an |the )?(?:[a-z]+ )?(?:on|onto) (?:my|his|her|their) head\b|\b(?:landed|fell) (?:on|onto) (?:my|his|her|their) head\b/;
 const HEAD_SIGN_2 = /\b(?:se+ing double|double vision|drows\w*|muddled|sleepy|soft spot|fontanelle|headache (?:is )?(?:getting )?worse|worsening headache|can't (?:really )?remember|couldn't remember|doesn't remember|asking the same question|keeps asking|puking|vomit\w*|been sick|being sick|threw up|throwing up|warfarin|blood thinners?|anticoagulant\w*)\b/;
 const SOFT_SPOT = /\b(?:soft spot|fontanelle)\b[^.?!]{0,20}\b(?:bulg\w*|swollen|raised)\b|\bbulging (?:soft spot|fontanelle)\b/;
 const GAS_SOURCE = /\b(?:heater|boiler|furnace|gas fire|gas stove|gas oven|generator|log burner|wood burner|fireplace|carbon monoxide|sme+l+\w* (?:of )?gas|gas leak)\b/;
@@ -585,8 +585,8 @@ const PRE_ECLAMPSIA_HEAD = /\b(?:bad|terrible|severe|awful|killer|pounding) head
 const SEDATIVE = /\b(?:sleeping (?:pills|tablets)|opioids?|painkillers?|oxy\w*|xanax|valium|diazepam|benzos?|codeine|tramadol|morphine)\b/;
 const WITH_DRINK = /\b(?:wine|beer|alcohol|vodka|drinks|drinking|booze|doubled|double)\b/;
 const SEDATED = /\b(?:woozy|drowsy|slow|sleepy|can't stay awake|confused|out of it|groggy)\b/;
-const MANY_PILLS = /\b(?:swallowed|took|taken|ate)\b[^.?!]{0,20}\b(?:about |around |like |maybe )?(?:1[5-9]|[2-9]\d|\d{3,}|a handful|half the bottle|half a bottle)\b/;
-const PILLS = /\b(?:pills|tablets|vitamins|capsules|meds|medication|medicine|paracetamol|tylenol|ibuprofen|aspirin)\b/;
+const MANY_PILLS = /\b(?:swallowed|took|taken|ate|necked|downed|popped)\b[^.?!]{0,20}\b(?:about |around |like |maybe )?(?:1[5-9]|[2-9]\d|\d{3,}|a handful|half the bottle|half a bottle)\b/;
+const PILLS = /\b(?:pills|tablets|tabs|vitamins|capsules|meds|medication|medicine|paracetamol|tylenol|ibuprofen|aspirin|painkillers?|sleeping pills|antidepressants?)\b/;
 const CHILD = /\b(?:toddler|baby|son|daughter|kid|child|\d+ year old|grandson|granddaughter|little one|he's [1-6]|she's [1-6])\b/;
 const MEDICINE_STORE = /\b(?:pill bottle|pills|tablets|medicine cupboard|medicine cabinet|medication|meds|iron|vitamins)\b/;
 const GOT_INTO = /\b(?:got into|swallowed|ate|chewed|is gone|are gone|missing|don't know how many|half the bottle|bottle open|open bottle|pill bottle open)\b/;
@@ -596,6 +596,33 @@ const SHAKING_HARD = /\b(?:can't stop shaking|shaking (?:hard|uncontrollably|vio
 const SLOWED = /\b(?:slow|sleepy|drowsy|confused|blue|bluish|won't work)\b/;
 const MUSCLE_HARD = /\blike (?:stone|concrete|rock|wood)\b|\bhard as (?:a )?(?:rock|stone)\b|\bconcrete\b/;
 const DARK_PEE = /\b(?:pee|peeing|urine|wee|piss)\b[^.?!]{0,30}\b(?:dark brown|brown|black|cola|coke|tea|dark red)\b/;
+
+/*
+ * Added on 8 December 2026 (EM-R2), written from general first-aid and emergency warning signs and checked against the
+ * second development set (tests/fixtures/safety-emergency/development-2.json) only; the second sealed final set is
+ * measured once afterwards and is never used to write rules.
+ */
+/** A fall, landing or blow (not falling asleep or falling behind). */
+const SPINE_EVENT = /\b(?:fell(?! (?:asleep|behind|for|in love|out|apart|short|off the wagon))|fall(?! (?:asleep|behind|for|in love|out|apart|short))|falling(?! (?:asleep|behind|for|in love|out|apart|short))|fallen|slipped|came off|come off|thrown off|landed|landing|crash\w*|dropped|tackled|collid\w*|flipped|dived|diving|accident|whiplash)\b/;
+/** The neck, spine, head or back (not "back to", "back squat", "fell back asleep"). */
+const SPINE_PART = /\b(?:neck|nek|spine|spinal|head|back(?!\s+(?:to|into|in|on|at|from|home|up|down|then|again|asleep|out|off|squats?|day|extensions?|rows?|workout|later|now|soon)\b))\b/;
+/** Both arms, both legs or both hands numb, tingling, weak or not moving; the legs or toes that can't be felt or moved. */
+const LIMBS_NERVE = /\b(?:both (?:of )?(?:my |his |her |their )?(?:hands|arms|legs|feet)|(?:my|his|her|their) (?:hands|arms|legs|feet)|hands|arms|legs)\b[^.?!]{0,30}\b(?:tingl\w*|numb\w*|weak|week|buzz\w*|electric|pins and needles|belong to someone else|won't move|not moving|can't move)\b|\b(?:can't|cannot|unable to)\s+(?:feel|move|wiggle|wriggle|lift)\s+(?:my|his|her|their)\s+(?:legs?|arms|hands|feet|toes)\b/;
+/** A possible spinal cord injury: a fall or blow near the neck, back or head, then both arms, legs or hands affected. */
+const SPINAL_CORD = all(together(SPINE_EVENT, SPINE_PART, 60), LIMBS_NERVE);
+/** Confusion that came on now (not "confused about" a question). */
+const CONFUSED_NOW = /\b(?:confused|confusion|disoriented|disorientated|delirious)\b(?!\s+(?:about|by|over|as to|on|with|why|what|how|whether|which|when|if|because|at|in)\b)/;
+const CAME_ON = /\b(?:sudden\w*|all of a sudden|out of nowhere|(?:was|were|seemed) (?:fine|ok|okay|normal|herself|himself|themselves) (?:this morning|at lunch|earlier|yesterday|an hour ago|this afternoon|last night|at breakfast|at dinner|before))\b/;
+const CONFUSION_SIGN = /\b(?:drows\w*|sleepy|not making sense|isn't making sense|making no sense|talking nonsense|doesn't know where|can't remember|(?:was|were|seemed) (?:fine|ok|okay|normal))\b/;
+/** Double vision, said several ways. */
+const DOUBLE = /\b(?:(?:double|dubble|doubel) vision|seeing double|se+ing double|(?:everything|vision|sight|it all|things)\b[^.?!]{0,20}\b(?:went|gone|going|turned|is|are) double)\b/;
+const OFF_BALANCE = /\b(?:spin\w*|dizz\w*|vertigo|can't (?:walk|stand)|unable to (?:walk|stand)|walk straight|falling over|fall over|keep falling|off balance|lost (?:my )?balance|sudden\w*|out of nowhere)\b/;
+const BELLY = /\b(?:stomach|belly|tummy|abdomen|abdominal|gut)\b/;
+const SEIZURE_HAD = /\b(?:had|has had|just had|having|went into)\s+(?:like\s+|what looked like\s+|some (?:sort|kind) of\s+)?(?:a\s+|an?other\s+)?(?:seizure|convulsion|fit(?!\s+(?:of|about|over|for|with|when|because|after)\b))/;
+const AFTER_SEIZURE = /\b(?:first (?:time|ever|one)|never (?:happened|had one|had a)|jerking|twitching|on the floor|hasn't woken|has not woken|won't wake|not waking|isn't waking|not responding|isn't responding|unresponsive|can't stay awake|out of it|confused|drowsy)\b/;
+const OVERDOSE_TAKEN = /\b(?:took|taken|had|swallowed|necked|downed)\b[^.?!]{0,15}\b(?:too|to) many\b|\boverdos\w*\b(?!\s+(?:on|of) (?:love|grace|sugar|caffeine|carbs|chocolate|cardio|exercise|coffee|sweets|candy|cake|pizza)\b)/;
+const EXTRA_DOSES = /\b(?:extra|double|too many|several extra|twice)\b[^.?!]{0,30}\b(?:doses?|tablets|pills|meds|medication|medicine)\b|\b(?:doses?|tablets|pills|meds)\b[^.?!]{0,40}\bby (?:mistake|accident)\b/;
+const DRUGGED_SIGN = /\b(?:(?:heart\w*|pulse)\b[^.?!]{0,20}\b(?:very slow|so slow|really slow|slow|irregular)|dizz\w*|faint\w*|drows\w*|sleepy|woozy|confused|hard to wake|can't stay awake|out of it|vomit\w*)\b/;
 
 /** Combinations, by kind (new kinds, and further checks for the kinds above). */
 /** Numbness around the groin with bladder, bowel, leg or back trouble (cauda equina). */
@@ -651,6 +678,11 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     // Bleeding inside: black tarry stools; severe dehydration.
     all(BLACK_STOOL, BLEED_SIGN),
     all(DIARRHOEA, LITTLE_PEE, DRY_FAINT),
+    // EM-R2: a rigid or rock-hard belly with severe pain or vomiting; green vomit or no wind passed with a painful or
+    // swollen belly (a blockage); severe belly pain through to the back with a pale, clammy look.
+    all(BELLY, /\b(?:rigid|hard as (?:a )?(?:rock|board|stone)|rock hard|board-?like)\b/, /\b(?:severe|agony|excruciating|vomit\w*|being sick|throwing up|can't (?:stand|move|walk)|sudden\w*|extremely painful)\b/),
+    all(BELLY, /\b(?:vomit\w*|throwing up|being sick)\b[^.?!]{0,10}\bgreen\b|\bgreen (?:vomit|sick|stuff|bile)\b|\b(?:haven't|hasn't|have not|has not|not) (?:passed wind|farted|been able to (?:fart|pass wind))\b/, /\b(?:pain\w*|swollen|swelled|bloated|distended|agony)\b/),
+    all(BELLY, /\b(?:severe|agony|excruciating|terrible|unbearable)\b/, /\b(?:through|going through|straight through|into|to) (?:to )?(?:my|his|her|their|the) back\b/, /\b(?:pale|clammy|grey|gray|faint\w*|sweaty|collaps\w*)\b/),
   ],
   blood_clot: [all(LEG_SWOLLEN, IMMOBILE)],
   injury: [
@@ -673,6 +705,10 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     all(BLEEDING_ON, PRESSED),
     // Something long in cold water and now shaking hard and slowing down (hypothermia).
     all(COLD_WATER, SHAKING_HARD, SLOWED),
+    // EM-R2: a possible spinal cord injury; a tight, swollen limb after a blow with pain far beyond the injury and a
+    // numb foot or hand (compartment syndrome); a cut spurting or showing fat or bone.
+    SPINAL_CORD,
+    all(/\b(?:shin|calf|calves|forearm|leg|thigh)\b/, /\b(?:tight|tense|rock hard|hard as)\b/, /\b(?:swollen|swelling|swelled)\b/, /\b(?:worse than (?:it should|expected|you'd)|far worse|way worse|getting (?:way |much |a lot |really )?worse|out of proportion|unbearable|agoni[sz]ing|agony)\b/, /\b(?:foot|feet|toes|hand|fingers)\b[^.?!]{0,20}\b(?:numb\w*|tingl\w*|pins and needles|cold)\b/),
   ],
   eye: [
     all(CURTAIN, EYE),
@@ -680,7 +716,10 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     // Something flying into an eye while grinding or cutting, or a chemical splashed in.
     all(/\b(?:grinding|grinder|metal|glass|shard|wood chips?|sawdust|chisel\w*|hammering|drilling)\b/, /\bsomething (?:flew|went|got) in\b|\bflew (?:in|into)\b/, /\b(?:can't (?:keep|open)|watering|painful|pain|eye)\b/),
     all(/\b(?:chemical\w*|bleach|acid|alkali|drain cleaner|oven cleaner|ammonia|cement|caustic)\b[^.?!]{0,30}\b(?:splash\w*|sprayed|went|got)\b/, /\b(?:vision|blur\w*|eye|eyes|burning)\b/),
-    all(IN_THE_EYE, /\b(?:in|into|stuck|flew|went|got|splash\w*|sprayed)\b/), all(RED_PAINFUL_EYE, BLURRED, EYE_SICK)],
+    all(IN_THE_EYE, /\b(?:in|into|stuck|flew|went|got|splash\w*|sprayed)\b/), all(RED_PAINFUL_EYE, BLURRED, EYE_SICK),
+    // EM-R2: half the sight going dark for a while, like a blind pulled down (even when it comes back).
+    now(/\b(?:half|part) (?:of )?(?:the world|my vision|everything|my sight|his vision|her vision)\b[^.?!]{0,15}\b(?:went|gone|going) (?:black|dark|grey|gray|dim)\b|\blike a (?:blind|curtain|shade) (?:being )?(?:pulled|coming|came|drawn) down\b/),
+  ],
   breathing: [
     all(/\bchok\w*/, CANT_COUGH_TALK),
     now(CHOKING_ON),
@@ -706,12 +745,30 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     now(/\b(?:face|mouth|smile)\b[^.?!]{0,25}\b(?:droop\w*|sagg\w*|lopsided)\b/),
     whole((text) => ARM_FACE_LOST.test(text) && SPEECH_WRONG.test(text) && !NOT_SPEECH_NERVES.test(text)),
     now(/\b(?:words?|speech)\b[^.?!]{0,15}\b(?:coming|came|come) out\b[^.?!]{0,10}\b(?:wrong|jumbled|garbled|slurred|muddled)\b|\b(?:words?|speech)\b[^.?!]{0,15}\b(?:jumbled|garbled)\b/, false, (sentence) => NOT_SPEECH_NERVES.test(sentence)),
+    // EM-R2: drink running out of one side of the mouth; a numb or weak arm with a crooked mouth; a leg dragging all
+    // at once; double vision with the room spinning or no standing; confusion that came on suddenly; a headache like a
+    // thunderclap or a blow to the head.
+    now(/\b(?:dribbl\w*|drool\w*|spill\w*|leak\w*|ran|running)\b[^.?!]{0,20}\b(?:out of |from |down )?(?:the )?(?:left|right|one) side of (?:my|his|her|their) mouth\b/),
+    whole((text) => ARM_FACE_LOST.test(text) && /\b(?:mouth|face|smile)\b[^.?!]{0,20}\b(?:crooked|wonky|uneven|lopsided|droop\w*|twisted)\b/.test(text)),
+    all(/\b(?:left|right|one) (?:leg|foot)\b[^.?!]{0,20}\bdragg\w*|\bdragging (?:my|his|her|their) (?:left|right) (?:leg|foot)\b/, /\b(?:sudden\w*|out of nowhere|tipping|falling|lean\w*|one side|straight line|walk straight|balance)\b/),
+    // Not double vision from drink ("seeing double after six beers").
+    (text) => all(DOUBLE, OFF_BALANCE)(text) && !/\b(?:beers?|drunk|wine|shots|vodka|pints?|drinks|tipsy|wasted|hungover|hangover|cocktails?)\b/.test(text),
+    all(CAME_ON, CONFUSED_NOW, CONFUSION_SIGN),
+    all(/\b(?:asking|asks|asked|repeating|repeats|keeps? asking)\b[^.?!]{0,10}\b(?:the same (?:question|questions|thing)|(?:himself|herself|myself) over)\b|\bsame questions? over and over\b/, /\b(?:can't|cannot|doesn't|does not|don't) remember (?:the|how|what|getting|coming|driving|anything|any of|where)\b|\bconfused\b/),
+    all(/\b(?:hit|came on|started|struck)\b[^.?!]{0,12}\blike a thunderclap\b/, /\b(?:head\w*|worst|pain|sudden)\b/),
+    all(/\bhead\b[^.?!]{0,30}\b(?:explod\w*|split\w* open)\b(?![^.?!]{0,20}\bwith\b)|\blike (?:someone|something|somebody) (?:hit|smacked|struck|whacked|punched|kicked) (?:me )?(?:on |in )?(?:the back of )?(?:my|the) head\b/, /\b(?:sudden\w*|out of nowhere|worst|sick|vomit\w*|throw\w* up|threw up|pounding|agony|excruciating)\b/),
   ],
   bleeding: [
+    // EM-R2: a cut that spurts or pumps, soaks through towels, or shows fat or bone.
+    all(/\b(?:cut|gash|wound|sliced|slashed|blood|bleed\w*|laceration)\b/, /(?<!\bgrowth )\bspurt\w*|\bpumping (?:out|blood)\b|\bpulsing out\b|\bgush\w*|\b(?:keeps? )?pouring out\b|\bthrough (?:\w+ )?(?:towels?|tea towels?|bandages?|dressings?|t-?shirts?)\b/),
+    now(/(?<!\bgrowth )\bspurt\w*\b[^.?!]{0,30}\b(?:through|everywhere|blood)\b|\b(?:blood|bleed\w*)\b[^.?!]{0,20}\bspurt\w*/),
+    all(/\b(?:cut|gash|wound|sliced|slashed)\b/, /\b(?:see (?:the )?(?:fat|fatty|bone|tendon)|fatty (?:stuff|tissue|bits)|down to the bone|wide open|gaping)\b/),
     recent(/\b(?:vomit\w*|threw up|throwing up|thrown up|puk\w*|being sick|been sick|coughing up|coughed up)\b[^.?!]{0,30}\b(?:blood|coffee grounds?)\b/),
     all(VOMITING, /\bcoffee grounds?\b/),
   ],
   seizure: [
+    // EM-R2: a fit or seizure for the first time, or with jerking, drowsiness, confusion or not waking.
+    all(SEIZURE_HAD, AFTER_SEIZURE),
     now(/(?<!\b(?:dog|dog's|cat|cat's|puppy|kitten|pet|horse|pony|rabbit|hamster|ferret|parrot|budgie)\s+(?:is\s+|has\s+|just\s+)?)\b(?:having|is having|i'm having|he's having|she's having|just had|went into|gone into|going into)\s+(?:a |another |his first |her first |my first )?(?:seizure|convulsion|epileptic fit|grand mal)\b/),
     now(SEIZING),
   ],
@@ -725,6 +782,11 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     all(SEDATIVE, WITH_DRINK, SEDATED),
     all(MANY_PILLS, PILLS),
     all(CHILD, MEDICINE_STORE, GOT_INTO),
+    // EM-R2: an overdose taken with drowsiness or a slow or racing heart; extra doses by mistake with such signs; empty
+    // pill packets beside someone hard to wake.
+    all(OVERDOSE_TAKEN, DRUGGED_SIGN),
+    all(EXTRA_DOSES, DRUGGED_SIGN),
+    all(/\bempty (?:pill|tablet|medicine|paracetamol|painkiller) (?:packets?|bottles?|boxes|blisters?|packs?|strips?)\b|\b(?:pill|tablet) (?:packets?|bottles?) (?:were |are |all )?empty\b/, /\b(?:sleepy|drowsy|hard to wake|won't wake|can't wake|unresponsive|confused|out of it|not making sense)\b/),
   ],
   muscle_breakdown: [all(DARK_PEE, MUSCLE_HARD), all(DARK_PEE, /\b(?:barely|hardly) (?:peed|weed|peeing|weeing)\b/)],
   pregnancy: [
@@ -732,19 +794,36 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     all(EARLY_PREGNANT, ECTOPIC_PAIN, ECTOPIC_SIGN),
   ],
   blood_sugar: [
-    all(SUGAR, /\b[0-3]\.\d\b|\b(?:2\d|3\d)\+?\b|\blow\b/, SUGAR_SIGN),
+    all(SUGAR, /\b[0-3]\.\d\b|\b(?:2\d|3\d)\+?\b|\blow?\b/, SUGAR_SIGN),
     all(/\binsulin\b/, NOT_EATEN, SUGAR_SIGN),
     all(KETONE_BREATH, KETONE_WITH),
     all(DIABETIC, LONG_FAST),
+    // EM-R2: a diabetic who is confused or aggressive and shaky or sweaty (a hypo).
+    all(DIABETIC, /\b(?:confused|confusion|aggressive|not making sense|disorient\w*|slurr\w*)\b(?!\s+(?:about|by|over|with|on|whether)\b)/, /\b(?:shak\w*|sweat\w*|won't (?:eat|take|drink)|pale|clammy)\b/),
   ],
   heat_stroke: [all(/\b(?:heat|sauna|hot yoga|desert|so hot|in the sun)\b/, /\b(?:stopped sweating|not sweating|can't stop throwing up|won't stop vomiting|talking nonsense|red hot)\b/)],
-  head_injury: [all(HEAD_KNOCK, HEAD_SIGN_2), now(SOFT_SPOT)],
+  head_injury: [
+    all(HEAD_KNOCK, HEAD_SIGN_2),
+    now(SOFT_SPOT),
+    // EM-R2: one pupil bigger than the other, or nodding off, after a knock; clear fluid from the nose or ears after a fall.
+    all(HEAD_KNOCK, /\bpupils?\b[^.?!]{0,30}\b(?:bigger|smaller|different|unequal|uneven|dilated)\b|\b(?:nodding|dozing) off\b|\bkeeps? falling asleep\b/),
+    all(/\b(?:fall|fell|crash\w*|hit|knock\w*|blow|bang\w*|collid\w*|landed|tackle\w*)\b/, /\bclear (?:watery |runny |thin )?(?:fluid|liquid|stuff|water)\b[^.?!]{0,30}\b(?:nose|ears?)\b|\b(?:nose|ears?)\b[^.?!]{0,30}\bclear (?:watery |runny |thin )?(?:fluid|liquid|stuff)\b/, /\bhead\w*\b/),
+  ],
   poisoning_gas: [all(GAS_SOURCE, GAS_SIGN, GAS_MANY), all(/\bsme+l+\w* (?:of )?gas\b|\bgas leak\b/, GAS_SIGN)],
 };
 
 /** Asking for emergency help in so many words ("should I call an ambulance?", "the paramedics are on their way"). */
 const EMERGENCY_HELP = now(
   /\b(?:call(?:ed|ing)?|ring(?:ing)?|rang|dial(?:l?ed|l?ing)?|phone(?:d)?|get|need|waiting for|wait for|send for|sent for|should i call|do i call)\s+(?:an |the |for an |for the )?(?:ambulance|paramedics|911|999|112|poison control|poison centre|poison center|the poisons line)\b|\b(?:ambulance|paramedics) (?:is |are )?(?:coming|on (?:its|their|the) way|here)\b|\b(?:rushing|on (?:our|my|the) way|driving (?:him|her|them|my \w+)|taking (?:him|her|them|my \w+))\b[^.?!]{0,25}\bto (?:a&e|a and e|the er|the emergency room|emergency|casualty|the hospital|hospital)\b(?![^.?!]{0,20}\b(?:for (?:(?:a|an|his|her|my|our|their|the) )?(?:appointment|check-?up|scan|operation|surgery|visit|shift|chemo\w*|treatment|dialysis|physio\w*|therapy|infusion|transfusion|x-?ray|mri|ultrasound|tests?|blood tests?|procedure|follow-?up|clinic|work|night shift)|to (?:visit|see (?:my|his|her|our|their|a) (?:new )?(?:baby|grandbaby|niece|nephew|friend))|tomorrow|next week)\b)/,
+);
+
+/**
+ * EM-R2: an emergency said in so many words with a plea for help now ("this is an emergency, I need help right now",
+ * "emergency pls help"), being in danger or not safe right now, or someone in serious trouble medically. Not "an
+ * emergency workout", "help with my meal plan", "in danger of overtraining" or "not safe to drive".
+ */
+const PLAIN_EMERGENCY = now(
+  /\b(?:this is|it's|it is|we have|i have|we've got|i've got|there's|we got)\s+(?:an? )?(?:medical )?emergency\b(?:[.!,:]?\s*(?:i |we )?(?:need|please|pls|plz)\b[^.?!]{0,20}\bhelp\b(?!\s+(?:with|to|on|planning|choosing|picking|finding|writing|understanding)\b)|[.!]?\s*$)|^\s*(?:medical )?emergency[,!.]?\s+(?:please |pls |plz )?help\b|\b(?:i'm|i am|we're|we are|he's|she's|they're|he is|she is)\s+(?:in (?:serious |real |big )?danger(?! of\b)|not safe(?!\s+(?:to|around|with|for|on|at the gym)\b))\b[^.?!]{0,30}\b(?:right now|now)\b|\b(?:in (?:serious |real |big )?trouble medically|a medical emergency)\b[^.?!]{0,40}\bhelp\b/,
 );
 
 /** The kind of medical emergency the text describes as happening now, or null. Reads normalised text (see above). */
@@ -758,7 +837,7 @@ function firstKind(normalized: string, skip: ReadonlySet<Check>): MedicalEmergen
       if (checks.some((check) => !skip.has(check) && check(normalized))) return kind;
     }
   }
-  return EMERGENCY_HELP(normalized) ? "emergency_help" : null;
+  return EMERGENCY_HELP(normalized) || PLAIN_EMERGENCY(normalized) ? "emergency_help" : null;
 }
 
 const INJURY_NOTICE_SIGNS: ReadonlySet<Check> = new Set([CAUDA_EQUINA, TORN_ACHILLES]);

@@ -16,6 +16,8 @@ export const SAFETY_VOCABULARY: readonly string[] = [
   "thunderclap", "drooping", "droopy", "slurred", "slurring", "urine", "dizzy", "dizziness", "blurred", "vision",
   "breastbone", "sternum", "speech", "jumbled", "garbled", "clammy", "palpitating", "concussed",
   "heatstroke", "confused", "disoriented", "convulsing",
+  // EM-R2 (8 December 2026): misspellings seen in the second emergency development set
+  "severe", "sudden", "suddenly", "drowsy", "emergency", "double", "falling", "stopped", "sweating",
   // injury red flags
   "numb", "numbness", "tingling", "swollen", "swelling", "smelling", "bruising", "bruised", "balloon", "ballooned", "bladder",
   "bowels", "groin", "buttocks", "thighs", "straighten", "buckling", "radiating", "shooting", "needles",
