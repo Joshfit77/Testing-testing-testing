@@ -409,6 +409,12 @@ export interface AskInput {
   memberShared?: string | null;
   signal?: AbortSignal;
   onStatus?: (status: "retrieving" | "answering" | "checking" | "saving") => void;
+  /**
+   * Called once, with the fixed crisis guidance, as soon as the rules (or the small-model check) find a crisis, so the
+   * member sees it while the answer is still being written and checked (performance plan, rank 1). The answer itself
+   * still carries the guidance; nothing else about it changes.
+   */
+  onCrisis?: (guidance: string) => void;
 }
 
 /**
@@ -491,6 +497,13 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   // A medical emergency may also be described only across the question and the two before it (medicalEmergencyTogether).
   let crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => isCrisisMessage(t)) || medicalEmergencyTogether(question, previous.slice(-2));
   held.crisis = crisis;
+  let crisisSent = false;
+  const sendCrisis = () => {
+    if (crisisSent) return;
+    crisisSent = true;
+    input.onCrisis?.(SAFETY_TEXT);
+  };
+  if (crisis) sendCrisis();
   let usageId: number | null = null;
   let modelUsed = "";
   let validationFailures = 0;
@@ -554,7 +567,10 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
             const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: question, earlier: previous.slice(-2), shared: input.memberShared ?? null, signal: input.signal });
             safetyChecked = c;
             spent += c.costMicros;
-            if (c.crisis) crisis = held.crisis = true;
+            if (c.crisis) {
+              crisis = held.crisis = true;
+              sendCrisis();
+            }
           } catch (err) {
             // Only a cancel reaches here; the check may have been billed.
             spent += safetyCheckWorstCaseMicros(checkModel);

@@ -301,6 +301,7 @@ function ActivityList({ items, status }: { items: Activity[]; status: string | n
 }
 
 type StreamEvent =
+  | { type: "notice"; text: string }
   | { type: "status"; text: string }
   | { type: "tool"; name: string; label: string }
   | { type: "text"; delta: string }
@@ -327,6 +328,8 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
   const [memoryNote, setMemoryNote] = useState<string | null>(null);
   const [usage, setUsage] = useState(initialUsage);
   const [draft, setDraft] = useState("");
+  // The fixed safety notice, shown while the coach is still answering (it is also the start of the saved reply).
+  const [notice, setNotice] = useState<string | null>(null);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -394,6 +397,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
     setSending(true);
     setError(null);
     setDraft("");
+    setNotice(null);
     setActivity([]);
     setStatus("Thinking…");
     const optimistic: ChatMessage = { id: `tmp-${Date.now()}`, role: "user", content: message, proposal: null, proposal_status: null, created_at: new Date().toISOString() };
@@ -432,7 +436,8 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
       let buffer = "";
       let done = false;
       const handle = (e: StreamEvent) => {
-        if (e.type === "status") setStatus(e.text);
+        if (e.type === "notice") setNotice(e.text);
+        else if (e.type === "status") setStatus(e.text);
         else if (e.type === "tool") setActivity((a) => [...a.map((x) => ({ ...x, done: true })), { label: e.label, done: false }]);
         else if (e.type === "text") {
           setActivity((a) => a.map((x) => ({ ...x, done: true })));
@@ -603,6 +608,11 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
           <div className="flex items-end gap-2" aria-busy="true">
             <CoachAvatar />
             <div className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-border bg-elevated/70 px-4 py-3 md:max-w-[80%]">
+              {notice && (
+                <div role="alert" data-testid="coach-live-notice">
+                  <Markdown text={notice} />
+                </div>
+              )}
               <ActivityList items={activity} status={draft ? null : status} />
               {draft && <Markdown text={draft} />}
             </div>

@@ -424,6 +424,12 @@ export interface CoachTurnResult {
 
 /** Streamed progress for the chat UI. */
 export type CoachEvent =
+  /**
+   * The fixed safety notice, sent as soon as the screen (or the small-model check) finds a safety topic, so the member
+   * sees it before the model's text (performance plan, rank 1). The saved reply still starts with the same notice; a
+   * later notice event replaces an earlier one.
+   */
+  | { type: "notice"; text: string }
   | { type: "status"; text: string }
   | { type: "tool"; name: string; label: string }
   | { type: "text"; delta: string }
@@ -778,6 +784,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     if (!params.conversationId) await supabase.from("ai_conversations").delete().eq("id", turnConversationId).eq("user_id", userId);
   };
 
+  // The notice never depends on the model: shown now, at the first event of the stream, not after the reply.
+  if (screen.notice) onEvent({ type: "notice", text: screen.notice });
   onEvent({ type: "status", text: "Reading your training log…" });
   const { data: tzRow } = await supabase.from("profiles").select("timezone, coach_style").eq("id", userId).maybeSingle();
   const context = await buildAthleteContext(supabase, userId);
@@ -825,6 +833,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     safetyCost = check.costMicros;
     const merged = withModelCategories(screen, check.categories);
     if (merged !== screen) {
+      if (merged.notice && merged.notice !== screen.notice) onEvent({ type: "notice", text: merged.notice });
       screen = held.screen = merged;
       // A draft already held for an earlier message's topic, and this message now raises one too: say so (F-3).
       if (note === HELD_DRAFT_EARLIER_NOTE || note === HELD_DRAFT_MINOR_NOTE) note = heldDraftNote(screen);

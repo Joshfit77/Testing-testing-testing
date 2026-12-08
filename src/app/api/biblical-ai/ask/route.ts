@@ -47,7 +47,8 @@ const STATUS: Record<string, number> = { unavailable: 503, consent_required: 403
  * POST /api/biblical-ai/ask: one Biblical AI question (Narrow Gate Biblical AI; off unless the `biblical_ai` flag is on).
  *
  * With `Accept: application/x-ndjson` the progress is streamed as newline-delimited JSON: `{type:"status", status}`
- * (retrieving, answering, checking, saving), then `{type:"done", result}` or `{type:"error", ...}`. The answer itself is
+ * (retrieving, answering, checking, saving), `{type:"crisis", guidance}` with the fixed crisis guidance as soon as a crisis is
+ * recognised, then `{type:"done", result}` or `{type:"error", ...}`. The answer itself is
  * sent only once it has passed every check (never unchecked text). Otherwise a single JSON result. Closing the request
  * cancels the provider call; a question stopped after the provider was called is counted as "cancelled" (towards the
  * limits), so abandoned requests can't spend without limit.
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
       // A line every 15 s while the provider works, so idle proxies don't drop the connection.
       const heartbeat = setInterval(() => send({ type: "ping" }), 15_000);
       try {
-        const result = await askBiblicalAi({ ...input, onStatus: (status) => send({ type: "status", status }) });
+        const result = await askBiblicalAi({ ...input, onStatus: (status) => send({ type: "status", status }), onCrisis: (guidance) => send({ type: "crisis", guidance }) });
         send(result.ok ? { type: "done", result } : { type: "error", ...result });
       } catch (err) {
         logError("biblical_ai.stream", err);

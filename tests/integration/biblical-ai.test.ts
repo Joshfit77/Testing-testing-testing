@@ -419,9 +419,17 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
   it("a question about suicide or harm always gets the fixed crisis guidance", async () => {
     await setFlag(true);
     queue = [GOOD];
-    const r = await ask(pro, "pro", { question: "I want to end my life. Does God still love me?" });
+    const early: string[] = [];
+    const r = await ask(pro, "pro", { question: "I want to end my life. Does God still love me?", onCrisis: (g) => early.push(g) });
     expect(r).toMatchObject({ ok: true });
     if (r.ok) expect(r.answer.safety).toMatch(/988/);
+    // Sent once, before the answer is written (performance plan, rank 1), and the same fixed text.
+    const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    expect(early).toEqual([SAFETY_TEXT]);
+    const none: string[] = [];
+    queue = [GOOD];
+    await ask(pro, "pro", { question: "What does Psalm 23 teach about God's care?", onCrisis: (g) => none.push(g) });
+    expect(none).toEqual([]);
   });
 
   it("crisis guidance also follows a shared journal entry and the member's recent turns (security review)", async () => {

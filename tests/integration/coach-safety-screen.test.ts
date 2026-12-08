@@ -54,6 +54,19 @@ describe.skipIf(!available)("coach safety screen in a coach turn", async () => {
     expect(data!.content.startsWith("**Safety first.**")).toBe(true);
   });
 
+  it("the notice is streamed first, before any of the model's text, and is the same notice the saved reply starts with", async () => {
+    const events: { type: string; text?: string; delta?: string }[] = [];
+    const r = await coachTurn({ supabase: pro.client, userId: pro.id, plan: "pro", conversationId: null, message: "sudden crushing chest pain right now and my left arm is numb", mode: "auto", onEvent: (e) => events.push(e) });
+    const notices = events.filter((e) => e.type === "notice");
+    expect(notices).toHaveLength(1);
+    expect(events[0]!.type).toBe("notice");
+    expect(events.findIndex((e) => e.type === "notice")).toBeLessThan(events.findIndex((e) => e.type === "text"));
+    expect(r.assistantMessage.content.startsWith(`${notices[0]!.text}\n\n`)).toBe(true);
+    const ordinary: string[] = [];
+    await coachTurn({ supabase: pro.client, userId: pro.id, plan: "pro", conversationId: null, message: "How many rest days a week for a beginner?", mode: "auto", onEvent: (e) => ordinary.push(e.type) });
+    expect(ordinary).not.toContain("notice");
+  });
+
   it("careful topics: the coach is told which rule applies; no notice is added", async () => {
     const before = api.requests.length;
     const r = await turn(pro, "I'm on Ozempic, how do I keep my muscle?");

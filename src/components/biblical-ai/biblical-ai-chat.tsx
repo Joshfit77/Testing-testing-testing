@@ -36,7 +36,8 @@ const STATUS_TEXT: Record<string, string> = {
   saving: "Saving your study…",
 };
 
-type Pending = { question: string; requestId: string; status: string };
+/** `guidance`: the fixed crisis guidance, shown while the answer is still being written (the answer carries it too). */
+type Pending = { question: string; requestId: string; status: string; guidance?: string };
 type Failed = { question: string; requestId: string; error: string; retryable: boolean };
 
 /**
@@ -175,6 +176,7 @@ export function BiblicalAiChat(props: {
           let ev:
             | { type: "ping" }
             | { type: "status"; status: string }
+            | { type: "crisis"; guidance: string }
             | { type: "done"; result: { conversationId: string; messageId: string; answer: ValidatedAnswer; passages: ShownPassage[]; replayed: boolean } }
             | { type: "error"; code: string; error: string };
           try {
@@ -185,10 +187,12 @@ export function BiblicalAiChat(props: {
           if (ev.type === "ping") continue;
           const unused = null as unknown as
             | { type: "status"; status: string }
+            | { type: "crisis"; guidance: string }
             | { type: "done"; result: { conversationId: string; messageId: string; answer: ValidatedAnswer; passages: ShownPassage[]; replayed: boolean } }
             | { type: "error"; code: string; error: string };
           void unused;
           if (ev.type === "status") setPending((p) => (p ? { ...p, status: ev.status } : p));
+          else if (ev.type === "crisis") setPending((p) => (p ? { ...p, guidance: ev.guidance } : p));
           else if (ev.type === "done") {
             finished = true;
             const r = ev.result;
@@ -378,6 +382,11 @@ export function BiblicalAiChat(props: {
       {pending && (
         <div className="space-y-2">
           <p className="ml-8 rounded-2xl bg-gold/10 p-3 text-body">{pending.question}</p>
+          {pending.guidance && (
+            <p role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium" data-testid="biblical-ai-live-crisis">
+              {pending.guidance}
+            </p>
+          )}
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3" data-testid="biblical-ai-status">
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin text-gold" aria-hidden /> {STATUS_TEXT[pending.status] ?? STATUS_TEXT.answering}
