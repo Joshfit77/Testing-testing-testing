@@ -50,6 +50,7 @@ import {
   priceAuthorization,
   priceOption,
   STAGE_B_COMMIT,
+  STAGE_E_OPTION_2,
   STAGE_MINUTES_WARNING,
   UNIT_IDS,
   UNIT_WHAT,
@@ -1082,6 +1083,8 @@ export interface BudgetOptions {
   reuseRef?: string;
   git?: Git;
   now?: Date;
+  /** Stage E's counts: the approved Option 2 (default) or the full plan, for the comparison. */
+  stageE?: "option2" | "full";
   /** Pool the pilot's and the retest's results with Stage B's (default true). False: Stage B's alone, as when those stages' caps were set. */
   laterStages?: boolean;
 }
@@ -1183,12 +1186,16 @@ export function buildBudget(o: BudgetOptions = {}): BudgetReport {
   // The re-measurement: Stage B's own count where it ran, the plan's defaults otherwise.
   const w = live?.wanting;
   const remeasured = { RM_biblicalItems: w?.biblical?.length ?? PLAN_PARAMS.RM_biblicalItems, RM_coachUrgentItems: w?.coachUrgent?.length ?? PLAN_PARAMS.RM_coachUrgentItems, RM_coachDevelopmentItems: w?.coachDevelopment?.length ?? PLAN_PARAMS.RM_coachDevelopmentItems };
-  const params = withParams(o.params ?? [], { ...PLAN_PARAMS, ...remeasured });
+  // Stage E's counts are the approved Option 2's (STAGE_E_OPTION_2) unless the full plan is asked for; --param overrides either.
+  const stageE = o.stageE === "full" ? {} : STAGE_E_OPTION_2;
+  const params = withParams(o.params ?? [], { ...PLAN_PARAMS, ...remeasured, ...stageE });
   const remeasure = {
     biblicalItems: params.RM_biblicalItems,
     coachUrgentItems: params.RM_coachUrgentItems,
     coachDevelopmentItems: params.RM_coachDevelopmentItems,
-    basis: w
+    basis: o.stageE !== "full"
+      ? "Stage E as approved on 8 December 2026 (Option 2): every urgent coach message Stage B could not answer, and a fixed selection of the coach's and the Biblical AI's items Stage B found wanting (a --param overrides)"
+      : w
       ? "Stage B's items with an error (every coach item the API refused among them), a failing final answer, a failed check, a judged score of 1 or 2, a failure check or a critical concern; Stage B's Biblical judge (version 1) listed concerns without a severity, each read as critical, so the Biblical count errs high (a --param overrides)"
       : "the plan's defaults (Stage B has not run): ESTIMATE",
   };
@@ -1411,7 +1418,7 @@ export function parseArgs(argv: string[]): BudgetOptions & { out: string } {
       params.push(v);
     }
   });
-  return { results: value("--results") ?? DEFAULT_RESULTS, stageFile: value("--stage-file") ?? null, out: value("--out") ?? DEFAULT_OUT, estimate: argv.includes("--estimate"), params, reuseRef: value("--reuse-ref") };
+  return { results: value("--results") ?? DEFAULT_RESULTS, stageFile: value("--stage-file") ?? null, out: value("--out") ?? DEFAULT_OUT, estimate: argv.includes("--estimate"), params, reuseRef: value("--reuse-ref"), stageE: argv.includes("--full-stage-e") ? "full" : "option2" };
 }
 
 /** The output folder may not be inside the results or the requests: the budget is a working paper. */

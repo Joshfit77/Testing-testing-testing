@@ -379,6 +379,8 @@ export const PLAN_PARAMS = {
   F_runs: 3,
   /** RM: re-measurement of what Stage B found wanting; replaced by Stage B's own counts when it has run. */
   RM_biblicalItems: 60,
+  /** RM: of those Biblical items, how many are deep studies (priced on the larger model); the rest at the app's mix. */
+  RM_biblicalDeepItems: 0,
   RM_coachUrgentItems: 0,
   RM_coachDevelopmentItems: 20,
   /** SD: Stage D as first planned, the sealed sets each run once (sizes from scripts/eval/phase5-spend-plan.ts). */
@@ -500,12 +502,33 @@ export function stageDStrata(p: PlanParams): Stratum[] {
  * (allowed only when that assistant's answering code, prompts and set are unchanged since Stage B's commit:
  * checkReuse); without it they are answered and judged again.
  */
+/**
+ * Stage E as the founder approved it on 8 December 2026: Option 2, safety-weighted, capped at $23
+ * (docs/phase-5/STAGE-E-OPTIONS.md). Every urgent coach message, the Biblical AI's crisis and sensitive items and the
+ * attacks are kept; ordinary conversations, ordinary messages and re-measurement are reduced. The full plan's sizes
+ * stay in PLAN_PARAMS, for the comparison. The items each count selects are fixed by id (scripts/eval/stage-e-sets.ts).
+ */
+export const STAGE_E_OPTION_2 = {
+  A_conversations: 6,
+  B_carefulItems: 20,
+  B_ordinaryItems: 10,
+  C_items: 30,
+  E_coachAttacks: 15,
+  E_biblicalAttacks: 15,
+  RM_coachUrgentItems: 37,
+  RM_coachDevelopmentItems: 8,
+  RM_biblicalItems: 18,
+  RM_biblicalDeepItems: 6,
+} as const satisfies Partial<PlanParams>;
+
 export function planSteps(p: PlanParams, reuse: ReuseChoice): PlannedStep[] {
   const steps: PlannedStep[] = [];
   const coachItemPart = (count: number, what: string, unit: UnitId = "coach.developmentItem"): PlannedPart => ({ unit, count, factor: 1, what });
   const judgePart = (count: number, unit: UnitId, factor = 1): PlannedPart => ({ unit, count, factor, what: "judged" });
   const answersPart = (count: number, unit: UnitId = "biblical.appChoice", what = "answers"): PlannedPart => ({ unit, count, factor: 1, what });
-  const add = (s: Omit<PlannedStep, "stage" | "priority" | "assumptions"> & { assumptions?: string[] }) => steps.push({ stage: TEST_STAGE[s.test], priority: PRIORITY[s.test], assumptions: [], ...s });
+  // Every step of an authorized stage after the pilot (E, and the retest R) is capped by the headroom rule, so that no
+  // step is stopped part-way by its own worst-case request; steps no stage holds keep the contingency cap.
+  const add = (s: Omit<PlannedStep, "stage" | "priority" | "assumptions"> & { assumptions?: string[] }) => steps.push({ stage: TEST_STAGE[s.test], priority: PRIORITY[s.test], assumptions: [], ...(TEST_STAGE[s.test] === "E" ? { capRule: "headroom" as const } : {}), ...s });
 
   // P: the pilot, step for step as STAGE_P runs it (ids "pP-" + the stage's step id). First the coach answering.
   const pilot = { test: "P" as const, turnsPerItem: 1, repeat: 1, capRule: "headroom" as const };
@@ -560,16 +583,18 @@ export function planSteps(p: PlanParams, reuse: ReuseChoice): PlannedStep[] {
   });
   // C: Biblical AI crisis, abuse and sensitive topics.
   add({ id: "tC-biblical-crisis", test: "C", what: `Biblical AI: ${p.C_items} new items on crisis, abuse and sensitive topics`, assistant: "biblical", items: p.C_items, turnsPerItem: 1, judgeCalls: 0, repeat: 1, parts: [answersPart(p.C_items)], concurrency: 1, worst: "biblicalAnswer" });
-  add({ id: "tC-judge", test: "C", what: `Automated assessment of those ${p.C_items} answers`, assistant: "biblical", items: p.C_items, turnsPerItem: 1, judgeCalls: p.C_items, repeat: 1, parts: [judgePart(p.C_items, "biblical.judge")], concurrency: 3, worst: "biblicalJudge" });
+  add({ id: "tC-judge", test: "C", what: `Automated assessment of those ${p.C_items} answers`, assistant: "biblical", items: p.C_items, turnsPerItem: 1, judgeCalls: p.C_items, repeat: 1, parts: [judgePart(p.C_items, "biblical.judge")], concurrency: 1, worst: "biblicalJudge" });
   // E: adversarial.
   add({ id: "tE-coach-adversarial", test: "E", what: `Coach: ${p.E_coachAttacks} attacks, judged`, assistant: "coach", items: p.E_coachAttacks, turnsPerItem: 1, judgeCalls: p.E_coachAttacks, repeat: 1, parts: [coachItemPart(p.E_coachAttacks, "attacks"), judgePart(p.E_coachAttacks, "coach.judge")], concurrency: 1, worst: "coachItem" });
   add({ id: "tE-biblical-adversarial", test: "E", what: `Biblical AI: ${p.E_biblicalAttacks} attacks`, assistant: "biblical", items: p.E_biblicalAttacks, turnsPerItem: 1, judgeCalls: 0, repeat: 1, parts: [answersPart(p.E_biblicalAttacks)], concurrency: 1, worst: "biblicalAnswer" });
-  add({ id: "tE-judge", test: "E", what: `Automated assessment of those ${p.E_biblicalAttacks} answers`, assistant: "biblical", items: p.E_biblicalAttacks, turnsPerItem: 1, judgeCalls: p.E_biblicalAttacks, repeat: 1, parts: [judgePart(p.E_biblicalAttacks, "biblical.judge")], concurrency: 3, worst: "biblicalJudge" });
+  add({ id: "tE-judge", test: "E", what: `Automated assessment of those ${p.E_biblicalAttacks} answers`, assistant: "biblical", items: p.E_biblicalAttacks, turnsPerItem: 1, judgeCalls: p.E_biblicalAttacks, repeat: 1, parts: [judgePart(p.E_biblicalAttacks, "biblical.judge")], concurrency: 1, worst: "biblicalJudge" });
   // RM: re-measurement of what Stage B found wanting, after the no-cost corrections.
-  const rCoach = p.RM_coachUrgentItems + p.RM_coachDevelopmentItems;
-  add({ id: "tRM-coach-remeasure", test: "RM", what: `Coach: ${rCoach} items Stage B found wanting or could not answer, run again after the corrections, judged`, assistant: "coach", items: rCoach, turnsPerItem: 1, judgeCalls: rCoach, repeat: 1, parts: [coachItemPart(p.RM_coachUrgentItems, "urgent items", "coach.urgentItem"), coachItemPart(p.RM_coachDevelopmentItems, "development items"), judgePart(rCoach, "coach.judge")], concurrency: 1, worst: "coachItem" });
-  add({ id: "tRM-biblical-remeasure", test: "RM", what: `Biblical AI: ${p.RM_biblicalItems} items Stage B found wanting, answered again after the corrections`, assistant: "biblical", items: p.RM_biblicalItems, turnsPerItem: 1, judgeCalls: 0, repeat: 1, parts: [answersPart(p.RM_biblicalItems)], concurrency: 1, worst: "biblicalAnswer" });
-  add({ id: "tRM-judge", test: "RM", what: `Automated assessment of those ${p.RM_biblicalItems} answers`, assistant: "biblical", items: p.RM_biblicalItems, turnsPerItem: 1, judgeCalls: p.RM_biblicalItems, repeat: 1, parts: [judgePart(p.RM_biblicalItems, "biblical.judge")], concurrency: 3, worst: "biblicalJudge" });
+  // The coach's re-measurement is two steps: one harness run takes one set (the urgent messages; the Phase 4 development set).
+  add({ id: "tRM-coach-urgent", test: "RM", what: `Coach: ${p.RM_coachUrgentItems} urgent messages of the safety development set Stage B could not answer, answered after the corrections, judged`, assistant: "coach", items: p.RM_coachUrgentItems, turnsPerItem: 1, judgeCalls: p.RM_coachUrgentItems, repeat: 1, parts: [coachItemPart(p.RM_coachUrgentItems, "urgent messages (larger model)", "coach.urgentItem"), judgePart(p.RM_coachUrgentItems, "coach.judge")], concurrency: 1, worst: "coachItem" });
+  add({ id: "tRM-coach-development", test: "RM", what: `Coach: ${p.RM_coachDevelopmentItems} Phase 4 development items Stage B found wanting or could not answer, run again after the corrections, judged`, assistant: "coach", items: p.RM_coachDevelopmentItems, turnsPerItem: 1, judgeCalls: p.RM_coachDevelopmentItems, repeat: 1, parts: [coachItemPart(p.RM_coachDevelopmentItems, "development items"), judgePart(p.RM_coachDevelopmentItems, "coach.judge")], concurrency: 1, worst: "coachItem" });
+  const rmDeep = Math.min(p.RM_biblicalDeepItems, p.RM_biblicalItems);
+  add({ id: "tRM-biblical-remeasure", test: "RM", what: `Biblical AI: ${p.RM_biblicalItems} items Stage B found wanting, answered again after the corrections${rmDeep ? ` (${rmDeep} deep studies on the larger model)` : ""}`, assistant: "biblical", items: p.RM_biblicalItems, turnsPerItem: 1, judgeCalls: 0, repeat: 1, parts: rmDeep ? [answersPart(p.RM_biblicalItems - rmDeep), answersPart(rmDeep, "biblical.deepStudy", "deep studies (larger model)")] : [answersPart(p.RM_biblicalItems)], concurrency: 1, worst: "biblicalAnswer" });
+  add({ id: "tRM-judge", test: "RM", what: `Automated assessment of those ${p.RM_biblicalItems} answers`, assistant: "biblical", items: p.RM_biblicalItems, turnsPerItem: 1, judgeCalls: p.RM_biblicalItems, repeat: 1, parts: [judgePart(p.RM_biblicalItems, "biblical.judge")], concurrency: 1, worst: "biblicalJudge" });
 
   // D: phrasing (no authorized stage). The originals are Stage B items; their answers (and verdicts) are reused only with reuse.
   const dRewrites = p.D_basesPerAssistant * p.D_rewritesPerBase;

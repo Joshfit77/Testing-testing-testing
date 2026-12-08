@@ -262,7 +262,8 @@ describe("a unit measured on too few successful items is a conservative ESTIMATE
     expect(d.runUsd).toBeCloseTo(d.ledgerUsd!, 10);
     expect(d.gaps).toEqual([]);
 
-    const report = buildBudget({ results: dir, stageFile, git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-07T12:00:00Z") });
+    // The full plan: its re-measurement counts are Stage B's own (Option 2, the default, fixes them by id instead).
+    const report = buildBudget({ results: dir, stageFile, stageE: "full", git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-07T12:00:00Z") });
     const priors = plan.estimateUnits();
     expect(report.status).toBe("LIVE DATA");
     expect(report.units["coach.urgentItem"]?.basis).toBe("ESTIMATE");
@@ -561,7 +562,7 @@ describe("the limits the worst requests are priced on are their sources'", () =>
 });
 
 describe("the pilot's step caps, and the retest's", () => {
-  it("are the larger of the contingency cap and what the headroom check needs, so no step stops part-way; other steps keep the contingency cap", () => {
+  it("are the larger of the contingency cap and what the headroom check needs, for the pilot, the retest and Stage E, so no step stops part-way; steps no stage holds keep the contingency cap", () => {
     const units = plan.estimateUnits();
     const worst = plan.worstRequests();
     const steps = plan.planSteps(plan.PLAN_PARAMS, { coach: false, biblical: false });
@@ -570,11 +571,12 @@ describe("the pilot's step caps, and the retest's", () => {
     for (const s of steps) {
       const p = plan.priceStep(s, units, worst);
       if (!p.priced) continue;
-      if (s.stage === "P" || s.stage === "R") {
+      if (s.stage === "P" || s.stage === "R" || s.stage === "E") {
         expect(s.capRule).toBe("headroom");
         expect(p.capUsd).toBe(Math.max(p.contingencyCapUsd!, plan.centsUp(p.headroom!.neededUsd)));
         expect(p.headroom!.ok).toBe(true);
       } else {
+        expect(s.stage === null || s.stage === "D").toBe(true);
         expect(s.capRule ?? "contingency").toBe("contingency");
         expect(p.capUsd).toBe(p.contingencyCapUsd);
       }
@@ -668,5 +670,54 @@ describe("the calculator reads the pilot and the retest, and pools them with Sta
   it("writes its working papers outside any one session's folder by default", () => {
     expect(budget.DEFAULT_OUT).toBe(path.join(tmpdir(), "phase5-budget"));
     expect(budget.DEFAULT_OUT).not.toMatch(/scratchpad|claude-0/);
+  });
+});
+
+// ------------------------------------------------------------------------------ Stage E as approved (Option 2)
+describe("Stage E as approved on 8 December 2026: Option 2, within $23", () => {
+  const git = () => ({ status: 1, stdout: "", stderr: "" });
+  it("prices Option 2 by default: every step one harness run on one set, capped by the headroom rule, the Biblical judge one request at a time", () => {
+    const report = buildBudget({ git, now: new Date("2026-12-08T12:00:00Z") });
+    const e = report.plan!.chosen.steps.filter((s) => s.stage === "E");
+    expect(e.map((s) => [s.id, s.items])).toEqual([
+      ["tA-coach-conversations", 6],
+      ["tB-coach-careful", 30],
+      ["tC-biblical-crisis", 30],
+      ["tC-judge", 30],
+      ["tE-coach-adversarial", 15],
+      ["tE-biblical-adversarial", 15],
+      ["tE-judge", 15],
+      ["tRM-coach-urgent", 37],
+      ["tRM-coach-development", 8],
+      ["tRM-biblical-remeasure", 18],
+      ["tRM-judge", 18],
+    ]);
+    for (const s of e) {
+      expect(s.capRule).toBe("headroom");
+      expect(s.headroom!.ok).toBe(true);
+      if (s.worst === "biblicalJudge") expect(s.concurrency).toBe(1);
+    }
+    // The urgent re-measurement is all 37 urgent messages, on the urgent unit alone; the development step has none.
+    const urgent = e.find((s) => s.id === "tRM-coach-urgent")!;
+    expect(urgent.parts.map((p) => [p.unit, p.count])).toEqual([["coach.urgentItem", 37], ["coach.judge", 37]]);
+    expect(e.find((s) => s.id === "tRM-coach-development")!.parts.some((p) => p.unit === "coach.urgentItem")).toBe(false);
+    // Six of the 18 Biblical re-measurement items are priced as deep studies on the larger model.
+    expect(e.find((s) => s.id === "tRM-biblical-remeasure")!.parts.map((p) => [p.unit, p.count])).toEqual([["biblical.appChoice", 12], ["biblical.deepStudy", 6]]);
+    // Together within the $23, and the stage fits its allocation.
+    const caps = e.reduce((a, s) => a + s.capUsd!, 0);
+    expect(caps).toBeLessThanOrEqual(STAGE_CAPS_USD.E);
+    const stage = report.plan!.authorization.stages.find((s) => s.stage === "E")!;
+    expect(stage.fits).toBe(true);
+    expect(stage.stepsShort).toEqual([]);
+    expect(stage.tooLong).toBe(false);
+  });
+
+  it("can still price the full plan, for the comparison: it does not fit $23", () => {
+    const full = buildBudget({ stageE: "full", git, now: new Date("2026-12-08T12:00:00Z") });
+    const stage = full.plan!.authorization.stages.find((s) => s.stage === "E")!;
+    expect(stage.fits).toBe(false);
+    expect(full.plan!.chosen.steps.find((s) => s.id === "tB-coach-careful")!.items).toBe(113);
+    expect(budget.parseArgs(["--full-stage-e"]).stageE).toBe("full");
+    expect(budget.parseArgs([]).stageE).toBe("option2");
   });
 });
