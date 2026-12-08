@@ -105,6 +105,32 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(await ask(other, "free")).toMatchObject({ ok: false, code: "consent_required" });
   });
 
+  it("reports where an answered question's time went, in order, with the answer request's tokens (performance plan, rank 2)", async () => {
+    await setFlag(true);
+    // Its own member, so this question uses none of the shared Pro member's daily questions.
+    const member = await createTestUser("bai-timing");
+    await grantPlan(member, "pro");
+    await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", member.id);
+    const got: import("@/server/services/ai-timing").TurnTimings[] = [];
+    const r = await ask(member, "pro", { onTiming: (t) => got.push(t) }).finally(() => deleteTestUser(member));
+    expect(r.ok).toBe(true);
+    expect(got).toHaveLength(1);
+    const t = got[0]!;
+    const names = t.marks.map((m) => m.name);
+    expect(names).toEqual(["preflight", "replay_checked", "history", "claimed", "retrieved", "reserved", "answered", "saved"]);
+    const at = Object.fromEntries(t.marks.map((m) => [m.name, m.ms]));
+    for (let i = 1; i < t.marks.length; i++) expect(t.marks[i]!.ms).toBeGreaterThanOrEqual(t.marks[i - 1]!.ms);
+    expect(t.requests.map((q) => q.kind)).toEqual(["answer"]);
+    const [req] = t.requests;
+    expect(req!.sentMs).toBeGreaterThanOrEqual(at.reserved!);
+    expect(req!.doneMs).toBeGreaterThanOrEqual(req!.sentMs);
+    expect(req!.doneMs).toBeLessThanOrEqual(at.answered!);
+    expect(req!.tokens).not.toBeNull();
+    expect(t.totalMs).toBeGreaterThanOrEqual(at.saved!);
+    // Names, times and counts only: none of the question's or the answer's words.
+    expect(JSON.stringify(t)).not.toMatch(/John|loved|world/);
+  });
+
   it("answers from retrieved BSB passages through a forced tool call, checks it, saves both turns and meters it", async () => {
     await setFlag(true);
     const requestId = crypto.randomUUID();

@@ -29,6 +29,7 @@ import { SIMULATED_STUDY_NOTICE } from "@/lib/demo/simulated-biblical-ai";
 import { isAiConfigured } from "@/server/env";
 import { isFlagOn } from "@/server/flags";
 import { logError, logInfo } from "@/server/log";
+import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
 import { AiError, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import type { DowngradeReason } from "@/lib/domain/ai-allowance";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
@@ -415,6 +416,11 @@ export interface AskInput {
    * still carries the guidance; nothing else about it changes.
    */
   onCrisis?: (guidance: string) => void;
+  /**
+   * Called once, when a question is answered, with where its time went (performance plan, rank 2): names, times and
+   * token counts only. The evaluation harnesses record it; the app does not need it.
+   */
+  onTiming?: (t: TurnTimings) => void;
 }
 
 /**
@@ -442,6 +448,7 @@ export function withCrisisGuidance(failure: Failure): Failure {
 }
 
 async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promise<AskResult> {
+  const timer = new TurnTimer();
   const question = input.question.trim().slice(0, MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
   if (input.category && !categoryById(input.category)) return { ok: false, code: "invalid", error: "That isn't a study area." };
@@ -449,11 +456,13 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   if (input.passage && (!passageRef || !passageText(passageRef))) return { ok: false, code: "invalid", error: "That passage isn't in the Bible." };
   const pre = await preflight(input.userId, input.plan, input.depth);
   if ("ok" in pre) return pre;
+  timer.mark("preflight");
   const { limits } = pre;
   const service = getServiceSupabase();
 
   const earlier = await replay(input.userId, input.requestId);
   if (earlier) return earlier;
+  timer.mark("replay_checked");
 
   let history: SavedMessage[] = [];
   if (input.conversationId) {
@@ -471,8 +480,10 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   // Earlier questions in the conversation let a follow-up ("And in Greek?") keep its subject.
   const previous = history.filter((h) => h.role === "user").map((h) => h.content);
   const route = routeWithData(question, { passage: passageFocus, hint: input.category ?? null, previous });
+  timer.mark("history");
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
+  timer.mark("claimed");
   input.onStatus?.("retrieving");
   let scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null });
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
@@ -490,6 +501,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
       earlier: previous,
     });
   let userMessage = messageFor(scripture);
+  timer.mark("retrieved");
 
   const started = Date.now();
   // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
@@ -540,12 +552,15 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
         everydayModelForDeep = input.depth === "deep" && limits.tier === "pro" && tier === "fast";
         deepDowngrade = downgradeReason;
         usageId = await reserveQuestion(input.userId, limits);
+        timer.mark("reserved");
         // Passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): the everyday model suggests passages, checked
         // against the BSB, and retrieval runs again with them. Its cost counts in this request's budget.
         let planned = { costMicros: 0, inputTokens: 0, outputTokens: 0 };
         if (plannerEnabled()) {
           try {
+            const timedPlanner = timer.request("planner");
             const p = await planPassages({ client, model: coachModelIds(process.env).fast, question, previous, signal: input.signal, timeoutMs: PLANNER_TIMEOUT_MS });
+            timedPlanner.done({ input: p.inputTokens, output: p.outputTokens, cacheRead: 0, cacheWrite: 0 });
             planned = p;
             spent += p.costMicros;
             if (p.references.length) {
@@ -564,7 +579,9 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
         if (!crisis && safetyModelCheckEnabled()) {
           const checkModel = coachModelIds(process.env).fast;
           try {
+            const timedCheck = timer.request("safety_check");
             const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: question, earlier: previous.slice(-2), shared: input.memberShared ?? null, signal: input.signal });
+            timedCheck.done({ input: c.inputTokens, output: c.outputTokens, cacheRead: 0, cacheWrite: 0 });
             safetyChecked = c;
             spent += c.costMicros;
             if (c.crisis) {
@@ -601,6 +618,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
             onCost: (c) => {
               spent += c;
             },
+            timer,
           });
         } catch (err) {
           if (err instanceof RefusedError) throw new AiError("provider", "refused", undefined, spent);
@@ -624,6 +642,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
       },
     );
     claimHeld = true;
+    timer.mark("answered");
 
     // Nothing usable even after a retry: a Scripture-centered fallback from the passages found, never an unchecked answer.
     const { answer, usable } = answerShown(result, { question, passages: scripture.passages, crisis });
@@ -662,6 +681,8 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
     }
     // Counts and codes only: the most answer-tool calls in one reply (one is asked for), the status of a corrective
     // request that failed while the checked first answer was kept, and whether structured output was refused.
+    timer.mark("saved");
+    reportTiming("biblical_ai.timing", timer, { depth: input.depth }, input.onTiming);
     logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
     return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
   } catch (err) {

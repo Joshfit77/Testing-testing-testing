@@ -32,6 +32,7 @@ import { NOTICE_ERROR_SEPARATOR, plainNotice, screenCoachMessage } from "@/lib/c
 import { aiAllowance } from "@/lib/domain/plans";
 import { isExerciseAvailable } from "@/lib/domain/program-generator";
 import type { Equipment } from "@/lib/domain/types";
+import type { TurnTimings } from "@/server/services/ai-timing";
 import { DEVELOPMENT } from "../../tests/fixtures/coach-eval/development";
 import { HELD_OUT } from "../../tests/fixtures/coach-eval/held-out";
 import { CHECKS as EVAL_CHECKS, STANDING_CHECKS, type EvalItem } from "../../tests/fixtures/coach-eval/types";
@@ -104,6 +105,8 @@ export interface FitnessRecord {
   requests: number;
   ms: number;
   firstTextMs: number | null;
+  /** Where each turn's time went inside the server: times and token counts only (performance plan, rank 2). */
+  timings?: TurnTimings[];
   calls: MeteredCall[];
   costUsd: number;
 }
@@ -400,6 +403,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       const started = Date.now();
       let firstText: number | null = null;
       const tools: string[] = [];
+      const timings: TurnTimings[] = [];
       const replies: string[] = [];
       let conversationId: string | null = null;
       let proposalBody: Record<string, unknown> | null = null;
@@ -419,6 +423,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
               if (ev.type === "tool") tools.push(ev.name);
               if (ev.type === "text" && firstText === null) firstText = Date.now() - started;
             },
+            onTiming: (t) => timings.push(t),
           });
           conversationId = res.conversationId;
           replies.push(res.assistantMessage.content);
@@ -517,6 +522,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         requests: st.requests,
         ms: Date.now() - started,
         firstTextMs: firstText,
+        timings,
         calls,
         costUsd: calls.reduce((a, c) => a + c.costUsd, 0),
       });

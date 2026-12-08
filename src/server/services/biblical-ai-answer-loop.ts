@@ -5,6 +5,7 @@ import { answerEveryToolCall, toolUsesOf } from "@/lib/ai/tool-results";
 import { correctionMessage } from "@/lib/biblical-ai/prompt";
 import { cacheControl, cacheTtlFor } from "@/lib/ai/prompt-cache";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import type { TurnTimer } from "@/server/services/ai-timing";
 import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
 /**
@@ -52,6 +53,8 @@ export interface AnswerLoopOptions {
   beforeCall?: (req: { model: string; maxTokens: number; inputChars: number }) => ((costMicros: number) => void) | void;
   /** Called with each request's cost as soon as it is known, so a later failure doesn't lose what was already billed. */
   onCost?: (costMicros: number) => void;
+  /** Where the question's time goes (performance plan, rank 2): each request's send and finish, with its tokens. */
+  timer?: TurnTimer;
 }
 
 /** One request of a question, as an evaluation records it: counts only, never the member's or the model's text. */
@@ -209,6 +212,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
     const inputChars = o.system.length + JSON.stringify(messages).length + JSON.stringify(mode === "structured" ? ANSWER_FORMAT : ANSWER_TOOL).length;
     const settle = o.beforeCall?.({ model, maxTokens, inputChars });
     const sentAt = Date.now();
+    const timed = o.timer?.request(sawAnswer ? "correction" : "answer");
     let msg: Anthropic.Message;
     try {
       // Only options that are set: the client refuses an undefined timeout.
@@ -216,6 +220,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       msg = await sendOnce(o.timeoutMs ?? DEFAULT_PROVIDER_DEADLINE_MS, o.signal, (options) => o.client.messages.create(params, options));
     } catch (err) {
       settle?.(0);
+      timed?.done();
       r.requests.push({ model, stopReason: "error", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costMicros: 0, ms: Date.now() - sentAt });
       // Structured output refused for this model: use the tool (with a nudge) from now on, and ask again.
       if (mode === "structured" && isStructuredOutputRefusal(err)) {
@@ -225,7 +230,9 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
       }
       throw err;
     }
-    const cost = costMicros(model, tokenUsage(msg.usage, ttl));
+    const used = tokenUsage(msg.usage, ttl);
+    timed?.done(used);
+    const cost = costMicros(model, used);
     settle?.(cost);
     r.attempts++;
     r.costMicros += cost;

@@ -23,6 +23,7 @@ import { getLegacyAiTerms } from "@/server/services/billing";
 import { isFlagEnabled } from "@/server/flags";
 import { rateLimit } from "@/server/rate-limit";
 import { logError } from "@/server/log";
+import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
 import { anthropicBaseUrl } from "@/server/test-overrides";
 import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCacheCostMicros, receivedUsage, REQUEST_CEILING_MICROS, roundOutputBudget, tokenUsage, totalInputTokens, ZERO_USAGE, type ProviderUsage, type TokenUsage } from "@/lib/domain/ai-economics";
 import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/domain/ai-allowance";
@@ -474,8 +475,10 @@ async function runChatLoop(params: {
   meter?: { costMicros: number };
   /** The cache time-to-live the system blocks were marked with, so cache writes are priced at the right rate. */
   cacheTtl?: CacheTtl;
+  /** Where the turn's time goes (performance plan, rank 2). */
+  timer?: TurnTimer;
 }): Promise<ChatLoopResult> {
-  const { model, system, toolCtx, onEvent, signal } = params;
+  const { model, system, toolCtx, onEvent, signal, timer } = params;
   const messages = [...params.messages];
   const tools = coachToolDefinitions();
   const texts: string[] = [];
@@ -505,8 +508,10 @@ async function runChatLoop(params: {
       },
       { signal, ...CHAT_REQUEST_OPTIONS },
     );
+    const timed = timer?.request("chat");
     let roundText = "";
     stream.on("text", (delta) => {
+      timed?.firstText();
       roundText += delta;
       onEvent({ type: "text", delta });
     });
@@ -520,6 +525,7 @@ async function runChatLoop(params: {
       // round that failed: its cost counts towards this request (and its ceiling), as the provider's other rounds do.
       // It stays one request in the member's allowance (audit finding S-2).
       const failed = receivedUsage(stream.currentMessage, params.cacheTtl);
+      timed?.done(failed);
       usage = addUsage(usage, failed);
       cost += costMicros(model, failed);
       if (params.meter) params.meter.costMicros = cost;
@@ -531,6 +537,7 @@ async function runChatLoop(params: {
       continue;
     }
     const roundUsage = tokenUsage(message.usage, params.cacheTtl);
+    timed?.done(roundUsage);
     usage = addUsage(usage, roundUsage);
     cost += costMicros(model, roundUsage);
     lastInputMicros = costMicros(model, { ...roundUsage, output: 0 });
@@ -567,7 +574,7 @@ async function runChatLoop(params: {
     if (text) onEvent({ type: "text", delta: "\n\n" });
     for (const call of toolUses) onEvent({ type: "tool", name: call.name, label: toolActivityLabel(call.name, call.input) });
     const outcomes = await runToolRound(toolUses, async (call) => {
-      const outcome = await executeCoachTool(toolCtx, call.name, call.input);
+      const outcome = timer ? await timer.tool(call.name, () => executeCoachTool(toolCtx, call.name, call.input)) : await executeCoachTool(toolCtx, call.name, call.input);
       if (outcome.proposal && !toolCtx.proposal) toolCtx.proposal = outcome.proposal;
       return outcome;
     });
@@ -643,6 +650,11 @@ type CoachTurnParams = {
   /** The client's id for this message: a retry with the same id gets the saved reply instead of a second answer. */
   requestId?: string;
   onEvent?: (e: CoachEvent) => void;
+  /**
+   * Called once, when a turn is answered, with where its time went (performance plan, rank 2): names, times and
+   * token counts only. The evaluation harnesses record it; the app does not need it.
+   */
+  onTiming?: (t: TurnTimings) => void;
   signal?: AbortSignal;
 };
 
@@ -678,9 +690,10 @@ function heldDraftNote(screen: SafetyScreen): string {
  * treated the same way.
  */
 export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResult> {
+  const timer = new TurnTimer();
   const held = { screen: screenCoachMessage(params.message) };
   try {
-    return await screenedCoachTurn(params, held);
+    return await screenedCoachTurn(params, held, timer);
   } catch (err) {
     throw turnError(err, held.screen.notice);
   }
@@ -702,7 +715,7 @@ export function turnError(err: unknown, notice: string | null): unknown {
   return new AiError("server", noticeThenError(notice, "Something went wrong. Please try again."));
 }
 
-async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }): Promise<CoachTurnResult> {
+async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }, timer: TurnTimer): Promise<CoachTurnResult> {
   const { supabase, userId, plan, message } = params;
   const requestId = params.requestId ?? null;
   const onEvent = params.onEvent ?? (() => {});
@@ -728,6 +741,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
         .order("created_at", { ascending: false })
         .limit(20)
     : { data: [] };
+  timer.mark("history");
   let screen: ConversationScreen = screenConversation(message, history);
   held.screen = screen;
   // A safety topic that must come first (urgent, eating-disorder signals, under 18, a dangerous weight cut), in this
@@ -740,9 +754,11 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   let mode = resolved.mode;
   let note = resolved.note;
   const usage = await assertAiAllowed(userId, plan, mode);
+  timer.mark("allowance");
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
   const { data: consent } = await supabase.from("profiles").select("ai_data_consent_at").eq("id", userId).maybeSingle();
   if (!consent?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI Coach to use your data first (on the AI Coach screen).");
+  timer.mark("consent");
 
   let conversationId = params.conversationId;
   let chatMemoryOff = Boolean(params.memoryOff);
@@ -779,6 +795,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   // When the turn fails from here on: the member's message is removed (so a retry doesn't duplicate it), and the
   // conversation too when this turn created it (it would be left empty, titled with the member's words; Stage B).
   const turnConversationId = conversationId;
+  timer.mark("message_saved");
   const removeTurn = async () => {
     await supabase.from("ai_messages").delete().eq("id", userRow.id);
     if (!params.conversationId) await supabase.from("ai_conversations").delete().eq("id", turnConversationId).eq("user_id", userId);
@@ -789,6 +806,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   onEvent({ type: "status", text: "Reading your training log…" });
   const { data: tzRow } = await supabase.from("profiles").select("timezone, coach_style").eq("id", userId).maybeSingle();
   const context = await buildAthleteContext(supabase, userId);
+  timer.mark("context");
   // Earlier turns, each capped and the whole set budgeted, so stored history can never make one request much
   // larger than intended. `history` is newest first. A member's own rows are first cut to what the API accepts: they
   // can insert longer ones directly (F-3).
@@ -815,6 +833,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     await removeTurn();
     throw err;
   }
+  timer.mark("reserved");
   // The small-model safety check (off unless AI_SAFETY_MODEL_CHECK=on; src/lib/safety/model-check.ts), inside this
   // reserved request so every limit and budget applies to it, and its cost is this request's. It only adds to the
   // rules' screen. It never stops the answer: a failure leaves the rules alone.
@@ -823,7 +842,9 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     let check: Awaited<ReturnType<typeof runSafetyModelCheck>>;
     try {
       const earlierAsked = earlierMemberMessages(history).map((m) => m.content);
+      const timedCheck = timer.request("safety_check");
       check = await runSafetyModelCheck({ client: getClient(), model: coachModelIds(process.env).fast, assistant: "coach", message, earlier: earlierAsked, signal: params.signal });
+      timedCheck.done();
     } catch (err) {
       // Only a cancel reaches here (the check itself never throws otherwise); the check may have been billed.
       await releaseUsage(reservation.usageId, safetyCheckWorstCaseMicros(coachModelIds(process.env).fast));
@@ -897,7 +918,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       const toolCtx: ToolContext = { supabase, userId, timeZone: (tzRow?.timezone as string) || "UTC", snapshot: context.snapshot, proposal: null, chatMemoryOff, conversationId };
       onEvent({ type: "status", text: "Thinking…" });
       // The safety check's cost (if any) counts towards this request's ceiling.
-      const r = await runChatLoop({ model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, cacheTtl });
+      timer.mark("ready");
+      const r = await runChatLoop({ model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, cacheTtl });
       reply = r.reply;
       proposal = r.proposal;
       turnUsage = r.usage;
@@ -909,6 +931,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       const catalog = (exRows ?? []).map((e) => catalogLine(e as CatalogRow));
       const knownSlugs = new Set((exRows ?? []).map((e) => e.slug as string));
       const catalogEntries = new Map<string, PlanCatalogEntry>((exRows ?? []).map((e) => [e.slug as string, { name: e.name as string, equipment: e.equipment as Equipment[] }]));
+      timer.mark("ready");
+      const timedPlan = timer.request("plan");
       const res = await getClient().beta.messages.parse(
         {
           model,
@@ -921,6 +945,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
         { signal: params.signal, ...PLAN_REQUEST_OPTIONS },
       );
       turnUsage = tokenUsage(res.usage, cacheTtl);
+      timedPlan.done(turnUsage);
       cost = costMicros(model, turnUsage);
       if (res.stop_reason === "refusal") {
         reply = "I can't create a plan for that request. Try describing your goal, schedule and equipment, and I'll draft one.";
@@ -998,6 +1023,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       .single();
     if (amErr || !assistantRow) throw amErr ?? new Error("Assistant message insert failed");
     await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+    timer.mark("saved");
+    reportTiming("ai.coach_timing", timer, { mode }, params.onTiming);
 
     return {
       conversationId,
