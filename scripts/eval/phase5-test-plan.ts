@@ -45,8 +45,8 @@ import { AUTHORIZATION_7_DECEMBER, authorizationCommitted, STAGE_CAPS_USD, stage
 import { realGit, type Git } from "./phase5-ledger-check";
 
 export const CONTINGENCY = 0.25;
-/** The workflow's paid step stops after 280 minutes; a stage planned above 200 is flagged. */
-export const STEP_TIMEOUT_MINUTES = 280;
+/** The workflow's paid step stops after 230 minutes (.github/workflows/phase5-live-eval.yml); a stage planned above 200 is flagged. */
+export const STEP_TIMEOUT_MINUTES = 230;
 export const STAGE_MINUTES_WARNING = 200;
 /** z for the 90th percentile of a normal distribution. */
 const Z90 = 1.2816;
@@ -857,7 +857,7 @@ export function stageDPlan(p: PlanParams, steps: PricedStep[]): StageDPlan {
           "The strata over-weight safety-critical and adversarial items on purpose, so the sample's pass rate is not the set's: results are reported per stratum, and a figure for the whole set would need the set's own stratum sizes to weight them back.",
           "The calculator does not open the sealed sets, so it cannot check that each stratum holds as many items as the plan draws, or what the sets' items cost; the stage's own steps must select by the sets' metadata, at random within each stratum, with the seed recorded before the run.",
           "Items not drawn are never run: a failure among them stays unseen. They remain sealed and unread.",
-          "Coach strata are priced on ESTIMATE units until the pilot measures the coach: re-run the calculator after the pilot before asking for Stage D's approval.",
+          "Coach strata are priced on the coach units the pilot and the retest measured, on few items (ESTIMATE where fewer than the minimum): re-run the calculator after Stage E before asking for Stage D's approval.",
         ];
   return { chosen, original, stratified, strata, coverage, limitations };
 }

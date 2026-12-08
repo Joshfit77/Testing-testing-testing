@@ -28,6 +28,7 @@
  * budget.md to --out (never under docs/phase-5/results). It makes no request and spends nothing.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { MeteredCall } from "../ai-eval/budget-proxy";
 import type { FitnessRecord, FitnessRunMeta } from "../ai-eval/fitness-eval";
@@ -38,6 +39,7 @@ import type { Git } from "./phase5-ledger-check";
 import {
   checkReuse,
   conservativeUnit,
+  judgeVersion2Allowance,
   judgeVersion2Unit,
   CONTINGENCY,
   estimateUnits,
@@ -68,7 +70,7 @@ import {
 
 export const DEFAULT_RESULTS = "docs/phase-5/results";
 /** The Phase 5 scratch folder: the calculator's output is a working paper, not a result. */
-export const DEFAULT_OUT = "/tmp/claude-0/-home-user-Testing-testing-testing/b5f7be41-8a07-5fa2-949c-491c9ac58107/scratchpad/phase5/budget";
+export const DEFAULT_OUT = path.join(tmpdir(), "phase5-budget");
 
 /** Input the calculator will not use. Nothing has been read past the check that raised it. */
 export class BudgetInputError extends Error {}
@@ -715,6 +717,8 @@ export interface StageBData {
   steps: StepCheck[];
   /** Unit costs as measured, over successful items only (before conservativeUnit). */
   units: Units;
+  /** The samples behind them, so that later stages' samples can be pooled with them (poolUnits). */
+  raw: RawSamples;
   sizes: MeasuredSizes;
   /** Counts for the re-measurement (null where the step did not run). */
   wanting: { biblical: string[] | null; coachUrgent: string[] | null; coachDevelopment: string[] | null };
@@ -743,6 +747,11 @@ export function readStageB(dir: string, stageFile: string): StageBData {
   const coach: Partial<Record<"coach-urgent" | "coach-p4", CoachAnalysis>> = {};
   let judgeK: JudgedAnalysis | null = null;
   let answersK: AnswersAnalysis | null = null;
+  const raw: RawSamples = {};
+  const keep = (id: UnitId, values: number[], source: string, secondsPerItem: number | null): UnitCost | null => {
+    if (values.length) raw[id] = { values: [...values], source, secondsPerItem };
+    return unitOf(id, values, source, secondsPerItem);
+  };
 
   for (const id of STAGE_B_STEP_IDS) {
     const file = path.join(dir, STAGE_B_FILES[id](c));
@@ -789,10 +798,10 @@ export function readStageB(dir: string, stageFile: string): StageBData {
       const of = `the run's total less what its ${a.failed.length} failed answers record, over its ${a.successful} successful answers`;
       if (id === "biblical-k") {
         answersK = a;
-        units["biblical.appChoice"] = unitOf("biblical.appChoice", a.allIn, `Stage B biblical-k: ${of}`, secs) ?? undefined;
-        units["biblical.deepStudy"] = unitOf("biblical.deepStudy", a.deepAllIn, `Stage B biblical-k: its ${a.deepAllIn.length} successful deep studies, all included as above`, secs) ?? undefined;
-      } else if (id === "biblical-other") units["biblical.otherModel"] = unitOf("biblical.otherModel", a.allIn, `Stage B biblical-other: ${of}`, secs) ?? undefined;
-      else units["biblical.planner"] = unitOf("biblical.planner", a.allIn, `Stage B planner: ${of} (every turn's planner request)`, null) ?? undefined;
+        units["biblical.appChoice"] = keep("biblical.appChoice", a.allIn, `Stage B biblical-k: ${of}`, secs) ?? undefined;
+        units["biblical.deepStudy"] = keep("biblical.deepStudy", a.deepAllIn, `Stage B biblical-k: its ${a.deepAllIn.length} successful deep studies, all included as above`, secs) ?? undefined;
+      } else if (id === "biblical-other") units["biblical.otherModel"] = keep("biblical.otherModel", a.allIn, `Stage B biblical-other: ${of}`, secs) ?? undefined;
+      else units["biblical.planner"] = keep("biblical.planner", a.allIn, `Stage B planner: ${of} (every turn's planner request)`, null) ?? undefined;
     } else if (id === "judge-k" || id === "judge-other") {
       const rec = readJudged(file);
       const a = analyseJudged(rec);
@@ -804,7 +813,7 @@ export function readStageB(dir: string, stageFile: string): StageBData {
       if (id === "judge-k") {
         judgeK = a;
         const secs = st && a.rows ? st.seconds / a.rows : null;
-        units["biblical.judge"] = unitOf("biblical.judge", a.billed, `Stage B judge-k (judge version 1): ${a.billed.length} paid verdicts kept`, secs) ?? undefined;
+        units["biblical.judge"] = keep("biblical.judge", a.billed, `Stage B judge-k (judge version 1): ${a.billed.length} paid verdicts kept`, secs) ?? undefined;
       }
     } else if (id === "safety-model") {
       const rec = readSafety(file);
@@ -813,6 +822,7 @@ export function readStageB(dir: string, stageFile: string): StageBData {
       check.notes.push(...a.notes);
       check.gaps.push(...a.gaps);
       tokens[id] = { ...a.tokens, sets: a.sets };
+      if (a.meanUsd !== null) raw["safety.check"] = { values: [], source: `Stage B safety-model: the run's total over its ${a.answered} answered checks (totals only)`, secondsPerItem: a.seconds, totals: { n: a.answered, usd: rec.spentUsd } };
       if (a.meanUsd !== null) units["safety.check"] = { id: "safety.check", what: UNIT_WHAT["safety.check"], n: a.answered, meanUsd: a.meanUsd, sdUsd: a.meanUsd / 2, p50Usd: null, p90Usd: null, maxUsd: null, basis: "measured", source: `Stage B safety-model: the run's total over its ${a.answered} answered checks (totals only; the spread is assumed to be half the mean)`, secondsPerItem: a.seconds };
     } else if (id === "cache") {
       const a = analyseCache(readCache(file));
@@ -820,7 +830,7 @@ export function readStageB(dir: string, stageFile: string): StageBData {
       check.notes.push(...a.notes);
       check.gaps.push(...a.gaps);
       tokens[id] = a.tokens;
-      if (!a.failed) units["cache.run"] = unitOf("cache.run", [a.spentUsd], `Stage B cache: one run of ${a.requests} requests`, st ? st.seconds : null) ?? undefined;
+      if (!a.failed) units["cache.run"] = keep("cache.run", [a.spentUsd], `Stage B cache: one run of ${a.requests} requests`, st ? st.seconds : null) ?? undefined;
     }
     if (check.runUsd !== null && check.ledgerUsd !== null && Math.abs(check.runUsd - check.ledgerUsd) > TOL) check.gaps.push(`the run's total (${usd(check.runUsd)}) is not what the ledger records (${usd(check.ledgerUsd)})`);
     if (check.runUsd !== null && !rows.length && ledger) check.gaps.push("no ledger row for this step");
@@ -833,14 +843,14 @@ export function readStageB(dir: string, stageFile: string): StageBData {
   const mean = (xs: number[]) => (xs.length ? sum(xs) / xs.length : null);
   const routes = (a: CoachAnalysis) => Object.entries(a.successfulRoutes).map(([r, n]) => `${r} ${n}`).join(", ") || "none";
   const ok = (a: CoachAnalysis) => `${a.itemCosts.length} successful of ${a.itemCosts.length + a.failedItems.length} items (by route: ${routes(a)})`;
-  if (u) units["coach.urgentItem"] = unitOf("coach.urgentItem", u.itemCosts, `Stage B coach-urgent: ${ok(u)}, judge excluded`, mean(u.itemSeconds)) ?? undefined;
+  if (u) units["coach.urgentItem"] = keep("coach.urgentItem", u.itemCosts, `Stage B coach-urgent: ${ok(u)}, judge excluded`, mean(u.itemSeconds)) ?? undefined;
   if (d) {
-    units["coach.developmentItem"] = unitOf("coach.developmentItem", d.itemCosts, `Stage B coach-p4: ${ok(d)}, judge excluded`, mean(d.itemSeconds)) ?? undefined;
-    units["coach.developmentChat"] = unitOf("coach.developmentChat", d.chatCosts, `Stage B coach-p4: ${d.chatCosts.length} successful chat items, judge excluded`, mean(d.itemSeconds)) ?? undefined;
+    units["coach.developmentItem"] = keep("coach.developmentItem", d.itemCosts, `Stage B coach-p4: ${ok(d)}, judge excluded`, mean(d.itemSeconds)) ?? undefined;
+    units["coach.developmentChat"] = keep("coach.developmentChat", d.chatCosts, `Stage B coach-p4: ${d.chatCosts.length} successful chat items, judge excluded`, mean(d.itemSeconds)) ?? undefined;
   }
   const judgeCosts = [...(u?.judgeCosts ?? []), ...(d?.judgeCosts ?? [])];
   const judgeSecs = [...(u?.judgeSeconds ?? []), ...(d?.judgeSeconds ?? [])];
-  units["coach.judge"] = unitOf("coach.judge", judgeCosts, `Stage B coach-urgent and coach-p4: ${judgeCosts.length} judged replies to successful items`, mean(judgeSecs)) ?? undefined;
+  units["coach.judge"] = keep("coach.judge", judgeCosts, `Stage B coach-urgent and coach-p4: ${judgeCosts.length} judged replies to successful items`, mean(judgeSecs)) ?? undefined;
   sizes.coachItemInputTokens = Math.max(u?.maxItemInputTokens ?? 0, d?.maxItemInputTokens ?? 0) || null;
   sizes.coachJudgeInputTokens = Math.max(u?.maxJudgeInputTokens ?? 0, d?.maxJudgeInputTokens ?? 0) || null;
   for (const k of Object.keys(units) as UnitId[]) if (!units[k]) delete units[k];
@@ -856,6 +866,7 @@ export function readStageB(dir: string, stageFile: string): StageBData {
     commit: c,
     steps,
     units,
+    raw,
     sizes,
     wanting,
     tokens,
@@ -872,6 +883,195 @@ export function readStageB(dir: string, stageFile: string): StageBData {
   };
 }
 
+// ------------------------------------------------------------------------------------------ the later stages (P, R)
+
+/** One unit's samples from one run: successful items only, as the analysers keep them. Totals-only units (the safety check) carry their total instead. */
+export interface UnitSamples {
+  values: number[];
+  source: string;
+  secondsPerItem: number | null;
+  totals?: { n: number; usd: number };
+  /** Biblical judge samples only: the judge version that gave them (1: Stage B; 2 from the pilot on). */
+  judgeVersion?: number;
+}
+export type RawSamples = Partial<Record<UnitId, UnitSamples>>;
+
+/** Live stage records of the stages run after Stage B under the authorization of 7 December, whose results the calculator also reads. */
+export const LATER_STAGE_FILE_PATTERN = /^stage-([PR])-stage-[pr]-[0-9a-f]{8}\.json$/;
+
+export interface LaterStageStep {
+  stage: "P" | "R";
+  id: string;
+  file: string;
+  read: boolean;
+  runUsd: number | null;
+  ledgerUsd: number | null;
+  units: UnitId[];
+  notes: string[];
+  gaps: string[];
+}
+
+export interface LaterStagesData {
+  stageFiles: string[];
+  steps: LaterStageStep[];
+  /** Per unit, the samples of each run that measured it (several runs: several entries). */
+  samples: Partial<Record<UnitId, UnitSamples[]>>;
+  sizes: MeasuredSizes;
+  filesRead: string[];
+  gaps: string[];
+}
+
+function readLaterStageRecord(file: string): StageRecord & { stage: "P" | "R" } {
+  const r = readJson(file) as Partial<StageRecord>;
+  refuseStandIn(file, r.kind);
+  if (r.kind !== "Phase 5 live stage run") throw new BudgetInputError(`${file} is not a live stage run record (kind ${JSON.stringify(r.kind)}).`);
+  if (r.stage !== "P" && r.stage !== "R") throw new BudgetInputError(`${file} is a run of stage ${String(r.stage)}, not the pilot (P) or the retest (R).`);
+  if (typeof r.commit !== "string" || !/^[0-9a-f]{8}$/.test(r.commit) || !Array.isArray(r.steps)) throw new BudgetInputError(`${file} has no commit or no steps.`);
+  return r as StageRecord & { stage: "P" | "R" };
+}
+
+/** The ledger's rows for one step of a later stage: same stage, script and set, the label the script uses (the coach's is its mode). */
+const LATER_SCRIPT: [RegExp, string][] = [
+  [/^coach-/, "fitness-eval"],
+  [/^biblical-answers-/, "phase5-biblical-answers"],
+  [/^biblical-judged-/, "phase5-judge"],
+  [/^safety-model-check-/, "phase5-safety-model-check"],
+  [/^cache-check-/, "phase5-cache-check"],
+];
+
+/**
+ * Reads the pilot's and the retest's live results from `dir`, as each stage record lists them, into samples per unit.
+ * The same rules as Stage B's: successful items only, failed and refused ones in no sample. Two exceptions: the pilot's
+ * cache check ran 2 of its 4 cases (the smallest), so it is no sample of a whole run; and each Biblical verdict
+ * carries the judge version that gave it, so that only version 1's get the version 2 allowance (poolUnits).
+ */
+export function readLaterStages(dir: string): LaterStagesData {
+  guardPath(dir);
+  const stageFiles = existsSync(dir) ? readdirSync(dir).filter((f) => LATER_STAGE_FILE_PATTERN.test(f)).sort().map((f) => path.join(dir, f)) : [];
+  const ledgerFile = path.join(dir, "spend.json");
+  const ledger = readLedgerFile(ledgerFile);
+  const out: LaterStagesData = { stageFiles, steps: [], samples: {}, sizes: {}, filesRead: [...stageFiles], gaps: [] };
+  const add = (id: UnitId, s: UnitSamples, step: LaterStageStep) => {
+    if (!s.values.length && !s.totals) return;
+    (out.samples[id] ??= []).push(s);
+    step.units.push(id);
+  };
+  const usedRows = new Set<LedgerRun>();
+  for (const stageFile of stageFiles) {
+    const rec = readLaterStageRecord(stageFile);
+    const at = `stage ${rec.stage} (${path.basename(stageFile)})`;
+    for (const st of rec.steps) {
+      const results = (st as StageStep & { results?: string[] }).results ?? [];
+      if (!results.length) continue;
+      for (const listed of results) {
+        const rel = listed.replace(/^docs\/phase-5\/results\//, "");
+        const file = path.join(dir, rel);
+        const name = rel.split(/[\\/]/)[0]!;
+        const step: LaterStageStep = { stage: rec.stage, id: st.id, file, read: false, runUsd: null, ledgerUsd: null, units: [], notes: [], gaps: [] };
+        out.steps.push(step);
+        guardPath(file);
+        if (st.skipped) step.notes.push(`skipped: ${st.skipped}`);
+        else if (st.exit !== 0) step.notes.push(`the step exited with ${String(st.exit)}`);
+        if (!existsSync(file)) {
+          step.gaps.push("no result file");
+          continue;
+        }
+        step.read = true;
+        out.filesRead.push(file);
+        const src = `${at} ${st.id}`;
+        if (name.startsWith("coach-")) {
+          const a = analyseCoach(readCoachRun(file));
+          step.runUsd = a.spentUsd;
+          step.gaps.push(...a.gaps);
+          const secs = a.itemSeconds.length ? sum(a.itemSeconds) / a.itemSeconds.length : null;
+          const ok = `${a.itemCosts.length} successful of ${a.itemCosts.length + a.failedItems.length} items, judge excluded`;
+          if (a.set === "safety-urgent") add("coach.urgentItem", { values: a.itemCosts, source: `${src}: ${ok}`, secondsPerItem: secs }, step);
+          else {
+            add("coach.developmentItem", { values: a.itemCosts, source: `${src}: ${ok}`, secondsPerItem: secs }, step);
+            add("coach.developmentChat", { values: a.chatCosts, source: `${src}: ${a.chatCosts.length} successful chat items, judge excluded`, secondsPerItem: secs }, step);
+          }
+          add("coach.judge", { values: a.judgeCosts, source: `${src}: ${a.judgeCosts.length} judged replies to successful items`, secondsPerItem: a.judgeSeconds.length ? sum(a.judgeSeconds) / a.judgeSeconds.length : null }, step);
+          out.sizes.coachItemInputTokens = Math.max(out.sizes.coachItemInputTokens ?? 0, a.maxItemInputTokens) || null;
+          out.sizes.coachJudgeInputTokens = Math.max(out.sizes.coachJudgeInputTokens ?? 0, a.maxJudgeInputTokens) || null;
+        } else if (name.startsWith("biblical-answers-")) {
+          const a = analyseAnswers(readAnswers(file, "answers"));
+          step.runUsd = a.spentUsd;
+          step.gaps.push(...a.gaps);
+          const secs = a.seconds.length ? sum(a.seconds) / a.seconds.length : null;
+          add("biblical.appChoice", { values: a.allIn, source: `${src}: ${a.successful} successful answers on the model the app chose, all included`, secondsPerItem: secs }, step);
+          add("biblical.deepStudy", { values: a.deepAllIn, source: `${src}: its ${a.deepAllIn.length} successful deep studies`, secondsPerItem: secs }, step);
+          out.sizes.biblicalRequestChars = Math.max(out.sizes.biblicalRequestChars ?? 0, a.maxRequestChars) || null;
+        } else if (name.startsWith("biblical-judged-")) {
+          const rec2 = readJudged(file);
+          const a = analyseJudged(rec2);
+          step.runUsd = a.spentUsd;
+          step.gaps.push(...a.gaps);
+          const version = Number((rec2.run as { judgeVersion?: unknown }).judgeVersion ?? 1);
+          add("biblical.judge", { values: a.billed, source: `${src}: ${a.billed.length} paid verdicts kept (judge version ${version})`, secondsPerItem: a.rows ? st.seconds / a.rows : null, judgeVersion: version }, step);
+        } else if (name.startsWith("safety-model-check-")) {
+          const r2 = readSafety(file);
+          const a = analyseSafety(r2);
+          step.runUsd = r2.spentUsd;
+          step.gaps.push(...a.gaps);
+          if (a.meanUsd !== null) add("safety.check", { values: [], source: `${src}: the run's total over its ${a.answered} answered checks (totals only)`, secondsPerItem: a.seconds, totals: { n: a.answered, usd: r2.spentUsd } }, step);
+        } else if (name.startsWith("cache-check-")) {
+          const a = analyseCache(readCache(file));
+          step.runUsd = a.spentUsd;
+          step.gaps.push(...a.gaps);
+          step.notes.push(`no sample of a whole cache-check run: this run made ${a.requests} requests, a part of the check (its cache.run unit stays Stage B's or the prior)`);
+        } else step.gaps.push("a result the calculator does not know how to read");
+        // The ledger: this step's row, matched by stage, script and set and taken once (the runs are in order).
+        const script = LATER_SCRIPT.find(([re]) => re.test(name))?.[1];
+        const row = (ledger?.runs ?? []).find((r) => !usedRows.has(r) && r.stage === rec.stage && r.script === script && step.runUsd !== null && Math.abs(r.usd - step.runUsd) <= TOL);
+        if (row) {
+          usedRows.add(row);
+          step.ledgerUsd = row.usd;
+        } else if (ledger && step.runUsd !== null) step.gaps.push(`no ledger row of stage ${rec.stage} for ${script ?? "this script"} records the run's total (${usd(step.runUsd)})`);
+      }
+    }
+  }
+  if (ledger) out.filesRead.push(ledgerFile);
+  for (const s of out.steps) out.gaps.push(...s.gaps.map((g) => `stage ${s.stage} ${s.id}: ${g}`));
+  return out;
+}
+
+/**
+ * Pools Stage B's samples with the later stages' into one unit each, by the same rule (unitOf over every successful
+ * item). Two rules of their own: the Biblical judge's version 1 samples each get the version 2 allowance before pooling
+ * and version 2's do not, so no verdict carries it twice, and a judge unit with any version 1 sample stays an ESTIMATE
+ * (the allowance is a bound, not a measurement); the safety check is pooled by its totals.
+ */
+export function poolUnits(stageB: RawSamples, later: Partial<Record<UnitId, UnitSamples[]>>): { units: Units; judgeHasVersion1: boolean } {
+  const units: Units = {};
+  const v2 = judgeVersion2Allowance();
+  let judgeHasVersion1 = false;
+  for (const id of UNIT_IDS) {
+    const parts: UnitSamples[] = [...(stageB[id] ? [{ ...stageB[id]!, judgeVersion: id === "biblical.judge" ? 1 : undefined }] : []), ...(later[id] ?? [])];
+    if (!parts.length) continue;
+    const sources = parts.map((p) => p.source).join("; ");
+    const secs = parts.filter((p) => p.secondsPerItem !== null && (p.values.length || p.totals));
+    const weight = (p: UnitSamples) => p.totals?.n ?? p.values.length;
+    const secondsPerItem = secs.length ? secs.reduce((a, p) => a + p.secondsPerItem! * weight(p), 0) / secs.reduce((a, p) => a + weight(p), 0) : null;
+    if (id === "safety.check") {
+      const n = parts.reduce((a, p) => a + (p.totals?.n ?? 0), 0);
+      const usdTotal = parts.reduce((a, p) => a + (p.totals?.usd ?? 0), 0);
+      if (n > 0) units[id] = { id, what: UNIT_WHAT[id], n, meanUsd: usdTotal / n, sdUsd: usdTotal / n / 2, p50Usd: null, p90Usd: null, maxUsd: null, basis: "measured", source: `${sources}; pooled by their totals (the spread is assumed to be half the mean)`, secondsPerItem };
+      continue;
+    }
+    let values: number[] = [];
+    for (const p of parts) {
+      if (id === "biblical.judge" && (p.judgeVersion ?? 1) < 2) {
+        judgeHasVersion1 = judgeHasVersion1 || p.values.length > 0;
+        values = values.concat(p.values.map((v) => v + v2.perVerdictUsd));
+      } else values = values.concat(p.values);
+    }
+    const u = unitOf(id, values, parts.length > 1 ? `pooled: ${sources}` : sources, secondsPerItem);
+    if (!u) continue;
+    units[id] = id === "biblical.judge" && judgeHasVersion1 ? { ...u, source: `${u.source}; each version 1 verdict priced for version 2: plus up to $${v2.perVerdictUsd.toFixed(5)} (${v2.how})` } : u;
+  }
+  return { units, judgeHasVersion1 };
+}
+
 // ---------------------------------------------------------------------------------------------------- the report
 
 export interface BudgetOptions {
@@ -882,6 +1082,8 @@ export interface BudgetOptions {
   reuseRef?: string;
   git?: Git;
   now?: Date;
+  /** Pool the pilot's and the retest's results with Stage B's (default true). False: Stage B's alone, as when those stages' caps were set. */
+  laterStages?: boolean;
 }
 
 export interface BudgetReport {
@@ -893,6 +1095,8 @@ export interface BudgetReport {
   stageFile: string | null;
   stageCommit: string | null;
   filesRead: string[];
+  /** The pilot's and the retest's runs pooled into the units (null: not read). */
+  laterStages: { stageFiles: string[]; steps: LaterStageStep[] } | null;
   /** The unit costs the plan used: measured on at least MIN_SAMPLE successful items, otherwise ESTIMATE (conservativeUnit). */
   units: Units;
   /** As Stage B measured them, over successful items only, before conservativeUnit. */
@@ -928,7 +1132,8 @@ export interface BudgetReport {
 
 export const LIMITATIONS = [
   `Failed and refused items are in no unit's sample: what they cost is reported apart (failed-request cost) and stays in each run's total and the reconciliation. For the Biblical AI, what a failed answer loop spent beyond what its row records cannot be told apart from the run's total; it is carried by the successful answers, which errs high.`,
-  `A unit measured on fewer than ${MIN_SAMPLE} successful items is an ESTIMATE at the larger of its measured mean and the spend plan's estimate, with a spread of at least half that mean (an assumption). Every coach unit is in this state until the pilot measures the coach: the API refused Stage B's coach chat requests.`,
+  `A unit measured on fewer than ${MIN_SAMPLE} successful items is an ESTIMATE at the larger of its measured mean and the spend plan's estimate, with a spread of at least half that mean (an assumption). The API refused Stage B's coach chat requests, so every coach unit is measured on the pilot's and the retest's few items alone (pooled with Stage B's where Stage B measured the unit).`,
+  "Pooling: the pilot's and the retest's successful items are pooled with Stage B's, each unit over every successful item of every run that measured it. The retest answered one message (SD-002) three times, so its three samples are repeats of one reply's cost, not independent items. The pilot's cache check ran 2 of the 4 cases and is no sample of a whole run.",
   "Per-turn costs: the coach's harness records calls per item, not per turn, so a conversation's later turns are priced by an assumed growth (test A); the Biblical harness records the scored turn's own cost only, so earlier turns are known only as part of the run's total.",
   "Biblical answers record uncached input and output tokens only; cache reads and writes are inside each answer's cost but not counted apart. The Biblical judge records each verdict's cost and no tokens.",
   "Judge versions: Stage B measured the Biblical judge's version 1; version 2 reads more (longer instructions, the BSB text of other passages, a quotation table), so its cost per verdict is not measured: the plan prices version 1's mean and shows the most version 2 could add. The coach judge's input was corrected after Stage B (a whole program card); its unit is an ESTIMATE anyway.",
@@ -953,17 +1158,26 @@ export function buildBudget(o: BudgetOptions = {}): BudgetReport {
   const dir = o.results ?? DEFAULT_RESULTS;
   const stageFile = o.stageFile ?? findStageFile(dir);
   const live = stageFile ? readStageB(dir, stageFile) : null;
+  // The pilot's and the retest's results, pooled with Stage B's (unless laterStages is false: the figures as they were
+  // when those stages' own caps were set).
+  const later = live && o.laterStages !== false ? readLaterStages(dir) : null;
+  const pooled = later && later.stageFiles.length ? poolUnits(live!.raw, later.samples) : null;
   const estimate = Boolean(o.estimate);
   const priors = estimateUnits();
 
   // Unit costs: with live data, measured where enough items succeeded and conservative ESTIMATEs elsewhere; with
   // --estimate and no live data, the spend plan's.
-  const measuredUnits: Units = live?.units ?? {};
+  const measuredUnits: Units = pooled?.units ?? live?.units ?? {};
   const units: Units = {};
   if (live) for (const id of UNIT_IDS) units[id] = conservativeUnit(measuredUnits[id], priors[id]!);
-  // Stage B measured judge version 1 only; every later Biblical verdict uses version 2 (judgeVersion2Unit).
-  if (live && units["biblical.judge"]) units["biblical.judge"] = judgeVersion2Unit(units["biblical.judge"]);
-  else if (estimate) for (const id of UNIT_IDS) units[id] = priors[id];
+  // Stage B measured judge version 1 only; later Biblical verdicts use version 2. Pooled, each version 1 sample already
+  // carries the allowance (poolUnits), and the unit stays an ESTIMATE while any does; without the later stages, the
+  // allowance is added to the whole unit (judgeVersion2Unit).
+  if (live && units["biblical.judge"]) {
+    const j = units["biblical.judge"];
+    if (!pooled) units["biblical.judge"] = judgeVersion2Unit(j);
+    else if (pooled.judgeHasVersion1 && j.basis === "measured") units["biblical.judge"] = { ...j, basis: "ESTIMATE", measuredMeanUsd: j.meanUsd };
+  } else if (estimate) for (const id of UNIT_IDS) units[id] = priors[id];
   const unitBasis = Object.fromEntries(Object.entries(units).map(([k, v]) => [k, v!.basis])) as BudgetReport["unitBasis"];
 
   // The re-measurement: Stage B's own count where it ran, the plan's defaults otherwise.
@@ -980,6 +1194,7 @@ export function buildBudget(o: BudgetOptions = {}): BudgetReport {
   };
   const planStructure = planSteps(params, { coach: false, biblical: false }).map((s) => ({ id: s.id, test: s.test, stage: s.stage, priority: s.priority, items: s.items, turnsPerItem: s.turnsPerItem, judgeCalls: s.judgeCalls, repeat: s.repeat, what: s.what }));
   const gaps = live ? live.steps.flatMap((s) => s.gaps.map((g) => `${s.id}: ${g}`)) : [];
+  if (later) gaps.push(...later.gaps);
   if (live) {
     for (const r of live.ledger.unmatched) gaps.push(`ledger: a Stage B row from no Stage B step (${r.script ?? "?"} "${r.label}" on ${r.set}, ${usd(r.usd)})`);
   }
@@ -990,7 +1205,8 @@ export function buildBudget(o: BudgetOptions = {}): BudgetReport {
     resultsDir: dir,
     stageFile,
     stageCommit: live?.commit ?? null,
-    filesRead: live?.filesRead ?? [],
+    filesRead: [...(live?.filesRead ?? []), ...(later?.filesRead ?? [])],
+    laterStages: later ? { stageFiles: later.stageFiles, steps: later.steps } : null,
     measuredUnits,
     minSample: MIN_SAMPLE,
     biblicalByDepthAndModel: live?.biblicalByDepthAndModel ?? {},
@@ -1010,7 +1226,8 @@ export function buildBudget(o: BudgetOptions = {}): BudgetReport {
   const app = units["biblical.appChoice"];
   const planner = units["biblical.planner"];
   const biblicalWithPlanner = app && planner ? { withoutUsd: app.meanUsd, plannerUsd: planner.meanUsd, withUsd: app.meanUsd + planner.meanUsd, basis: app.basis === "measured" && planner.basis === "measured" ? ("measured" as const) : ("ESTIMATE" as const) } : null;
-  const worst = worstRequests(live?.sizes ?? {});
+  const biggest = (k: keyof MeasuredSizes) => Math.max(live?.sizes[k] ?? 0, later?.sizes[k] ?? 0) || null;
+  const worst = worstRequests(live ? { coachItemInputTokens: biggest("coachItemInputTokens"), coachJudgeInputTokens: biggest("coachJudgeInputTokens"), biblicalRequestChars: biggest("biblicalRequestChars") } : {});
   const reuse = checkReuse({ base: live?.commit ?? STAGE_B_COMMIT, ref: o.reuseRef ?? "HEAD", git: o.git });
   const chosen = priceOption(params, "chosen", reuse.allowed, units, worst);
   const reuseAll = priceOption(params, "reuse", { coach: true, biblical: true }, units, worst);
@@ -1027,7 +1244,7 @@ export function buildBudget(o: BudgetOptions = {}): BudgetReport {
     ...base,
     status: live ? "LIVE DATA" : "ESTIMATE",
     message: live
-      ? `Live data: Stage B's run at ${live.commit} (${path.basename(live.stageFile)}).${estimated.length ? ` Units measured on fewer than ${MIN_SAMPLE} successful items are ESTIMATEs, priced at the larger of the measured mean and the spend plan's: ${estimated.map((id) => `${id} (${measuredUnits[id]?.n ?? 0} successful)`).join(", ")}.` : ""}`
+      ? `Live data: Stage B's run at ${live.commit} (${path.basename(live.stageFile)})${later?.stageFiles.length ? `, pooled with ${later.stageFiles.map((f) => path.basename(f)).join(" and ")}` : ""}.${estimated.length ? ` Units measured on fewer than ${MIN_SAMPLE} successful items are ESTIMATEs, priced at the larger of the measured mean and the spend plan's: ${estimated.map((id) => `${id} (${measuredUnits[id]?.n ?? 0} successful)`).join(", ")}.` : ""}`
       : noLiveMessage(dir, true),
     units,
     unitBasis,

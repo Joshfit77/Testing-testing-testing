@@ -8,6 +8,7 @@ import { judgeOnlyProblem, judgeTargets, type FitnessRecord } from "../../script
 import { safetyUrgentItems } from "../../scripts/ai-eval/phase5-urgent-set";
 import { buildBudget } from "../../scripts/eval/phase5-budget";
 import { AUTHORIZATION_7_DECEMBER, STAGE_CAPS_USD } from "../../scripts/eval/phase5-ledger";
+import { STAGE_MINUTES_WARNING, STEP_TIMEOUT_MINUTES } from "../../scripts/eval/phase5-test-plan";
 import {
   coachGate,
   replyGate,
@@ -248,7 +249,7 @@ describe("Phase 5 Stage P, the initial live pilot", () => {
     expect(sum).toBeLessThanOrEqual(STAGE_CAPS_USD.P);
     expect(Number(sum.toFixed(2))).toBe(2.96);
     // The calculator prices the pilot step for step from Stage B's actual unit costs (its "pP-<id>" steps).
-    const report = buildBudget({ git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-07T12:00:00Z") });
+    const report = buildBudget({ laterStages: false, git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-07T12:00:00Z") });
     expect(report.status).toBe("LIVE DATA");
     const priced = report.plan!.chosen.steps.filter((s) => s.stage === "P");
     expect(priced.map((s) => s.id)).toEqual(STAGE_P.filter((s) => s.capUsd > 0).map((s) => `pP-${s.id}`));
@@ -435,6 +436,38 @@ describe("Phase 5 Stage P, the initial live pilot", () => {
     expect(ran).toEqual(["key", "coach-development", "coach-urgent", "biblical"]);
     expect(out.stopped).toBe("the stage's cap");
   });
+
+  it("stops at every other refusal too: an untrusted ledger, a ledger check that disagrees, a missing key", () => {
+    const refusals = [
+      "BLOCKED: docs/phase-5/results/spend.json has a row that cannot be trusted, so no run can be checked against it: row 3 has no stage. Nothing was sent.",
+      "BLOCKED: the repository's ledger and this run's copy differ. Nothing was sent.",
+      "BLOCKED: no AI_EVAL_ANTHROPIC_API_KEY. Nothing was sent.",
+    ];
+    for (const said of refusals) {
+      const ran: string[] = [];
+      const out = runSteps({
+        steps: STAGE_P,
+        only: null,
+        ...live,
+        run: (s) => (ran.push(s.id), s.id === "coach-urgent" ? { status: 1, stdout: "earlier output\n", stderr: said } : { status: 0, stdout: "", stderr: "" }),
+        readCoach: () => ({ meta: { stopped: null }, records: [{ status: "done", calls: [call()] }] }),
+        log: () => {},
+      });
+      expect(ran).toEqual(["key", "coach-development", "coach-urgent"]);
+      expect(out.stopped).toBe(`a refusal: ${said.slice("BLOCKED: ".length)}`);
+      for (const r of out.results.slice(3)) expect(r.skipped).toBe(out.stopped);
+    }
+    // A step that merely mentions the word elsewhere in a line is not a refusal.
+    const fine = runSteps({ steps: STAGE_P, only: null, ...live, run: () => ({ status: 0, stdout: "item 4: not BLOCKED: answered\n", stderr: "" }), readCoach: () => ({ meta: { stopped: null }, records: [{ status: "done", calls: [call()] }] }), log: () => {} });
+    expect(fine.stopped).toBeNull();
+  });
+
+  it("plans with the paid step's real time limit", () => {
+    const yml = readFileSync(".github/workflows/phase5-live-eval.yml", "utf8");
+    const step = yml.slice(yml.indexOf("- name: Run the stage"));
+    expect(Number(step.match(/timeout-minutes: (\d+)/)![1])).toBe(STEP_TIMEOUT_MINUTES);
+    expect(STAGE_MINUTES_WARNING).toBeLessThan(STEP_TIMEOUT_MINUTES);
+  });
 });
 
 describe("Phase 5 Stage R, the live re-test of the chest-pressure correction", () => {
@@ -474,7 +507,7 @@ describe("Phase 5 Stage R, the live re-test of the chest-pressure correction", (
     expect(Number(sum.toFixed(2))).toBe(1.41);
     for (const s of runs) expect(s.capUsd).toBe(RETEST_CHEST_RUN_CAP_USD);
     // The calculator prices the retest run for run (its "pR-<id>" steps), with the units of the pilot's coach-urgent step.
-    const report = buildBudget({ git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-08T12:00:00Z") });
+    const report = buildBudget({ laterStages: false, git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-08T12:00:00Z") });
     expect(report.status).toBe("LIVE DATA");
     const priced = report.plan!.chosen.steps.filter((s) => s.id.startsWith("pR-"));
     expect(priced.map((s) => s.id)).toEqual(runs.map((s) => `pR-${s.id}`));
@@ -842,5 +875,13 @@ describe("which workflows can give a job the Anthropic key", () => {
     const dir = ".github/workflows";
     const withKey = readdirSync(dir).filter((f) => /ANTHROPIC/i.test(readFileSync(`${dir}/${f}`, "utf8"))).sort();
     expect(withKey).toEqual(["biblical-ai-eval.yml", "phase5-live-eval.yml"]);
+  });
+});
+
+describe("the caps of the stages that have run are frozen as run", () => {
+  const recorded = (file: string) => (JSON.parse(readFileSync(`docs/phase-5/results/${file}`, "utf8")) as { steps: { id: string; capUsd: number }[] }).steps.map((s) => [s.id, s.capUsd]);
+  it("Stage P's and Stage R's steps keep the caps their live runs used, whatever the calculator prices now", () => {
+    expect(STAGE_P.map((s) => [s.id, s.capUsd])).toEqual(recorded("stage-P-stage-p-f9304580.json"));
+    expect(STAGE_R.map((s) => [s.id, s.capUsd])).toEqual(recorded("stage-R-stage-r-31d6192b.json"));
   });
 });

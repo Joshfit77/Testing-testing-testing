@@ -500,6 +500,9 @@ export function runSteps(o: {
     if (step.id === "key" && res.status !== 0) stopped = "the key check failed";
     else if (/credentials refused/.test(said)) stopped = "credentials refused";
     else if (/BLOCKED: (Stage .* committed|.*the founder authorized on 7 December)/.test(said)) stopped = "the stage's cap";
+    // Any other refusal (a ledger that cannot be read or trusted, a ledger check that disagrees, no key, a run the
+    // ledger will not open) stops the stage too: a later step would only meet the same refusal, or worse, pass it.
+    else if (/^BLOCKED: /m.test(said)) stopped = `a refusal: ${(said.match(/^BLOCKED: (.*)$/m)?.[1] ?? "").slice(0, 200)}`;
     else if (step.gate) {
       const gate = (step.gate === "reply" ? replyGate : coachGate)(readCoach(files[0] ?? ""));
       gates.push({ step: step.id, ...gate });

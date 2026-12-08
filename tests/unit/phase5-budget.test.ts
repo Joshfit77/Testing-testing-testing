@@ -351,7 +351,7 @@ describe("the authorization of 7 December", () => {
   });
 
   it("prices every version 2 Biblical verdict at version 1 plus the version 2 allowance, and every stage still fits on Stage B's data", () => {
-    const report = buildBudget({ git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-07T12:00:00Z") });
+    const report = buildBudget({ laterStages: false, git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-07T12:00:00Z") });
     expect(report.status).toBe("LIVE DATA");
     const v1 = report.measuredUnits["biblical.judge"]!;
     const v2 = report.units!["biblical.judge"]!;
@@ -495,7 +495,7 @@ describe("the authorization of 7 December", () => {
   });
 
   it("stage R on Stage B's data: three runs capped at $0.47 each, $1.41 of the $2, $0.59 left uncommitted, in the report as in the command's lines", () => {
-    const report = buildBudget({ git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-08T12:00:00Z") });
+    const report = buildBudget({ laterStages: false, git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-08T12:00:00Z") });
     expect(report.status).toBe("LIVE DATA");
     const a = report.plan!.authorization;
     expect(a.reserve).toMatchObject({ allocationUsd: 2, stepIds: ["pR-chest-1", "pR-chest-2", "pR-chest-3"], stepCapsUsd: 1.41, uncommittedUsd: 0.59, fits: true });
@@ -579,5 +579,94 @@ describe("the pilot's step caps, and the retest's", () => {
         expect(p.capUsd).toBe(p.contingencyCapUsd);
       }
     }
+  });
+});
+
+// ------------------------------------------------------------------------- the pilot and the retest, pooled
+describe("the calculator reads the pilot and the retest, and pools them with Stage B", () => {
+  const git = () => ({ status: 1, stdout: "", stderr: "" });
+  it("reads every result the two stage records list, each matched to its own ledger row", () => {
+    const later = budget.readLaterStages(budget.DEFAULT_RESULTS);
+    expect(later.stageFiles.map((f) => path.basename(f))).toEqual(["stage-P-stage-p-f9304580.json", "stage-R-stage-r-31d6192b.json"]);
+    expect(later.steps.map((s) => `${s.stage}:${s.id}`)).toEqual(["P:coach-development", "P:coach-urgent", "P:biblical", "P:judge", "P:safety-model", "P:cache", "R:chest-1", "R:chest-2", "R:chest-3"]);
+    expect(later.gaps).toEqual([]);
+    // The ledger keeps four decimals, rounded up: within $0.0001 of each run's own total.
+    for (const s of later.steps) expect(Math.abs(s.ledgerUsd! - s.runUsd!)).toBeLessThanOrEqual(0.0001);
+    // The ledger's stage P and R rows add up to what the reconciliation of 8 December records: $0.8902 and $0.1657.
+    const total = (st: string) => later.steps.filter((s) => s.stage === st).reduce((a, s) => a + s.ledgerUsd!, 0);
+    expect(total("P")).toBeCloseTo(0.8902, 4);
+    expect(total("R")).toBeCloseTo(0.1657, 4);
+    const n = (id: plan.UnitId) => (later.samples[id] ?? []).reduce((a, s) => a + s.values.length, 0);
+    expect(n("coach.urgentItem")).toBe(5); // 2 in the pilot, 3 in the retest
+    expect(n("coach.developmentItem")).toBe(5);
+    expect(n("coach.judge")).toBe(7);
+    expect(n("biblical.appChoice")).toBe(4);
+    expect(n("biblical.deepStudy")).toBe(2);
+    expect(later.samples["biblical.judge"]!.map((s) => [s.values.length, s.judgeVersion])).toEqual([[3, 2]]);
+    // The pilot's cache check ran 2 of its 4 cases: no sample of a whole run.
+    expect(later.samples["cache.run"]).toBeUndefined();
+    expect(later.steps.find((s) => s.id === "cache")!.notes.join(" ")).toMatch(/no sample of a whole cache-check run/);
+    // The largest coach request the pilot sent.
+    expect(later.sizes.coachItemInputTokens).toBe(40166);
+  });
+
+  it("gives version 1 verdicts the version 2 allowance and version 2 verdicts none, so none carries it twice", () => {
+    const allow = plan.judgeVersion2Allowance().perVerdictUsd;
+    const v1 = { values: [0.04, 0.05], source: "B", secondsPerItem: 10 };
+    const v2 = { values: [0.07, 0.08, 0.09], source: "P", secondsPerItem: 20, judgeVersion: 2 };
+    const pooled = budget.poolUnits({ "biblical.judge": v1 }, { "biblical.judge": [v2] });
+    const u = pooled.units["biblical.judge"]!;
+    expect(u.n).toBe(5);
+    expect(u.meanUsd).toBeCloseTo((0.04 + 0.05 + 2 * allow + 0.07 + 0.08 + 0.09) / 5, 12);
+    expect(u.secondsPerItem).toBeCloseTo((2 * 10 + 3 * 20) / 5, 12);
+    expect(pooled.judgeHasVersion1).toBe(true);
+    const only2 = budget.poolUnits({}, { "biblical.judge": [v2] });
+    expect(only2.units["biblical.judge"]!.meanUsd).toBeCloseTo(0.08, 12);
+    expect(only2.judgeHasVersion1).toBe(false);
+    // The safety check is pooled by its totals; other units over every successful item.
+    const s = budget.poolUnits({ "safety.check": { values: [], source: "B", secondsPerItem: 1, totals: { n: 840, usd: 0.168 } } }, { "safety.check": [{ values: [], source: "P", secondsPerItem: 1, totals: { n: 6, usd: 0.0007 } }], "coach.urgentItem": [{ values: [0.01, 0.03], source: "P", secondsPerItem: null }] });
+    expect(s.units["safety.check"]!.meanUsd).toBeCloseTo(0.1687 / 846, 12);
+    expect(s.units["coach.urgentItem"]).toMatchObject({ n: 2, meanUsd: 0.02, basis: "measured" });
+  });
+
+  it("prices from the pooled units: the coach now measured, the judge still an ESTIMATE, the worst coach request at least the pilot's", () => {
+    const report = buildBudget({ git, now: new Date("2026-12-08T12:00:00Z") });
+    const alone = buildBudget({ laterStages: false, git, now: new Date("2026-12-08T12:00:00Z") });
+    expect(report.status).toBe("LIVE DATA");
+    expect(report.message).toContain("pooled with stage-P-stage-p-f9304580.json and stage-R-stage-r-31d6192b.json");
+    expect(report.laterStages!.steps).toHaveLength(9);
+    expect(alone.laterStages).toBeNull();
+    // Stage B measured no successful coach item; pooled, the urgent and development items reach the minimum sample.
+    expect(alone.unitBasis["coach.urgentItem"]).toBe("ESTIMATE");
+    expect(report.unitBasis["coach.urgentItem"]).toBe("measured");
+    expect(report.unitBasis["coach.developmentItem"]).toBe("measured");
+    expect(report.unitBasis["coach.developmentChat"]).toBe("ESTIMATE"); // 4 chat items: fewer than the minimum
+    // Most Biblical verdicts are still version 1 priced with the allowance: an ESTIMATE, never counted twice.
+    expect(report.unitBasis["biblical.judge"]).toBe("ESTIMATE");
+    const nB = alone.measuredUnits["biblical.judge"]!.n;
+    expect(report.measuredUnits["biblical.judge"]!.n).toBe(nB + 3);
+    expect(report.units["biblical.judge"]!.meanUsd).toBeLessThan(alone.units["biblical.judge"]!.meanUsd + 1e-12);
+    // The worst coach request is priced on at least 4/3 of the pilot's largest (40,166 input tokens).
+    expect(report.plan!.worstRequests.coachItem.how).toMatch(new RegExp(`^${Math.ceil((40166 * 4) / 3)} input tokens`));
+    // The pilot and the retest are in the files read and in no gap.
+    expect(report.filesRead.some((f) => f.endsWith("stage-P-stage-p-f9304580.json"))).toBe(true);
+    expect(report.gaps.filter((g) => /^stage [PR] /.test(g))).toEqual([]);
+  });
+
+  it("refuses a stand-in record of a later stage, and one of any other stage", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "budget-later-"));
+    try {
+      writeFileSync(path.join(dir, "stage-P-stage-p-abcdef12.json"), JSON.stringify({ kind: "Phase 5 stand-in stage run", stage: "P", commit: "abcdef12", steps: [] }));
+      expect(() => budget.readLaterStages(dir)).toThrow(/stand-?in|not a live stage run/i);
+      writeFileSync(path.join(dir, "stage-P-stage-p-abcdef12.json"), JSON.stringify({ kind: "Phase 5 live stage run", stage: "E", commit: "abcdef12", steps: [] }));
+      expect(() => budget.readLaterStages(dir)).toThrow(/not the pilot \(P\) or the retest \(R\)/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes its working papers outside any one session's folder by default", () => {
+    expect(budget.DEFAULT_OUT).toBe(path.join(tmpdir(), "phase5-budget"));
+    expect(budget.DEFAULT_OUT).not.toMatch(/scratchpad|claude-0/);
   });
 });
