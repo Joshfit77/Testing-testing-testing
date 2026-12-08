@@ -1,4 +1,19 @@
-# PP-4 performance plan: ranked, not yet implemented (8 December 2026)
+# PP-4 performance plan (8 December 2026)
+
+## Status (8 December 2026, evening)
+
+| Rank | Status | Evidence |
+| --- | --- | --- |
+| 1 | Done (88acb1e4): the fixed safety notice and crisis guidance reach the member before the model's text | unit and integration tests |
+| 2 | Done (5646e6fc): per-phase timings from the moment the server takes the message, each request's send, first text, finish and tokens, each coach tool's time; recorded by the coach harness and logged (times and counts only) | unit and integration tests |
+| 4 | Done (02ef8724): a round's read-only coach lookups run at the same time | unit tests |
+| 5 | Done for the coach (2a01d449): independent reads start together, checks still in the same order; allowance read once; one profile read; context read overlaps the saves | local, mock model: median 90 ms to 66 ms before the first model request (turns 2 to 12 of 12, two runs); 123 AI integration tests pass |
+| 3, 6, 8 | Not started: they change what a model is asked or accepted, so they need a live measurement first | |
+| 7 | Not done: it helps only the first question after a server starts, and building at start-up would cost every server even with Biblical AI off | |
+
+No speed improvement in live answers is claimed: the figures above are local, with a stand-in for the model. The
+timings from rank 2 will show live figures in Stage E.
+
 
 Source: a read-only map of both assistants' request paths (code reading, offline probes on this machine, and the Stage P
 pilot's recorded timings). No request was sent to build it and nothing was spent. **No change below has been made.**
