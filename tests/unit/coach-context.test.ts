@@ -153,7 +153,7 @@ describe("context helpers", () => {
       ],
       "2026-10-19",
     );
-    expect(bw).toEqual({ latestKg: 83, changeKg: -1, perWeekKg: -0.5, days: 14 });
+    expect(bw).toEqual({ latestKg: 83, latestDate: "2026-10-19", changeKg: -1, perWeekKg: -0.5, days: 14 });
     expect(bodyweightTrend([], "2026-10-19")).toBeNull();
   });
 

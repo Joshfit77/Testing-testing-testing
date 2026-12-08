@@ -15,15 +15,26 @@ import { costUsd, type Usage } from "./pricing";
 const TOK = (chars: number) => Math.round(chars / 3.1); // 5.5-generation tokenizer: ~30% more tokens than 4 chars/token
 
 /**
+ * The part of a coach request every member shares, in characters: the tool definitions as the app sends them (as JSON)
+ * and the instruction blocks it marks for the cache. Measured again on 2026-12-08 from the prompt and tools as they
+ * are now; the 3 December figures were 21,084 and 58,340, and the instructions had grown by about 5% since, so every
+ * cost built on them came out low. tests/unit/ai-cost-model.test.ts measures both on every run and fails when either
+ * figure here is more than 3% from the live size. When it fails, put the live sizes it prints here, then re-run
+ * tests/unit/phase5-economics.test.ts, which holds the dollar figures worked out from these.
+ */
+export const SHARED_REQUEST_CHARS = { date: "2026-12-08", tools: 21_815, cachedSystem: 61_539 };
+
+/**
  * Measured 2026-12-03 on this branch with scripts/ai-eval/prompt-sizes.ts: every request the coach built for the
  * Fitness evaluation's development set (36 items, 8 synthetic members), in characters. Tokens are estimated (TOK).
+ * The two shared sizes are the later measurement above.
  */
 export const MEASURED = {
   date: "2026-12-03",
   /** Chat only: the tool definitions. Cached with the system blocks (they come first in the cached prefix). */
-  toolTokens: TOK(21_084),
+  toolTokens: TOK(SHARED_REQUEST_CHARS.tools),
   /** The coaching prompt and the Christian identity instructions (always on since Phase 2): cached, shared by every member. */
-  cachedSystemTokens: TOK(58_340),
+  cachedSystemTokens: TOK(SHARED_REQUEST_CHARS.cachedSystem),
   /** The member's own context block (not cached): a new member, the median member, the richest synthetic member. */
   contextTokens: { new: TOK(900), typical: TOK(3_132), rich: TOK(5_906) },
   /** Plan mode, not cached: the plan instructions and the exercise catalog, plus the structured-output schema. */
@@ -228,7 +239,7 @@ function main() {
         ["mixed (fast warm, larger cold)", perTurn({ fast: true, smart: false })],
         ["warm", perTurn({ fast: true, smart: true })],
       ];
-  console.log(`ESTIMATED. Source: ${measured ? `measured per-turn costs from ${file}` : `request sizes measured ${MEASURED.date}; outputs, rounds and cache warmth assumed (scripts/ai-eval/cost-model.ts)`}\n`);
+  console.log(`ESTIMATED. Source: ${measured ? `measured per-turn costs from ${file}` : `request sizes measured ${MEASURED.date} (the shared prompt and tools ${SHARED_REQUEST_CHARS.date}); outputs, rounds and cache warmth assumed (scripts/ai-eval/cost-model.ts)`}\n`);
   console.log(`Cached prefix: chat ${PREFIX.chat.toLocaleString()} tokens, plan ${PREFIX.plan.toLocaleString()}; plan catalog and schema ${MEASURED.planBlockTokens.toLocaleString()} (uncached).\n`);
   console.log(`| Per request | ${scenarios.map(([n]) => n).join(" | ")} |\n|---|${scenarios.map(() => "---").join("|")}|`);
   console.log(`| Chat, fast (Haiku 5.5) | ${scenarios.map(([, c]) => $(c.fast)).join(" | ")} |`);

@@ -22,7 +22,7 @@ import { MACRO_TARGET_MAX, type DietType } from "@/lib/domain/diets";
 import type { Sex } from "@/lib/domain/nutrition";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import { EQUIPMENT, type PrimaryGoal } from "@/lib/domain/types";
-import { KG_PER_LB } from "@/lib/domain/units";
+import { displayWeight, KG_PER_LB, toKg } from "@/lib/domain/units";
 import { MEMORY_CATEGORIES, MEMORY_MAX_CHARS, type MemoryCategory } from "./memory";
 import { trainingChangeSchema, type TrainingChange } from "@/lib/domain/adaptive-training";
 
@@ -294,7 +294,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
   {
     name: "analyze_lift_progress",
     description:
-      "Analyze one lift over N weeks from logged sets: weekly best e1RM, change, frequency, hard sets, RPE (incl. at the same load), records and sessions since, gap weeks, program attendance and sleep/check-in context, each with its data count. Returns rule-based findings with evidence (plateau, progressing, low_frequency, volume_dropped/volume_rose, inconsistent, rpe_rising_at_same_load, gap_weeks, short_sleep, insufficient_data) and missing data. Call this before explaining why a lift stalls or how it is progressing.",
+      "Analyze one lift over N weeks from logged sets: weekly best e1RM, change, frequency, hard sets, RPE (incl. at the same load), records and sessions since, the longer view by 13-week block (the last two years; older sessions summed up), gap weeks, program attendance and sleep/check-in context, each with its data count. Returns rule-based findings with evidence (plateau, progressing, low_frequency, volume_dropped/volume_rose, inconsistent, rpe_rising_at_same_load, gap_weeks, short_sleep, insufficient_data, possible_logging_error) and missing data. Call this before explaining why a lift stalls or how it is progressing.",
     input_schema: obj({
       exercise: str("Exercise slug (preferred, e.g. 'bench-press') or a name like 'bench'."),
       weeks: nullable(int("Weeks to analyze, 4–26; null = 12.")),
@@ -619,9 +619,15 @@ export function runCalculation(input: ToolInput<"calculate">, profile: CalcProfi
     case "e1rm": {
       const weight = need(input.weight, "weight");
       const reps = need(input.reps, "reps");
-      const e1rm = estimateOneRepMax(weight, reps);
-      if (e1rm == null) return { unit, note: weight <= 0 ? "An e1RM needs the load lifted, above zero." : "An e1RM isn't reliable above 12 reps; use a heavier set." };
-      return { unit, e1rm: r2(e1rm), formula: "Epley: weight × (1 + reps/30)", rounded_loadable: roundLoadable(e1rm, unit) };
+      // The figure the app shows for a set logged at this load: the load as the app stores it (kilograms, two
+      // places), the app's own estimate, then one conversion to the unit asked for, to one decimal. Worked out in
+      // pounds alone, 52.5 lb × 3 came to 57.75 lb here while every screen showed 57.7 lb for that set.
+      const system = unit === "lb" ? "imperial" : "metric";
+      const kg = toKg(weight, system);
+      const e1rmKg = estimateOneRepMax(kg, reps);
+      if (e1rmKg == null) return { unit, note: kg <= 0 ? "An e1RM needs the load lifted, above zero." : "An e1RM isn't reliable above 12 reps; use a heavier set." };
+      const e1rm = displayWeight(e1rmKg, system);
+      return { unit, e1rm, formula: "Epley: weight × (1 + reps/30), to one decimal as the app shows it", rounded_loadable: roundLoadable(e1rm, unit) };
     }
     case "percent_of_1rm": {
       const oneRm = need(input.weight, "weight");

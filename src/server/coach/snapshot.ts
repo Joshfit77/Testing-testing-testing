@@ -11,25 +11,32 @@ import { journalEntriesForCoach, journalSharingAllowed, COACH_JOURNAL_LIMIT } fr
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { MEMORY_LIMIT, type CoachMemory } from "@/lib/coach/memory";
 import { openMemories } from "@/server/crypto/memory-crypto";
+import { loadLiftChecks, type SeenLiftSession } from "./lift-checks";
 
 /**
  * Load the athlete snapshot for the AI coach. Every query uses the caller's own Supabase session (RLS)
  * AND an explicit `user_id` filter, so only this user's rows are ever read.
  */
 
+/**
+ * The ids of each logged block and set come along so that a verdict on a set (lift-checks.ts) can be matched to the
+ * row it is about.
+ */
 export const WORKOUT_SELECT =
-  "id, name, started_at, total_volume_kg, workout_exercises(position, skipped, skip_reason, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name), sets:workout_sets(set_number, reps, weight_kg, duration_seconds, rpe, completed, is_warmup))";
+  "id, name, started_at, total_volume_kg, workout_exercises(id, exercise_id, position, skipped, skip_reason, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name), sets:workout_sets(id, set_number, reps, weight_kg, duration_seconds, rpe, completed, is_warmup))";
 
 interface RawWorkout {
   name: string;
   started_at: string;
   total_volume_kg: number | string;
   workout_exercises: {
+    id?: string;
+    exercise_id?: string;
     position: number;
     skipped: boolean;
     skip_reason: string | null;
     exercise: { slug: string; name: string } | null;
-    sets: { set_number: number; reps: number | null; weight_kg: number | string | null; duration_seconds: number | null; rpe: number | string | null; completed: boolean; is_warmup: boolean }[];
+    sets: { id?: string; set_number: number; reps: number | null; weight_kg: number | string | null; duration_seconds: number | null; rpe: number | string | null; completed: boolean; is_warmup: boolean }[];
   }[];
 }
 
@@ -46,10 +53,13 @@ export function mapWorkouts(rows: unknown[], timeZone: string): SnapshotWorkout[
         name: e.exercise?.name ?? "Exercise",
         skipped: e.skipped,
         skipReason: e.skip_reason,
+        blockId: e.id,
+        exerciseId: e.exercise ? e.exercise_id : undefined,
         sets: [...(e.sets ?? [])]
           .filter((s) => s.completed && !s.is_warmup)
           .sort((a, b) => a.set_number - b.set_number)
           .map((s) => ({
+            id: s.id,
             reps: s.reps,
             weightKg: s.weight_kg == null ? null : Number(s.weight_kg),
             seconds: s.duration_seconds,
@@ -57,6 +67,46 @@ export function mapWorkouts(rows: unknown[], timeZone: string): SnapshotWorkout[
           })),
       })),
   }));
+}
+
+/** The sessions of each lift in these workouts, as the checks on logged sets read them (lift-checks.ts). */
+export function seenLiftSessions(workouts: readonly SnapshotWorkout[]): SeenLiftSession[] {
+  return workouts.flatMap((w) =>
+    w.exercises.filter((e) => !e.skipped && e.exerciseId).map((e) => ({ slug: e.slug, exerciseId: e.exerciseId!, blockId: e.blockId ?? null, date: w.date, sets: e.sets })),
+  );
+}
+
+interface RawRecord {
+  value: number | string;
+  achieved_at: string;
+  exercise: { id?: string; name: string; slug: string } | null;
+  /** The workout the record was set in, with its logged blocks. Null once that workout has been deleted. */
+  session: {
+    started_at: string;
+    status: string;
+    workout_exercises: { id?: string; exercise_id?: string; skipped: boolean; sets: { reps: number | null; weight_kg: number | string | null; completed: boolean; is_warmup: boolean }[] | null }[] | null;
+  } | null;
+}
+
+/**
+ * The sessions the listed records were set in, for the same checks: a record is only a best while the set that made
+ * it is not doubted, so its session is judged like one of the workouts on show.
+ */
+function recordLiftSessions(records: readonly RawRecord[], timeZone: string): SeenLiftSession[] {
+  return records.flatMap((r) => {
+    const lift = r.exercise;
+    const session = r.session;
+    if (!lift?.id || !session || session.status !== "completed") return [];
+    return (session.workout_exercises ?? [])
+      .filter((b) => b.exercise_id === lift.id && !b.skipped)
+      .map((b) => ({
+        slug: lift.slug,
+        exerciseId: lift.id!,
+        blockId: b.id ?? null,
+        date: isoDateInTz(new Date(session.started_at), timeZone),
+        sets: (b.sets ?? []).filter((x) => x.completed && !x.is_warmup).map((x) => ({ reps: x.reps, weightKg: x.weight_kg == null ? null : Number(x.weight_kg) })),
+      }));
+  });
 }
 
 export interface ActiveProgramRef {
@@ -153,7 +203,10 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
     supabase.from("workout_sessions").select("started_at").eq("user_id", userId).eq("status", "completed").gte("started_at", `${addDays(since120, -1)}T00:00:00Z`),
     supabase
       .from("personal_records")
-      .select("value, achieved_at, exercise:exercises(name, slug)")
+      // With the workout each record was set in, so the set that made it can be checked (recordLiftSessions).
+      .select(
+        "value, achieved_at, exercise:exercises(id, name, slug), session:workout_sessions(started_at, status, workout_exercises(id, exercise_id, skipped, sets:workout_sets(reps, weight_kg, completed, is_warmup)))",
+      )
       .eq("user_id", userId)
       .eq("record_type", "estimated_1rm")
       .order("value", { ascending: false })
@@ -199,9 +252,16 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
   ]);
 
   const a = answersRes.data;
+  const workouts = mapWorkouts(workoutsRes.data ?? [], tz);
+  const records = (prsRes.data ?? []) as unknown as RawRecord[];
+  // One more round: the program's current week, and the history of any lift whose sessions on show (the newest
+  // workouts and the listed records) cannot settle between them whether one of them is a typing mistake.
+  const [week, liftChecks] = await Promise.all([
+    programRef ? loadProgramWeek(supabase, programRef.programId, programRef.currentWeek) : null,
+    loadLiftChecks({ supabase, userId, timeZone: tz, today }, [...seenLiftSessions(workouts), ...recordLiftSessions(records, tz)]),
+  ]);
   let program: SnapshotProgram | null = null;
   if (programRef) {
-    const week = await loadProgramWeek(supabase, programRef.programId, programRef.currentWeek);
     program = {
       name: programRef.name,
       source: programRef.source,
@@ -276,12 +336,10 @@ export async function loadAthleteSnapshot(supabase: SupabaseClient, userId: stri
       .sort(([x], [y]) => x.localeCompare(y))
       .map(([date, d]) => ({ date, calories: Math.round(d.calories), protein: Math.round(d.protein), mealsLogged: d.meals.size })),
     program,
-    workouts: mapWorkouts(workoutsRes.data ?? [], tz),
+    workouts,
+    liftChecks,
     sessionDates: (datesRes.data ?? []).map((s) => isoDateInTz(new Date(s.started_at as string), tz)),
-    prs: (prsRes.data ?? []).map((r) => {
-      const ex = r.exercise as unknown as { name: string; slug: string } | null;
-      return { name: ex?.name ?? "Exercise", slug: ex?.slug ?? "", e1rmKg: Number(r.value), achievedOn: (r.achieved_at as string).slice(0, 10) };
-    }),
+    prs: records.map((r) => ({ name: r.exercise?.name ?? "Exercise", slug: r.exercise?.slug ?? "", e1rmKg: Number(r.value), achievedOn: r.achieved_at.slice(0, 10) })),
     weights: (weightsRes.data ?? []).map((w) => ({ date: w.recorded_on as string, kg: Number(w.weight_kg) })),
     // See stepRows above.
     steps: withoutHealthPlatformData(stepRows, shareHealthSteps).map((s) => ({ date: s.day, steps: s.steps })),

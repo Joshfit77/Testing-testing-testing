@@ -50,7 +50,11 @@ export interface RegionStats {
   year: PeriodStats;
   /** Weighted sets per week for the last 12 weeks (Monday starts), oldest first. */
   weekly: { weekStart: string; sets: number }[];
-  /** Best estimated 1RM per month (kg) of the region's most-logged loaded primary lift, last 12 months. */
+  /**
+   * Best estimated 1RM per month of the region's most-logged loaded primary lift, last 12 months. In kilograms as
+   * estimated (two decimal places): the screen converts to the member's unit and rounds once, as the lift's own
+   * screen does. Rounding the kilograms first showed a pound member 257.3 lb here and 257.2 lb there for one set.
+   */
   strength: { slug: string; name: string; points: { month: string; e1rmKg: number }[] } | null;
   records: MapRecord[];
 }
@@ -61,7 +65,7 @@ export interface PeriodStats {
   volumeKg: number;
   /** Workouts per week over the period. */
   perWeek: number;
-  /** Best estimated 1RM of the strength lift in the period (kg), when there is one. */
+  /** Best estimated 1RM of the strength lift in the period, when there is one: kilograms as estimated, not rounded for display. */
   bestE1rmKg: number | null;
 }
 
@@ -104,7 +108,7 @@ function period(sessions: MapSession[], region: BodyRegion, from: string, to: st
     }
     if (touched) workouts++;
   }
-  return { workouts, sets: round1(sets), volumeKg: Math.round(volume), perWeek: round1(workouts / (days / 7)), bestE1rmKg: best == null ? null : round1(best) };
+  return { workouts, sets: round1(sets), volumeKg: Math.round(volume), perWeek: round1(workouts / (days / 7)), bestE1rmKg: best };
 }
 
 /** The region's most-logged loaded primary lift in the last 12 months: the one whose strength trend is shown. */
@@ -173,7 +177,7 @@ export function regionStats(region: BodyRegion, input: { sessions: MapSession[];
         }
       }
     }
-    strength = { ...lift, points: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, v]) => ({ month, e1rmKg: round1(v) })) };
+    strength = { ...lift, points: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, e1rmKg]) => ({ month, e1rmKg })) };
   }
 
   // Best record of each type per exercise (the table keeps a history of records).

@@ -10,6 +10,7 @@ import { analyzeNutrition, WEIGHT_WINDOW_DAYS, type FoodLogItem, type MealType, 
 import type { ActivitySource } from "@/lib/domain/activities";
 import { healthAiSharingAllowed, healthPlatformNightsLeftOut, WELLNESS_SHARING_OFF_NOTE, wellnessAiAllowed, withHealthPlatformNote, withoutHealthPlatformData } from "@/lib/domain/health-ai-sharing";
 import { listSleepSessions } from "@/server/services/sleep";
+import { isAddedLoadLift, loadLiftHistory } from "./lift-checks";
 import { getActiveProgramRef } from "./snapshot";
 import { inertText } from "@/lib/ai/untrusted";
 
@@ -68,22 +69,8 @@ async function loadRecoveryInputs(ctx: AnalysisContext, from: string): Promise<{
 
 export async function loadLiftAnalysis(ctx: AnalysisContext, exercise: { id: string; slug: string; name: string }, weeks: number) {
   const start = windowStart(ctx.today, weeks);
-  const [{ data, error }, ref, recovery] = await Promise.all([
-    ctx.supabase
-      .from("workout_exercises")
-      .select("skipped, session:workout_sessions!inner(started_at, status), sets:workout_sets(reps, weight_kg, duration_seconds, rpe, completed, is_warmup)")
-      .eq("user_id", ctx.userId)
-      .eq("exercise_id", exercise.id)
-      .eq("skipped", false)
-      .eq("session.status", "completed")
-      .order("created_at", { ascending: false })
-      .limit(500),
-    getActiveProgramRef(ctx.supabase, ctx.userId),
-    loadRecoveryInputs(ctx, start),
-  ]);
-  if (error) throw error;
-  const rows = (data ?? []) as unknown as { session: { started_at: string }; sets: RawSet[] }[];
-  const sessions = rows.map((r) => ({ date: isoDateInTz(new Date(r.session.started_at), ctx.timeZone), sets: workingSets(r.sets) })).filter((s) => s.sets.length);
+  // The lift's history is the one every check on a logged set is made against (lift-checks.ts), read the same way.
+  const [sessions, ref, recovery] = await Promise.all([loadLiftHistory(ctx.supabase, ctx.userId, exercise.id, ctx.timeZone), getActiveProgramRef(ctx.supabase, ctx.userId), loadRecoveryInputs(ctx, start)]);
 
   let program = null;
   if (ref) {
@@ -99,7 +86,18 @@ export async function loadLiftAnalysis(ctx: AnalysisContext, exercise: { id: str
       completedDates: (done ?? []).map((d) => isoDateInTz(new Date(d.started_at as string), ctx.timeZone)),
     };
   }
-  const analysis = analyzeLiftProgress({ exercise, today: ctx.today, weeks, units: ctx.units, sessions, program, sleep: recovery.sleep, sleepNightsNotShared: recovery.sleepNightsNotShared, checkins: recovery.checkins });
+  const analysis = analyzeLiftProgress({
+    exercise,
+    today: ctx.today,
+    weeks,
+    units: ctx.units,
+    sessions,
+    addedLoad: isAddedLoadLift(exercise.slug),
+    program,
+    sleep: recovery.sleep,
+    sleepNightsNotShared: recovery.sleepNightsNotShared,
+    checkins: recovery.checkins,
+  });
   return recovery.withheld ? { ...analysis, wellness_data: WELLNESS_SHARING_OFF_NOTE } : withHealthPlatformNote(analysis, recovery.sleepNightsNotShared);
 }
 
@@ -155,10 +153,15 @@ export async function loadRecoverySummary(ctx: AnalysisContext, days: number) {
   return recovery.withheld ? { ...summary, wellness_data: WELLNESS_SHARING_OFF_NOTE } : withHealthPlatformNote(summary, recovery.sleepNightsNotShared);
 }
 
+/** How far back the coach's context loads weigh-ins (src/server/coach/snapshot.ts); analyze_nutrition checks the same span. */
+const WEIGH_IN_CHECK_DAYS = 90;
+
 /** Food log, water and weigh-ins for analyze_nutrition; the numbers are worked out by analyzeNutrition. */
 export async function loadNutritionAnalysis(ctx: AnalysisContext, days: number, targets: NutritionAnalysisInput["targets"]) {
   const start = addDays(ctx.today, -(days - 1));
-  const weightFrom = addDays(ctx.today, -(Math.max(days, WEIGHT_WINDOW_DAYS) - 1));
+  // The weigh-ins are checked over the same 90 days the coach's context checks, so both leave out the same entry;
+  // the trend then uses its own window of the weigh-ins that are kept.
+  const weightFrom = addDays(ctx.today, -Math.max(days - 1, WEIGHT_WINDOW_DAYS - 1, WEIGH_IN_CHECK_DAYS));
   const [{ data: items, error }, { data: water, error: wErr }, { data: weights, error: kgErr }, { data: latest }] = await Promise.all([
     ctx.supabase
       .from("meal_items")

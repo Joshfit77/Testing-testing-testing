@@ -213,11 +213,12 @@ export const LIMITS = {
   cacheCheckMaxTokens: 16,
   /**
    * The largest request, in bytes, of the cache check's cases the pilot runs (PILOT_CACHE_CASES), on each model, as the
-   * cases are built today with a little room: about 27,700 bytes (the Biblical deep study, larger model, 1-hour cache)
-   * and 82,800 (the coach chat, everyday model, 5-minute cache). A test keeps every case's request within them.
+   * cases are built today with a little room: about 27,800 bytes (the Biblical deep study, larger model, 1-hour cache)
+   * and 84,900 (the coach chat, everyday model, 5-minute cache; 83,200 when the pilot ran, before the coach's
+   * instructions on reply length and on records that look wrong). A test keeps every case's request within them.
    */
   cachePilotLargerRequestBytes: 28_000,
-  cachePilotEverydayRequestBytes: 84_000,
+  cachePilotEverydayRequestBytes: 86_000,
 } as const;
 
 /** The cache check's cases the pilot runs: its two smallest, one per model and per cache time, one per assistant. */

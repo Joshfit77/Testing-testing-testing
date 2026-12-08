@@ -6,6 +6,8 @@
  * part of a snapshot.
  */
 import { addDays } from "@/lib/domain/dates";
+import { doubtedSetIds, type DoubtedSession, type LiftChecks } from "@/lib/domain/lift-checks";
+import { bodyweightToUse, checkWeighIns } from "@/lib/domain/record-checks";
 import { dailyStreak, weeklyStreak } from "@/lib/domain/streak";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
@@ -17,6 +19,8 @@ import type { CoachMemory } from "./memory";
 import { FULL_DAY_MEALS } from "./nutrition-analysis";
 
 export interface SnapshotSet {
+  /** The set's database id, when it came from the log: how a verdict on the set (`liftChecks`) is matched to it. */
+  id?: string;
   reps: number | null;
   weightKg: number | null;
   seconds: number | null;
@@ -28,6 +32,9 @@ export interface SnapshotWorkoutExercise {
   name: string;
   skipped: boolean;
   skipReason: string | null;
+  /** Database ids of this logged block and of its exercise, when it came from the log. */
+  blockId?: string;
+  exerciseId?: string;
   /** Completed, non-warm-up sets only. */
   sets: SnapshotSet[];
 }
@@ -109,6 +116,12 @@ export interface AthleteSnapshot {
   program: SnapshotProgram | null;
   /** Newest first. */
   workouts: SnapshotWorkout[];
+  /**
+   * Which sets of the lifts in `workouts` and `prs` are probably typing mistakes, worked out from each lift's own
+   * history when the snapshot was loaded (src/server/coach/lift-checks.ts). The formatting here never judges the ten
+   * workouts by themselves: without this, nothing is left out.
+   */
+  liftChecks?: LiftChecks | null;
   /** All completed session dates over the last ~120 days (for adherence and streaks). */
   sessionDates: string[];
   prs: { name: string; slug: string; e1rmKg: number; achievedOn: string }[];
@@ -176,13 +189,24 @@ export interface LiftTrend {
   sessionsSinceBest: number;
 }
 
-/** e1RM trend per exercise across the given workouts (needs 2+ sessions with an e1RM). */
-export function liftTrends(workouts: SnapshotWorkout[]): LiftTrend[] {
+/** The sets that count: all of them, less any whose id is among the sets a verdict left out. */
+export function soundSets<S extends { id?: string | null }>(sets: S[], doubted: ReadonlySet<string> | null | undefined): S[] {
+  return doubted?.size ? sets.filter((x) => !(x.id && doubted.has(x.id))) : sets;
+}
+
+/**
+ * e1RM trend per exercise across the given workouts (needs 2+ sessions with an e1RM).
+ *
+ * `doubted` holds the database ids of sets that are probably typing mistakes (`doubtedSetIds` of the verdicts worked
+ * out from each lift's own history). They are left out of the trend; whoever shows it names them, so they are never
+ * silently dropped. The workouts given here are not judged by themselves.
+ */
+export function liftTrends(workouts: SnapshotWorkout[], doubted?: ReadonlySet<string> | null): LiftTrend[] {
   const series = new Map<string, { name: string; points: { date: string; e1rm: number }[] }>();
   for (const w of [...workouts].sort((a, b) => a.date.localeCompare(b.date))) {
     for (const e of w.exercises) {
       if (e.skipped) continue;
-      const top = topSet(e.sets);
+      const top = topSet(soundSets(e.sets, doubted));
       if (!top?.e1rmKg) continue;
       const s = series.get(e.slug) ?? { name: e.name, points: [] };
       s.points.push({ date: w.date, e1rm: top.e1rmKg });
@@ -214,18 +238,89 @@ export function liftTrends(workouts: SnapshotWorkout[]): LiftTrend[] {
   return out.sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name));
 }
 
+interface BestE1rm {
+  name: string;
+  slug: string;
+  e1rmKg: number;
+  achievedOn: string;
+  /** How many doubted sessions of the lift this best is given without (0 when no stored record was set aside). */
+  leftOut: number;
+}
+
+/** Room for the two decimals a stored record keeps, when it is compared with an estimate worked out afresh. */
+const RECORD_EPS_KG = 0.005;
+
+/**
+ * The "Best e1RMs" entries: the stored records, except that a record made by a doubted set is never given as a best.
+ * A lift with doubted sessions gets one entry, its best estimated 1-rep max with those sets left out (from the lift's
+ * own history, the figure analyze_lift_progress reports), or no entry when nothing else has an estimate (`dropped`).
+ * Every set above the best of a lift's sound sessions is a doubted one, so a stored record above that figure was made
+ * by one.
+ */
+function bestE1rms(s: Pick<AthleteSnapshot, "prs" | "liftChecks">): { entries: BestE1rm[]; dropped: Set<string> } {
+  const out: BestE1rm[] = [];
+  const replaced = new Set<string>();
+  const dropped = new Set<string>();
+  for (const r of s.prs) {
+    const usualBestKg = s.liftChecks?.doubted.find((d) => d.slug === r.slug)?.usualBestKg;
+    if (usualBestKg == null) {
+      out.push({ ...r, leftOut: 0 });
+      continue;
+    }
+    if (replaced.has(r.slug)) continue;
+    replaced.add(r.slug);
+    const mine = s.prs.filter((x) => x.slug === r.slug);
+    const stored = mine.filter((x) => x.e1rmKg <= usualBestKg + RECORD_EPS_KG).sort((a, b) => b.e1rmKg - a.e1rmKg)[0];
+    const known = s.liftChecks?.lifts[r.slug];
+    const fromHistory = known?.read && known.bestE1rmKg != null && known.bestDate ? { e1rmKg: known.bestE1rmKg, achievedOn: known.bestDate } : null;
+    const best = fromHistory && (!stored || fromHistory.e1rmKg >= stored.e1rmKg - RECORD_EPS_KG) ? fromHistory : stored;
+    // Only when a stored record was in fact set aside does the entry say so, with how many doubted sessions the lift has.
+    const setAside = mine.some((x) => x.e1rmKg > usualBestKg + RECORD_EPS_KG);
+    const leftOut = setAside ? (s.liftChecks?.doubted.filter((d) => d.slug === r.slug).length ?? 0) : 0;
+    if (best) out.push({ name: r.name, slug: r.slug, e1rmKg: best.e1rmKg, achievedOn: best.achievedOn, leftOut });
+    else if (setAside) dropped.add(r.slug);
+  }
+  // The stored records arrive highest first; a lift whose entry was worked out afresh is put back in that order.
+  return { entries: replaced.size ? out.sort((a, b) => b.e1rmKg - a.e1rmKg) : out, dropped };
+}
+
+/**
+ * The doubted sessions to name to the coach: those among the workouts shown, and every doubted session of a lift
+ * whose best e1RM is given without them (the record they hold is not listed, so the coach must know why).
+ */
+function mistakesToName(s: Pick<AthleteSnapshot, "workouts" | "prs" | "liftChecks">, bests: { entries: BestE1rm[]; dropped: Set<string> }): { name: string; entry: DoubtedSession }[] {
+  const all = s.liftChecks?.doubted ?? [];
+  if (!all.length) return [];
+  const names = new Map<string, string>();
+  const shown = new Set<string>();
+  for (const wo of s.workouts) {
+    for (const e of wo.exercises) {
+      if (!names.has(e.slug)) names.set(e.slug, e.name);
+      for (const x of e.sets) if (x.id) shown.add(x.id);
+    }
+  }
+  for (const r of s.prs) if (!names.has(r.slug)) names.set(r.slug, r.name);
+  const recordHeld = new Set([...bests.entries.filter((b) => b.leftOut).map((b) => b.slug), ...bests.dropped]);
+  return all
+    .filter((d) => d.setIds.some((id) => shown.has(id)) || recordHeld.has(d.slug))
+    .map((entry) => ({ name: names.get(entry.slug) ?? entry.slug, entry }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.entry.date.localeCompare(b.entry.date));
+}
+
 /** Weekly bodyweight change from the oldest to the newest entry in the last ~4 weeks (kg/week). */
-export function bodyweightTrend(weights: { date: string; kg: number }[], today: string): { latestKg: number; changeKg: number; perWeekKg: number; days: number } | null {
+export function bodyweightTrend(all: { date: string; kg: number }[], today: string): { latestKg: number; latestDate: string; changeKg: number; perWeekKg: number; days: number } | null {
+  // A weigh-in that can't sit beside the ones around it (a mistyped figure, a unit mix-up) is not part of the trend.
+  const weights = checkWeighIns(all).kept;
   if (!weights.length) return null;
   const sorted = [...weights].sort((a, b) => a.date.localeCompare(b.date));
   const latest = sorted[sorted.length - 1]!;
   const windowStart = addDays(today, -28);
   const recent = sorted.filter((w) => w.date >= windowStart);
   const first = recent.length >= 2 ? recent[0]! : sorted.length >= 2 ? sorted[0]! : null;
-  if (!first || first.date === latest.date) return { latestKg: latest.kg, changeKg: 0, perWeekKg: 0, days: 0 };
+  if (!first || first.date === latest.date) return { latestKg: latest.kg, latestDate: latest.date, changeKg: 0, perWeekKg: 0, days: 0 };
   const days = Math.max(1, Math.round((Date.parse(latest.date) - Date.parse(first.date)) / 86_400_000));
   const changeKg = latest.kg - first.kg;
-  return { latestKg: latest.kg, changeKg: round(changeKg, 2), perWeekKg: round((changeKg / days) * 7, 2), days };
+  return { latestKg: latest.kg, latestDate: latest.date, changeKg: round(changeKg, 2), perWeekKg: round((changeKg / days) * 7, 2), days };
 }
 
 /** Sessions in the last 28 days vs. the planned days per week. */
@@ -310,7 +405,11 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   else missing.push("sex");
   if (s.heightCm) known.push(u === "imperial" ? `${Math.floor(s.heightCm / 2.54 / 12)}'${Math.round((s.heightCm / 2.54) % 12)}"` : `${s.heightCm} cm`);
   else missing.push("height");
-  if (s.weights.length) known.push(`bodyweight ${w(s.weights[s.weights.length - 1]!.kg)}`);
+  // The same weigh-in the trend and the calculator work from: never one the bodyweight lines below call doubtful.
+  const usable = bodyweightToUse(s.weights);
+  const newestRaw = s.weights.reduce<string | null>((d, x) => (d == null || x.date > d ? x.date : d), null);
+  if (usable) known.push(`bodyweight ${w(usable.kg)}${usable.date !== newestRaw ? ` (weighed ${usable.date}; a later weigh-in is in doubt, see below)` : ""}`);
+  else if (s.weights.length) known.push("bodyweight unclear (two weigh-ins disagree, see below)");
   const profileParts = [known.join(", "), missing.length ? `not on file: ${missing.join(", ")}` : "", s.weights.length ? "" : "no bodyweight logged in the last 90 days"];
   lines.push(`Profile: ${profileParts.filter(Boolean).join("; ")}.`);
   const goalBits = [answer(s.goal), `experience ${answer(s.experience)}`];
@@ -367,11 +466,30 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   }
 
   // Bodyweight
-  const bw = bodyweightTrend(s.weights, s.today);
+  const weighIns = checkWeighIns(s.weights);
+  const bw = weighIns.conflict ? null : bodyweightTrend(s.weights, s.today);
+  if (weighIns.conflict) {
+    const c = weighIns.conflict;
+    lines.push(
+      `Bodyweight: the last two weigh-ins can't both be right (${w(c.earlier.kg)} on ${c.earlier.date}, ${w(c.later.kg)} on ${c.later.date}): one is probably mistyped. Ask which is correct before using either; give no per-kilogram figure or weight trend until then.`,
+    );
+  }
+  if (weighIns.newestDoubted) {
+    const nd = weighIns.newestDoubted;
+    const rate = nd.days >= 7 ? `${nd.perWeekPct >= 0 ? "+" : ""}${nd.perWeekPct}% of bodyweight a week` : `over only ${nd.days} day${nd.days === 1 ? "" : "s"}`;
+    lines.push(
+      `Newest weigh-in in doubt: ${w(nd.weighIn.kg)} on ${nd.weighIn.date} against ${w(nd.lastKept.kg)} on ${nd.lastKept.date} (${nd.changeKg >= 0 ? "+" : ""}${w(nd.changeKg)}, ${nd.changePct >= 0 ? "+" : ""}${nd.changePct}%, ${rate}). If it is right, that change is too fast to be safe: ask the member which it is.`,
+    );
+  }
+  if (weighIns.outliers.length) {
+    lines.push(
+      `Possible weigh-in mistakes, left out of the trend (ask the member to check them; they may be real): ${weighIns.outliers.map((o) => `${w(o.kg)} on ${o.date} against about ${w(o.usualKg)} around it`).join("; ")}.`,
+    );
+  }
   if (bw && bw.days > 0) {
-    lines.push(`Bodyweight trend: ${w(bw.latestKg)} now, ${bw.changeKg >= 0 ? "+" : ""}${w(bw.changeKg)} over ${bw.days} days (${bw.perWeekKg >= 0 ? "+" : ""}${fmtWeight(bw.perWeekKg, u, 2)}/week).`);
+    lines.push(`Bodyweight trend: ${w(bw.latestKg)} ${weighIns.newestDoubted ? `on ${bw.latestDate}` : "now"}, ${bw.changeKg >= 0 ? "+" : ""}${w(bw.changeKg)} over ${bw.days} days (${bw.perWeekKg >= 0 ? "+" : ""}${fmtWeight(bw.perWeekKg, u, 2)}/week).`);
   } else if (bw) {
-    lines.push(`Bodyweight: ${w(bw.latestKg)} (one entry).`);
+    lines.push(`Bodyweight: ${w(bw.latestKg)} (one entry${weighIns.newestDoubted ? `, ${bw.latestDate}` : ""}).`);
   }
 
   // Program
@@ -397,18 +515,34 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
   // Workouts
   const max = opts.maxWorkouts ?? 10;
   const workouts = s.workouts.slice(0, max);
+  // Sets that are probably typing mistakes, as judged from each lift's own history when the snapshot was loaded.
+  const doubted = doubtedSetIds(s.liftChecks);
+  const bests = bestE1rms(s);
+  const mistakes = mistakesToName(s, bests);
+  const mistakesLine = mistakes.length
+    ? `Possible logging mistakes, left out of the top sets and trends here: ${mistakes
+        .map((m) => {
+          const d = m.entry;
+          const more = d.moreSets ? ` and ${d.moreSets} more set${d.moreSets === 1 ? "" : "s"} that day` : "";
+          return `${inertText(m.name, 80)} ${d.date} ${describeSet({ reps: d.reps, weightKg: d.weightKg, seconds: null, rpe: d.rpe }, u)}${more} [${w(d.levelKg)}, against a best of ${w(d.usualBestKg)} in their other sessions]`;
+        })
+        .join("; ")}. Each is far above the member's other sessions with that lift. Say which entry it is and ask them to check or correct it in that workout; don't treat it as a record or coach from it, and don't say it is certainly wrong.`
+    : "";
   if (workouts.length) {
     lines.push(`Recent workouts (newest first, top set per exercise, e1RM in brackets):`);
     for (const wo of workouts) {
       const parts = wo.exercises.map((e) => {
         if (e.skipped) return `${inertText(e.name, 80)} skipped${e.skipReason ? ` (reason given: "${inertText(e.skipReason, 160)}")` : ""}`;
-        const top = topSet(e.sets);
-        if (!top) return `${inertText(e.name, 80)} no sets`;
+        // A set that is probably mistyped is not shown as the top set; it is listed under the workouts instead.
+        const sound = soundSets(e.sets, doubted);
+        const top = topSet(sound);
+        if (!top) return `${inertText(e.name, 80)} ${sound.length < e.sets.length ? `${e.sets.length}s (see possible logging mistakes)` : "no sets"}`;
         return `${inertText(e.name, 80)} ${e.sets.length}s top ${describeSet(top, u)}${top.e1rmKg ? ` [${w(top.e1rmKg)}]` : ""}`;
       });
       lines.push(`- ${wo.date} ${inertText(wo.name, 80)}: ${parts.join("; ")}`);
     }
-    const trends = liftTrends(s.workouts).slice(0, 6);
+    if (mistakesLine) lines.push(mistakesLine);
+    const trends = liftTrends(s.workouts, doubted).slice(0, 6);
     if (trends.length) {
       lines.push(
         `e1RM trends: ${trends
@@ -418,8 +552,11 @@ export function formatAthleteContext(s: AthleteSnapshot, opts: { maxWorkouts?: n
     }
   } else {
     lines.push("Workouts: none logged yet.");
+    if (mistakesLine) lines.push(mistakesLine);
   }
-  if (s.prs.length) lines.push(`Best e1RMs: ${s.prs.map((r) => `${inertText(r.name, 80)} ${w(r.e1rmKg)} (${r.achievedOn})`).join("; ")}.`);
+  if (bests.entries.length) {
+    lines.push(`Best e1RMs: ${bests.entries.map((r) => `${inertText(r.name, 80)} ${w(r.e1rmKg)} (${r.achievedOn}${r.leftOut ? `, not counting the possible logging mistake${r.leftOut === 1 ? "" : "s"} named above` : ""})`).join("; ")}.`);
+  }
 
   // Other signals
   // Days left out because they aren't shared with the AI were logged: the coach is told they exist, and the average
@@ -474,7 +611,7 @@ const DELOAD_AFTER_WEEKS = 4;
  * Starter questions tailored to the athlete's data (shown on an empty chat, and as examples when the coach can't be
  * used). A member with no history gets beginner-safe questions; "Plan my deload" waits for 4+ weeks of training.
  */
-export function suggestedQuestions(s: Pick<AthleteSnapshot, "workouts" | "program" | "targets" | "goal" | "weights" | "today" | "sessionDates">): string[] {
+export function suggestedQuestions(s: Pick<AthleteSnapshot, "workouts" | "program" | "targets" | "goal" | "weights" | "today" | "sessionDates" | "liftChecks">): string[] {
   const next = s.program?.days.find((d) => d.dayNumber === s.program!.nextDay) ?? null;
   if (!s.workouts.length && !s.sessionDates.length) {
     const out: string[] = [BEGINNER_QUESTIONS[0], BEGINNER_QUESTIONS[1]];
@@ -488,7 +625,7 @@ export function suggestedQuestions(s: Pick<AthleteSnapshot, "workouts" | "progra
     return out;
   }
   const out: string[] = [];
-  const trends = liftTrends(s.workouts);
+  const trends = liftTrends(s.workouts, doubtedSetIds(s.liftChecks));
   const stalled = trends.find((t) => t.sessionsSinceBest >= 2 || t.changePct <= 0);
   if (stalled) out.push(`Why did my ${stalled.name.toLowerCase()} stall?`);
   else if (trends[0]) out.push(`How should I progress my ${trends[0].name.toLowerCase()} next week?`);

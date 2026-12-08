@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { HOLD, LIMITS, heavyMemberMonth, perTurn, worstChatRequest, worstMemberMonth } from "../../scripts/ai-eval/cost-model";
+import { HOLD, LIMITS, MEASURED, PREFIX, heavyMemberMonth, perTurn, worstChatRequest, worstMemberMonth } from "../../scripts/ai-eval/cost-model";
+import { buildSystemBlocks } from "@/lib/coach/prompt";
+import { coachToolDefinitions } from "@/lib/coach/tools";
 import { EXPECTED_COST_MICROS, sustainableAiBudget } from "@/lib/domain/ai-economics";
 
 /**
@@ -58,5 +60,38 @@ describe("cost model: a heavy member's month under the server's budget rule", ()
   it("the most a month can cost is the budget, less two larger-model holds, plus two larger-model chats at their ceiling", () => {
     expect(worstMemberMonth(1.4)).toBeCloseTo(1.4 - 2 * HOLD.smart + 2 * worstChatRequest("smart"), 6);
     expect(worstMemberMonth(2.5) - worstMemberMonth(1.4)).toBeCloseTo(1.1, 6);
+  });
+});
+
+/**
+ * The model prices every coach request from the size of the part all members share: the tool definitions and the
+ * cached instructions. Those sizes are measured figures kept in the model, and the instructions keep growing, so a
+ * figure measured once goes quietly out of date and every cost built on it comes out low. This holds the two figures
+ * to the prompt and tools the app sends today: when either is more than 3% away, measure again and update the model
+ * (scripts/ai-eval/cost-model.ts says how).
+ */
+describe("cost model: the shared part of a coach request is the size the app sends today", () => {
+  const CHARS_PER_TOKEN = 3.1; // the model's own estimate, the same for every size in it
+  // Exactly what the coach service sends and caches (src/server/services/ai-coach.ts): the system blocks marked for the
+  // cache, and the tool definitions as JSON.
+  const liveSystemChars = buildSystemBlocks({ contextText: "" }).filter((b) => b.cache_control).reduce((n, b) => n + b.text.length, 0);
+  const liveToolChars = JSON.stringify(coachToolDefinitions()).length;
+  const compare = (modelTokens: number, liveChars: number) => {
+    const liveTokens = Math.round(liveChars / CHARS_PER_TOKEN);
+    return { model_tokens: modelTokens, live_tokens: liveTokens, live_characters: liveChars, drift_pct: Math.round((Math.abs(modelTokens - liveTokens) / liveTokens) * 1000) / 10 };
+  };
+
+  it("the cached instructions are within 3% of the live size", () => {
+    const seen = compare(MEASURED.cachedSystemTokens, liveSystemChars);
+    expect(seen.drift_pct, JSON.stringify(seen)).toBeLessThanOrEqual(3);
+  });
+
+  it("the tool definitions are within 3% of the live size", () => {
+    const seen = compare(MEASURED.toolTokens, liveToolChars);
+    expect(seen.drift_pct, JSON.stringify(seen)).toBeLessThanOrEqual(3);
+  });
+
+  it("the cached part of a chat request is the two together, and a program draft sends no tools", () => {
+    expect(PREFIX).toEqual({ chat: MEASURED.toolTokens + MEASURED.cachedSystemTokens, plan: MEASURED.cachedSystemTokens });
   });
 });

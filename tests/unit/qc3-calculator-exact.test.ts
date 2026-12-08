@@ -4,6 +4,8 @@
  * Every expected value here was worked out by hand from the formula and checked again in a separate Python script (kept
  * with the Phase 5 evidence), never read back from the app:
  *   Epley e1RM = weight × (1 + reps ÷ 30); one rep is the weight itself; loadable steps are 2.5 kg and 5 lb.
+ *   The estimate is given to one decimal, as every screen of the app shows it. Until 8 December 2026 the calculator
+ *   gave two (116.67, 126.67, 133.33 below), so the coach could quote a different figure from the screen for one set.
  *   Mifflin–St Jeor = 10 × kg + 6.25 × cm − 5 × age, + 5 for men and − 161 for women (the midpoint, − 78, when
  *   neither is recorded), times the activity factor (1.2, 1.375, 1.55, 1.725). 7,700 kcal per kg of weekly change;
  *   a deficit of at most 1,000 kcal a day and 25% of maintenance; floors of 1,500 kcal (men, or not recorded) and
@@ -29,9 +31,9 @@ describe("e1rm: Epley, weight × (1 + reps ÷ 30)", () => {
     // weight, reps, unit, e1RM, nearest loadable
     [100, 1, "kg", 100, 100],
     [100, 3, "kg", 110, 110],
-    [100, 5, "kg", 116.67, 117.5],
-    [100, 8, "kg", 126.67, 127.5],
-    [100, 10, "kg", 133.33, 132.5],
+    [100, 5, "kg", 116.7, 117.5],
+    [100, 8, "kg", 126.7, 127.5],
+    [100, 10, "kg", 133.3, 132.5],
     [100, 12, "kg", 140, 140],
     [225, 5, "lb", 262.5, 265],
     [315, 3, "lb", 346.5, 345],

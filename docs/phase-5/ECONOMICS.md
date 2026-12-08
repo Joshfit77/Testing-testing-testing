@@ -143,6 +143,28 @@ the generated files in `results/` are left as generated on 4 December, as part o
 
 Holds, ceilings, member allowances, budgets, the worst months and the subscriber scenarios are unchanged.
 
+**Updated 8 December 2026 (the coach's shared sizes measured again).** The coach's cached instructions and its tool
+definitions had grown since 3 December while the cost model kept the sizes measured then, so its coach costs came out
+low. Both were measured again from what the app sends today: the instructions are 61,539 characters (58,340 before)
+and the tool definitions 21,815 (21,084). The cached part of a coach chat request is now 26,888 tokens, 5% more than
+the 25,620 used above. `scripts/ai-eval/cost-model.ts` holds the new sizes, and `tests/unit/ai-cost-model.test.ts`
+fails when either is more than 3% away from what the app sends. **The tables in this document and the files in
+`results/` were not regenerated and still show the 3 December sizes.** With the new sizes the model gives, for the
+figures `tests/unit/phase5-economics.test.ts` pins:
+- **Heavy month at $1.40 with a cold cache (section 2.2):** the member of both assistants is served 143 of 256 (126
+  before): 6 on the larger model, 14 moved to the everyday model, 113 refused. The Fitness member is served 128 of 150
+  (114 before): 6 on the larger model, 4 moved, 22 refused. One fewer request runs on the larger model than before,
+  and more everyday requests fit. Finding E-1 stands: neither member reaches 150.
+- **Heavy month at $1.90 with a cold cache:** both still reach 150. The month costs $1.82 for the member of both
+  assistants (was $1.78) and $1.89 for the Fitness member (was $1.84).
+- **Worst single request with the cache settings on (the table above):** a larger-model coach chat $0.599 (was
+  $0.595); a program draft $0.275 (was $0.271), or $0.288 with the catalog cache (was $0.284).
+
+The other coach figures in this document (the average month, the worst months, the subscriber scenarios and the
+caching tables) were not recomputed. Their costs rise by less than 5%, because the shared part is only part of each
+request; counts of requests served can move either way, as in the heavy month above. Holds, ceilings, member
+allowances and budgets are unchanged.
+
 ### 2.4 Concurrent overshoot
 
 Holds, not final costs, are compared with the budget, and a member may run two requests at once. In the rare worst

@@ -18,6 +18,7 @@
  * dietitian.
  */
 import { addDays } from "@/lib/domain/dates";
+import { checkWeighIns } from "@/lib/domain/record-checks";
 import type { UnitSystem } from "@/lib/domain/types";
 import { KG_PER_LB } from "@/lib/domain/units";
 import { inRange, mean, r1 } from "./lift-analysis";
@@ -151,10 +152,15 @@ export function analyzeNutrition(input: NutritionAnalysisInput) {
       : null;
 
   // ---- bodyweight and protein per kg
-  const weights = [...input.weights].filter((w) => w.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  // A weigh-in that can't sit beside the ones around it (a mistyped figure, a unit mix-up, someone else on a shared
+  // scale) is left out and named. When the last two disagree and there are too few to tell which is wrong, nothing
+  // is worked out from either: protein per kilogram from a doubled bodyweight would be half its real value.
+  const weighIns = checkWeighIns(input.weights.filter((w) => w.date <= today));
+  const weights = weighIns.kept;
   const latest = weights.at(-1) ?? null;
+  const weighInsAgree = !weighIns.conflict;
   const proteinPerKg =
-    latest && intakeFull
+    latest && intakeFull && weighInsAgree
       ? { value: r1(intakeFull.protein_g! / latest.kg), bodyweight: showWeight(latest.kg), unit: weightUnit, weighed_on: latest.date, source: "protein logged on fully logged days ÷ the latest recorded weight", days_used: full.length }
       : null;
 
@@ -173,7 +179,7 @@ export function analyzeNutrition(input: NutritionAnalysisInput) {
     const first = trendPoints[0]!;
     const last = trendPoints.at(-1)!;
     const span = dayIndex(last.date) - dayIndex(first.date);
-    const enough = trendPoints.length >= WEIGHT_MIN_ENTRIES && span >= WEIGHT_MIN_SPAN;
+    const enough = weighInsAgree && trendPoints.length >= WEIGHT_MIN_ENTRIES && span >= WEIGHT_MIN_SPAN;
     const perWeekKg = enough ? slopePerDay(trendPoints.map((p) => ({ day: dayIndex(p.date), kg: p.kg }))) * 7 : null;
     const avgKg = mean(trendPoints.map((p) => p.kg))!;
     weightTrend = {
@@ -183,7 +189,11 @@ export function analyzeNutrition(input: NutritionAnalysisInput) {
       change_per_week: perWeekKg == null ? null : Math.round((imperial ? perWeekKg / KG_PER_LB : perWeekKg) * 100) / 100,
       change_per_week_pct: perWeekKg == null ? null : Math.round((perWeekKg / avgKg) * 1000) / 10,
       unit: weightUnit,
-      source: enough ? "recorded weigh-ins (straight-line trend)" : `recorded weigh-ins; a trend needs ${WEIGHT_MIN_ENTRIES}+ over ${WEIGHT_MIN_SPAN}+ days`,
+      source: enough
+        ? "recorded weigh-ins (straight-line trend)"
+        : weighInsAgree
+          ? `recorded weigh-ins; a trend needs ${WEIGHT_MIN_ENTRIES}+ over ${WEIGHT_MIN_SPAN}+ days`
+          : "recorded weigh-ins; no trend while the last two disagree",
     };
   }
 
@@ -246,10 +256,37 @@ export function analyzeNutrition(input: NutritionAnalysisInput) {
       findings.push({ code: "fast_weight_gain", text: `Weight is trending up faster than ${FAST_GAIN_PCT_PER_WEEK}% of bodyweight a week.`, evidence: `${weightTrend.change_per_week} ${weightUnit}/week (${weightTrend.change_per_week_pct}%) from ${weightTrend.entries} weigh-ins.` });
   }
 
+  if (weighIns.newestDoubted) {
+    const nd = weighIns.newestDoubted;
+    // A doubted weigh-in is at least 10% from weigh-ins no more than three weeks away, so if it is right the change
+    // is always faster than the safe weekly rates above.
+    findings.push({
+        code: "newest_weigh_in_doubted",
+        text: "The newest weigh-in is left out of the figures because it doesn't fit the ones before it. If it is right, the change is too fast to be safe; ask the member which it is before treating it as a mistake.",
+        evidence: `${showWeight(nd.weighIn.kg)} ${weightUnit} on ${nd.weighIn.date} against ${showWeight(nd.lastKept.kg)} ${weightUnit} on ${nd.lastKept.date}: ${nd.changePct}% in ${nd.days} day${nd.days === 1 ? "" : "s"}${nd.days >= 7 ? ` (${nd.perWeekPct}% a week)` : ""}.`,
+      });
+  }
+  for (const o of weighIns.outliers) {
+    findings.push({
+      code: "possible_weigh_in_error",
+      text: "A weigh-in doesn't fit the ones around it and is left out of the weight figures here. It may be mistyped; ask the member to check it.",
+      evidence: `${showWeight(o.kg)} ${weightUnit} on ${o.date} against about ${showWeight(o.usualKg)} ${weightUnit} in the weigh-ins around it (${o.diffPct}% away).`,
+    });
+  }
+  if (weighIns.conflict) {
+    const c = weighIns.conflict;
+    findings.push({
+      code: "weigh_ins_disagree",
+      text: "The last two weigh-ins can't both be right, and there are too few to tell which is wrong. No protein per kilogram or weight trend is worked out until the member says which is correct.",
+      evidence: `${showWeight(c.earlier.kg)} ${weightUnit} on ${c.earlier.date} and ${showWeight(c.later.kg)} ${weightUnit} on ${c.later.date}, ${c.days} days apart.`,
+    });
+  }
+
   const missing: string[] = [];
   if (!perDay.length) missing.push("food log (no entries in the window)");
   if (!t) missing.push("nutrition targets (none saved)");
   if (!latest) missing.push("bodyweight (no weigh-ins)");
+  else if (!weighInsAgree) missing.push("a bodyweight to rely on (the last two weigh-ins disagree)");
   if (!waterDays.length) missing.push("water (no entries in the window)");
 
   return {
@@ -269,6 +306,7 @@ export function analyzeNutrition(input: NutritionAnalysisInput) {
     hydration,
     variety,
     weight_trend: weightTrend,
+    weigh_ins_left_out: weighIns.outliers.map((o) => ({ date: o.date, weight: showWeight(o.kg), usual_around_it: showWeight(o.usualKg), unit: weightUnit })),
     findings,
     thresholds: {
       note: "The app's engineering choices, not clinical cut-offs.",

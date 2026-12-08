@@ -8,6 +8,8 @@ import { programDays, programExercisesOnDays } from "@/server/services/training"
 import { analyzeTraining, type ReviewInput, type ReviewProgram, type ReviewWorkout, type TrainingChange, type TrainingReview } from "@/lib/domain/adaptive-training";
 import type { UnitSystem } from "@/lib/domain/types";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
+import type { LiftChecks } from "@/lib/domain/lift-checks";
+import { loadLiftChecks, type SeenLiftSession } from "@/server/coach/lift-checks";
 import { getActiveProgramRef } from "@/server/coach/snapshot";
 import { logError } from "@/server/log";
 
@@ -23,10 +25,11 @@ interface RawSession {
   started_at: string;
   program_day_id: string | null;
   workout_exercises: {
+    id?: string;
     exercise_id: string;
     skipped: boolean;
     exercise: { slug: string; name: string; category: string; primary_muscles: string[]; secondary_muscles: string[]; equipment: string[] } | null;
-    sets: { reps: number | null; weight_kg: number | string | null; rpe: number | string | null; completed: boolean; is_warmup: boolean }[];
+    sets: { id?: string; reps: number | null; weight_kg: number | string | null; rpe: number | string | null; completed: boolean; is_warmup: boolean }[];
   }[];
 }
 
@@ -36,12 +39,25 @@ export function upcomingWeek(ref: { currentWeek: number; currentDay: number; dur
   return Math.min(ref.durationWeeks, ref.currentWeek + 1);
 }
 
+export interface ReviewInputOptions {
+  /**
+   * The input is going to the AI provider (the coach's training-review tool). Nights a health platform or wearable
+   * supplied are then left out unless the member has allowed sharing them (migration 079). The member's own review
+   * screens pass nothing and see every night.
+   */
+  forAiProvider?: boolean;
+  /** What a coach turn already knows about which sets are doubted, so a lift's history is not read twice in a turn. */
+  knownLiftChecks?: LiftChecks | null;
+  /** A lift (exercise slug) to judge even if it was logged only once in the eight weeks: the one a target load is for. */
+  alwaysCheckLift?: string;
+}
+
 /**
- * `forAiProvider`: the input is going to the AI provider (the coach's training-review tool). Nights a health platform
- * or wearable supplied are then left out unless the member has allowed sharing them (migration 079). The member's own
- * review screens pass nothing and see every night.
+ * The review reads the last eight weeks, but whether a set in them is a typing mistake is judged against the lift's
+ * whole history (`liftChecks` on the input). That history is read only for a lift the review reports on (two or more
+ * sessions in the eight weeks) whose sessions there cannot settle the question between them.
  */
-export async function loadReviewInput(supabase: SupabaseClient, userId: string, opts: { forAiProvider?: boolean } = {}): Promise<{ input: ReviewInput; timeZone: string }> {
+export async function loadReviewInput(supabase: SupabaseClient, userId: string, opts: ReviewInputOptions = {}): Promise<{ input: ReviewInput; timeZone: string }> {
   const { data: profile } = await supabase.from("profiles").select("unit_system, timezone, sleep_goal_minutes, wellness_consent_at, ai_data_consent_at, health_ai_share_consent_at").eq("id", userId).maybeSingle();
   const timeZone = (profile?.timezone as string) || "UTC";
   const today = isoDateInTz(new Date(), timeZone);
@@ -51,7 +67,7 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
     supabase
       .from("workout_sessions")
       .select(
-        "started_at, program_day_id, workout_exercises(exercise_id, skipped, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name, category, primary_muscles, secondary_muscles, equipment), sets:workout_sets(reps, weight_kg, rpe, completed, is_warmup))",
+        "started_at, program_day_id, workout_exercises(id, exercise_id, skipped, exercise:exercises!workout_exercises_exercise_id_fkey(slug, name, category, primary_muscles, secondary_muscles, equipment), sets:workout_sets(id, reps, weight_kg, rpe, completed, is_warmup))",
       )
       .eq("user_id", userId)
       .eq("status", "completed")
@@ -68,13 +84,32 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
   if (sessionsRes.error) throw sessionsRes.error;
   const sessions = (sessionsRes.data ?? []) as unknown as RawSession[];
 
-  // What the program prescribed in each logged session (by program day and exercise).
+  // The sessions of each lift in the eight weeks, as the checks on logged sets read them. Only lifts the review
+  // reports on are judged: it gives no figure for a lift logged once.
+  const seen: SeenLiftSession[] = sessions.flatMap((s) =>
+    (s.workout_exercises ?? [])
+      .filter((e) => !e.skipped && e.exercise)
+      .map((e) => ({
+        slug: e.exercise!.slug,
+        exerciseId: e.exercise_id,
+        blockId: e.id ?? null,
+        date: isoDateInTz(new Date(s.started_at), timeZone),
+        sets: (e.sets ?? []).filter((x) => x.completed && !x.is_warmup).map((x) => ({ reps: x.reps, weightKg: x.weight_kg == null ? null : Number(x.weight_kg) })),
+      }))
+      .filter((e) => e.sets.length),
+  );
+  const timesLogged = new Map<string, number>();
+  for (const x of seen) timesLogged.set(x.slug, (timesLogged.get(x.slug) ?? 0) + 1);
+  const toJudge = seen.filter((x) => (timesLogged.get(x.slug) ?? 0) >= 2 || x.slug === opts.alwaysCheckLift);
+
+  // What the program prescribed in each logged session (by program day and exercise), and the verdicts, together.
   const dayIds = [...new Set(sessions.map((s) => s.program_day_id).filter((d): d is string => Boolean(d)))];
   const prescribed = new Map<string, { reps: string | null; rpe: number | null }>();
-  if (dayIds.length) {
-    const { data } = await supabase.from("program_exercises").select("day_id, exercise_id, reps, rpe").in("day_id", dayIds);
-    for (const r of data ?? []) prescribed.set(`${r.day_id}:${r.exercise_id}`, { reps: (r.reps as string | null) ?? null, rpe: r.rpe == null ? null : Number(r.rpe) });
-  }
+  const [prescribedRes, liftChecks] = await Promise.all([
+    dayIds.length ? supabase.from("program_exercises").select("day_id, exercise_id, reps, rpe").in("day_id", dayIds) : null,
+    loadLiftChecks({ supabase, userId, timeZone, today }, toJudge, opts.knownLiftChecks),
+  ]);
+  for (const r of prescribedRes?.data ?? []) prescribed.set(`${r.day_id}:${r.exercise_id}`, { reps: (r.reps as string | null) ?? null, rpe: r.rpe == null ? null : Number(r.rpe) });
 
   const workouts: ReviewWorkout[] = sessions.map((s) => ({
     date: isoDateInTz(new Date(s.started_at), timeZone),
@@ -89,7 +124,7 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
         equipment: e.exercise!.equipment ?? [],
         sets: (e.sets ?? [])
           .filter((x) => x.completed && !x.is_warmup)
-          .map((x) => ({ reps: x.reps, weightKg: x.weight_kg == null ? null : Number(x.weight_kg), rpe: x.rpe == null ? null : Number(x.rpe) })),
+          .map((x) => ({ id: x.id, reps: x.reps, weightKg: x.weight_kg == null ? null : Number(x.weight_kg), rpe: x.rpe == null ? null : Number(x.rpe) })),
         prescribed: s.program_day_id ? (prescribed.get(`${s.program_day_id}:${e.exercise_id}`) ?? null) : null,
       }))
       .filter((e) => e.sets.length),
@@ -152,6 +187,7 @@ export async function loadReviewInput(supabase: SupabaseClient, userId: string, 
       goal: (answersRes.data?.primary_goal as string | null) ?? null,
       goalChangedAfterProgramStart: goalChanged,
       workouts,
+      liftChecks,
       program,
       // Check-ins are wellness data: for the AI provider they are used only with wellness consent (and the AI consent).
       // The member's own review screens are unchanged.

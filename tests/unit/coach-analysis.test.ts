@@ -3,7 +3,7 @@ import { addDays } from "@/lib/domain/dates";
 import { analyzeLiftProgress, type AnalysisSession, type CheckinInput, type LiftAnalysisInput, type SleepNightInput } from "@/lib/coach/lift-analysis";
 import { summarizeRunning, type RunRecord } from "@/lib/coach/running-summary";
 import { summarizeRecovery } from "@/lib/coach/recovery-summary";
-import { toolActivityLabel, validateToolInput } from "@/lib/coach/tools";
+import { coachToolDefinitions, toolActivityLabel, validateToolInput } from "@/lib/coach/tools";
 import { executeCoachTool, type ToolContext } from "@/server/coach/tools";
 import { athleteFixture, fakeSupabase } from "./fixtures/coach-fixtures";
 
@@ -173,6 +173,75 @@ const run = (daysAgo: number, km: number | null, minutesPerKm = 6, source: RunRe
   movingS: Math.round((km ?? 5) * minutesPerKm * 60),
   perceivedEffort: null,
   ...extra,
+});
+
+describe("analyze_lift_progress: the longer view", () => {
+  const DAY = "2026-12-07";
+  const squat = (sessions: AnalysisSession[]) => analyzeLiftProgress(base(sessions, { today: DAY, exercise: { slug: "back-squat", name: "Back Squat" } }));
+  const one = (date: string, kg: number): AnalysisSession => ({ date, sets: [{ reps: 5, weightKg: kg, rpe: 8 }] });
+  const daysAgo = (d: number, kg: number) => one(addDays(DAY, -d), kg);
+
+  it("says how far back it reaches, and sums up older sessions instead of dropping them", () => {
+    // Three years of weekly squats: 180 kg × 5 through the first year (from 13 December 2023), 120 kg × 5 since.
+    const a = squat(Array.from({ length: 156 }, (_, i) => one(addDays("2023-12-13", i * 7), i < 52 ? 180 : 120)));
+    expect(a.sessions_total).toBe(156);
+    // The lift's best is from the first year: 180 × (1 + 5/30) = 210.
+    expect(a.records).toMatchObject({ best_e1rm: 210, best_e1rm_date: "2023-12-13" });
+    expect(a.long_term.first_session).toBe("2023-12-13");
+    // Eight blocks of 13 weeks reach back two years, to 10 December 2024, and hold 104 of the 156 sessions.
+    expect(a.long_term.blocks).toHaveLength(8);
+    expect(a.long_term.blocks[0]).toMatchObject({ from: "2024-12-10", sessions: 13, best_e1rm: 140 });
+    expect(a.long_term.blocks.reduce((n, b) => n + b.sessions, 0)).toBe(104);
+    // The other 52 are summed up, with their best, so the view does not read as "140 all along".
+    expect(a.long_term.earlier).toEqual({ from: "2023-12-13", to: "2024-12-09", sessions: 52, best_e1rm: 210 });
+    // The change is between the blocks, and the note says so and says what the blocks cover.
+    expect(a.long_term.change_pct).toBe(0);
+    expect(a.long_term.note).toContain("at most 8 blocks, the last 104 weeks (about 2 years)");
+    expect(a.long_term.note).toContain('The 52 sessions before 2024-12-10 are not in the blocks; "earlier" sums them up.');
+    expect(a.long_term.note).toContain('change_pct compares the oldest and the newest block that have an e1RM, and does not reach back into "earlier".');
+    expect(a.long_term.note).not.toMatch(/whole log/);
+    expect(a.rules).not.toMatch(/whole log/);
+    expect(a.rules).toMatch(/long_term[^.]*about the last 2 years[^.]*long_term\.earlier/);
+  });
+
+  it("has no earlier entry when the blocks reach back to the first session", () => {
+    const a = squat(Array.from({ length: 60 }, (_, i) => daysAgo((59 - i) * 7, 100 + Math.floor(i / 4) * 2.5)));
+    expect(a.long_term.blocks.map((b) => b.sessions)).toEqual([8, 13, 13, 13, 13]);
+    expect(a.long_term.earlier).toBeNull();
+    expect(a.long_term.note).toContain("The blocks reach back to the first session.");
+    expect(a.long_term.change_pct).toBe(31.7);
+    expect(squat([]).long_term).toMatchObject({ first_session: null, blocks: [], earlier: null, change_pct: null });
+  });
+
+  it("gives no long-term change from a single session in a block, and says how many there were", () => {
+    // One session 100 days ago and one 5 days ago: the tool already says two sessions are too few to judge a trend.
+    const a = squat([daysAgo(100, 100), daysAgo(5, 120)]);
+    expect(ids(a.findings)).toEqual(["insufficient_data"]);
+    expect(a.e1rm).toBeNull();
+    expect(a.long_term.blocks.map((b) => [b.sessions, b.best_e1rm])).toEqual([[1, 116.7], [1, 140]]);
+    expect(a.long_term.change_pct).toBeNull();
+    expect(a.long_term.note).toContain("change_pct is not given: it would compare the oldest and the newest block with an e1RM, which hold 1 and 1 sessions with one; each needs at least 2.");
+  });
+
+  it("gives the change once each compared block has two sessions, and not while either has one", () => {
+    expect(squat([daysAgo(100, 100), daysAgo(93, 100), daysAgo(12, 120), daysAgo(5, 120)]).long_term.change_pct).toBe(20);
+    const oneOlder = squat([daysAgo(100, 100), daysAgo(12, 120), daysAgo(5, 120)]).long_term;
+    expect(oneOlder.change_pct).toBeNull();
+    expect(oneOlder.note).toContain("which hold 1 and 2 sessions with one; each needs at least 2.");
+    const oneNewer = squat([daysAgo(100, 100), daysAgo(93, 100), daysAgo(5, 120)]).long_term;
+    expect(oneNewer.change_pct).toBeNull();
+    expect(oneNewer.note).toContain("which hold 2 and 1 sessions with one; each needs at least 2.");
+    // A session with no set an e1RM can be estimated from (20 reps) does not make a block comparable.
+    const noEstimate = squat([daysAgo(100, 100), { date: addDays(DAY, -93), sets: [{ reps: 20, weightKg: 60, rpe: 8 }] }, daysAgo(12, 120), daysAgo(5, 120)]).long_term;
+    expect(noEstimate.blocks[0]).toMatchObject({ sessions: 2, best_e1rm: 116.7 });
+    expect(noEstimate.change_pct).toBeNull();
+  });
+
+  it("the tool's description says what the longer view covers", () => {
+    const description = coachToolDefinitions().find((t) => t.name === "analyze_lift_progress")!.description!;
+    expect(description).not.toMatch(/whole log/);
+    expect(description).toContain("the longer view by 13-week block (the last two years; older sessions summed up)");
+  });
 });
 
 describe("get_running_summary", () => {

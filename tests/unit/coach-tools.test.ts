@@ -131,7 +131,8 @@ describe("tool input validation", () => {
 describe("calculator", () => {
   const profile = { units: "metric" as const, sex: "male" as const, age: 34, heightCm: 178, weightKg: 83, goal: "lose_fat" as const, diet: "balanced" as const, activity: "light" as const, weeklyChangeKg: -0.5 };
   it("estimates 1RM, percentages and plate loading", () => {
-    expect(runCalculation({ ...calcBase, operation: "e1rm", weight: 100, reps: 5 }, profile)).toMatchObject({ unit: "kg", e1rm: 116.67, rounded_loadable: 117.5 });
+    // One decimal, as the app shows the estimate everywhere (two, 116.67, until 8 December 2026).
+    expect(runCalculation({ ...calcBase, operation: "e1rm", weight: 100, reps: 5 }, profile)).toMatchObject({ unit: "kg", e1rm: 116.7, rounded_loadable: 117.5 });
     expect(runCalculation({ ...calcBase, operation: "percent_of_1rm", weight: 140, percent: 85 }, profile)).toMatchObject({ exact: 119, loadable: 120 });
     expect(runCalculation({ ...calcBase, operation: "plates", weight: 142.5 }, profile)).toMatchObject({ bar: 20, perSide: [25, 25, 10, 1.25], loaded: 142.5, remainder: 0 });
     expect(platesPerSide(225, 45, "lb")).toEqual({ perSide: [45, 45], loaded: 225, remainder: 0 });

@@ -268,9 +268,15 @@ describe("I3: the cached prompt prefix is byte-identical", () => {
   it("pins the static prompt, the identity block, the tool definitions and the plan instructions (as at abfe7e0d)", () => {
     // The static prompt changed on purpose after Stage P (SD-002): chest symptoms that came on with exercise are assessed
     // the same day, even once they have eased (tests/unit/coach-knowledge-consistency.test.ts). Was 880bb935….
-    expect(sha256(COACH_STATIC_PROMPT)).toBe("c1280fa43535b9761575bf413ebe2bfb02d8041c434c6bdfb74a82f8819bda8c");
+    // It changed on purpose again on 7 December 2026: reply length matched to the question, figures quoted as given, and
+    // what to do with a record that looks wrong (tests/unit/coach-reply-length.test.ts, record-checks.test.ts). Was c1280fa4….
+    // And on 8 December 2026: the estimate of a logged set is quoted, not worked out again, and a reply that comes with a
+    // card has one rule (tests/unit/coach-number-consistency.test.ts, coach-reply-length.test.ts). Was c0678485….
+    expect(sha256(COACH_STATIC_PROMPT)).toBe("af3b000055d4e8fee769de4d999a12d546ca0a91d7e9af00657301bdec372322");
     expect(sha256(CHRISTIAN_IDENTITY_INSTRUCTIONS)).toBe("dbea0df835ef99cb4bf105a939abf30a9c8d44d2f56151ac6357200118d5deca");
-    expect(sha256(JSON.stringify(coachToolDefinitions()))).toBe("56253703624cf09d02c9d2f9937261b5d93dd99e212f40000bcbc545cd7f4975");
+    // The same day: analyze_lift_progress describes its 13-week view and possible_logging_error. Was 56253703….
+    // 8 December 2026: it says how far back that view reaches (the last two years, older sessions summed up). Was c41a49cd….
+    expect(sha256(JSON.stringify(coachToolDefinitions()))).toBe("b272443ed901d1742755a8a3efe598ff64ad623d21a159061618ff60046fdbd5");
     expect(sha256(PLAN_INSTRUCTIONS)).toBe("8a63b445b166461d68105b5b38b450f463650a2911aafd4a669ac89e27074317");
   });
 

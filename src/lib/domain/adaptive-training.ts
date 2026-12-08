@@ -12,11 +12,14 @@ import { z } from "zod";
 import { addDays } from "./dates";
 import { nightsFromHealthPlatform } from "./health-ai-sharing";
 import { BODY_REGION_LABELS, LOWER_BODY, countsTowardVolume, primaryRegions, regionShares, WEEKLY_SET_RANGES, type BodyRegion } from "./body-regions";
+import { doubtedSetIds, type LiftChecks } from "./lift-checks";
 import { estimateOneRepMax } from "./strength";
 import { displayWeight, KG_PER_LB, weightUnit } from "./units";
 import type { Equipment, UnitSystem } from "./types";
 
 export interface ReviewSet {
+  /** The set's database id, when it came from the log: how a verdict on the set (`liftChecks`) is matched to it. */
+  id?: string;
   reps: number | null;
   weightKg: number | null;
   rpe: number | null;
@@ -104,6 +107,13 @@ export interface ReviewInput {
    * sleep is read, although entries made before consent was withdrawn can still exist, so "none logged" would be wrong.
    */
   sleep?: ReviewSleep | null;
+  /**
+   * Which logged sets are probably typing mistakes, worked out from each lift's own history when the input was
+   * loaded (src/server/coach/lift-checks.ts). The review reads eight weeks, and eight weeks cannot tell a mistake from
+   * a return to a level the member held before them, so it never judges its own window: without this, nothing is
+   * left out.
+   */
+  liftChecks?: LiftChecks | null;
 }
 
 export type TrainingChange =
@@ -301,15 +311,36 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
 
   // Lifts: e1RM trend and plateaus -------------------------------------------------------------------------------
   const series = new Map<string, { name: string; ex: ReviewExercise; points: { date: string; e1rm: number; top: number; sets: ReviewSet[]; prescribed: ReviewExercise["prescribed"] }[] }>();
+  // A set far above every other session with the lift is more likely mistyped than lifted (record-checks). It is
+  // left out of the loads and estimates below and named in dataGaps: one slipped digit would otherwise be the "best"
+  // that every later session falls short of, and a reset would be recommended for a stall that never happened.
+  // Which sets those are comes with the input, judged against the lift's whole history (input.liftChecks).
+  const logged = new Map<string, { date: string; ex: ReviewExercise }[]>();
   for (const wo of workouts) {
     for (const e of wo.exercises) {
-      const e1 = bestE1rm(e.sets);
-      const top = topWeight(e.sets);
+      const sessions = logged.get(e.slug) ?? [];
+      sessions.push({ date: wo.date, ex: e });
+      logged.set(e.slug, sessions);
+    }
+  }
+  const doubted = doubtedSetIds(input.liftChecks);
+  for (const [slug, sessions] of logged) {
+    const inWindow = new Set(sessions.flatMap((x) => x.ex.sets.map((y) => y.id)));
+    for (const d of (input.liftChecks?.doubted ?? []).filter((x) => x.slug === slug && x.setIds.some((id) => inWindow.has(id)))) {
+      const more = d.moreSets;
+      dataGaps.push(
+        `${sessions[0]!.ex.name} on ${d.date} has ${w(d.weightKg)} × ${d.reps} logged${more ? `, and ${more} more set${more === 1 ? "" : "s"} that day above your other sessions` : ""}, an estimated 1-rep max of ${w(d.levelKg)} against a best of ${w(d.usualBestKg)} in your other sessions. In case ${more ? "they were" : "it was"} mistyped ${more ? "they are" : "it is"} left out of this review: open that workout to check ${more ? "them" : "it"}.`,
+      );
+    }
+    for (const { date, ex: e } of sessions) {
+      const sets = doubted.size ? e.sets.filter((x) => !(x.id && doubted.has(x.id))) : e.sets;
+      const e1 = bestE1rm(sets);
+      const top = topWeight(sets);
       if (e1 == null || top == null) continue;
-      const s = series.get(e.slug) ?? { name: e.name, ex: e, points: [] };
-      s.points.push({ date: wo.date, e1rm: e1, top, sets: e.sets, prescribed: e.prescribed });
+      const s = series.get(slug) ?? { name: e.name, ex: e, points: [] };
+      s.points.push({ date, e1rm: e1, top, sets, prescribed: e.prescribed });
       s.ex = e;
-      series.set(e.slug, s);
+      series.set(slug, s);
     }
   }
   const lifts: TrainingReview["lifts"] = [];
@@ -327,9 +358,11 @@ export function analyzeTraining(input: ReviewInput): TrainingReview {
       slug,
       name: s.name,
       sessions: s.points.length,
-      firstE1rmKg: round(first.e1rm, 1),
-      lastE1rmKg: round(last.e1rm, 1),
-      bestE1rmKg: round(s.points[bestIdx]!.e1rm, 1),
+      // As estimated (kilograms to two places): rounded once, where it is shown, in the member's unit. Rounding the
+      // kilograms to one place first showed a pound member 257.3 lb here and 257.2 lb on the lift's own screen.
+      firstE1rmKg: first.e1rm,
+      lastE1rmKg: last.e1rm,
+      bestE1rmKg: s.points[bestIdx]!.e1rm,
       changePct: round(((last.e1rm - first.e1rm) / first.e1rm) * 100, 1),
       sessionsSinceBest,
       plateau: s.points.length >= 4 && span >= 21 && sessionsSinceBest >= 3,

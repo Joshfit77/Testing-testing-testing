@@ -144,7 +144,9 @@ describe("muscle map statistics", () => {
       { slug: "back-squat", name: "Barbell Back Squat", recordType: "estimated_1rm" as const, value: 120, weightKg: 100, reps: 6, date: "2026-10-20", primary: ["quadriceps", "glutes"] },
     ];
     const chest = regionStats("chest", { sessions, records, today: TODAY });
-    expect(chest.strength).toMatchObject({ slug: "bench-press", points: [{ month: "2026-09", e1rmKg: 87.5 }, { month: "2026-10", e1rmKg: 93.3 }] });
+    // The month's best is kept as the estimate itself (93.33 kg) and rounded once where it is shown. It was rounded
+    // here first (93.3) until 8 December 2026, which made a member who reads pounds see a different figure on the map.
+    expect(chest.strength).toMatchObject({ slug: "bench-press", points: [{ month: "2026-09", e1rmKg: 87.5 }, { month: "2026-10", e1rmKg: 93.33 }] });
     expect(chest.records).toHaveLength(1);
     expect(chest.records[0]!.value).toBe(93.33);
     expect(chest.weekly).toHaveLength(12);

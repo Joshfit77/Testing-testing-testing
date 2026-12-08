@@ -6,7 +6,9 @@ import { isDietType } from "@/lib/domain/diets";
 import type { Sex } from "@/lib/domain/nutrition";
 import { PRIMARY_GOALS, type Equipment, type PrimaryGoal } from "@/lib/domain/types";
 import { displayWeight, KG_PER_LB, weightUnit } from "@/lib/domain/units";
-import { describeSet, liftTrends, topSet, type AthleteSnapshot } from "@/lib/coach/context";
+import { describeSet, liftTrends, soundSets, topSet, type AthleteSnapshot } from "@/lib/coach/context";
+import { doubtedSetIds, loggingErrorEntry, type DoubtedSession } from "@/lib/domain/lift-checks";
+import { bodyweightToUse, setLevel } from "@/lib/domain/record-checks";
 import { WELLNESS_SHARING_OFF_NOTE, withHealthPlatformNote } from "@/lib/domain/health-ai-sharing";
 import {
   ANALYSIS_DEFAULTS,
@@ -30,7 +32,8 @@ import { loadLiftAnalysis, loadNutritionAnalysis, loadRecoverySummary, loadRunni
 import { describeExercise, type ExerciseRecord } from "@/lib/coach/exercise-details";
 import { FULL_DAY_MEALS, MEAL_TYPES } from "@/lib/coach/nutrition-analysis";
 import { planMemberFromSnapshot } from "@/lib/coach/plan-review";
-import { getActiveProgramRef, loadProgramWeek, mapWorkouts, WORKOUT_SELECT } from "./snapshot";
+import { loadLiftChecks, loadLiftVerdict, type LiftCheckContext } from "./lift-checks";
+import { getActiveProgramRef, loadProgramWeek, mapWorkouts, seenLiftSessions, WORKOUT_SELECT } from "./snapshot";
 import { inertText } from "@/lib/ai/untrusted";
 
 /**
@@ -76,6 +79,19 @@ function units(ctx: ToolContext) {
   return { u, unit: weightUnit(u), w: (kg: number) => displayWeight(kg, u) };
 }
 
+const liftCheckCtx = (ctx: ToolContext): LiftCheckContext => ({ supabase: ctx.supabase, userId: ctx.userId, timeZone: ctx.timeZone, today: ctx.snapshot.today });
+
+/**
+ * What a tool result says beside figures that leave a doubted set out. The same entry, in the same shape, is reported
+ * by every tool that meets the set (`possible_logging_error`), so the coach never has two readings of one session.
+ */
+const LOGGING_ERROR_NOTE =
+  "possible_logging_error marks sets far above the member's other sessions with that lift, more likely mistyped than lifted. They are shown as logged and left out of the top set, the estimates, the trend and the bests here. Say which entry it is and ask them to check or correct it in that workout; don't call it a record or measure from it, and don't say it is certainly wrong: it may be real.";
+
+/** The doubted entry that holds one of these sets, if any. */
+const doubtIn = (doubted: readonly DoubtedSession[], sets: readonly { id?: string }[]): DoubtedSession | undefined =>
+  doubted.find((d) => d.setIds.some((id) => sets.some((x) => x.id === id)));
+
 /** Escape LIKE wildcards in user/model-provided search text. */
 const likeSafe = (s: string) => s.replace(/[%_\\,()]/g, " ").trim();
 
@@ -92,22 +108,26 @@ async function getRecentWorkouts(ctx: ToolContext, input: ToolInput<"get_recent_
   if (error) return fail("Couldn't load workouts.");
   const { u, unit, w } = units(ctx);
   const workouts = mapWorkouts(data ?? [], ctx.timeZone);
-  return ok({
-    unit,
-    days: input.days,
-    count: workouts.length,
-    workouts: workouts.map((wo) => ({
-      date: wo.date,
-      name: inertText(wo.name, CAP.name),
-      volume: w(wo.volumeKg),
-      exercises: wo.exercises.map((e) => {
-        const exercise = inertText(e.name, CAP.name);
-        if (e.skipped) return { exercise, slug: e.slug, skipped: e.skipReason == null ? true : inertText(e.skipReason, CAP.skipReason) };
-        const top = topSet(e.sets);
-        return { exercise, slug: e.slug, sets: e.sets.map((s) => describeSet(s, u)), e1rm: top?.e1rmKg ? w(top.e1rmKg) : null };
-      }),
-    })),
-  });
+  // Whether a set here is a typing mistake is judged from its lift's own history, not from these workouts alone; what
+  // the context already found out this turn is reused.
+  const checks = await loadLiftChecks(liftCheckCtx(ctx), seenLiftSessions(workouts), ctx.snapshot.liftChecks);
+  const doubted = doubtedSetIds(checks);
+  let marked = false;
+  const out = workouts.map((wo) => ({
+    date: wo.date,
+    name: inertText(wo.name, CAP.name),
+    volume: w(wo.volumeKg),
+    exercises: wo.exercises.map((e) => {
+      const exercise = inertText(e.name, CAP.name);
+      if (e.skipped) return { exercise, slug: e.slug, skipped: e.skipReason == null ? true : inertText(e.skipReason, CAP.skipReason) };
+      const sound = soundSets(e.sets, doubted);
+      const top = topSet(sound);
+      const doubt = sound.length < e.sets.length ? doubtIn(checks.doubted, e.sets) : undefined;
+      if (doubt) marked = true;
+      return { exercise, slug: e.slug, sets: e.sets.map((s) => describeSet(s, u)), e1rm: top?.e1rmKg ? w(top.e1rmKg) : null, ...(doubt ? { possible_logging_error: loggingErrorEntry(doubt, u) } : {}) };
+    }),
+  }));
+  return ok({ unit, days: input.days, count: workouts.length, workouts: out, ...(marked ? { note: LOGGING_ERROR_NOTE } : {}) });
 }
 
 async function resolveExercise(ctx: ToolContext, query: string): Promise<{ id: string; slug: string; name: string } | null> {
@@ -129,17 +149,27 @@ async function resolveExercise(ctx: ToolContext, query: string): Promise<{ id: s
 async function getExerciseHistory(ctx: ToolContext, input: ToolInput<"get_exercise_history">): Promise<ToolOutcome> {
   const ex = await resolveExercise(ctx, input.exercise);
   if (!ex) return fail(`No exercise matches "${input.exercise}". Try search_exercises to find the slug.`);
-  const [{ data, error }, { data: prs }] = await Promise.all([
+  const [{ data, error }, { data: prs }, verdict] = await Promise.all([
     ctx.supabase
       .from("workout_exercises")
-      .select("skipped, skip_reason, session:workout_sessions!inner(started_at, status, name), sets:workout_sets(set_number, reps, weight_kg, duration_seconds, rpe, completed, is_warmup)")
+      .select("skipped, skip_reason, session:workout_sessions!inner(started_at, status, name), sets:workout_sets(id, set_number, reps, weight_kg, duration_seconds, rpe, completed, is_warmup)")
       .eq("user_id", ctx.userId)
       .eq("exercise_id", ex.id)
       .eq("session.status", "completed")
       .limit(300),
     ctx.supabase.from("personal_records").select("record_type, value, weight_kg, reps, achieved_at").eq("user_id", ctx.userId).eq("exercise_id", ex.id),
+    // Which of the lift's sets are probably typing mistakes, judged from its whole history (the one
+    // analyze_lift_progress reads), not from the sessions listed here.
+    loadLiftVerdict(liftCheckCtx(ctx), ex, ctx.snapshot.liftChecks).catch(() => null),
   ]);
-  if (error) return fail("Couldn't load the exercise history.");
+  if (error || !verdict) return fail("Couldn't load the exercise history.");
+  const doubted = new Set(verdict.doubted.flatMap((d) => d.setIds));
+  // Every set above the best of the lift's sound sessions is a doubted one, so a record above it was made by one.
+  const usualBestKg = verdict.doubted[0]?.usualBestKg ?? null;
+  const recordDoubted = (p: { weight_kg: unknown; reps: unknown }) => {
+    const level = usualBestKg == null || p.weight_kg == null || p.reps == null ? null : setLevel({ weightKg: Number(p.weight_kg), reps: Number(p.reps) });
+    return level != null && level > usualBestKg! + 0.005;
+  };
   const rows = ((data ?? []) as unknown as { skipped: boolean; skip_reason: string | null; session: { started_at: string; name: string }; sets: RawSet[] }[])
     .sort((a, b) => b.session.started_at.localeCompare(a.session.started_at))
     .slice(0, input.sessions);
@@ -148,7 +178,7 @@ async function getExerciseHistory(ctx: ToolContext, input: ToolInput<"get_exerci
     const sets = r.sets
       .filter((s) => s.completed && !s.is_warmup)
       .sort((a, b) => a.set_number - b.set_number)
-      .map((s) => ({ reps: s.reps, weightKg: s.weight_kg == null ? null : Number(s.weight_kg), seconds: s.duration_seconds, rpe: s.rpe == null ? null : Number(s.rpe) }));
+      .map((s) => ({ id: s.id, reps: s.reps, weightKg: s.weight_kg == null ? null : Number(s.weight_kg), seconds: s.duration_seconds, rpe: s.rpe == null ? null : Number(s.rpe) }));
     return {
       date: isoDateInTz(new Date(r.session.started_at), ctx.timeZone),
       workout: inertText(r.session.name, CAP.name),
@@ -156,14 +186,20 @@ async function getExerciseHistory(ctx: ToolContext, input: ToolInput<"get_exerci
       sets,
     };
   });
-  const trend = liftTrends(sessions.filter((s) => !s.skipped).map((s) => ({ date: s.date, name: "", volumeKg: 0, exercises: [{ slug: ex.slug, name: ex.name, skipped: false, skipReason: null, sets: s.sets }] })))[0];
+  const trend = liftTrends(
+    sessions.filter((s) => !s.skipped).map((s) => ({ date: s.date, name: "", volumeKg: 0, exercises: [{ slug: ex.slug, name: ex.name, skipped: false, skipReason: null, sets: s.sets }] })),
+    doubted,
+  )[0];
   return ok({
     exercise: inertText(ex.name, CAP.name),
     slug: ex.slug,
     unit,
     sessions_found: sessions.length,
     sessions: sessions.map((s) => {
-      const top = topSet(s.sets);
+      // What was logged is listed as logged; a doubted set is not the session's top set or its estimate.
+      const sound = soundSets(s.sets, doubted);
+      const top = topSet(sound);
+      const doubt = sound.length < s.sets.length ? doubtIn(verdict.doubted, s.sets) : undefined;
       return {
         date: s.date,
         workout: s.workout,
@@ -172,6 +208,7 @@ async function getExerciseHistory(ctx: ToolContext, input: ToolInput<"get_exerci
         top_set: top ? describeSet(top, u) : null,
         e1rm: top?.e1rmKg ? w(top.e1rmKg) : null,
         working_sets: s.sets.length,
+        ...(doubt ? { possible_logging_error: loggingErrorEntry(doubt, u) } : {}),
       };
     }),
     trend: trend
@@ -183,11 +220,22 @@ async function getExerciseHistory(ctx: ToolContext, input: ToolInput<"get_exerci
       ...(p.weight_kg ? { weight: w(Number(p.weight_kg)) } : {}),
       ...(p.reps ? { reps: p.reps } : {}),
       date: (p.achieved_at as string).slice(0, 10),
+      ...(recordDoubted(p) ? { possible_logging_error: true } : {}),
     })),
+    // Named whenever the lift has a doubted entry, whether or not it is among the sessions listed: the stored records
+    // above still hold it, and the trend leaves it out.
+    ...(verdict.doubted.length
+      ? {
+          possible_logging_errors: verdict.doubted.map((d) => loggingErrorEntry(d, u)),
+          best_e1rm: verdict.bestE1rmKg != null && verdict.bestDate ? { value: w(verdict.bestE1rmKg), date: verdict.bestDate } : null,
+          note: `${LOGGING_ERROR_NOTE} best_e1rm is the lift's best without them; a record marked possible_logging_error was made by one.`,
+        }
+      : {}),
   });
 }
 
 interface RawSet {
+  id?: string;
   set_number: number;
   reps: number | null;
   weight_kg: number | string | null;
@@ -393,7 +441,7 @@ function calcProfile(ctx: ToolContext) {
     sex: (s.sex as Sex | null) ?? null,
     age: s.age,
     heightCm: s.heightCm,
-    weightKg: s.weights.at(-1)?.kg ?? null,
+    weightKg: bodyweightToUse(s.weights)?.kg ?? null,
     goal: s.goal && (PRIMARY_GOALS as readonly string[]).includes(s.goal) ? (s.goal as PrimaryGoal) : null,
     diet: isDietType(s.dietType) ? s.dietType : null,
     activity: isActivityLevel(s.activity) ? s.activity : null,
@@ -450,7 +498,7 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
 }
 
 function proposeNutritionTargets(ctx: ToolContext, input: ToolInput<"propose_nutrition_targets">): ToolOutcome {
-  const errors = checkNutritionTargets(input, { sex: (ctx.snapshot.sex as Sex | null) ?? null, weightKg: ctx.snapshot.weights.at(-1)?.kg ?? null, maintenance: ctx.snapshot.budget?.maintenance ?? null });
+  const errors = checkNutritionTargets(input, { sex: (ctx.snapshot.sex as Sex | null) ?? null, weightKg: bodyweightToUse(ctx.snapshot.weights)?.kg ?? null, maintenance: ctx.snapshot.budget?.maintenance ?? null });
   if (errors.length) return fail(`Targets rejected: ${errors.join(" ")} Adjust and try again, or explain to the athlete.`);
   const t = ctx.snapshot.targets;
   const proposal: CoachProposal = {
@@ -479,7 +527,7 @@ function proposeBodyweightLog(ctx: ToolContext, input: ToolInput<"propose_bodywe
 async function getTrainingReviewTool(ctx: ToolContext): Promise<ToolOutcome> {
   // Goes to the AI provider: imported sleep only with the member's separate permission (migration 079), with a count
   // of the nights left out. Check-ins and sleep only with wellness consent (loadReviewInput leaves them out otherwise).
-  const { input: loaded } = await loadReviewInput(ctx.supabase, ctx.userId, { forAiProvider: true });
+  const { input: loaded } = await loadReviewInput(ctx.supabase, ctx.userId, { forAiProvider: true, knownLiftChecks: ctx.snapshot.liftChecks });
   // The program's name and goals are the member's own text in a program they made; the review quotes both.
   const input = loaded.program
     ? { ...loaded, program: { ...loaded.program, name: inertText(loaded.program.name, CAP.name), goals: loaded.program.goals.slice(0, 20).map((g) => inertText(g, CAP.answer)) } }
@@ -506,16 +554,33 @@ async function proposeTargetLoad(ctx: ToolContext, input: ToolInput<"propose_tar
   const { data: ex } = await ctx.supabase.from("exercises").select("slug, name").eq("slug", input.exercise_slug).eq("is_published", true).maybeSingle();
   if (!ex) return fail(`"${input.exercise_slug}" isn't in the exercise catalog. Use a slug from search_exercises or the context.`);
   const kg = Math.round((input.unit === "kg" ? input.weight : input.weight * KG_PER_LB) * 100) / 100;
-  // Stay close to what the athlete has actually lifted, when there's a recent record.
-  const { input: review } = await loadReviewInput(ctx.supabase, ctx.userId);
-  const tops = review.workouts.flatMap((w) => w.exercises.filter((e) => e.slug === ex.slug).flatMap((e) => e.sets.map((x) => x.weightKg ?? 0)));
+  // Stay close to what the athlete has actually lifted, when there's a recent record. A set that is probably a typing
+  // mistake (judged from the lift's own history) is not what they lifted: the comparison uses the other sets.
+  const { input: review } = await loadReviewInput(ctx.supabase, ctx.userId, { knownLiftChecks: ctx.snapshot.liftChecks, alwaysCheckLift: ex.slug as string });
+  const doubted = doubtedSetIds(review.liftChecks, ex.slug as string);
+  const logged = review.workouts.flatMap((w) => w.exercises.filter((e) => e.slug === ex.slug).flatMap((e) => e.sets));
+  const leftOut = (review.liftChecks?.doubted ?? []).filter((d) => d.slug === ex.slug && d.setIds.some((id) => logged.some((x) => x.id === id)));
+  const tops = soundSets(logged, doubted).map((x) => x.weightKg ?? 0);
   const best = tops.length ? Math.max(...tops) : 0;
+  const errors = leftOut.map((d) => loggingErrorEntry(d, review.units));
+  if (!best && leftOut.length) {
+    return {
+      content: JSON.stringify({
+        error: "Their only recent sets of this lift may be mistyped, so there is no recent top set to measure a target from. Ask them to check that entry first, or explain instead.",
+        possible_logging_errors: errors,
+      }),
+      isError: true,
+    };
+  }
   if (best > 0 && (kg > best * 1.15 || kg < best * 0.5)) {
     return fail(`That's far from their recent top set of ${displayWeight(best, review.units)} ${weightUnit(review.units)}. Suggest a load within one step of what they've logged, or explain instead.`);
   }
   const change: TrainingChange = { kind: "exercise_target", exerciseSlug: ex.slug as string, exerciseName: ex.name as string, weightKg: kg, reps: input.reps };
   const display = `${displayWeight(kg, ctx.snapshot.units)} ${weightUnit(ctx.snapshot.units)}${input.reps ? ` × ${input.reps}` : ""}`;
-  return proposed({ kind: "training_change", change, summary: `Target for ${ex.name as string}: ${display}`, reason: input.reason, units: ctx.snapshot.units }, { based_on_recent_top_set: best ? displayWeight(best, review.units) : null });
+  return proposed(
+    { kind: "training_change", change, summary: `Target for ${ex.name as string}: ${display}`, reason: input.reason, units: ctx.snapshot.units },
+    { based_on_recent_top_set: best ? displayWeight(best, review.units) : null, ...(errors.length ? { possible_logging_errors: errors, possible_logging_errors_note: "Left out of the recent top set above in case they were mistyped." } : {}) },
+  );
 }
 
 async function proposeDeloadWeek(ctx: ToolContext, input: ToolInput<"propose_deload_week">): Promise<ToolOutcome> {
