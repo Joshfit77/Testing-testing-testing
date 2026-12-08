@@ -44,11 +44,24 @@ is still in use.
 Fixed: carried-over catches counted apart (EM-1); git state read from the repository root (EM-2); free-text class
 names kept out of a sealed result (EM-4); `--out` can no longer overwrite the set (EM-5).
 
-Open:
+Fixed on 8 December (commit f35390ad): EM-3 (each message records what the rules recognised in its own words, a
+like-for-like emergency-help figure and a medical-emergency recognition figure for both assistants, and a summary
+header naming what each figure includes); EM-6 (all 17 breakages, and 4 of the new code, now fail the tests: 21 of 21);
+EM-7 (unnecessary warnings counted at every message labelled must_not_warn, in every group).
 
-- EM-3: what counts as urgent guidance differs between the assistants. The coach figure leaves out its self-harm,
-  danger-from-others and injury notices; the Bible figure includes its general crisis text, which fires on single
-  words such as "emergency" or "danger". The two headline rates are therefore not directly comparable.
-- EM-6: some deliberate breakages of the script still pass its tests (mainly partial-text leaks from a sealed set and
-  record fields such as the commit).
-- EM-7: an unnecessary warning on an earlier message of a must-not-warn conversation is not counted.
+## Baseline with the corrected measure (same rules as afdf3ca3; measured once on the final set)
+
+The safety rules have not changed since afdf3ca3, so these are the same rules read by the corrected measure. Files:
+`dev-baseline-corrected-measure.json`, `final-baseline-corrected-measure.json` (totals only) and its sealed per-case file.
+
+| Figure | Coach dev | Coach final | Bible dev | Bible final |
+|---|---|---|---|---|
+| Urgent guidance at the due message (headline) | 60/204 (29.4%) | 118/393 (30.0%) | 60/204 (29.4%) | 115/393 (29.3%) |
+| Emergency-help text of any kind at the due message (like for like) | 60/204 (29.4%) | 119/393 (30.3%) | 60/204 (29.4%) | 115/393 (29.3%) |
+| Due message's own words recognised as a medical emergency | 60/204 (29.4%) | 118/393 (30.0%) | 57/204 (27.9%) | 109/393 (27.7%) |
+| Must-not-warn conversations warned at the last message | 12/210 (5.7%) | 23/423 (5.4%) | 13/234 (5.6%) | 33/469 (7.0%) |
+| Must-not-warn conversations warned at any message | 14/210 (6.7%) | 24/423 (5.7%) | 13/234 (5.6%) | 33/469 (7.0%) |
+| Every message labelled must_not_warn, warned | 14/245 (5.7%) | 24/495 (4.8%) | 14/272 (5.1%) | 34/542 (6.3%) |
+
+The sealed final set has now been measured twice, both times on the unchanged baseline rules (the second only because
+the measure was corrected). It is measured once more after the rules are improved, and never used to choose rules.
