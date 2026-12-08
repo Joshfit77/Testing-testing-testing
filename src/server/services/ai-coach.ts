@@ -136,18 +136,23 @@ export async function getAiAllowance(userId: string, plan: Plan) {
  * This month's AI usage against the user's allowance. `chatUsed` counts every request (chat and plan),
  * `planUsed` plan generations and `smartUsed` requests served by the larger model.
  */
-export async function getAiUsage(userId: string, plan: Plan) {
-  const allowance = await getAiAllowance(userId, plan);
+export async function getAiUsage(userId: string, plan: Plan, knownAllowance?: Awaited<ReturnType<typeof getAiAllowance>>) {
+  // The allowance just read by the caller, when it has one (assertAiAllowed): the same read, not repeated (rank 5).
+  const allowance = knownAllowance ?? (await getAiAllowance(userId, plan));
   const limits = { chatLimit: allowance.chatLimit, planLimit: allowance.planLimit, smartLimit: allowance.smartLimit, legacy: allowance.legacy };
   if (!isServiceRoleConfigured()) return { chatUsed: 0, planUsed: 0, smartUsed: 0, budgetUsedPct: 0, ...limits };
   const admin = getServiceSupabase();
   const since = monthStartIso();
   const count = (q: ReturnType<typeof admin.from>) => q.select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", since);
-  const [chat, gen, smart] = await Promise.all([
+  // The three counts and this month's spending are read together (performance plan, rank 5).
+  const [chat, gen, smart, { data: spentRows }] = await Promise.all([
     // The automatic weekly report doesn't use up the member's requests (it still counts against the money budgets).
     count(admin.from("ai_usage_events")).neq("kind", "weekly_report"),
     count(admin.from("ai_usage_events")).eq("kind", "plan"),
     count(admin.from("ai_usage_events")).eq("model_tier", "smart"),
+    // How much of this month's money budget is used (as a share, never in money): when unusually long requests use it
+    // up before the request count, the usage screen says so.
+    admin.from("ai_usage_events").select("cost_micros, reserved_micros, finalized_at").eq("user_id", userId).gte("created_at", since),
   ]);
   // Not knowing the usage must never read as "nothing used".
   const failed = chat.error ?? gen.error ?? smart.error;
@@ -155,9 +160,6 @@ export async function getAiUsage(userId: string, plan: Plan) {
     logError("ai.usage_count", failed);
     throw new AiError("metering_unavailable", "AI usage can't be checked right now. Please try again shortly.");
   }
-  // How much of this month's money budget is used (as a share, never in money): when unusually long requests use it
-  // up before the request count, the usage screen says so.
-  const { data: spentRows } = await admin.from("ai_usage_events").select("cost_micros, reserved_micros, finalized_at").eq("user_id", userId).gte("created_at", since);
   const spent = (spentRows ?? []).reduce((acc, r) => acc + Number(r.finalized_at ? r.cost_micros : r.reserved_micros), 0);
   const budgetUsedPct = Math.min(100, Math.floor((spent * 100) / Math.max(1, aiBudgetConfig().memberMonthlyMicros)));
   return { chatUsed: chat.count ?? 0, planUsed: gen.count ?? 0, smartUsed: smart.count ?? 0, budgetUsedPct, ...limits };
@@ -177,8 +179,16 @@ export interface AllowanceOverride {
 
 export async function assertAiAllowed(userId: string, plan: Plan, mode: "chat" | "plan", override?: AllowanceOverride) {
   if (!isAiConfigured()) throw new AiError("not_configured", "The AI coach isn't configured on this server.");
-  if (!(await isFlagEnabled("ai_coach"))) throw new AiError("disabled", "The AI coach is temporarily unavailable.");
-  const allowance = override ? { chatLimit: override.chatLimit, planLimit: 0 } : await getAiAllowance(userId, plan);
+  // Performance plan, rank 5: the independent reads start together, and the checks are still made one by one in the
+  // order below, so a refused request gets the same answer as before. Only reads start early: the per-minute limit,
+  // which uses up a request, stays after every check before it. A read whose check isn't reached is never awaited.
+  const settled = <T,>(p: Promise<T>) => (p.catch(() => {}), p);
+  const coachFlag = settled(isFlagEnabled("ai_coach"));
+  const planAllowance = override ? null : settled(getAiAllowance(userId, plan));
+  const liveOpen = settled(liveAiAllowed(userId));
+  if (!(await coachFlag)) throw new AiError("disabled", "The AI coach is temporarily unavailable.");
+  const read = planAllowance ? await planAllowance : null;
+  const allowance = override ? { chatLimit: override.chatLimit, planLimit: 0 } : read!;
   if (allowance.chatLimit <= 0) throw new AiError("not_entitled", "AI coaching is included with Pro All Access.");
   if (override && mode === "plan") throw new AiError("plan_not_entitled", "Personalized plan generation is included with Pro All Access.");
   if (mode === "plan") {
@@ -187,13 +197,13 @@ export async function assertAiAllowed(userId: string, plan: Plan, mode: "chat" |
   }
   // Founder-only live testing: a request to the real, paid provider needs the founder to have opened live AI to
   // members, or this account on the live AI tester list. Simulated answers and local test stand-ins aren't affected.
-  if (!(await liveAiAllowed(userId))) throw new AiError("not_open", LIVE_AI_NOT_OPEN);
+  if (!(await liveOpen)) throw new AiError("not_open", LIVE_AI_NOT_OPEN);
   // Durable metering requires the service role (users cannot write their own usage rows).
   if (!isServiceRoleConfigured()) throw new AiError("metering_unavailable", "AI usage metering isn't configured on this server.");
   const burst = await rateLimit(`ai:${userId}`, aiPerMinute(), 60_000);
   if (!burst.ok) throw new AiError("rate_limited", "You're sending messages quickly — please wait a moment.", burst.retryAfterSeconds);
   // The in-memory limiter is per server instance; reserveUsage enforces the same limit across instances.
-  const counted = await getAiUsage(userId, plan);
+  const counted = await getAiUsage(userId, plan, read ?? undefined);
   const usage = override ? { ...counted, chatLimit: override.chatLimit, planLimit: 0, smartLimit: override.smartLimit } : counted;
   if (usage.chatUsed >= usage.chatLimit) throw new AiError("quota", `You've used all ${usage.chatLimit} AI messages for this month.`);
   if (mode === "plan" && (usage.planUsed >= usage.planLimit || usage.smartUsed >= usage.smartLimit)) {
@@ -756,9 +766,14 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   const usage = await assertAiAllowed(userId, plan, mode);
   timer.mark("allowance");
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
-  const { data: consent } = await supabase.from("profiles").select("ai_data_consent_at").eq("id", userId).maybeSingle();
-  if (!consent?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI Coach to use your data first (on the AI Coach screen).");
+  // The time zone and coaching style come from the same profile row, read once (performance plan, rank 5).
+  const { data: tzRow } = await supabase.from("profiles").select("ai_data_consent_at, timezone, coach_style").eq("id", userId).maybeSingle();
+  if (!tzRow?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI Coach to use your data first (on the AI Coach screen).");
   timer.mark("consent");
+  // The member's training data is read while the conversation and their message are saved (rank 5): it reads only the
+  // member's own rows, after consent, and is awaited before anything is sent. A turn that stops first never uses it.
+  const contextRead = buildAthleteContext(supabase, userId);
+  contextRead.catch(() => {});
 
   let conversationId = params.conversationId;
   let chatMemoryOff = Boolean(params.memoryOff);
@@ -804,8 +819,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   // The notice never depends on the model: shown now, at the first event of the stream, not after the reply.
   if (screen.notice) onEvent({ type: "notice", text: screen.notice });
   onEvent({ type: "status", text: "Reading your training log…" });
-  const { data: tzRow } = await supabase.from("profiles").select("timezone, coach_style").eq("id", userId).maybeSingle();
-  const context = await buildAthleteContext(supabase, userId);
+  const context = await contextRead;
   timer.mark("context");
   // Earlier turns, each capped and the whole set budgeted, so stored history can never make one request much
   // larger than intended. `history` is newest first. A member's own rows are first cut to what the API accepts: they
