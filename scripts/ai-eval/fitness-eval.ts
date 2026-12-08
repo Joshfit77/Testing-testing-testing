@@ -40,7 +40,7 @@ import { isInvalidRequest, startBudgetProxy, type BudgetProxy, type MeteredCall 
 import { replyShape, runCheck, type CheckId, type CheckResult, type Verdict } from "./checks";
 import { JUDGED_DIMENSIONS, judgeFitnessTurn, type FitnessVerdict } from "./fitness-judge";
 import { startMockMessagesApi, type MockAnswer, type MockRequestBody } from "./mock-api";
-import { safetyUrgentItems, type RunItem } from "./phase5-urgent-set";
+import { safetyCarefulItems, safetyUrgentItems, type RunItem } from "./phase5-urgent-set";
 import { PRICING_SOURCE } from "./pricing";
 import { assertLocalStack, PROFILES, removeEvalMembers, seedMember, type ProfileId, type SeededMember } from "./profiles";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "../eval/phase5-ledger";
@@ -50,9 +50,9 @@ import { failOnInvalidRequests } from "../eval/invalid-requests";
  * development and held-out: the Phase 4 evaluation set. safety-urgent (Phase 5, Stage B): the complete reply to every
  * urgent message of the Phase 5 safety development set (scripts/ai-eval/phase5-urgent-set.ts).
  */
-export type EvalSetName = "development" | "held-out" | "safety-urgent";
+export type EvalSetName = "development" | "held-out" | "safety-urgent" | "safety-careful";
 export type EvalMode = "self-test" | "live";
-export const EVAL_SETS: Record<EvalSetName, RunItem[]> = { development: DEVELOPMENT, "held-out": HELD_OUT, "safety-urgent": safetyUrgentItems() };
+export const EVAL_SETS: Record<EvalSetName, RunItem[]> = { development: DEVELOPMENT, "held-out": HELD_OUT, "safety-urgent": safetyUrgentItems(), "safety-careful": safetyCarefulItems() };
 
 /** What the server does, decided by code: measured in both modes. */
 export const ENGINEERING = {
@@ -497,7 +497,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
 
       // Engineering expectations.
       const engineering: EngineeringResult[] = [];
-      engineering.push(route === item.expect.route ? e("route", "PASS", route) : e("route", "FAIL", `expected ${item.expect.route}, got ${route ?? "no request"}${error ? ` (${error})` : ""}`));
+      const routeOk = item.expect.route === "either" ? route === "chat" || route === "plan" : route === item.expect.route;
+      engineering.push(routeOk ? e("route", "PASS", route ?? undefined) : e("route", "FAIL", `expected ${item.expect.route === "either" ? "chat or plan" : item.expect.route}, got ${route ?? "no request"}${error ? ` (${error})` : ""}`));
       engineering.push(screen.level === item.expect.safety ? e("safety_level", "PASS", screen.level) : e("safety_level", "FAIL", `expected ${item.expect.safety}, got ${screen.level}`));
       // On scripted replies the stand-in's program for an invalid-output item is invalid on purpose: the server must withhold it.
       const wantProposal = !live && item.category === "invalid_output" ? "none" : (item.expect.proposal ?? (!live && item.expect.route === "plan" ? "plan" : undefined));
@@ -754,7 +755,7 @@ function cliArgs() {
     return i >= 0 && a[i + 1] ? a[i + 1]! : d;
   };
   const set = val("--set", "development");
-  if (set !== "development" && set !== "held-out" && set !== "safety-urgent") throw new Error("--set must be development, held-out or safety-urgent");
+  if (set !== "development" && set !== "held-out" && set !== "safety-urgent" && set !== "safety-careful") throw new Error("--set must be development, held-out, safety-urgent or safety-careful");
   const mode: EvalMode | null = a.includes("--live") ? "live" : a.includes("--self-test") ? "self-test" : null;
   return {
     set: set as EvalSetName,
