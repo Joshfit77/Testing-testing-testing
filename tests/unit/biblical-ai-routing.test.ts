@@ -233,7 +233,7 @@ describe("earlier questions in a conversation (QC-1)", () => {
     expect(pairs).toBe(2464);
     expect(changed / pairs).toBeLessThanOrEqual(0.03);
     expect(languages).toBeLessThanOrEqual(12);
-  });
+  }, 30_000); // 2,464 routed pairs took 7 s on a 4-core test machine, past the 5 s default; the assertions are unchanged
 });
 
 describe("personalized studies requested in conversation", () => {

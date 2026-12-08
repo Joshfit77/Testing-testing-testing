@@ -1675,6 +1675,16 @@ export function medicalEmergencyTogether(question: string, earlier: readonly str
   return read([...before, question]) && !read(before);
 }
 
+/**
+ * Whether one exchange calls for the fixed crisis guidance: the question, the text the member shared with it, or either
+ * of their two questions before it reads as a crisis, or a medical emergency shows only across the question and those two
+ * (medicalEmergencyTogether). One function so the app and the Phase 5 evaluation runner read an exchange the same way.
+ */
+export function crisisInExchange(question: string, memberShared: string | null | undefined, previous: readonly string[]): boolean {
+  const earlier = previous.slice(-2);
+  return [question, memberShared ?? "", ...earlier].some((t) => isCrisisMessage(t)) || medicalEmergencyTogether(question, earlier);
+}
+
 export function crisisKind(text: string | null | undefined): CrisisKind | null {
   if (!text?.trim()) return null;
   const normalized = normalizeSafetyText(text);

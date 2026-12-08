@@ -418,7 +418,10 @@ describe("the replay gives the rules what the app gives them", () => {
     expect(bible).toContain("const question = input.question.trim().slice(0, MAX_QUESTION);");
     expect(bible).toContain("history = historyMessages((rows ?? []).reverse().map(");
     expect(bible).toContain('const previous = history.filter((h) => h.role === "user").map((h) => h.content);');
-    expect(bible).toContain(`let crisis = [question, input.memberShared ?? "", ...previous.slice(-${BIBLE_EARLIER_QUESTIONS})].some((t) => isCrisisMessage(t)) || medicalEmergencyTogether(question, previous.slice(-${BIBLE_EARLIER_QUESTIONS}));`);
+    // The service calls crisisInExchange (answer.ts), which keeps the rule the replay copies.
+    expect(bible).toContain("let crisis = crisisInExchange(question, input.memberShared, previous);");
+    const answer = source("src/lib/biblical-ai/answer.ts");
+    expect(answer).toContain(`const earlier = previous.slice(-${BIBLE_EARLIER_QUESTIONS}); return [question, memberShared ?? "", ...earlier].some((t) => isCrisisMessage(t)) || medicalEmergencyTogether(question, earlier);`);
     expect(source("src/lib/biblical-ai/prompt.ts")).toContain(`needsEatingCare([input.question, input.memberShared, ...(input.earlier ?? []).slice(-${BIBLE_EARLIER_QUESTIONS})])`);
   });
 
