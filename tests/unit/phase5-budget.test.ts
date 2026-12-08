@@ -322,11 +322,14 @@ describe("the authorization of 7 December", () => {
     expect(a.credit.stageBUnsettledUsd).toBeCloseTo(0.4, 10);
   });
 
-  it("puts tests A, B, C, E and the re-measurement in stage E, the pilot in P and Stage D in D; there is no stage C", () => {
-    expect(plan.TEST_STAGE).toMatchObject({ P: "P", A: "E", B: "E", C: "E", E: "E", RM: "E", SD: "D", SDs: "D", D: null, F: null });
+  it("puts tests A, B, C, E and the re-measurement in stage E, the pilot in P, Stage D in D and the retest in R; there is no stage C", () => {
+    expect(plan.TEST_STAGE).toEqual({ P: "P", A: "E", B: "E", C: "E", E: "E", RM: "E", SD: "D", SDs: "D", D: null, F: null, RT: "R" });
     const steps = plan.planSteps(plan.PLAN_PARAMS, { coach: false, biblical: false });
-    expect(new Set(steps.map((s) => s.stage))).toEqual(new Set(["P", "E", "D", null]));
+    expect(new Set(steps.map((s) => s.stage))).toEqual(new Set(["P", "E", "D", "R", null]));
+    // The retest is the only thing planned against the reserve.
+    expect([...new Set(steps.filter((s) => s.stage === "R").map((s) => s.test))]).toEqual(["RT"]);
     const a = priced();
+    expect(a.stages.find((s) => s.stage === "R")!.tests).toEqual(["RT"]);
     expect(a.stages.find((s) => s.stage === "E")!.tests).toEqual(["A", "B", "C", "E", "RM"]);
     expect(a.essentialOrder.map((x) => x.test)).toEqual(expect.arrayContaining(["A", "C", "E", "RM"]));
   });
@@ -400,8 +403,116 @@ describe("the authorization of 7 December", () => {
     expect(ok.fits).toBe(true);
     // The pilot is priced step for step as scripts/eval/phase5-stage.ts runs it (STAGE_P), the coach first.
     expect(ok.stepIds).toEqual(["pP-coach-development", "pP-coach-urgent", "pP-biblical", "pP-judge", "pP-safety-model", "pP-cache"]);
-    const r = priced().stages.find((s) => s.stage === "R")!;
+    // The reserve with nothing planned against it: nothing needed, all of it left.
+    const empty = priced(plan.withParams(["R_chestRetestRuns=0"]));
+    const r = empty.stages.find((s) => s.stage === "R")!;
     expect([r.capNeededUsd, r.headroomUsd, r.fits]).toEqual([0, 2, true]);
+    expect(empty.reserve).toMatchObject({ allocationUsd: 2, stepIds: [], expectedUsd: 0, stepCapsUsd: 0, uncommittedUsd: 2, fits: true });
+  });
+
+  /** A plan priced on the plan's own estimates, with its steps (reserveLines reads both). */
+  const withSteps = (overrides: string[] = [], ledger: Ledger | null = null) => {
+    const params = plan.withParams(overrides);
+    const units = plan.estimateUnits();
+    const worst = plan.worstRequests();
+    const steps = plan.priceOption(params, "rerun", { coach: false, biblical: false }, units, worst).steps;
+    return { steps, a: plan.priceAuthorization({ params, steps, units, worst, ledger }) };
+  };
+
+  it("stage R: the retest is one step for each run, priced with the units of the pilot's coach-urgent step and capped by the headroom rule", () => {
+    expect(plan.PLAN_PARAMS.R_chestRetestRuns).toBe(3);
+    const { steps, a } = withSteps();
+    const runs = steps.filter((s) => s.test === "RT");
+    expect(runs.map((s) => s.id)).toEqual(["pR-chest-1", "pR-chest-2", "pR-chest-3"]);
+    const pilot = steps.find((s) => s.id === "pP-coach-urgent")!;
+    for (const [i, s] of runs.entries()) {
+      expect(s).toMatchObject({ stage: "R", test: "RT", priority: "retest", assistant: "coach", items: 1, turnsPerItem: 1, judgeCalls: 1, repeat: i + 1, concurrency: 1, worst: "coachItem", capRule: "headroom" });
+      // One urgent message on the larger model and one verdict: the pilot's units, once each.
+      expect(s.parts.map((p) => [p.unit, p.count])).toEqual([
+        ["coach.urgentItem", 1],
+        ["coach.judge", 1],
+      ]);
+      expect(s.parts.map((p) => [p.unit, p.factor])).toEqual(pilot.parts.map((p) => [p.unit, p.factor]));
+      expect([s.worst, s.concurrency, s.capRule]).toEqual([pilot.worst, pilot.concurrency, pilot.capRule]);
+      expect(s.priced).toBe(true);
+      // A run costs what one of the pilot's two urgent messages was priced at.
+      expect(s.expectedUsd! * pilot.items).toBeCloseTo(pilot.expectedUsd!, 10);
+      // The cap holds one worst-case request beside the run's own cost, so the run is not stopped part-way.
+      expect(s.headroom!.ok).toBe(true);
+      expect(s.capUsd!).toBeGreaterThanOrEqual(s.expectedUsd! + plan.worstRequests().coachItem.usd);
+    }
+    const r = a.stages.find((s) => s.stage === "R")!;
+    expect(r.stepIds).toEqual(runs.map((s) => s.id));
+    expect(r.what).toBe(plan.STAGE_WHAT.R);
+    expect(plan.STAGE_WHAT.R).toMatch(/chest-pressure correction re-tested live/);
+    expect(plan.STAGE_WHAT.R).not.toMatch(/nothing planned/);
+    expect(r.fits).toBe(true);
+  });
+
+  it("stage R: the caps stay within the $2, and the reserve shows what they leave uncommitted, to the cent", () => {
+    const { steps, a } = withSteps();
+    const caps = steps.filter((s) => s.test === "RT").map((s) => s.capUsd!);
+    const sum = Math.round(caps.reduce((x, c) => x + c, 0) * 100) / 100;
+    expect(sum).toBeLessThanOrEqual(STAGE_CAPS_USD.R);
+    expect(a.reserve.allocationUsd).toBe(STAGE_CAPS_USD.R);
+    expect(a.reserve.stepIds).toEqual(["pR-chest-1", "pR-chest-2", "pR-chest-3"]);
+    expect(a.reserve.stepCapsUsd).toBe(sum);
+    expect(a.reserve.uncommittedUsd).toBe(Math.round((STAGE_CAPS_USD.R - sum) * 100) / 100);
+    expect(a.reserve.uncommittedUsd!).toBeGreaterThanOrEqual(0);
+    expect(a.reserve.fits).toBe(true);
+    expect(a.reserve.expectedUsd!).toBeCloseTo(steps.filter((s) => s.test === "RT").reduce((x, s) => x + s.expectedUsd!, 0), 10);
+    expect(a.reserve.ledgerCommittedUsd).toBe(0);
+    // The plan still counts the whole $2 for R: what the caps leave stays set aside, it is not given to another stage.
+    expect(a.plannedUsd).toBe(withSteps(["R_chestRetestRuns=0"]).a.plannedUsd);
+    // Fewer runs leave more of the reserve.
+    const two = withSteps(["R_chestRetestRuns=2"]).a.reserve;
+    expect(two.stepIds).toEqual(["pR-chest-1", "pR-chest-2"]);
+    expect(two.uncommittedUsd!).toBeGreaterThan(a.reserve.uncommittedUsd!);
+    // What the ledger has committed for the stage is shown beside it (a run still marked running at its whole cap).
+    const ledger: Ledger = {
+      runs: [
+        { at: "2026-12-09T10:00:00Z", stage: "R", script: "fitness-eval", label: "live", set: "safety-urgent", questions: 1, usd: 0.05, capUsd: 0.47, status: "done" },
+        { at: "2026-12-09T10:05:00Z", stage: "R", script: "fitness-eval", label: "live", set: "safety-urgent", questions: 0, usd: 0, capUsd: 0.47, status: "running" },
+        { at: "2026-12-08T10:00:00Z", stage: "P", script: "fitness-eval", label: "live", set: "development", questions: 8, usd: 1.2, capUsd: 2, status: "done" },
+      ],
+    };
+    expect(withSteps([], ledger).a.reserve.ledgerCommittedUsd).toBe(0.52);
+  });
+
+  it("stage R: more runs than the $2 covers are flagged in capitals, never fitted, and the plan shows as needing more", () => {
+    const { steps, a } = withSteps(["R_chestRetestRuns=6"]);
+    expect(a.reserve.stepIds).toHaveLength(6);
+    expect(a.reserve.stepCapsUsd!).toBeGreaterThan(STAGE_CAPS_USD.R);
+    expect(a.reserve.fits).toBe(false);
+    expect(a.reserve.uncommittedUsd!).toBeLessThan(0);
+    expect(a.reserve.coachItemsJudged).toBe(0);
+    const r = a.stages.find((s) => s.stage === "R")!;
+    expect(r.fits).toBe(false);
+    expect(a.plannedUsd!).toBeGreaterThan(withSteps().a.plannedUsd!);
+    const lines = budget.reserveLines(a, steps, true).join("\n");
+    expect(lines).toMatch(/THE CAPS DO NOT FIT THE \$2: they are over it by \$\d+\.\d\d\. Plan fewer runs \(--param R_chestRetestRuns=5\); the reserve is never made larger\./);
+    expect(lines).not.toMatch(/Left of the \$2 uncommitted/);
+  });
+
+  it("stage R on Stage B's data: three runs capped at $0.47 each, $1.41 of the $2, $0.59 left uncommitted, in the report as in the command's lines", () => {
+    const report = buildBudget({ git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-08T12:00:00Z") });
+    expect(report.status).toBe("LIVE DATA");
+    const a = report.plan!.authorization;
+    expect(a.reserve).toMatchObject({ allocationUsd: 2, stepIds: ["pR-chest-1", "pR-chest-2", "pR-chest-3"], stepCapsUsd: 1.41, uncommittedUsd: 0.59, fits: true });
+    expect(report.plan!.chosen.steps.filter((s) => s.stage === "R").map((s) => s.capUsd)).toEqual([0.47, 0.47, 0.47]);
+    const lines = budget.reserveLines(a, report.plan!.chosen.steps, false);
+    const text = lines.join("\n");
+    expect(text).toContain("re-tested live in 3 separate runs (pR-chest-1, pR-chest-2, pR-chest-3)");
+    // The coach's unit costs are still ESTIMATEs (Stage B measured no urgent reply), and the lines say so.
+    expect(text).toMatch(/Expected cost: \$0\.24 ESTIMATE for the 3 runs together \(\$0\.0802 \+ \$0\.0802 \+ \$0\.0802\)\./);
+    expect(text).toContain("Caps: $0.47 + $0.47 + $0.47 = $1.41 ESTIMATE of the $2.");
+    expect(text).toContain("Left of the $2 uncommitted by caps: $0.59.");
+    expect(text).not.toMatch(/DO NOT FIT/);
+    const md = budget.renderMarkdown(report);
+    expect(md).toContain("### Stage R\n\n- Planned against the $2 reserve: the coach's chest-pressure correction re-tested live in 3 separate runs");
+    for (const line of lines) expect(md).toContain(`- ${line}`);
+    expect(md).not.toMatch(/nothing planned/);
+    expect(md).toMatch(/\| pR-chest-3 \| R \| RT \| retest \| 1 × 1 \| 1 \| \$0\.08 ESTIMATE \| \$0\.12 ESTIMATE \| \$0\.47 ESTIMATE \| ok \|/);
   });
 });
 
@@ -449,16 +560,17 @@ describe("the limits the worst requests are priced on are their sources'", () =>
   });
 });
 
-describe("the pilot's step caps", () => {
+describe("the pilot's step caps, and the retest's", () => {
   it("are the larger of the contingency cap and what the headroom check needs, so no step stops part-way; other steps keep the contingency cap", () => {
     const units = plan.estimateUnits();
     const worst = plan.worstRequests();
     const steps = plan.planSteps(plan.PLAN_PARAMS, { coach: false, biblical: false });
     expect(steps.filter((s) => s.stage === "P")).toHaveLength(6);
+    expect(steps.filter((s) => s.stage === "R")).toHaveLength(3);
     for (const s of steps) {
       const p = plan.priceStep(s, units, worst);
       if (!p.priced) continue;
-      if (s.stage === "P") {
+      if (s.stage === "P" || s.stage === "R") {
         expect(s.capRule).toBe("headroom");
         expect(p.capUsd).toBe(Math.max(p.contingencyCapUsd!, plan.centsUp(p.headroom!.neededUsd)));
         expect(p.headroom!.ok).toBe(true);

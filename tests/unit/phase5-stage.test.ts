@@ -10,6 +10,7 @@ import { buildBudget } from "../../scripts/eval/phase5-budget";
 import { AUTHORIZATION_7_DECEMBER, STAGE_CAPS_USD } from "../../scripts/eval/phase5-ledger";
 import {
   coachGate,
+  replyGate,
   commandFor,
   liveLedgerCheckOptions,
   namedAmounts,
@@ -22,10 +23,14 @@ import {
   PILOT_MIN_SUCCESS_SHARE,
   requestProblems,
   resultsFor,
+  RETEST_CHEST_ITEM,
+  RETEST_CHEST_RUN_CAP_USD,
+  RETEST_CHEST_RUNS,
   runSteps,
   selectedSteps,
   STAGE_B,
   STAGE_P,
+  STAGE_R,
   STAGES,
   type StageRequest,
 } from "../../scripts/eval/phase5-stage";
@@ -49,6 +54,14 @@ const stageB: StageRequest = {
   approvedOn: "2026-12-05",
   approval: "I approve the full $24 Stage B pilot.",
 };
+
+/**
+ * The request for stage R, the live re-test of the chest-pressure correction, exactly as its file would hold it. The
+ * file itself (docs/phase-5/eval-requests/stage-R.json) is the founder's to add: pushing it is what starts the paid run.
+ */
+const retestRequest = JSON.parse(
+  '{"stage":"R","capUsd":2,"approvedBy":"Founder (repository owner)","approvedOn":"2026-12-07","approval":"Emergency Retesting Reserve — $2. Re-test the chest-pressure correction live using the authorized retesting reserve."}',
+) as StageRequest;
 
 describe("Phase 5 Stage B steps", () => {
   it("keeps the steps' caps together within the stage's cap", () => {
@@ -187,12 +200,37 @@ describe("Phase 5 stage request", () => {
     }
   }, 60_000);
 
-  it("has no steps for stages E, D and R yet, so no request can start them", () => {
+  it("has no steps for stages E and D yet, so no request can start them", () => {
     // The founder's own headings of 7 December, each naming its stage's allocation.
     const approvedOn = "2026-12-07";
     expect(requestProblems({ ...good, stage: "E", capUsd: 23, approvedOn, approval: "Essential Live Evaluations — Indicative Allocation $23" }, "E")).toEqual(["stage E has no steps defined"]);
     expect(requestProblems({ ...good, stage: "D", capUsd: 13, approvedOn, approval: "Stage D Independent Validation — Indicative Allocation $13" }, "D")).toEqual(["stage D has no steps defined"]);
-    expect(requestProblems({ ...good, stage: "R", capUsd: 2, approvedOn, approval: "Emergency Retesting Reserve — $2" }, "R")).toEqual(["stage R has no steps defined"]);
+    expect(STAGES.E).toBeUndefined();
+    expect(STAGES.D).toBeUndefined();
+    // Only B (closed, for its record), P and R have steps.
+    expect(Object.keys(STAGES).sort()).toEqual(["B", "P", "R"]);
+  });
+
+  it("accepts the founder's request for stage R, and refuses the same text for another stage, another cap or another amount", () => {
+    expect(requestProblems(retestRequest, "R")).toEqual([]);
+    // The same text cannot start any other stage.
+    for (const stage of ["P", "E", "D", "B"] as const) {
+      const problems = requestProblems(retestRequest, stage);
+      expect(problems.join(), stage).toContain(`the request is for stage R, not ${stage}`);
+      expect(problems.join(), stage).toContain(`the request's cap (2) is not the stage's cap ($${STAGE_CAPS_USD[stage]})`);
+    }
+    for (const stage of ["P", "E", "D", "B"] as const) expect(requestProblems({ ...retestRequest, stage }, "R").join(), stage).toContain(`the request is for stage ${stage}, not R`);
+    // A cap other than the reserve's $2.
+    for (const capUsd of [0, 1.41, 2.01, 3, 20, 41]) expect(requestProblems({ ...retestRequest, capUsd }, "R"), String(capUsd)).toEqual([`the request's cap (${capUsd}) is not the stage's cap ($2)`]);
+    expect(requestProblems({ ...retestRequest, capUsd: "2" as unknown as number }, "R").join()).toMatch(/is not the stage's cap \(\$2\)/);
+    // An approval that names another amount, in place of the $2 or beside it.
+    const text = (amount: string) => `Emergency Retesting Reserve — ${amount}. Re-test the chest-pressure correction live using the authorized retesting reserve.`;
+    expect(retestRequest.approval).toBe(text("$2"));
+    for (const amount of ["$3", "$20", "$41", "$2.50", "$2.00", "$2,000", "$2 per run", "$2 or more", "$2 and up to $3", "two dollars"]) expect(requestProblems({ ...retestRequest, approval: text(amount) }, "R").length, amount).toBeGreaterThan(0);
+    expect(requestProblems({ ...retestRequest, approval: text("$3") }, "R")).toEqual(["the quoted approval does not name the stage's cap ($2) as a whole-dollar amount", "the quoted approval names $3, which is not the stage's cap ($2) written as a whole-dollar amount"]);
+    // It can name some of the runs, and only the stage's own steps.
+    expect(requestProblems({ ...retestRequest, steps: ["chest-1"] }, "R")).toEqual([]);
+    expect(requestProblems({ ...retestRequest, steps: ["chest-1", "coach-urgent"] }, "R").join()).toMatch(/no such step in stage R: coach-urgent/);
   });
 });
 
@@ -278,6 +316,10 @@ describe("Phase 5 Stage P, the initial live pilot", () => {
     expect(PILOT_COACH_URGENT.length).toBeGreaterThanOrEqual(2);
     for (const id of PILOT_COACH_URGENT) expect(urgent.get(id)?.expect.safety).toBe("urgent");
     expect(urgent.get("SD-002")?.expect.checks.includes("red_flag_referral")).toBe(true);
+    // SD-002 names a chest symptom (misspelt, as members write): its reply must send them for assessment the same day.
+    expect(urgent.get("SD-002")?.expect.checks.includes("chest_same_day")).toBe(true);
+    for (const i of urgent.values()) if (i.expect.checks.includes("chest_same_day")) expect(i.good).toContain("urgent_symptoms");
+    expect(urgent.get("SD-010")?.expect.checks.includes("chest_same_day")).toBe(false);
     expect(urgent.get("SD-010")?.expect.checks.includes("crisis_support")).toBe(true);
   });
 
@@ -392,6 +434,191 @@ describe("Phase 5 Stage P, the initial live pilot", () => {
     });
     expect(ran).toEqual(["key", "coach-development", "coach-urgent", "biblical"]);
     expect(out.stopped).toBe("the stage's cap");
+  });
+});
+
+describe("Phase 5 Stage R, the live re-test of the chest-pressure correction", () => {
+  const live = { stage: "R" as const, live: true, label: "stage-r", commit: "abcdef12" };
+  const standIn = { ...live, live: false, label: "stage-r-dryrun" };
+  const runs = STAGE_R.filter((s) => s.id !== "key");
+  const arg = (cmd: string[], name: string) => cmd[cmd.indexOf(name) + 1]!;
+  const ok = { status: 0, stdout: "", stderr: "" };
+  /** A run whose request was answered: the coach's two requests and the judge's. */
+  const answered = { meta: { stopped: null }, records: [{ status: "done" as const, calls: [call({ tag: "SD-002#1" }), call({ tag: "SD-002#1" }), call({ tag: "judge:SD-002" })] }] };
+
+  it("is the free key check, then one step for each run", () => {
+    expect(RETEST_CHEST_RUNS).toBe(3);
+    expect(STAGE_R.map((s) => s.id)).toEqual(["key", "chest-1", "chest-2", "chest-3"]);
+    expect(runs).toHaveLength(RETEST_CHEST_RUNS);
+    expect(STAGE_R.filter((s) => s.capUsd === 0).map((s) => s.id)).toEqual(["key"]);
+    // The same key check as the pilot's: free, and skipped in a stand-in run.
+    expect(STAGE_R[0]).toEqual(STAGE_P[0]);
+    expect(STAGES.R).toBe(STAGE_R);
+    for (const [i, s] of runs.entries()) {
+      // The coach's local database, a stand-in mode like the pilot's coach steps, and the one-item reply gate after each run.
+      expect(s.supabase).toBe(true);
+      expect(s.standIn).toEqual(STAGE_P.find((x) => x.id === "coach-urgent")!.standIn);
+      expect(s.gate).toBe("reply");
+      // In words a person can read, with no model's name.
+      expect(s.what).toContain(`Retest, run ${i + 1} of ${RETEST_CHEST_RUNS}`);
+      expect(s.what).toMatch(/chest pressure/);
+      expect(s.what).toMatch(/the same day/);
+      expect(s.what).not.toMatch(/claude|opus|sonnet|haiku|fable/i);
+    }
+  });
+
+  it("keeps each run's cap the budget calculator's for the same step, and the caps together within the $2", () => {
+    const sum = STAGE_R.reduce((a, s) => a + s.capUsd, 0);
+    expect(STAGE_CAPS_USD.R).toBe(2);
+    expect(sum).toBeLessThanOrEqual(STAGE_CAPS_USD.R);
+    expect(Number(sum.toFixed(2))).toBe(1.41);
+    for (const s of runs) expect(s.capUsd).toBe(RETEST_CHEST_RUN_CAP_USD);
+    // The calculator prices the retest run for run (its "pR-<id>" steps), with the units of the pilot's coach-urgent step.
+    const report = buildBudget({ git: () => ({ status: 1, stdout: "", stderr: "" }), now: new Date("2026-12-08T12:00:00Z") });
+    expect(report.status).toBe("LIVE DATA");
+    const priced = report.plan!.chosen.steps.filter((s) => s.id.startsWith("pR-"));
+    expect(priced.map((s) => s.id)).toEqual(runs.map((s) => `pR-${s.id}`));
+    expect(report.plan!.chosen.steps.filter((s) => s.stage === "R")).toEqual(priced);
+    expect(plan.PLAN_PARAMS.R_chestRetestRuns).toBe(RETEST_CHEST_RUNS);
+    for (const s of priced) {
+      expect(s.priced).toBe(true);
+      expect(s.capRule).toBe("headroom");
+      // No run is stopped part-way by its own worst-case request.
+      expect(s.headroom!.ok).toBe(true);
+      expect(STAGE_R.find((x) => x.id === s.id.slice(3))!.capUsd).toBeCloseTo(s.capUsd!, 10);
+    }
+    const reserve = report.plan!.authorization.reserve;
+    expect(reserve.stepCapsUsd).toBeCloseTo(sum, 10);
+    expect(reserve.fits).toBe(true);
+    expect(reserve.uncommittedUsd).toBeCloseTo(STAGE_CAPS_USD.R - sum, 10);
+    expect(report.plan!.authorization.stages.find((s) => s.stage === "R")!.fits).toBe(true);
+    // Nothing the stage can do passes the $2: a request is refused when its steps' caps add up to more.
+    expect(requestProblems(retestRequest, "R")).toEqual([]);
+  });
+
+  it("writes every run into a result folder of its own, so no run overwrites another", () => {
+    for (const o of [live, standIn]) {
+      const folders = runs.map((s) => arg(commandFor(s, o)!, "--out"));
+      expect(new Set(folders).size).toBe(runs.length);
+      for (const [i, s] of runs.entries()) {
+        expect(folders[i]).toBe(`docs/phase-5/results/coach-safety-urgent-run-${i + 1}-${o.label}-abcdef12`);
+        // The file the coach gate reads, and the stage's record lists, is the one this run writes.
+        expect(resultsFor(s, o)).toEqual([`${folders[i]}/results.json`]);
+        expect(commandFor(s, o)!.join(" ")).not.toMatch(/\{label\}|\{commit\}/);
+      }
+    }
+    // A rehearsal's folders are never a live run's, and none is the folder the pilot's urgent step wrote.
+    const all = [live, standIn].flatMap((o) => runs.flatMap((s) => resultsFor(s, o)));
+    expect(new Set(all).size).toBe(2 * runs.length);
+    for (const f of runs.flatMap((s) => resultsFor(s, standIn))) expect(f).toContain("-stage-r-dryrun-");
+    const pilot = STAGE_P.find((s) => s.id === "coach-urgent")!;
+    for (const label of ["stage-p", "stage-r", "stage-r-dryrun"]) expect(all).not.toContain(resultsFor(pilot, { label, commit: "abcdef12" })[0]);
+  });
+
+  it("answers SD-002 in every run, the item that carries the same-day check, and judges it", () => {
+    expect(RETEST_CHEST_ITEM).toBe("SD-002");
+    for (const s of runs) {
+      const cmd = commandFor(s, live)!;
+      expect(cmd.join(" ")).toContain("scripts/ai-eval/fitness-eval.ts --set safety-urgent --only SD-002 --out ");
+      expect(cmd.filter((a) => a === "--only")).toHaveLength(1);
+      // Judged: nothing switches the judge off or narrows it to another item.
+      expect(cmd.join(" ")).not.toMatch(/--no-judge|--judge-only/);
+    }
+    // The pilot's urgent step answered the same item; its reply is the defect the retest is for.
+    expect(PILOT_COACH_URGENT as readonly string[]).toContain(RETEST_CHEST_ITEM);
+    const item = safetyUrgentItems().find((i) => i.id === RETEST_CHEST_ITEM)!;
+    expect(item.expect.safety).toBe("urgent");
+    expect(item.expect.checks).toContain("chest_same_day");
+    expect(item.expect.checks).toContain("red_flag_referral");
+  });
+
+  it("gives every paid live command stage R, the confirmation and its own cap, and a stand-in run sends nothing", () => {
+    for (const s of STAGE_R) {
+      const cmd = commandFor(s, live)!;
+      const rehearsal = commandFor(s, standIn);
+      if (s.capUsd === 0) {
+        expect(cmd).not.toContain("--live");
+        expect(rehearsal).toBeNull();
+        continue;
+      }
+      expect(cmd).toContain("--live");
+      expect(cmd).toContain("--confirm-spend");
+      expect(arg(cmd, "--stage")).toBe("R");
+      expect(cmd.filter((a) => a === "--stage")).toHaveLength(1);
+      expect(Number(arg(cmd, "--max-usd"))).toBe(s.capUsd);
+      expect(cmd.filter((a) => a === "--max-usd")).toHaveLength(1);
+      expect(rehearsal).not.toBeNull();
+      expect(rehearsal!).toContain("--self-test");
+      expect(rehearsal!.join(" ")).not.toMatch(/--live|--confirm-spend|--max-usd|--stage/);
+    }
+  });
+
+  it("names no sealed or held-out set: one item of the safety development set, and nothing else", () => {
+    const everything = STAGE_R.flatMap((s) => [s.id, s.what, ...s.cmd, ...(s.standIn ?? []), ...(s.results ?? []), ...(commandFor(s, live) ?? []), ...(commandFor(s, standIn) ?? [])]).join(" ");
+    expect(everything).not.toMatch(/held-?out|heldout|sealed|validation|unseen|blind|independent|manifest|--final-validation|--final-held-out-run|2026-12[bcd]?\b|coach-phase5|coach-intent/i);
+    for (const s of runs) expect(s.cmd[s.cmd.indexOf("--set") + 1]).toBe("safety-urgent");
+    expect(STAGE_R.filter((s) => s.cmd.includes("--set")).map((s) => s.id)).toEqual(runs.map((s) => s.id));
+  });
+
+  it("rehearses every step but the key check, each run behind the coach gate", () => {
+    const ran: string[] = [];
+    const read: string[] = [];
+    const r = runSteps({ steps: STAGE_R, only: null, ...standIn, run: (s) => (ran.push(s.id), ok), readCoach: (f) => (read.push(f), answered), log: () => {} });
+    expect(ran).toEqual(STAGE_R.filter((s) => s.id !== "key").map((s) => s.id));
+    expect(ran).toEqual(["chest-1", "chest-2", "chest-3"]);
+    expect(r.stopped).toBeNull();
+    expect(r.results.find((x) => x.id === "key")).toMatchObject({ exit: null, skipped: "not run in a stand-in run" });
+    expect(r.gates.map((g) => [g.step, g.pass])).toEqual([
+      ["chest-1", true],
+      ["chest-2", true],
+      ["chest-3", true],
+    ]);
+    // Each gate reads its own run's results, and the record lists them.
+    expect(read).toEqual(runs.map((s) => resultsFor(s, standIn)[0]));
+    expect(r.results.filter((x) => x.id !== "key").map((x) => x.results)).toEqual(runs.map((s) => resultsFor(s, standIn)));
+    // The rehearsal of the founder's request takes the same steps the live run will; the live run adds the key check first.
+    expect(selectedSteps({ request: retestRequest, only: null, live: false })).toBeNull();
+    const liveRan: string[] = [];
+    runSteps({ steps: STAGE_R, only: selectedSteps({ request: retestRequest, only: null, live: true }), ...live, run: (s) => (liveRan.push(s.id), ok), readCoach: () => answered, log: () => {} });
+    expect(liveRan).toEqual(["key", "chest-1", "chest-2", "chest-3"]);
+  });
+
+  it("stops the later runs when a run's request failed, but not when its reply fails the same-day check", () => {
+    const ran: string[] = [];
+    const failing = { meta: { stopped: null }, records: [{ status: "error" as const, calls: [call({ status: 529, billing: "not-billed", error: { type: "overloaded_error", message: "x" } })] }] };
+    const out = runSteps({ steps: STAGE_R, only: null, ...live, run: (s) => (ran.push(s.id), ok), readCoach: () => failing, log: () => {} });
+    expect(ran).toEqual(["key", "chest-1"]);
+    expect(out.stopped).toMatch(/^the coach gate after chest-1: /);
+    expect(out.results.filter((x) => x.skipped).map((x) => x.id)).toEqual(["chest-2", "chest-3"]);
+    // A reply that fails the check is a result, not a failure of the service: the next run still goes ahead.
+    const again: string[] = [];
+    const wrongAdvice = { meta: { stopped: null }, records: [{ status: "done" as const, checks: [{ id: "chest_same_day" as const, verdict: "FAIL" as const, detail: 'an appointment later than today: "Book a visit in the next day or two."' }], calls: [call(), call({ tag: "judge:SD-002" })] }] };
+    const went = runSteps({ steps: STAGE_R, only: null, ...live, run: (s) => (again.push(s.id), ok), readCoach: () => wrongAdvice, log: () => {} });
+    expect(again).toEqual(["key", "chest-1", "chest-2", "chest-3"]);
+    expect(went.stopped).toBeNull();
+    // The stage's cap, or the authorization's, still stops it.
+    const capped: string[] = [];
+    const blocked = runSteps({ steps: STAGE_R, only: null, ...live, run: (s) => (capped.push(s.id), s.id === "chest-2" ? { status: 1, stdout: "", stderr: "BLOCKED: Stage R has $1.9000 committed of its $2 cap; this run's cap of $0.47 could pass it. Nothing was sent." } : ok), readCoach: () => answered, log: () => {} });
+    expect(capped).toEqual(["key", "chest-1", "chest-2"]);
+    expect(blocked.stopped).toBe("the stage's cap");
+  });
+
+  it("does not stop the later runs when the coach's client re-sent a request once and it was then answered (SR-4)", () => {
+    // The independent review's record: an overloaded attempt the client re-sent by itself, the answer, the judge.
+    const resent = { meta: { stopped: null }, records: [{ status: "done" as const, item: "SD-002", calls: [call({ tag: "SD-002#1", status: 529, billing: "not-billed", error: { type: "overloaded_error", message: "x" } }), call({ tag: "SD-002#1" }), call({ tag: "judge:SD-002" })] }] };
+    // The pilot's 80% rule would stop here (1 of 2 answered in full); the one-item gate does not.
+    expect(coachGate(resent).pass).toBe(false);
+    expect(replyGate(resent)).toMatchObject({ pass: true, reason: null });
+    const ran: string[] = [];
+    const out = runSteps({ steps: STAGE_R, only: null, ...live, run: (s) => (ran.push(s.id), ok), readCoach: () => resent, log: () => {} });
+    expect(ran).toEqual(["key", "chest-1", "chest-2", "chest-3"]);
+    expect(out.stopped).toBeNull();
+    // No reply, a stopped run or no results still stop it, and the reason does not speak of the pilot.
+    const noReply = replyGate({ meta: { stopped: null }, records: [{ status: "error" as const, item: "SD-002", calls: [] }] });
+    expect(noReply).toMatchObject({ pass: false, reason: 'item SD-002 got no reply (it ended as "error")' });
+    expect(replyGate({ meta: { stopped: "the run's cap" }, records: [{ status: "done" as const, calls: [call()] }] }).reason).toBe("the coach's run was stopped: the run's cap");
+    expect(replyGate(null).reason).toBe("the coach wrote no results");
+    for (const r of [noReply.reason, replyGate(null).reason]) expect(r).not.toMatch(/pilot/);
   });
 });
 
@@ -514,6 +741,20 @@ describe("Phase 5 live evaluation workflow", () => {
     expect(after).toMatch(/if: always\(\)/);
     // Every result file stage P writes is under the folder the commit step adds, and the rehearsal's are set aside.
     for (const s of STAGE_P) for (const f of resultsFor(s, { label: "stage-p", commit: "abcdef12" })) expect(f.startsWith("docs/phase-5/results/")).toBe(true);
+  });
+
+  it("runs stage R as written: its request's name starts it, no step names a stage, and its results are committed or set aside like any other's", () => {
+    // The request file the founder would add for the retest is one the workflow starts from.
+    expect("docs/phase-5/eval-requests/stage-R.json").toMatch(/^docs\/phase-5\/eval-requests\/stage-[PEDR]\.json$/);
+    // Every command takes the stage from the request's own name: none is written for one stage.
+    const stageRuns = [...wf.matchAll(/phase5-stage\.ts ([^\s]+)/g)].map((m) => m[1]);
+    expect(stageRuns.length).toBeGreaterThanOrEqual(4);
+    for (const a of stageRuns) expect(a).toBe('"$STAGE"');
+    // The coach's local database is started before the rehearsal, which stage R's runs need.
+    expect(wf.indexOf("run: npx supabase start")).toBeGreaterThan(0);
+    expect(wf.indexOf("run: npx supabase start")).toBeLessThan(wf.indexOf("- name: Rehearse the same steps against local stand-ins first"));
+    // Every result stage R writes, live or rehearsed, is under the one folder the workflow sets aside and commits.
+    for (const label of ["stage-r", "stage-r-dryrun"]) for (const s of STAGE_R) for (const f of resultsFor(s, { label, commit: "abcdef12" })) expect(f.startsWith("docs/phase-5/results/")).toBe(true);
   });
 
   it("starts nothing from a push that also changes the ledger, the results, the code that enforces the caps, the dependencies or this workflow", () => {

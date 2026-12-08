@@ -14,7 +14,9 @@
  * of 7 December (scripts/eval/phase5-ledger.ts: $41 in all, stages P $3, E $23, D $13 and R $2): per stage the
  * expected cost, 90th percentile, cap needed and headroom against its allocation; the four together against the $41;
  * what is left of the founder's credit after what is committed; Stage D as first planned or, if that does not fit, as a
- * risk-stratified sample with its limitations.
+ * risk-stratified sample with its limitations; and for stage R, the live re-test of the coach's chest-pressure
+ * correction: its runs, what they are expected to cost, their caps, and how much of the $2 reserve the caps leave
+ * uncommitted (reserveLines, printed by the command and written in the report).
  *
  *   npx tsx scripts/eval/phase5-budget.ts [--results docs/phase-5/results] [--stage-file <stage-B-pilot-*.json>]
  *     [--out <folder>] [--estimate] [--param name=value ...] [--reuse-ref <commit>]
@@ -1092,7 +1094,7 @@ export function renderMarkdown(r: BudgetReport): string {
   L.push("| Stage | What | Allocation | Expected | p90 | Steps' caps | Cap needed | Headroom | Fits | Covered | Steps that may stop early | Minutes | Basis |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const s of a.stages) L.push(stageRow(s, allEstimate));
   L.push("");
-  L.push(`- The four allocations: ${money(a.allocationsUsd, false, 0)} of the ${money(a.totalUsd, false, 0)}. What the plan needs (P, E and D's caps, and R's whole reserve): ${money(a.plannedUsd, false, 0)}: ${yesNo(a.fitsTotal, `within the ${money(a.totalUsd, false, 0)}`, `OVER THE ${money(a.totalUsd, false, 0)}`)}.`);
+  L.push(`- The four allocations: ${money(a.allocationsUsd, false, 0)} of the ${money(a.totalUsd, false, 0)}. What the plan needs (P, E and D's caps, and R's whole reserve, planned or not): ${money(a.plannedUsd, false, 0)}: ${yesNo(a.fitsTotal, `within the ${money(a.totalUsd, false, 0)}`, `OVER THE ${money(a.totalUsd, false, 0)}`)}.`);
   L.push(`- Committed so far under the authorization (the ledger; a run still marked running at its whole cap): ${money(a.committedUsd, false, 4)}; left of the ${money(a.totalUsd, false, 0)}: ${money(a.remainingUsd, false, 4)}.`);
   L.push(`- The founder's credit: ${money(a.credit.creditUsd, false, 2)}. After what is committed: ${money(a.credit.remainingAfterCommittedUsd, false, 2)}. If every stage spent its whole cap: ${money(a.credit.remainingIfAllSpentUsd, false, 2)}. ${a.credit.note}`);
   const over = a.stages.filter((s) => s.fits === false);
@@ -1105,7 +1107,7 @@ export function renderMarkdown(r: BudgetReport): string {
   L.push("| Assistant | Stratum | Items | Priced as | What | ±points (95%, worst case) |", "|---|---|---|---|---|---|");
   for (const s of d.strata) L.push(`| ${s.assistant} | ${s.stratum} | ${s.items} | ${s.unit} | ${s.what} | ${s.margin95Points === null ? "n/a" : `±${s.margin95Points.toFixed(0)}`} |`);
   if (d.limitations.length) L.push("", "**Limitations of the sample:**", "", ...d.limitations.map((x) => `- ${x}`));
-  L.push("", "### Stage R", "", `The reserve holds ${money(a.reserve.allocationUsd, false, 0)} with nothing planned. At the plan's unit costs, with the contingency and one worst-case request held back, it buys about ${a.reserve.coachItemsJudged ?? "n/a"} coach items judged, or ${a.reserve.biblicalAnswersJudged ?? "n/a"} Biblical answers judged.`);
+  L.push("", "### Stage R", "", ...reserveLines(a, p.chosen.steps, allEstimate).map((x) => `- ${x}`));
   L.push("", "### Biblical judge, version 2", "", `Stage B measured version 1. Version 2 could cost up to ${money(a.judgeVersion2.perVerdictUsd, false, 4)} more per verdict (${a.judgeVersion2.how}): ${a.judgeVersion2.byStage.map((s) => `stage ${s.stage} ${s.verdicts} verdicts, up to ${money(s.extraUsd, false, 2)} more`).join("; ")}. Included in the expected costs above (the biblical.judge unit is version 1 plus this, an ESTIMATE): the first stage that judges Biblical answers measures it${(a.judgeVersion2.byStage.find((s) => s.stage === "P")?.verdicts ?? 0) === 0 ? " (the pilot judges none)" : ""}, and the calculator should be run again after it.`);
   L.push("", "## The steps", "", `Re-measurement counts: ${r.remeasure.biblicalItems} Biblical items, ${r.remeasure.coachUrgentItems} urgent and ${r.remeasure.coachDevelopmentItems} development coach items (${r.remeasure.basis}).`, "");
   L.push("| Step | Stage | Test | Priority | Items × turns | Judge calls | Expected | p90 | Cap | Headroom | Minutes |", "|---|---|---|---|---|---|---|---|---|---|---|");
@@ -1123,6 +1125,37 @@ export function renderMarkdown(r: BudgetReport): string {
   L.push("", "### Worst single requests (as the harnesses reserve them)", "", ...Object.entries(p.worstRequests).map(([k, v]) => `- ${k}: ${money(v.usd, false, 4)} (${v.how})`));
   L.push("", "## What the calculator cannot see", "", ...r.limitations.map((x) => `- ${x}`), "");
   return `${L.join("\n")}\n`;
+}
+
+/**
+ * Stage R in plain lines: the retest's runs, what they are expected to cost, their caps, and how much of the reserve the
+ * caps leave uncommitted, to the cent. The command prints these lines and the report writes them, so the two cannot
+ * disagree. When the caps do not fit the reserve the lines say so in capitals: the plan is then made smaller
+ * (--param R_chestRetestRuns=2), never the reserve larger.
+ */
+export function reserveLines(a: AuthorizationPricing, steps: PricedStep[], allEstimate: boolean): string[] {
+  const r = a.reserve;
+  const whole = money(r.allocationUsd, false, 0);
+  const runs = steps.filter((s) => r.stepIds.includes(s.id));
+  const count = (x: number | null, one: string, many: string) => (x === null ? `n/a ${many}` : `${x} ${x === 1 ? one : many}`);
+  const buys = `At the plan's unit costs, with the contingency and one worst-case request held back, what is left uncommitted would buy about ${count(r.coachItemsJudged, "more coach item", "more coach items")} answered and judged, or ${count(r.biblicalAnswersJudged, "Biblical answer", "Biblical answers")} answered and judged.`;
+  const ledger = r.ledgerCommittedUsd > 0 ? [`The ledger already has ${money(r.ledgerCommittedUsd, false, 4)} committed for stage R (a run still marked running counts at its whole cap).`] : [];
+  if (!runs.length) return [`The reserve holds ${whole} with nothing planned: all ${whole} is left uncommitted by caps.`, ...ledger, buys];
+  if (r.expectedUsd === null || r.stepCapsUsd === null || r.uncommittedUsd === null) return [`Planned against the ${whole} reserve: ${runs.length} runs of the chest-pressure retest (${runs.map((s) => s.id).join(", ")}), not priced.`, ...ledger];
+  const e = allEstimate || runs.some((s) => isEst(s.basis));
+  const n = runs.length;
+  const plural = n === 1 ? "run" : "runs";
+  const tableCap = money(a.stages.find((s) => s.stage === "R")?.capNeededUsd ?? null, false, 0);
+  return [
+    `Planned against the ${whole} reserve: the coach's chest-pressure correction re-tested live in ${n} separate ${plural} (${runs.map((s) => s.id).join(", ")}). Each run is one urgent message (SD-002 of the safety development set) answered on the larger model, and the judge's verdict on the reply.`,
+    `Expected cost: ${money(r.expectedUsd, e)} for the ${n} ${plural} together (${runs.map((s) => money(s.expectedUsd, false, 4)).join(" + ")}).`,
+    `Caps: ${runs.map((s) => money(s.capUsd, false)).join(" + ")} = ${money(r.stepCapsUsd, e)} of the ${whole}. Each cap holds one worst-case request beside what the run is expected to cost, so no run is stopped part-way by its own cap.`,
+    r.fits
+      ? `Left of the ${whole} uncommitted by caps: ${money(r.uncommittedUsd, false)}. (Where a stage's cap is counted in whole dollars, stage R shows as needing ${tableCap}; to the cent its caps commit ${money(r.stepCapsUsd, false)}.)`
+      : `**THE CAPS DO NOT FIT THE ${whole}: they are over it by ${money(-r.uncommittedUsd, false)}. Plan fewer runs (--param R_chestRetestRuns=${Math.max(1, n - 1)}); the reserve is never made larger.**`,
+    ...ledger,
+    buys,
+  ];
 }
 
 function stageRow(s: StagePricing, allEstimate: boolean): string {
@@ -1194,6 +1227,8 @@ function main() {
       const a = report.plan.authorization;
       const tag = (s: StagePricing) => (s.basis !== null && (report.status === "ESTIMATE" || s.basis !== "measured") ? " (ESTIMATE in part or whole)" : "");
       for (const s of a.stages) console.log(`  Stage ${s.stage}, ${s.what}: ${s.priced ? `expected $${s.expectedUsd!.toFixed(2)}, p90 $${s.p90Usd!.toFixed(2)}, cap needed $${s.capNeededUsd} of $${s.allocationUsd}${s.fits ? "" : " (DOES NOT FIT)"}${tag(s)}` : "not priced"}`);
+      console.log("  Stage R, the retest in the reserve:");
+      for (const line of reserveLines(a, report.plan.chosen.steps, report.status === "ESTIMATE")) console.log(`    ${line.split("**").join("")}`);
       console.log(`  The plan needs $${a.plannedUsd ?? "n/a"} of the $${a.totalUsd}${a.fitsTotal === false ? " (OVER)" : ""}; committed so far $${a.committedUsd.toFixed(2)}; the credit after it $${a.credit.remainingAfterCommittedUsd.toFixed(2)} ($${a.credit.remainingIfAllSpentUsd.toFixed(2)} if all $${a.totalUsd} is spent).`);
       if (a.stageD.chosen === "stratified") console.log(`  Stage D as first planned does not fit $${a.stageD.original.allocationUsd}: a risk-stratified sample is planned instead (see its limitations in the report).`);
       if (report.gaps.length) console.log(`  ${report.gaps.length} gaps in Stage B's figures: see the report.`);

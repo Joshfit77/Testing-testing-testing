@@ -20,7 +20,7 @@
  * or by what it says it is) unless --stand-in is given. A stand-in report is headed as such: its figures are scripted,
  * not measurements.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { MeteredCall } from "../ai-eval/budget-proxy";
 import { callTotals, type CallTotals } from "../ai-eval/run-proxy";
@@ -212,12 +212,34 @@ export function pilotReport(stageFile: string, o: { standIn: boolean }): PilotRe
 
 /** The newest record of a stage's runs in a results folder: live runs only, unless standIn. */
 export function latestStageFile(dir: string, stage: string, standIn: boolean): string | null {
+  return stageFiles(dir, stage, standIn)[0] ?? null;
+}
+
+/**
+ * Stage records, newest first by the start time each record holds ("at"), not by the file's time on disk, which a fresh
+ * clone sets to the checkout's (SR-8). A record without a readable time sorts last, then by file name.
+ */
+export function stageFilesByTime(files: string[]): string[] {
+  const at = (f: string) => {
+    try {
+      const t = Date.parse((JSON.parse(readFileSync(f, "utf8")) as { at?: string }).at ?? "");
+      return Number.isNaN(t) ? -Infinity : t;
+    } catch {
+      return -Infinity;
+    }
+  };
+  const times = new Map(files.map((f) => [f, at(f)]));
+  return [...files].sort((a, b) => times.get(b)! - times.get(a)! || b.localeCompare(a));
+}
+
+/** Every record of a stage in a folder, newest first (stageFilesByTime). */
+export function stageFiles(dir: string, stage: string, standIn: boolean): string[] {
   const name = new RegExp(`^stage-${stage}-[a-z0-9-]+-[0-9a-f]{8}\\.json$`);
   const files = readdirSync(dir)
     .filter((f) => name.test(f) && (standIn || !STAND_IN.test(f)))
     .map((f) => path.join(dir, f));
   for (const f of files) guardPath(f);
-  return files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+  return stageFilesByTime(files);
 }
 
 const ms = (x: number | null) => (x === null ? "–" : String(Math.round(x)));

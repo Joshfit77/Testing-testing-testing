@@ -57,7 +57,9 @@ It writes `budget.json` and `budget.md` to `--out`. It refuses to write under `d
 **The authorization.** Every amount comes from `scripts/eval/phase5-ledger.ts` (`AUTHORIZATION_7_DECEMBER` and
 `STAGE_CAPS_USD`): $41 in all, split P $3, E $23, D $13 and R $2, with the founder's credit at $41.20. The calculator
 reports:
-- what the plan needs (the caps of P, E and D, plus R's whole reserve) against the $41;
+- what the plan needs (the caps of P, E and D, plus R's whole reserve, whether or not the retest's caps use all of it)
+  against the $41;
+- for stage R, the retest's expected cost, its runs' caps added up to the cent, and how much of the $2 no cap commits;
 - what the ledger has committed for P, E, D and R, counting a run still marked running at its whole cap;
 - what is left of the credit after that, and $0.20 if every stage spends its whole cap;
 - what Stage B still has committed but not settled.
@@ -69,9 +71,25 @@ reports:
 | P | The pilot: the coach first. |
 | E | Tests A, B, C and E, and the re-measurement of what Stage B found wanting, with counts taken from Stage B's results. Its steps are listed in the plan's order, with their caps added up against $23. |
 | D | The original plan (every sealed set run once) if it fits $13. Otherwise, a risk-stratified sample with counts for each stratum and each assistant (safety-critical, adversarial, complex, ordinary). The sample's limitations are printed with it: it does not give the confidence of the original plan. |
-| R | Nothing planned. The report shows what the $2 would buy. |
+| R | The re-test of the coach's chest-pressure correction: the same urgent message (SD-002 of the coach's safety development set) answered on the larger model in three separate runs, each with the judge's verdict on the reply. Each run is its own step with its own cap. The report shows the expected cost, the caps added up against $2, and what is left of the $2 that no cap commits. |
 
 Tests D (phrasing) and F (repeatability) are in no authorized stage. They are priced for information only.
+
+**Stage R in figures** (an ESTIMATE: no coach unit has five successful samples in Stage B):
+
+- Three runs, `pR-chest-1` to `pR-chest-3`. The number of runs is the parameter `R_chestRetestRuns`.
+- Expected cost: about $0.08 a run, $0.24 for the three. This is not a guaranteed upper figure. The pilot measured
+  about $0.04 for one urgent message and its verdict, but the first run may cost about $0.11, because nothing is cached
+  yet when it starts; the later runs read the cache. The three are still expected to cost less than $0.24 in total,
+  and each run is held to its $0.47 cap whatever it costs.
+- Caps: $0.47 a run, $1.41 for the three. Each is the smallest cap that holds one worst-case request beside the run's
+  expected cost, as the pilot's step caps are, so no run is stopped part-way by its own cap.
+- Left of the $2 that no cap commits: $0.59. In the stage table, where a stage's cap is counted in whole dollars,
+  stage R shows as needing $2 of $2.
+- If the caps would add up to more than $2, the report says so in capitals and names the smaller number of runs to
+  plan. The reserve is never made larger.
+
+The steps the stage runs, and the report on their results, are described in `PROGRESS.md` (7 December).
 
 ## How the caps are enforced
 

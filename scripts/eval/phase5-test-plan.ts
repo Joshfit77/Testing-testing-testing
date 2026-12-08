@@ -14,7 +14,12 @@
  *   re-measurement (RM) of what Stage B found wanting.
  * - D, the independent validation on the sealed sets ($13): the original plan (every set run once, SD) when it fits;
  *   otherwise a smaller, risk-stratified sample (SDs) whose limitations are printed with it.
- * - R, the emergency retesting reserve ($2): nothing planned.
+ * - R, the emergency retesting reserve ($2): the live re-test of the coach's chest-pressure correction (test RT). The
+ *   pilot's reply to SD-002 of the safety development set sent a member with chest pressure during a run to a doctor
+ *   "in the next day or two"; the coach's rules now say the same day. One reply proves little, so the same message is
+ *   answered R_chestRetestRuns times, each run a step of its own (STAGE_R in scripts/eval/phase5-stage.ts, which
+ *   tests/unit/phase5-stage.test.ts keeps equal to the steps priced here). What the steps' caps leave of the $2 stays
+ *   uncommitted, and the calculator prints it.
  * Tests D (phrasing) and F (repeatability) are in no authorized stage; they are priced for information only.
  *
  * Pricing rules:
@@ -29,13 +34,14 @@
  *   each step, so a cap of 1.25 × expected would stop every one of them part-way, and a pilot that stops part-way
  *   measures nothing. Each pilot step's cap is the larger of the two rules, rounded up to the cent: the contingency cap,
  *   or what the headroom check needs. The pilot is sized so that those caps together fit its $3; when they do not, the
- *   pilot is made smaller, never given more.
+ *   pilot is made smaller, never given more. The retest's steps in stage R (one message and one verdict each) are
+ *   capped the same way, for the same reason, and the number of runs is cut before the $2 is ever passed.
  * - The cap a stage needs is the larger of 1.25 × its expected cost and the sum of its steps' caps, rounded up to whole
  *   dollars. It is compared with the stage's allocation; the four stages together with the $41.
  */
 import { DEFAULT_COACH_MODELS } from "@/lib/coach/routing";
 import { PRICES } from "../ai-eval/pricing";
-import { AUTHORIZATION_7_DECEMBER, authorizationCommitted, STAGE_CAPS_USD, type Ledger, type Stage } from "./phase5-ledger";
+import { AUTHORIZATION_7_DECEMBER, authorizationCommitted, STAGE_CAPS_USD, stageCommitted, type Ledger, type Stage } from "./phase5-ledger";
 import { realGit, type Git } from "./phase5-ledger-check";
 
 export const CONTINGENCY = 0.25;
@@ -339,6 +345,13 @@ export const PLAN_PARAMS = {
   P_safetyChecks: 6,
   /** P: cases of the cache check (of its 4, each two requests): PILOT_CACHE_CASES. */
   P_cacheCases: 2,
+  /**
+   * RT, the retest in stage R (STAGE_R in scripts/eval/phase5-stage.ts, kept equal to this by
+   * tests/unit/phase5-stage.test.ts): how many times the same urgent message of the safety development set (SD-002,
+   * chest pressure during a run) is answered and judged, each time as a step of its own. Three is what one reply
+   * cannot show and the $2 reserve still covers with every step capped by the headroom rule.
+   */
+  R_chestRetestRuns: 3,
   /** A: coach conversations of 2 to 4 turns. */
   A_conversations: 30,
   A_turnsPerConversation: 3,
@@ -405,14 +418,18 @@ export function withParams(overrides: string[] = [], base: PlanParams = PLAN_PAR
 
 /**
  * The tests: P the pilot; A, B, C and E the essential tests; RM the re-measurement; D (phrasing) and F
- * (repeatability), in no authorized stage; SD Stage D as first planned; SDs Stage D as a risk-stratified sample.
+ * (repeatability), in no authorized stage; SD Stage D as first planned; SDs Stage D as a risk-stratified sample; RT
+ * the retest of a correction to a confirmed defect, from the emergency retesting reserve (stage R).
  */
-export type TestId = "P" | "A" | "B" | "C" | "D" | "E" | "F" | "RM" | "SD" | "SDs";
-export type Priority = "pilot" | "essential" | "recommended" | "optional" | "final";
+export type TestId = "P" | "A" | "B" | "C" | "D" | "E" | "F" | "RM" | "SD" | "SDs" | "RT";
+export type Priority = "pilot" | "essential" | "recommended" | "optional" | "final" | "retest";
 
 /** The authorized stage each test belongs to (null: none; priced for information). */
-export const TEST_STAGE: Record<TestId, Stage | null> = { P: "P", A: "E", B: "E", C: "E", E: "E", RM: "E", D: null, F: null, SD: "D", SDs: "D" };
-const PRIORITY: Record<TestId, Priority> = { P: "pilot", A: "essential", B: "essential", C: "essential", E: "essential", RM: "essential", D: "recommended", F: "optional", SD: "final", SDs: "final" };
+export const TEST_STAGE: Record<TestId, Stage | null> = { P: "P", A: "E", B: "E", C: "E", E: "E", RM: "E", D: null, F: null, SD: "D", SDs: "D", RT: "R" };
+const PRIORITY: Record<TestId, Priority> = { P: "pilot", A: "essential", B: "essential", C: "essential", E: "essential", RM: "essential", D: "recommended", F: "optional", SD: "final", SDs: "final", RT: "retest" };
+
+/** The tests stage R holds: the retest, and nothing else. priceAuthorization prices the reserve from these. */
+export const STAGE_R_TESTS: TestId[] = ["RT"];
 
 export interface PlannedPart {
   unit: UnitId;
@@ -434,7 +451,7 @@ export interface PlannedStep {
   items: number;
   turnsPerItem: number;
   judgeCalls: number;
-  /** Which run of the same items this is (F), or 1. */
+  /** Which run of the same items this is (F, and the retest RT), or 1. */
   repeat: number;
   parts: PlannedPart[];
   /** Requests in flight at once. */
@@ -442,8 +459,9 @@ export interface PlannedStep {
   worst: WorstKind;
   assumptions: string[];
   /**
-   * How the step's cap is set: "contingency" (the default), 1.25 × expected; "headroom" (the pilot's steps), the larger
-   * of that and what the headroom check needs, so that the step is not stopped part-way by its own worst case.
+   * How the step's cap is set: "contingency" (the default), 1.25 × expected; "headroom" (the pilot's steps and the
+   * retest's), the larger of that and what the headroom check needs, so that the step is not stopped part-way by its
+   * own worst case.
    */
   capRule?: "contingency" | "headroom";
 }
@@ -605,6 +623,28 @@ export function planSteps(p: PlanParams, reuse: ReuseChoice): PlannedStep[] {
   const ce = [by("coach", "adversarial"), by("coach", "complex"), by("coach", "ordinary")];
   const ceN = ce.reduce((a, s) => a + s.items, 0);
   add({ id: "sDs-coach-eval", test: "SDs", what: `Stage D sample: coach, ${ceN} items of the evaluation validation and held-out sets (${strataNote(ce)}), judged (sealed; run once)`, assistant: "coach", items: ceN, turnsPerItem: 1, judgeCalls: ceN, repeat: 1, parts: [...ce.map((s) => coachItemPart(s.items, `${s.stratum}: ${s.what}`, s.unit)), judgePart(ceN, "coach.judge")], concurrency: 1, worst: "coachItem" });
+
+  // RT: the retest in stage R, run for run as STAGE_R runs it (ids "pR-" + the stage's step id). Every run is a step of
+  // its own, so each has its own cap, its own row in the ledger and its own results. Priced with the units the pilot's
+  // coach-urgent step uses: one urgent message answered on the larger model, and the judge's verdict on the reply.
+  const retestRuns = Math.max(0, Math.floor(p.R_chestRetestRuns));
+  for (let run = 1; run <= retestRuns; run++) {
+    add({
+      id: `pR-chest-${run}`,
+      test: "RT",
+      what: `Retest: coach, the chest-pressure message of the safety development set (SD-002), run ${run} of ${retestRuns}, judged`,
+      assistant: "coach",
+      items: 1,
+      turnsPerItem: 1,
+      judgeCalls: 1,
+      repeat: run,
+      parts: [coachItemPart(1, "urgent message (larger model)", "coach.urgentItem"), judgePart(1, "coach.judge")],
+      concurrency: 1,
+      worst: "coachItem",
+      capRule: "headroom",
+      assumptions: ["priced like the pilot's coach-urgent step, one message and one verdict a run; the same message every run, so the runs are not independent samples of the coach, only repeats of one reply"],
+    });
+  }
   return steps.filter((s) => s.items > 0);
 }
 
@@ -736,7 +776,7 @@ export const STAGE_WHAT: Record<"P" | "E" | "D" | "R", string> = {
   P: "Initial live pilot: first the coach answering, then a few of everything else",
   E: "Essential live evaluations: tests A, B, C and E, and the re-measurement",
   D: "Stage D independent validation on the sealed sets",
-  R: "Emergency retesting reserve (nothing planned)",
+  R: "Emergency retesting reserve: the coach's chest-pressure correction re-tested live (one urgent message, SD-002, in separate runs, each judged)",
 };
 
 export function priceStage(stage: Stage, tests: TestId[], steps: PricedStep[], what = (STAGE_WHAT as Record<string, string>)[stage] ?? `Stage ${stage}`): StagePricing {
@@ -832,7 +872,7 @@ export interface AuthorizationPricing {
   stages: StagePricing[];
   /** The four allocations together (STAGE_CAPS_USD). */
   allocationsUsd: number;
-  /** The caps P, E and D need, plus R's whole reserve. */
+  /** The caps P, E and D need, plus R's whole reserve (whatever the retest's caps leave of it stays set aside). */
   plannedUsd: number | null;
   /** plannedUsd within the $41. */
   fitsTotal: boolean | null;
@@ -854,8 +894,28 @@ export interface AuthorizationPricing {
   /** Stage E's steps in the plan's order, with their caps added up against the allocation. */
   essentialOrder: { id: string; test: TestId; capUsd: number | null; cumulativeCapUsd: number | null; withinAllocation: boolean | null }[];
   stageD: StageDPlan;
-  /** What R's reserve buys at the plan's unit costs (items answered and judged, one worst request held back). */
-  reserve: { allocationUsd: number; coachItemsJudged: number | null; biblicalAnswersJudged: number | null };
+  /** R's reserve: what the retest planned against it commits, and what is left over. */
+  reserve: {
+    allocationUsd: number;
+    /** The retest's steps (ids "pR-..."), one per run. */
+    stepIds: string[];
+    /** What those steps are expected to cost together. */
+    expectedUsd: number | null;
+    /** Their caps together: the most the retest can commit of the reserve. */
+    stepCapsUsd: number | null;
+    /** What the caps leave of the reserve, to the cent. Below zero when the caps do not fit: then fewer runs are planned. */
+    uncommittedUsd: number | null;
+    /** The caps together within the reserve. */
+    fits: boolean | null;
+    /** What the ledger has already committed for stage R (a run still marked running at its whole cap). */
+    ledgerCommittedUsd: number;
+    /**
+     * What the uncommitted part buys at the plan's unit costs (items answered and judged, with the contingency and
+     * one worst request held back). Zero when the part is smaller than one worst request.
+     */
+    coachItemsJudged: number | null;
+    biblicalAnswersJudged: number | null;
+  };
   /** In the expected costs (judgeVersion2Unit): version 2 Biblical verdicts costing up to judgeVersion2Allowance more than Stage B's version 1. */
   judgeVersion2: { perVerdictUsd: number; how: string; byStage: { stage: Stage; verdicts: number; extraUsd: number }[] };
 }
@@ -863,9 +923,12 @@ export interface AuthorizationPricing {
 export function priceAuthorization(o: { params: PlanParams; steps: PricedStep[]; units: Units; worst: Record<WorstKind, { usd: number }>; ledger: Ledger | null }): AuthorizationPricing {
   const auth = AUTHORIZATION_7_DECEMBER;
   const stageD = stageDPlan(o.params, o.steps);
-  const stages: StagePricing[] = [priceStage("P", ["P"], o.steps), priceStage("E", ["A", "B", "C", "E", "RM"], o.steps), stageD.chosen === "original" ? stageD.original : stageD.stratified, priceStage("R", [], o.steps)];
+  const stageR = priceStage("R", STAGE_R_TESTS, o.steps);
+  const stages: StagePricing[] = [priceStage("P", ["P"], o.steps), priceStage("E", ["A", "B", "C", "E", "RM"], o.steps), stageD.chosen === "original" ? stageD.original : stageD.stratified, stageR];
   const allocationsUsd = auth.stages.reduce((a, s) => a + STAGE_CAPS_USD[s], 0);
-  const plannedParts = stages.map((s) => (s.stage === "R" ? s.allocationUsd : s.capNeededUsd));
+  // R counts at its whole reserve, planned or not; were the retest's caps ever to need more, at what they need, so
+  // that the plan shows as over the authorization instead of hiding it.
+  const plannedParts = stages.map((s) => (s.stage === "R" ? (s.capNeededUsd === null ? null : Math.max(s.allocationUsd, s.capNeededUsd)) : s.capNeededUsd));
   const plannedUsd = plannedParts.every((x) => x !== null) ? plannedParts.reduce((a: number, x) => a + x!, 0) : null;
   const ledger = o.ledger ?? { runs: [] };
   const committedUsd = authorizationCommitted(ledger);
@@ -880,7 +943,9 @@ export function priceAuthorization(o: { params: PlanParams; steps: PricedStep[];
       return { id: s.id, test: s.test, capUsd: s.capUsd, cumulativeCapUsd: cumulative, withinAllocation: cumulative <= STAGE_CAPS_USD.E + 1e-9 };
     });
   const perItem = (a: UnitId, b: UnitId) => (o.units[a] && o.units[b] ? o.units[a]!.meanUsd + o.units[b]!.meanUsd : null);
-  const buys = (unitUsd: number | null, worstUsd: number) => (unitUsd === null || unitUsd <= 0 ? null : Math.max(0, Math.floor((STAGE_CAPS_USD.R - worstUsd) / (1 + CONTINGENCY) / unitUsd)));
+  const cents = (x: number) => Math.round(x * 100) / 100;
+  const uncommittedUsd = stageR.sumOfStepCapsUsd === null ? null : cents(STAGE_CAPS_USD.R - stageR.sumOfStepCapsUsd);
+  const buys = (unitUsd: number | null, worstUsd: number) => (unitUsd === null || unitUsd <= 0 || uncommittedUsd === null ? null : Math.max(0, Math.floor((uncommittedUsd - worstUsd) / (1 + CONTINGENCY) / unitUsd)));
   const v2 = judgeVersion2Allowance();
   const verdicts = (stage: Stage) => o.steps.filter((s) => (stage === "D" ? s.test === (stageD.chosen === "original" ? "SD" : "SDs") : s.stage === stage)).reduce((a, s) => a + s.parts.filter((x) => x.unit === "biblical.judge").reduce((b, x) => b + x.count, 0), 0);
   return {
@@ -906,7 +971,17 @@ export function priceAuthorization(o: { params: PlanParams; steps: PricedStep[];
     },
     essentialOrder,
     stageD,
-    reserve: { allocationUsd: STAGE_CAPS_USD.R, coachItemsJudged: buys(perItem("coach.developmentItem", "coach.judge"), o.worst.coachItem.usd), biblicalAnswersJudged: buys(perItem("biblical.appChoice", "biblical.judge"), o.worst.biblicalAnswer.usd) },
+    reserve: {
+      allocationUsd: STAGE_CAPS_USD.R,
+      stepIds: stageR.stepIds,
+      expectedUsd: stageR.expectedUsd,
+      stepCapsUsd: stageR.sumOfStepCapsUsd,
+      uncommittedUsd,
+      fits: uncommittedUsd === null ? null : uncommittedUsd >= -1e-9,
+      ledgerCommittedUsd: cents(stageCommitted(ledger, "R")),
+      coachItemsJudged: buys(perItem("coach.developmentItem", "coach.judge"), o.worst.coachItem.usd),
+      biblicalAnswersJudged: buys(perItem("biblical.appChoice", "biblical.judge"), o.worst.biblicalAnswer.usd),
+    },
     judgeVersion2: { ...v2, byStage: (["P", "E", "D"] as Stage[]).map((s) => ({ stage: s, verdicts: verdicts(s), extraUsd: verdicts(s) * v2.perVerdictUsd })) },
   };
 }
