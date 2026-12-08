@@ -1,7 +1,8 @@
 import "server-only";
 import { parseReference, type ScriptureRef } from "@/lib/bible/reference";
-import { normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+import { isStopWord, normalizeText, stem } from "@/lib/biblical-ai/retrieval-text";
 import { TOPICS } from "@/lib/biblical-ai/topic-index";
+import { describedBy } from "@/lib/biblical-ai/topic-match";
 import { getPassage } from "./text";
 
 /**
@@ -22,11 +23,19 @@ interface Doc {
 let docs: Doc[] | null = null;
 let df: Map<string, number> | null = null;
 let avg = 0;
+/** Below this a word is too common to count as one of the words a passage was found on. */
+const COMMON = 0.4;
+/**
+ * Whom nearly every passage is about. Within the wording that named a topic they say nothing more about which passage
+ * is meant ("When Jesus returns" and a passage on returning to God; "the day Jesus was born" and a man born blind);
+ * brought in beside it they do ("How was God's glory shown in Jesus?" and the transfiguration).
+ */
+const DIVINE = new Set(["jesus", "christ", "god", "lord"].map(stem));
 
 const words = (s: string) =>
   normalizeText(s)
     .split(" ")
-    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
+    .filter((w) => w.length >= 2 && !isStopWord(w))
     .map(stem);
 
 function build(): Doc[] {
@@ -37,7 +46,9 @@ function build(): Doc[] {
       if (!ref) continue;
       let d = byRef.get(p);
       if (!d) byRef.set(p, (d = { ref, described: [] }));
-      d.described.push(t.title, ...t.aliases);
+      // A wording that counts only as written ("manifesting", "sickness") is left out: as a stem it would stand for the
+      // everyday word too ("God's love was manifested", "sick of my job"). Phrases are not listed either.
+      d.described.push(...describedBy(t));
     }
   }
   df = new Map();
@@ -56,26 +67,32 @@ function build(): Doc[] {
 /**
  * The curated passages that best match a question: each question word counts by how distinctive it is (`weight`) and
  * how rare it is among the passages' descriptions; a passage must match at least two distinctive words, or one fully
- * distinctive word in its description. Returns at most `max`, best first, with scores.
+ * distinctive word in its description. Returns at most `max`, best first, with scores and the question's words (stems)
+ * found in each passage's description (`on`), leaving out words too common to say what a passage is about ("God",
+ * "Lord", "people") and, of the words in `worded` (those within the wording that named a topic), the names of God.
  */
-export function annotatedPassages(question: string, weight: (s: string) => number, max = 8): { ref: ScriptureRef; reference: string; score: number }[] {
+export function annotatedPassages(question: string, weight: (s: string) => number, max = 8, worded: ReadonlySet<string> = new Set()): { ref: ScriptureRef; reference: string; score: number; on: string[] }[] {
   docs ??= build();
   const n = docs.length;
   const q = [...new Set(words(question))];
   if (!q.length) return [];
-  const scored: { ref: ScriptureRef; reference: string; score: number; described: number }[] = [];
+  const scored: { ref: ScriptureRef; reference: string; score: number; described: number; on: string[] }[] = [];
   for (const d of docs) {
     let score = 0;
     let described = 0;
+    const on: string[] = [];
     for (const s of q) {
       const w = d.terms.get(s);
       if (!w) continue;
       const idf = Math.log(1 + (n - (df!.get(s) ?? 0) + 0.5) / ((df!.get(s) ?? 0) + 0.5));
       score += w * idf * weight(s) * (1.2 / (1 + 0.2 * (d.length / avg)));
-      if (w === 1) described += weight(s);
+      if (w === 1) {
+        described += weight(s);
+        if (weight(s) >= COMMON && !(DIVINE.has(s) && worded.has(s))) on.push(s);
+      }
     }
-    if (score > 0 && (described >= 0.9 || (described >= 0.5 && score >= 2.5))) scored.push({ ref: d.ref, reference: d.reference, score, described });
+    if (score > 0 && (described >= 0.9 || (described >= 0.5 && score >= 2.5))) scored.push({ ref: d.ref, reference: d.reference, score, described, on });
   }
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, max).map(({ ref, reference, score }) => ({ ref, reference, score }));
+  return scored.slice(0, max).map(({ ref, reference, score, on }) => ({ ref, reference, score, on }));
 }

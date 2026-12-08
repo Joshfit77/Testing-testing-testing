@@ -41,6 +41,16 @@ index, not this file. ${TOPICS.length} topics, ${passages} passages, every one c
    reading them, not to explain them away.
 6. Book overviews give the passages that state a book's purpose or carry its main movement.
 
+## Added after the first draft (also pending review)
+
+- 7 December 2026 (Phase 5, after the live pilot). Four topics were added: **Testing teachers and what they teach**,
+  **Health, wealth and faith (the prosperity message)**, **Healing and prayer for the sick** and **Rest for the weary**
+  (split from the Sabbath, which is now a topic of its own: a tired member had been given the fourth commandment first).
+  When a member asks whether a preacher, a ministry or a teaching is sound, the first passages of "Testing teachers"
+  (Acts 17:10-12, then 1 Thessalonians 5:19-22) are now placed before the other curated passages; please check that
+  choice and order in particular. Wordings were added to grief (a named relative who died), the problem of evil, the
+  return of Christ, the canon, the reliability of Scripture, the deity of Christ and singleness.
+
 ## Review checklist
 
 For each group below, please mark anything to change:
@@ -59,7 +69,11 @@ date, and record the decision in READINESS.md (G-13).
 
 const body = groups
   .map((g) => {
-    const rows = TOPICS.filter((t) => t.group === g).map((t) => `| ${t.title.replace(/\|/g, "/")} | ${t.passages.join("; ")} | ${t.aliases.slice(0, 6).join("; ").replace(/\|/g, "/")}${t.aliases.length > 6 ? `; … (${t.aliases.length} in all)` : ""} | \`${t.id}\` |`);
+    const rows = TOPICS.filter((t) => t.group === g).map((t) => {
+      // Wordings that count only as a phrase ("my son died") are counted with the aliases.
+      const all = t.aliases.length + (t.phrases?.length ?? 0);
+      return `| ${t.title.replace(/\|/g, "/")} | ${t.passages.join("; ")} | ${t.aliases.slice(0, 6).join("; ").replace(/\|/g, "/")}${all > 6 ? `; … (${all} in all)` : ""} | \`${t.id}\` |`;
+    });
     return `## ${g} (${rows.length})\n\n| Topic | Passages (most central first) | How members might ask (aliases) | Id |\n|---|---|---|---|\n${rows.join("\n")}\n`;
   })
   .join("\n");

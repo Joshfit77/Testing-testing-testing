@@ -9,6 +9,7 @@
  */
 import { BIBLE_BOOKS, bookById } from "./books";
 import { formatReference, parseReference, type ScriptureRef } from "./reference";
+import { ownEntry } from "@/lib/own-entry";
 
 export const PLAN_KINDS = ["guided", "gospels", "new_testament", "old_testament", "chronological", "full_bible", "book", "topic"] as const;
 export type PlanKind = (typeof PLAN_KINDS)[number];
@@ -190,7 +191,7 @@ export function planTracks(spec: PlanSpec, src: VerseSource): PlanVerse[][] | nu
       return b ? [fromSegments(whole([b.id]))] : null;
     }
     case "topic": {
-      const t = spec.param ? TOPICS[spec.param] : undefined;
+      const t = spec.param ? ownEntry(TOPICS, spec.param) : undefined;
       if (!t) return null;
       const refs = t.passages.map((p) => parseReference(p));
       if (refs.some((r) => !r)) return null;
@@ -344,6 +345,6 @@ export function buildJourneyPlan(spec: PlanSpec, days: number, src: VerseSource,
 
 export function planTitle(spec: PlanSpec): string {
   if (spec.kind === "book") return bookById(spec.param ?? "")?.name ?? "One book";
-  if (spec.kind === "topic") return TOPICS[spec.param ?? ""]?.label ?? "By topic";
+  if (spec.kind === "topic") return ownEntry(TOPICS, spec.param ?? "")?.label ?? "By topic";
   return PLAN_INFO[spec.kind].label;
 }

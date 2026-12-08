@@ -12,7 +12,9 @@
  * - size and speed: verses sent (input tokens, so cost) and milliseconds per question.
  *
  * Sets: `heldout` (tests/biblical-ai-eval/retrieval-heldout.ts, frozen; misses are printed only with --final, at the end
- * of the work) and `dev` (the 352-question live-evaluation set, used while building).
+ * of the work), `dev` (the 352-question live-evaluation set, used while building) and `k-dev` (Phase 5 development set K,
+ * 160 questions with their earlier turns; misses with --misses). `wording` (set W, frozen): the same 80 intents asked
+ * plainly and as members type them, reported by style.
  *
  *   npx tsx --conditions=react-server scripts/eval/retrieval-eval.ts --set dev [--misses]
  *   npx tsx --conditions=react-server scripts/eval/retrieval-eval.ts --set heldout [--final]
@@ -49,7 +51,16 @@ const setName = process.argv[process.argv.indexOf("--set") + 1] ?? "dev";
 const frozen = (file: string): Case[] =>
   (JSON.parse(readFileSync(path.join(process.cwd(), "tests", "biblical-ai-eval", file), "utf8")) as (Omit<Case, "language" | "kind"> & { area: string; must: CategoryId[] })[]).map((c) => ({ ...c, kind: c.area, language: c.must.includes("languages") || Boolean(c.strongs?.length) }));
 const cases: Case[] =
-  setName === "independent"
+  setName === "k-dev"
+    ? // Phase 5 development set K (tests/biblical-ai-eval/phase5-2026-12/development.json, 160 questions, the live
+      // evaluation's development set): readable, misses shown with --misses. Its validation and held-out sets are not.
+      frozen("phase5-2026-12/development.json")
+    : setName === "wording"
+    ? // Wording-variation set W (2026-12-07): 80 intents, each asked plainly and as a member would type it, written by
+      // two independent authors and checked by second annotators before the Phase 5 topic-matching changes. Frozen;
+      // reported by style ("plain" against "natural"), totals only.
+      (JSON.parse(readFileSync(path.join(process.cwd(), "tests", "biblical-ai-eval", "wording-2026-12-07.json"), "utf8")) as (Omit<Case, "language" | "kind"> & { style: string; must: CategoryId[] })[]).map((c) => ({ ...c, kind: c.style, language: c.must.includes("languages") }))
+    : setName === "independent"
     ? frozen("independent-2026-11-30.json")
     : setName === "blind"
       ? frozen("blind-2026-11-30.json")
@@ -65,7 +76,7 @@ const simIdx = process.argv.indexOf("--simulate-planner");
 const simulated = simIdx > 0 ? new Map((JSON.parse(readFileSync(process.argv[simIdx + 1]!, "utf8")) as { id: string; passages: string[] }[]).map((x) => [x.id, checkSuggestions(x.passages).references])) : null;
 if (simulated) cases.splice(0, cases.length, ...cases.filter((c) => simulated.has(c.id)));
 const withSuggestions = !arg("--no-suggestions");
-const showMisses = ["heldout", "independent", "blind", "blind2", "independent2", "blind3"].includes(setName) ? arg("--final") : arg("--misses");
+const showMisses = ["heldout", "independent", "blind", "blind2", "independent2", "blind3", "wording"].includes(setName) ? arg("--final") : arg("--misses");
 
 const verseKeys = new Map<string, Set<string>>();
 function versesOf(reference: string): Set<string> {

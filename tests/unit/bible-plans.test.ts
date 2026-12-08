@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
-import { CHRONOLOGICAL, JOURNEY_DURATIONS, MIN_VERSES_PER_DAY, PLAN_KINDS, planTracks, TOPICS, type PlanSpec } from "@/lib/bible/plans";
+import { CHRONOLOGICAL, JOURNEY_DURATIONS, MIN_VERSES_PER_DAY, PLAN_KINDS, planTitle, planTracks, TOPICS, type PlanSpec } from "@/lib/bible/plans";
 import { parseReference } from "@/lib/bible/reference";
 import { bsbVerseSource, journeyPlan, planOptions } from "@/server/bible/plans";
 import { getChapter, getPassage } from "@/server/bible/text";
@@ -107,5 +107,14 @@ describe("reading plans", () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe("a topic or book name that is also a built-in name of every object", () => {
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"])("%s is no plan, and its title falls back", (param) => {
+    expect(planTracks({ kind: "topic", param }, bsbVerseSource)).toBeNull();
+    expect(planTracks({ kind: "book", param }, bsbVerseSource)).toBeNull();
+    expect(planTitle({ kind: "topic", param })).toBe("By topic");
+    expect(planTitle({ kind: "book", param })).toBe("One book");
   });
 });

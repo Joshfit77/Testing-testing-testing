@@ -31,6 +31,7 @@ import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
 import { DANGER_FROM_OTHERS } from "@/lib/safety/danger";
 import { mentionsMedicalEmergency } from "@/lib/safety/medical-emergency";
+import { ownEntry } from "@/lib/own-entry";
 
 export { EVIDENCE_KINDS, EVIDENCE_LABEL, type EvidenceKind } from "./config";
 
@@ -3135,7 +3136,9 @@ const ROLE_PLURALS: Record<string, string> = { women: "woman", men: "man", child
 /** A word for what someone is, in the singular ("Pharisees" -> "pharisee"), or null. */
 function roleOf(lower: string): string | null {
   if (ROLES.has(lower)) return lower;
-  if (ROLE_PLURALS[lower]) return ROLE_PLURALS[lower]!;
+  // (ownEntry: the model's word, such as "constructor", is a plural of no role; see own-entry.ts.)
+  const plural = ownEntry(ROLE_PLURALS, lower);
+  if (plural) return plural;
   return lower.endsWith("s") && ROLES.has(lower.slice(0, -1)) ? lower.slice(0, -1) : null;
 }
 /** Words for speaking whose subject is the speaker of the words after them (not of words written down or recorded). */
@@ -3166,7 +3169,7 @@ function speakersIn(clause: string, startsSentence = true): (string | null)[] {
     const role = roleOf(lower);
     if (role || (/^\p{Lu}/u.test(word) && !NOT_NAMES.has(lower))) {
       const name = role ?? lower;
-      out.push(DIVINE_NAMES.has(name) ? "god" : (SAME_SPEAKER[name] ?? name));
+      out.push(DIVINE_NAMES.has(name) ? "god" : (ownEntry(SAME_SPEAKER, name) ?? name));
     }
   }
   return out;
@@ -3758,7 +3761,7 @@ const MODERN_FORM: Record<string, string> = { thee: "you", thou: "you", ye: "you
 const ADDRESS_WORDS = new Set("lord god jesus christ father".split(" "));
 /** A word in a form comparable across spellings and endings ("labour", "labor"; "giveth", "gives", "give"). */
 function canonWord(word: string): string {
-  let w = MODERN_FORM[word] ?? word;
+  let w = ownEntry(MODERN_FORM, word) ?? word;
   if (w.length > 4 && w.endsWith("our")) w = `${w.slice(0, -3)}or`;
   return /^(.{3,}?)(?:eth|est|ing|es|ed|s|e|d)$/.exec(w)?.[1] ?? w;
 }
@@ -3767,7 +3770,7 @@ interface Resemblance {
   content: string[];
 }
 function resemblanceWords(text: string): Resemblance {
-  const all = wordsOf(text).map((w) => MODERN_FORM[w] ?? w);
+  const all = wordsOf(text).map((w) => ownEntry(MODERN_FORM, w) ?? w);
   return { all: all.map(canonWord), content: all.filter((w) => w.length > 1 && !STOPWORDS.has(w) && !ADDRESS_WORDS.has(w)).map(canonWord) };
 }
 interface PassageRuns {

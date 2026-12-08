@@ -3,12 +3,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { stem } from "@/lib/biblical-ai/retrieval-text";
+import { ownEntry } from "@/lib/own-entry";
 import { entriesForGlossName, lexiconEntry } from "./original-languages";
 
 /**
  * Original-language words named in a question, resolved to verified lexical entries (data/original-languages/
  * terms.json.gz, built from STEPBible-Data by scripts/build-original-language-terms.mjs). "tetelestai" → G5055,
  * "hesed"/"chesed" → H2617, "paraclete" → G3875 (a near spelling), "the Greek word for repentance" → G3341.
+ *
+ * Every table here is read with a word a member typed, so each lookup goes through ownEntry (own-entry.ts): a word
+ * such as "constructor" is an entry of no table, though a plain `table[word]` would return something for it.
  */
 
 interface Terms {
@@ -73,7 +77,7 @@ const LOANWORDS: Record<string, string> = {
 
 /** Whether a word is one of the known loanwords (looked up whatever its frequency in the BSB's English). */
 export function isLoanword(word: string): boolean {
-  return word.toLowerCase() in LOANWORDS;
+  return ownEntry(LOANWORDS, word.toLowerCase()) !== undefined;
 }
 
 /**
@@ -82,11 +86,11 @@ export function isLoanword(word: string): boolean {
  */
 export function entriesForWord(word: string): { strong: string; count: number }[] {
   const t = load();
-  const loan = LOANWORDS[word.toLowerCase()];
+  const loan = ownEntry(LOANWORDS, word.toLowerCase());
   if (loan) return [{ strong: loan, count: 0 }];
   const f = foldTransliteration(word);
   if (f.length < 3) return [];
-  const exact = t.forms[f];
+  const exact = ownEntry(t.forms, f);
   if (exact) return byOwnSpelling(word, exact.map(([strong, count]) => ({ strong, count })));
   const named = entriesForGlossName(word);
   if (named.length) return named.map((strong) => ({ strong, count: 0 }));
@@ -110,9 +114,9 @@ export function entriesForWord(word: string): { strong: string; count: number }[
 
 /** Lexical entries for a word typed exactly as a known transliteration (folded), with no near-spelling guess. */
 export function exactEntriesForWord(word: string): { strong: string; count: number }[] {
-  const loan = LOANWORDS[word.toLowerCase()];
+  const loan = ownEntry(LOANWORDS, word.toLowerCase());
   if (loan) return [{ strong: loan, count: 0 }];
-  const e = load().forms[foldTransliteration(word)];
+  const e = ownEntry(load().forms, foldTransliteration(word));
   if (e) return byOwnSpelling(word, e.map(([strong, count]) => ({ strong, count })));
   return entriesForGlossName(word).map((strong) => ({ strong, count: 0 }));
 }
@@ -158,7 +162,7 @@ export function isOwnSpellingOf(word: string, strong: string): boolean {
 
 /** Lexical entries whose short English gloss contains the word ("repentance" → G3341), most frequent first. */
 export function entriesForGloss(word: string): { strong: string; count: number }[] {
-  const g = load().gloss[word.toLowerCase()];
+  const g = ownEntry(load().gloss, word.toLowerCase());
   return g ? g.map(([strong, count]) => ({ strong, count })) : [];
 }
 
@@ -176,7 +180,7 @@ function loadEnglishMap(): Record<string, [string, number][]> {
 export function entriesForEnglish(word: string, lang: "" | "H" | "G" = ""): string[] {
   const map = loadEnglishMap();
   const w = word.toLowerCase();
-  const list = map[stem(w)] ?? map[w] ?? [];
+  const list = ownEntry(map, stem(w)) ?? ownEntry(map, w) ?? [];
   return list.filter(([s]) => !lang || s.startsWith(lang)).map(([s]) => s);
 }
 

@@ -4,6 +4,7 @@ import path from "node:path";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
 import type { ScriptureRef } from "@/lib/bible/reference";
 import { normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+import { BIBLE_GIVEN_NAMES } from "./name-lists";
 
 /**
  * A ranked full-text index over every verse of the BSB (66 books, 1,189 chapters), for Biblical AI retrieval. Built in
@@ -29,7 +30,24 @@ export interface VerseIndex {
   /** Verse id of each (book index, chapter)'s first verse, and its verse count. */
   chapterStart: Map<number, { first: number; count: number }>;
   id: Map<string, number>;
+  /** Every word of the BSB, lower-cased. */
+  words: Set<string>;
+  /**
+   * The names in the BSB, lower-cased: words it writes with a capital in the middle of a sentence and (almost) never
+   * without one ("Moses", "Nazareth", "Sabbath", "Christ", and "LORD" and "God", which it writes small only for a
+   * human master or an idol). A word the BSB writes both ways is not a name ("Your", "First", "King", "Spirit",
+   * "Maker"), unless it is a given name people still bear ("Mark"). Known limit: "Lot" and "Ram" are left out.
+   */
+  proper: Set<string>;
+  /**
+   * Every word the BSB writes with a capital in the middle of a sentence at least once, lower-cased: the names above and
+   * also titles and reverent pronouns ("King", "Spirit", "Rock", "Maker", "Your").
+   */
+  capitalised: Set<string>;
 }
+
+/** A word is a name when at most this share of its uses in the BSB is without a capital ("LORD" 2.3%, "Maker" 3.6%). */
+const NAME_LOWER_CASE_SHARE = 0.03;
 
 let built: VerseIndex | null = null;
 
@@ -46,6 +64,11 @@ export function verseIndex(): VerseIndex {
   const lists = new Map<string, { ids: number[]; tf: number[] }>();
   const chapterStart = new Map<number, { first: number; count: number }>();
   const id = new Map<string, number>();
+  const words = new Set<string>();
+  // How often each word is written with a capital in the middle of a sentence, and how often without one.
+  const capitals = new Map<string, number>();
+  const smalls = new Map<string, number>();
+  const count = (m: Map<string, number>, w: string) => m.set(w, (m.get(w) ?? 0) + 1);
   BIBLE_BOOKS.forEach((b, bi) => {
     const file = JSON.parse(readFileSync(path.join(dir, `${b.id}.json`), "utf8")) as BookFile;
     file.chapters.forEach((verses, ci) => {
@@ -53,6 +76,30 @@ export function verseIndex(): VerseIndex {
       for (const [v, text] of verses) {
         const n = book.length;
         const t = normalizeText(text);
+        let end = -1;
+        let headCapital = false;
+        let headCounts = false;
+        for (const m of text.matchAll(/[A-Za-z]+/g)) {
+          const w = m[0];
+          const lower = w.toLowerCase();
+          words.add(lower);
+          const capital = /^[A-Z]/.test(w);
+          const joined = m.index === end + 1 && text[end] === "-";
+          end = m.index + w.length;
+          if (joined) {
+            // A later part of a hyphenated name is as much a name as its first part ("Ben-hadad", "Kiriath-jearim").
+            if (capital || headCapital) {
+              if (capital || headCounts) count(capitals, lower);
+            } else count(smalls, lower);
+            continue;
+          }
+          headCapital = capital;
+          // A capital after a word or a comma counts. One after a full stop, a colon, a quotation mark or at the start of
+          // a verse or a line proves nothing: any word is written so there.
+          headCounts = capital && /[a-z,]\s+$/.test(text.slice(Math.max(0, m.index - 3), m.index));
+          if (!capital) count(smalls, lower);
+          else if (headCounts) count(capitals, lower);
+        }
         book.push(bi);
         chapter.push(ci + 1);
         verse.push(v);
@@ -80,6 +127,8 @@ export function verseIndex(): VerseIndex {
   const postings = new Map<string, { ids: Int32Array; tf: Uint8Array }>();
   for (const [s, l] of lists) postings.set(s, { ids: Int32Array.from(l.ids), tf: Uint8Array.from(l.tf) });
   const total = length.reduce((a, b) => a + b, 0);
+  const proper = new Set<string>();
+  for (const [w, n] of capitals) if (BIBLE_GIVEN_NAMES.has(w) || (smalls.get(w) ?? 0) <= NAME_LOWER_CASE_SHARE * (n + (smalls.get(w) ?? 0))) proper.add(w);
   built = {
     size: book.length,
     book: Uint8Array.from(book),
@@ -91,6 +140,9 @@ export function verseIndex(): VerseIndex {
     postings,
     chapterStart,
     id,
+    words,
+    proper,
+    capitalised: new Set(capitals.keys()),
   };
   return built;
 }

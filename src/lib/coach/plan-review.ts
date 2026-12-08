@@ -133,7 +133,7 @@ export function reviewAiPlan(input: AiPlan, catalog: ReadonlyMap<string, PlanCat
 
   // Weekly hard sets per muscle group.
   const weeklySets: Partial<Record<AuditMuscle, number>> = {};
-  const suggested = (member.experience && WEEKLY_SETS_WARN[member.experience]) || WEEKLY_SETS_WARN_UNKNOWN;
+  const suggested = (member.experience && Object.hasOwn(WEEKLY_SETS_WARN, member.experience) && WEEKLY_SETS_WARN[member.experience]) || WEEKLY_SETS_WARN_UNKNOWN;
   for (const m of AUDIT_MUSCLES) {
     const sets = half(Math.max(0, ...work.map((w) => w.setsByMuscle[m])));
     if (sets <= 0) continue;

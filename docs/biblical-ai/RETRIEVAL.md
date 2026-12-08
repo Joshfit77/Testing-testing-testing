@@ -18,6 +18,83 @@ evaluation in total: $10.7202 (the first $10 budget plus $1.4295 of a further $2
 | Without the planner | 52–63% on independent questions; more passages can't fix it (a budget 2.5 times larger reaches only 67.9%). The limit is knowledge of which passages answer which questions, which the planner supplies |
 | Is 100% possible? | Not against one answer key: two careful annotators agree on only part of each other's lists |
 
+## Sixth round (2026-12-07): after the live pilot (no model, no cost)
+
+**What the pilot showed.** The live pilot (Phase 5 stage P, planner off, as the app is configured today) answered two
+questions from the wrong passages. "How do I become a Christian?" was given two gospel passages and then three verses
+that only contain the word "Christian". A question about a friend's child with leukaemia ("If God is good and
+all-powerful…") was given passages on friendship and on God's power ahead of the passages on suffering. Both were
+traced to how a question's wording reaches the curated topics, not to those two questions, and corrected at the cause.
+Nothing in this round is a live result: retrieval is measured locally, and **no improvement in live answers is claimed
+until it is shown live** (stage R and the essential evaluations).
+
+**Causes and corrections** (`lib/biblical-ai/topic-match.ts`, `topic-index.ts`, `retrieval-text.ts`,
+`server/bible/person-names.ts`, `spelling.ts`, `server/services/biblical-ai-retrieval.ts`):
+
+| Cause | Correction |
+|---|---|
+| The words of a question's setting matched whole topics: "my friend says…", "our pastor mentioned on Sunday…", "my best friend's son" | Someone who only said something, or whose something it is, and the day it happened, name no topic by themselves or as one word of a longer wording. A person who is the subject still counts ("My kids won't listen to me" is about parenting) |
+| A second, weaker reading of the same words was treated as a second subject and took half the room: "good and all-powerful" gave both the problem of evil and God's power; "my job" gave Job | The longest reading wins: a topic matched only by words a stronger match uses in a longer phrase is dropped |
+| One topic named, and the rest of the room filled by word search (verses that share a word with the question) | A question that names one topic is given more of that topic's passages (4 quick, 7 standard, 9 deep) before search adds anything. A second topic keeps a full share only when the question names it nearly as strongly (80%); otherwise half |
+| A passage the planner chose, or the member named, that was longer than the room left was dropped and the next, shorter one sent | It is cut to the room left (when at least 4 verses remain), as a long passage already was at the start of the list |
+| An alias's words in two different sentences matched ("I might lose my job. Does salvation depend on works?" matched "lose salvation") | An alias's words must stand close together in one sentence; a three-word alias matches by its words alone only when they are distinctive together |
+| "John 1:1" matched 1 John; "he'll" matched hell; "every single morning" matched singleness (the stemmer drops "-ness") | A book and number is read as the reference it is; a contraction is its first word; an alias can be marked as counting only in exactly its own form (`exact`) |
+| A tired member was given the fourth commandment first; "came back to church" matched the return of Christ | "Rest for the weary" is its own topic, apart from the Sabbath; the return of Christ needs "Jesus/Christ comes back" |
+| A preacher's name was searched for: "Joel Osteen" brought the book of Joel, "Paul Crouch" brought Paul's journeys, and spelling correction turned "Jakes" and "Hinn" into Bible words | Names of people of today are recognised (two or more capitalised words whose last is not a BSB word, or follows a given name and is not a BSB name) and left out of topic matching, search and spelling correction. "John Mark", "Mary Magdalene", "King James Bible" and Title Case questions are untouched |
+| Spelling correction changed ordinary words into Bible words two letters away ("creatine" → "creation", "legacy" → "leafy") | Two letters are changed only towards a Bible name or in a word of nine letters or more; one letter as before |
+| Questions weighing a teacher, a ministry or the prosperity message had no passages of their own | New topics (pending theological review, with the whole index): testing teachers and what they teach; health, wealth and faith; healing and prayer for the sick. A question that weighs a teacher or teaching is given the first passages on testing teaching (Acts 17:10–12, 1 Thessalonians 5:19–22) ahead of the other curated passages |
+| "Why did my son die?" was given the passages on the death of Christ ("son", "die") | Wordings for a named relative who has died lead to the passages on grief; they count only as a phrase ("my son died"), so "Why did the Son of God have to die?" is unchanged |
+| The answer a member said they did not want was searched for ('don't just say "God has a plan"') | Quoted words straight after "don't say / tell me / give me" are left out of the search |
+
+The index now has 470 topics and 1,898 passages (466 and 1,842 before); every passage is checked against the BSB by a
+unit test, and the whole index remains **pending qualified theological review** (`TOPIC_INDEX_REVIEW.md`, regenerated,
+with the additions listed at its head).
+
+**Measured, key passages found, without the planner** (totals only; the frozen sets were not read or tuned on; set K is
+the development set these changes were worked out on, so its gain is not evidence):
+
+| Set | Questions | Before | Now | Precision@5 before → now | Verses sent before → now | Routing before → now |
+|---|---|---|---|---|---|---|
+| Set K (development; tuned on) | 160 | 204 of 628 (32.5%) | 240 (38.2%) | 21.0% → 25.3% | 51.3 → 51.3 | 154 → 154 of 160 |
+| Retrieval development set (tuned on in earlier rounds) | 352 | 427 of 694 (61.5%) | 428 (61.7%) | 19.9% → 21.0% | 60.4 → 60.5 | n/a |
+| Independent | 390 | 614 of 983 (62.5%) | 641 (65.2%) | 27.8% → 28.8% | 58.9 → 58.7 | 329 → 331 of 390 |
+| Independent 2 | 300 | 363 of 846 (42.9%) | 375 (44.3%) | 20.9% → 21.6% | 57.7 → 57.5 | 269 → 267 of 300 |
+| Blind | 160 | 274 of 434 (63.1%) | **269 (62.0%)** | 29.6% → 29.6% | 56.7 → 56.5 | 138 → 139 of 160 |
+| Blind 2 | 160 | 210 of 412 (51.0%) | 215 (52.2%) | 22.2% → 22.5% | 57.7 → 57.3 | 140 → 140 of 160 |
+| Blind 3 | 160 | 219 of 453 (48.3%) | 232 (51.2%) | 21.9% → 23.4% | 58.1 → 57.3 | 142 → 143 of 160 |
+| **Wording set W (new, frozen unread)** | 160 | 264 of 560 (47.1%) | 274 (48.9%) | 24.9% → 26.2% | 52.4 → 52.0 | 151 → 151 of 160 |
+
+Two results went the wrong way and are not explained away: the blind set lost 5 key passages (1.1 points), and routing
+on independent 2 lost 2 questions. Neither set was inspected (they stay unread), so the cause is not known. No set is
+sent more verses than before, so the gains do not come from sending more Scripture.
+
+**Natural wording (set W).** Two separate agents, which did not see these changes, each wrote 40 intentions twice,
+once plainly and once as a member might type it, with a list of key passages for each; the set was checked, frozen
+with a recorded hash, and its questions have not been read by the engineering work
+(`tests/biblical-ai-eval/wording-2026-12-07.json`). It is not a human-written set. Plain wording: 172 → 180 of 280
+(61.4% → 64.3%). Natural wording: 92 → 94 of 280 (32.9% → 33.6%). **Word matching does not close this gap**: the same
+intention loses about half its key passages when it is worded naturally, before and after this round. The passage
+planner is the part designed for it (it reads the question's meaning, and reached 81–84% on blind sets in the earlier
+rounds above); whether it does so on natural wording is a live question, to be measured on this set in stage R.
+
+**With the planner (a replay, not a new live result).** Stage B recorded the planner's live suggestions for set K.
+Replaying those recorded suggestions through retrieval locally: 361 of 628 (57.5%) on the code before this round, 370
+(58.9%) now, with 42.5 verses a question (43.8 before), precision@5 44.3% (43.1%), and at least one key passage for
+96.3% of questions. Of the key passages missed with the planner, counted partway through this round, 27 of 264 had
+been suggested by the planner and then trimmed by retrieval; the rest the planner did not suggest.
+
+**The pilot's two questions now** (locally): the gospel question is given 1 Corinthians 15:1–8, Romans 1:16–17, John
+3:16–18 and Ephesians 2:1–10; the question about a child's illness leads with Genesis 50:15–21 and Romans 8:18–28 and
+has no passage on friendship. Both are in the unit tests, with questions written for the tests on every rule above
+(`tests/unit/biblical-ai-topic-matching.test.ts`).
+
+**Known limits after this round.** A name typed without capitals ("joel osteen") is not recognised; a surname that is
+also a topic word or a Bible name ("Prince", "Jeremiah") is not treated as a name. A question that names no topic and
+gets no planner suggestions still fills its room from word search, which can return passages that share only a word
+(a relevance floor for search results was considered and not built in this round). A teacher question without any
+weighing words ("Who was …?") gets search results only. Retrieval's time is unchanged in practice (a median of
+8–40 ms a question across the sets, measured while other work ran).
+
 ## Fifth round (2026-11-30): planner on the newest sets, precision cap, answers
 
 **Planner on sets F and G** (live, run approved by the owner, $0.0614). Blind G was measured once, on the final code:
@@ -122,7 +199,7 @@ One retrieval for every question, over all 66 books and 1,189 chapters of the BS
 | 1 | Named references | "Jn 3:16", "First Peter 5:7", "II Timothy 2:15", "Romans chapter 12", "Ps. 51", the passage being studied | `lib/biblical-ai/references.ts`, `lib/bible/reference.ts` |
 | 2 | Follow-ups | "verse 28", "the next verse", "what happened after that", resolved against the passage the earlier question named. The passages the member named earlier in the conversation are given again: at most two, from the last question, or the one before when the last followed it up (Phase 5). Only a question that points back to the earlier one gets anything from it (its passages, words and topics, the next or earlier verses, parallels); a question on a new subject is retrieved exactly as if it were asked alone (Phase 5, QC-1). A verse or chapter number ("Verse 12?") always counts | `server/services/biblical-ai-retrieval.ts`, `lib/biblical-ai/follow-up.ts` |
 | 2b | Passage planner (**off**; `BIBLICAL_AI_PASSAGE_PLANNER=on`) | One small request to the everyday model suggests up to 6 passages; each is checked against the BSB (real book, chapter and verses, at most 40 verses) and its text always comes from the BSB. Its cost is counted with the answer. A failure or timeout (15 s) falls back to retrieval without it | `server/services/biblical-ai-passage-planner.ts` |
-| 3 | Curated topic index (**pending theological review**) | 466 topics, 1,842 passages. Topics the question names (an alias), then topics whose names and passages cover most of the question's distinctive words (new); then single curated passages matched through their descriptions: the titles and aliases of the topics that list them and their BSB text (new) | `lib/biblical-ai/topic-index.ts`, `topic-match.ts`, `server/bible/annotated-passages.ts` |
+| 3 | Curated topic index (**pending theological review**) | 470 topics, 1,898 passages (sixth round, above: how a question's wording reaches a topic, and how much of each topic is sent). Topics the question names (an alias), then topics whose names and passages cover most of the question's distinctive words (new); then single curated passages matched through their descriptions: the titles and aliases of the topics that list them and their BSB text (new) | `lib/biblical-ai/topic-index.ts`, `topic-match.ts`, `server/bible/annotated-passages.ts` |
 | 4 | Original-language words | 79,342 typed forms of Hebrew, Aramaic and Greek words and English glosses (STEPBible data). Verified words of the verses where they occur, in a passage already found where possible | `server/bible/original-terms.ts`, `original-languages.ts` |
 | 5 | Ranked full-text search | BM25 over every verse, stemmed; modern wording mapped to BSB vocabulary; words weighted by how distinctive they are in both the Bible and members' questions. New: scores spread along the OpenBible.info cross-reference graph (a verse pointed to by verses that match gains 0.4 of their score) and verses readers point to most rank slightly higher among those that match. References are left out of the search words | `server/bible/verse-index.ts`, `cross-reference-graph.ts`, `question-vocabulary.ts` |
 | 6 | Cross references | Of the passages the question is about | `server/bible/original-languages.ts` |
@@ -130,7 +207,8 @@ One retrieval for every question, over all 66 books and 1,189 chapters of the BS
 Before any of this, spelling is corrected **for retrieval and routing only** (the model always sees the member's own
 words): "trinty" → trinity, "devorce" → divorce, "Pharoah" → Pharaoh. The vocabulary is the BSB, the topic names and
 the routing training questions; book abbreviations, words next to a number ("1 Thess 4:13") and typed
-original-language words are never changed.
+original-language words are never changed. Since the sixth round, the names of people of today are never changed, and
+a word is changed by two letters only towards a Bible name or when it has nine letters or more.
 
 Budgets are unchanged: quick 30 verses / 5 passages, standard 60 / 10, deep 100 / 14. A long passage is cut to the
 window that best matches the question's own words; a whole chapter the member named also keeps its opening verses

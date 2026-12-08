@@ -5,7 +5,7 @@ theological framework (FRAMEWORK.md). Approved by: nobody yet. Biblical AI stays
 qualified theologian has reviewed this index together with FRAMEWORK.md (READINESS.md G-13, G-26).
 
 This file is generated from `src/lib/biblical-ai/topic-index.ts` by `scripts/eval/write-topic-review.ts`; edit the
-index, not this file. 466 topics, 1855 passages, every one checked against the BSB by a unit test.
+index, not this file. 480 topics, 1985 passages, every one checked against the BSB by a unit test.
 
 ## What the index does, and doesn't
 
@@ -27,6 +27,16 @@ index, not this file. 466 topics, 1855 passages, every one checked against the B
 5. Difficult passages (Jephthah, the Amalekites, imprecatory psalms, Hebrews 6) come with the passages that bear on
    reading them, not to explain them away.
 6. Book overviews give the passages that state a book's purpose or carry its main movement.
+
+## Added after the first draft (also pending review)
+
+- 7 December 2026 (Phase 5, after the live pilot). Four topics were added: **Testing teachers and what they teach**,
+  **Health, wealth and faith (the prosperity message)**, **Healing and prayer for the sick** and **Rest for the weary**
+  (split from the Sabbath, which is now a topic of its own: a tired member had been given the fourth commandment first).
+  When a member asks whether a preacher, a ministry or a teaching is sound, the first passages of "Testing teachers"
+  (Acts 17:10-12, then 1 Thessalonians 5:19-22) are now placed before the other curated passages; please check that
+  choice and order in particular. Wordings were added to grief (a named relative who died), the problem of evil, the
+  return of Christ, the canon, the reliability of Scripture, the deity of Christ and singleness.
 
 ## Review checklist
 
@@ -55,7 +65,7 @@ date, and record the decision in READINESS.md (G-13).
 | God is eternal | Psalm 90:1-2; Isaiah 40:28; Revelation 1:8; 1 Timothy 1:17; John 17:5 | god eternal; who created god; god beginning; everlasting god; before time | `god-eternal` |
 | The holiness of God | Isaiah 6:1-8; Revelation 4:8-11; 1 Peter 1:15-16; Leviticus 11:44-45; Habakkuk 1:13 | holiness of god; god holy; holy holy holy; god is holy | `god-holy` |
 | The love of God | 1 John 4:7-19; John 3:16-17; Romans 5:6-8; Romans 8:35-39; Ephesians 2:4-5; Jeremiah 31:3 | god love; love of god; god loves me; does god love; god is love | `god-love` |
-| The justice and wrath of God | Romans 1:18-20; Romans 2:5-11; Nahum 1:2-3; Deuteronomy 32:4; Romans 3:25-26; John 3:36 | wrath of god; god angry; god justice; god judge; anger of god; god wrath | `god-justice` |
+| The justice and wrath of God | Romans 1:18-20; Romans 2:5-11; Nahum 1:2-3; Deuteronomy 32:4; Romans 3:25-26; John 3:36 | wrath of god; god justice; god judge; anger of god; god wrath; … (7 in all) | `god-justice` |
 | The sovereignty of God | Isaiah 46:9-11; Daniel 4:34-35; Ephesians 1:11; Proverbs 16:9; Proverbs 21:1; Romans 8:28; Genesis 50:20 | sovereignty; sovereign; god in control; god control everything; god plan; providence | `god-sovereign` |
 | The faithfulness of God | Lamentations 3:21-26; Deuteronomy 7:9; 2 Timothy 2:13; 1 Corinthians 10:13; Hebrews 10:23; Numbers 23:19 | faithfulness of god; god faithful; god keeps promises; god promises | `god-faithful` |
 | The names of God | Exodus 3:13-15; Exodus 6:2-3; Exodus 34:5-7; Genesis 17:1; Psalm 83:18 | names of god; name of god; yahweh; jehovah; i am who i am; lord name; … (8 in all) | `god-names` |
@@ -65,17 +75,18 @@ date, and record the decision in READINESS.md (G-13).
 | When God seems silent or far away | Psalm 13:1-6; Psalm 22:1-11; Psalm 42:1-11; Isaiah 50:10; Hebrews 13:5-6 | god silent; god far away; where is god; god hiding; feel far from god; god distant; … (7 in all) | `god-hidden` |
 | The wisdom of God | Isaiah 55:8-9; Romans 11:33-36; 1 Corinthians 1:18-25; Job 38:1-11 | wisdom of god; god wisdom; god ways higher; ways not our ways | `god-wisdom` |
 
-## Christ (18)
+## Christ (19)
 
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
-| The deity of Christ | John 1:1-3; John 20:26-29; Colossians 2:8-10; Titus 2:11-14; Hebrews 1:1-8; John 8:56-59; Philippians 2:5-11; Romans 9:5 | jesus god; deity of christ; divinity of jesus; jesus is god; jesus claim god; jesus divine; … (14 in all) | `christ-deity` |
-| The humanity of Christ | John 1:14; Hebrews 2:14-18; Hebrews 4:14-16; Philippians 2:6-8; John 4:6; Luke 2:52; Matthew 4:1-2 | humanity of christ; jesus human; fully human; jesus tired; jesus hungry; jesus tempted; … (9 in all) | `christ-humanity` |
+| The deity of Christ | John 1:1-3; John 20:26-29; Colossians 2:8-10; Titus 2:11-14; Hebrews 1:1-8; John 8:56-59; Philippians 2:5-11; Romans 9:5 | jesus god; deity of christ; divinity of jesus; jesus is god; jesus claim god; jesus divine; … (19 in all) | `christ-deity` |
+| The humanity of Christ | John 1:14; Hebrews 2:14-18; Hebrews 4:14-16; Philippians 2:6-8; John 4:6; Luke 2:52; Matthew 4:1-2 | humanity of christ; jesus human; fully human; jesus tired; jesus hungry; jesus tempted; … (23 in all) | `christ-humanity` |
+| Why Christ came | Luke 19:1-10; 1 Timothy 1:15-16; Mark 10:45; John 3:16-17; John 10:10-11; Galatians 4:4-5; Hebrews 2:14-18; 1 John 3:5-8; Luke 4:16-21; John 6:38-40; Luke 5:31-32; John 18:37 | why jesus came; why christ came; mission of jesus; … (18 in all) | `christ-mission` |
 | The virgin birth | Matthew 1:18-25; Luke 1:26-38; Isaiah 7:14 | virgin birth; born of a virgin; virgin mary; conceived holy spirit | `christ-virgin-birth` |
 | The sinlessness of Christ | Hebrews 4:15; 2 Corinthians 5:21; 1 Peter 2:21-24; 1 John 3:5; John 8:46 | jesus sinless; jesus sin; without sin; jesus perfect | `christ-sinless` |
-| The atoning death of Christ | Isaiah 53:4-12; Romans 3:21-26; 2 Corinthians 5:18-21; 1 Peter 2:24; 1 Peter 3:18; Mark 10:45; Hebrews 9:11-14; Galatians 3:13; Colossians 2:13-15 | atonement; why did jesus die; jesus death pay sin; jesus died for; substitution; penal substitution; … (10 in all) | `christ-atonement` |
+| The atoning death of Christ | Isaiah 53:4-12; Romans 3:21-26; 2 Corinthians 5:18-21; 1 Peter 2:24; 1 Peter 3:18; Mark 10:45; Hebrews 9:11-14; Galatians 3:13; Colossians 2:13-15 | atonement; why did jesus die; jesus death pay sin; jesus died for; substitution; penal substitution; … (44 in all) | `christ-atonement` |
 | Propitiation | Romans 3:23-26; 1 John 2:1-2; 1 John 4:9-10; Hebrews 2:17 | propitiation; appease wrath; satisfy wrath; mercy seat; atoning sacrifice; hilasterion | `christ-propitiation` |
-| The resurrection of Christ | 1 Corinthians 15:1-20; Matthew 28:1-10; Luke 24:1-12; John 20:1-18; Romans 4:25; Acts 2:22-32 | jesus rose; resurrection of jesus; jesus resurrection; empty tomb; rise from the dead; raised from the dead; … (8 in all) | `christ-resurrection` |
+| The resurrection of Christ | 1 Corinthians 15:1-20; Matthew 28:1-10; Luke 24:1-12; John 20:1-18; Romans 4:25; Acts 2:22-32 | jesus rose; resurrection of jesus; jesus resurrection; empty tomb; rise from the dead; raised from the dead; … (10 in all) | `christ-resurrection` |
 | The ascension and reign of Christ | Acts 1:6-11; Luke 24:50-53; Ephesians 1:19-23; Hebrews 1:3; Psalm 110:1 | ascension; jesus ascend; right hand of god; jesus go to heaven; seated at the right hand | `christ-ascension` |
 | Christ our high priest and mediator | Hebrews 4:14-16; Hebrews 7:23-28; 1 Timothy 2:5-6; Romans 8:34; 1 John 2:1 | high priest; mediator; intercede; intercession; jesus pray for us; advocate | `christ-priest` |
 | Christ the only way to God | John 14:6; Acts 4:12; 1 Timothy 2:5-6; John 3:36; Matthew 7:13-14 | only way; jesus only way; other religions; all religions; exclusive; no other name; … (8 in all) | `christ-only-way` |
@@ -105,10 +116,10 @@ date, and record the decision in READINESS.md (G-13).
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
 | The inspiration of Scripture | 2 Timothy 3:14-17; 2 Peter 1:16-21; Hebrews 4:12; Matthew 5:17-18; John 10:35; 1 Thessalonians 2:13 | inspired; inspiration; god breathed; word of god; bible from god; bible inspired; … (8 in all) | `scripture-inspiration` |
-| The reliability and truth of Scripture | Psalm 19:7-11; Psalm 119:89-96; John 17:17; Proverbs 30:5-6; Luke 1:1-4; 2 Peter 1:16-21 | bible reliable; trust the bible; bible true; inerrant; inerrancy; bible errors; … (10 in all) | `scripture-reliable` |
-| The canon of Scripture | Luke 24:44-47; 2 Peter 3:15-16; Romans 3:1-2; Jude 1:3 | canon; books of the bible chosen; apocrypha; missing books; who decided bible; lost gospels | `scripture-canon` |
-| The sufficiency and authority of Scripture | 2 Timothy 3:16-17; Psalm 19:7-11; Isaiah 8:20; Mark 7:6-13; Acts 17:11; 2 Thessalonians 2:15 | sufficiency of scripture; sola scriptura; bible enough; authority of scripture; final authority; add to the bible | `scripture-sufficiency` |
-| Reading and studying the Bible | 2 Timothy 2:15; Psalm 1:1-3; Joshua 1:8; Acts 17:11; Psalm 119:9-16; Colossians 3:16 | read the bible; study the bible; understand the bible; bible reading; meditate on scripture; rightly divide; … (7 in all) | `scripture-study` |
+| The reliability and truth of Scripture | Psalm 19:7-11; Psalm 119:89-96; John 17:17; Proverbs 30:5-6; Luke 1:1-4; 2 Peter 1:16-21 | bible reliable; trust the bible; bible true; inerrant; inerrancy; bible errors; … (21 in all) | `scripture-reliable` |
+| The canon of Scripture | Luke 24:44-47; 2 Peter 3:15-16; Romans 3:1-2; Jude 1:3 | canon; books of the bible chosen; apocrypha; missing books; who decided bible; lost gospels; … (19 in all) | `scripture-canon` |
+| The sufficiency and authority of Scripture | 2 Timothy 3:16-17; Psalm 19:7-11; Isaiah 8:20; Mark 7:6-13; Acts 17:11; 2 Thessalonians 2:15 | sufficiency of scripture; sola scriptura; authority of scripture; final authority; add to the bible; … (8 in all) | `scripture-sufficiency` |
+| Reading and studying the Bible | 2 Timothy 2:15; Psalm 1:1-3; Joshua 1:8; Acts 17:11; Psalm 119:9-16; Colossians 3:16 | read the bible; study the bible; understand the bible; bible reading; meditate on scripture; rightly divide; … (13 in all) | `scripture-study` |
 
 ## Creation and humanity (8)
 
@@ -120,14 +131,14 @@ date, and record the decision in READINESS.md (G-13).
 | Man and woman in creation | Genesis 2:18-25; Genesis 1:27; 1 Corinthians 11:11-12; Galatians 3:28; Matthew 19:4-6 | man and woman; male and female; suitable helper; helper suitable; ezer; eve created; … (7 in all) | `man-woman` |
 | Life in the womb | Psalm 139:13-16; Jeremiah 1:4-5; Luke 1:39-44; Exodus 21:22-25; Genesis 9:6 | abortion; unborn; life begin; in the womb; knit me together; personhood | `life-womb` |
 | Work and calling | Colossians 3:22-24; Genesis 2:15; 1 Corinthians 10:31; Ecclesiastes 2:24-25; 2 Thessalonians 3:6-13; Ephesians 6:5-9 | work matter; ordinary job; my job; my work; calling; vocation; … (9 in all) | `work-creation` |
-| Animals and pets | Proverbs 12:10; Genesis 1:24-25; Psalm 36:6; Romans 8:19-22; Isaiah 11:6-9; Ecclesiastes 3:18-21 | animals heaven; pets; dog go to heaven; care for animals; animal cruelty | `animals` |
+| Animals and pets | Proverbs 12:10; Genesis 1:24-25; Psalm 36:6; Romans 8:19-22; Isaiah 11:6-9; Ecclesiastes 3:18-21 | animals heaven; pets; dog go to heaven; care for animals; animal cruelty; pets go to heaven; … (21 in all) | `animals` |
 | Stewardship of creation | Genesis 1:28-30; Genesis 2:15; Psalm 24:1-2; Leviticus 25:23-24; Romans 8:19-22 | environment; climate; creation care; dominion; steward of the earth; care for the earth | `stewardship-earth` |
 
 ## Sin (7)
 
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
-| The fall | Genesis 3:1-24; Romans 5:12-21; 1 Corinthians 15:21-22 | the fall; adam and eve sin; forbidden fruit; original sin; garden of eden sin; serpent deceived eve; … (7 in all) | `the-fall` |
+| The fall | Genesis 3:1-24; Romans 5:12-21; 1 Corinthians 15:21-22 | the fall; adam and eve sin; forbidden fruit; original sin; garden of eden sin; serpent deceived eve; … (11 in all) | `the-fall` |
 | Original sin and human sinfulness | Romans 5:12-19; Psalm 51:1-5; Romans 3:9-23; Ephesians 2:1-3; Jeremiah 17:9; Genesis 6:5; Ezekiel 18:19-20 | born sinful; sin nature; original sin; sinful nature; total depravity; all have sinned; … (9 in all) | `original-sin` |
 | What sin is | 1 John 3:4; Romans 3:23; James 4:17; Romans 14:23; Isaiah 59:1-2; Romans 6:23 | what is sin; define sin; missing the mark; sin mean; lawlessness | `sin-definition` |
 | The consequences of sin | Romans 6:20-23; Isaiah 59:1-2; Genesis 2:16-17; James 1:13-15; Galatians 6:7-8 | wages of sin; sin separate; consequences of sin; punishment for sin | `sin-wages` |
@@ -135,29 +146,31 @@ date, and record the decision in READINESS.md (G-13).
 | Is God responsible for sin? | James 1:13-17; Deuteronomy 32:4; Habakkuk 1:13; Genesis 50:20; Acts 2:23; 1 John 1:5; Isaiah 45:5-7 | god responsible for sin; god author of sin; god cause evil; god create evil; god tempt | `god-responsible-sin` |
 | The flesh and the Spirit | Galatians 5:16-24; Romans 8:5-13; Romans 7:14-25; Ephesians 4:22-24; Colossians 3:5-10 | the flesh; flesh and spirit; sarx; works of the flesh; sinful nature; old self; … (7 in all) | `flesh` |
 
-## Salvation (17)
+## Salvation (19)
 
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
-| The gospel | 1 Corinthians 15:1-8; Romans 1:16-17; John 3:16-18; Ephesians 2:1-10; Romans 10:9-17; Acts 16:29-34; Mark 1:14-15 | gospel; good news; how to be saved; how can i be saved; what must i do to be saved; way of salvation; … (9 in all) | `gospel` |
-| Grace | Ephesians 2:4-10; Titus 2:11-14; Romans 5:15-21; Romans 6:1-2; 2 Corinthians 12:9; Titus 3:4-7 | grace; what is grace; unmerited favor; saved by grace; charis; amazing grace; … (8 in all) | `grace` |
+| The gospel | 1 Corinthians 15:1-8; Romans 1:16-17; John 3:16-18; Ephesians 2:1-10; Romans 10:9-17; Acts 16:29-34; Mark 1:14-15 | gospel; good news; how to be saved; how can i be saved; what must i do to be saved; way of salvation; … (43 in all) | `gospel` |
+| Grace | Ephesians 2:4-10; Titus 2:11-14; Romans 5:15-21; Romans 6:1-2; 2 Corinthians 12:9; Titus 3:4-7 | grace; what is grace; unmerited favor; saved by grace; charis; amazing grace; … (11 in all) | `grace` |
 | Saving faith | Hebrews 11:1-6; Romans 4:1-25; Ephesians 2:8-9; John 20:30-31; Romans 10:9-17; James 2:14-26 | saving faith; what is faith; believe in jesus; faith definition; pistis; assurance of things hoped | `faith-saving` |
 | Justification by faith | Romans 3:21-28; Romans 4:1-8; Romans 5:1-2; Galatians 2:15-21; Philippians 3:7-11; 2 Corinthians 5:21; James 2:14-26 | justification; justified; justify; declared righteous; made right with god; right with god; … (10 in all) | `justification` |
-| Faith and works | Ephesians 2:8-10; James 2:14-26; Romans 3:27-28; Romans 4:1-5; Galatians 2:16; Titus 3:4-8 | faith and works; faith or works; works count; saved by works; faith without works; paul and james; … (9 in all) | `faith-works` |
+| Faith and works | Ephesians 2:8-10; James 2:14-26; Romans 3:27-28; Romans 4:1-5; Galatians 2:16; Titus 3:4-8 | faith and works; faith or works; works count; saved by works; faith without works; paul and james; … (28 in all) | `faith-works` |
 | Repentance | 2 Corinthians 7:8-11; Acts 3:19-20; Luke 15:11-24; Psalm 51:1-17; Acts 17:30-31; Matthew 3:1-2; Luke 24:47 | repentance; repent; turn from sin; metanoia; true repentance; godly sorrow; … (7 in all) | `repentance` |
+| Returning to God after wandering | Luke 15:11-24; Hosea 14:1-9; Joel 2:12-13; Isaiah 55:6-7; James 4:6-10; 1 John 1:5-10; Malachi 3:7; Jeremiah 3:12-14; Psalm 51:1-17; Revelation 2:4-5 | return to god; returning to god; … (16 in all) | `returning-to-god` |
 | New birth | John 3:1-8; 2 Corinthians 5:17; Titus 3:4-7; 1 Peter 1:3-5; Ezekiel 36:25-27; Ephesians 2:4-5 | born again; new birth; regeneration; new creation; regenerate; anothen; … (7 in all) | `regeneration` |
-| Election and predestination | Ephesians 1:3-14; Romans 8:28-30; Romans 9:6-24; John 6:37-44; 2 Peter 3:9; 1 Timothy 2:3-6; Acts 13:48 | election; predestination; predestined; chosen before; god choose who; elect; … (11 in all) | `election` |
+| Election and predestination | Ephesians 1:3-14; Romans 8:28-30; Romans 9:6-24; John 6:37-44; 2 Peter 3:9; 1 Timothy 2:3-6; Acts 13:48 | election; predestination; predestined; chosen before; god choose who; elect; … (12 in all) | `election` |
 | Human choice and responsibility | Revelation 22:17; John 3:16-18; Joshua 24:14-15; Deuteronomy 30:15-20; Romans 10:9-13; Matthew 23:37; John 6:43-45 | free will; choose god; whoever will; whosoever; human responsibility; whoever believes | `free-will` |
 | Adoption as God's children | Romans 8:14-17; Galatians 4:4-7; Ephesians 1:4-6; 1 John 3:1-2; John 1:12-13 | adoption; adopted; child of god; sons of god; heirs | `adoption` |
 | Sanctification | Philippians 2:12-13; 1 Thessalonians 4:1-8; Romans 6:1-14; 2 Corinthians 3:18; Romans 12:1-2; 2 Peter 1:3-11; Hebrews 12:14 | sanctification; sanctified; become holy; grow spiritually; spiritual growth; made holy; … (9 in all) | `sanctification` |
-| Assurance of salvation | 1 John 5:10-13; John 10:27-30; Romans 8:31-39; Philippians 1:6; John 6:37-40; Ephesians 1:13-14; Hebrews 6:4-12 | assurance; know for sure; sure of salvation; know i am saved; eternal life sure; eternal security; … (10 in all) | `assurance` |
+| Assurance of salvation | 1 John 5:10-13; John 10:27-30; Romans 8:31-39; Philippians 1:6; John 6:37-40; Ephesians 1:13-14; Hebrews 6:4-12 | assurance; know for sure; sure of salvation; know i am saved; eternal life sure; eternal security; … (39 in all) | `assurance` |
 | Falling away | Hebrews 6:4-12; Hebrews 10:26-39; 1 John 2:19; Matthew 13:20-21; John 10:27-29 | fall away; falling away; apostasy; hebrews 6; lose faith; backslide | `apostasy` |
 | Reconciliation with God | 2 Corinthians 5:17-21; Romans 5:1-11; Colossians 1:19-22; Ephesians 2:13-18 | reconciliation; reconciled; peace with god; enemies of god | `reconciliation` |
 | Redemption | Ephesians 1:7; Mark 10:45; 1 Peter 1:18-19; Galatians 4:4-5; Titus 2:14; Ruth 4:9-10 | redemption; redeemed; ransom; redeemer; bought with a price | `redemption` |
-| God's forgiveness | 1 John 1:5-10; Psalm 103:8-13; Psalm 32:1-5; Isaiah 1:18; Micah 7:18-19; Colossians 2:13-14 | god forgive; forgiven by god; will god forgive; too sinful; sins forgiven; god forgive me | `forgiveness-god` |
-| Children and those who never heard | 2 Samuel 12:21-23; Romans 1:18-20; Romans 2:12-16; Genesis 18:25; Romans 10:13-17; Acts 17:26-31; Deuteronomy 1:39 | babies die; children who die; never heard; people who never heard; unreached; age of accountability | `salvation-children` |
+| God's forgiveness | 1 John 1:5-10; Psalm 103:8-13; Psalm 32:1-5; Isaiah 1:18; Micah 7:18-19; Colossians 2:13-14 | god forgive; forgiven by god; will god forgive; too sinful; sins forgiven; god forgive me; … (32 in all) | `forgiveness-god` |
+| Babies and young children who die | 2 Samuel 12:21-23; Matthew 19:13-15; Deuteronomy 1:39; Genesis 18:25; Psalm 139:13-16; Matthew 18:10-14; Isaiah 7:15-16; Revelation 21:3-5 | babies die; children who die; age of accountability; infants who die; infant salvation; … (20 in all) | `salvation-children` |
+| Those who never heard the gospel | Romans 1:18-20; Romans 2:12-16; Romans 10:13-17; Acts 17:26-31; Genesis 18:25; Acts 4:12; Psalm 19:1-4 | never heard; people who never heard; unreached; … (11 in all) | `never-heard` |
 
-## Church (9)
+## Church (10)
 
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
@@ -167,6 +180,7 @@ date, and record the decision in READINESS.md (G-13).
 | Church leaders: elders, pastors and deacons | 1 Timothy 3:1-13; Titus 1:5-9; 1 Peter 5:1-4; Acts 20:28-31; Ephesians 4:11-12 | elders; pastor; pastors; deacons; overseer; church leadership; … (7 in all) | `church-leadership` |
 | Women in ministry | 1 Timothy 2:8-15; 1 Corinthians 14:33-35; Acts 18:24-26; Romans 16:1-7; Acts 2:17-18; 1 Corinthians 11:3-16 | women pastors; women preach; women teach; women in ministry; women silent; 1 timothy 2 | `women-ministry` |
 | Church discipline and reconciliation | Matthew 18:15-20; 1 Corinthians 5:1-13; Galatians 6:1-2; 2 Thessalonians 3:14-15 | church discipline; brother sins against you; confront; excommunication | `church-discipline` |
+| Testing teachers and what they teach | Acts 17:10-12; 1 Thessalonians 5:19-22; 1 John 4:1-6; Matthew 7:15-23; 2 Timothy 4:1-5; Galatians 1:6-9; 2 Peter 2:1-3; Titus 1:9-11; 2 Timothy 2:23-26; Jude 1:3-4; Deuteronomy 13:1-4 | false teachers; false teacher; false prophets; false prophet; false teaching; false doctrine; … (36 in all) | `testing-teaching` |
 | Worship | John 4:21-24; Romans 12:1-2; Psalm 95:1-7; Colossians 3:16-17; Hebrews 12:28-29; Psalm 100:1-5 | worship; how to worship; spirit and truth; music in church; singing; praise god | `worship-gathering` |
 | Unity of believers | John 17:20-23; Ephesians 4:1-6; 1 Corinthians 1:10-13; Philippians 2:1-4; Psalm 133:1 | unity; christian unity; denominations; divisions in church; one body | `unity` |
 | The Great Commission and mission | Matthew 28:16-20; Acts 1:8; Mark 16:15; Romans 10:13-15; Luke 24:46-49 | great commission; make disciples; go into all the world; missions; missionary; mission | `great-commission` |
@@ -175,14 +189,14 @@ date, and record the decision in READINESS.md (G-13).
 
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
-| The return of Christ | 1 Thessalonians 4:13-18; Acts 1:9-11; Matthew 24:29-44; 1 Thessalonians 5:1-11; Titus 2:11-14; 2 Peter 3:8-13; Revelation 19:11-16 | second coming; jesus come back; jesus return; return of christ; comes back; coming again; … (10 in all) | `second-coming` |
+| The return of Christ | 1 Thessalonians 4:13-18; Acts 1:9-11; Matthew 24:29-44; 1 Thessalonians 5:1-11; Titus 2:11-14; 2 Peter 3:8-13; Revelation 19:11-16 | second coming; jesus come back; jesus return; return of christ; predict the date; coming again; … (19 in all) | `second-coming` |
 | The final judgment | Revelation 20:11-15; 2 Corinthians 5:10; Hebrews 9:27-28; Matthew 25:31-46; Romans 14:10-12; Acts 17:31 | final judgment; judgment day; day of judgment; judge everyone; great white throne; judgment seat; … (7 in all) | `judgment` |
 | Hell | Matthew 25:41-46; Revelation 20:11-15; 2 Thessalonians 1:5-10; Mark 9:42-48; Revelation 14:9-11; Matthew 10:28 | hell; is hell real; eternal punishment; lake of fire; annihilation; gehenna; … (9 in all) | `hell` |
 | Heaven and the new creation | Revelation 21:1-7; Revelation 22:1-5; Isaiah 65:17-25; John 14:1-3; 2 Peter 3:13; Romans 8:18-23 | heaven; new heaven; new earth; what is heaven like; eternity; new jerusalem; … (8 in all) | `heaven` |
-| What happens when a believer dies | 2 Corinthians 5:1-8; Philippians 1:21-24; Luke 23:39-43; 1 Thessalonians 4:13-18; Revelation 6:9-11; Luke 16:19-31 | after death; when we die; after we die; right after they die; absent from the body; soul sleep; … (13 in all) | `death-believer` |
+| What happens when a believer dies | 2 Corinthians 5:1-8; Philippians 1:21-24; Luke 23:39-43; 1 Thessalonians 4:13-18; Revelation 6:9-11; Luke 16:19-31 | after death; when we die; after we die; absent from the body; soul sleep; die go to heaven; … (13 in all) | `death-believer` |
 | The resurrection of the body | 1 Corinthians 15:35-58; Philippians 3:20-21; 1 Thessalonians 4:13-18; John 5:25-29; Daniel 12:1-3 | resurrection body; resurrection of the dead; new bodies; glorified body; bodily resurrection; resurrection chapter | `resurrection-body` |
 | The millennium | Revelation 20:1-10; Isaiah 65:17-25; 2 Peter 3:8-10; 1 Corinthians 15:23-26; Matthew 13:31-33 | millennium; thousand years; premillennial; amillennial; postmillennial | `millennium` |
-| The antichrist and tribulation | 2 Thessalonians 2:1-12; 1 John 2:18-22; Revelation 13:1-18; Matthew 24:15-28; Daniel 9:24-27 | antichrist; tribulation; mark of the beast; 666; man of lawlessness; beast | `antichrist` |
+| The antichrist and tribulation | 2 Thessalonians 2:1-12; 1 John 2:18-22; Revelation 13:1-18; Revelation 19:19-21; Matthew 24:15-28; Daniel 9:24-27 | antichrist; tribulation; mark of the beast; 666; man of lawlessness; beast; … (8 in all) | `antichrist` |
 | The Olivet Discourse | Matthew 24:1-51; Mark 13:1-37; Luke 21:5-36 | olivet discourse; signs of the end; signs of the times; abomination of desolation; wars and rumors; mount of olives sermon | `olivet` |
 
 ## Angels and Satan (5)
@@ -195,33 +209,39 @@ date, and record the decision in READINESS.md (G-13).
 | The Nephilim | Genesis 6:1-4; Numbers 13:32-33; Jude 1:6-7; 2 Peter 2:4-5; Matthew 22:30 | nephilim; sons of god daughters of men; giants; fallen angels women | `nephilim` |
 | Mediums, magic and the occult | Deuteronomy 18:9-14; 1 Samuel 28:3-25; Leviticus 19:31; Isaiah 8:19-20; Acts 19:18-20; Galatians 5:19-21 | medium; mediums; witchcraft; occult; astrology; horoscopes; … (10 in all) | `occult` |
 
-## Christian life (33)
+## Christian life (39)
 
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
 | Prayer | Matthew 6:5-15; Luke 11:1-13; Philippians 4:6-7; Romans 8:26-27; 1 Thessalonians 5:16-18; James 5:13-18; 1 John 5:14-15 | prayer; how to pray; how should i pray; teach us to pray; pray; unanswered prayer; … (9 in all) | `prayer` |
 | Unanswered prayer | 2 Corinthians 12:7-10; James 4:2-3; Luke 18:1-8; Matthew 26:36-46; Isaiah 55:8-9; 1 John 5:14-15 | unanswered prayer; god not answering; prayers not answered; god said no; why doesn't god answer | `unanswered-prayer` |
+| Healing and prayer for the sick | James 5:13-18; 2 Corinthians 12:7-10; John 9:1-7; Mark 2:1-12; Matthew 8:14-17; Philippians 2:25-30; Psalm 103:1-5; 1 Peter 2:21-25; 2 Timothy 4:20; 1 Timothy 5:23; Revelation 21:3-5 | healing; heal; healed; pray for healing; prayer for healing; anoint with oil; … (18 in all) | `healing` |
 | Fasting | Matthew 6:16-18; Isaiah 58:3-12; Acts 13:2-3; Matthew 9:14-15; Joel 2:12-13 | fasting; fast; how to fast; should christians fast | `fasting` |
-| Anxiety and worry | Philippians 4:4-9; Matthew 6:25-34; 1 Peter 5:6-7; Psalm 55:22; Isaiah 26:3-4; John 14:27 | anxiety; anxious; worry; worrying; stop worrying; stressed; … (9 in all) | `anxiety` |
+| The Daniel fast | Daniel 1:8-21; Daniel 10:2-3; Matthew 6:16-18; Isaiah 58:3-12; Romans 14:1-6; 1 Timothy 4:1-5 | daniel fast; daniel diet; vegetables and water | `daniel-fast` |
+| Anxiety and worry | Philippians 4:4-9; Matthew 6:25-34; 1 Peter 5:6-7; Psalm 55:22; Isaiah 26:3-4; John 14:27 | anxiety; anxious; worry; worrying; stop worrying; stressed; … (10 in all) | `anxiety` |
 | Fear | Isaiah 41:10-13; Joshua 1:6-9; 2 Timothy 1:7; Psalm 27:1-3; Psalm 56:3-4; Psalm 23:4 | fear; afraid; scared; do not fear; be not afraid; courage; … (7 in all) | `fear` |
-| Grief and loss | 1 Thessalonians 4:13-18; Psalm 34:17-18; John 11:17-44; Revelation 21:3-4; Psalm 23:1-6; 2 Corinthians 1:3-7; Matthew 5:4 | grief; grieving; loss; died; death of; funeral; … (11 in all) | `grief` |
-| Depression and despair | Psalm 42:1-11; 1 Kings 19:1-18; Psalm 88:1-18; Psalm 34:17-18; Lamentations 3:19-26; Matthew 11:28-30; 2 Corinthians 4:7-18 | depression; depressed; despair; hopeless; downcast; dark night; … (9 in all) | `depression` |
+| Fear of death | Hebrews 2:14-15; John 11:25-26; 1 Corinthians 15:50-57; 2 Corinthians 5:1-8; Philippians 1:21-24; Psalm 23:4; Romans 8:38-39; Revelation 21:3-4 | fear of death; … (16 in all) | `fear-of-death` |
+| Grief and loss | 1 Thessalonians 4:13-18; Psalm 34:17-18; John 11:17-44; Revelation 21:3-4; Psalm 23:1-6; 2 Corinthians 1:3-7; Matthew 5:4 | grief; grieving; loss; died; death of; funeral; … (85 in all) | `grief` |
+| Depression and despair | Psalm 42:1-11; 1 Kings 19:1-18; Psalm 88:1-18; Psalm 34:17-18; Lamentations 3:19-26; Matthew 11:28-30; 2 Corinthians 4:7-18 | depression; depressed; despair; hopeless; downcast; dark night; … (10 in all) | `depression` |
 | Loneliness | Hebrews 13:5-6; Psalm 139:1-12; Deuteronomy 31:6-8; Psalm 68:5-6; Genesis 16:13; Matthew 28:20; Psalm 25:16-18 | lonely; loneliness; alone; no friends; feel alone; isolated; … (7 in all) | `loneliness` |
 | Doubt | Mark 9:20-27; Jude 1:20-23; John 20:24-31; Matthew 14:28-33; Psalm 73:1-28; Matthew 11:2-6 | doubt; doubts; doubting; struggle to believe; help my unbelief; lost faith; … (8 in all) | `doubt` |
-| Suffering in the believer's life | Romans 8:18-39; James 1:2-12; 2 Corinthians 4:7-18; Romans 5:1-5; 1 Peter 1:3-9; 1 Peter 4:12-19; 2 Corinthians 12:7-10; Hebrews 12:3-11 | why suffering; why do christians suffer; god allow suffering; trials; hard times; purpose of suffering; … (10 in all) | `suffering-purpose` |
-| Forgiving others | Matthew 18:21-35; Colossians 3:12-14; Ephesians 4:31-32; Matthew 6:12-15; Luke 6:27-37; Romans 12:17-21 | forgive someone; forgive others; forgiving; how to forgive; can't forgive; hurt me; … (10 in all) | `forgiving-others` |
+| Suffering in the believer's life | Romans 8:18-39; James 1:2-12; 2 Corinthians 4:7-18; Romans 5:1-5; 1 Peter 1:3-9; 1 Peter 4:12-19; 2 Corinthians 12:7-10; Hebrews 12:3-11 | why suffering; why do christians suffer; god allow suffering; trials; hard times; purpose of suffering; … (11 in all) | `suffering-purpose` |
+| Forgiving others | Matthew 18:21-35; Colossians 3:12-14; Ephesians 4:31-32; Matthew 6:12-15; Luke 6:27-37; Romans 12:17-21 | forgive someone; forgive others; forgiving; how to forgive; can't forgive; hurt me; … (12 in all) | `forgiving-others` |
 | Guilt and shame | Romans 8:1-4; 1 John 1:8-2:2; Psalm 32:1-7; Psalm 103:8-14; Hebrews 10:19-23; Isaiah 43:25; Micah 7:18-19 | guilt; guilty; shame; ashamed; feel guilty; can't forgive myself; … (9 in all) | `guilt-shame` |
+| Is God angry with me? | Romans 5:1-11; Romans 8:1-4; Psalm 103:8-14; Hebrews 12:3-11; 1 John 4:7-19; John 3:16-18; Micah 7:18-19; Isaiah 54:7-10; John 3:36 | god angry with me; … (14 in all) | `god-angry-with-me` |
 | Contentment | Philippians 4:10-13; 1 Timothy 6:6-10; Hebrews 13:5; Ecclesiastes 5:10-12; Exodus 20:17; Psalm 16:5-11 | content; contentment; be content; satisfied; envy; comparison; … (8 in all) | `contentment` |
 | Guidance and God's will | Proverbs 3:5-6; Romans 12:1-2; James 1:5-8; Psalm 32:8-9; Proverbs 16:1-9; 1 Thessalonians 5:16-18; Psalm 119:105 | god's will; will of god; guidance; big decision; hear god; god's plan for my life; … (9 in all) | `guidance` |
-| The body, health and discipline | 1 Timothy 4:7-10; Romans 12:1-2; 1 Corinthians 9:24-27; Proverbs 25:28; 1 Corinthians 6:12-20 | my body; health; exercise; fitness; temple of the holy spirit; take care of body; … (10 in all) | `body-health` |
-| Rest and the Sabbath | Exodus 20:8-11; Mark 2:23-3:6; Matthew 11:28-30; Hebrews 4:1-11; Colossians 2:16-17; Romans 14:5-6 | sabbath; rest; sunday; day of rest; burnout; weary; … (7 in all) | `rest-sabbath` |
+| The body, health and discipline | 1 Timothy 4:7-10; Romans 12:1-2; 1 Corinthians 9:24-27; Proverbs 25:28; 1 Corinthians 6:12-20 | my body; health; exercise; fitness; temple of the holy spirit; take care of body; … (23 in all) | `body-health` |
+| The Sabbath and the Lord's Day | Exodus 20:8-11; Genesis 2:1-3; Mark 2:23-3:6; Colossians 2:16-17; Romans 14:5-6; Hebrews 4:1-11; Deuteronomy 5:12-15 | sabbath; day of rest; sunday; lord's day; sabbath day; keep the sabbath; … (10 in all) | `rest-sabbath` |
+| Rest for the weary | Matthew 11:28-30; Psalm 23:1-6; Isaiah 40:28-31; Mark 6:30-32; Psalm 127:1-2; 1 Kings 19:3-8; Exodus 33:14; Psalm 62:1-2; Galatians 6:9 | rest; burnout; burned out; burnt out; weary; tired; … (10 in all) | `rest-weary` |
 | Giving and tithing | 2 Corinthians 9:6-15; 2 Corinthians 8:1-9; Malachi 3:8-12; Luke 21:1-4; Matthew 6:1-4; Proverbs 3:9-10 | tithe; tithing; giving; give to the church; how much should i give; generosity; … (8 in all) | `giving` |
-| Sharing the faith | 1 Peter 3:15-16; Colossians 4:2-6; Acts 17:16-34; Romans 1:16; Matthew 5:14-16; 2 Corinthians 5:18-20; Romans 10:13-17 | share my faith; evangelism; evangelize; witness to; tell others about jesus; share the gospel; … (9 in all) | `evangelism` |
+| Sharing the faith | 1 Peter 3:15-16; Colossians 4:2-6; Acts 17:16-34; Romans 1:16; Matthew 5:14-16; 2 Corinthians 5:18-20; Romans 10:13-17 | share my faith; evangelism; evangelize; witness to; tell others about jesus; share the gospel; … (25 in all) | `evangelism` |
 | Following Jesus | Luke 9:23-26; Luke 14:25-33; Matthew 16:24-26; John 8:31-32; John 15:1-17; Philippians 3:7-14 | follow jesus; discipleship; cost of discipleship; take up your cross; deny yourself; disciple | `discipleship` |
 | "Hate father and mother" | Luke 14:25-33; Matthew 10:34-39; Genesis 29:30-31; Exodus 20:12 | hate father and mother; hate our parents; hate his own family; hate your parents | `hate-parents` |
 | "Not peace but a sword" | Matthew 10:32-39; Luke 12:49-53; Micah 7:6 | not peace but a sword; bring a sword; came to bring a sword; divide families | `sword-not-peace` |
 | Pride and humility | Proverbs 16:18-19; James 4:6-10; Philippians 2:3-8; 1 Peter 5:5-6; Micah 6:8; Luke 18:9-14 | pride; proud; humility; humble; arrogance; ego; … (7 in all) | `humility-pride` |
 | Anger | Ephesians 4:25-32; James 1:19-21; Proverbs 15:1-4; Proverbs 29:11; Matthew 5:21-24; Colossians 3:8 | anger; angry; temper; rage; control my anger; lose my temper; … (7 in all) | `anger` |
+| Lament: bringing anger and pain to God | Psalm 13:1-6; Psalm 22:1-11; Job 7:11-21; Habakkuk 1:2-2:4; Lamentations 3:19-26; Psalm 73:21-26; Jonah 4:1-11; Psalm 62:5-8 | lament; … (14 in all) | `lament` |
 | Our words | James 3:1-12; Ephesians 4:25-29; Proverbs 18:21; Matthew 12:33-37; Colossians 4:6; Proverbs 10:19 | tongue; gossip; words; swearing; cursing; speech; … (8 in all) | `speech` |
 | Joy | Philippians 4:4-7; Nehemiah 8:9-12; John 15:9-11; Psalm 16:11; James 1:2-4; 1 Peter 1:6-9 | joy; rejoice; happiness; happy; joy of the lord | `joy` |
 | Hope | Romans 15:13; 1 Peter 1:3-9; Romans 5:1-5; Hebrews 6:17-20; Lamentations 3:21-26; Jeremiah 29:10-14 | hope; hopeful; living hope; hope in god | `hope` |
@@ -233,18 +253,21 @@ date, and record the decision in READINESS.md (G-13).
 | Trusting God | Proverbs 3:5-6; Jeremiah 29:10-14; Psalm 37:3-7; Isaiah 26:3-4; Romans 8:28; Psalm 62:5-8 | trust god; trusting god; trust in the lord; lean not on your own understanding; god's plans; plans to prosper | `trusting-god` |
 | Strength in Christ | Philippians 4:10-13; Isaiah 40:28-31; 2 Corinthians 12:7-10; Ephesians 6:10; Nehemiah 8:10; Psalm 46:1-3 | i can do all things; strength; god give strength; weak; weakness; renew strength; … (7 in all) | `strength-in-christ` |
 
-## Ethics (19)
+## Ethics (23)
 
 | Topic | Passages (most central first) | How members might ask (aliases) | Id |
 |---|---|---|---|
 | Marriage | Genesis 2:18-25; Matthew 19:3-9; Ephesians 5:21-33; 1 Corinthians 7:1-16; 1 Peter 3:1-7; Hebrews 13:4; Proverbs 31:10-31 | marriage; god's design for marriage; husband and wife; married; wedding; spouse; … (8 in all) | `marriage` |
+| Abuse and violence against the vulnerable | Psalm 11:5-7; Psalm 34:17-18; Ephesians 5:25-33; Colossians 3:19; 1 Peter 3:7; Proverbs 22:3; Romans 13:1-4; Malachi 2:13-16; Psalm 82:3-4; Psalm 10:12-18; Matthew 18:5-6 | abusive; abuser; domestic violence; domestic abuse; child abuse; sexual abuse; … (25 in all) | `abuse` |
 | Divorce and remarriage | Matthew 19:3-9; Malachi 2:13-16; 1 Corinthians 7:10-16; Mark 10:2-12; Deuteronomy 24:1-4 | divorce; remarriage; remarry; divorced | `divorce` |
 | Sexual ethics | 1 Corinthians 6:9-20; 1 Thessalonians 4:3-8; Matthew 5:27-30; Hebrews 13:4; Romans 1:24-27; Genesis 2:24; 1 Corinthians 7:1-5 | sex; sexual immorality; sex before marriage; premarital; purity; pornography; … (12 in all) | `sexuality` |
 | Male and female | Genesis 1:26-28; Matthew 19:4-6; Deuteronomy 22:5; Psalm 139:13-16; 1 Corinthians 6:9-11 | gender; transgender; gender identity; male and female he created | `gender` |
 | Parenting | Deuteronomy 6:4-9; Ephesians 6:1-4; Proverbs 22:6; Colossians 3:20-21; Proverbs 13:24; Psalm 78:1-8; 2 Timothy 3:14-15 | parenting; raise my kids; raise children; children; kids; train up a child; … (9 in all) | `parenting` |
-| Honoring parents | Exodus 20:12; Ephesians 6:1-3; Colossians 3:20; 1 Timothy 5:3-8; Proverbs 23:22-25 | honor your father; honor parents; obey parents; difficult parents | `honor-parents` |
-| Money and possessions | 1 Timothy 6:6-19; Matthew 6:19-24; Luke 12:13-21; Proverbs 22:7; Hebrews 13:5; Proverbs 30:7-9; Mark 10:17-27 | money; wealth; rich; riches; love of money; debt; … (10 in all) | `money` |
+| Honoring parents | Exodus 20:12; Ephesians 6:1-3; Colossians 3:20; 1 Timothy 5:3-8; Proverbs 23:22-25 | honor your father; honor parents; obey parents; difficult parents; … (18 in all) | `honor-parents` |
+| Money and possessions | 1 Timothy 6:6-19; Matthew 6:19-24; Luke 12:13-21; Proverbs 22:7; Hebrews 13:5; Proverbs 30:7-9; Mark 10:17-27 | money; wealth; rich; riches; love of money; debt; … (9 in all) | `money` |
+| The prosperity message | 1 Timothy 6:3-10; 2 Corinthians 12:7-10; Philippians 4:10-13; Matthew 6:19-24; Hebrews 11:32-40; James 4:13-16; Luke 12:13-21; Acts 8:18-23; Mark 10:28-31; 3 John 1:2; Proverbs 30:7-9 | manifesting; prosperity; … (21 in all) | `prosperity-teaching` |
 | Government and authority | Romans 13:1-7; 1 Peter 2:13-17; Acts 5:27-29; Matthew 22:15-22; Daniel 3:16-18; 1 Timothy 2:1-2 | government; authorities; obey the government; civil disobedience; politics; taxes; … (8 in all) | `government` |
+| Lawsuits and going to court | 1 Corinthians 6:1-8; Matthew 5:38-48; Matthew 18:15-20; Romans 12:17-21; Romans 13:1-7; Acts 25:8-12 | lawsuit; lawsuits; sue; sued; suing; take to court; … (7 in all) | `lawsuits` |
 | Justice and the poor | Micah 6:8; Isaiah 1:16-17; James 1:27; James 2:1-9; Proverbs 31:8-9; Deuteronomy 10:17-19; Matthew 25:31-46 | justice; social justice; poor; poverty; oppressed; widows and orphans; … (10 in all) | `justice-poor` |
 | War, violence and self-defense | Matthew 5:38-48; Romans 12:17-21; Romans 13:1-4; Exodus 20:13; Luke 22:35-38; Genesis 9:5-6 | war; violence; self defense; pacifism; just war; turn the other cheek; … (8 in all) | `violence-war` |
 | Alcohol | Ephesians 5:15-18; Proverbs 20:1; Proverbs 23:29-35; John 2:1-11; 1 Timothy 5:23; Romans 14:13-21 | alcohol; drinking; drunk; wine; drunkenness; beer | `alcohol` |
@@ -254,8 +277,9 @@ date, and record the decision in READINESS.md (G-13).
 | Judging others | Matthew 7:1-5; Romans 14:1-13; John 7:24; 1 Corinthians 5:12-13; James 4:11-12; Galatians 6:1 | judge not; judging others; don't judge; judgmental; speck and log; plank in your eye | `judging-others` |
 | Suicide and the value of life | Psalm 34:17-18; 1 Kings 19:1-8; Psalm 139:13-16; 1 Corinthians 6:19-20; Matthew 11:28-30; Romans 8:38-39 | suicide; kill myself; end my life; self harm; want to die | `suicide-life` |
 | Christian freedom and conscience | Romans 14:1-23; 1 Corinthians 8:1-13; 1 Corinthians 10:23-33; Galatians 5:13-14; 1 Corinthians 6:12 | christian freedom; liberty; gray areas; conscience; weaker brother; stumbling block; … (7 in all) | `christian-liberty` |
+| Tattoos and marking the body | Leviticus 19:26-28; 1 Corinthians 6:19-20; Romans 14:1-23; 1 Corinthians 10:23-33; 1 Samuel 16:7; Galatians 3:23-25 | tattoo; tattoos; tattooed; piercing; piercings | `tattoos` |
 | Friendship and influence | Proverbs 27:5-17; Proverbs 13:20; 1 Corinthians 15:33; Ecclesiastes 4:9-12; 2 Corinthians 6:14-18; John 15:12-15 | friends; friendship; bad company; iron sharpens iron; unequally yoked; good friend | `friendship` |
-| Dating and singleness | 1 Corinthians 7:7-9; 1 Corinthians 7:32-35; 2 Corinthians 6:14; Song of Songs 2:7; Proverbs 31:10-12; 1 Thessalonians 4:3-5; 1 Corinthians 7:39 | dating; singleness; single; find a spouse; boyfriend; girlfriend; … (7 in all) | `dating` |
+| Dating and singleness | 1 Corinthians 7:7-9; 1 Corinthians 7:32-35; 2 Corinthians 6:14; Song of Songs 2:7; Proverbs 31:10-12; 1 Thessalonians 4:3-5; 1 Corinthians 7:39 | dating; singleness; being single; still single; stay single; single forever; … (25 in all) | `dating` |
 
 ## Apologetics (15)
 
@@ -263,7 +287,7 @@ date, and record the decision in READINESS.md (G-13).
 |---|---|---|---|
 | Evidence for the resurrection | 1 Corinthians 15:1-20; Acts 2:22-36; Luke 24:36-49; John 20:24-31; Acts 1:1-3; Matthew 28:11-15 | evidence resurrection; prove resurrection; resurrection evidence; did jesus really rise; resurrection historical; witnesses resurrection; … (8 in all) | `resurrection-evidence` |
 | The four resurrection accounts | Matthew 28:1-10; Mark 16:1-8; Luke 24:1-12; John 20:1-18 | resurrection accounts; gospel accounts of the resurrection; resurrection contradictions; women at the tomb | `resurrection-accounts` |
-| The problem of evil | Genesis 50:15-21; Romans 8:18-28; Genesis 3:14-19; Job 38:1-42:6; Revelation 21:1-5; Habakkuk 1:2-2:4; Romans 9:19-24 | problem of evil; why is there evil; god allow evil; good god evil; all powerful evil; evil and suffering; … (8 in all) | `problem-of-evil` |
+| The problem of evil | Genesis 50:15-21; Romans 8:18-28; Genesis 3:14-19; Job 38:1-42:6; Revelation 21:1-5; Habakkuk 1:2-2:4; Romans 9:19-24 | problem of evil; why is there evil; god allow evil; good god evil; all powerful evil; evil and suffering; … (39 in all) | `problem-of-evil` |
 | Evidence for God | Romans 1:18-23; Psalm 19:1-6; Acts 14:15-17; Acts 17:22-31; Hebrews 11:3-6; Psalm 14:1 | does god exist; prove god; existence of god; evidence for god; atheist; nature points creator; … (10 in all) | `existence-of-god` |
 | Eyewitnesses and the reliability of the Gospels | Luke 1:1-4; 2 Peter 1:16-18; 1 John 1:1-4; John 19:35; John 21:24-25; 1 Corinthians 15:3-8; Acts 1:1-3 | eyewitnesses; eyewitness; gospels reliable; gospel writers; who wrote the gospels; historical jesus; … (9 in all) | `gospel-reliability` |
 | Prophecies Jesus fulfilled | Isaiah 53:1-12; Micah 5:2; Psalm 22:1-18; Isaiah 7:14; Zechariah 9:9; Luke 24:25-27; Luke 24:44-47; Isaiah 9:6-7 | prophecies jesus fulfilled; fulfilled prophecy; messianic prophecies; old testament prophecies about jesus; prophecy fulfilled; predicted jesus | `messianic-prophecy` |
@@ -317,11 +341,11 @@ date, and record the decision in READINESS.md (G-13).
 | Philippians 2 humility | Philippians 2:1-11 | mind of christ; have this mind | `np-kenosis` |
 | Love your enemies | Matthew 5:38-48; Luke 6:27-36; Romans 12:14-21 | love your enemies; turn the other cheek; go the extra mile | `np-love-your-enemies` |
 | A time for everything | Ecclesiastes 3:1-15 | a time for everything; season for everything; everything there is a season; time to be born | `np-eccl-seasons` |
-| Romans 8 | Romans 8:1-39 | romans 8; no condemnation; nothing can separate us; all things work together | `np-romans-8` |
+| Romans 8 | Romans 8:1-39 | romans 8; no condemnation; nothing can separate us; … (7 in all) | `np-romans-8` |
 | "For unto us a child is born" | Isaiah 9:1-7; Matthew 4:12-17 | unto us a child is born; wonderful counselor; prince of peace; mighty god everlasting father | `np-isaiah-9` |
 | What the Lord requires (Micah 6:8) | Micah 6:6-8 | what does the lord require; act justly love mercy; walk humbly | `np-micah-6-8` |
 | The fruit of the Spirit | Galatians 5:22-26 | fruit of the spirit | `np-fruit` |
-| The fear of the Lord is the beginning of wisdom | Proverbs 1:7; Proverbs 9:10; Psalm 111:10; Job 28:28; Ecclesiastes 12:13-14 | fear of the lord; beginning of wisdom; beginning of knowledge | `np-wisdom-fear` |
+| The fear of the Lord is the beginning of wisdom | Proverbs 1:7; Proverbs 9:10; Psalm 111:10; Job 28:28; Ecclesiastes 12:13-14 | fear of the lord; beginning of wisdom; beginning of knowledge; fear the lord; to fear god; fearing the lord; … (12 in all) | `np-wisdom-fear` |
 | The valley of dry bones | Ezekiel 37:1-14 | valley of dry bones; dry bones | `np-dry-bones` |
 | Isaiah's call | Isaiah 6:1-13 | here am i send me; woe is me; isaiah's vision; isaiah 6 | `np-isaiah-6` |
 | "Be still and know that I am God" | Psalm 46:1-11 | be still and know; be still | `np-be-still` |
@@ -339,7 +363,7 @@ date, and record the decision in READINESS.md (G-13).
 | "He has made everything beautiful in its time" | Ecclesiastes 3:9-14 | everything beautiful in its time; eternity in their hearts | `np-everything-beautiful` |
 | "Cast all your anxiety on Him" | 1 Peter 5:6-11 | cast all your anxiety; cast your cares; cast all your care | `np-cast-cares` |
 | "If anyone is in Christ, he is a new creation" | 2 Corinthians 5:16-21 | new creation; old has gone; new has come | `np-new-creation` |
-| Faith like a mustard seed | Matthew 17:14-20; Matthew 13:31-32; Luke 17:5-6 | mustard seed; move mountains | `np-mustard-seed` |
+| Faith like a mustard seed | Matthew 17:14-20; Matthew 13:31-32; Luke 17:5-6 | mustard seed; move mountains; mustard seed faith | `np-mustard-seed` |
 | The narrow gate | Matthew 7:13-14; Luke 13:22-30 | narrow gate; narrow way; wide gate; broad road | `np-narrow-gate` |
 | The wise and foolish builders | Matthew 7:24-27; Luke 6:46-49 | house on the rock; wise and foolish builders; built on sand | `np-wise-foolish-builders` |
 | The lost sheep and lost coin | Luke 15:1-10; Matthew 18:10-14 | lost sheep; lost coin; ninety nine | `np-lost-sheep-coin` |
@@ -588,7 +612,7 @@ date, and record the decision in READINESS.md (G-13).
 | The book of 2 Timothy | 2 Timothy 1:8-14; 2 Timothy 3:10-17; 2 Timothy 4:1-8 | book of 2 timothy; overview of 2 timothy; summary of 2 timothy; theme of 2 timothy; themes of 2 timothy; purpose of 2 timothy; … (13 in all) | `book-2ti` |
 | The book of Titus | Titus 1:5-9; Titus 2:11-14; Titus 3:3-8 | book of titus; overview of titus; summary of titus; theme of titus; themes of titus; purpose of titus; … (13 in all) | `book-tit` |
 | The book of Philemon | Philemon 1:8-21 | book of philemon; overview of philemon; summary of philemon; theme of philemon; themes of philemon; purpose of philemon; … (13 in all) | `book-phm` |
-| The book of Hebrews | Hebrews 1:1-4; Hebrews 4:14-16; Hebrews 8:6-13; Hebrews 11:1-6; Hebrews 12:1-3 | book of hebrews; overview of hebrews; summary of hebrews; theme of hebrews; themes of hebrews; purpose of hebrews; … (13 in all) | `book-heb` |
+| The book of Hebrews | Hebrews 1:1-4; Hebrews 4:14-16; Hebrews 8:6-13; Hebrews 11:1-6; Hebrews 12:1-3; Hebrews 2:1-4; Hebrews 13:20-25 | book of hebrews; overview of hebrews; summary of hebrews; theme of hebrews; themes of hebrews; purpose of hebrews; … (13 in all) | `book-heb` |
 | The book of James | James 1:2-8; James 1:22-27; James 2:14-26; James 3:1-12 | book of james; overview of james; summary of james; theme of james; themes of james; purpose of james; … (13 in all) | `book-jas` |
 | The book of 1 Peter | 1 Peter 1:3-9; 1 Peter 2:4-12; 1 Peter 3:13-18; 1 Peter 5:6-11 | book of 1 peter; overview of 1 peter; summary of 1 peter; theme of 1 peter; themes of 1 peter; purpose of 1 peter; … (13 in all) | `book-1pe` |
 | The book of 2 Peter | 2 Peter 1:3-11; 2 Peter 1:16-21; 2 Peter 3:8-13 | book of 2 peter; overview of 2 peter; summary of 2 peter; theme of 2 peter; themes of 2 peter; purpose of 2 peter; … (13 in all) | `book-2pe` |

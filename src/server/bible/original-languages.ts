@@ -4,6 +4,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { bookById } from "@/lib/bible/books";
 import { type OriginalVerse, type OriginalWord, describeMorphology, wordLanguage } from "@/lib/bible/original-languages";
+import { ownEntry } from "@/lib/own-entry";
 
 /**
  * The original-language layer (data/original-languages, built by scripts/build-original-languages.mjs from
@@ -103,7 +104,8 @@ export function originalVerse(bookId: string, chapter: number, verse: number): O
 /** How often a lexical entry occurs (verses) and the first verses it occurs in, as "BOOK c:v". */
 export function occurrences(strong: string): { total: number; verses: string[] } {
   concordance ??= gz<Record<string, [number, string[]]>>("concordance.json.gz");
-  const e = concordance[strong];
+  // (ownEntry: whatever is handed in, only a number the concordance holds has occurrences; see own-entry.ts.)
+  const e = ownEntry(concordance, strong);
   return e ? { total: e[0], verses: e[1] } : { total: 0, verses: [] };
 }
 
@@ -231,7 +233,7 @@ export function wordFamily(strong: string, max = 3): string[] {
     if (root) for (const c of families.children.get(root) ?? []) out.add(c);
   } else {
     // The same consonants, and the same root without a feminine ending or a noun-forming prefix (צְדָקָה, צֶדֶק; רַחֲמִים, רֶחֶם).
-    const e = lexicon("hebrew")[s];
+    const e = ownEntry(lexicon("hebrew"), s);
     const sk = e ? hebrewSkeleton(e[0]) : "";
     const stems = new Set([sk, sk.replace(/[הת]$/, ""), sk.replace(/ימ$/, ""), sk.replace(/^[מת]/, "")].filter((x) => x.length >= 3));
     for (const st of stems) for (const k of families.skeleton.get(st) ?? []) out.add(k);

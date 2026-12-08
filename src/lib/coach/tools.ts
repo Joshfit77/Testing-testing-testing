@@ -159,7 +159,8 @@ export const PROPOSAL_TOOLS = [
   "propose_forget_memory",
   "propose_program",
 ] as const satisfies readonly ToolName[];
-export const isToolName = (v: string): v is ToolName => v in TOOL_INPUT_SCHEMAS;
+/** Own keys only: a tool name the model sends, such as "constructor" or "toString", is never one of the coach's tools. */
+export const isToolName = (v: string): v is ToolName => Object.hasOwn(TOOL_INPUT_SCHEMAS, v);
 
 type JsonSchema = Anthropic.Beta.BetaTool.InputSchema;
 const int = (description: string) => ({ type: "integer", description });

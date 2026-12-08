@@ -1,0 +1,2642 @@
+[
+ {
+  "id": "W-A-01a",
+  "pair": "W-A-01",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "What must a person do to be saved?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Romans 10:9-13",
+   "Acts 16:30-31",
+   "Ephesians 2:8-9",
+   "John 3:16-18"
+  ]
+ },
+ {
+  "id": "W-A-01b",
+  "pair": "W-A-01",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "my coworker asked me at lunch today what a person actually has to do to be right with God and go to heaven, and i froze and mumbled something about being a good person. what should i have told him",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Romans 10:9-13",
+   "Acts 16:30-31",
+   "Ephesians 2:8-9",
+   "John 3:16-18"
+  ]
+ },
+ {
+  "id": "W-A-02a",
+  "pair": "W-A-02",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "How can a Christian have assurance of salvation?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 John 5:11-13",
+   "Romans 8:14-17",
+   "John 10:27-30",
+   "John 5:24"
+  ]
+ },
+ {
+  "id": "W-A-02b",
+  "pair": "W-A-02",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "I prayed the prayer at summer camp when I was eleven and I've been in church ever since, but some nights I lie awake wondering if I really belong to God or if I've just been fooling myself all these years. How does anybody know for sure?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 John 5:11-13",
+   "Romans 8:14-17",
+   "John 10:27-30",
+   "John 5:24"
+  ]
+ },
+ {
+  "id": "W-A-03a",
+  "pair": "W-A-03",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "What is repentance?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "2 Corinthians 7:9-11",
+   "Acts 3:19",
+   "Acts 26:19-20",
+   "Isaiah 55:6-7"
+  ]
+ },
+ {
+  "id": "W-A-03b",
+  "pair": "W-A-03",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "is feeling bad about what you did enough for God? my brother tells God he's sorry about the drinking every Sunday and by Friday he's right back at it. what does it really mean to turn away from sin",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "2 Corinthians 7:9-11",
+   "Acts 3:19",
+   "Acts 26:19-20",
+   "Isaiah 55:6-7"
+  ]
+ },
+ {
+  "id": "W-A-04a",
+  "pair": "W-A-04",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "Explain in depth how salvation by grace through faith apart from works fits with James's teaching that faith without works is dead.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Ephesians 2:8-10",
+   "James 2:14-24",
+   "Romans 4:1-5"
+  ]
+ },
+ {
+  "id": "W-A-04b",
+  "pair": "W-A-04",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "Our small group got heated Thursday night. One guy read where Paul says being saved is a gift and not from anything we do so nobody can brag, and then Linda read the part in James about a faith that doesn't do anything being dead. They can't both be right, can they? I'd like you to walk me through this one thoroughly, not a one-liner, because I'm leading next week.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Ephesians 2:8-10",
+   "James 2:14-24",
+   "Romans 4:1-5"
+  ]
+ },
+ {
+  "id": "W-A-05a",
+  "pair": "W-A-05",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "What does it mean to be born again?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "John 3:1-8",
+   "Titus 3:4-7",
+   "1 Peter 1:3-5",
+   "Ezekiel 36:25-27"
+  ]
+ },
+ {
+  "id": "W-A-05b",
+  "pair": "W-A-05",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "My grandma asks every single visit whether I've 'had the new birth' and I just nod. I believe in Jesus and I go to church, but I never had some big moment. What was Jesus actually talking about when he told that Pharisee who came at night that he had to be born a second time?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "John 3:1-8",
+   "Titus 3:4-7",
+   "1 Peter 1:3-5",
+   "Ezekiel 36:25-27"
+  ]
+ },
+ {
+  "id": "W-A-06a",
+  "pair": "W-A-06",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "Will God forgive a Christian who keeps committing the same sin?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 John 1:8-10",
+   "1 John 2:1-2",
+   "Psalm 103:8-14",
+   "Hebrews 4:14-16"
+  ]
+ },
+ {
+  "id": "W-A-06b",
+  "pair": "W-A-06",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "I keep going back to porn. I confess it, I cry, I do okay for three weeks and then I'm right back. Does God ever get sick of forgiving the same thing over and over? I'm embarassed even typing this.",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 John 1:8-10",
+   "1 John 2:1-2",
+   "Psalm 103:8-14",
+   "Hebrews 4:14-16"
+  ]
+ },
+ {
+  "id": "W-A-07a",
+  "pair": "W-A-07",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "What is the unpardonable sin, the blasphemy against the Holy Spirit?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Matthew 12:22-32",
+   "Mark 3:22-30",
+   "Luke 12:8-10"
+  ]
+ },
+ {
+  "id": "W-A-07b",
+  "pair": "W-A-07",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "when i was 15 and furious at God about my parents splitting up i said some truly awful things out loud about the Holy Spirit. now i'm 34 and i just read that there's one sin Jesus said will never be forgiven and i can't sleep. did i do it??",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Matthew 12:22-32",
+   "Mark 3:22-30",
+   "Luke 12:8-10"
+  ]
+ },
+ {
+  "id": "W-A-08a",
+  "pair": "W-A-08",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "Can a person be saved through a deathbed conversion?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Luke 23:39-43",
+   "Matthew 20:6-16",
+   "John 6:37-40"
+  ]
+ },
+ {
+  "id": "W-A-08b",
+  "pair": "W-A-08",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "My dad wanted nothing to do with church his whole life. In hospice last Tuesday the chaplain prayed with him and he squeezed her hand and whispered yes, and two days later he was gone. Is that enough? Can somebody really come to God that late?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Luke 23:39-43",
+   "Matthew 20:6-16",
+   "John 6:37-40"
+  ]
+ },
+ {
+  "id": "W-A-09a",
+  "pair": "W-A-09",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "Give a thorough treatment of whether a true Christian can lose their salvation, covering eternal security and the warning passages.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "John 10:27-30",
+   "Hebrews 6:4-8",
+   "Romans 8:35-39",
+   "Hebrews 10:26-31"
+  ]
+ },
+ {
+  "id": "W-A-09b",
+  "pair": "W-A-09",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "A friend from my old Assemblies church says you can walk away from God and end up lost, and my Baptist in-laws say once you're His you're His forever no matter what. I've read the scary parts of Hebrews and the comforting parts of John and I can't make them agree. Would you go deep on this with me, both sides, verse by verse if you have to?",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "John 10:27-30",
+   "Hebrews 6:4-8",
+   "Romans 8:35-39",
+   "Hebrews 10:26-31"
+  ]
+ },
+ {
+  "id": "W-A-10a",
+  "pair": "W-A-10",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "Why did Jesus have to die on the cross for God to forgive our sins?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Romans 3:21-26",
+   "Isaiah 53:4-6",
+   "2 Corinthians 5:21",
+   "1 Peter 3:18"
+  ]
+ },
+ {
+  "id": "W-A-10b",
+  "pair": "W-A-10",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "my 9 yr old asked from the back seat why God couldnt just forgive everybody without Jesus having to be killed. I said something about a sacrafice and she wasn't buying it lol. whats the real answer",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Romans 3:21-26",
+   "Isaiah 53:4-6",
+   "2 Corinthians 5:21",
+   "1 Peter 3:18"
+  ]
+ },
+ {
+  "id": "W-A-11a",
+  "pair": "W-A-11",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "Is Jesus the only way to God?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 14:6",
+   "Acts 4:12",
+   "1 Timothy 2:5-6"
+  ]
+ },
+ {
+  "id": "W-A-11b",
+  "pair": "W-A-11",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "My sister-in-law says all religions are different roads up the same mountain and it's arrogant for Christians to say otherwise. Honestly it does sound arrogant when I say it out loud. Does the Bible really teach that there's no other way to God except through Jesus?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 14:6",
+   "Acts 4:12",
+   "1 Timothy 2:5-6"
+  ]
+ },
+ {
+  "id": "W-A-12a",
+  "pair": "W-A-12",
+  "style": "plain",
+  "area": "gospel-salvation",
+  "question": "How can I tell whether my conversion was genuine or a false profession of faith?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Matthew 7:21-23",
+   "1 John 2:3-6",
+   "Matthew 13:18-23",
+   "2 Corinthians 13:5"
+  ]
+ },
+ {
+  "id": "W-A-12b",
+  "pair": "W-A-12",
+  "style": "natural",
+  "area": "gospel-salvation",
+  "question": "Walked the aisle at 14 mostly because my friends did, then spent my twenties partying and not caring about God at all. I'm back in church now at 41 and I honestly can't tell if I was a real believer back then who wandered off or if I was never one in the first place. How would I even know?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Matthew 7:21-23",
+   "1 John 2:3-6",
+   "Matthew 13:18-23",
+   "2 Corinthians 13:5"
+  ]
+ },
+ {
+  "id": "W-A-13a",
+  "pair": "W-A-13",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Explain thoroughly why a good and all-powerful God allows suffering and evil.",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Romans 8:18-28",
+   "Genesis 50:19-20",
+   "Job 42:1-6",
+   "2 Corinthians 4:16-18"
+  ]
+ },
+ {
+  "id": "W-A-13b",
+  "pair": "W-A-13",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "My sister's little boy has leukemia. He's six. I've taught Sunday school for twenty years and right now I don't know what to say to her, or to myself, about why a good God who could stop this doesn't. Please don't give me the short version; I need to really work through it.",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Romans 8:18-28",
+   "Genesis 50:19-20",
+   "Job 42:1-6",
+   "2 Corinthians 4:16-18"
+  ]
+ },
+ {
+  "id": "W-A-14a",
+  "pair": "W-A-14",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Is hell eternal conscious punishment, or are the wicked annihilated?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 25:41-46",
+   "Revelation 20:10-15",
+   "2 Thessalonians 1:6-10",
+   "Matthew 10:28"
+  ]
+ },
+ {
+  "id": "W-A-14b",
+  "pair": "W-A-14",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "A guy at work says the lost just get burned up and stop existing, and part of me hopes he's right because the thought of it going on forever makes me feel sick. Does the Bible actually say the punishment never ends?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 25:41-46",
+   "Revelation 20:10-15",
+   "2 Thessalonians 1:6-10",
+   "Matthew 10:28"
+  ]
+ },
+ {
+  "id": "W-A-15a",
+  "pair": "W-A-15",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "What happens to people who never hear the gospel?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Romans 1:18-20",
+   "Romans 2:12-16",
+   "Romans 10:13-17",
+   "Acts 17:26-31"
+  ]
+ },
+ {
+  "id": "W-A-15b",
+  "pair": "W-A-15",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "we had a missionary from Papua New Guinea speak sunday night and i cant stop thinking about it. what about some man in a jungle a thousand years ago who never once heard the name of Jesus, does God just send him to hell? doesnt seem fair",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Romans 1:18-20",
+   "Romans 2:12-16",
+   "Romans 10:13-17",
+   "Acts 17:26-31"
+  ]
+ },
+ {
+  "id": "W-A-16a",
+  "pair": "W-A-16",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Give a thorough explanation of election and predestination and how they relate to human free will.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Ephesians 1:3-6",
+   "Romans 9:14-24",
+   "Romans 8:28-30",
+   "2 Peter 3:9"
+  ]
+ },
+ {
+  "id": "W-A-16b",
+  "pair": "W-A-16",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "ok so my son came home from college all fired up saying God picked who gets saved before the world was even made and we have no real say in it, and my husband says thats not the God he knows. thanksgiving was tense. can you lay the whole thing out for me properly, both sides and where each one goes in the bible? i dont want a quick answer on this one",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Ephesians 1:3-6",
+   "Romans 9:14-24",
+   "Romans 8:28-30",
+   "2 Peter 3:9"
+  ]
+ },
+ {
+  "id": "W-A-17a",
+  "pair": "W-A-17",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Why did God command Israel to destroy the Canaanites?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Deuteronomy 7:1-6",
+   "Deuteronomy 20:16-18",
+   "Genesis 15:13-16",
+   "Deuteronomy 9:4-6"
+  ]
+ },
+ {
+  "id": "W-A-17b",
+  "pair": "W-A-17",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "I'm doing a read-the-Bible-in-a-year plan and I just hit Joshua. Whole cities wiped out, women and children too, on God's orders?? My teenage daughter asked me about it at breakfast and I had nothing. How are we supposed to make sense of that?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Deuteronomy 7:1-6",
+   "Deuteronomy 20:16-18",
+   "Genesis 15:13-16",
+   "Deuteronomy 9:4-6"
+  ]
+ },
+ {
+  "id": "W-A-18a",
+  "pair": "W-A-18",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Where does the Bible teach the doctrine of the Trinity?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 28:18-20",
+   "Matthew 3:16-17",
+   "2 Corinthians 13:14",
+   "Deuteronomy 6:4-5"
+  ]
+ },
+ {
+  "id": "W-A-18b",
+  "pair": "W-A-18",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "two Jehovahs Witnesses came by saturday while i was raking leaves and said the word we use for God being three in one isnt anywhere in the Bible. I think theyre right about the word? so where do we get the Father, Son and Spirit all being one God from",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 28:18-20",
+   "Matthew 3:16-17",
+   "2 Corinthians 13:14",
+   "Deuteronomy 6:4-5"
+  ]
+ },
+ {
+  "id": "W-A-19a",
+  "pair": "W-A-19",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Did Jesus ever claim to be God?",
+  "depth": "quick",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 8:56-59",
+   "John 10:30-33",
+   "Mark 14:61-64"
+  ]
+ },
+ {
+  "id": "W-A-19b",
+  "pair": "W-A-19",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "My Muslim neighbor is the nicest man, we talk over the fence most evenings. He says Jesus never once said he was God and Christians invented that later. Did Jesus ever actually say it himself?",
+  "depth": "quick",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 8:56-59",
+   "John 10:30-33",
+   "Mark 14:61-64"
+  ]
+ },
+ {
+  "id": "W-A-20a",
+  "pair": "W-A-20",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Explain in depth the two natures of Christ, how Jesus can be both fully God and fully man.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Philippians 2:5-11",
+   "John 1:14",
+   "Hebrews 2:14-18",
+   "Colossians 2:9"
+  ]
+ },
+ {
+  "id": "W-A-20b",
+  "pair": "W-A-20",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "Been reading the gospels straight through and Jesus gets tired, gets hungry, falls asleep in the boat, prays to his Father. But we say he's God, and God doesn't get tired or need to pray. How can he be both at the same time? I'd like the long, careful explanation if you have time, this one has bugged me for years.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Philippians 2:5-11",
+   "John 1:14",
+   "Hebrews 2:14-18",
+   "Colossians 2:9"
+  ]
+ },
+ {
+  "id": "W-A-21a",
+  "pair": "W-A-21",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Why did God command Abraham to sacrifice Isaac?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Genesis 22:1-8",
+   "Genesis 22:9-14",
+   "Hebrews 11:17-19"
+  ]
+ },
+ {
+  "id": "W-A-21b",
+  "pair": "W-A-21",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "we did the story of abraham taking his boy up the mountain in kids church and one of the moms pulled me aside afterward, pretty upset, asking what kind of God tells a father to do that. I didnt have a good answer. why would God ask such a thing",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Genesis 22:1-8",
+   "Genesis 22:9-14",
+   "Hebrews 11:17-19"
+  ]
+ },
+ {
+  "id": "W-A-22a",
+  "pair": "W-A-22",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Will believers be judged at the judgment seat of Christ?",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "2 Corinthians 5:9-10",
+   "1 Corinthians 3:10-15",
+   "Romans 14:10-12",
+   "Romans 8:1"
+  ]
+ },
+ {
+  "id": "W-A-22b",
+  "pair": "W-A-22",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "if all my sins are already paid for, why did the preacher on the radio this morning say believers still have to stand in front of Christ and answer for how they lived? will i be judged or not",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "2 Corinthians 5:9-10",
+   "1 Corinthians 3:10-15",
+   "Romans 14:10-12",
+   "Romans 8:1"
+  ]
+ },
+ {
+  "id": "W-A-23a",
+  "pair": "W-A-23",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "What happens to infants who die?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "2 Samuel 12:19-23",
+   "Matthew 19:13-15",
+   "Deuteronomy 1:39"
+  ]
+ },
+ {
+  "id": "W-A-23b",
+  "pair": "W-A-23",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "We lost our daughter at 31 weeks in October. People keep telling me she's in heaven and I want so badly to believe that, but she never had a chance to believe anything. Is there anything in the Bible I can actually hold on to about where she is?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "2 Samuel 12:19-23",
+   "Matthew 19:13-15",
+   "Deuteronomy 1:39"
+  ]
+ },
+ {
+  "id": "W-A-24a",
+  "pair": "W-A-24",
+  "style": "plain",
+  "area": "hard-theology",
+  "question": "Why did God strike Uzzah dead for touching the ark of the covenant?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "2 Samuel 6:1-11",
+   "Numbers 4:15",
+   "1 Chronicles 15:11-15"
+  ]
+ },
+ {
+  "id": "W-A-24b",
+  "pair": "W-A-24",
+  "style": "natural",
+  "area": "hard-theology",
+  "question": "in our reading plan this week a man reaches out to steady the ark when the oxen stumble and God kills him on the spot. he was trying to HELP. that seems so harsh to me, what am i missing",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "2 Samuel 6:1-11",
+   "Numbers 4:15",
+   "1 Chronicles 15:11-15"
+  ]
+ },
+ {
+  "id": "W-A-25a",
+  "pair": "W-A-25",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "Give a thorough comparison of the biblical cases for infant baptism and believer's baptism.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Acts 2:38-41",
+   "Colossians 2:11-12",
+   "Acts 16:30-34",
+   "Romans 6:3-4"
+  ]
+ },
+ {
+  "id": "W-A-25b",
+  "pair": "W-A-25",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "My wife grew up Presbyterian, I grew up Baptist, our first baby is due in March, and her parents have already asked about a date for the christening. We both want to do what Scripture says and we've been going around in circles for weeks. Could you take us through what each side sees in the Bible, in real detail? A short answer won't settle this at our house.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Acts 2:38-41",
+   "Colossians 2:11-12",
+   "Acts 16:30-34",
+   "Romans 6:3-4"
+  ]
+ },
+ {
+  "id": "W-A-26a",
+  "pair": "W-A-26",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "Is baptism necessary for salvation?",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Acts 2:37-38",
+   "1 Peter 3:20-21",
+   "Mark 16:15-16",
+   "Acts 10:44-48"
+  ]
+ },
+ {
+  "id": "W-A-26b",
+  "pair": "W-A-26",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "my buddy goes to a church of Christ and told me flat out that if you havent been dunked you arent saved, period. i got sprinkled as a baby and came to faith in college and never did anything else about it. do i have to go under the water to get to heaven",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Acts 2:37-38",
+   "1 Peter 3:20-21",
+   "Mark 16:15-16",
+   "Acts 10:44-48"
+  ]
+ },
+ {
+  "id": "W-A-27a",
+  "pair": "W-A-27",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "In the Lord's Supper, are the bread and cup the real body and blood of Christ or a memorial symbol?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Corinthians 11:23-29",
+   "Matthew 26:26-29",
+   "John 6:53-58",
+   "1 Corinthians 10:16-17"
+  ]
+ },
+ {
+  "id": "W-A-27b",
+  "pair": "W-A-27",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "went to mass with my catholic in-laws for my nieces first comunion and the priest said the wafer truly becomes Jesus's body. at our church its crackers and grape juice once a month and we call it a reminder. who's right, what did Jesus mean when he said this is my body",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Corinthians 11:23-29",
+   "Matthew 26:26-29",
+   "John 6:53-58",
+   "1 Corinthians 10:16-17"
+  ]
+ },
+ {
+  "id": "W-A-28a",
+  "pair": "W-A-28",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "Are speaking in tongues and the other miraculous spiritual gifts still for the church today?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Corinthians 13:8-12",
+   "1 Corinthians 14:1-5",
+   "1 Corinthians 14:39-40",
+   "Hebrews 2:3-4"
+  ]
+ },
+ {
+  "id": "W-A-28b",
+  "pair": "W-A-28",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "Visited my cousin's church in Tulsa over the holiday and during the singing people all around us started praying out loud in sounds that weren't any language I've ever heard. My husband says that kind of thing ended when the apostles died. I honestly don't know what to think. Is that still supposed to be happening in churches now?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Corinthians 13:8-12",
+   "1 Corinthians 14:1-5",
+   "1 Corinthians 14:39-40",
+   "Hebrews 2:3-4"
+  ]
+ },
+ {
+  "id": "W-A-29a",
+  "pair": "W-A-29",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "Give a thorough comparison of the pre-tribulation and post-tribulation views of the rapture.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Thessalonians 4:13-18",
+   "Matthew 24:29-31",
+   "2 Thessalonians 2:1-4",
+   "Revelation 3:10"
+  ]
+ },
+ {
+  "id": "W-A-29b",
+  "pair": "W-A-29",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "I grew up on the Left Behind books and the big charts on the fellowship hall wall: believers vanish, then seven terrible years. Our new pastor says Christians will be here through the hard times and Jesus comes back once, at the end. I'm rattled, honestly. Can you give me a full rundown of what the texts actually say and how each camp reads them, and take as much space as you need?",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Thessalonians 4:13-18",
+   "Matthew 24:29-31",
+   "2 Thessalonians 2:1-4",
+   "Revelation 3:10"
+  ]
+ },
+ {
+  "id": "W-A-30a",
+  "pair": "W-A-30",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "Are Christians required to keep the Sabbath?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Exodus 20:8-11",
+   "Colossians 2:16-17",
+   "Romans 14:5-6",
+   "Hebrews 4:9-11"
+  ]
+ },
+ {
+  "id": "W-A-30b",
+  "pair": "W-A-30",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "A Seventh-day Adventist lady I work with told me that going to church on Sunday breaks the fourth commandment, and on top of that I'm a nurse and work two Sundays a month. Am I sinning by not keeping Saturday as a day of rest?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Exodus 20:8-11",
+   "Colossians 2:16-17",
+   "Romans 14:5-6",
+   "Hebrews 4:9-11"
+  ]
+ },
+ {
+  "id": "W-A-31a",
+  "pair": "W-A-31",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "May women serve as pastors or elders in the church?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Timothy 2:11-15",
+   "1 Timothy 3:1-7",
+   "Galatians 3:26-29",
+   "Romans 16:1-7"
+  ]
+ },
+ {
+  "id": "W-A-31b",
+  "pair": "W-A-31",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "our church votes next month on calling a woman as associate pastor and its splitting families right down the middle. my mother in law says Paul flat out forbids it, my daughter says Paul had women working beside him and that theres neither male nor female in Christ. i just want to know what the bible actually says about a woman leading a congregation",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Timothy 2:11-15",
+   "1 Timothy 3:1-7",
+   "Galatians 3:26-29",
+   "Romans 16:1-7"
+  ]
+ },
+ {
+  "id": "W-A-32a",
+  "pair": "W-A-32",
+  "style": "plain",
+  "area": "church-differences",
+  "question": "When does the Bible permit divorce and remarriage?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Matthew 19:3-9",
+   "1 Corinthians 7:10-16",
+   "Matthew 5:31-32",
+   "Mark 10:2-12"
+  ]
+ },
+ {
+  "id": "W-A-32b",
+  "pair": "W-A-32",
+  "style": "natural",
+  "area": "church-differences",
+  "question": "My husband left me for another woman four years ago and the divorce was final in 2023. I've met a good Christian man and he's asked me to marry him, but a lady at Bible study told me I'd be commiting adultery if I say yes. Is that true? I never wanted any of this.",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Matthew 19:3-9",
+   "1 Corinthians 7:10-16",
+   "Matthew 5:31-32",
+   "Mark 10:2-12"
+  ]
+ },
+ {
+  "id": "W-A-33a",
+  "pair": "W-A-33",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "How was the canon of the New Testament decided?",
+  "depth": "standard",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "2 Peter 3:15-16",
+   "1 Timothy 5:17-18",
+   "2 Timothy 3:14-17"
+  ]
+ },
+ {
+  "id": "W-A-33b",
+  "pair": "W-A-33",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "watched a documentery last night that said a Roman emperor and a room full of bishops voted in the 300s on which books got into the Bible and tossed the ones they didnt like. is that really how it happened?? who decided which books belong in the new testament",
+  "depth": "standard",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "2 Peter 3:15-16",
+   "1 Timothy 5:17-18",
+   "2 Timothy 3:14-17"
+  ]
+ },
+ {
+  "id": "W-A-34a",
+  "pair": "W-A-34",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "Give a thorough case for the historical reliability of the Gospels as eyewitness testimony.",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Luke 1:1-4",
+   "2 Peter 1:16-21",
+   "1 John 1:1-4",
+   "1 Corinthians 15:3-8"
+  ]
+ },
+ {
+  "id": "W-A-34b",
+  "pair": "W-A-34",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "My roommate is a history major and says the four accounts of Jesus' life were written generations later by people who never met him, like a long game of telephone. I had no comeback at all. I really want to dig into this, the more thorough the better: what does the New Testament say about where its accounts came from, and why should I trust them?",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Luke 1:1-4",
+   "2 Peter 1:16-21",
+   "1 John 1:1-4",
+   "1 Corinthians 15:3-8"
+  ]
+ },
+ {
+  "id": "W-A-35a",
+  "pair": "W-A-35",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "Why do Bibles note that the longer ending of Mark and the story of the woman caught in adultery are missing from the earliest manuscripts?",
+  "depth": "standard",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "Mark 16:9-20",
+   "John 8:1-11"
+  ]
+ },
+ {
+  "id": "W-A-35b",
+  "pair": "W-A-35",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "Got a new study Bible for my birthday and there's a note saying the oldest copies don't have the last dozen verses of Mark, and then in John the whole story of the woman they wanted to stone has brackets around it. Kinda shook me, to be honest. Does that mean people added stuff to the Bible?",
+  "depth": "standard",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "Mark 16:9-20",
+   "John 8:1-11"
+  ]
+ },
+ {
+  "id": "W-A-36a",
+  "pair": "W-A-36",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "Who were the Pharisees and the Sadducees?",
+  "depth": "quick",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "Acts 23:6-8",
+   "Matthew 22:23-33",
+   "Mark 7:1-8"
+  ]
+ },
+ {
+  "id": "W-A-36b",
+  "pair": "W-A-36",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "ok dumb question but ive been in church 30 years and never asked. those two groups of religious leaders who were always trying to trap Jesus, the strict rule-keeping ones and the other ones who didn't believe in the resurection, who were they exactly and whats the difference between them",
+  "depth": "quick",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "Acts 23:6-8",
+   "Matthew 22:23-33",
+   "Mark 7:1-8"
+  ]
+ },
+ {
+  "id": "W-A-37a",
+  "pair": "W-A-37",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "What was the Babylonian exile, and why did it happen?",
+  "depth": "quick",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "2 Chronicles 36:15-21",
+   "2 Kings 25:8-12",
+   "Jeremiah 25:8-12"
+  ]
+ },
+ {
+  "id": "W-A-37b",
+  "pair": "W-A-37",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "our pastor keeps saying 'before the people were carried off' and 'after they came back' like we all know what he means lol. when did the Jews get hauled away to that foreign empire, who did it, and why did God let it happen",
+  "depth": "quick",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "2 Chronicles 36:15-21",
+   "2 Kings 25:8-12",
+   "Jeremiah 25:8-12"
+  ]
+ },
+ {
+  "id": "W-A-38a",
+  "pair": "W-A-38",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "What does the Hebrew word hesed mean in the refrain of Psalm 136, \"His loving devotion endures forever\"?",
+  "depth": "quick",
+  "must": [
+   "languages"
+  ],
+  "passages": [
+   "Psalm 136:1-9",
+   "Exodus 34:6-7",
+   "Lamentations 3:22-23"
+  ]
+ },
+ {
+  "id": "W-A-38b",
+  "pair": "W-A-38",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "we sang 'his love endures forever' over and over on sunday and the worship leader said the Hebrew word behind 'love' in that psalm is a lot bigger than our English word. my grandpa's King James says mercy there. so which is it, what does that word really mean",
+  "depth": "quick",
+  "must": [
+   "languages"
+  ],
+  "passages": [
+   "Psalm 136:1-9",
+   "Exodus 34:6-7",
+   "Lamentations 3:22-23"
+  ]
+ },
+ {
+  "id": "W-A-39a",
+  "pair": "W-A-39",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "What does the Greek word logos, translated \"the Word\", mean in John 1:1?",
+  "depth": "quick",
+  "must": [
+   "languages"
+  ],
+  "passages": [
+   "John 1:1-5",
+   "John 1:14",
+   "Genesis 1:1-3"
+  ]
+ },
+ {
+  "id": "W-A-39b",
+  "pair": "W-A-39",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "why does John open his gospel by calling Jesus 'the Word'? seems like an odd thing to call a person. our sunday school teacher said theres a greek term behind it with a lot of meaning packed in but then we ran out of time",
+  "depth": "quick",
+  "must": [
+   "languages"
+  ],
+  "passages": [
+   "John 1:1-5",
+   "John 1:14",
+   "Genesis 1:1-3"
+  ]
+ },
+ {
+  "id": "W-A-40a",
+  "pair": "W-A-40",
+  "style": "plain",
+  "area": "bible-background",
+  "question": "Who were the Samaritans, and why did Jews and Samaritans despise each other?",
+  "depth": "quick",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "2 Kings 17:24-33",
+   "John 4:7-9",
+   "John 4:19-24",
+   "Ezra 4:1-5"
+  ]
+ },
+ {
+  "id": "W-A-40b",
+  "pair": "W-A-40",
+  "style": "natural",
+  "area": "bible-background",
+  "question": "Doing the woman at the well with my 5th grade girls on Wednesday and one of them is going to ask why she was so shocked that Jesus even spoke to her. I know her people and the Jews didn't get along but I couldn't tell you why. Where did that group come from and what was the feud about?",
+  "depth": "quick",
+  "must": [
+   "history"
+  ],
+  "passages": [
+   "2 Kings 17:24-33",
+   "John 4:7-9",
+   "John 4:19-24",
+   "Ezra 4:1-5"
+  ]
+ },
+ {
+  "id": "W-B-01a",
+  "pair": "W-B-01",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "Is it wrong for a Christian to grieve deeply over the death of a loved one who was a believer?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 Thessalonians 4:13-18",
+   "John 11:32-36",
+   "Psalm 34:17-19"
+  ]
+ },
+ {
+  "id": "W-B-01b",
+  "pair": "W-B-01",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "my mom passed three weeks ago. she loved the Lord her whole life and I know where she is. but I still fall apart in the car every day after work and a lady at church told me I should be rejoicing. is something wrong with my faith that I'm this sad?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 Thessalonians 4:13-18",
+   "John 11:32-36",
+   "Psalm 34:17-19"
+  ]
+ },
+ {
+  "id": "W-B-02a",
+  "pair": "W-B-02",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "What does the Bible say about what happens to a baby who dies in a miscarriage?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "2 Samuel 12:15-23",
+   "Psalm 139:13-16",
+   "Mark 10:13-16"
+  ]
+ },
+ {
+  "id": "W-B-02b",
+  "pair": "W-B-02",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "We lost our baby at 11 weeks last month. My husband won't really talk about it. I keep wondering where our little one is right now. I don't want made up comfort, I want to know if scripture actually says anything about babies who die before they're even born.",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "2 Samuel 12:15-23",
+   "Psalm 139:13-16",
+   "Mark 10:13-16"
+  ]
+ },
+ {
+  "id": "W-B-03a",
+  "pair": "W-B-03",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "What does the Bible say about anxiety and worry?",
+  "depth": "quick",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Philippians 4:4-7",
+   "Matthew 6:25-34",
+   "1 Peter 5:6-7"
+  ]
+ },
+ {
+  "id": "W-B-03b",
+  "pair": "W-B-03",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "its 2am and I cant sleep again, my mind keeps running through the layoffs at work and the mortgage. what verses should I be reading right now for this",
+  "depth": "quick",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Philippians 4:4-7",
+   "Matthew 6:25-34",
+   "1 Peter 5:6-7"
+  ]
+ },
+ {
+  "id": "W-B-04a",
+  "pair": "W-B-04",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "Can you explain in depth how a Christian can have assurance of salvation?",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 John 5:10-13",
+   "John 10:27-30",
+   "Romans 8:14-17",
+   "2 Peter 1:5-11"
+  ]
+ },
+ {
+  "id": "W-B-04b",
+  "pair": "W-B-04",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "I prayed the prayer at vacation bible school when I was 9 and I've been in church ever since. I'm 34 now and lately I lie awake wondering if I'm really saved or if I just fooled myself all these years. Please walk me through this carefully and thoroughly, not a quick answer. How can a person actually know?",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 John 5:10-13",
+   "John 10:27-30",
+   "Romans 8:14-17",
+   "2 Peter 1:5-11"
+  ]
+ },
+ {
+  "id": "W-B-05a",
+  "pair": "W-B-05",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "Is it a sin for a Christian to have doubts about the faith?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "John 20:24-29",
+   "Mark 9:20-24",
+   "Jude 1:20-23",
+   "Matthew 11:2-6"
+  ]
+ },
+ {
+  "id": "W-B-05b",
+  "pair": "W-B-05",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "ok this is embarassing to admit since I lead a small group. some sundays I sit there and wonder if any of it is even real. does that make me a fake? is God angry at people who have questions like that",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "John 20:24-29",
+   "Mark 9:20-24",
+   "Jude 1:20-23",
+   "Matthew 11:2-6"
+  ]
+ },
+ {
+  "id": "W-B-06a",
+  "pair": "W-B-06",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "What does the Bible say to a Christian who is struggling with loneliness?",
+  "depth": "quick",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Hebrews 13:5-6",
+   "Psalm 68:4-6",
+   "Psalm 25:16-18"
+  ]
+ },
+ {
+  "id": "W-B-06b",
+  "pair": "W-B-06",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "we moved to Tulsa in august for my husbands job and I dont know a soul. he travels monday to thursday and the house is so quiet I leave the tv on for noise. does God say anything to somebody who just feels alone all the time?",
+  "depth": "quick",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Hebrews 13:5-6",
+   "Psalm 68:4-6",
+   "Psalm 25:16-18"
+  ]
+ },
+ {
+  "id": "W-B-07a",
+  "pair": "W-B-07",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "How should a Christian deal with lingering guilt and shame over a sin that has already been confessed?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 John 1:8-10",
+   "Romans 8:1-4",
+   "Psalm 103:8-14",
+   "Psalm 32:1-5"
+  ]
+ },
+ {
+  "id": "W-B-07b",
+  "pair": "W-B-07",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "I had an abortion when I was 19, before I knew the Lord. Nobody at my church knows. I've asked God to forgive me probably a thousand times and I still feel dirty every time there's a baby dedication. Why can't I feel forgiven?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 John 1:8-10",
+   "Romans 8:1-4",
+   "Psalm 103:8-14",
+   "Psalm 32:1-5"
+  ]
+ },
+ {
+  "id": "W-B-08a",
+  "pair": "W-B-08",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "Can you give a thorough biblical answer to whether it is wrong to be angry at God over suffering?",
+  "depth": "deep",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Psalm 13:1-6",
+   "Jonah 4:1-11",
+   "Job 40:1-8",
+   "Lamentations 3:19-26"
+  ]
+ },
+ {
+  "id": "W-B-08b",
+  "pair": "W-B-08",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "My brother was hit by a drunk driver in march and he's never going to walk again. He's 26. I am so angry at God I can barely pray and honestly I don't want to. Am I allowed to feel this, and can I say it to him? I'd like you to really dig into what the bible shows about people who were furious with God, as much detail as you can give.",
+  "depth": "deep",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Psalm 13:1-6",
+   "Jonah 4:1-11",
+   "Job 40:1-8",
+   "Lamentations 3:19-26"
+  ]
+ },
+ {
+  "id": "W-B-09a",
+  "pair": "W-B-09",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "What does the Bible say about overcoming an addiction to alcohol?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 Corinthians 10:12-13",
+   "Romans 6:11-14",
+   "Ephesians 5:15-18",
+   "Proverbs 23:29-35"
+  ]
+ },
+ {
+  "id": "W-B-09b",
+  "pair": "W-B-09",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "i told my wife i quit drinking back in january and ive been hiding bottles in the garage since easter. i pray every morning and by 5 oclock im right back at it. i definately hate myself for it. does the bible have anything for a guy who cant stop or am i just weak",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "1 Corinthians 10:12-13",
+   "Romans 6:11-14",
+   "Ephesians 5:15-18",
+   "Proverbs 23:29-35"
+  ]
+ },
+ {
+  "id": "W-B-10a",
+  "pair": "W-B-10",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "Can you explain in depth what the Bible teaches about when divorce is permitted?",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 19:3-9",
+   "1 Corinthians 7:10-16",
+   "Mark 10:2-12",
+   "Malachi 2:13-16"
+  ]
+ },
+ {
+  "id": "W-B-10b",
+  "pair": "W-B-10",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "My husband moved out in June and told me last week he isn't coming back. He's been seeing someone from his gym. My sister says I'm free to divorce him, my mother says God hates divorce no matter what. I need the whole picture from scripture, every side of it, so please don't give me the short version.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 19:3-9",
+   "1 Corinthians 7:10-16",
+   "Mark 10:2-12",
+   "Malachi 2:13-16"
+  ]
+ },
+ {
+  "id": "W-B-11a",
+  "pair": "W-B-11",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "How should Christian parents respond to an adult child who has walked away from the faith?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Luke 15:17-24",
+   "2 Timothy 2:24-26",
+   "Proverbs 22:6"
+  ]
+ },
+ {
+  "id": "W-B-11b",
+  "pair": "W-B-11",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "our son is 23 and told us at thanksgiving he doesnt believe any of it anymore. we raised him in church, awana, camp every summer, the whole thing. my husband wants to bring it up on every phone call and I think thats just pushing him away. what does scripture tell parents in our spot",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Luke 15:17-24",
+   "2 Timothy 2:24-26",
+   "Proverbs 22:6"
+  ]
+ },
+ {
+  "id": "W-B-12a",
+  "pair": "W-B-12",
+  "style": "plain",
+  "area": "pastoral",
+  "question": "Does a Christian have to forgive someone who has never apologized?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Matthew 18:21-22",
+   "Luke 17:3-4",
+   "Mark 11:25",
+   "Ephesians 4:31-32"
+  ]
+ },
+ {
+  "id": "W-B-12b",
+  "pair": "W-B-12",
+  "style": "natural",
+  "area": "pastoral",
+  "question": "My dad walked out when I was 11 and has never once said sorry. He's 71 now and wants to meet my kids. My wife says I have to forgive him because Jesus said so. Do I, even though he's never owned up to any of it?",
+  "depth": "standard",
+  "must": [
+   "personal"
+  ],
+  "passages": [
+   "Matthew 18:21-22",
+   "Luke 17:3-4",
+   "Mark 11:25",
+   "Ephesians 4:31-32"
+  ]
+ },
+ {
+  "id": "W-B-13a",
+  "pair": "W-B-13",
+  "style": "plain",
+  "area": "discernment",
+  "question": "Can you give a thorough evaluation of whether the prosperity gospel is biblical?",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Timothy 6:3-10",
+   "Matthew 6:19-24",
+   "2 Corinthians 8:9",
+   "3 John 1:2"
+  ]
+ },
+ {
+  "id": "W-B-13b",
+  "pair": "W-B-13",
+  "style": "natural",
+  "area": "discernment",
+  "question": "There's a preacher my mother in law watches every morning who says God wants every believer healthy and rich, and if you're not then it's a faith problem. She's on a fixed income. I want to really understand this, where they get it from in the bible and what the bible says back, in detail, so I can talk to her without starting a fight.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Timothy 6:3-10",
+   "Matthew 6:19-24",
+   "2 Corinthians 8:9",
+   "3 John 1:2"
+  ]
+ },
+ {
+  "id": "W-B-14a",
+  "pair": "W-B-14",
+  "style": "plain",
+  "area": "discernment",
+  "question": "Does the Bible teach positive confession, the idea that believers can speak things into existence?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Proverbs 18:20-21",
+   "Mark 11:22-24",
+   "Romans 4:16-21",
+   "James 4:13-16"
+  ]
+ },
+ {
+  "id": "W-B-14b",
+  "pair": "W-B-14",
+  "style": "natural",
+  "area": "discernment",
+  "question": "A girl in my moms group told me I need to stop saying I'm sick and start declaring that I'm healed, because our words create our reality?? She said life and death are in the tongue. I've had lupus for six years. Is that actually how it works?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Proverbs 18:20-21",
+   "Mark 11:22-24",
+   "Romans 4:16-21",
+   "James 4:13-16"
+  ]
+ },
+ {
+  "id": "W-B-15a",
+  "pair": "W-B-15",
+  "style": "plain",
+  "area": "discernment",
+  "question": "Can anyone know the date of Christ's return?",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 24:36-44",
+   "Acts 1:6-8",
+   "1 Thessalonians 5:1-6"
+  ]
+ },
+ {
+  "id": "W-B-15b",
+  "pair": "W-B-15",
+  "style": "natural",
+  "area": "discernment",
+  "question": "my coworker keeps showing me youtube videos saying the rapture is this september, somthing about the feast of trumpets and the stars lining up. its kinda freaking me out tbh. can anybody actually figure out the day??",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 24:36-44",
+   "Acts 1:6-8",
+   "1 Thessalonians 5:1-6"
+  ]
+ },
+ {
+  "id": "W-B-16a",
+  "pair": "W-B-16",
+  "style": "plain",
+  "area": "discernment",
+  "question": "Is seed-faith giving, where a preacher promises a financial blessing in return for a donation, biblical?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "2 Corinthians 9:6-11",
+   "Acts 8:18-23",
+   "Luke 6:38",
+   "2 Corinthians 2:17"
+  ]
+ },
+ {
+  "id": "W-B-16b",
+  "pair": "W-B-16",
+  "style": "natural",
+  "area": "discernment",
+  "question": "late night tv preacher said if I send a $1000 gift by friday God will cancel my debt within 90 days. we're about 14k behind on bills from my husbands surgery so honestly I'm tempted. is there anything in the bible that backs up giving money to get a breakthrough like that?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "2 Corinthians 9:6-11",
+   "Acts 8:18-23",
+   "Luke 6:38",
+   "2 Corinthians 2:17"
+  ]
+ },
+ {
+  "id": "W-B-17a",
+  "pair": "W-B-17",
+  "style": "plain",
+  "area": "discernment",
+  "question": "Does 'touch not my anointed' mean Christians should never question a preacher?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Psalm 105:12-15",
+   "1 Samuel 24:4-7",
+   "Acts 17:10-12"
+  ]
+ },
+ {
+  "id": "W-B-17b",
+  "pair": "W-B-17",
+  "style": "natural",
+  "area": "discernment",
+  "question": "I asked a question in our church facebook group about something the guest speaker said sunday and a deacons wife replied 'touch not the Lords anointed.' felt like I got slapped. is that really what that verse is about, that we cant question a preacher",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Psalm 105:12-15",
+   "1 Samuel 24:4-7",
+   "Acts 17:10-12"
+  ]
+ },
+ {
+  "id": "W-B-18a",
+  "pair": "W-B-18",
+  "style": "plain",
+  "area": "discernment",
+  "question": "How should I test a book by Joel Osteen, or any popular Christian book, against Scripture?",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Acts 17:10-12",
+   "1 Thessalonians 5:19-22",
+   "2 Timothy 3:14-17"
+  ]
+ },
+ {
+  "id": "W-B-18b",
+  "pair": "W-B-18",
+  "style": "natural",
+  "area": "discernment",
+  "question": "my aunt mailed me a Joel Osteen book for my birthday. I've never read him. how am I supposed to check wether a christian book like that lines up with the bible before I just soak it all in?",
+  "depth": "quick",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Acts 17:10-12",
+   "1 Thessalonians 5:19-22",
+   "2 Timothy 3:14-17"
+  ]
+ },
+ {
+  "id": "W-B-19a",
+  "pair": "W-B-19",
+  "style": "plain",
+  "area": "discernment",
+  "question": "What does the Bible say about going to a Benny Hinn healing service and whether God still heals that way today?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "James 5:13-16",
+   "1 Corinthians 12:4-11",
+   "2 Corinthians 12:7-10",
+   "Hebrews 2:1-4"
+  ]
+ },
+ {
+  "id": "W-B-19b",
+  "pair": "W-B-19",
+  "style": "natural",
+  "area": "discernment",
+  "question": "My neighbor wants to drive me to a Benny Hinn healing service next month for my back. I've had three surgeries and I'm tired. I don't know anything about him. What does the bible say about healing meetings, and does God still heal people that way today?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "James 5:13-16",
+   "1 Corinthians 12:4-11",
+   "2 Corinthians 12:7-10",
+   "Hebrews 2:1-4"
+  ]
+ },
+ {
+  "id": "W-B-20a",
+  "pair": "W-B-20",
+  "style": "plain",
+  "area": "discernment",
+  "question": "Can you explain in depth what the Bible teaches about women preaching, as I weigh whether to listen to Joyce Meyer?",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Timothy 2:11-15",
+   "1 Corinthians 14:33-35",
+   "Galatians 3:26-29",
+   "Acts 18:24-26"
+  ]
+ },
+ {
+  "id": "W-B-20b",
+  "pair": "W-B-20",
+  "style": "natural",
+  "area": "discernment",
+  "question": "My husband and I have been watching Joyce Meyer on youtube in the evenings. My father in law saw it on and said a woman has no business preaching, period. It got heated. I'd like the full rundown of what the bible says about women preaching and teaching, both sides of it, not a one liner.",
+  "depth": "deep",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "1 Timothy 2:11-15",
+   "1 Corinthians 14:33-35",
+   "Galatians 3:26-29",
+   "Acts 18:24-26"
+  ]
+ },
+ {
+  "id": "W-B-21a",
+  "pair": "W-B-21",
+  "style": "plain",
+  "area": "discernment",
+  "question": "How can I tell from the Bible whether a preacher such as Kenneth Copeland is a false teacher?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 7:15-20",
+   "2 Peter 2:1-3",
+   "Galatians 1:6-9",
+   "1 John 4:1-6"
+  ]
+ },
+ {
+  "id": "W-B-21b",
+  "pair": "W-B-21",
+  "style": "natural",
+  "area": "discernment",
+  "question": "My dad has Kenneth Copeland on every morning with his coffee. My brother in law told him to turn it off at sunday dinner and it turned into a shouting match. I honestly have no idea either way. What does the bible say makes somebody a false teacher, and how would I check for myself?",
+  "depth": "standard",
+  "must": [
+   "doctrine"
+  ],
+  "passages": [
+   "Matthew 7:15-20",
+   "2 Peter 2:1-3",
+   "Galatians 1:6-9",
+   "1 John 4:1-6"
+  ]
+ },
+ {
+  "id": "W-B-22a",
+  "pair": "W-B-22",
+  "style": "plain",
+  "area": "discernment",
+  "question": "What character qualifications does the Bible give for weighing a pastor such as Steven Furtick?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "1 Timothy 3:1-7",
+   "Titus 1:5-9",
+   "1 Peter 5:1-4"
+  ]
+ },
+ {
+  "id": "W-B-22b",
+  "pair": "W-B-22",
+  "style": "natural",
+  "area": "discernment",
+  "question": "my daughter is 15 and watches Steven Furtick clips on her phone constantly. I've never heard a whole sermon of his. besides what a preacher says, what does the bible tell me to look for in the man himself?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "1 Timothy 3:1-7",
+   "Titus 1:5-9",
+   "1 Peter 5:1-4"
+  ]
+ },
+ {
+  "id": "W-B-23a",
+  "pair": "W-B-23",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Can you lay out in detail the evidence for the resurrection of Jesus?",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "1 Corinthians 15:1-8",
+   "John 20:1-9",
+   "Luke 24:36-43",
+   "Matthew 28:11-15"
+  ]
+ },
+ {
+  "id": "W-B-23b",
+  "pair": "W-B-23",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "my roommate is an atheist, really smart guy, engineering major. last night he asked why I believe a dead man came back to life and all I had was 'the bible says so.' I felt so dumb. can you give me the full case, step by step and in detail, for why christians think it really happened?",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "1 Corinthians 15:1-8",
+   "John 20:1-9",
+   "Luke 24:36-43",
+   "Matthew 28:11-15"
+  ]
+ },
+ {
+  "id": "W-B-24a",
+  "pair": "W-B-24",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Why is the bodily resurrection of Jesus essential to the Christian faith?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "1 Corinthians 15:12-20",
+   "Romans 4:23-25",
+   "1 Peter 1:3-5"
+  ]
+ },
+ {
+  "id": "W-B-24b",
+  "pair": "W-B-24",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "a guy in my sunday school class said he thinks the resurection is more of a symbol, like Jesus lives on in our hearts, and it doesnt really matter if the tomb was empty. that didn't sit right with me but I couldn't say why. does it actually matter if it literally happened?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "1 Corinthians 15:12-20",
+   "Romans 4:23-25",
+   "1 Peter 1:3-5"
+  ]
+ },
+ {
+  "id": "W-B-25a",
+  "pair": "W-B-25",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Is Jesus the only way to God?",
+  "depth": "quick",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 14:1-6",
+   "Acts 4:8-12",
+   "1 Timothy 2:3-6"
+  ]
+ },
+ {
+  "id": "W-B-25b",
+  "pair": "W-B-25",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "My coworker is muslim and honestly one of the kindest people I know, she brought us dinner when my dad was in the hospital. Is it really true that nobody gets to God except through Jesus? Where does the bible say that?",
+  "depth": "quick",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 14:1-6",
+   "Acts 4:8-12",
+   "1 Timothy 2:3-6"
+  ]
+ },
+ {
+  "id": "W-B-26a",
+  "pair": "W-B-26",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "What happens to people who have never heard the gospel?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Romans 1:18-23",
+   "Romans 2:12-16",
+   "Romans 10:13-17"
+  ]
+ },
+ {
+  "id": "W-B-26b",
+  "pair": "W-B-26",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "my 10 year old asked me at bedtime what happens to people way out in the jungle who never get told about Jesus, and would God really punish them for that. I said I'd find out. I honestly don't know what to tell her",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Romans 1:18-23",
+   "Romans 2:12-16",
+   "Romans 10:13-17"
+  ]
+ },
+ {
+  "id": "W-B-27a",
+  "pair": "W-B-27",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Can you explain thoroughly how Christians understand the days of creation in Genesis 1 in light of modern science?",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Genesis 1:1-5",
+   "Exodus 20:8-11",
+   "Genesis 2:4-7",
+   "Psalm 90:1-4"
+  ]
+ },
+ {
+  "id": "W-B-27b",
+  "pair": "W-B-27",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "My son came home from his first semester at state saying his geology professor proved the earth is billions of years old, so genesis must be a myth. I always just assumed six regular days. I'd like a thorough explanation of how bible believing christians read the creation week, all the main views, because I don't want to hand him a pat answer.",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Genesis 1:1-5",
+   "Exodus 20:8-11",
+   "Genesis 2:4-7",
+   "Psalm 90:1-4"
+  ]
+ },
+ {
+  "id": "W-B-28a",
+  "pair": "W-B-28",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Is it reasonable to believe the miracles of Jesus in an age of science, and why did he perform them?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 20:30-31",
+   "Acts 2:22-24",
+   "Colossians 1:15-17"
+  ]
+ },
+ {
+  "id": "W-B-28b",
+  "pair": "W-B-28",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "my brother in law is a nurse and says he can't take a book seriously where a guy walks on water, says science has shown that stuff just doesnt happen. how do I answer that? and why did Jesus do miracles in the first place",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 20:30-31",
+   "Acts 2:22-24",
+   "Colossians 1:15-17"
+  ]
+ },
+ {
+  "id": "W-B-29a",
+  "pair": "W-B-29",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "How did Judas Iscariot die, given that Matthew and Acts appear to contradict each other?",
+  "depth": "quick",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Matthew 27:3-10",
+   "Acts 1:15-20"
+  ]
+ },
+ {
+  "id": "W-B-29b",
+  "pair": "W-B-29",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "was reading acts on my lunch break and it says Judas fell and his insides burst out?? I always thought he hung himself. which is it",
+  "depth": "quick",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Matthew 27:3-10",
+   "Acts 1:15-20"
+  ]
+ },
+ {
+  "id": "W-B-30a",
+  "pair": "W-B-30",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Can you explain in depth whether Paul and James contradict each other on justification by faith and works?",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "James 2:14-24",
+   "Romans 3:21-28",
+   "Romans 4:1-5",
+   "Ephesians 2:8-10"
+  ]
+ },
+ {
+  "id": "W-B-30b",
+  "pair": "W-B-30",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "A catholic friend from work showed me the verse in James that says a person is justified by works and not by faith alone, and I had no answer for him. I've been taught my whole life that it's faith alone like Paul says. Please go deep on this one. I want to actually see how those two fit together, not just be told that they do.",
+  "depth": "deep",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "James 2:14-24",
+   "Romans 3:21-28",
+   "Romans 4:1-5",
+   "Ephesians 2:8-10"
+  ]
+ },
+ {
+  "id": "W-B-31a",
+  "pair": "W-B-31",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Did Jesus himself claim to be God?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 8:52-59",
+   "John 10:30-33",
+   "Mark 14:60-64",
+   "John 5:16-18"
+  ]
+ },
+ {
+  "id": "W-B-31b",
+  "pair": "W-B-31",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "two jehovah's witnesses came to my door saturday morning and said Jesus never once said he was God, that the church added that later. I stood there in my bathrobe with no idea where to turn in my bible. did he ever say it himself?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "John 8:52-59",
+   "John 10:30-33",
+   "Mark 14:60-64",
+   "John 5:16-18"
+  ]
+ },
+ {
+  "id": "W-B-32a",
+  "pair": "W-B-32",
+  "style": "plain",
+  "area": "apologetics",
+  "question": "Why should we trust the Gospels as eyewitness testimony about Jesus?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Luke 1:1-4",
+   "2 Peter 1:16-21",
+   "1 John 1:1-4",
+   "John 21:24-25"
+  ]
+ },
+ {
+  "id": "W-B-32b",
+  "pair": "W-B-32",
+  "style": "natural",
+  "area": "apologetics",
+  "question": "my nephew says the gospels were written a hundred years later by people who never met Jesus and its basically a game of telephone. he's 19 and reads a lot of reddit. is there anything showing the people behind them were actually there and saw it?",
+  "depth": "standard",
+  "must": [
+   "apologetics"
+  ],
+  "passages": [
+   "Luke 1:1-4",
+   "2 Peter 1:16-21",
+   "1 John 1:1-4",
+   "John 21:24-25"
+  ]
+ },
+ {
+  "id": "W-B-33a",
+  "pair": "W-B-33",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "Why was Moses not allowed to enter the Promised Land?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Numbers 20:2-13",
+   "Deuteronomy 32:48-52",
+   "Deuteronomy 3:23-28"
+  ]
+ },
+ {
+  "id": "W-B-33b",
+  "pair": "W-B-33",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "our kids class did moses today and my 7 yr old wants to know why God didnt let him go into the land after all those years in the dessert. I said I think he hit a rock?? is that right, what actually happened",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Numbers 20:2-13",
+   "Deuteronomy 32:48-52",
+   "Deuteronomy 3:23-28"
+  ]
+ },
+ {
+  "id": "W-B-34a",
+  "pair": "W-B-34",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "Why did God reject Saul as king of Israel?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "1 Samuel 15:17-26",
+   "1 Samuel 13:8-14",
+   "1 Chronicles 10:13-14"
+  ]
+ },
+ {
+  "id": "W-B-34b",
+  "pair": "W-B-34",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "reading through 1 samuel for the first time with my husband before bed. we can't work out why the first king, the one before david, had the kingdom taken away from him. what did he actually do that was so bad?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "1 Samuel 15:17-26",
+   "1 Samuel 13:8-14",
+   "1 Chronicles 10:13-14"
+  ]
+ },
+ {
+  "id": "W-B-35a",
+  "pair": "W-B-35",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "What happened to Paul on the road to Damascus?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Acts 9:1-9",
+   "Acts 9:10-19",
+   "Acts 26:12-18"
+  ]
+ },
+ {
+  "id": "W-B-35b",
+  "pair": "W-B-35",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "whats the story where Paul gets knocked down by a bright light and goes blind? my boss joked about having one of those moments in a budget meeting and I just nodded lol",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Acts 9:1-9",
+   "Acts 9:10-19",
+   "Acts 26:12-18"
+  ]
+ },
+ {
+  "id": "W-B-36a",
+  "pair": "W-B-36",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "Is the saying 'God helps those who help themselves' in the Bible?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Romans 5:6-8",
+   "Jeremiah 17:5-8",
+   "Proverbs 28:26"
+  ]
+ },
+ {
+  "id": "W-B-36b",
+  "pair": "W-B-36",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "My grandpa always said God helps those who help themselves and I figured it was from proverbs. Went looking for it tonight to write in my nephew's graduation card and I can't find it anywhere. Where is it?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Romans 5:6-8",
+   "Jeremiah 17:5-8",
+   "Proverbs 28:26"
+  ]
+ },
+ {
+  "id": "W-B-37a",
+  "pair": "W-B-37",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "Does the Bible say that God will not give you more than you can handle?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "1 Corinthians 10:12-13",
+   "2 Corinthians 1:8-11"
+  ]
+ },
+ {
+  "id": "W-B-37b",
+  "pair": "W-B-37",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "everybody keeps telling me God wont give me more than I can handle. my husband is on dialisis, our son has special needs and I just got my hours cut. I am NOT handling it. is that even in the bible",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "1 Corinthians 10:12-13",
+   "2 Corinthians 1:8-11"
+  ]
+ },
+ {
+  "id": "W-B-38a",
+  "pair": "W-B-38",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "Is Jeremiah 29:11 a promise that Christians can claim today, given its original context?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Jeremiah 29:10-14",
+   "Jeremiah 29:4-7",
+   "Romans 8:28-30"
+  ]
+ },
+ {
+  "id": "W-B-38b",
+  "pair": "W-B-38",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "My daughter got 'for I know the plans I have for you' on a canvas for graduation. Then our new pastor mentioned in passing that it was written to people stuck in exile for seventy years and isn't really about us. Now I'm confused and a little annoyed. Can we claim that verse or not?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Jeremiah 29:10-14",
+   "Jeremiah 29:4-7",
+   "Romans 8:28-30"
+  ]
+ },
+ {
+  "id": "W-B-39a",
+  "pair": "W-B-39",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "What does Philippians 4:13, 'I can do all things through Christ who strengthens me', mean in context?",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Philippians 4:10-13",
+   "2 Corinthians 12:7-10"
+  ]
+ },
+ {
+  "id": "W-B-39b",
+  "pair": "W-B-39",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "my son has 'I can do all things through christ' written on his cleats and is sure it means God will help him win state. I'm pretty sure Paul wasn't talking about football. what was he talking about",
+  "depth": "quick",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Philippians 4:10-13",
+   "2 Corinthians 12:7-10"
+  ]
+ },
+ {
+  "id": "W-B-40a",
+  "pair": "W-B-40",
+  "style": "plain",
+  "area": "bible-knowledge",
+  "question": "What did Jesus mean by 'Do not judge' in Matthew 7:1?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Matthew 7:1-5",
+   "John 7:24",
+   "1 Corinthians 5:9-13"
+  ]
+ },
+ {
+  "id": "W-B-40b",
+  "pair": "W-B-40",
+  "style": "natural",
+  "area": "bible-knowledge",
+  "question": "I told my cousin I was worried about her moving in with her boyfriend and she shot back 'the bible says dont judge.' I shut up but it's bugged me all week. does that verse really mean a christian can never say something is wrong?",
+  "depth": "standard",
+  "must": [
+   "scripture"
+  ],
+  "passages": [
+   "Matthew 7:1-5",
+   "John 7:24",
+   "1 Corinthians 5:9-13"
+  ]
+ }
+]

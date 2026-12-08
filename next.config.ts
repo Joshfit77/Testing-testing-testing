@@ -52,9 +52,12 @@ const nextConfig: NextConfig = {
   // Server code reads the Bible from public/bible/bsb with fs (src/server/bible/text.ts): ship those files with the
   // server functions that use them on hosts that trace dependencies (Vercel and other serverless builds).
   outputFileTracingIncludes: {
-    // Biblical AI also reads the original-language layer and the cross references (server-only data, never public).
-    "/faith/**": ["./public/bible/bsb/**/*", "./data/original-languages/**/*", "./data/cross-references/**/*"],
-    "/api/**": ["./public/bible/bsb/**/*", "./data/original-languages/**/*", "./data/cross-references/**/*"],
+    // Biblical AI also reads the original-language layer and the cross references (server-only data, never public),
+    // and, to read a question before any model is called, the everyday word list of the spelling correction
+    // (data/vocabulary) and the routing training questions (data/routing: which words members use, and how often).
+    // tests/unit/next-config-tracing.test.ts fails when src/server/bible reads a data folder that is not listed here.
+    "/faith/**": ["./public/bible/bsb/**/*", "./data/original-languages/**/*", "./data/cross-references/**/*", "./data/vocabulary/**/*", "./data/routing/**/*"],
+    "/api/**": ["./public/bible/bsb/**/*", "./data/original-languages/**/*", "./data/cross-references/**/*", "./data/vocabulary/**/*", "./data/routing/**/*"],
     // The verse of the day (Home) and rank verses (badges) show the words of Jesus in red from the same files.
     "/home": ["./public/bible/bsb/**/*"],
     "/progress/**": ["./public/bible/bsb/**/*"],

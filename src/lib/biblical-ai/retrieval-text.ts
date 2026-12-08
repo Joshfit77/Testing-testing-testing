@@ -4,6 +4,7 @@
  * vocabulary ("worry" → anxious, "kids" → children). Pure; no theology here: which passages answer which doctrine is in
  * topic-index.ts, under theological review.
  */
+import { ownEntry } from "@/lib/own-entry";
 
 const IRREGULAR: Record<string, string> = {
   children: "child", men: "man", women: "woman", feet: "foot", teeth: "tooth", brethren: "brother", brothers: "brother",
@@ -44,10 +45,18 @@ export function normalizeText(s: string): string {
     .trim();
 }
 
+/** "'ll", "'d", "'ve", "'re", "'m" on the end of a word ("he'll", "we'd", "they've", "you're", "I'm"). */
+const CONTRACTION = /'(?:ll|d|ve|re|m)$/;
+
 /** A light suffix stemmer: enough to join inflections, deliberately conservative so distinct words stay apart. */
 export function stem(word: string): string {
-  let w = word.replace(/'s$|'$/g, "").replace(/'/g, "");
-  if (IRREGULAR[w]) return IRREGULAR[w]!;
+  // "he'll" is "he", not "hell"; "we'd" is "we", not "wed" (the BSB has no contractions, so only questions change).
+  let w = word.replace(CONTRACTION, "").replace(/'s$|'$/g, "").replace(/'/g, "");
+  // An irregular form is stemmed as the word it stands for, so that every form of a word has one stem: "forgiving" and
+  // "forgave" meet "forgive" and "forgives", "believed" meets "believe" (they did not: the word itself lost its final
+  // "e" and its other forms kept it, so a question with "forgive" missed the verses and topics with "forgiving").
+  // (ownEntry: a question's word such as "constructor" is no entry of the table; see own-entry.ts.)
+  w = ownEntry(IRREGULAR, w) ?? w;
   if (w.length <= 3) return w;
   if (w.endsWith("ies") && w.length > 4) w = `${w.slice(0, -3)}y`;
   else if (w.endsWith("ied") && w.length > 4) w = `${w.slice(0, -3)}y`;
@@ -82,11 +91,27 @@ export const STOP_WORDS = new Set(
   ).split(" "),
 );
 
+/** Contractions typed without their apostrophe, and other filler of informal writing ("i dont know", "whats the point"). */
+const INFORMAL = new Set(
+  "dont doesnt didnt cant wont isnt arent wasnt werent hasnt havent hadnt wouldnt couldnt shouldnt im ive youre theyre thats whats hes shes theres wheres whos aint gonna wanna gotta kinda sorta idk tbh lol btw".split(" "),
+);
+
+/**
+ * Whether a word of a question carries no search meaning: the stop words, any contraction of one ("he'll", "we'd",
+ * "mustn't") and contractions typed without the apostrophe ("dont", "im").
+ */
+export function isStopWord(word: string): boolean {
+  if (STOP_WORDS.has(word) || INFORMAL.has(word)) return true;
+  if (word.endsWith("n't")) return true;
+  const base = word.replace(CONTRACTION, "").replace(/'s$/, "");
+  return base !== word && STOP_WORDS.has(base);
+}
+
 /** Content tokens of a text: normalized, stop words removed, stemmed. */
 export function contentStems(text: string): string[] {
   return normalizeText(text)
     .split(" ")
-    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w) && !/^\d+$/.test(w))
+    .filter((w) => w.length >= 2 && !isStopWord(w) && !/^\d+$/.test(w))
     .map(stem)
     .filter((s) => s.length >= 2);
 }
@@ -241,9 +266,13 @@ export const VOCABULARY: Record<string, [string, number][]> = {
   heal: [["heal", 1], ["sick", 0.6]],
 };
 
+/** The vocabulary by the stem of each entry's word ("forgave" has the stem of "forgive"). */
+let vocabularyByStem: Map<string, [string, number][]> | null = null;
+
 /** A token's vocabulary expansions, the token itself first. */
 export function expandStem(s: string, raw?: string): [string, number][] {
-  const v = VOCABULARY[raw ?? ""] ?? VOCABULARY[s];
+  vocabularyByStem ??= new Map(Object.entries(VOCABULARY).map(([k, x]) => [stem(k), x]));
+  const v = ownEntry(VOCABULARY, raw ?? "") ?? ownEntry(VOCABULARY, s) ?? vocabularyByStem.get(s);
   if (!v) return [[s, 1]];
   return v.some(([t]) => t === s) ? v.map(([t, w]) => [stem(t), w] as [string, number]) : [[s, 1], ...v.map(([t, w]) => [stem(t), w] as [string, number])];
 }

@@ -8,16 +8,19 @@ import type { SourceDocument } from "@/lib/biblical-ai/answer";
 import { findScriptureReferences, normalizeReferenceText } from "@/lib/biblical-ai/references";
 import { EATING_CARE_WITHHELD, needsEatingCare } from "@/lib/biblical-ai/care";
 import { findReferences } from "@/lib/bible/ai";
-import { expandStem, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+import { expandStem, isStopWord, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
 import { AFTER, BEFORE, CHAPTER_N, NEXT, PARALLEL, pointsBack, VERSE_N } from "@/lib/biblical-ai/follow-up";
-import { matchTopics, rankTopics } from "@/lib/biblical-ai/topic-match";
+import { TOPICS } from "@/lib/biblical-ai/topic-index";
+import { matchTopics, rankTopics, subjectText, withinWordings } from "@/lib/biblical-ai/topic-match";
 import { centrality, spread } from "@/server/bible/cross-reference-graph";
 import { annotatedPassages } from "@/server/bible/annotated-passages";
+import { withoutPersonNames } from "@/server/bible/person-names";
 import { correctSpelling } from "@/server/bible/spelling";
 import { getPassage, passageText } from "@/server/bible/text";
 import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse, wordFamily } from "@/server/bible/original-languages";
 import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, glossNames, isLoanword, isOwnSpelling, isOwnSpellingOf, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
+import { weighsTeacherOfToday } from "./biblical-ai-routing";
 import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
 
 /*
@@ -177,7 +180,7 @@ function withoutReferences(text: string): string {
 function buildQuery(question: string, previous: string | null): { query: Map<string, number>; phrases: string[] } {
   const query = new Map<string, number>();
   const addText = (text: string, scale: number) => {
-    const raw = normalizeText(text).split(" ").filter((w) => w.length >= 2 && !STOP_WORDS.has(w) && !/^\d+$/.test(w));
+    const raw = normalizeText(text).split(" ").filter((w) => w.length >= 2 && !isStopWord(w) && !/^\d+$/.test(w));
     for (const w of raw) {
       const s = stem(w);
       for (const [t, wt] of expandStem(s, w)) {
@@ -192,7 +195,7 @@ function buildQuery(question: string, previous: string | null): { query: Map<str
   addText(question, 1);
   if (previous) addText(previous, 0.45);
   // Two-word phrases from the question ("burning bush", "golden calf") count when a verse has them verbatim.
-  const words = normalizeText(question).split(" ").filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  const words = normalizeText(question).split(" ").filter((w) => w.length >= 3 && !isStopWord(w));
   const phrases: string[] = [];
   for (let i = 0; i + 1 < words.length; i++) phrases.push(`${words[i]} ${words[i + 1]}`);
   return { query, phrases };
@@ -325,13 +328,161 @@ function withheldVerses(): Set<number> {
   return withheldIds;
 }
 
+const NOT_TO_SAY = String.raw`(?:don['’]?t|do\s+not)\s+(?:(?:just|simply|only|even|ever|merely)\s+){0,2}(say|quote|tell\s+(?:me|us)|give\s+(?:me|us)|(?:answer|respond|reply|come\s+back)\s+with)(?![a-z])`;
+/** A request not to be told something, where a request can start: the start of the text or of a clause. */
+const ASKS_NOT_TO = new RegExp(String.raw`(^|[.?!]["”’']?|[;,\n(\[—–]|\s-|:|(?<=["”’']))\s*(?:(and|but|so|or|yet)\s+)?(?:(?:also|just|oh|ok|okay|now|honestly|seriously|really|again|then)\s+)?${NOT_TO_SAY}`, "gi");
+/**
+ * With "please" it is a request wherever a clause can start, after a joining word too ("I know God is good but please
+ * don't say…"). Not in the middle of someone else's words ("my dad yelled please don't say…").
+ */
+const PLEASE_NOT_TO = new RegExp(String.raw`(?:^|[.?!]["”’']?|[;,:\n(\[—–]|\s-|\b(?:and|but|so|yet|or|then|also|just|now|oh|ok|okay|honestly|seriously|really|again|you)\s)\s*(?:please|pls|plz|kindly)[,\s]\s*${NOT_TO_SAY}`, "gi");
+const WITHOUT_SAYING = /\bwithout\s+(?:(?:just|simply|only|even)\s+)?(?:saying|quoting|telling\s+(?:me|us)|giving\s+(?:me|us))(?![a-z])/gi;
+/**
+ * Someone else's words being passed on, just before them ("Jesus said, do not say…", "I told my friend, don't say…",
+ * "she texted, don't tell me…"): a verb of saying, with whoever said it, and at most three words more. Not the member's
+ * own request ("tell me straight, don't say…", "don't say that, and don't tell me…", "like I said, don't give me…").
+ */
+const PASSED_ON = new RegExp(
+  String.raw`(?<!\b(?:don['’]?t|not|please|pls|plz)\s+|\b(?:as|like)\s+i\s+)\b(?:(?:says|said|saying|tells|told|telling|writes|wrote|written|reads|warn(?:s|ed)|command(?:s|ed)|teaches|taught|preach(?:es|ed)|quot(?:es|ed|ing)|ask(?:s|ed)|yell(?:s|ed)|shout(?:s|ed)|scream(?:s|ed)|beg(?:s|ged)|plead(?:s|ed)|text(?:s|ed)|post(?:s|ed)|repl(?:ies|ied)|answer(?:s|ed)|respond(?:s|ed)|whisper(?:s|ed)|snap(?:s|ped)|insist(?:s|ed)|add(?:s|ed)|jok(?:es|ed)|mutter(?:s|ed)|sings|sang|repeat(?:s|ed)|(?:i|we|they|people|folks|some|many|christians|preachers|pastors)\s+(?:(?:always|often|usually|all|just|used\s+to|like\s+to)\s+)?(?:say|tell|write|read|teach|preach|quote|warn))(?:\s+[A-Za-z][\w'’]*){0,3}|like(?:\s+(?:me|us|him|her|them|you|that))?)\s*[,:]?\s*$`,
+  "i",
+);
+/** A verse reference just before them: the words after "Proverbs 20:22 —" are the verse's. */
+const VERSE_BEFORE = /\b\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?\s*$/;
+/** "Explain suffering without saying…": the one asked to explain is the one not to say it. A clause between makes it someone else ("explain why Jesus left without saying…"). */
+const ASKED_TO_ANSWER = /(?:^|[.?!;,:(\[—–-]\s*|\b(?:please|pls|plz|you|and|but|so|just)\s+)(?:answer|explain|respond|reply|help|talk|speak|describe|comfort|encourage)\b(?:\s+(?!(?:why|how|what|whether|if|that|when|who|where|because)\b)[\w'’]+){0,3}\s*$/i;
+const THEN_ASKED_TO_ANSWER = /^[\s,;:—–-]*(?:(?:and|but|so|then|now|just)\s+)?(?:(?:please|pls|plz)\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:answer|explain|respond|reply|help|talk|speak|describe|comfort|encourage|tell\s+me|give\s+me|show\s+me)\b/i;
+/** What may stand between the request and the quotation: "don't say that…", "don't give me the usual…". */
+const BEFORE_QUOTATION = /(?:\s*[:,])?(?:\s+(?:that|(?:to\s+)?(?:me|us)|(?:things|something|anything|stuff)\s+like|like|the|a|an|another|some|any|your|usual|whole|old|same|standard|typical|classic|generic|canned|stock|pat|tired|clich[eé])(?![a-zé]))*\s*[:,]?\s*/y;
+const NEXT_QUOTATION = /\s*(?:,\s*(?:(?:or|and|nor)\s+)?|\s(?:or|and|nor)\s+)(?:(?:even|just|also)\s+)?/y;
+/** The quotation is the subject of what follows ('don't tell me "be anxious for nothing" means…'): the member is asking about it. */
+const SAID_OF_IT = /^\s*(?:(?:really|actually|just|only|even|still|always|never)\s+)?(?:is|are|was|were|isn['’]?t|aren['’]?t|wasn['’]?t|means?|meant|appl(?:y|ies|ied)|refers?|teach(?:es)?|says?|doesn['’]?t|don['’]?t|didn['’]?t|(?:does|do|did|can|could|will|would|should|has|have|had|might|may|must)(?!\s+(?:you|i|we|he|she|they|it|god|jesus|my|the|this|that|there|anyone|someone)\b))(?![a-z'’])/i;
+/** Words written with a leading apostrophe, which is not an opening quotation mark ("'til", "'cause"). */
+const LEADING_APOSTROPHE = /^(?:til|cause|cos|coz|cuz|bout|em|tis|twas|round|fore|n)\b/i;
+
+/**
+ * Where the quotation that opens at `at` ends (just after its closing mark), or -1 when there is none. A mark opens a
+ * quotation only after a space, a colon, a comma or a bracket, and closes one only after a letter or punctuation, so a
+ * closing mark is never read as an opening one and two quotations are never joined. Single marks are apostrophes too:
+ * one inside a word ("it's", "God's") closes nothing, and a quotation that runs into a second opening mark or on into
+ * another sentence was never closed and is left alone.
+ */
+function quotationEnd(text: string, at: number): number {
+  const open = text[at];
+  if (at > 0 && !/[\s:,(\[]/.test(text[at - 1]!)) return -1;
+  if (open === '"' || open === "“") {
+    for (let i = at + 1; i < text.length && i <= at + 201; i++) {
+      const ch = text[i]!;
+      if (ch === "\n" || ch === "“") return -1;
+      if (ch === '"' || ch === "”") return i === at + 1 || /\s/.test(text[i - 1]!) ? -1 : i + 1;
+    }
+    return -1;
+  }
+  if (open !== "'" && open !== "‘") return -1;
+  if (!/[A-Za-z0-9]/.test(text[at + 1] ?? "") || LEADING_APOSTROPHE.test(text.slice(at + 1, at + 8))) return -1;
+  for (let i = at + 1; i < text.length && i <= at + 81; i++) {
+    const ch = text[i]!;
+    const previous = text[i - 1]!;
+    if (ch === "\n" || ch === '"' || ch === "“" || ch === "”" || ch === "‘" || (/\s/.test(ch) && /[.?!]/.test(previous))) return -1;
+    if (ch !== "'" && ch !== "’") continue;
+    if (/\s/.test(previous)) return -1;
+    if (!/[A-Za-z]/.test(text[i + 1] ?? "")) return i + 1;
+  }
+  return -1;
+}
+
+/**
+ * The question without the answers the member says they do not want: quotations straight after a request made to the
+ * assistant, "(please) don't (just) say / tell me / give me / quote / answer with …", or "explain it without saying …".
+ * Those words were being searched for and matched to topics, so a grieving member who wrote 'Please don't just say
+ * "God has a plan"' was given the passages about God's plan.
+ *
+ * Only that is taken out. A quotation the member asks about stays: after a plain "not" or "doesn't" ('Why does the
+ * Bible not say "Trinity"?'), where someone else is the one not saying it ('People don't quote "go and sin no more"',
+ * 'Can I be saved without saying "the sinner's prayer"?'), in words passed on from Scripture or a teacher ('Jesus said,
+ * do not say…'), or where the quotation is what the sentence goes on to speak about. When it is unclear, the member's
+ * words stay in: a declined answer left in costs a passage or two, a question's own words taken out cost them all.
+ */
+export function withoutDeclined(text: string): string {
+  const cuts: [number, number][] = [];
+  /** The quotations straight after `from` (several when joined by a comma, "or" or "and"); returns where they end. */
+  const quotations = (from: number): number => {
+    BEFORE_QUOTATION.lastIndex = from;
+    BEFORE_QUOTATION.exec(text);
+    let at = BEFORE_QUOTATION.lastIndex;
+    let end = -1;
+    for (;;) {
+      const close = quotationEnd(text, at);
+      if (close < 0 || SAID_OF_IT.test(text.slice(close, close + 40))) break;
+      cuts.push([at, close]);
+      end = close;
+      NEXT_QUOTATION.lastIndex = close;
+      if (!NEXT_QUOTATION.exec(text)) break;
+      at = NEXT_QUOTATION.lastIndex;
+    }
+    return end;
+  };
+  // Where the requests found so far ended, so that one joined to them is read as the same person asking.
+  const ends = new Set<number>();
+  for (const m of text.matchAll(PLEASE_NOT_TO)) {
+    if (PASSED_ON.test(text.slice(Math.max(0, m.index - 40), m.index))) continue;
+    ends.add(quotations(m.index + m[0].length));
+  }
+  for (const m of text.matchAll(ASKS_NOT_TO)) {
+    const start = m[1]!;
+    // After a colon the words are usually someone else's ("Proverbs warns us: do not say…").
+    if (start === ":") continue;
+    // After "and" or "but" the one not saying it may be whoever the sentence is about ("people quote this but don't
+    // quote that"), unless it is said to "me" or carries on a request just made ('don't tell me "…", and don't say "…"').
+    if (m[2] && !/\s(?:me|us)$/i.test(m[3]!) && !ends.has(m.index)) continue;
+    // Straight after a quotation, only as the next part of a request ('don't say "…" and don't say "…"').
+    if (!start && m.index > 0 && !ends.has(m.index)) continue;
+    if (/[;,—–-]$/.test(start)) {
+      const before = text.slice(Math.max(0, m.index - 40), m.index);
+      if (PASSED_ON.test(before) || (/^(?:say|quote)$/i.test(m[3]!) && VERSE_BEFORE.test(before))) continue;
+    }
+    ends.add(quotations(m.index + m[0].length));
+  }
+  for (const m of text.matchAll(WITHOUT_SAYING)) {
+    const sentence = Math.max(text.lastIndexOf(".", m.index), text.lastIndexOf("?", m.index), text.lastIndexOf("!", m.index), text.lastIndexOf("\n", m.index)) + 1;
+    const before = text.slice(sentence, m.index);
+    const found = cuts.length;
+    const end = quotations(m.index + m[0].length);
+    if (end < 0) continue;
+    // "Without saying … , explain why …" asks it afterwards.
+    const asked = before.trim() ? ASKED_TO_ANSWER.test(before) : THEN_ASKED_TO_ANSWER.test(text.slice(end, end + 60));
+    if (!asked) cuts.length = found;
+  }
+  if (!cuts.length) return text;
+  cuts.sort((a, b) => a[0] - b[0]);
+  let out = "";
+  let at = 0;
+  for (const [a, b] of cuts) {
+    if (a < at) continue;
+    out += text.slice(at, a);
+    at = b;
+  }
+  return out + text.slice(at);
+}
+
+/** The curated topic on testing teachers and what they teach (topic-index.ts). */
+const TESTING_TEACHING = "testing-teaching";
+/** A second topic gets a full share of passages only when the question names it nearly as strongly as the first. */
+const SECONDARY_TOPIC_SHARE = 0.8;
+/** How many passages of its list a topic gets when it is the only one the question names. */
+const LONE_TOPIC_PASSAGES: Record<Depth, number> = { quick: 4, standard: 7, deep: 9 };
+/** The fewest verses worth sending of a trusted passage that has to be cut to fit the room left. */
+const MIN_CUT_VERSES = 4;
+
 /** Retrieval without knowledge documents (those need the database; see biblical-ai.ts). Pure over the app's data. */
 export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Retrieved, "documents"> {
   // Misspellings corrected for retrieval only ("trinty" → "trinity"); the model always sees the member's own words.
-  const question = correctSpelling(asked);
+  // A person of today the question names ("Joel Osteen", "my friend Sarah Thompson") is who it is about, not its subject
+  // in the Bible: the name is left out of topic matching and search (person-names.ts).
+  // Nor are the words a member asks not to be told ('Please don't just say "God has a plan"') what they are asking for.
+  const question = withoutDeclined(withoutPersonNames(correctSpelling(asked)));
   const lim = RETRIEVAL_LIMITS[opts.depth];
   const languages = opts.areas.includes("languages") || LANGUAGE_CUE.test(question);
-  const previous = (opts.previous ?? []).filter(Boolean).map(correctSpelling);
+  const previous = (opts.previous ?? []).filter(Boolean).map((p) => withoutPersonNames(correctSpelling(p)));
   const lastPrevious = previous.at(-1) ?? null;
   // Possible eating-disorder signs in the question, a shared entry or the member's last two turns (the coach's rule):
   // the passages care.ts lists (the body disciplined, gluttony, eating that brings judgment) are held back unless the
@@ -374,19 +525,57 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   // 3. Curated topics (pending theological review). In a follow-up with no topics of its own, the earlier question's.
   if (opts.useTopics !== false) {
     const maxTopics = opts.depth === "deep" ? 3 : 2;
+    // A question that weighs what a teacher, a church, a ministry or a book of today teaches (on the member's words as
+    // typed) is also about how what is taught is tested, whoever it names: the first passages of that topic come
+    // before the other curated ones. Its own, stricter test decides this, not the router's: these passages take the
+    // place of others, so a question that merely mentions a pastor or quotes Paul must not get them.
+    // One passage at quick depth, where room is small (examining teaching by the Scriptures); two at standard (testing
+    // everything and holding to what is good as well); three at deep. One only, at any depth, when the planner chose
+    // three or more passages: curated and search passages then share two places, and the subject's own curated
+    // passage keeps one of them.
+    if (weighsTeacherOfToday(asked)) {
+      const testing = TOPICS.find((t) => t.id === TESTING_TEACHING)?.passages ?? [];
+      const planned = new Set(candidates.filter((c) => c.source === "suggested").map((c) => formatReference(c.ref))).size;
+      const lead = planned >= 3 || opts.depth === "quick" ? 1 : opts.depth === "standard" ? 2 : 3;
+      testing.slice(0, lead).forEach((r, i) => push(parseReference(r), 830 - i, "topic"));
+    }
     // Topics the question names (an alias whole), then topics whose name and passages cover most of its wording.
     const named = matchTopics(question, maxTopics, termWeight);
-    const ranked = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, maxTopics);
+    // Ranked only on the wording the named topics leave unexplained.
+    const ranked = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, maxTopics, 0.5, named);
     const own = [...named, ...ranked.filter((r) => !named.some((n) => n.topic.id === r.topic.id))].slice(0, maxTopics);
     const carried = own.length || !isFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, termWeight);
     const per = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 5 : 7;
-    const lists = [...own, ...carried].map((m) => m.topic.passages.slice(0, per));
+    // The topic the question names most clearly gets its full share; a clearly weaker one, or one reached only through
+    // scattered wording, gets half, so a secondary topic cannot crowd out the main one's passages or the search.
+    const lead = own[0]?.score ?? 0;
+    // A question that names one topic and nothing else gets more of it (its passages are listed most central first),
+    // where a second topic would have stood: "how do I become a Christian" was given two gospel passages and then
+    // three verses that merely contain the word "Christian" (Phase 5 pilot).
+    const alone = own.length === 1 && named.length === 1 && !carried.length;
+    const share = (m: (typeof own)[number], i: number) => (alone ? LONE_TOPIC_PASSAGES[opts.depth] : i === 0 || (named.includes(m) && m.score >= SECONDARY_TOPIC_SHARE * lead) ? per : Math.ceil(per / 2));
+    // A weaker topic the question names in words of its own keeps the rest of its share for later: after the main
+    // topic's passages and the passages matched one by one, and before word search, whose results are less sure. The
+    // member asked about it ("divorce and remarriage, and how do I deal with my anger"), so it is not passed over for
+    // verses that merely share a word.
+    const lists = [...own, ...carried].map((m, i) => ({ first: share(m, i), passages: m.topic.passages.slice(0, named.includes(m) ? Math.max(per, share(m, i)) : share(m, i)) }));
     // Interleave: each topic's first passage, then each one's second, and so on.
-    for (let k = 0; k < per; k++) lists.forEach((l, ti) => push(l[k] ? parseReference(l[k]!) : null, 800 - k * 10 - ti, "topic"));
-    // Curated passages matched one by one through their descriptions (document expansion).
+    for (let k = 0; k < Math.max(per, ...lists.map((l) => l.passages.length)); k++) lists.forEach((l, ti) => push(l.passages[k] ? parseReference(l.passages[k]!) : null, (k < l.first ? 800 : 690) - k * 10 - ti, "topic"));
+    // Curated passages matched one by one through their descriptions (document expansion). Who said something and
+    // when are left out here too: "our pastor mentioned on Sunday that we should fast" is not about pastors.
+    // Beside a topic, such a passage stands among the topic's own only when two of the question's words describe it
+    // ("saved by grace" and Ephesians 2:4-10). One shared word is weaker than a topic: it waits until the topics have
+    // had their share ("How do I forgive him?" got God's forgiveness of us between the passages on forgiving others),
+    // and is left out when the word belongs to the wording that named a topic (the "trust" of "Why should I trust the
+    // Bible?" is not also a question about trusting God). A name of God within that wording is no second word.
     if (opts.useAnnotated !== false) {
-      const ann = annotatedPassages(question, termWeight, per);
-      ann.forEach((a, i) => push(a.ref, 795 - 10 * i, "topic"));
+      const worded = withinWordings(question, named);
+      let beside = 0;
+      let later = 0;
+      for (const a of annotatedPassages(subjectText(question), termWeight, per, worded)) {
+        if (!own.length || a.on.length >= 2) push(a.ref, 795 - 10 * beside++, "topic");
+        else if (!worded.has(a.on[0]!)) push(a.ref, 685 - 10 * later++, "topic");
+      }
     }
   }
 
@@ -484,10 +673,13 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   const passageSources: Source[] = [];
   const covered = new Set<number>();
   let verses = 0;
-  // `exempt`: a passage the member named, or the subject of the conversation, which is never held back.
-  const add = (ref: ScriptureRef, cap: number, list: PromptPassage[], exempt = false): boolean => {
+  // `exempt`: a passage the member named, or the subject of the conversation, which is never held back. `also`: verses
+  // that passages still to come will take (used when room is kept for them, below).
+  const taken = (n: number, exempt: boolean, also?: Set<number>) => covered.has(n) || Boolean(also?.has(n)) || (!exempt && withheld !== null && withheld.has(n));
+  // The verses of a passage that would be sent with at most `cap` of them, or null when there is nothing to send.
+  const pick = (ref: ScriptureRef, cap: number, exempt: boolean, also?: Set<number>): number[] | null => {
     const allIds = verseIds(ref);
-    if (!allIds.length) return false;
+    if (!allIds.length) return null;
     // A passage longer than the cap: the window of `cap` verses that best matches the question ("How did David beat
     // Goliath?" gets the fight in 1 Samuel 17, not its first verses); with nothing to go on, its opening.
     let ids = allIds.slice(0, cap);
@@ -507,27 +699,62 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     }
     // Overlap with passages already chosen, or with verses held back: only the other verses, as one contiguous run of
     // at least two.
-    const taken = (n: number) => covered.has(n) || (!exempt && withheld !== null && withheld.has(n));
-    if (ids.some(taken)) {
+    if (ids.some((n) => taken(n, exempt, also))) {
       let run: number[] = [];
       let bestRun: number[] = [];
       for (const n of ids) {
-        if (taken(n)) run = [];
+        if (taken(n, exempt, also)) run = [];
         else {
           run.push(n);
           if (run.length > bestRun.length) bestRun = [...run];
         }
       }
-      if (bestRun.length < 2 && !(bestRun.length === 1 && ids.length === 1)) return false;
+      if (bestRun.length < 2 && !(bestRun.length === 1 && ids.length === 1)) return null;
       ids = bestRun;
     }
+    return ids.length ? ids : null;
+  };
+  // The same for a passage that has to be cut to fewer verses than `pick` gives it. The verses already sent are set
+  // aside first, and the window is chosen among the rest: as many verses as fit, in one run, the part that best
+  // matches the question (its opening with nothing to go on). Choosing the window first and removing what had been
+  // sent afterwards left a cut passage with nothing, or with a verse or two, when its best part was already there.
+  const pickCut = (ref: ScriptureRef, cap: number, exempt: boolean): number[] | null => {
+    const runs: number[][] = [];
+    let run: number[] = [];
+    for (const n of verseIds(ref)) {
+      if (!taken(n, exempt)) run.push(n);
+      else if (run.length) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length) runs.push(run);
+    const size = Math.min(cap, Math.max(0, ...runs.map((r) => r.length)));
+    if (size < 2) return null;
+    let best: number[] | null = null;
+    let bestSum = -1;
+    for (const r of runs) {
+      let sum = 0;
+      for (let i = 0; i < r.length; i++) {
+        if (direct) sum += direct[r[i]!]!;
+        if (direct && i >= size) sum -= direct[r[i - size]!]!;
+        if (i >= size - 1 && sum > bestSum) {
+          bestSum = sum;
+          best = r.slice(i - size + 1, i + 1);
+        }
+      }
+    }
+    return best;
+  };
+  // Sends the chosen verses of a passage, within the verse limit.
+  const send = (ref: ScriptureRef, ids: number[], list: PromptPassage[]): boolean => {
     if (!ids.length || verses + ids.length > lim.verses) return false;
     const first = refOf(ids[0]!);
     const last = refOf(ids[ids.length - 1]!);
     if (first.bookId !== last.bookId) return false;
     const sent: ScriptureRef = { bookId: first.bookId, chapter: first.chapter, verseStart: first.verseStart, ...(last.chapter !== first.chapter ? { chapterEnd: last.chapter } : {}), ...(ids.length > 1 ? { verseEnd: last.verseStart } : {}) };
     // Labelled with the verses actually sent, so the model never cites text it didn't see.
-    const reference = ids.length === allIds.length ? formatReference(ref) : formatReference(sent);
+    const reference = ids.length === verseIds(ref).length ? formatReference(ref) : formatReference(sent);
     const vs = getPassage(sent);
     if (!vs.length) return false;
     for (const n of ids) covered.add(n);
@@ -535,26 +762,83 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     list.push({ reference, text: vs.map((v) => v.text).join(" ") });
     return true;
   };
+  const add = (ref: ScriptureRef, cap: number, list: PromptPassage[], exempt = false): boolean => {
+    const ids = pick(ref, cap, exempt);
+    return ids !== null && send(ref, ids, list);
+  };
   // With the planner's suggestions (three or more), curated-topic and search passages are capped at two: judged
   // independently, most of the rest were unrelated (62–67%), while the suggestions were 63% directly relevant
   // (RETRIEVAL.md, fifth round). Fewer verses are sent; key-passage recall changes by about one point.
   const nSuggested = new Set(candidates.filter((c) => c.source === "suggested").map((c) => formatReference(c.ref))).size;
   const capOther = nSuggested >= 3 ? 2 : Infinity;
   let other = 0;
-  for (const c of candidates) {
+  // A passage the member named or the planner chose that is longer than the room left is cut to fit (its part that
+  // best matches the question), not passed over for a shorter, less trusted one: "Deuteronomy 5:1–21" had been
+  // dropped whole, and the next passage sent instead (Phase 5 pilot review).
+  // The cut takes only room that no later passage needs. Cut to all the room left, "Romans 8 and Romans 12 with John
+  // 3:16" lost John 3:16 to eleven verses of Romans 12. So room is first kept for the passages still to come that
+  // would be sent whole were this one passed over (named ones, the subject of the conversation, the planner's, and
+  // the verses with a word asked about when those come before every curated passage), and nothing else may take it
+  // before their turn. If that leaves fewer than MIN_CUT_VERSES, the planner's longer passages give up their room,
+  // the last first: its list is in order of importance, and the part sent in their place is never shorter than they
+  // are (Deuteronomy 5:1–21 before 5:22–33). Named passages and short ones (at most half the per-passage limit)
+  // never give theirs up: with too little left even so, the long passage is passed over, as it always was.
+  const short = Math.floor(lim.perPassage / 2);
+  const firstOther = candidates.findIndex((c) => c.source === "topic" || c.source === "search");
+  const heldFor = new Map<Candidate, number>();
+  const held = () => [...heldFor.values()].reduce((a, b) => a + b, 0);
+  for (const [at, c] of candidates.entries()) {
     if (passages.length >= lim.passages) break;
     const isOther = c.source === "topic" || c.source === "search";
     if (isOther && other >= capOther) continue;
     const theirs = c.source === "named" || c.source === "follow-up";
-    if (add(c.ref, lim.perPassage, passages, theirs)) {
+    // Its turn has come: what was kept for it is its own to use.
+    heldFor.delete(c);
+    if (passages.length + heldFor.size >= lim.passages) continue;
+    const room = lim.verses - verses - held();
+    let ids = pick(c.ref, lim.perPassage, theirs);
+    if (!ids) continue;
+    const keep: { later: Candidate; n: number; firm: boolean }[] = [];
+    if (ids.length > room) {
+      if (!(theirs || c.source === "suggested") || room < MIN_CUT_VERSES) continue;
+      let left = room;
+      let places = lim.passages - passages.length - heldFor.size - 1;
+      const coming = new Set<number>();
+      for (let j = at + 1; j < candidates.length && places > 0; j++) {
+        const later = candidates[j]!;
+        if (heldFor.has(later)) continue;
+        const laterTheirs = later.source === "named" || later.source === "follow-up";
+        if (!laterTheirs && later.source !== "suggested" && !(later.source === "language" && (firstOther < 0 || j < firstOther))) continue;
+        const need = pick(later.ref, lim.perPassage, laterTheirs, coming);
+        if (!need || need.length > left) continue;
+        left -= need.length;
+        places--;
+        for (const n of need) coming.add(n);
+        keep.push({ later, n: need.length, firm: laterTheirs || need.length <= short });
+      }
+      for (let k = keep.length - 1; k >= 0 && left < MIN_CUT_VERSES; k--) {
+        if (keep[k]!.firm) continue;
+        left += keep[k]!.n;
+        keep.splice(k, 1);
+      }
+      if (left < MIN_CUT_VERSES) continue;
+      // Cutting can only add: a passage whose ordinary choice of verses fits the room is sent as it always was (above).
+      ids = pickCut(c.ref, Math.min(lim.perPassage, left), theirs);
+      if (!ids) continue;
+    }
+    if (send(c.ref, ids, passages)) {
+      for (const k of keep) heldFor.set(k.later, k.n);
       chosen.push({ ref: c.ref, source: c.source });
       passageSources.push(c.source);
       if (isOther) other++;
       // A whole chapter the member named, longer than the limit: its opening verses as well, when the part sent leaves
       // them out (Phase 5, Stage B C16: Psalm 136 was sent as 136:10–25, and the answer quoted 136:1 from memory).
+      // They are an extra: not sent in room or in a place kept for a passage still to come.
       const opening = verseIds(c.ref)[0];
-      if (theirs && c.ref.verseStart == null && c.ref.chapterEnd == null && opening !== undefined && !covered.has(opening) && passages.length < lim.passages) {
-        if (add({ bookId: c.ref.bookId, chapter: c.ref.chapter, verseStart: 1, verseEnd: Math.min(3, chapterLength(c.ref.bookId, c.ref.chapter)) }, 3, passages, true)) passageSources.push(c.source);
+      if (theirs && c.ref.verseStart == null && c.ref.chapterEnd == null && opening !== undefined && !covered.has(opening) && passages.length + heldFor.size < lim.passages) {
+        const start: ScriptureRef = { bookId: c.ref.bookId, chapter: c.ref.chapter, verseStart: 1, verseEnd: Math.min(3, chapterLength(c.ref.bookId, c.ref.chapter)) };
+        const first = pick(start, 3, true);
+        if (first && first.length <= lim.verses - verses - held() && send(start, first, passages)) passageSources.push(c.source);
       }
     }
   }

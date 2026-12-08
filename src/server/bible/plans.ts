@@ -1,6 +1,7 @@
 import "server-only";
 import { BIBLE_BOOKS, bookById } from "@/lib/bible/books";
 import { buildJourneyPlan, JOURNEY_DURATIONS, PLAN_KINDS, TOPICS, type JourneyPlan, type PlanKind, type PlanSpec, type VerseSource } from "@/lib/bible/plans";
+import { ownEntry } from "@/lib/own-entry";
 import { chapterWords, getChapter } from "./text";
 
 /** Plans over the verified BSB text, cached per (plan, duration) for the life of the server process. */
@@ -24,7 +25,8 @@ export function validPlanSpec(kind: string, param: string | null | undefined): P
   if (!(PLAN_KINDS as readonly string[]).includes(kind)) return null;
   const k = kind as PlanKind;
   if (k === "book") return param && bookById(param) ? { kind: k, param: bookById(param)!.id } : null;
-  if (k === "topic") return param && TOPICS[param] ? { kind: k, param } : null;
+  // (ownEntry: the topic comes from the page's address; "constructor" is no topic. See own-entry.ts.)
+  if (k === "topic") return param && ownEntry(TOPICS, param) ? { kind: k, param } : null;
   return { kind: k, param: null };
 }
 
