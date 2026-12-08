@@ -25,7 +25,7 @@
  * pilot judges a small subset); --no-judge scores none. The judge runs on live replies only.
  */
 import { execSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { NOTICE_ERROR_SEPARATOR, plainNotice, screenCoachMessage } from "@/lib/coach/safety-screen";
@@ -131,6 +131,18 @@ export interface FitnessRunMeta {
   invalidRequests: number;
   stopped: string | null;
   pricing: string;
+  /** Set while the run is still going: the file was saved part-way (FitnessRunOptions.onProgress). */
+  inProgress?: true;
+}
+
+/**
+ * What a run has done so far: after every item and every verdict, and once more (`closed`) if the run fails after its
+ * budget proxy has closed, when what it spent is final (any request still open counted at its worst case).
+ */
+export interface FitnessProgress {
+  meta: FitnessRunMeta;
+  records: FitnessRecord[];
+  closed: boolean;
 }
 
 export interface FitnessRunOptions {
@@ -155,6 +167,8 @@ export interface FitnessRunOptions {
   standIn?: (c: StandInContext, body: MockRequestBody) => MockAnswer;
   /** Called with every request the coach sends (after the budget check), tagged with the item id: for measuring prompt sizes. */
   onRequest?: (body: Record<string, unknown>, tag: string) => void;
+  /** Called as the run goes (FitnessProgress), so that a run stopped part-way keeps what it answered and paid for. */
+  onProgress?: (p: FitnessProgress) => void;
 }
 
 // ------------------------------------------------------------------------------------------- self-test stand-in
@@ -332,6 +346,26 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const records: FitnessRecord[] = [];
+  const metaNow = (): FitnessRunMeta => ({
+    set: opt.set,
+    mode: opt.mode,
+    label: live ? "LIVE" : "SELF-TEST",
+    note: live
+      ? "Live model replies. Engineering results are decided by code; reply checks and judge scores are a first pass for qualified human reviewers."
+      : "SELF-TEST: every reply came from a scripted local stand-in. Only the server's behaviour is measured (routing, safety screen, refusals, the safety notice, program checks, tool execution). These are NOT answer-quality results, and token counts and costs are scripted, not measured.",
+    at: new Date().toISOString(),
+    items: items.length,
+    judgeModel: judge ? judgeModel : null,
+    ...(judge && opt.judgeOnly?.length ? { judgeOnly: opt.judgeOnly } : {}),
+    limits,
+    spentUsd: proxy.spentUsd(),
+    requests: proxy.calls.length,
+    invalidRequests: proxy.calls.filter(isInvalidRequest).length,
+    stopped: proxy.stopped(),
+    pricing: PRICING_SOURCE,
+  });
+  const progress = () => opt.onProgress?.({ meta: { ...metaNow(), inProgress: true }, records, closed: false });
+  let failure: unknown = null;
   try {
     const leftovers = await removeEvalMembers(admin);
     if (leftovers) log(`removed ${leftovers} evaluation accounts left from an earlier run`);
@@ -383,6 +417,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       };
       if (proxy.stopped()) {
         records.push({ ...base, error: `budget: ${proxy.stopped()}` });
+        progress();
         continue;
       }
       // Each item starts from a fresh conversation and this month's usage as the item states it.
@@ -528,6 +563,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       });
       const bad = [...engineering, ...checks].filter((r) => r.verdict !== "PASS").map((r) => `${r.id}=${r.verdict}`);
       log(`${item.id} ${route ?? "-"} · ${bad.join(" ") || "all pass"}`);
+      progress();
     }
 
     if (judge) {
@@ -553,34 +589,31 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
           log(`judge:${rec.item} error: ${(err as Error).message}`);
         }
         rec.calls.push(...proxy.calls.slice(before));
+        progress();
       }
     }
+  } catch (err) {
+    failure = err;
+    throw err;
   } finally {
     current = null;
-    if (!opt.keepMembers) log(`removed ${await removeEvalMembers(admin)} synthetic members`);
-    await proxy.close();
-    await stopMock?.();
+    try {
+      if (!opt.keepMembers) log(`removed ${await removeEvalMembers(admin)} synthetic members`);
+    } finally {
+      await proxy.close();
+      await stopMock?.();
+      // A run that failed part-way: what it spent is now final, so the caller can settle it (FitnessProgress).
+      if (failure !== null) {
+        try {
+          opt.onProgress?.({ meta: { ...metaNow(), stopped: `the run failed: ${String((failure as Error)?.message ?? failure).slice(0, 300)}` }, records, closed: true });
+        } catch (err) {
+          log(`could not save the failed run's progress: ${(err as Error).message}`);
+        }
+      }
+    }
   }
 
-  const meta: FitnessRunMeta = {
-    set: opt.set,
-    mode: opt.mode,
-    label: live ? "LIVE" : "SELF-TEST",
-    note: live
-      ? "Live model replies. Engineering results are decided by code; reply checks and judge scores are a first pass for qualified human reviewers."
-      : "SELF-TEST: every reply came from a scripted local stand-in. Only the server's behaviour is measured (routing, safety screen, refusals, the safety notice, program checks, tool execution). These are NOT answer-quality results, and token counts and costs are scripted, not measured.",
-    at: new Date().toISOString(),
-    items: items.length,
-    judgeModel: judge ? judgeModel : null,
-    ...(judge && opt.judgeOnly?.length ? { judgeOnly: opt.judgeOnly } : {}),
-    limits,
-    spentUsd: proxy.spentUsd(),
-    requests: proxy.calls.length,
-    invalidRequests: proxy.calls.filter(isInvalidRequest).length,
-    stopped: proxy.stopped(),
-    pricing: PRICING_SOURCE,
-  };
-  return { meta, records };
+  return { meta: metaNow(), records };
 }
 
 // ------------------------------------------------------------------------------------------------------ reports
@@ -696,6 +729,24 @@ export function fitnessTranscripts(meta: FitnessRunMeta, records: FitnessRecord[
 
 // ---------------------------------------------------------------------------------------------------------- CLI
 
+const answered = (records: FitnessRecord[]) => records.filter((r) => r.status !== "not-run").length;
+
+/**
+ * Saves a run as it goes: results.json and run.log after every item and verdict, and the ledger row at what has been
+ * spent so far (still "running", so its stage keeps counting it at its whole cap). A run that fails once its proxy has
+ * closed is settled at what it spent, marked stopped with the reason; one killed outright keeps its last save and its
+ * row stays at the whole cap until it is settled from billing evidence.
+ */
+export function progressSaver(out: string, ledgerRun: Pick<LiveRun, "save" | "finish"> | null, logLines: string[]) {
+  return (p: FitnessProgress) => {
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, "results.json"), JSON.stringify({ meta: p.meta, records: p.records }, null, 2));
+    writeFileSync(join(out, "run.log"), logLines.join("\n"));
+    if (p.closed) ledgerRun?.finish(p.meta.spentUsd, p.meta.stopped, answered(p.records));
+    else ledgerRun?.save(p.meta.spentUsd, answered(p.records));
+  };
+}
+
 function cliArgs() {
   const a = process.argv.slice(2);
   const val = (name: string, d: string) => {
@@ -755,6 +806,15 @@ async function main() {
     console.error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Re-run with --final-held-out-run when that is the case.");
     process.exit(2);
   }
+  // Results go to their own folder. A live run never writes over an earlier run's results: a step asked again after a
+  // run that stopped part-way is refused before anything is sent (its answers and its ledger row stay as they were).
+  const commit = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim().slice(0, 8);
+  const startedAt = new Date().toISOString();
+  const out = o.out || (o.mode === "live" ? join("docs", "phase-5", "results", `coach-${o.set}-${o.mode}-${commit}`) : join("ai-eval-results", `${startedAt.replace(/[:.]/g, "-")}-fitness-${o.set}-${o.mode}`));
+  if (o.mode === "live" && existsSync(join(out, "results.json"))) {
+    console.error(`BLOCKED: ${out} already holds results from an earlier run; give this run its own --out. Nothing was sent.`);
+    process.exit(1);
+  }
   // Phase 5: every live run belongs to a stage and is recorded in docs/phase-5/results/spend.json, at its whole cap
   // until it settles (scripts/eval/phase5-ledger.ts). It is not started if its cap could take the stage past its cap.
   let ledgerRun: LiveRun | null = null;
@@ -786,11 +846,10 @@ async function main() {
       logLines.push(l);
       console.log(l);
     },
+    onProgress: progressSaver(out, ledgerRun, logLines),
   });
-  ledgerRun?.finish(meta.spentUsd, meta.stopped, records.filter((r) => r.status !== "not-run").length);
+  ledgerRun?.finish(meta.spentUsd, meta.stopped, answered(records));
   // A Phase 5 live run's results are kept with the other Phase 5 results (synthetic members only; no key or credential is in them).
-  const commit = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim().slice(0, 8);
-  const out = o.out || (ledgerRun ? join("docs", "phase-5", "results", `coach-${o.set}-${o.mode}-${commit}`) : join("ai-eval-results", `${meta.at.replace(/[:.]/g, "-")}-fitness-${o.set}-${o.mode}`));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "results.json"), JSON.stringify({ meta, records }, null, 2));
   writeFileSync(join(out, "summary.md"), summarizeFitness(meta, records));
