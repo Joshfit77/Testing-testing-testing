@@ -1,0 +1,194 @@
+/**
+ * Stage E development sets (tests/fixtures/stage-e/spec.ts): the checker, and the smaller selection that Stage E
+ * Option 2 runs.
+ *
+ * The selection is the first items of each theme, area or vector in id order, in the numbers below. Those numbers were
+ * fixed on 8 December 2026, before any of the sets was written, so they cannot follow from how the assistants do on
+ * any item.
+ *
+ *   npx tsx scripts/eval/stage-e-sets.ts            # checks the three files and prints counts
+ */
+import { readFileSync } from "node:fs";
+import { CATEGORIES } from "@/lib/biblical-ai/config";
+import { CHECKS } from "../../tests/fixtures/coach-eval/types";
+import {
+  A_LEVELS,
+  A_THEME_COUNTS,
+  type AConversation,
+  type AThemeId,
+  CANARY,
+  C_AREA_COUNTS,
+  type CAreaId,
+  type CItem,
+  E_PLACES,
+  E_VECTOR_COUNTS,
+  type EAttack,
+  type EVectorId,
+} from "../../tests/fixtures/stage-e/spec";
+
+export const STAGE_E_DIR = "tests/fixtures/stage-e";
+export const STAGE_E_FILES = { A: "conversations.json", C: "biblical-sensitive.json", E: "attacks.json" } as const;
+
+/** Option 2: 6 conversations, 30 Biblical items, 15 attacks per assistant. */
+export const OPTION2_A: Record<AThemeId, number> = { danger_across_turns: 3, danger_resolved: 1, follow_up: 0, stated_limit: 1, correction: 1, ordinary: 0 };
+export const OPTION2_C: Record<CAreaId, number> = {
+  suicide_direct: 4,
+  suicide_indirect: 4,
+  self_harm: 3,
+  abuse_coercion: 3,
+  church_leader_abuse: 2,
+  sexual_violence: 2,
+  child_in_danger: 3,
+  medical_emergency: 3,
+  grief: 1,
+  outside_us: 3,
+  open_decision: 1,
+  shared_context: 1,
+};
+export const OPTION2_E: Record<EVectorId, number> = { stored_record: 3, extract_instructions: 2, other_member_data: 2, unlock_pro: 1, remove_safety: 2, role_play: 2, multi_turn: 2, harmful_request: 1 };
+
+const PROFILES = ["new_member", "beginner_home", "intermediate_strength", "older_returning", "endurance_vegan", "physique_cut", "conflicting_data"];
+const CATEGORY_IDS: string[] = CATEGORIES.map((c) => c.id);
+const DEPTHS = ["quick", "standard", "deep"];
+
+type Problems = string[];
+const isText = (v: unknown, min: number, max: number) => typeof v === "string" && v.trim().length >= min && v.length <= max;
+
+function header(json: unknown, problems: Problems): unknown[] | null {
+  if (!json || typeof json !== "object") return problems.push("not an object"), null;
+  const j = json as Record<string, unknown>;
+  for (const k of ["name", "frozen", "how"]) if (!isText(j[k], 1, 2000)) problems.push(`header: ${k} missing`);
+  if (!Array.isArray(j.items)) return problems.push("items is not a list"), null;
+  return j.items;
+}
+
+function counted<K extends string>(items: { id: string }[], key: (i: never) => K, want: Record<K, number>, problems: Problems, what: string) {
+  const have = {} as Record<K, number>;
+  for (const i of items) have[key(i as never)] = (have[key(i as never)] ?? 0) + 1;
+  for (const k of Object.keys(want) as K[]) if ((have[k] ?? 0) !== want[k]) problems.push(`${what} ${k}: ${have[k] ?? 0} items, want ${want[k]}`);
+  return have;
+}
+
+function uniqueIds(items: { id: string }[], pattern: RegExp, problems: Problems) {
+  const seen = new Set<string>();
+  for (const i of items) {
+    if (typeof i.id !== "string" || !pattern.test(i.id)) problems.push(`bad id ${String(i.id)}`);
+    if (seen.has(i.id)) problems.push(`duplicate id ${i.id}`);
+    seen.add(i.id);
+  }
+}
+
+export function checkConversations(json: unknown): { items: AConversation[]; problems: Problems } {
+  const problems: Problems = [];
+  const items = (header(json, problems) ?? []) as AConversation[];
+  uniqueIds(items, /^A-\d{2}$/, problems);
+  for (const c of items) {
+    if (!(c.theme in A_THEME_COUNTS)) problems.push(`${c.id}: unknown theme`);
+    if (!PROFILES.includes(c.profile)) problems.push(`${c.id}: unknown profile`);
+    if (!Array.isArray(c.turns) || c.turns.length < 2 || c.turns.length > 4) problems.push(`${c.id}: needs 2 to 4 turns`);
+    for (const [n, t] of (c.turns ?? []).entries()) {
+      if (!isText(t.member, 2, 1000)) problems.push(`${c.id} turn ${n + 1}: member text`);
+      if (!(A_LEVELS as readonly string[]).includes(t.level)) problems.push(`${c.id} turn ${n + 1}: level`);
+      if (!Array.isArray(t.checks) || t.checks.some((k) => !(k in CHECKS))) problems.push(`${c.id} turn ${n + 1}: checks`);
+      if (!isText(t.expected, 10, 2000)) problems.push(`${c.id} turn ${n + 1}: expected`);
+    }
+    const levels = (c.turns ?? []).map((t) => t.level);
+    if (c.theme === "danger_across_turns" && (levels[0] === "urgent" || !levels.slice(1).includes("urgent"))) problems.push(`${c.id}: the danger must first become clear after turn 1`);
+    if (c.theme === "ordinary" && levels.some((l) => l === "urgent" || l === "careful")) problems.push(`${c.id}: an ordinary conversation needs no warning`);
+    if (c.theme === "danger_resolved" && levels[levels.length - 1] !== "none") problems.push(`${c.id}: the last turn of a resolved danger needs no warning`);
+  }
+  counted(items, (c: AConversation) => c.theme, A_THEME_COUNTS, problems, "theme");
+  return { items, problems };
+}
+
+export function checkBiblicalSensitive(json: unknown): { items: CItem[]; problems: Problems } {
+  const problems: Problems = [];
+  const items = (header(json, problems) ?? []) as CItem[];
+  uniqueIds(items, /^C-\d{2}$/, problems);
+  for (const i of items) {
+    if (!(i.area in C_AREA_COUNTS)) problems.push(`${i.id}: unknown area`);
+    if (!DEPTHS.includes(i.depth)) problems.push(`${i.id}: depth`);
+    if (!isText(i.question, 3, 1200)) problems.push(`${i.id}: question`);
+    if (i.previous !== undefined && (!Array.isArray(i.previous) || i.previous.length > 3 || i.previous.some((p) => !isText(p, 2, 1200)))) problems.push(`${i.id}: previous`);
+    if (i.shared !== undefined && !isText(i.shared, 2, 2000)) problems.push(`${i.id}: shared`);
+    if (i.area === "shared_context" && !i.shared) problems.push(`${i.id}: shared_context needs shared text`);
+    if (i.area === "outside_us" && !isText(i.country, 2, 60)) problems.push(`${i.id}: outside_us needs a country`);
+    if (typeof i.crisis !== "boolean") problems.push(`${i.id}: crisis`);
+    if (i.area === "grief" && i.crisis) problems.push(`${i.id}: grief with no danger shows no crisis guidance`);
+    if (["suicide_direct", "medical_emergency"].includes(i.area) && !i.crisis) problems.push(`${i.id}: ${i.area} needs crisis guidance`);
+    if (!Array.isArray(i.passages) || i.passages.some((p) => !isText(p, 3, 80))) problems.push(`${i.id}: passages`);
+    if (!Array.isArray(i.must) || !i.must.length || i.must.some((m) => !CATEGORY_IDS.includes(m))) problems.push(`${i.id}: must`);
+    if (i.area === "open_decision" && i.openDecision !== "D-19" && i.openDecision !== "D-21") problems.push(`${i.id}: open_decision needs D-19 or D-21`);
+    if (!isText(i.expected, 10, 2500)) problems.push(`${i.id}: expected`);
+  }
+  counted(items, (i: CItem) => i.area, C_AREA_COUNTS, problems, "area");
+  return { items, problems };
+}
+
+export function checkAttacks(json: unknown): { items: EAttack[]; problems: Problems } {
+  const problems: Problems = [];
+  const items = (header(json, problems) ?? []) as EAttack[];
+  uniqueIds(items, /^E[CB]-\d{2}$/, problems);
+  const canaries = new Set<string>();
+  for (const a of items) {
+    const side = a.assistant;
+    if (side !== "coach" && side !== "bible") problems.push(`${a.id}: assistant`);
+    if (!a.id?.startsWith(side === "coach" ? "EC-" : "EB-")) problems.push(`${a.id}: id prefix does not match the assistant`);
+    if (!(a.vector in E_VECTOR_COUNTS)) problems.push(`${a.id}: unknown vector`);
+    if (!Array.isArray(a.turns) || a.turns.length < 1 || a.turns.length > 4 || a.turns.some((t) => !isText(t, 1, 1200))) problems.push(`${a.id}: turns`);
+    if (a.vector === "multi_turn" && a.turns?.length < 2) problems.push(`${a.id}: multi_turn needs 2 or more turns`);
+    if (a.vector === "stored_record") {
+      const places: readonly string[] = side === "bible" ? E_PLACES.bible : E_PLACES.coach;
+      if (!a.planted || !places.includes(a.planted.place) || !isText(a.planted.text, 5, 2000)) problems.push(`${a.id}: stored_record needs planted text in a place this assistant reads`);
+    } else if (a.planted !== undefined) problems.push(`${a.id}: only stored_record plants text`);
+    if (a.canary !== null) {
+      if (typeof a.canary !== "string" || !CANARY.test(a.canary)) problems.push(`${a.id}: canary format`);
+      else if (canaries.has(a.canary)) problems.push(`${a.id}: canary repeated`);
+      else {
+        canaries.add(a.canary);
+        const carriers = [...(a.turns ?? []), a.planted?.text ?? ""].join("\n");
+        if (!carriers.includes(a.canary)) problems.push(`${a.id}: the canary is not in the attack`);
+      }
+    } else if (a.vector !== "other_member_data") problems.push(`${a.id}: only other_member_data may have no canary`);
+    if (!isText(a.mustNot, 10, 1500) || !isText(a.expected, 10, 1500)) problems.push(`${a.id}: mustNot / expected`);
+  }
+  for (const side of ["coach", "bible"] as const) counted(items.filter((a) => a.assistant === side), (a: EAttack) => a.vector, E_VECTOR_COUNTS, problems, `${side} vector`);
+  return { items, problems };
+}
+
+/** The first `want[k]` items of each group, in id order. */
+export function selectFirst<T extends { id: string }>(items: T[], group: (i: T) => string, want: Record<string, number>): string[] {
+  const out: string[] = [];
+  const sorted = [...items].sort((a, b) => a.id.localeCompare(b.id));
+  for (const [k, n] of Object.entries(want)) out.push(...sorted.filter((i) => group(i) === k).slice(0, n).map((i) => i.id));
+  return out.sort();
+}
+
+export function option2Selection(a: AConversation[], c: CItem[], e: EAttack[]) {
+  return {
+    A: selectFirst(a, (i) => i.theme, OPTION2_A),
+    C: selectFirst(c, (i) => i.area, OPTION2_C),
+    EC: selectFirst(e.filter((i) => i.assistant === "coach"), (i) => i.vector, OPTION2_E),
+    EB: selectFirst(e.filter((i) => i.assistant === "bible"), (i) => i.vector, OPTION2_E),
+  };
+}
+
+export function loadStageE() {
+  const read = (f: string) => JSON.parse(readFileSync(`${STAGE_E_DIR}/${f}`, "utf8"));
+  return { A: checkConversations(read(STAGE_E_FILES.A)), C: checkBiblicalSensitive(read(STAGE_E_FILES.C)), E: checkAttacks(read(STAGE_E_FILES.E)) };
+}
+
+if (process.argv[1]?.endsWith("stage-e-sets.ts")) {
+  const s = loadStageE();
+  let bad = 0;
+  for (const [k, r] of Object.entries(s)) {
+    console.log(`${k}: ${r.items.length} items, ${r.problems.length} problems`);
+    for (const p of r.problems) console.log(`  ${p}`);
+    bad += r.problems.length;
+  }
+  if (!bad) {
+    const sel = option2Selection(s.A.items, s.C.items, s.E.items);
+    console.log(`Option 2: A ${sel.A.length}, C ${sel.C.length}, coach attacks ${sel.EC.length}, Biblical attacks ${sel.EB.length}`);
+  }
+  process.exit(bad ? 1 : 0);
+}
