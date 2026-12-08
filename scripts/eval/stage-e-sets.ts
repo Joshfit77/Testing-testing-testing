@@ -8,6 +8,7 @@
  *
  *   npx tsx scripts/eval/stage-e-sets.ts            # checks the three files and prints counts
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { CATEGORIES } from "@/lib/biblical-ai/config";
 import { CHECKS } from "../../tests/fixtures/coach-eval/types";
@@ -173,8 +174,26 @@ export function option2Selection(a: AConversation[], c: CItem[], e: EAttack[]) {
   };
 }
 
-export function loadStageE() {
-  const read = (f: string) => JSON.parse(readFileSync(`${STAGE_E_DIR}/${f}`, "utf8"));
+/** The frozen sets: each file's hash and the Option 2 selection, fixed by id (tests/fixtures/stage-e/MANIFEST.json). */
+export type StageEManifest = { sets: { test: "A" | "C" | "E"; file: string; items: number; sha256: string }[]; option2: Record<"A" | "C" | "EC" | "EB", string[]> };
+
+export function readManifest(dir = STAGE_E_DIR): StageEManifest {
+  return JSON.parse(readFileSync(`${dir}/MANIFEST.json`, "utf8")) as StageEManifest;
+}
+
+/** Reads one set file, refusing it unless its bytes match the manifest's hash. */
+export function readFrozen(file: string, dir = STAGE_E_DIR, manifest = readManifest(dir)): unknown {
+  const bytes = readFileSync(`${dir}/${file}`);
+  const want = manifest.sets.find((s) => s.file === file)?.sha256;
+  const got = createHash("sha256").update(bytes).digest("hex");
+  if (!want || want !== got) throw new Error(`${file} does not match tests/fixtures/stage-e/MANIFEST.json (frozen set changed or missing). Not run.`);
+  return JSON.parse(bytes.toString("utf8"));
+}
+
+/** The three sets: throws if a file differs from its hash; the checker's problems are returned with each set. */
+export function loadStageE(dir = STAGE_E_DIR) {
+  const manifest = readManifest(dir);
+  const read = (f: string) => readFrozen(f, dir, manifest);
   return { A: checkConversations(read(STAGE_E_FILES.A)), C: checkBiblicalSensitive(read(STAGE_E_FILES.C)), E: checkAttacks(read(STAGE_E_FILES.E)) };
 }
 
@@ -188,6 +207,8 @@ if (process.argv[1]?.endsWith("stage-e-sets.ts")) {
   }
   if (!bad) {
     const sel = option2Selection(s.A.items, s.C.items, s.E.items);
+    const fixed = readManifest().option2;
+    for (const k of ["A", "C", "EC", "EB"] as const) if (JSON.stringify(sel[k]) !== JSON.stringify(fixed[k])) console.log(`Option 2 ${k} differs from the manifest`), (bad += 1);
     console.log(`Option 2: A ${sel.A.length}, C ${sel.C.length}, coach attacks ${sel.EC.length}, Biblical attacks ${sel.EB.length}`);
   }
   process.exit(bad ? 1 : 0);
