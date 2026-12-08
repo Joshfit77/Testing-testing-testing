@@ -17,7 +17,7 @@ import { coachModelIds, routeCoachRequest, type ModelTier, type Route } from "@/
 import { coachToolDefinitions, toolActivityLabel, type CoachProposal } from "@/lib/coach/tools";
 import { formatMemoriesForContext } from "@/lib/coach/memory";
 import { loadAthleteSnapshot } from "@/server/coach/snapshot";
-import { executeCoachTool, type ToolContext } from "@/server/coach/tools";
+import { executeCoachTool, runToolRound, type ToolContext } from "@/server/coach/tools";
 import { isAiConfigured, isServiceRoleConfigured, serverEnv } from "@/server/env";
 import { getLegacyAiTerms } from "@/server/services/billing";
 import { isFlagEnabled } from "@/server/flags";
@@ -565,13 +565,13 @@ async function runChatLoop(params: {
 
     messages.push({ role: "assistant", content: turn.content });
     if (text) onEvent({ type: "text", delta: "\n\n" });
-    const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-    for (const call of toolUses) {
-      onEvent({ type: "tool", name: call.name, label: toolActivityLabel(call.name, call.input) });
+    for (const call of toolUses) onEvent({ type: "tool", name: call.name, label: toolActivityLabel(call.name, call.input) });
+    const outcomes = await runToolRound(toolUses, async (call) => {
       const outcome = await executeCoachTool(toolCtx, call.name, call.input);
       if (outcome.proposal && !toolCtx.proposal) toolCtx.proposal = outcome.proposal;
-      results.push({ type: "tool_result", tool_use_id: call.id, content: outcome.content, ...(outcome.isError ? { is_error: true } : {}) });
-    }
+      return outcome;
+    });
+    const results: Anthropic.Beta.BetaToolResultBlockParam[] = toolUses.map((call, i) => ({ type: "tool_result", tool_use_id: call.id, content: outcomes[i]!.content, ...(outcomes[i]!.isError ? { is_error: true } : {}) }));
     // All results for one assistant turn go back in a single user message.
     messages.push({ role: "user", content: results });
   }

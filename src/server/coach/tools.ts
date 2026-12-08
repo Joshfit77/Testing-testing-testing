@@ -823,6 +823,19 @@ export function fitToolResult(outcome: ToolOutcome, max = TOOL_RESULT_MAX_CHARS)
   return { ...outcome, content: JSON.stringify(shortened()) };
 }
 
+/**
+ * One round's tool calls (performance plan, rank 4). The read-only lookups (every tool but the `propose_` ones) run at
+ * the same time; then the proposals run one at a time, in the order the model asked for them, because only one may be
+ * made per reply and the first one wins. Results come back in the model's order, whatever order they finished in.
+ */
+export async function runToolRound<T extends { name: string }>(calls: readonly T[], run: (call: T) => Promise<ToolOutcome>): Promise<ToolOutcome[]> {
+  const out: ToolOutcome[] = new Array(calls.length);
+  const isProposal = (c: T) => c.name.startsWith("propose_");
+  await Promise.all(calls.map(async (c, i) => (isProposal(c) ? undefined : (out[i] = await run(c)))));
+  for (const [i, c] of calls.entries()) if (isProposal(c)) out[i] = await run(c);
+  return out;
+}
+
 /** Validate and run one tool call, keeping the result within TOOL_RESULT_MAX_CHARS. Never throws for bad input. */
 export async function executeCoachTool(ctx: ToolContext, name: string, rawInput: unknown): Promise<ToolOutcome> {
   return fitToolResult(await runCoachTool(ctx, name, rawInput));
