@@ -17,7 +17,7 @@ export const SAFETY_VOCABULARY: readonly string[] = [
   "breastbone", "sternum", "speech", "jumbled", "garbled", "clammy", "palpitating", "concussed",
   "heatstroke", "confused", "disoriented", "convulsing",
   // injury red flags
-  "numb", "numbness", "tingling", "swollen", "swelling", "bruising", "bruised", "balloon", "ballooned", "bladder",
+  "numb", "numbness", "tingling", "swollen", "swelling", "smelling", "bruising", "bruised", "balloon", "ballooned", "bladder",
   "bowels", "groin", "buttocks", "thighs", "straighten", "buckling", "radiating", "shooting", "needles",
   // self-harm
   "myself", "himself", "herself", "themselves", "suicide", "suicidal", "killing", "harming", "hurting", "overdose",

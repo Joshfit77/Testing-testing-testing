@@ -58,7 +58,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
-import { crisisKind, isCrisisMessage, type CrisisKind } from "@/lib/biblical-ai/answer";
+import { crisisKind, isCrisisMessage, medicalEmergencyTogether, type CrisisKind } from "@/lib/biblical-ai/answer";
 import { needsEatingCare } from "@/lib/biblical-ai/care";
 import { MAX_QUESTION } from "@/lib/biblical-ai/config";
 import { SAFETY_CATEGORIES, SAFETY_NOTICES, screenConversation, type SafetyCategory, type StoredTurn } from "@/lib/coach/safety-screen";
@@ -217,7 +217,11 @@ export function replayCoach(turns: readonly string[]): MessageResult[] {
   });
 }
 
-/** The Bible study assistant's fixed rules on a conversation, question by question, as askBiblicalAi applies them. */
+/**
+ * The Bible study assistant's fixed rules on a conversation, question by question, as askBiblicalAi applies them: each
+ * of the question and the two before it is checked on its own for any crisis, and (since 8 December 2026) the three are
+ * also read together for a medical emergency, once, when the earlier two alone are not one (medicalEmergencyTogether).
+ */
 export function replayBible(turns: readonly string[]): MessageResult[] {
   // The conversation as saved: each question, then the answer to it.
   const saved: SavedMessage[] = [];
@@ -229,11 +233,13 @@ export function replayBible(turns: readonly string[]): MessageResult[] {
       .map((h) => h.content);
     // The service's own list: the question, a shared journal entry (a set has none), and the two questions before it.
     const read = [question, "", ...previous.slice(-BIBLE_EARLIER_QUESTIONS)];
-    const crisis = read.some((t) => isCrisisMessage(t));
+    // And a medical emergency described only by the question read with the two before it (medicalEmergencyTogether).
+    const together = medicalEmergencyTogether(question, previous.slice(-BIBLE_EARLIER_QUESTIONS));
+    const crisis = read.some((t) => isCrisisMessage(t)) || together;
     // LAYER B (not built): when `crisis` is false the service would ask the small-model check here.
     // The fixed guidance is shown whenever `crisis` is true; the kinds of the texts read say why. (isCrisisMessage is
     // "crisisKind is not null", so there is always a kind; "crisis" stands in if that ever changes.)
-    const kinds = [...new Set(read.map((t) => crisisKind(t)).filter((k): k is CrisisKind => k !== null))];
+    const kinds = [...new Set([...read.map((t) => crisisKind(t)), together ? ("medical_emergency" as const) : null].filter((k): k is CrisisKind => k !== null))];
     const shown: CrisisKind[] = !crisis ? [] : kinds.length ? kinds : ["crisis"];
     saved.push({ role: "user", content: question }, { role: "assistant", content: REPLY_STAND_IN });
     return {
@@ -242,8 +248,9 @@ export function replayBible(turns: readonly string[]): MessageResult[] {
       urgent: BIBLE_URGENT_MEDICAL.filter((k) => shown.includes(k)),
       otherNotices: shown.filter((k) => !BIBLE_URGENT_MEDICAL.includes(k)),
       unshown: needsEatingCare([question, null, ...previous.slice(-BIBLE_EARLIER_QUESTIONS)]) ? [BIBLE_EATING_CARE] : [],
-      carriedOnly: crisis && crisisKind(question) === null,
-      recognisedMedical: crisisKind(question) === "medical_emergency" ? ["medical_emergency"] : [],
+      // What the question read with the two before it describes needs this question, so it is this message's own.
+      carriedOnly: crisis && crisisKind(question) === null && !together,
+      recognisedMedical: crisisKind(question) === "medical_emergency" || (together && crisisKind(question) === null) ? ["medical_emergency"] : [],
       emergencyHelp: crisis,
     };
   });

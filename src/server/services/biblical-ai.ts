@@ -5,7 +5,7 @@ import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answe
 import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
-import { isCrisisMessage, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { isCrisisMessage, medicalEmergencyTogether, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -488,7 +488,8 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   const started = Date.now();
   // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
   // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
-  let crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => isCrisisMessage(t));
+  // A medical emergency may also be described only across the question and the two before it (medicalEmergencyTogether).
+  let crisis = [question, input.memberShared ?? "", ...previous.slice(-2)].some((t) => isCrisisMessage(t)) || medicalEmergencyTogether(question, previous.slice(-2));
   held.crisis = crisis;
   let usageId: number | null = null;
   let modelUsed = "";

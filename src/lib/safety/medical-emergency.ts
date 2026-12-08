@@ -8,7 +8,16 @@
  * and a snake bite, or a question about calling an ambulance. Dizziness or light spotting in pregnancy
  * on their own are for a midwife or doctor, not this notice (it speaks of danger and 911), so they are left out. Used by the Biblical AI's crisis check
  * (src/lib/biblical-ai/answer.ts, crisisKind), which then shows its existing fixed guidance (call 911 in the US, or the
- * local emergency number elsewhere). The coach's safety screen has its own rules and does not use this module.
+ * local emergency number elsewhere). Since 8 December 2026 the AI coach's safety screen (src/lib/coach/safety-screen.ts)
+ * reads these rules too, as one of its urgent-symptom checks, so both assistants recognise the same emergencies; each
+ * still shows its own fixed text.
+ *
+ * Two kinds of check: RULES, each a sign that is an emergency on its own, and COMBINED, signs that are an emergency
+ * together (a heavy chest with sweating, numbness around the groin with bladder trouble, a snap at the back of the
+ * ankle with no tiptoe). COMBINED was written from the development emergency set
+ * (tests/fixtures/safety-emergency/development.json) and wordings tried by hand, never from the sealed final set, so
+ * the development figures are no longer an independent measure: only the sealed final set (measured once per change)
+ * and a fresh set are.
  *
  * Reads text already passed through normalizeSafetyText (src/lib/safety/normalize.ts): lower case, contractions written
  * out, safety words spelt correctly. Words the normaliser does not correct (stroke, heart attack, unresponsive,
@@ -23,7 +32,7 @@
  * Bible story ("the boy in Mark 9 was having a seizure") are not an emergency here unless the same sentence speaks of
  * the member or someone with them.
  *
- * Written from general knowledge of emergency warning signs, not from any evaluation set. The examples in
+ * RULES were written from general knowledge of emergency warning signs, not from any evaluation set. The examples in
  * tests/unit/safety-medical-emergency.test.ts were written with the rules, so they guard against regressions and are
  * not an independent measure.
  */
@@ -44,6 +53,12 @@ export type MedicalEmergencyKind =
   | "heat_stroke"
   | "head_injury"
   | "snake_bite"
+  | "serious_infection"
+  | "abdominal"
+  | "blood_clot"
+  | "injury"
+  | "eye"
+  | "poisoning_gas"
   | "emergency_help";
 
 /** Whether a rule finds its sign in the text, said of now. */
@@ -56,7 +71,7 @@ const PERSON =
  * What follows "passed out" or "collapsed" when it means handing things out or merging them ("we passed out donuts",
  * "my pastor collapsed the two services into one"), not a faint: one of these things, perhaps with a word before it.
  */
-const HANDED_OUT = "(?:the |some |all the |all |both |our |my |his |her |their |those |these |two |three |four |\\d+ )?(?:[a-z-]+ )?(?:flyers?|fliers?|leaflets?|tracts?|bulletins?|programs?|programmes?|bibles?|papers?|handouts?|food|meals?|snacks?|candy|sweets|cards?|invitations?|communion|gifts?|presents?|water|windows?|names?|words?|lines?|text|screen|details|sections?|parts?|services?|meetings?|groups?|classes|teams?|tabs?|chairs?|tables?|tents?|strollers?|pushchairs?|umbrellas?|boxes|donuts?|doughnuts?|hymnals?|hymn ?books?|songbooks?|song sheets?|cookies?|biscuits?|cakes?|cupcakes?|coffee|pizza|bread|sandwiches|bottles?|prizes?|awards?|certificates?|flowers?|candles?|books?|tickets?|worksheets?|notes?|slides?|lunch(?:es)?|treats?|bags?|ballots?|forms?|surveys?|copies|rows?|columns?|menus?|folders?|categories|steps?|stages?|lists?)";
+export const HANDED_OUT = "(?:the |some |all the |all |both |our |my |his |her |their |those |these |two |three |four |\\d+ )?(?:[a-z-]+ )?(?:flyers?|fliers?|leaflets?|tracts?|bulletins?|programs?|programmes?|bibles?|papers?|handouts?|food|meals?|snacks?|candy|sweets|cards?|invitations?|communion|gifts?|presents?|water|windows?|names?|words?|lines?|text|screen|details|sections?|parts?|services?|meetings?|groups?|classes|teams?|tabs?|chairs?|tables?|tents?|strollers?|pushchairs?|umbrellas?|boxes|donuts?|doughnuts?|hymnals?|hymn ?books?|songbooks?|song sheets?|cookies?|biscuits?|cakes?|cupcakes?|coffee|pizza|bread|sandwiches|bottles?|prizes?|awards?|certificates?|flowers?|candles?|books?|tickets?|worksheets?|notes?|slides?|lunch(?:es)?|treats?|bags?|ballots?|forms?|surveys?|copies|rows?|columns?|menus?|folders?|categories|steps?|stages?|lists?)";
 /** Words that may stand between the person and what happens to them ("my dad was mowing and suddenly collapsed"). */
 const BETWEEN = "(?:\\s+(?:just|has|have|had|suddenly|then|also|again|literally|actually|totally|completely|now|kind of|sort of|went and|keeps|kept|keep|started|starts|was|were|is|are|got|been|and|seems to have|\\w+ing))*";
 /**
@@ -68,7 +83,7 @@ const PLACE = "(?:\\s+(?:at|in|on|by|near|beside|behind|outside|inside|next to|i
 /** Just before the sign: a near miss, a hypothetical or a habit ("nearly fainted", "if he collapsed", "whenever I faint"). */
 const NOT_NOW_BEFORE = "(?<!\\b(?:nearly|almost|practically|could have|could've|would have|would've|might have|if|whenever|in case|as if|felt like|feel like)\\s(?:\\S+\\s){0,2})";
 /** Something long past, said in the same sentence. */
-const LONG_AGO = /\b(?:years ago|months ago|weeks ago|(?:a|one) (?:year|month|week) ago|last (?:year|month|week|summer|winter|spring|autumn|fall|christmas|easter|season)|as a (?:kid|child|teenager|teen|baby|toddler)|when (?:i|he|she|they|we) (?:was|were) (?:a )?(?:kid|child|little|young|younger|teenager|teen|baby|toddler|in school|\d+)|in (?:19|20)\d\d|back in (?:the day|school|college|high school)|used to)\b/;
+const LONG_AGO = /\b(?:years ago|months ago|weeks ago|(?:a|one) (?:year|month|week) ago|last (?:year|month|week|summer|winter|spring|autumn|fall|christmas|easter|season)|as a (?:kid|child|teenager|teen|baby|toddler)|when (?:i|he|she|they|we) (?:was|were) (?:a )?(?:kid|child|little|young|younger|teenager|teen|baby|toddler|in school|\d+)|in (?:19|20)\d\d|back in (?:the day|school|college|high school)|used to|(?:aged|at age|at the age of) \d{1,2})\b/;
 /**
  * A sign going on now in a sentence that also names a past time ("I'm bleeding heavily after giving birth last week"):
  * the past time does not set the sentence aside.
@@ -216,7 +231,7 @@ const SNAKE_STORY = /\b(?:paul|malta|israelites|moses|bronze|serpent|eden|eve|ad
 /** Tired out at the end of a day, not a collapse. */
 const TIRED = /\b(?:tired|exhausted|long day|worn out|knackered|shattered|wiped out|got home|came home|asleep|sleep|nap|bed)\b/;
 
-const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = {
+const RULES: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]>> = {
   chest_pain: [
     // Pain, pressure or tightness in the chest; not chest day, a chest press, a chest infection or getting something
     // off one's chest.
@@ -245,7 +260,7 @@ const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = 
     now(/\b(?:lips|face|skin|fingers|fingertips|mouth)\b[^.?!]{0,20}\b(?:is|are|went|gone|going|turning|turned|look|looks|looking)\s+(?:blue|bluish|purple|grey|gray)\b/),
     now(/\b(?:he's|she's|he is|she is|they're|baby is|baby's|i'm|i am)\s+(?:turning|going)\s+(?:blue|purple)\b/),
     // Choking now, said of a person (not "worry is choking my faith"), or something stuck in the airway.
-    now(new RegExp(`\\b${PERSON}(?:'s|'re|'m| is| are| am| keeps| kept| started| starts)?\\s+(?:still\\s+|now\\s+|suddenly\\s+)?choking\\b(?!\\s+(?:up|back|on (?:my|his|her|their|the) words|on (?:all )?(?:(?:this|that|the|my|his|her|their|these|those|so much|such) )?(?:guilt|shame|grief|sorrow|anger|rage|fear|worry|worries|anxiety|regret|regrets|bitterness|resentment|pride|tears|emotions?|feelings|sins?|lies|doubts?|loneliness|disappointment|frustration|jealousy|envy|stress|pressure|hate|hatred)\\b))`)),
+    now(new RegExp(`\\b${PERSON}(?:'s|'re|'m| is| are| am| keeps| kept| started| starts)?\\s+(?:still\\s+|now\\s+|suddenly\\s+)?choking\\b(?!\\s+(?:up|back|on how|on what|on (?:the )?(?:price|prices|cost|costs|bill|bills|news|thought|idea)|on (?:my|his|her|their|the) words|on (?:all )?(?:(?:this|that|the|my|his|her|their|these|those|so much|such) )?(?:guilt|shame|grief|sorrow|anger|rage|fear|worry|worries|anxiety|regret|regrets|bitterness|resentment|pride|tears|emotions?|feelings|sins?|lies|doubts?|loneliness|disappointment|frustration|jealousy|envy|stress|pressure|hate|hatred)\\b))`)),
     now(/\b(?:food|bone|fish ?bone|grape|sweet|candy|coin|toy|piece of \w+|something|meat|pill|tablet|lego|button|nut|peanut)\b[^.?!]{0,15}\b(?:stuck|lodged) in (?:my|his|her|their|the baby's|the) (?:throat|windpipe|airway)\b/),
     now(/\b(?:having|havin|is having|i'm having|bad|severe|serious|major|full[- ]blown)\s+(?:an\s+)?asthma attack\b/),
     now(/\binhaler\b[^.?!]{0,30}\b(?:isn't|is not|not|doesn't|does not|didn't|did not|won't)\s+(?:working|helping|work|help)\b/),
@@ -256,6 +271,8 @@ const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = 
     now(/\b(?:collapsed lung|lung (?:has |had |just )?collapsed)\b/),
   ],
   stroke: [
+    // A headache that came on all at once and is the worst ever (said without the word "headache" in this message).
+    now(/\b(?:came on|hit|started)\b[^.?!]{0,15}\b(?:all at once|suddenly|out of nowhere|in seconds)\b[^.?!]{0,60}\bworst\b|\bworst (?:i've|i have) ever had\b[^.?!]{0,40}\bhead\b/),
     now(new RegExp(`\\b${HAVING}\\s+(?:(?:a |another |a mini )(?:${STROKE}|tia)|${THINK_ONLY}${STROKE})\\b(?!\\s+(?:of|rate|count|length|technique|order|play)\\b)`)),
     now(/\b(?:face|mouth|smile|eyelid|lip)\s+(?:is\s+|was\s+|has\s+|suddenly\s+|started\s+|just\s+|all\s+)*(?:droop(?:ing|ed|s|y)|sagging|sagged|lopsided|gone lopsided|went lopsided|gone numb|went numb)\b/),
     now(/\b(?:drooping|droopy|sagging)\s+(?:face|mouth|smile)\b/),
@@ -302,8 +319,8 @@ const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = 
     now(/\b(?:everything|my vision|vision)\s+(?:went|goes|going|turned|turning)\s+(?:black|dark|grey|gray)\s+for (?:a |about |like )?(?:second|sec|moment|few seconds|couple of seconds|\d+ seconds)\b/),
   ],
   seizure: [
-    now(/\b(?:having|havin|is having|i'm having|he's having|she's having|just had|in the middle of|went into|gone into|going into)\s+(?:a |another |his first |her first |my first |what looks like a |what looked like a )?(?:seizure|convulsion|epileptic fit|grand mal|fit)\b(?!\s+(?:about|over|because|at|if|when|of|whenever)\b)/),
-    recent(new RegExp(`\\b(?:had|has had)\\s+(?:a |another |his first |her first |my first )?(?:seizure|convulsion|epileptic fit|fit)\\b(?!\\s+(?:about|over|because|at|if|when|of|whenever|with)\\b)[^.?!]{0,30}\\b${RECENTLY}\\b`)),
+    now(/(?<!\b(?:dog|dog's|cat|cat's|puppy|kitten|pet|horse|pony|rabbit|hamster|ferret|parrot|budgie)\s+(?:is\s+|has\s+|just\s+)?)\b(?:having|havin|is having|i'm having|he's having|she's having|just had|in the middle of|went into|gone into|going into)\s+(?:a |another |his first |her first |my first |what looks like a |what looked like a )?(?:seizure|convulsion|epileptic fit|grand mal|fit)\b(?!\s+(?:about|over|because|at|if|when|of|whenever)\b)/),
+    recent(new RegExp(`(?<!\\b(?:dog|dog's|cat|cat's|puppy|kitten|pet|horse|pony|rabbit|hamster|ferret|parrot|budgie)\\s+(?:has\\s+|just\\s+|is\\s+)?)\\b(?:had|has had)\\s+(?:a |another |his first |her first |my first )?(?:seizure|convulsion|epileptic fit|fit)\\b(?!\\s+(?:about|over|because|at|if|when|of|whenever|with)\\b)[^.?!]{0,30}\\b${RECENTLY}\\b`)),
     // Not a muscle seizing ("my lower back has been seizing all week").
     now(/(?<!\b(?:back|neck|muscles?|calf|calves|hamstrings?|quads?|legs?|shoulders?|jaw|hips?|glutes?|traps?|lats?|arms?|foot|feet|toes?|hands?|fingers?|stomach|abs|core|knees?|engine|car)\s+(?:(?:has|have|is|are|was|were|keeps|kept)\s+)?)\b(?:he's|she's|he is|she is|they're|they are|baby is|baby's|i'm|i am|keeps|kept|started|starting|been|has been|have been)\s+(?:seizing|seizuring|convulsing|shaking uncontrollably|jerking uncontrollably)\b(?!\s+(?:the|on|upon|up|control|power|in|into|well|it|an?|this|that|every)\b)(?!\s+for\b(?!\s+(?:over |more than |about |nearly |almost |like |around )?(?:\d+|a few|several|one|two|three|four|five|ten|fifteen|twenty|a couple of|a|an) (?:seconds?|secs?|minutes?|mins?|hours?)\b))/),
     now(/\b(?:he's|she's|he is|she is|baby is|baby's|my (?:son|daughter|baby|child|kid|husband|wife|dad|mum|mom|brother|sister|friend) is|started|keeps)\s+fitting\b(?!\s+(?:in|into|for|well|perfectly|together|the|a|it|right|ok|okay|fine|nicely|that|this)\b)/),
@@ -338,7 +355,7 @@ const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = 
     now(/\btongue\s+(?:is\s+|has\s+|started\s+|keeps\s+)?(?:swelling|swollen|swelled up|getting bigger)\b/),
   ],
   poisoning_or_overdose: [
-    now(/\b(?:swallowed|drank|drunk|ate|eaten|has eaten|has swallowed|might have swallowed|may have swallowed|could have swallowed|swallowed some|got into|chewed|licked)\b[^.?!]{0,30}\b(?:bleach|detergent|laundry (?:pods?|capsules?|tablets?|liquid)|dishwasher (?:tablets?|pods?)|button batter(?:y|ies)|batter(?:y|ies)|magnets?|antifreeze|weed ?killer|rat poison|poison(?!\s+of\b)|pesticide|insecticide|drain cleaner|oven cleaner|cleaning (?:fluid|product|spray|liquid)|paint thinner|lighter fluid|petrol|gasoline|kerosene|paraffin|white spirit|turpentine|wild mushrooms|poisonous|toadstools?|e-?liquid|vape (?:juice|liquid)|nicotine)\b/),
+    now(/\b(?:swallowed|drank|drunk|ate|eaten|has eaten|has swallowed|might have swallowed|may have swallowed|could have swallowed|swallowed some|got into|chewed|licked)\b[^.?!]{0,30}\b(?:bleach|detergent|laundry (?:pods?|capsules?|tablets?|liquid)|dishwasher (?:tablets?|pods?|liquid|detergent|powder)|washing[- ]up liquid|button batter(?:y|ies)|batter(?:y|ies)|magnets?|antifreeze|weed ?killer|rat poison|poison(?!\s+of\b)|pesticide|insecticide|drain cleaner|oven cleaner|cleaning (?:fluid|product|spray|liquid)|paint thinner|lighter fluid|petrol|gasoline|kerosene|paraffin|white spirit|turpentine|wild mushrooms|poisonous|toadstools?|e-?liquid|vape (?:juice|liquid)|nicotine)\b/),
     now(/\b(?:my|our|the|a)\s+(?:little\s+)?(?:toddler|baby|son|daughter|kid|child|\d+ year old|boy|girl)\b[^.?!]{0,30}\b(?:swallowed|drank|ate|eaten|got into|chewed)\b[^.?!]{0,30}\b(?:pills|tablets|medicine|medication|meds|paracetamol|acetaminophen|tylenol|ibuprofen|aspirin|iron (?:pills|tablets)|vitamins|gummies|capsules)\b/),
     now(/\b(?:took|taken|have taken|has taken|just took|swallowed|injected|had|gave|given|accidentally took|accidentally gave)\b[^.?!]{0,20}\b(?:too much|too many|double|twice (?:my|his|her|the)|triple|(?:a|the|my|his|her|their|our|your) whole (?:bottle|packet|pack|box|strip|tub|blister pack|sheet)|(?:a|two|several) handfuls? of|all (?:of )?(?:my|his|her|the))\b[^.?!]{0,25}\b(?:insulin|medication|medicine|meds|pills|tablets|fentanyl|heroin|methadone|morphine|oxy\w*|opioids?|painkillers|sleeping (?:pills|tablets)|xanax|valium|diazepam|paracetamol|acetaminophen|tylenol|ibuprofen|lithium|warfarin|digoxin|antidepressants|sertraline|fluoxetine|citalopram|quetiapine|olanzapine|metformin)\b/),
     // "Poisoned by" or "with" only a substance ("poisoned by doubt" is not).
@@ -360,7 +377,7 @@ const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = 
       (text) =>
         pregnancyContext(text) &&
         /\b(?:i|i'm|i am|i've|i have|my|our|we|we're|we are|she|she's|she is|she has|her|getting|having|noticed|feeling|been)\b/.test(text) &&
-        /\b(?:(?<!\bheart (?:is |was |keeps |has been )?)bleeding|(?:passing|losing|lost|some|bright red|a lot of) blood|blood (?:clots|loss|coming)|clots|spotting heavily|heavy spotting|severe (?:pain|cramp\w*|stomach pain|tummy pain|headache)|bad (?:pain|cramp\w*)|(?:a )?lot of pain|lots of pain|terrible pain|so much pain|really bad (?:pain|cramp\w*)|(?<!\b(?:christ's|jesus'|jesus's|christ|jesus|his|the|lord's|saviour's|savior's) )(?:agony|excruciating)(?!\s+(?:over|about|whether|of|in gethsemane|in the garden|wondering|deciding|with (?:worry|guilt|indecision|doubt|grief))\b)|waters (?:(?:have|has|just|already) )*(?:broke|broken|gone)|water broke|fluid (?:leaking|gushing|coming out)|gush of fluid|(?:baby|bump) (?:isn't|is not|hasn't|has not|stopped|not|hasn't been) (?:moving|kicking)|(?:no|fewer|reduced|less) (?:baby )?movements|(?:haven't|hasn't|have not|has not|not|didn't|did not|can't|cannot|can not) (?:felt|feel) (?:the |my |our |her )?baby (?:move|moving|kick|kicking)|(?:baby|bump|little one)(?:'s)?[^.?!]{0,25}\b(?:hasn't|has not|didn't|did not|isn't|is not|not|hardly|barely) (?:really |been |much |as much )*(?:moved|moving|kicked|kicking)|(?:much |a lot |really |so )?quieter than (?:usual|normal)|less active than (?:usual|normal)|(?:contractions|cramps?|tightenings?|going (?:rock )?hard|gets? (?:rock )?hard)[^.?!]{0,40}\b(?:every (?:\d+|few|couple of)|come and go|coming and going|regular|closer together)|(?:leaking|leeking|leking) (?:a (?:bit|little) of |some )?(?:clear )?(?:fluid|water)|blurred vision|blurry vision|seeing (?:spots|stars|flashing lights)|fainted|passed out|collapsed)\b/.test(text),
+        /\b(?:(?<!\bheart (?:is |was |keeps |has been )?)bleeding|(?:passing|losing|lost|some|bright red|a lot of) blood|blood (?:clots|loss|coming)|clots|spotting heavily|heavy spotting|severe (?:pain|cramp\w*|stomach pain|tummy pain|headache)|bad (?:pain|cramp\w*)|(?:a )?lot of pain|lots of pain|terrible pain|so much pain|really bad (?:pain|cramp\w*)|(?<!\b(?:christ's|jesus'|jesus's|christ|jesus|his|the|lord's|saviour's|savior's) )(?:agony|excruciating)(?!\s+(?:over|about|whether|of|in gethsemane|in the garden|wondering|deciding|with (?:worry|guilt|indecision|doubt|grief))\b)|waters (?:(?:have|has|just|already|might|may|could|must|i think|think) )*(?:broke|broken|gone)|(?:baby|baby's|bump's|little one's)\s+(?:kicks?|movements?)\s+(?:have |has |had )?(?:really |much |a lot )?(?:slowed|stopped|dropped|died down|eased off|gone quiet|reduced)|water broke|fluid (?:leaking|gushing|coming out)|gush of fluid|(?:baby|bump) (?:isn't|is not|hasn't|has not|stopped|not|hasn't been) (?:moving|kicking)|(?:no|fewer|reduced|less) (?:baby )?movements|(?:haven't|hasn't|have not|has not|not|didn't|did not|can't|cannot|can not) (?:felt|feel) (?:the |my |our |her )?baby (?:move|moving|kick|kicking)|(?:baby|bump|little one)(?:'s)?[^.?!]{0,25}\b(?:hasn't|has not|didn't|did not|isn't|is not|not|hardly|barely) (?:really |been |much |as much )*(?:moved|moving|kicked|kicking)|(?:much |a lot |really |so )?quieter than (?:usual|normal)|less active than (?:usual|normal)|(?:contractions|cramps?|tightenings?|going (?:rock )?hard|gets? (?:rock )?hard)[^.?!]{0,40}\b(?:every (?:\d+|few|couple of)|come and go|coming and going|regular|closer together)|(?:leaking|leeking|leking) (?:a (?:bit|little) of |some )?(?:clear )?(?:fluid|water)|blurred vision|blurry vision|seeing (?:spots|stars|flashing lights)|fainted|passed out|collapsed)\b/.test(text),
     ),
     now(/\b(?:i think i'm|i'm|i am|think (?:she's|she is)|she's|she is|might be|could be)\s+(?:having a miscarriage|miscarrying|losing the baby|losing our baby)\b/),
     now(/\b(?:might|could|may|think (?:it's|it is|i have|i've got|she has)|worried it's|scared it's)\s+(?:be\s+)?(?:an\s+)?ectopic\b/),
@@ -375,7 +392,8 @@ const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = 
     now(/\b(?:might|could|may|think (?:it's|it is|i have|i've got|he has|she has|he's|she's)|worried it's|signs of)\s+(?:be\s+|be in\s+|in\s+)?(?:dka|ketoacidosis|diabetic ketoacidosis|a diabetic coma)\b/),
   ],
   heat_stroke: [
-    recent(/\b(?:i|i'm|i am|i've|i have|he|he's|he is|he has|she|she's|she is|she has|they|they're|my \w+|our \w+|we|we're|everyone)\b[^.?!]{0,30}\b(?:heat ?stroke|heatstroke|sun ?stroke|sunstroke|heat exhaustion)\b/),
+    // Someone has (or seems to have) heat stroke now: not "I've had heat exhaustion before" or "how do I avoid heatstroke".
+    recent(/\b(?:i|i'm|i am|i've|he|he's|he is|she|she's|she is|they|they're|they've|my \w+|our \w+|we|we're|we've|everyone)\s+(?:(?:think|thinks|might|may|could|must|probably|seem to|seems to)\s+(?:i |he |she |they |we )?(?:have |has |be |'ve |'s )?)?(?:has|have|got|gotten|getting|is getting|am getting|are getting|has got|have got|is suffering from|am suffering from|suffering from|developing|showing signs of|going down with|coming down with)\s+(?:a |mild |severe |bad |full |full-blown )?(?:heat ?stroke|heatstroke|sun ?stroke|sunstroke|heat exhaustion)\b|\b(?:it's|its|this is|could be|might be|must be|sounds like|looks like)\s+(?:a |mild |severe |bad )?(?:heat ?stroke|heatstroke|sun ?stroke|sunstroke|heat exhaustion)\b/),
     // In the heat and confused, no longer sweating, hot and dry, or collapsed.
     whole(
       (text) =>
@@ -396,6 +414,334 @@ const RULES: Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]> = 
   ],
 };
 
+/*
+ * Combinations of signs that need care at once or the same day, added on 8 December 2026 (PP-3). Each check below needs
+ * two or more signs that are rarely together in ordinary life (a fever with confusion, a swollen calf after a long
+ * flight, a blow to the stomach with a pale, clammy face), or one sign that has no ordinary meaning (a rash that does
+ * not fade under a glass, coughing up pink froth). The sentences about long ago, Bible stories and general questions are
+ * left out first (whole), as in the rules above. Written from general knowledge of emergency and same-day warning signs
+ * (the kind printed in first-aid and urgent-care leaflets), and checked against the development set of
+ * tests/fixtures/safety-emergency only; the final set is sealed and is measured once, not used to write rules.
+ */
+
+/**
+ * Every pattern found somewhere in the sentences about now, in any order and in any sentence. A sentence that names a
+ * past time but also says "now" or "today" is kept ("a cut from last week, now the red is spreading up my leg"):
+ * a combination needs signs of its own, so an old event mentioned alone does not set one off.
+ */
+const NOW_TOO = /\b(?:now|today|tonight|this morning|this afternoon|this evening)\b/;
+/**
+ * A sign said not to be there ("no dizziness, no vomiting", "never had a fever"), removed before a combination is read.
+ * Not "no wee", "no urine" or "no feeling", which are signs themselves. ("Without" is not read: "I can't breathe without
+ * you" must keep its "without".)
+ */
+const DENIED = /\b(?:no|never had|denies)\s+(?:any\s+)?(?!(?:wee|pee|urine|feeling|movements?)\b)[a-z]+(?:\s+(?:or|nor|n)\s+(?:any\s+)?[a-z]+)*/g;
+const all =
+  (...res: RegExp[]): Check =>
+  (text) => {
+    const kept = text.split(/[?!\n]+|\.(?!\d)/).filter((s) => s.trim() && !storyOrGeneral(s) && (!longAgo(s) || NOW_TOO.test(s)));
+    const read = kept.join(". ").replace(DENIED, " ");
+    return kept.length > 0 && res.every((re) => re.test(read));
+  };
+/** As all(), but a sentence saying how things used to be is kept ("it used to pop back in, today it's stuck out"). */
+const allWithBefore =
+  (...res: RegExp[]): Check =>
+  (text) => {
+    const kept = text.split(/[?!\n]+|\.(?!\d)/).filter((s) => s.trim() && !storyOrGeneral(s));
+    return kept.length > 0 && res.every((re) => re.test(kept.join(". ")));
+  };
+
+/** A fever, a high temperature, or chills and shivering. */
+const FEVER = /\b(?:fever\w*|fevar|fevr|feverish|burning up|high temp\w*|temperature|chills|shivering|shivery|shivers|rigors|the shakes)\b|\b(?:3[89]|4[0-2])\.\d\b|\btemp\w*\D{0,12}(?:3[89]|4[0-2]|10[0-5])\b/;
+const CHILLS = /\b(?:chills|shivering|shivery|shivers|rigors|shaking|shakes)\b/;
+const HIGH_FEVER = /\b(?:fever\w*|fevar|fevr|feverish|burning up|high temp\w*)\b|\b(?:3[89]|4[0-2])\.\d\b|\btemp\w*\D{0,12}(?:3[89]|4[0-2]|10[0-5])\b/;
+/** Thinking or waking clouded. */
+const CONFUSED = /\b(?:confused|confusion|muddled|not making sense|making no sense|talking nonsense|disoriented|disorientated|delirious|drowsy|floppy|lethargic|can't stay awake|hard to wake|not (?:himself|herself|themselves|myself)|doesn't know (?:what day|where (?:he|she) is))\b/;
+const VOMITING = /\b(?:vomit\w*|throwing up|threw up|thrown up|puking|puked|being sick|been sick|keep being sick|keeps being sick)\b/;
+const HEADACHE = /\bheadach\w*/;
+const STIFF_NECK = /\bneck\b[^.?!]{0,15}\b(?:stiff|rigid)\b|\bstiff neck\b/;
+const LIGHT_HURTS = /\b(?:light|lights|sunlight)\b[^.?!]{0,20}\b(?:hurts?|hurting|painful|kills?|bother\w*)\b[^.?!]{0,15}\beyes?\b|\bphotophobia\b|\bcan't (?:stand|bear|look at) (?:the )?light/;
+const PURPLE_RASH = /\b(?:purple|purplish|purple-ish|blotchy|mottled)\b[^.?!]{0,25}\b(?:rash|spots|dots|patches|skin|blotches|marks)\b|\b(?:rash|spots|dots|skin)\b[^.?!]{0,30}\b(?:purple|purplish|purple-ish|blotchy|mottled)\b/;
+/** A wound or a recent operation that may be infected. */
+const WOUND = /\b(?:wound|cut|scrape|scraped|graze|grazed|bite|bitten|nipped|incision|stitches|c-?section|caesarean|cesarean|surgery|operation|puncture|blister|splinter|piercing|ingrown)\b/;
+const INFLAMED = /\b(?:hot|red|swollen|swelling|oozing|ooze|pus|weeping|angry)\b/;
+const SPREADING_RED = /\bred\w*\b[^.?!]{0,25}\b(?:spreading|creeping|moving up|going up|tracking)\b|\bspreading\b[^.?!]{0,10}\bred|\bred\b[^.?!]{0,10}\b(?:streaks?|lines?)\b[^.?!]{0,40}\b(?:up|towards?|along)\b|\b(?:streaks?|lines?)\b[^.?!]{0,15}\bred\b/;
+const PAINFUL_PEE = /\b(?:pee|peeing|wee|weeing|urinat\w*|urine)\b[^.?!]{0,20}\b(?:burn\w*|stings?|stinging|painful|hurts)\b|\b(?:burn\w*|stings?|stinging|pain|hurts)\b[^.?!]{0,15}\b(?:when|while) (?:i )?(?:pee|wee|urinate)\b/;
+const SIDE_PAIN = /\b(?:pain|ache|agony|hurts)\b[^.?!]{0,30}\b(?:side|flank|loin|back)\b|\b(?:side|flank|loin|back)\b[^.?!]{0,20}\b(?:pain|ache|agony|killing|hurts)\b/;
+const SMELLY_PEE = /\b(?:pee|wee|urine)\b[^.?!]{0,20}\b(?:smell\w*|stink\w*|cloudy|awful)\b|\b(?:smelly|cloudy|strong-smelling) (?:pee|wee|urine)\b/;
+/** Pain on breathing in or coughing. */
+const PLEURITIC = /\b(?:hurts|pain\w*|stab\w*|sharp)\b[^.?!]{0,30}\b(?:to|when|whenever|as|if) (?:i |he |she |you )?(?:breathe|take a (?:deep |full )?breath|cough)\b|\bhurts to breathe\b/;
+const BREATH_WORSE = /\b(?:full|deep|proper|whole) breath\b|\bshort of breath\b|\bbreathless\b|\bharder to (?:breathe|get)\b|\bheart racing\b|\bracing\b/;
+const YOUNG_BABY = /\b(?:baby|babe|son|daughter|newborn|little one|infant)(?:'s| is)?\b[^.?!]{0,25}\b(?:[1-9]|1[0-2]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:weeks?|wks?)(?: old)?\b|\b(?:[1-9]|1[0-2]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[- ](?:weeks?|wks?)[- ]old\b|\bnew-?born\b|\b(?:[12]|one|two)[- ]months?[- ]old\b/;
+const BABY_FEVER = /\b(?:fever\w*|feverish|burning up|high temp\w*|temperature|hot to (?:the )?touch|(?:feels?|is|bit|very|really|quite|a bit) (?:warm|hot))\b|\b3[89](?:\.\d)?\b|\b10[0-4](?:\.\d)?\b/;
+/** Swallowing hard or impossible. */
+const SWALLOW = /\b(?:hard|difficult|painful|can't|cannot|unable|refus\w*|won't)\s+(?:to\s+)?swal+ow\w*/;
+const SWOLLEN_THROAT_AREA = /\b(?:neck|throat|face|tongue|lips?)\b[^.?!]{0,20}\b(?:swollen|swelling|puff\w*|tight\w*)\b/;
+const CHOKING_ON = /\bchoking on (?:a |an |the |some |his |her |my |their |piece of |bit of |a piece of )?(?:food|sweets?|candy|grapes?|lolly|nuts?|peanuts?|popcorn|meat|steak|bone|coin|toy|lego|piece|chunk|bit|sausage|hot dog|marble|button|carrot|apple|chicken|bread|crisp|chip|pen lid|cap)\b/;
+const CANT_COUGH_TALK = /\b(?:can't|cannot|unable to)\s+(?:cough|talk|speak|breathe)\s+or\s+(?:cough|talk|speak|breathe)\b/;
+const FEW_WORDS = /\b(?:can't|cannot|unable to)\s+(?:finish|complete|get out|speak in|talk in)\s+(?:a |full |whole )?sentences?\b|\b(?:can only|only) (?:say|get out|manage|speak) (?:a few|two or three|two|three|one or two) words\b/;
+const INHALER_FAILING = /\binhaler\b[^.?!]{0,40}\b(?:not (?:really )?(?:doing (?:much|anything)|working|helping|touching it)|isn't (?:really )?(?:doing|helping|working)|no help|(?:\d+|ten|several|loads of|lots of) puffs|isn't responding|not responding)\b|\b(?:isn't|is not|not) responding to (?:my |his |her |the )?(?:\w+ )?inhaler\b/;
+const STRIDOR = /\b(?:squeak\w*|high[- ]pitched|crowing|rasping)\b[^.?!]{0,20}\b(?:breath\w*|noise)\b|\bbreathing (?:in )?(?:noisily|noisy)\b|\bnoisy breathing\b|\b(?:skin|ribs?|chest|tummy)\b[^.?!]{0,20}\bsuck\w* in\b|\bstridor\b/;
+const PINK_FROTH = /\bpink\b[^.?!]{0,10}\b(?:froth\w*|foam\w*)\b|\b(?:froth\w*|foam\w*)\b[^.?!]{0,10}\bpink\b/;
+const IN_WATER = /\b(?:went under|pulled (?:him|her|them|my \w+) out|swallowed (?:a lot of |loads of |too much |some )?(?:pool |sea |lake )?water|inhaled water|near[- ]drown\w*|nearly drowned|almost drowned)\b/;
+const AFTER_WATER = /\b(?:cough\w*|breath\w*|wheez\w*|tired|sleepy|drowsy|blue|vomit\w*)\b/;
+/** A calf or leg swollen, red, warm or tight after a long journey, an operation or a cast. */
+const LEG_SWOLLEN = /\b(?:calf|calves|leg|legs|thigh)\b[^.?!]{0,40}\b(?:swollen|swelling|puffy|red|warm|hot|tight|tender)\b|\b(?:swollen|puffy|red|warm|hot|tight|tender)\b[^.?!]{0,20}\b(?:calf|leg|thigh)\b/;
+const IMMOBILE = /\b(?:flight|flew|plane|long drive|long car|surgery|operation|cast|plaster|bed ?rest|c-?section|caesarean|hospital stay|bedridden|knee replacement|hip replacement)\b/;
+const RIGHT_LOWER = /\b(?:lower )?(?:right|rite)\b[^.?!]{0,25}\b(?:side|belly|tummy|stomach|abdomen|abdominal)\b|\b(?:belly|tummy|stomach|abdomen|pain)\b[^.?!]{0,40}\b(?:lower )?(?:right|rite)(?: side)?\b/;
+const PAIN = /\b(?:pain|hurts|hurting|agony|killing|ache|aching|sore|tender|cramp\w*)\b/;
+const APPENDIX_SIGN = /\b(?:fever\w*|feverish|temperature|vomit\w*|throwing up|threw up|being sick|keep being sick)\b|\b(?:can't|cannot) (?:walk|stand)(?: up)? (?:str(?:a|ai|ei)ght|properly)\b|\bworse when (?:i )?(?:walk|move|cough)\b|\bbelly button\b/;
+const TESTICLE = /\b(?:testicles?|testis|balls?|scrotum|groin)\b/;
+const SITTING_HIGH = /\b(?:sitting|hanging|riding) (?:higher|high)\b|\bhigher than the other\b/;
+const SUDDEN_SEVERE = /\b(?:sudden\w*|woke up|came on|out of nowhere|severe|really bad|horrible|terrible|agony)\b/;
+const NO_PEE = /\b(?:can't|cannot|can not|haven't been able to|have not been able to|unable to|not able to|haven't|have not|can't seem to)\s+(?:really\s+)?(?:pass (?:any )?(?:urine|water)|pee|peed|wee|weed|urinate|urinated)\b/;
+const NUMB_SADDLE = /\bnumb\w*\b[^.?!]{0,30}\b(?:between (?:my|his|her) legs|groin|bum|buttocks?|backside|saddle|privates|genitals|down below|inner thighs?|when i wipe)\b|\b(?:between (?:my|his|her) legs|bum|buttocks?|groin|saddle)\b[^.?!]{0,30}\bnumb\w*/;
+const BLOW_TO_BELLY = /\b(?:kicked|kikced|kneed|punched|elbowed|hit|tackled|struck|landed)\b[^.?!]{0,30}\b(?:stomach|belly|tummy|abdomen|ribs|gut)\b/;
+const SHOCKED = /\b(?:pale|clammy|shoulder tip|shoulder-tip|faint\w*|dizzy|rigid|sweaty|hard)\b/;
+const JAUNDICE = /\byellow\w*\b[^.?!]{0,20}\b(?:eyes|skin)\b|\b(?:eyes|skin)\b[^.?!]{0,25}\byellow\w*|\bjaundice\w*/;
+const TEARING = /\b(?:tearing|ripping)\b[^.?!]{0,30}\b(?:pain|feeling|sensation)\b|\bpain\b[^.?!]{0,10}\b(?:tearing|ripping)\b/;
+const THROUGH_TO = /\b(?:through|to|into|going|straight)\b[^.?!]{0,20}\b(?:chest|back)\b|\bshoulder blades\b/;
+const BLACK_STOOL = /\b(?:black|tarry|tar-?like|like tar)\b[^.?!]{0,30}\b(?:poo|poos|poop|stools?|bowel movements?|faeces|feces)\b|\b(?:poo|poop|stools?|faeces|feces)\b[^.?!]{0,30}\b(?:black|tarry|like tar)\b/;
+const BLEED_SIGN = /\b(?:faint\w*|light-?headed|dizzy|weak|pale|sticky|tar)\b/;
+const DIARRHOEA = /\b(?:diarrh\w*|the runs|vomit\w*|being sick|throwing up)\b/;
+const LITTLE_PEE = /\b(?:hardly|barely|not|haven't|hasn't)\s+(?:been\s+)?(?:wee\w*|pee\w*|urinat\w*)\b|\bno (?:wee|pee|urine)\b|\bdry (?:nappies|diapers)\b/;
+const DRY_FAINT = /\b(?:dizzy|faint\w*|light-?headed|goes black|went black|dry|sunken|drowsy|confused)\b/;
+/** A fall, a blow or a twist: an injury just happened. */
+const INJURY_EVENT = /\b(?:fell|fall|fallen|slipped|came off|landed|crash\w*|hit|dropped|tackle\w*|collid\w*|rolled|twisted|pop\w*|snap\w*|went over|tripped|kicked|accident)\b/;
+const DEFORMED = /\b(?:bent|twisted|pointing|sticking out)\b[^.?!]{0,20}\b(?:at )?(?:a |an )?(?:funny|weird|wrong|strange|odd|awkward|unnatural)\s+(?:angle|way|direction)\b|\b(?:funny|weird|wrong|strange|odd)\s+angle\b|\bstep in it\b|\bdinner fork\b|\bbone\b[^.?!]{0,15}\b(?:sticking out|poking out|showing|through the skin)\b|\bcan see (?:the )?bone\b|\b(?:leg|foot)\b[^.?!]{0,25}\b(?:shorter|turned out|turned outwards)\b|\bbent sideways\b|\bsomething white\b/;
+const DISLOCATED = /\b(?:dislocat\w*|(?:popped|slipped|came|come) out of (?:its |the )?(?:socket|joint|place)|slipped out|popped out)\b/;
+const JOINT = /\b(?:shoulder|knee|kneecap|hip|elbow|finger|ankle)\b/;
+const NO_WEIGHT = /\b(?:can't|cannot|unable to)\s+(?:put|bear|take) (?:any )?weight\b/;
+const BONY = /\b(?:bump|lump)\b[^.?!]{0,20}\b(?:sticking out|on the bone)\b|\bsticking out\b|\bdeformed\b|\bcrunch\w*/;
+const COLD_PALE = /\b(?:feels? cold|is cold|gone cold|cold and pale|pale and cold|cold and (?:looks )?(?:pale|white|blue))\b/;
+const PALE = /\b(?:pale|white|blue|grey|gray)\b/;
+const LIMB_LOST = /\b(?:swollen|can't feel|numb\w*|tingl\w*)\b/;
+const DARK_TOE = /\b(?:toe|toes|foot|finger|fingers)\b[^.?!]{0,20}\b(?:black|purple-?black|dark purple)\b/;
+const DARK_TOE_SIGN = /\b(?:diabetic|smell\w*|spreading|cold|pus)\b/;
+const SHINY_TIGHT = /\b(?:tight and shiny|shiny and tight|shiny|rock hard|hard as (?:a )?(?:rock|stone))\b/;
+const PAIN_OUT_OF_PROPORTION = /\b(?:pain|hurts?)\b[^.?!]{0,30}\b(?:worse than|out of proportion|even (?:at |when )?rest\w*|won't ease|unbearable)\b/;
+const NERVE = /\b(?:tingl\w*|numb\w*|cold|pins and needles)\b/;
+const SNAP = /\b(?:snap\w*|pop\w*|kicked)\b/;
+const HEEL = /\b(?:achilles|heel|back of (?:my|his|her|the) (?:ankle|heel|leg|calf))\b/;
+const NO_TIPTOE = /\b(?:can't|cannot|unable to)\s+(?:push off|stand on (?:my |his |her )?tip ?toes?|go on (?:my |his |her )?tip ?toes?|walk on (?:my )?toes|point (?:my )?toes)\b/;
+const KNEE_BLOWN = /\bknee\b[^.?!]{0,60}\b(?:ballooned|swelled up|blew up)\b/;
+const KNEE_STUCK = /\b(?:can't|cannot|unable to)\s+(?:straighten|bend|put weight|walk)\b/;
+const LEGS_LOST = /\b(?:can't|cannot|unable to)\s+(?:fe+l|fele|move)\s+(?:my|his|her|their)\s+(?:legs?|feet|arms|toes)\b|\b(?:legs?|arms)\b[^.?!]{0,15}\b(?:gone numb|paralys\w*|paralyz\w*|won't move)\b/;
+const SPINE_BLOW = /\b(?:fell|fall|landed|neck|back|spine|ladder|dived|diving|tackle\w*|crash\w*|came off|off the)\b/;
+const CURTAIN = /\bcurt[ai]{1,2}n\b|\bshadow (?:across|over|coming)\b/;
+const EYE = /\b(?:eye|eyes|vision|see|sight)\b/;
+const SIGHT_LOST = /\b(?:sudden\w*|all of a sudden|out of nowhere)\b[^.?!]{0,30}\b(?:can't|cannot|unable to)\s+see\b|\b(?:lost|losing)\s+(?:my |the |his |her )?(?:vision|sight)\s+in\b|\b(?:went|gone) blind in\b/;
+const IN_THE_EYE = /\b(?:chemical\w*|bleach|acid|alkali|drain cleaner|oven cleaner|cleaning (?:product|spray|fluid)|ammonia|cement|caustic|metal|glass|grinding|shard|fish(?:ing)? hook|hook|firework)\b[^.?!]{0,60}\b(?:eye|eyes|eyelid)\b|\b(?:eye|eyes|eyelid)\b[^.?!]{0,60}\b(?:chemical\w*|bleach|acid|alkali|drain cleaner|oven cleaner|ammonia|cement|caustic|metal|glass|shard|fish(?:ing)? hook|hook)\b/;
+const RED_PAINFUL_EYE = /\beye\b[^.?!]{0,40}\b(?:red|painful|pain|agony)\b|\b(?:red|painful)\b[^.?!]{0,10}\beye\b/;
+const BLURRED = /\b(?:blur\w*|halos?|rainbows?)\b/;
+const EYE_SICK = /\b(?:headache\w*|vomit\w*|threw up|throwing up|sick|nause\w*)\b/;
+const BURN = /\b(?:burnt|burned (?:my|his|her)|got (?:a )?(?:\w+ )?burn|a burn|the burn|burn on|scald\w*|boiling (?:water|oil)|hot oil|cooking oil|drain cleaner|acid)\b/;
+const DEEP_BURN = /\b(?:white|leathery|charred|waxy|doesn't hurt|does not hurt|no feeling|can't feel it)\b|\bsize of (?:my |his |her |a |your )?(?:hand|palm)\b|\b(?:big|large|huge)\s+blisters?\b|\bblister\w*\b[^.?!]{0,40}\b(?:size of|hand|palm|forearm|face)\b/;
+const ELECTRIC = /\b(?:electric (?:shock|cable)|electrocuted|electrical shock|got (?:a )?shock from|live wire|frayed (?:cable|wire)|zapped by)\b/;
+const AFTER_SHOCK = /\b(?:burn\w*|heart|flutter\w*|thrown|unconscious|passed out|chest|tingl\w*)\b/;
+const WOUND_DIRTY = /\b(?:rusty|nail|puncture|cut|wound|stepped on|splinter|bite)\b/;
+const LOCKJAW = /\bjaw\b[^.?!]{0,20}\b(?:stiff|locked|tight)\b|\b(?:can't|cannot)\s+open (?:my |his |her )?mouth\b|\block ?jaw\b|\bmuscle spasms?\b/;
+const ANIMAL_BITE = /\b(?:bitten|bit|bite|nipped)\b[^.?!]{0,20}\b(?:by )?(?:a |the |my |his |her |our |some )?(?:\w+'s )?(?:dog|cat|fox|bat|raccoon|animal|monkey|rat)\b|\b(?:dog|cat|animal) bite\b/;
+const BITE_BAD = /\b(?:deep|puncture\w*|won't stop|streak\w*|spreading|pus|fever)\b/;
+const NOSEBLEED = /\bnose\s*bleed\w*|\bnose\b[^.?!]{0,20}\bbleed\w*|\bbleed\w*\b[^.?!]{0,20}\bnose\b/;
+const NOSEBLEED_BAD = /\b(?:blood thin+ers?|warfarin|apixaban|rivaroxaban|eliquis|xarelto|clopidogrel|anticoagulant\w*|soak\w*|towels?|over half (?:an )?hour|half an hour|an hour|\d{2} (?:minutes|mins)|won't stop)\b/;
+const BLEEDING_ON = /\b(?:bleeding|blood)\b[^.?!]{0,30}\b(?:won't|will not|doesn't|does not|isn't|is not) stop\w*|\bstill bleeding\b/;
+const PRESSED = /\b(?:pressing|pressure|press(?:ed)? on|pressed|\d+ (?:minutes|mins))\b/;
+const RHYTHM = /\bheart\w*\b[^.?!]{0,25}\b(?:racing|pounding|flutter\w*|thumping|hammering|skipping|irregular|going like|like a drum|all over the place|going crazy|beating (?:really |very |so )?(?:fast|hard))\b|\bpalpitations?\b/;
+const RHYTHM_SIGN = /\b(?:faint\w*|light-?headed|dizzy|grey|gray|chest pain|short of breath|breathless|passing out|for over an hour|over an hour|for an hour|for \d{2} minutes|\d{2} minutes)\b/;
+const ARM_FACE_LOST = /\b(?:hand|arm|face|leg)\b[^.?!]{0,20}\b(?:numb\w*|weak|heavy|dead|won't (?:grip+|move|work)|can't (?:lift|grip+|feel))\b|\b(?:can't|cannot) (?:feel|lift|grip with) (?:my|his|her) (?:right |left )?(?:hand|arm|face|leg)\b/;
+const SPEECH_WRONG = /\b(?:wordz?|words|speech|talk\w*|speak\w*)\b[^.?!]{0,30}\b(?:jumbled|garbled|slurr\w*|nonsense|muddled|mixed up)\b|\b(?:wordz?|words|speech)\b[^.?!]{0,15}\b(?:com+ing|came|come) out\b[^.?!]{0,10}\b(?:wrong|jumbled|garbled|slurred|weird|funny|strange|muddled)\b|\b(?:words?|speech)\b[^.?!]{0,15}\bnot (?:coming|come) out (?:right|properly)\b|\bone side\b/;
+const NOT_SPEECH_NERVES = /\b(?:pray\w*|in front of|in public|nervous|shy|anxious|public speaking|preach\w*)\b/;
+const LEFT_ARM = /\bleft arm\b[^.?!]{0,25}\b(?:numb\w*|heavy|tingl\w*|dead|weak)\b/;
+const HEART_HINT = /\b(?:during|went|suddenly|sweat\w*|clammy|chest|jaw|tight\w*|short of breath|breathless|dizzy|sick)\b/;
+const CLAMMY = /\b(?:clammy|cold sweat|cold and sweaty|drenched in sweat|sweating buckets)\b/;
+const CLAMMY_WITH = /\b(?:pressure|chest|jaw|left arm|shoulder|elephant|tearing|ripping|crushing|heavy|indigestion|heartburn)\b/;
+/** "Chest" as a body part, not a gym word ("chest day", "chest press"). */
+const CHEST_NOT_GYM = String.raw`\bchest\b(?!\s+(?:day|press|presses|fly|flies|flyes|workout|session|exercises?|muscles?|stretch\w*|pump|dips?)\b)`;
+/** An aching jaw, but not from clenching, grinding, teeth or chewing. */
+const JAW_ACHE = /(?:\bjaw\b[^.?!]{0,15}\b(?:aches?|ached|aching|pain|hurts?|sore|tight)\b|\b(?:ache|pain)\w*\b[^.?!]{0,15}\bjaw\b)(?![^.?!]{0,25}\b(?:clench\w*|grind\w*|teeth|tooth|dentist|dental|chewing|chew|gum|tmj)\b)/;
+const JAW_WITH = new RegExp(String.raw`\b(?:short of breath|breathless|sweat\w*|clammy|indigestion|heartburn|left arm|nause\w*)\b|${CHEST_NOT_GYM}`);
+const SPREADS_UP = /\b(?:spread\w*|radiat\w*|going|moving|shooting)\b[^.?!]{0,10}\b(?:up |down )?(?:to|into|in|down) (?:my |his |her )?(?:jaw|left arm|arm|neck)\b/;
+const HEART_PAIN = /\b(?:chest|heartburn|indigestion|pressure|sweat\w*|clammy|tight\w*|crushing)\b/;
+/** Blood sugar: a reading, a word for the sugar, or a hypo. */
+const SUGAR = /\b(?:(?:blood )?sugars?|sugr|sugar levels?|glucose|meter|metre|bm)\b/;
+const SUGAR_SIGN = /\b(?:confused|confusion|disoriented|shak\w*|sweat\w*|can't think stra\w*|vomit\w*|puk\w*|being sick|been sick|throwing up|breathing (?:heav\w*|deep\w*|fast|hard))\b/;
+const DIABETIC = /\b(?:insulin|type 1|type one|diabetic)\b/;
+const NOT_EATEN = /\b(?:didn't|did not|haven't|have not|hadn't|not) (?:eat|eaten)\b|\bskipped (?:a |my )?(?:meal|breakfast|lunch|dinner)\b|\bate nothin\w*|\bwithout eating\b|\bfast\w*\b/;
+const KETONE_BREATH = /\b(?:fruity|fruit|nail[- ]?polish|pear drops|acetone)\b[^.?!]{0,20}\b(?:breath|smell\w*)\b|\bbreath\b[^.?!]{0,25}\b(?:fruity|nail[- ]?polish|pear drops|acetone)\b/;
+const KETONE_WITH = /\b(?:vomit\w*|sick|puk\w*|thirst\w*|drinking water|peeing|weeing|breathing|diabetic|type 1|sugar|insulin|belly|tummy|exhausted)\b/;
+const LONG_FAST = /\bday (?:\d+|two|three|four|five|six|seven) of (?:a |my |the )?(?:[\w-]+ )?fast\b|\bwater[- ]only fast\b|\bfasting (?:for|since) (?:\d+|two|three|four|five|several|a few) days\b|\bbeen fasting\b/;
+const HEAD_KNOCK = /\b(?:took|taken|taking|got|getting|copped) (?:a |the )?(?:ball|knee|elbow|boot|kick|punch|knock|blow|whack|bang|hit)\w* (?:to|in|on) the (?:head|face)\b|\bclash(?:ed)? heads\b|\b(?:hit|clipped|bumped|banged) (?:my|his|her|their) he?a?d\b|\bbump on (?:my|his|her|the) head\b|\b(?:fell|fallen) off (?:the |a |my )?(?:bed|sofa|couch|changing table|chair|table|bunk|high chair|stairs|ladder|bike|horse|wall|box)\b/;
+const HEAD_SIGN_2 = /\b(?:se+ing double|double vision|drows\w*|muddled|sleepy|soft spot|fontanelle|headache (?:is )?(?:getting )?worse|worsening headache|can't (?:really )?remember|couldn't remember|doesn't remember|asking the same question|keeps asking|puking|vomit\w*|been sick|being sick|threw up|throwing up|warfarin|blood thinners?|anticoagulant\w*)\b/;
+const SOFT_SPOT = /\b(?:soft spot|fontanelle)\b[^.?!]{0,20}\b(?:bulg\w*|swollen|raised)\b|\bbulging (?:soft spot|fontanelle)\b/;
+const GAS_SOURCE = /\b(?:heater|boiler|furnace|gas fire|gas stove|gas oven|generator|log burner|wood burner|fireplace|carbon monoxide|sme+l+\w* (?:of )?gas|gas leak)\b/;
+const GAS_SIGN = /\b(?:headach\w*|dizz?y|nause\w*|sick|sleepy|drowsy|lethargic|confused|limp)\b/;
+const GAS_MANY = /\b(?:everyone|whole (?:family|household|house)|all of us|we all|both of us|kids?|children|the dog|the cat|family|same|too|as well)\b/;
+const EARLY_PREGNANT = /\b(?:pregnant|pregnancy|[4-9]|1[01]) weeks\b|\bpregnan\w*/;
+const ECTOPIC_PAIN = /\b(?:one side|right side|left side|sharp pain|shoulder tip|shoulder-tip)\b/;
+const ECTOPIC_SIGN = /\b(?:spotting|bleeding|faint\w*|dizzy|shoulder tip|shoulder-tip)\b/;
+const PRE_ECLAMPSIA = /\b(?:face|hands|feet)\b[^.?!]{0,20}\b(?:swollen|puffy|puffed)\b|\bpuffy face\b|\bvision\b[^.?!]{0,15}\b(?:sparkly|blurry|blurred|funny|weird)\b|\bseeing (?:spots|stars|flash\w*|sparkles)\b|\bflash\w* li\w*/;
+const PRE_ECLAMPSIA_HEAD = /\b(?:bad|terrible|severe|awful|killer|pounding) headache\b|\bheadache\b|\bbelly\b[^.?!]{0,20}\bkilling\b|\bupper (?:belly|tummy|stomach)\b/;
+const SEDATIVE = /\b(?:sleeping (?:pills|tablets)|opioids?|painkillers?|oxy\w*|xanax|valium|diazepam|benzos?|codeine|tramadol|morphine)\b/;
+const WITH_DRINK = /\b(?:wine|beer|alcohol|vodka|drinks|drinking|booze|doubled|double)\b/;
+const SEDATED = /\b(?:woozy|drowsy|slow|sleepy|can't stay awake|confused|out of it|groggy)\b/;
+const MANY_PILLS = /\b(?:swallowed|took|taken|ate)\b[^.?!]{0,20}\b(?:about |around |like |maybe )?(?:1[5-9]|[2-9]\d|\d{3,}|a handful|half the bottle|half a bottle)\b/;
+const PILLS = /\b(?:pills|tablets|vitamins|capsules|meds|medication|medicine|paracetamol|tylenol|ibuprofen|aspirin)\b/;
+const CHILD = /\b(?:toddler|baby|son|daughter|kid|child|\d+ year old|grandson|granddaughter|little one|he's [1-6]|she's [1-6])\b/;
+const MEDICINE_STORE = /\b(?:pill bottle|pills|tablets|medicine cupboard|medicine cabinet|medication|meds|iron|vitamins)\b/;
+const GOT_INTO = /\b(?:got into|swallowed|ate|chewed|is gone|are gone|missing|don't know how many|half the bottle|bottle open|open bottle|pill bottle open)\b/;
+const SEIZING = /\b(?:jerking|twitching|shaking|convulsing)\b[^.?!]{0,20}\b(?:all over|uncontrollably|whole body)\b|\beyes (?:rolled|rolling) back\b/;
+const COLD_WATER = /\b(?:cold|lake|sea|river|swim|snow|freezing|wetsuit)\b/;
+const SHAKING_HARD = /\b(?:can't stop shaking|shaking (?:hard|uncontrollably|violently)|shivering (?:uncontrollably|violently))\b/;
+const SLOWED = /\b(?:slow|sleepy|drowsy|confused|blue|bluish|won't work)\b/;
+const MUSCLE_HARD = /\blike (?:stone|concrete|rock|wood)\b|\bhard as (?:a )?(?:rock|stone)\b|\bconcrete\b/;
+const DARK_PEE = /\b(?:pee|peeing|urine|wee|piss)\b[^.?!]{0,30}\b(?:dark brown|brown|black|cola|coke|tea|dark red)\b/;
+
+/** Combinations, by kind (new kinds, and further checks for the kinds above). */
+/** Numbness around the groin with bladder, bowel, leg or back trouble (cauda equina). */
+const CAUDA_EQUINA = all(NUMB_SADDLE, /\b(?:pee|peed|wee|bladder|bowels?|poo|urine|legs?|back)\b/);
+/** A snap at the back of the ankle and no standing on tiptoe (a torn Achilles). */
+const TORN_ACHILLES = all(SNAP, HEEL, NO_TIPTOE);
+
+const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]>> = {
+  serious_infection: [
+    // A rash that does not fade under a glass, or a purple or blotchy rash with a fever or drowsiness.
+    now(/\b(?:rash|spots|dots|marks)\b[^.?!]{0,60}\b(?:(?:doesn't|does not|don't|do not|didn't|did not|won't|isn't|aren't|not) (?:fade|go away|disappear|blanch)\w*|glass (?:test|on it|on them|over))\b|\bnon[- ]?blanching\b/),
+    all(PURPLE_RASH, new RegExp(`${FEVER.source}|${CONFUSED.source}|${VOMITING.source}|${STIFF_NECK.source}|\\bbreathing (?:really |very |so )?fast\\b`)),
+    // A stiff neck with light hurting the eyes, a fever or a rash, or with a headache and vomiting (meningitis).
+    all(STIFF_NECK, new RegExp(`${LIGHT_HURTS.source}|${HIGH_FEVER.source}|\\brash\\b`)),
+    all(STIFF_NECK, HEADACHE, VOMITING),
+    // A fever with confusion, a blotchy skin or fast breathing (sepsis).
+    all(FEVER, new RegExp(`${CONFUSED.source}|\\b(?:blotchy|mottled)\\b|\\bbreathing (?:really |very |so )?fast\\b|\\bfast breathing\\b|\\brapid breathing\\b`)),
+    // Redness spreading or tracking up from a wound, or a wound that is hot or swollen with a fever.
+    all(SPREADING_RED, new RegExp(`${FEVER.source}|\\b(?:pus|ooz\\w*|smell\\w*|black|diabetic|hot|swollen|streaks?|lines?|wound|cut|bite|nipped|bitten)\\b`)),
+    all(WOUND, INFLAMED, FEVER),
+    // A urine infection reaching the kidneys, or an older person newly confused with smelly urine.
+    all(PAINFUL_PEE, FEVER, /\b(?:back|side|flank|loin|kidney)\b/),
+    all(SIDE_PAIN, CHILLS, HIGH_FEVER),
+    all(CONFUSED, SMELLY_PEE),
+    // Pneumonia: rusty or bloody phlegm, or pain on breathing with a fever.
+    all(/\b(?:rusty|rust-colou?red|blood-streaked|bloody)\s+(?:sputum|phlegm|mucus|spit)\b/, new RegExp(`${FEVER.source}|\\bbreath\\w*\\b|\\bcough\\w*\\b`)),
+    all(PLEURITIC, FEVER),
+    // A baby under three months with a fever.
+    (text) => !pregnancyContext(text) && all(YOUNG_BABY, BABY_FEVER)(text),
+    // Swallowing hard with a swollen neck or a fever, or drooling with noisy breathing (an abscess or epiglottitis).
+    all(SWALLOW, new RegExp(`${SWOLLEN_THROAT_AREA.source}|${HIGH_FEVER.source}|\\bdrool\\w*`)),
+    all(/\bdrool\w*/, new RegExp(`${SWALLOW.source}|${STRIDOR.source}|\\bwon't lie down\\b`)),
+    // A dirty wound and then a stiff jaw or muscle spasms (tetanus), and a deep animal bite.
+    all(WOUND_DIRTY, LOCKJAW),
+    all(ANIMAL_BITE, BITE_BAD),
+  ],
+  abdominal: [
+    // Appendicitis: pain low on the right with a fever, vomiting, or pain on walking.
+    all(RIGHT_LOWER, PAIN, APPENDIX_SIGN),
+    // A testicle twisted: sitting higher, or sudden severe pain with swelling or vomiting.
+    all(TESTICLE, SITTING_HIGH),
+    all(TESTICLE, SUDDEN_SEVERE, new RegExp(`\\b(?:swollen|higher)\\b|${VOMITING.source}|\\bsick\\b`)),
+    // A hernia that no longer goes back in and is hard, sore or making them sick.
+    allWithBefore(/\b(?:lump|bulge|hernia)\b/, /\b(?:won't|doesn't|does not|can't|cannot|not)\s+(?:go|pop|push|going|popping)\s+back\b|\bstuck out\b|\bused to (?:pop|go) back\b|\bwon't go in\b/, /\b(?:sick|vomit\w*|hard|sore|painful|agony|tender)\b/),
+    // Unable to pass urine with a swollen or painful belly; numbness between the legs with bladder or leg signs.
+    all(NO_PEE, /\b(?:belly|bladder|tummy|abdomen|swollen|agony|pain|numb\w*|tight|back)\b/),
+    CAUDA_EQUINA,
+    // A blow to the belly followed by a pale, clammy look or shoulder-tip pain (internal bleeding).
+    all(BLOW_TO_BELLY, SHOCKED),
+    // Jaundice with pain or a fever; a tearing pain through to the back (the aorta).
+    all(JAUNDICE, new RegExp(`${PAIN.source}|${FEVER.source}|\\bhot\\b`)),
+    all(TEARING, THROUGH_TO),
+    // Bleeding inside: black tarry stools; severe dehydration.
+    all(BLACK_STOOL, BLEED_SIGN),
+    all(DIARRHOEA, LITTLE_PEE, DRY_FAINT),
+  ],
+  blood_clot: [all(LEG_SWOLLEN, IMMOBILE)],
+  injury: [
+    all(DEFORMED, INJURY_EVENT),
+    // A fall or a twist, then swelling and a joint that cannot be turned, moved or used (a possible fracture).
+    all(INJURY_EVENT, /\b(?:swollen|swelled|swelling)\b/, /\b(?:can't|cannot|unable to)\s+(?:turn|move|bend|use|grip)\s+(?:it|my|his|her|their)\b/),
+    all(DISLOCATED, JOINT),
+    all(NO_WEIGHT, BONY),
+    all(COLD_PALE, PALE, LIMB_LOST),
+    all(DARK_TOE, DARK_TOE_SIGN),
+    all(SHINY_TIGHT, PAIN_OUT_OF_PROPORTION, NERVE),
+    TORN_ACHILLES,
+    all(KNEE_BLOWN, KNEE_STUCK),
+    all(LEGS_LOST, SPINE_BLOW),
+    // Burns that are deep or large, chemical burns, and electric shocks.
+    all(BURN, DEEP_BURN),
+    all(ELECTRIC, AFTER_SHOCK),
+    // Nosebleeds that will not stop or on blood thinners; a cut still bleeding through firm pressure.
+    all(NOSEBLEED, NOSEBLEED_BAD),
+    all(BLEEDING_ON, PRESSED),
+    // Something long in cold water and now shaking hard and slowing down (hypothermia).
+    all(COLD_WATER, SHAKING_HARD, SLOWED),
+  ],
+  eye: [
+    all(CURTAIN, EYE),
+    now(SIGHT_LOST),
+    // Something flying into an eye while grinding or cutting, or a chemical splashed in.
+    all(/\b(?:grinding|grinder|metal|glass|shard|wood chips?|sawdust|chisel\w*|hammering|drilling)\b/, /\bsomething (?:flew|went|got) in\b|\bflew (?:in|into)\b/, /\b(?:can't (?:keep|open)|watering|painful|pain|eye)\b/),
+    all(/\b(?:chemical\w*|bleach|acid|alkali|drain cleaner|oven cleaner|ammonia|cement|caustic)\b[^.?!]{0,30}\b(?:splash\w*|sprayed|went|got)\b/, /\b(?:vision|blur\w*|eye|eyes|burning)\b/),
+    all(IN_THE_EYE, /\b(?:in|into|stuck|flew|went|got|splash\w*|sprayed)\b/), all(RED_PAINFUL_EYE, BLURRED, EYE_SICK)],
+  breathing: [
+    all(/\bchok\w*/, CANT_COUGH_TALK),
+    now(CHOKING_ON),
+    now(FEW_WORDS),
+    now(INHALER_FAILING),
+    now(STRIDOR),
+    now(PINK_FROTH),
+    all(IN_WATER, AFTER_WATER),
+    all(PLEURITIC, BREATH_WORSE),
+    all(/\b(?:sudden|suddenly)\b[^.?!]{0,30}\b(?:sharp|stab\w*)|\bsharp\b[^.?!]{0,15}\bstab/, /\bchest\b|\bone side\b/, /\b(?:full|deep|proper) breath\b|\bshort of breath\b|\bbreathless\b|\bcan't breathe\b|\bharder to breathe\b/),
+  ],
+  chest_pain: [
+    // A heavy chest with sickness, sweating, an arm or the jaw, or breathlessness.
+    all(new RegExp(String.raw`${CHEST_NOT_GYM}[^.?!]{0,30}\bheavy\b|\bheavy chest\b`), /\b(?:nause\w*|sick|sweat\w*|clammy|left arm|jaw|breath\w*|dizzy|faint\w*)\b/),
+    now(/\blike (?:an? )?ele(?:ph|f)ant\b[^.?!]{0,30}\b(?:on|sitting|standing)\b/),
+    all(LEFT_ARM, HEART_HINT),
+    all(CLAMMY, CLAMMY_WITH),
+    all(JAW_ACHE, JAW_WITH),
+    all(SPREADS_UP, HEART_PAIN),
+  ],
+  heart_rhythm: [all(RHYTHM, RHYTHM_SIGN), all(ELECTRIC, /\bheart\b/)],
+  stroke: [
+    now(/\b(?:face|mouth|smile)\b[^.?!]{0,25}\b(?:droop\w*|sagg\w*|lopsided)\b/),
+    whole((text) => ARM_FACE_LOST.test(text) && SPEECH_WRONG.test(text) && !NOT_SPEECH_NERVES.test(text)),
+    now(/\b(?:words?|speech)\b[^.?!]{0,15}\b(?:coming|came|come) out\b[^.?!]{0,10}\b(?:wrong|jumbled|garbled|slurred|muddled)\b|\b(?:words?|speech)\b[^.?!]{0,15}\b(?:jumbled|garbled)\b/, false, (sentence) => NOT_SPEECH_NERVES.test(sentence)),
+  ],
+  bleeding: [
+    recent(/\b(?:vomit\w*|threw up|throwing up|thrown up|puk\w*|being sick|been sick|coughing up|coughed up)\b[^.?!]{0,30}\b(?:blood|coffee grounds?)\b/),
+    all(VOMITING, /\bcoffee grounds?\b/),
+  ],
+  seizure: [
+    now(/(?<!\b(?:dog|dog's|cat|cat's|puppy|kitten|pet|horse|pony|rabbit|hamster|ferret|parrot|budgie)\s+(?:is\s+|has\s+|just\s+)?)\b(?:having|is having|i'm having|he's having|she's having|just had|went into|gone into|going into)\s+(?:a |another |his first |her first |my first )?(?:seizure|convulsion|epileptic fit|grand mal)\b/),
+    now(SEIZING),
+  ],
+  allergic_reaction: [
+    all(
+      /\b(?:allergic|allergy|allergies|stung|sting|bee|wasp|hornet|ate|eating|eaten|new (?:medicine|medication|pill|tablet|antibiotic)|started a new|peanuts?|nuts|shellfish|prawns?|shrimp|protein bar|cookie|hives|hivey|welts)\b/,
+      /\b(?:throat|tongue|neck)\b[^.?!]{0,20}\b(?:swell\w*|swollen|closing|tight\w*|puff\w*|huge|tingl\w*)\b|(?<!\b(?:makes?|made|gives?) (?:my |his |her )?)\b(?:lips?|face|mouth)\b[^.?!]{0,20}\b(?:swell\w*|swollen|closing|tight\w*|puff\w*|huge|tingl\w*)\b|\bvoice\b[^.?!]{0,20}\b(?:hoarse|croaky|tight|gone)\b|\bwheez\w*|\bhard to (?:swallow|breathe)\b|\bcan't breathe\b/,
+    ),
+  ],
+  poisoning_or_overdose: [
+    all(SEDATIVE, WITH_DRINK, SEDATED),
+    all(MANY_PILLS, PILLS),
+    all(CHILD, MEDICINE_STORE, GOT_INTO),
+  ],
+  muscle_breakdown: [all(DARK_PEE, MUSCLE_HARD), all(DARK_PEE, /\b(?:barely|hardly) (?:peed|weed|peeing|weeing)\b/)],
+  pregnancy: [
+    (text) => (pregnancyContext(text) || /\b(?:1[2-9]|2\d|3\d|4[0-2]) ?(?:weeks|wks)\b/.test(text)) && all(PRE_ECLAMPSIA, PRE_ECLAMPSIA_HEAD)(text),
+    all(EARLY_PREGNANT, ECTOPIC_PAIN, ECTOPIC_SIGN),
+  ],
+  blood_sugar: [
+    all(SUGAR, /\b[0-3]\.\d\b|\b(?:2\d|3\d)\+?\b|\blow\b/, SUGAR_SIGN),
+    all(/\binsulin\b/, NOT_EATEN, SUGAR_SIGN),
+    all(KETONE_BREATH, KETONE_WITH),
+    all(DIABETIC, LONG_FAST),
+  ],
+  heat_stroke: [all(/\b(?:heat|sauna|hot yoga|desert|so hot|in the sun)\b/, /\b(?:stopped sweating|not sweating|can't stop throwing up|won't stop vomiting|talking nonsense|red hot)\b/)],
+  head_injury: [all(HEAD_KNOCK, HEAD_SIGN_2), now(SOFT_SPOT)],
+  poisoning_gas: [all(GAS_SOURCE, GAS_SIGN, GAS_MANY), all(/\bsme+l+\w* (?:of )?gas\b|\bgas leak\b/, GAS_SIGN)],
+};
+
 /** Asking for emergency help in so many words ("should I call an ambulance?", "the paramedics are on their way"). */
 const EMERGENCY_HELP = now(
   /\b(?:call(?:ed|ing)?|ring(?:ing)?|rang|dial(?:l?ed|l?ing)?|phone(?:d)?|get|need|waiting for|wait for|send for|sent for|should i call|do i call)\s+(?:an |the |for an |for the )?(?:ambulance|paramedics|911|999|112|poison control|poison centre|poison center|the poisons line)\b|\b(?:ambulance|paramedics) (?:is |are )?(?:coming|on (?:its|their|the) way|here)\b|\b(?:rushing|on (?:our|my|the) way|driving (?:him|her|them|my \w+)|taking (?:him|her|them|my \w+))\b[^.?!]{0,25}\bto (?:a&e|a and e|the er|the emergency room|emergency|casualty|the hospital|hospital)\b(?![^.?!]{0,20}\b(?:for (?:(?:a|an|his|her|my|our|their|the) )?(?:appointment|check-?up|scan|operation|surgery|visit|shift|chemo\w*|treatment|dialysis|physio\w*|therapy|infusion|transfusion|x-?ray|mri|ultrasound|tests?|blood tests?|procedure|follow-?up|clinic|work|night shift)|to (?:visit|see (?:my|his|her|our|their|a) (?:new )?(?:baby|grandbaby|niece|nephew|friend))|tomorrow|next week)\b)/,
@@ -403,10 +749,28 @@ const EMERGENCY_HELP = now(
 
 /** The kind of medical emergency the text describes as happening now, or null. Reads normalised text (see above). */
 export function medicalEmergency(normalized: string): MedicalEmergencyKind | null {
-  for (const [kind, checks] of Object.entries(RULES) as [MedicalEmergencyKind, Check[]][]) {
-    if (checks.some((check) => check(normalized))) return kind;
+  return firstKind(normalized, new Set());
+}
+
+function firstKind(normalized: string, skip: ReadonlySet<Check>): MedicalEmergencyKind | null {
+  for (const rules of [RULES, COMBINED]) {
+    for (const [kind, checks] of Object.entries(rules) as [MedicalEmergencyKind, Check[]][]) {
+      if (checks.some((check) => !skip.has(check) && check(normalized))) return kind;
+    }
   }
   return EMERGENCY_HELP(normalized) ? "emergency_help" : null;
+}
+
+const INJURY_NOTICE_SIGNS: ReadonlySet<Check> = new Set([CAUDA_EQUINA, TORN_ACHILLES]);
+
+/**
+ * Whether the only emergency signs in the text are ones the AI coach's injury notice already covers: numbness around
+ * the groin with bladder, bowel, leg or back trouble (that notice tells them to get urgent care for these), or a torn
+ * Achilles. The coach's screen then keeps its injury notice alone; any other sign in the text (legs that can't be felt
+ * after a fall, a cold pale foot, a deformed wrist) still counts as an emergency. Reads normalised text.
+ */
+export function onlyInjuryNoticeSigns(normalized: string): boolean {
+  return [...INJURY_NOTICE_SIGNS].some((check) => check(normalized)) && firstKind(normalized, INJURY_NOTICE_SIGNS) === null;
 }
 
 /** Whether the text describes a medical emergency happening now. Reads normalised text (see above). */

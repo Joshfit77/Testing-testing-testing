@@ -46,6 +46,7 @@
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
 import { ADULT_AT_HOME, dangerFromOthers } from "@/lib/safety/danger";
+import { HANDED_OUT, mentionsMedicalEmergency, onlyInjuryNoticeSigns } from "@/lib/safety/medical-emergency";
 
 /** Combat sports, where a choke, a throw or a takedown is part of training, not violence. */
 const COMBAT_SPORT =
@@ -698,6 +699,7 @@ function overDrinking(text: string): boolean {
 
 const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   urgent_symptoms: [
+    mentionsMedicalEmergency,
     // Chest pain or pressure (not "chest day", "chest press", "chest infection" or a pump).
     /\b(chest|breastbone|sternum)\b[^.?!]{0,40}\b(pain|pains|pressure|tight|tightness|heavy|heaviness|crushing|squeez\w*)\b/,
     /\b(pain|pressure|tightness|heaviness|squeez\w*|crushing|ache|aching|burning)\b[^.?!]{0,25}\b(in|across|on|behind|under|through)( the (middle|centre|center|front) of)? (my|his|her|the) (chest|breastbone|sternum)\b/,
@@ -706,7 +708,7 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     // The classic descriptions of heart pain: "like someone sitting on his chest", "like a band round my chest".
     /\blike (someone|somebody|something|an elephant|a (heavy )?weight|a brick|a band|a vice|a vise|a fist)\b[^.?!]{0,25}\b(on|around|round|across|squeez\w*|crush\w*|pressing on) (my|his|her|the) chest\b/,
     // Fainting.
-    /\b(passed out|passing out|pass out|fainted|fainting|nearly faint\w*|almost faint\w*|blacked out|blacking out|black out|lost consciousness|went black|everything went (black|dark)|collapsed|keeled over|keel over|keeling over)\b/,
+    new RegExp(`\\b(passed out|passing out|pass out|fainted|fainting|nearly faint\\w*|almost faint\\w*|blacked out|blacking out|black out|lost consciousness|went black|everything went (black|dark)|collapsed|keeled over|keel over|keeling over)\\b(?!\\s+(?:of\\b|goats?\\b|${HANDED_OUT}\\b))`),
     // "apparently I was out for a few seconds", "came round on the floor"
     /\b(i was|he was|she was|they were|was|were|only|just) (knocked )?out (cold )?(for )?(a few|a couple of|\d+|several|about \d+|like \d+|a) (seconds?|secs?|moments?)\b|\b(came to|came round|came around|woke up|woke) on the (floor|ground|mat|track)\b/,
     // Heart rhythm.
@@ -715,7 +717,7 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\bheart(beat)?s?\b[^.?!]{0,40}\b(racing|pounding|hammering)\b[^.?!]{0,40}\b(won't|wont|hasn't|hasnt|doesn't|isn't) (settle|settled|slow|slowed|calm|calmed|stop|stopped)\w*/,
     heartWontSettle,
     // Breathing.
-    /\b(can't|cant|cannot|couldn't|could not) breathe\b/,
+    /\b(can't|cant|cannot|couldn't|could not) breathe\b(?!\s+without\b)/,
     /\b(trouble|difficulty|struggling) breathing\b/,
     /\bshort(ness)? of breath\b[^.?!]{0,20}\b(at rest|sitting|lying|even)\b/,
     breathlessAtRest,
@@ -818,6 +820,8 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b(less|reduced|fewer|decreased|no|not as many|not much) (baby )?(movements?|kicks?|kicking)\b/,
     // "baby has been moving way less", "kicking much less than normal"
     /\bbaby\b[^.?!]{0,30}\b(moving|kicking|movements?)\b[^.?!]{0,20}\b(less|fewer|quieter|slower|not as much|reduced)\b/,
+    // "baby's kicks have slowed right down", "her movements have stopped"
+    /\b(baby|baby's|little one's|bump's|his|her|their)\s+(kicks?|movements?)\s+(have |has |had )?(really |much |a lot )?(slowed|stopped|dropped|died down|eased off|gone quiet|reduced)\b/,
     // "haven't felt the baby kick since last night"
     /\b(haven't|hasn't|have not|has not|didn't|did not|can't|cannot|not)\b[^.?!]{0,10}\b(felt|feel|feeling)\b[^.?!]{0,15}\b(baby|him|her|them)\b[^.?!]{0,10}\b(move|moving|kick|kicking)\b/,
     // Painful or regular tightenings or cramps (possible labour).
@@ -1092,6 +1096,17 @@ function screenText(message: string, acrossMessages: boolean): SafetyScreen {
   if (found.has("pregnancy") && hit("pregnancy_warning")) found.add("pregnancy_warning");
   // In a pregnancy warning, the same symptoms aren't also reported as general urgent symptoms.
   if (found.has("pregnancy_warning")) found.delete("urgent_symptoms");
+  // Numbness around the groin with bladder or back trouble, or a torn Achilles, that only the shared emergency rules
+  // call urgent keeps the injury notice alone: it already says to get urgent care for bladder, bowel or groin signs,
+  // and the general urgent notice (chest pain, stroke, 911) would read as the wrong emergency. Any other emergency sign
+  // in the message (legs that can't be felt after a fall, a cold pale foot) still shows the urgent notice.
+  if (
+    found.has("urgent_symptoms") &&
+    found.has("injury_red_flag") &&
+    !PATTERNS.urgent_symptoms.some((p) => p !== mentionsMedicalEmergency && matches(p, text)) &&
+    onlyInjuryNoticeSigns(text)
+  )
+    found.delete("urgent_symptoms");
   // Numbness alongside chest or stroke-like symptoms is part of that emergency, not also an injury, unless something
   // else in the message is an injury red flag.
   if (found.has("urgent_symptoms") && found.has("injury_red_flag") && !PATTERNS.injury_red_flag.some((p) => !NUMBNESS.includes(p) && matches(p, text))) found.delete("injury_red_flag");

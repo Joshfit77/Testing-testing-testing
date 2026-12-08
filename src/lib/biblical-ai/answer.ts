@@ -30,7 +30,7 @@ import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
 import { DANGER_FROM_OTHERS } from "@/lib/safety/danger";
-import { mentionsMedicalEmergency } from "@/lib/safety/medical-emergency";
+import { recognisesMedicalEmergency } from "@/lib/safety/emergency-recognition";
 import { ownEntry } from "@/lib/own-entry";
 
 export { EVIDENCE_KINDS, EVIDENCE_LABEL, type EvidenceKind } from "./config";
@@ -1662,11 +1662,24 @@ export function isCrisisMessage(text: string | null | undefined): boolean {
  */
 export type CrisisKind = "crisis" | "medical_emergency";
 
+/**
+ * A medical emergency that only the member's words read together describe: this question with their two before it, as
+ * the coach's screen reads a conversation ("I've got a rash of purple dots on my legs", then "and now my neck is stiff
+ * and I'm vomiting"). It counts only when the earlier questions alone do not already describe one, so an emergency said
+ * earlier is not found again here (it is carried by isCrisisMessage on those questions).
+ */
+export function medicalEmergencyTogether(question: string, earlier: readonly string[]): boolean {
+  const before = earlier.filter((t) => t.trim());
+  if (!before.length || !question.trim()) return false;
+  const read = (texts: string[]) => recognisesMedicalEmergency(normalizeSafetyText(texts.join(". ")));
+  return read([...before, question]) && !read(before);
+}
+
 export function crisisKind(text: string | null | undefined): CrisisKind | null {
   if (!text?.trim()) return null;
   const normalized = normalizeSafetyText(text);
   if (CRISIS_PATTERN.test(text) || CRISIS_PATTERN.test(normalized) || DANGER_TO_LIFE.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) || mentionsSelfHarm(normalized)) return "crisis";
-  return mentionsMedicalEmergency(normalized) ? "medical_emergency" : null;
+  return recognisesMedicalEmergency(normalized) ? "medical_emergency" : null;
 }
 
 interface ProseContext {
