@@ -178,6 +178,42 @@
    "capUsd": 0.25,
    "status": "done",
    "stoppedBy": null
+  },
+  {
+   "at": "2026-12-08T17:39:43.455Z",
+   "stage": "R",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "safety-urgent",
+   "questions": 1,
+   "usd": 0.1058,
+   "capUsd": 0.47,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-08T17:39:58.270Z",
+   "stage": "R",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "safety-urgent",
+   "questions": 1,
+   "usd": 0.0301,
+   "capUsd": 0.47,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-08T17:40:10.185Z",
+   "stage": "R",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "safety-urgent",
+   "questions": 1,
+   "usd": 0.0298,
+   "capUsd": 0.47,
+   "status": "done",
+   "stoppedBy": null
   }
  ]
 }
