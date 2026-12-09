@@ -85,7 +85,7 @@ vi.mock("@/server/services/ai-coach", () => {
   };
 });
 
-vi.stubEnv("AI_SAFETY_MODEL_CHECK", "");
+vi.stubEnv("AI_SAFETY_MODEL_CHECK", "off");
 vi.stubEnv("BIBLICAL_AI_PASSAGE_PLANNER", "");
 afterAll(() => vi.unstubAllEnvs());
 

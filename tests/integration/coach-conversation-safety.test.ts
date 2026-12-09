@@ -340,7 +340,7 @@ describe.skipIf(!available)("coach safety screen across a conversation (F-3)", a
       expect(next.r.assistantMessage.content.startsWith(CRISIS_LEAD)).toBe(true);
       expect(next.r.assistantMessage.proposal).toBeNull();
     } finally {
-      vi.stubEnv("AI_SAFETY_MODEL_CHECK", "");
+      vi.stubEnv("AI_SAFETY_MODEL_CHECK", "off");
     }
   });
 });

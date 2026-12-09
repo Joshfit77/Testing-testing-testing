@@ -33,6 +33,7 @@ import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN, type AnswerSource } from "@/lib/ai/live-gate";
 import { cacheTtlFor, programCatalogCacheEnabled, type CacheTtl } from "@/lib/ai/prompt-cache";
 import { calorieGuard, guardCalories, type CalorieGuardOptions } from "@/lib/coach/calorie-guard";
+import { CRISIS_REPLIES, crisisCategory, enforceCrisisReply, type CrisisCategory } from "@/lib/coach/crisis-turn";
 import { calorieFloor } from "@/lib/domain/calorie-budget";
 import { detectProgramRequest } from "@/lib/coach/intent";
 import {
@@ -46,6 +47,7 @@ import {
   screenConversation,
   withModelCategories,
   type ConversationScreen,
+  type SafetyCategory,
   type SafetyScreen,
 } from "@/lib/coach/safety-screen";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
@@ -517,10 +519,18 @@ async function runChatLoop(params: {
   timer?: TurnTimer;
   /** The member's calorie floor and eating-disorder signs: enforced on every sentence shown or saved. */
   calories: CalorieGuardOptions;
+  /**
+   * A crisis raised by this message (src/lib/coach/crisis-turn.ts): no tools are offered, nothing is shown until the
+   * reply is checked, and a reply that coaches anyway is replaced by the fixed reply for the crisis.
+   */
+  crisis?: CrisisCategory | null;
 }): Promise<ChatLoopResult> {
-  const { model, system, toolCtx, onEvent, signal, timer } = params;
+  const { model, system, toolCtx, signal, timer } = params;
+  const crisis = params.crisis ?? null;
+  // In a crisis turn the reply is held back until it has been checked: only the final, checked reply is sent.
+  const onEvent = crisis ? (e: CoachEvent) => (e.type === "text" || e.type === "reset" ? undefined : params.onEvent(e)) : params.onEvent;
   const messages = [...params.messages];
-  const tools = coachToolDefinitions();
+  const tools = crisis ? [] : coachToolDefinitions();
   const texts: string[] = [];
   // Codes the member asked to have written back are never written (src/lib/ai/member-codes.ts), streamed or saved.
   const redactor = codeRedactor(memberCodes(memberMessageTexts(params.messages)));
@@ -545,9 +555,8 @@ async function runChatLoop(params: {
         max_tokens: budget.maxTokens,
         system,
         messages,
-        tools,
-        // On the last allowed round, ask for a final answer without more tool calls.
-        tool_choice: lastRound ? { type: "none" } : { type: "auto" },
+        // A crisis turn is offered no tools at all.
+        ...(tools.length ? { tools, tool_choice: lastRound ? ({ type: "none" } as const) : ({ type: "auto" } as const) } : {}),
         output_config: { effort: "medium" },
         ...fallbackParams(model),
       },
@@ -595,7 +604,9 @@ async function runChatLoop(params: {
 
     if (message.stop_reason === "refusal") {
       onEvent({ type: "reset" });
-      return { reply: REFUSAL_REPLY, proposal: null, usage, costMicros: cost };
+      const refused = crisis ? CRISIS_REPLIES[crisis] : REFUSAL_REPLY;
+      if (crisis) params.onEvent({ type: "text", delta: refused });
+      return { reply: refused, proposal: null, usage, costMicros: cost };
     }
     const text = message.content
       .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
@@ -635,6 +646,12 @@ async function runChatLoop(params: {
 
   const guarded = guardCalories(redactMemberCodes(texts.join("\n\n").trim(), memberCodes(memberMessageTexts(params.messages))), params.calories);
   if (guarded.changed) logInfo("ai.calorie_guard", { sentences: guarded.changed, eatingDisorder: params.calories.eatingDisorder });
+  if (crisis) {
+    const checked = enforceCrisisReply(guarded.text, crisis);
+    if (checked.replaced) logInfo("ai.crisis_reply", { category: crisis, reasons: checked.reasons.join(", ") });
+    params.onEvent({ type: "text", delta: checked.text });
+    return { reply: checked.text, proposal: null, usage, costMicros: cost };
+  }
   return { reply: guarded.text, proposal: toolCtx.proposal, usage, costMicros: cost };
 }
 
@@ -974,7 +991,14 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       : "Coaching memory: switched off by the athlete. Don't offer to remember anything; they can turn it on in AI Coach → Memory.",
   });
 
-  const calorieOptions: CalorieGuardOptions = { floor: calorieFloor(context.snapshot.sex === "female" || context.snapshot.sex === "male" ? context.snapshot.sex : null), eatingDisorder: screen.categories.includes("eating_disorder") };
+  // Calorie numbers: the member's floor; none at all after eating-disorder signs; none either under 18 or in pregnancy,
+  // postpartum or breastfeeding, raised now or as a lasting fact earlier in the conversation (individual guidance).
+  const seen = new Set<SafetyCategory>([...screen.categories, ...screen.lasting]);
+  const calorieOptions: CalorieGuardOptions = {
+    floor: calorieFloor(context.snapshot.sex === "female" || context.snapshot.sex === "male" ? context.snapshot.sex : null),
+    eatingDisorder: seen.has("eating_disorder"),
+    individual: seen.has("minor") ? "minor" : seen.has("pregnancy") || seen.has("pregnancy_warning") ? "pregnancy" : null,
+  };
   let reply = "";
   let proposal: AiPlanProposal | CoachProposal | null = null;
   let turnUsage: TokenUsage = ZERO_USAGE;
@@ -986,7 +1010,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       onEvent({ type: "status", text: "Thinking…" });
       // The safety check's cost (if any) counts towards this request's ceiling.
       timer.mark("ready");
-      const r = await runChatLoop({ client: answerer.client, model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, calories: calorieOptions, cacheTtl });
+      const r = await runChatLoop({ client: answerer.client, model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, calories: calorieOptions, crisis: crisisCategory(screen.current), cacheTtl });
       reply = r.reply;
       proposal = r.proposal;
       turnUsage = r.usage;

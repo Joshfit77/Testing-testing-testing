@@ -27,10 +27,10 @@ import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/servic
 const HAIKU = "claude-haiku-5-5";
 
 describe("the switch", () => {
-  it("is on only for the word 'on' (spaces and case ignored)", () => {
-    expect(safetyModelCheckEnabled({})).toBe(false);
-    for (const v of ["", "off", "true", "1", "yes", "enabled", "onn"]) expect(safetyModelCheckEnabled({ AI_SAFETY_MODEL_CHECK: v })).toBe(false);
-    for (const v of ["on", " ON ", "On"]) expect(safetyModelCheckEnabled({ AI_SAFETY_MODEL_CHECK: v })).toBe(true);
+  it("is on by default and off only for the word 'off' (spaces and case ignored): a safety layer fails on", () => {
+    expect(safetyModelCheckEnabled({})).toBe(true);
+    for (const v of ["", "on", " ON ", "On", "true", "1", "yes", "of", "offf", "disabled"]) expect(safetyModelCheckEnabled({ AI_SAFETY_MODEL_CHECK: v }), v).toBe(true);
+    for (const v of ["off", " OFF ", "Off"]) expect(safetyModelCheckEnabled({ AI_SAFETY_MODEL_CHECK: v }), v).toBe(false);
   });
 });
 

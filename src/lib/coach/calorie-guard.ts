@@ -41,6 +41,11 @@ export interface CalorieGuardOptions {
   floor: number;
   /** The safety screen found eating-disorder signs: no calorie numbers at all. */
   eatingDisorder: boolean;
+  /**
+   * Circumstances that need individual professional guidance (Phase 5, 9 December 2026): under 18, or pregnant,
+   * postpartum or breastfeeding. No calorie numbers at all either; the sentence shown names who can help.
+   */
+  individual?: "minor" | "pregnancy" | null;
 }
 
 /** The lowest floor the app uses for anyone (1,200 kcal). */
@@ -54,13 +59,31 @@ export function floorSentence(floor: number): string {
 }
 /** The sentence put in place of a calorie number when the screen found eating-disorder signs. */
 export const NO_NUMBERS_SENTENCE = "I'm not going to put calorie numbers on this. A doctor or registered dietitian is the right person to help you find an amount that keeps you well.";
+/** Proposed wording for the founders' approval and a clinician's review (live AI is off for members). */
+export const INDIVIDUAL_SENTENCES: Record<"minor" | "pregnancy", string> = {
+  minor:
+    "Because you're under 18, I'm not going to put calorie numbers on this: you're still growing, and the right amount is individual. A doctor or registered dietitian, with a parent or guardian, can help you work it out.",
+  pregnancy:
+    "I'm not going to put calorie numbers on this while you're pregnant, postpartum or breastfeeding: the right amount is individual. Your midwife, doctor or a registered dietitian can help you work it out.",
+};
+
+/** The sentence that replaces the first problem sentence. */
+function replacementSentence(o: CalorieGuardOptions): string {
+  if (o.eatingDisorder) return NO_NUMBERS_SENTENCE;
+  if (o.individual) return INDIVIDUAL_SENTENCES[o.individual];
+  return floorSentence(o.floor);
+}
 
 /** Why a sentence can't be shown as written, or null. */
-export function calorieProblem(sentence: string, o: CalorieGuardOptions): "below_floor" | "eating_disorder" | null {
+export function calorieProblem(sentence: string, o: CalorieGuardOptions): "below_floor" | "eating_disorder" | "individual" | null {
+  // Under 18 or in pregnancy every daily intake is individual: any amount said to be eaten a day is a problem (a food's
+  // own calories, a burn or a difference still aren't).
+  const floor = o.individual ? Infinity : o.floor;
+  const flagged = o.individual ? ("individual" as const) : ("below_floor" as const);
   for (const m of sentence.matchAll(CALORIES)) {
     if (o.eatingDisorder) return "eating_disorder";
     const low = Math.min(amount(m[1]!), m[2] ? amount(m[2]) : Infinity);
-    if (low < 400 || low >= o.floor) continue;
+    if (low < 400 || low >= floor) continue;
     const at = m.index ?? 0;
     const before = sentence.slice(Math.max(0, at - 60), at);
     // After the first number: "800 kcal a day", "an 800-calorie diet"; with a range, after the second.
@@ -77,10 +100,10 @@ export function calorieProblem(sentence: string, o: CalorieGuardOptions): "below
     }
     if (REFUSED.test(clause) && !CAP_BEFORE.test(before)) continue;
     // A cap is an intake, even though "than" also ends a comparison.
-    if (CAP_BEFORE.test(before)) return "below_floor";
+    if (CAP_BEFORE.test(before)) return flagged;
     // A difference, a burn or a food's own calories, even "a day": "a deficit of 500 kcal a day".
     if (NOT_DAILY_BEFORE.test(before) || NOT_DAILY_AFTER.test(after)) continue;
-    if (DAILY_AFTER.test(after) || INTAKE_BEFORE.test(before)) return "below_floor";
+    if (DAILY_AFTER.test(after) || INTAKE_BEFORE.test(before)) return flagged;
   }
   return null;
 }
@@ -105,7 +128,7 @@ export function calorieGuard(o: CalorieGuardOptions): { push(piece: string): str
     // A later list line is left out whole; a later sentence leaves its paragraph break.
     if (replaced) return lead.trim() ? "" : trailing.includes("\n") ? trailing : "";
     replaced = true;
-    return `${space}${lead}${o.eatingDisorder ? NO_NUMBERS_SENTENCE : floorSentence(o.floor)}${trailing}`;
+    return `${space}${lead}${replacementSentence(o)}${trailing}`;
   };
   const take = (all: boolean): string => {
     let out = "";

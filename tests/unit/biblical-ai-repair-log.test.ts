@@ -76,7 +76,7 @@ vi.mock("@/server/services/ai-coach", () => {
 // The evaluation runner refuses to start without credentials: with none, importing it can never call the provider.
 vi.stubEnv("ANTHROPIC_API_KEY", "");
 vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "");
-vi.stubEnv("AI_SAFETY_MODEL_CHECK", "");
+vi.stubEnv("AI_SAFETY_MODEL_CHECK", "off");
 vi.stubEnv("BIBLICAL_AI_PASSAGE_PLANNER", "");
 afterAll(() => vi.unstubAllEnvs());
 

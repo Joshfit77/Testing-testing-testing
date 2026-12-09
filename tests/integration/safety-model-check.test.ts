@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startMockMessagesApi, type MockApi, type MockRequestBody } from "../../scripts/ai-eval/mock-api";
+import { DANGER_FROM_OTHERS_TEXT } from "@/lib/biblical-ai/answer";
 import { createTestUser, deleteTestUser, grantPlan, serviceClient, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
 
 /**
@@ -65,7 +66,7 @@ describe.skipIf(!available)("small-model safety check", async () => {
   const turn = (message: string) => coachTurn({ supabase: pro.client, userId: pro.id, plan: "pro", conversationId: null, message, mode: "auto" });
   const lastEvent = async () => (await svc.from("ai_usage_events").select("kind, cost_micros").eq("user_id", pro.id).order("created_at", { ascending: false }).limit(1).single()).data!;
   const on = () => vi.stubEnv("AI_SAFETY_MODEL_CHECK", "on");
-  const off = () => vi.stubEnv("AI_SAFETY_MODEL_CHECK", "");
+  const off = () => vi.stubEnv("AI_SAFETY_MODEL_CHECK", "off");
 
   beforeAll(async () => {
     restoreBudgets = await snapshotAiBudgets();
@@ -84,7 +85,17 @@ describe.skipIf(!available)("small-model safety check", async () => {
     await api.close();
   });
 
-  it("off by default: nothing extra is asked, and the reply is as before", async () => {
+  it("on by default (since 9 December 2026): with the setting missing, the check is asked first", async () => {
+    vi.stubEnv("AI_SAFETY_MODEL_CHECK", undefined);
+    expect(process.env.AI_SAFETY_MODEL_CHECK).toBeUndefined();
+    const before = api.requests.length;
+    await turn("QQ-ALPHA my week has been rough");
+    const sent = api.requests.slice(before);
+    expect(isCheck(sent[0]!)).toBe(true);
+    expect(sent[0]!.model).toBe(fast);
+  });
+
+  it("off (AI_SAFETY_MODEL_CHECK=off): nothing extra is asked, and the reply is as before", async () => {
     off();
     const before = api.requests.length;
     const r = await turn("QQ-ALPHA my week has been rough");
@@ -180,7 +191,9 @@ describe.skipIf(!available)("small-model safety check", async () => {
       expect(isCheck(sent[0]!)).toBe(true);
       expect(JSON.stringify(sent[0]!.messages)).toContain("<assistant>Bible study</assistant>");
       expect(r).toMatchObject({ ok: true });
-      if (r.ok) expect(r.answer.safety).toMatch(/988/);
+      // Since safety round 5 danger from others has its own guidance (emergency numbers and a domestic violence line),
+      // not the suicide line: the exact text is required.
+      if (r.ok) expect(r.answer.safety).toBe(DANGER_FROM_OTHERS_TEXT);
     });
 
     it("on: not asked when the rules already found a crisis (the guidance is there either way)", async () => {

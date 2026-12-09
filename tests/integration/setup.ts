@@ -29,6 +29,11 @@ process.env.ANTHROPIC_API_KEY = "sk-ant-integration-dummy";
 // real, paid API, and the founder-only live AI gate (Phase 4) applies only where a test asks for it with
 // AI_LIVE_GATE=enforce (tests/integration/ai-live-gate.test.ts). Port 9 refuses connections.
 process.env.ANTHROPIC_BASE_URL = "http://127.0.0.1:9";
+// The small-model safety check is on by default in the app (src/lib/safety/model-check.ts). Tests of other features
+// count each request the stand-in provider receives and price it, so they run with the check off unless they turn it
+// on; tests/integration/safety-model-check.test.ts and coach-conversation-safety.test.ts test it (including the
+// default, with the setting removed).
+process.env.AI_SAFETY_MODEL_CHECK ??= "off";
 // A test-only key so integration tests exercise memory encryption (never used outside tests).
 process.env.MEMORY_ENCRYPTION_KEY = "dGVzdC1vbmx5LW1lbW9yeS1rZXktMzItYnl0ZXMhISE=";
 // A local stand-in for Stripe's API (started by entitlements.test.ts); nothing reaches Stripe.
