@@ -986,7 +986,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       onEvent({ type: "status", text: "Thinking…" });
       // The safety check's cost (if any) counts towards this request's ceiling.
       timer.mark("ready");
-      const r = await runChatLoop({ client: answerer.client, model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, cacheTtl, calories: calorieOptions });
+      const r = await runChatLoop({ client: answerer.client, model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, calories: calorieOptions, cacheTtl });
       reply = r.reply;
       proposal = r.proposal;
       turnUsage = r.usage;
