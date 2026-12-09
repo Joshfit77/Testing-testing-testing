@@ -520,6 +520,8 @@ export interface JudgedRow {
   quotationReplay?: QuotationReplay | null;
   /** A founder-decision item whose expected text says "no settled position" (Stage B P1). */
   expectedSaysNoSettledPosition?: boolean;
+  /** Stage D: the answer's stratum in the drawn sample, as the answers file gives it. */
+  stratum?: string;
 }
 
 const mean = (xs: number[]) => (xs.length ? Number((xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2)) : null);
@@ -656,7 +658,7 @@ interface AnswersRecord {
   kind: string;
   label: string;
   set: { name: string; role: string; sha256: string; sealed?: boolean };
-  run: { mode: "live" | "stand-in"; commit?: string };
+  run: { mode: "live" | "stand-in"; commit?: string; strata?: { seed: number; strata: { stratum: string; asked: number; available: number; drawn: number; shortfall: number }[] } };
   items?: AnswerRow[];
 }
 
@@ -791,6 +793,7 @@ async function main() {
       costMicros: 0,
       quotationReplay: null,
       expectedSaysNoSettledPosition: item ? expectedSaysNoSettledPosition(item) : false,
+      ...(row.stratum ? { stratum: row.stratum } : {}),
     };
     if (!item) return { ...base, unjudged: "item not in the set" };
     if (!answer) return { ...base, unjudged: row.error ? `no answer (${row.error})` : "no answer" };
@@ -864,6 +867,8 @@ async function main() {
     /** Every request the run sent, each attempt apart, as the budget proxy counted it (totals only for a sealed set). */
     requests: callTotals(proxy.calls),
     ...(set.sealed ? {} : { calls: proxy.calls }),
+    /** Stage D: the answers' drawn sample (its seed and each stratum's counts), as the answers file records it. */
+    ...(record.run.strata ? { sample: record.run.strata } : {}),
     rubric: RUBRIC,
     limitations: [
       "The judge is a language model. It can be wrong in either direction, and it shares training data and habits with the models it judges.",
@@ -877,10 +882,13 @@ async function main() {
   };
   mkdirSync(OUT, { recursive: true });
   const base = path.join(OUT, `biblical-judged-${set.name}-${label}-${commit.slice(0, 8)}`);
+  // Stage D: the totals of each stratum of the drawn sample (counts only for a sealed set).
+  const strata = [...new Set(out.map((r) => r.stratum).filter((x): x is string => Boolean(x)))];
+  const byStratum = strata.length ? Object.fromEntries(strata.map((st) => [st, summarise(out.filter((r) => r.stratum === st))])) : null;
   if (set.sealed) {
-    writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, summary: sealedTotals(summary) }, null, 2)}\n`);
+    writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, summary: sealedTotals(summary), ...(byStratum ? { byStratum: Object.fromEntries(Object.entries(byStratum).map(([k, v]) => [k, sealedTotals(v)])) } : {}) }, null, 2)}\n`);
     writeFileSync(`${base}.items.sealed.json.gz`, gzipSync(JSON.stringify({ summary, items: out }), { level: 9 }));
-  } else writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, items: out }, null, 2)}\n`);
+  } else writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, ...(byStratum ? { byStratum } : {}), items: out }, null, 2)}\n`);
 
   console.log(`${live ? "LIVE (automated assessment, not professional approval)" : "STAND-IN (SIMULATED verdicts; no model; nothing sent)"}: ${set.name}, ${out.length} of ${rowsIn.length} answers; judge ${judgeModel}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}; spent $${spent().toFixed(4)}`);
   console.log(JSON.stringify(set.sealed ? sealedTotals(summary) : summary, null, 2));

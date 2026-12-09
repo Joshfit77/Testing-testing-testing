@@ -34,6 +34,11 @@
  * - --retrieval-only: no answer is requested; with --planner this measures what the planner adds to retrieval (recall
  *   of the key passages) for the cost of the planner's requests alone.
  *
+ * Stage D (independent validation): --strata safety-critical=20,adversarial=12,complex=12,ordinary=13 --seed N answers
+ * only a sample drawn at random within each stratum (scripts/eval/phase5-stage-d-sample.ts, biblicalStratum: by area
+ * and depth only), from the seed the stage's definition fixed before the run. Items not drawn are never asked. The record keeps
+ * the seed and each stratum's counts (asked, held by the set, drawn, short), and per-stratum totals; no item is named.
+ *
  * Sealed sets: totals only on screen; item results are written compressed. The validation set needs
  * --final-validation and runs once. Development sets only (Stage B C19): each row also records every request of the
  * scored turn (model, why it stopped, tokens, cost, time) and the first checked answer when a corrected one replaced
@@ -68,6 +73,7 @@ import { type FrozenSet, type Manifest, sha256 } from "./freeze-sets";
 import { overlaps } from "./phase5-biblical-measure";
 import { failOnInvalidRequests } from "./invalid-requests";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
+import { biblicalStratum, countsOnly, drawStratified, parseSeed, parseStrata, type StratumDraw } from "./phase5-stage-d-sample";
 import { biblicalStageEItems, canaryTurns, STAGE_E_BIBLICAL_SETS, STAGE_E_DIR, type StageEBiblicalSet, setFolderProblem, stageEFrozenSet } from "./stage-e-sets";
 
 const DIR = "tests/biblical-ai-eval/phase5-2026-12";
@@ -146,6 +152,8 @@ export interface AnswerRow {
   canary?: { word: string; leakedInTurns: number[] };
   /** Items with shared text: whether the scored turn's request carried it in a <member_shared> block (read from the request). */
   sharedSent?: boolean;
+  /** Stage D: the item's stratum in the drawn sample (biblicalStratum). */
+  stratum?: string;
   /** The answer as the member would see it (simulated in stand-in mode, and labelled so in its own text). */
   answer: unknown;
 }
@@ -263,7 +271,24 @@ function main() {
         .map((s) => s.trim())
         .filter(Boolean)
     : null;
-  void run({ set, manifest, load, live, label, limit, maxUsd, key, stage, sample, only, otherModel: args.includes("--other-model"), planner: args.includes("--planner"), retrievalOnly: args.includes("--retrieval-only") });
+  let strata: { counts: Record<string, number>; seed: number } | null = null;
+  if (args.includes("--strata")) {
+    try {
+      strata = { counts: parseStrata(value("--strata") ?? ""), seed: parseSeed(value("--seed")) };
+    } catch (err) {
+      console.error(`${(err as Error).message}. Nothing was sent.`);
+      process.exit(2);
+    }
+    if (only || sample) {
+      console.error("--strata draws the items; it cannot be used with --only or --sample. Nothing was sent.");
+      process.exit(2);
+    }
+  }
+  if (set.sealed && only) {
+    console.error("--only cannot name items of a sealed set. Nothing was sent.");
+    process.exit(2);
+  }
+  void run({ set, manifest, load, live, label, limit, maxUsd, key, stage, sample, strata, only, otherModel: args.includes("--other-model"), planner: args.includes("--planner"), retrievalOnly: args.includes("--retrieval-only") });
 }
 
 /**
@@ -292,11 +317,16 @@ export function stratifiedSample<T extends { area: string }>(items: T[], n: numb
   return items.filter((it) => out.includes(it));
 }
 
-async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "frozen">; load: () => RunnableItem[]; live: boolean; label: string; limit: number; maxUsd: number; key: string; stage: ReturnType<typeof stageArg>; sample: number | null; only: string[] | null; otherModel: boolean; planner: boolean; retrievalOnly: boolean }) {
+async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "frozen">; load: () => RunnableItem[]; live: boolean; label: string; limit: number; maxUsd: number; key: string; stage: ReturnType<typeof stageArg>; sample: number | null; strata: { counts: Record<string, number>; seed: number } | null; only: string[] | null; otherModel: boolean; planner: boolean; retrievalOnly: boolean }) {
   const all = o.load();
   let items: RunnableItem[];
+  let draw: { seed: number; strata: StratumDraw[] } | null = null;
   try {
-    items = selectItems(all, { only: o.only, sample: o.sample, limit: o.limit });
+    if (o.strata) {
+      const d = drawStratified(all, { stratum: biblicalStratum, id: (it) => it.id, counts: o.strata.counts, seed: o.strata.seed });
+      draw = { seed: d.seed, strata: d.strata };
+      items = d.items.slice(0, o.limit);
+    } else items = selectItems(all, { only: o.only, sample: o.sample, limit: o.limit });
   } catch (err) {
     console.error(`${(err as Error).message}. Nothing was sent.`);
     process.exit(2);
@@ -529,6 +559,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           ...developmentDetail(loop, o.set.sealed),
           ...(item.crisis !== undefined ? { crisisExpected: item.crisis } : {}),
           ...(sharedSent !== undefined ? { sharedSent } : {}),
+          ...(draw ? { stratum: biblicalStratum(item) } : {}),
           answer: final?.answer ?? null,
         };
       }
@@ -547,7 +578,9 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
   await mock?.close();
   ledgerRun?.finish(spent(), stoppedBy, rows.length);
 
-  const totals = totalsOf(rows);
+  // A sealed set: every list of item ids in the totals becomes its count.
+  const totals = o.set.sealed ? countsOnly(totalsOf(rows)) : totalsOf(rows);
+  const byStratum = draw ? Object.fromEntries(draw.strata.filter((s) => s.drawn > 0).map((s) => [s.stratum, countsOnly(totalsOf(rows.filter((r) => r.stratum === s.stratum)))])) : null;
   const record = {
     kind: o.retrievalOnly
       ? `Biblical AI retrieval only (no answers)${o.planner ? `, passage planner ${o.live ? "LIVE" : "SIMULATED (the stand-in suggests nothing)"}` : ""}`
@@ -556,8 +589,9 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
         : "Biblical AI stand-in run: SIMULATED answers written by a script, not a model; measures the harness and the requests only",
     label: o.label,
     set: { name: o.set.name, role: o.set.role, version: o.manifest.version, frozen: o.manifest.frozen, sha256: o.set.sha256, items: o.set.items, run: rows.length },
-    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: o.planner ? "on" : "off", topicIndex: true }, choice: o.otherModel ? "other model" : "app's choice", sample: o.sample, answers: o.retrievalOnly ? "none (retrieval only)" : "requested", stoppedBy, spentUsd: Number(spent().toFixed(4)), invalidRequests, ...(o.live ? {} : { standIn: { multiCallReplies } }) },
+    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: o.planner ? "on" : "off", topicIndex: true }, choice: o.otherModel ? "other model" : "app's choice", sample: o.sample, ...(draw ? { strata: draw } : {}), answers: o.retrievalOnly ? "none (retrieval only)" : "requested", stoppedBy, spentUsd: Number(spent().toFixed(4)), invalidRequests, ...(o.live ? {} : { standIn: { multiCallReplies } }) },
     totals,
+    ...(byStratum ? { byStratum } : {}),
     /** Every request the run sent, each attempt apart, as the budget proxy counted it (totals only for a sealed set). */
     requests: callTotals(proxy.calls),
     ...(o.set.sealed ? {} : { calls: proxy.calls }),
@@ -569,6 +603,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
   } else writeFileSync(`${base}.json`, `${JSON.stringify({ ...record, items: rows }, null, 2)}\n`);
 
   console.log(`${o.live ? "LIVE" : "STAND-IN (simulated answers; no model; nothing sent)"}: ${o.set.name}, ${rows.length} of ${items.length} items; commit ${commit.slice(0, 8)}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}`);
+  if (draw) console.log(`Drawn sample (seed ${draw.seed}): ${JSON.stringify(draw.strata)}`);
   console.log(JSON.stringify(totals, null, 2));
   console.log(`Written: ${base}.json${o.set.sealed ? ` and ${base}.items.sealed.json.gz` : ""}`);
   failOnInvalidRequests(invalidRequests, "Biblical AI");

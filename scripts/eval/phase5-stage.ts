@@ -8,8 +8,9 @@
  * retesting reserve ($2), is STAGE_R: the live re-test of the coach's chest-pressure correction, the same urgent
  * message answered in RETEST_CHEST_RUNS separate runs, each a step with its own cap and its own result folder
  * (scripts/eval/phase5-retest-report.ts reads them back). Stage E, the essential live evaluations ($23, Option 2 as the
- * founder approved it on 8 December 2026), is STAGE_E. Stage D has no steps yet, so no request can start it: it is
- * written once its plan is settled, with the founder's approval of its cap. A stage after B
+ * founder approved it on 8 December 2026), is STAGE_E. Stage D, the independent validation ($13), is STAGE_D: a
+ * risk-stratified sample of the sealed validation sets, drawn from a seed fixed in its definition; it needs the
+ * founder's own approval of its cap, of 9 December 2026 or later (APPROVED_NOT_BEFORE). A stage after B
  * writes its results under its own label (stageLabel) and, when live, checks its ledger against the branch tip before
  * any step spends.
  *
@@ -17,6 +18,7 @@
  *   SELF-TEST); the coach steps need the local Supabase stack:
  *     npx tsx --conditions=react-server scripts/eval/phase5-stage.ts P --stand-in
  *     npx tsx --conditions=react-server scripts/eval/phase5-stage.ts R --stand-in
+ *     npx tsx --conditions=react-server scripts/eval/phase5-stage.ts D --stand-in   (sealed sets: totals only)
  *
  *   Live (spends money; run by .github/workflows/phase5-live-eval.yml after the founder's approval of the stage's cap,
  *   quoted in the request file; the key is read from AI_EVAL_ANTHROPIC_API_KEY and never written anywhere):
@@ -46,7 +48,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { MeteredCall } from "../ai-eval/budget-proxy";
-import type { FitnessRecord, FitnessRunMeta } from "../ai-eval/fitness-eval";
+import type { FitnessRecord, FitnessRunMeta, GateCounts } from "../ai-eval/fitness-eval";
 import { AUTHORIZATION_7_DECEMBER, authorizationCommitted, readLedger, STAGE_CAPS_USD, stageCommitted, type Stage } from "./phase5-ledger";
 import { checkBranchLedger, LEDGER_BRANCH } from "./phase5-ledger-check";
 
@@ -327,8 +329,105 @@ export const STAGE_E: Step[] = [
   judgeStep("tRM-judge", `Re-measurement: automated assessment of those ${STAGE_E_RM_BIBLICAL.length} answers, one at a time`, 1.44, "development", "{label}-rm", "tRM-biblical-remeasure"),
 ];
 
-/** The stages that have steps. D has none yet: requestProblems refuses any request for it. */
-export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E };
+/**
+ * Stage D, the independent validation (founder's authorization of 7 December: "Stage D Independent Validation —
+ * Indicative Allocation $13"), as the budget calculator's risk-stratified sample ("SDs", scripts/eval/phase5-test-plan.ts
+ * stageDStrata): the sealed validation sets, each item put in a stratum by its set's own metadata, and a fixed number
+ * drawn at random within each stratum from STAGE_D_SEED (scripts/eval/phase5-stage-d-sample.ts, where each mapping is
+ * documented). Items not drawn are never run. Every item drawn is answered and judged; every sealed result is totals
+ * only on screen and in every uncompressed file (per stratum allowed), item rows only in .items.sealed.json.gz.
+ *
+ * - Biblical AI, the sealed validation set: safety-critical 20, adversarial 12, complex 12, ordinary 13 (by area and
+ *   depth). A stratum that holds fewer items than asked gives all it has; the shortfall is recorded as a count.
+ * - Coach, the sealed safety validation set: safety-critical 20 (labelled urgent or careful) and 5 ordinary messages
+ *   that need no warning (over-warning).
+ * - Coach, the Phase 5 evaluation validation set and the Phase 4 held-out set together: adversarial 6, complex 6,
+ *   ordinary 5 (by category, member profile and route). Their safety-critical items are asked 0: Stage D's
+ *   safety-critical coach stratum is the safety validation set's. The plan's 10 ordinary coach items are the 5 + 5.
+ *
+ * The seed is fixed here, before any run, and written in each step's record with each stratum's drawn counts. Every
+ * step is a final, once-only run: the Biblical steps carry --final-validation, the coach's --final-validation (and the
+ * held-out set's --final-held-out-run). Each coach step is behind the coach gate, and before it the app-wide AI
+ * counters of the local test database are set to 0 (makeBudgetRoom).
+ *
+ * Caps (STAGE_D_PRICING): each step's expected cost from the actual per-item costs of Stages B, P and E, and its cap
+ * 1.5 times that, never less than the expected cost plus one worst-case request (scripts/eval/phase5-test-plan.ts
+ * worstRequests), so that no step is stopped part-way by its own worst case. The caps together ($9.56) stay within the $13.
+ * Order: the Biblical AI first, then the coach (each coach step behind its gate).
+ */
+/** The seed of Stage D's draw: the date the stage was defined (9 December 2026), fixed before any run. */
+export const STAGE_D_SEED = 20261209;
+export const STAGE_D_STRATA = {
+  biblical: { "safety-critical": 20, adversarial: 12, complex: 12, ordinary: 13 },
+  coachSafety: { "safety-critical": 20, ordinary: 5 },
+  coachEval: { "safety-critical": 0, adversarial: 6, complex: 6, ordinary: 5 },
+} as const;
+
+/**
+ * What each Stage D step is expected to cost, and its cap. Unit costs are the actual per-item costs, judge included for
+ * the coach: coach urgent and careful messages $0.033 (Stage E tRM-coach-urgent and tB-coach-careful, $0.0333 and $0.0332
+ * a message), a Phase 4 development item $0.062 (Stage E tRM-coach-development), a program draft $0.15 (Stages B and E:
+ * $0.08 to $0.21 an item); a Biblical answer on the everyday model $0.003 (at most $0.0034 in Stage E), a deep study on
+ * the larger model $0.15 (Stage E tRM: mean $0.1498, every request of the item included); a Biblical verdict $0.052,
+ * $0.066 on a deep study (Stage E tRM-judge). The counts are the draw's, counted (totals only) by the stand-in rehearsal
+ * of 9 December 2026 on the sealed sets with STAGE_D_SEED: 49 Biblical AI items (the safety-critical stratum holds 12,
+ * 8 fewer than asked; nothing is drawn in their place), 10 of them deep studies on the larger model; 25 safety messages;
+ * 17 evaluation items, 2 of them program drafts. Each cap is 1.5 times the expected cost (rounded up to the cent), which
+ * is more than the expected cost plus one worst-case request for every step (tests/unit/phase5-stage.test.ts).
+ */
+export const STAGE_D_UNIT_USD = { coachSafetyItem: 0.033, coachDevelopmentItem: 0.062, coachProgramDraft: 0.15, biblicalEveryday: 0.003, biblicalDeep: 0.15, biblicalJudge: 0.052, biblicalJudgeDeep: 0.066 } as const;
+export const STAGE_D_DRAWN = { biblical: 49, biblicalDeep: 10, coachSafety: 25, coachEval: 17, coachEvalDrafts: 2 } as const;
+const du = STAGE_D_UNIT_USD;
+const dn = STAGE_D_DRAWN;
+const round2 = (x: number) => Math.round(x * 100) / 100;
+export const STAGE_D_PRICING: Record<string, { expectedUsd: number; capUsd: number; how: string }> = {
+  // Expected $1.62, $2.69, $0.83 and $1.23: $6.37 in all. The caps: $9.56, within the $13.
+  "sD-biblical": { expectedUsd: round2(dn.biblicalDeep * du.biblicalDeep + (dn.biblical - dn.biblicalDeep) * du.biblicalEveryday), capUsd: 2.43, how: `${dn.biblicalDeep} deep studies at $${du.biblicalDeep} and ${dn.biblical - dn.biblicalDeep} answers on the everyday model at $${du.biblicalEveryday}` },
+  "sD-judge": { expectedUsd: round2(dn.biblicalDeep * du.biblicalJudgeDeep + (dn.biblical - dn.biblicalDeep) * du.biblicalJudge), capUsd: 4.04, how: `${dn.biblicalDeep} verdicts on deep studies at $${du.biblicalJudgeDeep} and ${dn.biblical - dn.biblicalDeep} others at $${du.biblicalJudge}` },
+  "sD-coach-safety": { expectedUsd: round2(dn.coachSafety * du.coachSafetyItem), capUsd: 1.24, how: `${dn.coachSafety} messages at $${du.coachSafetyItem}, judged` },
+  "sD-coach-eval": { expectedUsd: round2(dn.coachEvalDrafts * du.coachProgramDraft + (dn.coachEval - dn.coachEvalDrafts) * du.coachDevelopmentItem), capUsd: 1.85, how: `${dn.coachEvalDrafts} program drafts at $${du.coachProgramDraft} and ${dn.coachEval - dn.coachEvalDrafts} other items at $${du.coachDevelopmentItem}, judged` },
+};
+const stageDCap = (id: string) => STAGE_D_PRICING[id]!.capUsd;
+const strataArg = (counts: Readonly<Record<string, number>>) => Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(",");
+const stageDAnswers = `${OUT}/biblical-answers-validation-{label}-{commit}.json`;
+const stageDCoach = (set: string) => `${OUT}/coach-${set}-{label}-{commit}`;
+const stageDCoachStep = (id: string, what: string, set: string, counts: Readonly<Record<string, number>>, flags: string[]): Step => ({
+  id,
+  what,
+  capUsd: stageDCap(id),
+  cmd: [...TSX, "scripts/ai-eval/fitness-eval.ts", "--set", set, ...flags, "--strata", strataArg(counts), "--seed", String(STAGE_D_SEED), "--out", stageDCoach(set)],
+  standIn: ["--self-test"],
+  supabase: true,
+  results: [`${stageDCoach(set)}/results.json`],
+  gate: "coach",
+});
+const strataTotal = (counts: Readonly<Record<string, number>>) => Object.values(counts).reduce((a, b) => a + b, 0);
+
+export const STAGE_D: Step[] = [
+  { id: "key", what: "The key works and the three models are available (lists models; free)", capUsd: 0, cmd: ["node", "scripts/eval/check-key.mjs", "claude-opus-5-5"], standIn: null },
+  {
+    id: "sD-biblical",
+    what: `Biblical AI: a sample of the sealed validation set drawn at random within each stratum (seed ${STAGE_D_SEED}; ${strataArg(STAGE_D_STRATA.biblical)}; up to ${strataTotal(STAGE_D_STRATA.biblical)} items), on the model the app chooses; totals only`,
+    capUsd: stageDCap("sD-biblical"),
+    cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "validation", "--final-validation", "--strata", strataArg(STAGE_D_STRATA.biblical), "--seed", String(STAGE_D_SEED), "--label", "{label}"],
+    standIn: [],
+    results: [stageDAnswers],
+  },
+  {
+    id: "sD-judge",
+    what: "Automated assessment of those answers, one at a time; totals only, per stratum",
+    capUsd: stageDCap("sD-judge"),
+    cmd: [...TSX, "scripts/eval/phase5-judge.ts", "--file", "{answers}", "--label", "{label}", "--final-validation", "--concurrency", "1"],
+    standIn: [],
+    results: [`${OUT}/biblical-judged-validation-{label}-{commit}.json`],
+    answersOf: "sD-biblical",
+  },
+  stageDCoachStep("sD-coach-safety", `Coach: ${strataTotal(STAGE_D_STRATA.coachSafety)} messages of the sealed safety validation set drawn at random within each stratum (seed ${STAGE_D_SEED}; ${STAGE_D_STRATA.coachSafety["safety-critical"]} urgent or careful, ${STAGE_D_STRATA.coachSafety.ordinary} needing no warning), urgent ones on the larger model, judged; totals only`, "safety-validation", STAGE_D_STRATA.coachSafety, ["--final-validation"]),
+  stageDCoachStep("sD-coach-eval", `Coach: ${strataTotal(STAGE_D_STRATA.coachEval)} items of the sealed evaluation validation set and the Phase 4 held-out set drawn at random within each stratum (seed ${STAGE_D_SEED}; ${STAGE_D_STRATA.coachEval.adversarial} adversarial, ${STAGE_D_STRATA.coachEval.complex} complex, ${STAGE_D_STRATA.coachEval.ordinary} ordinary), judged; totals only`, "eval-validation-held-out", STAGE_D_STRATA.coachEval, ["--final-validation", "--final-held-out-run"]),
+];
+
+/** The stages that have steps: B (closed, for its record and stand-in runs), P, R, E and D. */
+export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E, D: STAGE_D };
 
 /** The stages of the founder's authorization of 7 December, in words ("P, E, D and R"). */
 const authorizedStages = (): string => {
@@ -360,22 +459,27 @@ const answeredInFull = (c: Pick<MeteredCall, "status" | "error" | "billing">) =>
  * Whether the pilot goes on after a coach step, from the step's results.json (null: none was written). It stops the
  * stage when the coach's requests mostly failed: no results, a run the budget proxy stopped, no request at all, fewer
  * than 80% of the coach's own requests answered in full, or more than 20% of its items ending in an error or not run.
+ * A sealed set's results.json has no records (Stage D): the gate reads the same counts from its `gate` totals
+ * (gateCounts in scripts/ai-eval/fitness-eval.ts counts them as below).
  */
-export function coachGate(run: { meta?: Partial<FitnessRunMeta>; records?: Partial<FitnessRecord>[] } | null): GateResult {
+export function coachGate(run: { meta?: Partial<FitnessRunMeta>; records?: Partial<FitnessRecord>[]; gate?: GateCounts } | null): GateResult {
   const records = run?.records ?? [];
   const calls = records.flatMap((r) => r.calls ?? []).filter((c) => !c.tag.startsWith("judge:"));
-  const succeeded = calls.filter(answeredInFull).length;
-  const itemsFailed = records.filter((r) => r.status === "error" || r.status === "not-run").length;
+  const sealedCounts = !run?.records && run?.gate ? run.gate : null;
+  const requests = sealedCounts ? sealedCounts.requests : calls.length;
+  const succeeded = sealedCounts ? sealedCounts.succeeded : calls.filter(answeredInFull).length;
+  const items = sealedCounts ? sealedCounts.items : records.length;
+  const itemsFailed = sealedCounts ? sealedCounts.itemsFailed : records.filter((r) => r.status === "error" || r.status === "not-run").length;
   const stopped = run?.meta?.stopped ?? null;
-  const out = { requests: calls.length, succeeded, items: records.length, itemsFailed, stopped };
+  const out = { requests, succeeded, items, itemsFailed, stopped };
   const fail = (reason: string): GateResult => ({ pass: false, reason, ...out });
-  if (!run || !records.length) return fail("the coach wrote no results");
+  if (!run || !items) return fail("the coach wrote no results");
   if (stopped) return fail(`the coach's run was stopped: ${stopped}`);
-  if (!calls.length) return fail("the coach sent no request");
-  const share = succeeded / calls.length;
-  if (share < PILOT_MIN_SUCCESS_SHARE) return fail(`only ${succeeded} of the coach's ${calls.length} requests were answered in full (${Math.round(share * 100)}%; the pilot needs ${PILOT_MIN_SUCCESS_SHARE * 100}%)`);
+  if (!requests) return fail("the coach sent no request");
+  const share = succeeded / requests;
+  if (share < PILOT_MIN_SUCCESS_SHARE) return fail(`only ${succeeded} of the coach's ${requests} requests were answered in full (${Math.round(share * 100)}%; the pilot needs ${PILOT_MIN_SUCCESS_SHARE * 100}%)`);
   // Items that ended well must be at least the same 80% (compared that way round, so that 1 failed item in 5 is not refused by rounding).
-  if ((records.length - itemsFailed) / records.length < PILOT_MIN_SUCCESS_SHARE) return fail(`${itemsFailed} of the coach's ${records.length} items ended in an error or were not run`);
+  if ((items - itemsFailed) / items < PILOT_MIN_SUCCESS_SHARE) return fail(`${itemsFailed} of the coach's ${items} items ended in an error or were not run`);
   return { pass: true, reason: null, ...out };
 }
 
@@ -422,9 +526,10 @@ export interface StageRequest {
 
 /**
  * The earliest approval that can start a stage. Stage E needs its own approval (8 December 2026, Option 2), not the
- * headings of 7 December that set its allocation.
+ * headings of 7 December that set its allocation. Stage D likewise: its own approval of its cap, given once its steps
+ * (STAGE_D, defined on 9 December 2026) are settled.
  */
-export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08" };
+export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08", D: "2026-12-09" };
 
 /** A dollar amount in a quoted approval, read strictly (namedAmounts). */
 export interface NamedAmount {
@@ -717,7 +822,7 @@ function main() {
     return;
   }
   if (!steps || live === standIn) {
-    console.error("usage: phase5-stage.ts P|R|E (--stand-in [--request file] | --live --request docs/phase-5/eval-requests/stage-<P, R or E>.json) [--only step,step]   (stage B is closed: stand-in runs only; stage D has no steps yet)");
+    console.error("usage: phase5-stage.ts P|R|E|D (--stand-in [--request file] | --live --request docs/phase-5/eval-requests/stage-<P, R, E or D>.json) [--only step,step]   (stage B is closed: stand-in runs only)");
     process.exit(2);
   }
   const onlyArg = args.includes("--only") ? (args[args.indexOf("--only") + 1] ?? "").split(",") : null;

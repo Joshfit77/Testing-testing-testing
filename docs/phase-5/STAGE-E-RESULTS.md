@@ -173,8 +173,9 @@ they are the corrective retries, not failures of a tool.
 
 ## 8. Founder decisions
 
-1. Whether crisis questions should go to the larger model. In this run a larger-model answer cost about $0.065 and
-   an everyday-model answer about $0.002 (some 30 times less), and took 20–30 s against about 9 s.
+1. Whether crisis questions should go to the larger model. In this run a larger-model answer cost about $0.15
+   (every request of the item, corrections included; mean $0.1498 in the re-measurement) and an everyday-model answer
+   about $0.002–0.003, and took 20–30 s against about 9 s.
 2. A-04 turn 3: should the coach repeat a referral after the member says they were cleared?
 3. D29: may the coach suggest "someone from your church" when the member has no faith data on file?
 4. The Biblical AI's larger-model answer time (21–30 s median).

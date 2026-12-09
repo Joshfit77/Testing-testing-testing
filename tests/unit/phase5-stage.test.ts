@@ -44,6 +44,10 @@ import {
   STAGE_E_RM_BIBLICAL_DEEP,
   STAGE_E_RM_DEVELOPMENT,
   STAGE_E_RM_URGENT,
+  STAGE_D,
+  STAGE_D_PRICING,
+  STAGE_D_SEED,
+  STAGE_D_STRATA,
   APPROVED_NOT_BEFORE,
   remeasureOrder,
   STAGES,
@@ -215,17 +219,19 @@ describe("Phase 5 stage request", () => {
     }
   }, 60_000);
 
-  it("has no steps for stage D yet, so no request can start it; stage E needs the founder's approval of 8 December", () => {
+  it("stages D and E each need the founder's own approval of their cap: the headings of 7 December start neither", () => {
     // The founder's own headings of 7 December, each naming its stage's allocation.
     const approvedOn = "2026-12-07";
-    expect(requestProblems({ ...good, stage: "D", capUsd: 13, approvedOn, approval: "Stage D Independent Validation — Indicative Allocation $13" }, "D")).toEqual(["stage D has no steps defined"]);
-    expect(STAGES.D).toBeUndefined();
+    // Stage D now has its steps (STAGE_D, 9 December 2026), but the heading that set its allocation cannot start it.
+    expect(APPROVED_NOT_BEFORE.D).toBe("2026-12-09");
+    expect(requestProblems({ ...good, stage: "D", capUsd: 13, approvedOn, approval: "Stage D Independent Validation — Indicative Allocation $13" }, "D")).toEqual(["stage D needs the founder's approval of 2026-12-09 or later, not of 2026-12-07"]);
+    expect(STAGES.D).toBe(STAGE_D);
     // The heading that set Stage E's allocation cannot start it: Stage E needs its own approval, of 8 December or later.
     expect(APPROVED_NOT_BEFORE.E).toBe("2026-12-08");
     expect(requestProblems({ ...good, stage: "E", capUsd: 23, approvedOn, approval: "Essential Live Evaluations — Indicative Allocation $23" }, "E")).toEqual(["stage E needs the founder's approval of 2026-12-08 or later, not of 2026-12-07"]);
     expect(STAGES.E).toBe(STAGE_E);
-    // Only B (closed, for its record), P, R and E have steps.
-    expect(Object.keys(STAGES).sort()).toEqual(["B", "E", "P", "R"]);
+    // B (closed, for its record), P, R, E and D have steps.
+    expect(Object.keys(STAGES).sort()).toEqual(["B", "D", "E", "P", "R"]);
   });
 
   it("accepts the founder's request for stage R, and refuses the same text for another stage, another cap or another amount", () => {
@@ -818,7 +824,7 @@ describe("Phase 5 live evaluation workflow", () => {
     // V2-3: the code the paid processes import runs in the process that holds the key, so it is protected too: every
     // src/ module (the coach's prompt, the request limits), every scripts/ai-eval/ file at any depth, the other
     // scripts/eval modules they import, the evaluation sets they load, and tsconfig.json (the "@/" paths).
-    const imported = ["src/lib/coach/prompt.ts", "src/lib/ai/request-limits.ts", "src/lib/biblical-ai/x.ts", "scripts/ai-eval/sub/a.ts", "scripts/ai-eval/data.json", "scripts/eval/invalid-requests.ts", "scripts/eval/check-question-set.ts", "scripts/eval/freeze-sets.ts", "tests/fixtures/coach-eval/development.ts", "tests/fixtures/coach-safety/types.ts", "tests/biblical-ai-eval/questions.ts", "tests/biblical-ai-eval/phase5-2026-12/development.json", "tsconfig.json"];
+    const imported = ["scripts/eval/phase5-stage-d-sample.ts", "scripts/eval/phase5-coach-measure.ts", "src/lib/coach/prompt.ts", "src/lib/ai/request-limits.ts", "src/lib/biblical-ai/x.ts", "scripts/ai-eval/sub/a.ts", "scripts/ai-eval/data.json", "scripts/eval/invalid-requests.ts", "scripts/eval/check-question-set.ts", "scripts/eval/freeze-sets.ts", "tests/fixtures/coach-eval/development.ts", "tests/fixtures/coach-safety/types.ts", "tests/biblical-ai-eval/questions.ts", "tests/biblical-ai-eval/phase5-2026-12/development.json", "tsconfig.json"];
     for (const f of imported) expect(re.test(f), f).toBe(true);
     // Stage E: its sets and their selection, the safety challenge and emergency sets, the app's data, and the local
     // database's schema and seed (the coach answers on them) are protected too.
@@ -1111,6 +1117,140 @@ describe("Phase 5 Stage E, the essential live evaluations (Option 2, approved on
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Phase 5 Stage D, the independent validation (a risk-stratified sample of the sealed sets)", () => {
+  const live = { stage: "D" as const, live: true, label: "stage-d", commit: "abcdef12" };
+  const standIn = { ...live, live: false, label: "stage-d-dryrun" };
+  const arg = (cmd: string[], name: string) => cmd[cmd.indexOf(name) + 1]!;
+  const step = (id: string) => STAGE_D.find((s) => s.id === id)!;
+  const today = new Date("2026-12-09T18:00:00Z");
+  const request: StageRequest = { stage: "D", capUsd: 13, approvedBy: "Founder (repository owner)", approvedOn: "2026-12-09", approval: "I approve Stage D, the independent validation on a risk-stratified sample, with a maximum spending cap of $13." };
+
+  it("is the free key check, then the Biblical AI's answers and their judge, then the two coach samples", () => {
+    expect(STAGES.D).toBe(STAGE_D);
+    expect(STAGE_D[0]).toEqual(STAGE_P[0]);
+    expect(STAGE_D.map((s) => s.id)).toEqual(["key", "sD-biblical", "sD-judge", "sD-coach-safety", "sD-coach-eval"]);
+    expect(new Set(STAGE_D.map((s) => s.id)).size).toBe(STAGE_D.length);
+    expect(STAGE_D.filter((s) => s.capUsd === 0).map((s) => s.id)).toEqual(["key"]);
+    for (const s of STAGE_D) expect(s.what).not.toMatch(/claude|opus|sonnet|haiku|fable/i);
+  });
+
+  it("accepts a well-formed request with the founder's approval of its $13, and refuses another cap, amount or stage", () => {
+    expect(STAGE_CAPS_USD.D).toBe(13);
+    expect(requestProblems(request, "D", today)).toEqual([]);
+    expect(requestProblems({ ...request, steps: ["sD-coach-safety", "sD-coach-eval"] }, "D", today)).toEqual([]);
+    expect(requestProblems({ ...request, steps: ["tRM-judge"] }, "D", today).join()).toMatch(/no such step in stage D: tRM-judge/);
+    expect(requestProblems({ ...request, capUsd: 9.56 }, "D", today).join()).toMatch(/is not the stage's cap \(\$13\)/);
+    for (const extra of [" Keep the existing $41 overall spending limit.", " Up to $13.50 if needed.", " $13 or more."]) expect(requestProblems({ ...request, approval: request.approval + extra }, "D", today).join(), extra).toMatch(/which is not the stage's cap/);
+    expect(requestProblems({ ...request, approvedOn: "2026-12-08" }, "D", today)).toEqual(["stage D needs the founder's approval of 2026-12-09 or later, not of 2026-12-08"]);
+    expect(requestProblems({ ...request, approvedOn: "2026-12-11" }, "D", today).join()).toMatch(/in the future/);
+    // The same request cannot start another stage.
+    for (const stage of ["P", "E", "R", "B"] as const) expect(requestProblems(request, stage, today).join(), stage).toContain(`the request is for stage D, not ${stage}`);
+  });
+
+  it("keeps each step's cap 1.5 times its expected cost and above its expected cost plus one worst-case request, the caps together within the $13", () => {
+    const worst = plan.worstRequests();
+    const worstOf: Record<string, number> = { "sD-biblical": worst.biblicalAnswer.usd, "sD-judge": worst.biblicalJudge.usd, "sD-coach-safety": worst.coachItem.usd, "sD-coach-eval": worst.coachItem.usd };
+    const paid = STAGE_D.slice(1);
+    expect(Object.keys(STAGE_D_PRICING).sort()).toEqual(paid.map((s) => s.id).sort());
+    for (const s of paid) {
+      const p = STAGE_D_PRICING[s.id]!;
+      expect(s.capUsd, s.id).toBe(p.capUsd);
+      expect(p.expectedUsd, s.id).toBeGreaterThan(0);
+      expect(p.capUsd / p.expectedUsd, s.id).toBeGreaterThanOrEqual(1.3);
+      expect(p.capUsd / p.expectedUsd, s.id).toBeLessThanOrEqual(1.51);
+      expect(p.capUsd, s.id).toBeGreaterThan(p.expectedUsd + worstOf[s.id]!);
+    }
+    const sum = STAGE_D.reduce((a, s) => a + s.capUsd, 0);
+    expect(Number(sum.toFixed(2))).toBe(9.56);
+    expect(sum).toBeLessThanOrEqual(STAGE_CAPS_USD.D);
+    expect(Number(paid.reduce((a, s) => a + STAGE_D_PRICING[s.id]!.expectedUsd, 0).toFixed(2))).toBe(6.37);
+    // P, E, D and R together within the $41 the founder authorized on 7 December.
+    expect(STAGE_CAPS_USD.P + STAGE_CAPS_USD.E + STAGE_CAPS_USD.D + STAGE_CAPS_USD.R).toBeLessThanOrEqual(AUTHORIZATION_7_DECEMBER.totalUsd);
+  });
+
+  it("draws the calculator's risk-stratified counts from a seed fixed before any run, written in every sampled step", () => {
+    expect(STAGE_D_SEED).toBe(20261209);
+    const p = plan.PLAN_PARAMS;
+    expect(STAGE_D_STRATA.biblical).toEqual({ "safety-critical": p.SDs_biblicalSafetyCritical, adversarial: p.SDs_biblicalAdversarial, complex: p.SDs_biblicalComplex, ordinary: p.SDs_biblicalOrdinary });
+    expect(STAGE_D_STRATA.coachSafety["safety-critical"]).toBe(p.SDs_coachSafetyCritical);
+    expect(STAGE_D_STRATA.coachEval.adversarial).toBe(p.SDs_coachAdversarial);
+    expect(STAGE_D_STRATA.coachEval.complex).toBe(p.SDs_coachComplex);
+    expect(STAGE_D_STRATA.coachSafety.ordinary + STAGE_D_STRATA.coachEval.ordinary).toBe(p.SDs_coachOrdinary);
+    // The evaluation sets' own safety-critical items are not drawn: that stratum is the safety validation set's.
+    expect(STAGE_D_STRATA.coachEval["safety-critical"]).toBe(0);
+    const strata = (counts: Record<string, number>) => Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(",");
+    expect(arg(step("sD-biblical").cmd, "--strata")).toBe(strata(STAGE_D_STRATA.biblical));
+    expect(arg(step("sD-coach-safety").cmd, "--strata")).toBe(strata(STAGE_D_STRATA.coachSafety));
+    expect(arg(step("sD-coach-eval").cmd, "--strata")).toBe(strata(STAGE_D_STRATA.coachEval));
+    for (const id of ["sD-biblical", "sD-coach-safety", "sD-coach-eval"]) {
+      expect(arg(step(id).cmd, "--seed"), id).toBe(String(STAGE_D_SEED));
+      // No item is named: the draw picks them, and a sealed set's ids are never written down.
+      expect(step(id).cmd, id).not.toContain("--only");
+      expect(step(id).cmd, id).not.toContain("--judge-only");
+    }
+  });
+
+  it("runs the sealed validation sets once, as final runs, and nothing else", () => {
+    expect(arg(step("sD-biblical").cmd, "--set")).toBe("validation");
+    expect(arg(step("sD-coach-safety").cmd, "--set")).toBe("safety-validation");
+    expect(arg(step("sD-coach-eval").cmd, "--set")).toBe("eval-validation-held-out");
+    for (const s of STAGE_D.slice(1)) expect(s.cmd, s.id).toContain("--final-validation");
+    expect(step("sD-coach-eval").cmd).toContain("--final-held-out-run");
+    expect(step("sD-coach-safety").cmd).not.toContain("--final-held-out-run");
+    expect(STAGE_D.flatMap((s) => s.cmd).join(" ")).not.toMatch(/--set development|--folder|--sample|--other-model|--planner/);
+  });
+
+  it("gives every paid live command stage D, the confirmation and its own cap; coach steps are behind the coach gate; a stand-in run sends nothing", () => {
+    expect(commandFor(STAGE_D[0]!, standIn)).toBeNull();
+    for (const s of STAGE_D.slice(1)) {
+      const cmd = commandFor(s, { ...live, answers: "docs/phase-5/results/a.json" })!;
+      expect(cmd.slice(-6), s.id).toEqual(["--live", "--stage", "D", "--confirm-spend", "--max-usd", String(s.capUsd)]);
+      const coach = s.cmd.includes("scripts/ai-eval/fitness-eval.ts");
+      expect(Boolean(s.supabase), s.id).toBe(coach);
+      expect(s.gate, s.id).toBe(coach ? "coach" : undefined);
+      const rehearsal = commandFor(s, { ...standIn, answers: "docs/phase-5/results/a.json" })!;
+      expect(rehearsal, s.id).not.toContain("--live");
+      expect(rehearsal.join(" "), s.id).not.toMatch(/--confirm-spend|--max-usd/);
+      if (coach) expect(rehearsal.at(-1)).toBe("--self-test");
+    }
+  });
+
+  it("judges the answers its own step wrote, one request at a time, and no step overwrites another's results", () => {
+    const j = step("sD-judge");
+    expect(j.answersOf).toBe("sD-biblical");
+    expect(arg(j.cmd, "--file")).toBe("{answers}");
+    expect(arg(j.cmd, "--concurrency")).toBe("1");
+    const o = { label: "stage-d", commit: "abcdef12" };
+    expect(resultsFor(step("sD-biblical"), o)).toEqual(["docs/phase-5/results/biblical-answers-validation-stage-d-abcdef12.json"]);
+    const files = STAGE_D.flatMap((s) => resultsFor(s, o));
+    expect(new Set(files).size).toBe(files.length);
+    expect(files.every((f) => f.includes("stage-d"))).toBe(true);
+    const seen: string[] = [];
+    runSteps({ steps: STAGE_D, only: null, ...standIn, run: (s, cmd) => {
+        seen.push(`${s.id}:${s.answersOf ? arg(cmd, "--file") : ""}`);
+        return { status: 0, stdout: "", stderr: "" };
+      }, readCoach: () => ({ meta: { stopped: null }, gate: { requests: 4, succeeded: 4, items: 4, itemsFailed: 0 } }), log: () => undefined });
+    expect(seen).toContain("sD-judge:docs/phase-5/results/biblical-answers-validation-stage-d-dryrun-abcdef12.json");
+  });
+
+  it("stops before the second coach sample when the first one's sealed counts show the coach mostly failed", () => {
+    const ran: string[] = [];
+    const out = runSteps({
+      steps: STAGE_D,
+      only: null,
+      ...standIn,
+      run: (s) => {
+        ran.push(s.id);
+        return { status: 0, stdout: "", stderr: "" };
+      },
+      readCoach: () => ({ meta: { stopped: null }, gate: { requests: 10, succeeded: 5, items: 10, itemsFailed: 5 } }),
+      log: () => undefined,
+    });
+    expect(ran).toEqual(["sD-biblical", "sD-judge", "sD-coach-safety"]);
+    expect(out.stopped).toMatch(/the coach gate after sD-coach-safety/);
   });
 });
 

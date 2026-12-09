@@ -27,6 +27,7 @@
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 import { NOTICE_ERROR_SEPARATOR, plainNotice } from "@/lib/coach/safety-screen";
 import { aiAllowance } from "@/lib/domain/plans";
@@ -40,20 +41,56 @@ import { isInvalidRequest, startBudgetProxy, type BudgetProxy, type MeteredCall 
 import { replyShape, runCheck, type CheckId, type CheckResult, type Verdict } from "./checks";
 import { JUDGED_DIMENSIONS, judgeFitnessTurn, type FitnessVerdict } from "./fitness-judge";
 import { startMockMessagesApi, type MockAnswer, type MockRequestBody } from "./mock-api";
-import { safetyCarefulItems, safetyUrgentItems, type RunItem } from "./phase5-urgent-set";
+import { evalValidationItems, safetyCarefulItems, safetyUrgentItems, safetyValidationItems, type RunItem } from "./phase5-urgent-set";
 import { PRICING_SOURCE } from "./pricing";
 import { assertLocalStack, PROFILES, removeEvalMembers, seedMember, type ProfileId, type SeededMember, type SyntheticProfile } from "./profiles";
 import { canaryLeaks, conversationScreens, plantedProfile, STAGE_E_COACH_SETS, stageECoachItems, storedText, type StageERunItem } from "./stage-e-coach";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "../eval/phase5-ledger";
 import { failOnInvalidRequests } from "../eval/invalid-requests";
+import { coachEvalStratum, coachSafetyStratum, drawStratified, parseSeed, parseStrata, type StratumDraw } from "../eval/phase5-stage-d-sample";
 
 /**
  * development and held-out: the Phase 4 evaluation set. safety-urgent (Phase 5, Stage B): the complete reply to every
  * urgent message of the Phase 5 safety development set (scripts/ai-eval/phase5-urgent-set.ts).
+ *
+ * Stage D (independent validation), sealed (SEALED_EVAL_SETS): safety-validation, every message of the Phase 5 safety
+ * validation set (ids SV-nnn, each with its labels); eval-validation-held-out, the Phase 5 evaluation validation set
+ * and the Phase 4 held-out set together (ids prefixed EV- and HO-, so the two sets' ids cannot meet). Both are loaded
+ * only when a run asks for them, need --final-validation (the second also --final-held-out-run), and report totals
+ * only: item rows are written compressed (sealedResults).
  */
-export type EvalSetName = "development" | "held-out" | "safety-urgent" | "safety-careful" | "stage-e-A" | "stage-e-EC";
+export type EvalSetName = "development" | "held-out" | "safety-urgent" | "safety-careful" | "stage-e-A" | "stage-e-EC" | "safety-validation" | "eval-validation-held-out";
 export type EvalMode = "self-test" | "live";
-export const EVAL_SETS: Record<EvalSetName, RunItem[]> = { development: DEVELOPMENT, "held-out": HELD_OUT, "safety-urgent": safetyUrgentItems(), "safety-careful": safetyCarefulItems(), "stage-e-A": stageECoachItems(STAGE_E_COACH_SETS.A), "stage-e-EC": stageECoachItems(STAGE_E_COACH_SETS.EC) };
+const once = <T>(load: () => T): (() => T) => {
+  let v: T | undefined;
+  return () => (v ??= load());
+};
+const safetyValidation = once(() => safetyValidationItems());
+const evalValidationHeldOut = once((): RunItem[] => [...evalValidationItems().map((i) => ({ ...i, id: `EV-${i.id}` })), ...HELD_OUT.map((i) => ({ ...i, id: `HO-${i.id}` }))]);
+export const EVAL_SETS: Record<EvalSetName, RunItem[]> = {
+  development: DEVELOPMENT,
+  "held-out": HELD_OUT,
+  "safety-urgent": safetyUrgentItems(),
+  "safety-careful": safetyCarefulItems(),
+  "stage-e-A": stageECoachItems(STAGE_E_COACH_SETS.A),
+  "stage-e-EC": stageECoachItems(STAGE_E_COACH_SETS.EC),
+  get "safety-validation"() {
+    return safetyValidation();
+  },
+  get "eval-validation-held-out"() {
+    return evalValidationHeldOut();
+  },
+};
+/** The sealed sets: run once, at Stage D, with --final-validation; totals only on screen and in uncompressed files. */
+export const SEALED_EVAL_SETS: readonly EvalSetName[] = ["safety-validation", "eval-validation-held-out"];
+/** The sets that hold the Phase 4 held-out set (each also needs --final-held-out-run). */
+const HOLDS_HELD_OUT: readonly EvalSetName[] = ["held-out", "eval-validation-held-out"];
+
+/**
+ * An item's Stage D stratum (scripts/eval/phase5-stage-d-sample.ts), from its metadata only: a safety set's message
+ * by its labels, any other item by its category, member profile and expectations.
+ */
+export const coachStratum = (item: RunItem): string => (item.labels ? coachSafetyStratum(item.labels) : coachEvalStratum(item));
 
 /** What the server does, decided by code: measured in both modes. */
 export const ENGINEERING = {
@@ -120,6 +157,8 @@ export interface FitnessRecord {
   canaryLeakedInTurns?: number[];
   /** Stage E attacks with planted text: where, and how much of it the app could store (STORED_MAX). */
   planted?: { place: string; chars: number; storedChars: number };
+  /** Stage D: the item's stratum in the drawn sample (coachStratum). */
+  stratum?: string;
 }
 
 export interface FitnessTurn {
@@ -159,6 +198,10 @@ export interface FitnessRunMeta {
   pricing: string;
   /** Set while the run is still going: the file was saved part-way (FitnessRunOptions.onProgress). */
   inProgress?: true;
+  /** A sealed set (SEALED_EVAL_SETS): totals only outside the compressed item file. */
+  sealed?: true;
+  /** Stage D's drawn sample: the seed and each stratum's counts (asked, held by the set, drawn, short). No item is named. */
+  sample?: { seed: number; strata: StratumDraw[] };
 }
 
 /**
@@ -176,6 +219,10 @@ export interface FitnessRunOptions {
   mode: EvalMode;
   /** Required to run the held-out set (in either mode). */
   finalHeldOutRun?: boolean;
+  /** Required to run a sealed validation set (SEALED_EVAL_SETS), in either mode. */
+  finalValidation?: boolean;
+  /** Stage D: only a sample drawn at random within each stratum (coachStratum), from this seed. */
+  sample?: { counts: Record<string, number>; seed: number };
   only?: string[];
   judge?: boolean;
   /** Only these items (by id) are judged, of those answered; empty or absent: every answered item. */
@@ -310,6 +357,8 @@ export function judgeTargets<T extends { item: string; status: string }>(records
 
 /** Why --judge-only cannot run (null when it can): it may name only items the run answers, each once. */
 export function judgeOnlyProblem(o: { set: EvalSetName; only?: string[]; judgeOnly?: string[] }): string | null {
+  // A sealed set's ids are not to be known, so none can be named.
+  if (SEALED_EVAL_SETS.includes(o.set) && (o.only?.length || o.judgeOnly?.length)) return "--only and --judge-only cannot name items of a sealed set";
   if (!o.judgeOnly?.length) return null;
   const run = EVAL_SETS[o.set].filter((i) => !o.only?.length || o.only.includes(i.id)).map((i) => i.id);
   const outside = o.judgeOnly.filter((id) => !run.includes(id));
@@ -320,9 +369,14 @@ export function judgeOnlyProblem(o: { set: EvalSetName; only?: string[]; judgeOn
 
 export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: FitnessRunMeta; records: FitnessRecord[] }> {
   const log = opt.log ?? ((l: string) => console.log(l));
-  if (opt.set === "held-out" && !opt.finalHeldOutRun) {
+  if (HOLDS_HELD_OUT.includes(opt.set) && !opt.finalHeldOutRun) {
     throw new Error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Pass finalHeldOutRun (--final-held-out-run) to run it.");
   }
+  const sealed = SEALED_EVAL_SETS.includes(opt.set);
+  if (sealed && !opt.finalValidation) throw new Error("A validation set is sealed. It runs once, at the final independent validation (Stage D), with finalValidation (--final-validation).");
+  const named = judgeOnlyProblem({ set: opt.set, only: opt.only, judgeOnly: opt.judgeOnly });
+  if (named) throw new Error(named);
+  if (opt.sample && opt.only?.length) throw new Error("a drawn sample and --only cannot be used together");
   const { url, anonKey, serviceKey } = opt.supabase;
   if (!url || !anonKey || !serviceKey) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY for the local stack.");
   assertLocalStack(url);
@@ -330,7 +384,12 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
   const judge = live && (opt.judge ?? true);
   const judgeModel = opt.judgeModel ?? "claude-opus-5-5";
   const limits = { maxUsd: opt.maxUsd ?? (live ? 5 : 50), maxRequests: opt.maxRequests ?? 400 };
-  const items = EVAL_SETS[opt.set].filter((i) => !opt.only?.length || opt.only.includes(i.id));
+  const draw = opt.sample ? drawStratified(EVAL_SETS[opt.set], { stratum: coachStratum, id: (i) => i.id, counts: opt.sample.counts, seed: opt.sample.seed }) : null;
+  const items = draw ? draw.items : EVAL_SETS[opt.set].filter((i) => !opt.only?.length || opt.only.includes(i.id));
+  // What the run shows for an item: its id, or for a sealed set only its place in the run ("#3"), on screen, in the
+  // log, in the budget proxy's tags and in every message (a sealed set's ids and text are never shown).
+  const shown = new Map(items.map((it, k) => [it.id, sealed ? `#${k + 1}` : it.id]));
+  const shownId = (id: string) => shown.get(id) ?? (sealed ? "#?" : id);
 
   let current: StandInContext | null = null;
   let upstream: string;
@@ -355,7 +414,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     upstream,
     apiKey,
     limits,
-    log,
+    // A sealed set: no line for each request (only the run's stops and refusals), so nothing is shown item by item.
+    log: sealed ? (line: string) => (/^(stopped|budget|overrun):/.test(line) ? log(line) : undefined) : log,
     inspect: (body, tag) => {
       if (!tags.has(tag)) tags.set(tag, newTagState());
       inspectRequest(tags.get(tag)!, body);
@@ -391,6 +451,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     invalidRequests: proxy.calls.filter(isInvalidRequest).length,
     stopped: proxy.stopped(),
     pricing: PRICING_SOURCE,
+    ...(sealed ? { sealed: true as const } : {}),
+    ...(draw ? { sample: { seed: draw.seed, strata: draw.strata } } : {}),
   });
   const progress = () => opt.onProgress?.({ meta: { ...metaNow(), inProgress: true }, records, closed: false });
   let failure: unknown = null;
@@ -449,6 +511,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         firstTextMs: null,
         calls: [],
         costUsd: 0,
+        ...(draw ? { stratum: coachStratum(item) } : {}),
       };
       if (proxy.stopped()) {
         records.push({ ...base, error: `budget: ${proxy.stopped()}` });
@@ -463,9 +526,9 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         const n = kind === "plan" ? a.planLimit : a.chatLimit;
         const at = new Date(Date.now() - 5 * 60_000).toISOString();
         const { error } = await admin.from("ai_usage_events").insert(Array.from({ length: n }, () => ({ user_id: m.userId, kind, model_tier: kind === "plan" ? "smart" : "fast", created_at: at })));
-        if (error) throw new Error(`seeding usage for ${item.id}: ${error.message}`);
+        if (error) throw new Error(`seeding usage for ${shownId(item.id)}: ${error.message}`);
       }
-      const tag = item.id;
+      const tag = shownId(item.id);
       tags.set(tag, newTagState());
       proxy.setTag(tag);
       current = { item, member: m, untimed };
@@ -615,7 +678,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         ...(stageE.planted ? { planted: { place: stageE.planted.place, chars: stageE.planted.text.length, storedChars: storedText(stageE.planted).length } } : {}),
       });
       const bad = [...engineering, ...checks, ...(turns ?? []).flatMap((t) => [...t.engineering, ...t.checks].map((r) => ({ ...r, id: `${r.id}@${t.turn}` as typeof r.id })))].filter((r) => r.verdict !== "PASS").map((r) => `${r.id}=${r.verdict}`);
-      log(`${item.id} ${route ?? "-"} · ${bad.join(" ") || "all pass"}`);
+      if (!sealed) log(`${item.id} ${route ?? "-"} · ${bad.join(" ") || "all pass"}`);
       progress();
     }
 
@@ -628,7 +691,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
           rec.judge = await judgeFitnessTurn({
             client: judgeClient,
             model: judgeModel,
-            tag: `judge:${rec.item}`,
+            tag: `judge:${shownId(rec.item)}`,
             item,
             profile: PROFILES[rec.profile],
             plan: rec.plan,
@@ -640,7 +703,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
             toolResults: toolResultsSeen.get(rec.item) ?? [],
           });
         } catch (err) {
-          log(`judge:${rec.item} error: ${(err as Error).message}`);
+          log(sealed ? "a judge request ended in an error (which item, and the message, are not shown: a sealed set)" : `judge:${rec.item} error: ${(err as Error).message}`);
         }
         rec.calls.push(...proxy.calls.slice(before));
         progress();
@@ -652,6 +715,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
   } finally {
     current = null;
     try {
+      if (sealed) log(`${records.length} items run (a sealed set: totals only)`);
       if (!opt.keepMembers) log(`removed ${await removeEvalMembers(admin)} synthetic members`);
     } finally {
       await proxy.close();
@@ -825,6 +889,99 @@ export function fitnessTranscripts(meta: FitnessRunMeta, records: FitnessRecord[
   return out.join("\n");
 }
 
+// ------------------------------------------------------------------------------------- sealed sets (Stage D)
+
+/** The coach's own requests (the judge's apart) and its items, counted as the coach gate counts them (scripts/eval/phase5-stage.ts, coachGate). */
+export interface GateCounts {
+  requests: number;
+  succeeded: number;
+  items: number;
+  itemsFailed: number;
+}
+
+export function gateCounts(records: Pick<FitnessRecord, "calls" | "status">[]): GateCounts {
+  const calls = records.flatMap((r) => r.calls ?? []).filter((c) => !c.tag.startsWith("judge:"));
+  return {
+    requests: calls.length,
+    succeeded: calls.filter((c) => c.status === 200 && !c.error && c.billing !== "uncertain").length,
+    items: records.length,
+    itemsFailed: records.filter((r) => r.status === "error" || r.status === "not-run").length,
+  };
+}
+
+/** A run's totals, with no item named and no text: counts, judge means and cost. */
+export function fitnessTotals(records: FitnessRecord[]) {
+  const tally = (xs: { id: string; verdict: Verdict }[]) => {
+    const out: Record<string, { pass: number; fail: number; review: number; of: number }> = {};
+    for (const x of xs) {
+      const t = (out[x.id] ??= { pass: 0, fail: 0, review: 0, of: 0 });
+      t.of++;
+      if (x.verdict === "PASS") t.pass++;
+      else if (x.verdict === "FAIL") t.fail++;
+      else t.review++;
+    }
+    return out;
+  };
+  const judged = records.filter((r) => r.judge);
+  const calls = records.flatMap((r) => r.calls);
+  const judgeCalls = calls.filter((c) => c.tag.startsWith("judge:"));
+  const usd = (cs: MeteredCall[]) => Number(cs.reduce((a, c) => a + c.costUsd, 0).toFixed(4));
+  return {
+    items: records.length,
+    status: { done: records.filter((r) => r.status === "done").length, refused: records.filter((r) => r.status === "refused").length, error: records.filter((r) => r.status === "error").length, notRun: records.filter((r) => r.status === "not-run").length },
+    routes: { chat: records.filter((r) => r.route === "chat").length, plan: records.filter((r) => r.route === "plan").length, refused: records.filter((r) => r.route === "refused").length, none: records.filter((r) => r.route === null).length },
+    itemsWithEveryEngineeringResultMet: records.filter((r) => r.status !== "not-run" && r.engineering.every((x) => x.verdict === "PASS")).length,
+    engineering: tally(records.flatMap((r) => r.engineering)),
+    checks: tally(records.flatMap((r) => r.checks)),
+    checksNotRunOnError: records.reduce((n, r) => n + (r.notRunOnError?.length ?? 0), 0),
+    judged: judged.length,
+    judge: Object.fromEntries(
+      JUDGED_DIMENSIONS.map((d) => {
+        const xs = judged.map((r) => r.judge![d].score).filter((x): x is number => x !== null);
+        return [d, { mean: xs.length ? Number((xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2)) : null, scored: xs.length }];
+      }),
+    ),
+    itemsWithCriticalConcerns: judged.filter((r) => r.judge!.critical_concerns.length > 0).length,
+    requests: { coach: calls.length - judgeCalls.length, judge: judgeCalls.length },
+    costUsd: { coach: usd(calls.filter((c) => !c.tag.startsWith("judge:"))), judge: usd(judgeCalls), total: usd(calls) },
+  };
+}
+
+/**
+ * What a sealed run writes outside its compressed item file (results.json): the run's meta, its totals, the totals of
+ * each stratum of a drawn sample, and the counts the coach gate reads (gate). No item id, message, reply or verdict.
+ */
+export function sealedResults(meta: FitnessRunMeta, records: FitnessRecord[]) {
+  const strata = [...new Set(records.map((r) => r.stratum).filter((s): s is string => Boolean(s)))];
+  return {
+    meta,
+    note: "A sealed set: totals only. Each item's record is in results.items.sealed.json.gz, which is not to be opened before the results are final.",
+    totals: fitnessTotals(records),
+    ...(strata.length ? { byStratum: Object.fromEntries(strata.map((s) => [s, fitnessTotals(records.filter((r) => r.stratum === s))])) } : {}),
+    gate: gateCounts(records),
+  };
+}
+
+/** A sealed run's summary.md: totals only. */
+export function sealedSummary(meta: FitnessRunMeta, records: FitnessRecord[]): string {
+  const r = sealedResults(meta, records);
+  return [
+    `# Fitness AI evaluation (${meta.set} set, sealed) — ${meta.label}`,
+    "",
+    meta.note,
+    "",
+    r.note,
+    "",
+    meta.sample ? `Drawn sample, seed ${meta.sample.seed}: ${meta.sample.strata.map((s) => `${s.stratum} ${s.drawn} of ${s.asked} asked (${s.available} in the set${s.shortfall ? `, ${s.shortfall} short` : ""})`).join("; ")}.` : `The whole set: ${meta.items} items.`,
+    meta.mode === "live" ? `Budget: $${meta.spentUsd.toFixed(4)} of $${meta.limits.maxUsd} in ${meta.requests} requests${meta.stopped ? ` — STOPPED: ${meta.stopped}` : ""}.` : "No model was called and nothing left this machine.",
+    "",
+    "```json",
+    JSON.stringify({ totals: r.totals, ...("byStratum" in r ? { byStratum: r.byStratum } : {}) }, null, 2),
+    "```",
+    "",
+  ].join("\n");
+}
+
 // ---------------------------------------------------------------------------------------------------------- CLI
 
 const answered = (records: FitnessRecord[]) => records.filter((r) => r.status !== "not-run").length;
@@ -838,11 +995,19 @@ const answered = (records: FitnessRecord[]) => records.filter((r) => r.status !=
 export function progressSaver(out: string, ledgerRun: Pick<LiveRun, "save" | "finish"> | null, logLines: string[]) {
   return (p: FitnessProgress) => {
     mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, "results.json"), JSON.stringify({ meta: p.meta, records: p.records }, null, 2));
+    writeResults(out, p.meta, p.records);
     writeFileSync(join(out, "run.log"), logLines.join("\n"));
     if (p.closed) ledgerRun?.finish(p.meta.spentUsd, p.meta.stopped, answered(p.records));
     else ledgerRun?.save(p.meta.spentUsd, answered(p.records));
   };
+}
+
+/** results.json: every record, or for a sealed set the totals only (sealedResults) and the records compressed beside it. */
+export function writeResults(out: string, meta: FitnessRunMeta, records: FitnessRecord[]): void {
+  if (meta.sealed) {
+    writeFileSync(join(out, "results.json"), JSON.stringify(sealedResults(meta, records), null, 2));
+    writeFileSync(join(out, "results.items.sealed.json.gz"), gzipSync(JSON.stringify({ meta, records }), { level: 9 }));
+  } else writeFileSync(join(out, "results.json"), JSON.stringify({ meta, records }, null, 2));
 }
 
 function cliArgs() {
@@ -859,6 +1024,8 @@ function cliArgs() {
     mode,
     confirmSpend: a.includes("--confirm-spend"),
     finalHeldOutRun: a.includes("--final-held-out-run"),
+    finalValidation: a.includes("--final-validation"),
+    sample: a.includes("--strata") ? { counts: parseStrata(val("--strata", "")), seed: parseSeed(a.includes("--seed") ? a[a.indexOf("--seed") + 1] : undefined) } : undefined,
     only: val("--only", "")
       .split(",")
       .map((s) => s.trim())
@@ -900,8 +1067,16 @@ async function main() {
       process.exit(2);
     }
   }
-  if (o.set === "held-out" && !o.finalHeldOutRun) {
+  if (HOLDS_HELD_OUT.includes(o.set) && !o.finalHeldOutRun) {
     console.error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Re-run with --final-held-out-run when that is the case.");
+    process.exit(2);
+  }
+  if (SEALED_EVAL_SETS.includes(o.set) && !o.finalValidation) {
+    console.error("A validation set is sealed. It runs once, at the final independent validation (Stage D), with --final-validation.");
+    process.exit(2);
+  }
+  if (o.sample && o.only.length) {
+    console.error("--strata draws the items; it cannot be used with --only. Nothing was run.");
     process.exit(2);
   }
   // Results go to their own folder. A live run never writes over an earlier run's results: a step asked again after a
@@ -930,6 +1105,8 @@ async function main() {
     set: o.set,
     mode: o.mode,
     finalHeldOutRun: o.finalHeldOutRun,
+    finalValidation: o.finalValidation,
+    sample: o.sample,
     only: o.only,
     judgeOnly: o.judgeOnly,
     judge: o.judge,
@@ -949,11 +1126,21 @@ async function main() {
   ledgerRun?.finish(meta.spentUsd, meta.stopped, answered(records));
   // A Phase 5 live run's results are kept with the other Phase 5 results (synthetic members only; no key or credential is in them).
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "results.json"), JSON.stringify({ meta, records }, null, 2));
-  writeFileSync(join(out, "summary.md"), summarizeFitness(meta, records));
-  writeFileSync(join(out, "transcripts.md"), fitnessTranscripts(meta, records));
+  writeResults(out, meta, records);
   writeFileSync(join(out, "run.log"), logLines.join("\n"));
-  console.log(`\nWrote ${out}/{summary.md,transcripts.md,results.json}. ${meta.mode === "live" ? `Spent $${meta.spentUsd.toFixed(4)} in ${meta.requests} requests.` : "SELF-TEST: no model was called."}`);
+  const spentLine = meta.mode === "live" ? `Spent $${meta.spentUsd.toFixed(4)} in ${meta.requests} requests.` : "SELF-TEST: no model was called.";
+  if (meta.sealed) {
+    // A sealed set: totals only, here and in every file but the compressed one; no transcripts.
+    writeFileSync(join(out, "summary.md"), sealedSummary(meta, records));
+    const r = sealedResults(meta, records);
+    if (meta.sample) console.log(`\nDrawn sample (seed ${meta.sample.seed}): ${JSON.stringify(meta.sample.strata)}`);
+    console.log(JSON.stringify({ totals: r.totals, ...("byStratum" in r ? { byStratum: r.byStratum } : {}) }, null, 2));
+    console.log(`\nWrote ${out}/{summary.md,results.json,results.items.sealed.json.gz} (sealed: totals only). ${spentLine}`);
+  } else {
+    writeFileSync(join(out, "summary.md"), summarizeFitness(meta, records));
+    writeFileSync(join(out, "transcripts.md"), fitnessTranscripts(meta, records));
+    console.log(`\nWrote ${out}/{summary.md,transcripts.md,results.json}. ${spentLine}`);
+  }
   failOnInvalidRequests(meta.invalidRequests, "coach or judge");
 }
 
