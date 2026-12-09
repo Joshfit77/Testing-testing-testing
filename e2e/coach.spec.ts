@@ -25,6 +25,11 @@ interface MockRequest {
 }
 
 const requests: MockRequest[] = [];
+/**
+ * The coach's own requests: without the small-model safety check (on by default; src/lib/safety/model-check.ts), which
+ * is sent the member's message too and is tested in tests/integration/safety-model-check.test.ts.
+ */
+const coachRequests = () => requests.filter((r) => !(r.tools ?? []).some((t) => t.name === "report_safety_signals"));
 
 /**
  * The meal-photo journey from the capture screen (plan and both consents already in place): a photo, the estimate,
@@ -514,9 +519,9 @@ test.describe("AI coach", () => {
 
     // What the server sent to the (mock) API.
     // Task-based routing: a "why has it stalled" review goes to the larger model, a simple swap to the fast one.
-    const first = requests.find((r) => JSON.stringify(r.messages).includes("Why did my bench stall?"))!;
+    const first = coachRequests().find((r) => JSON.stringify(r.messages).includes("Why did my bench stall?"))!;
     expect(first.model).toBe("claude-sonnet-5-5");
-    const swap = requests.find((r) => JSON.stringify(r.messages.at(-1)).includes("Please swap my first exercise today"))!;
+    const swap = coachRequests().find((r) => JSON.stringify(r.messages.at(-1)).includes("Please swap my first exercise today"))!;
     expect(swap.model).toBe("claude-haiku-5-5");
     expect(first.stream).toBe(true);
     expect(first.tools.map((t) => t.name)).toEqual([
@@ -546,7 +551,11 @@ test.describe("AI coach", () => {
       "analyze_nutrition",
       "get_exercise_details",
     ]);
-    expect(first.tools.every((t) => t.strict === true)).toBe(true);
+    // Strict schemas within the API's limit of 20 strict tools (src/lib/coach/tools.ts, isStrictTool): every proposal
+    // (it becomes a card the athlete confirms) is strict; a read tool with an empty or one-field input is not.
+    expect(first.tools.filter((t) => t.strict === true).length).toBeLessThanOrEqual(20);
+    expect(first.tools.filter((t) => t.name.startsWith("propose_")).every((t) => t.strict === true)).toBe(true);
+    expect(first.tools.find((t) => t.name === "get_training_review")!.strict).toBeUndefined();
     expect(first.system[0]!.cache_control).toEqual({ type: "ephemeral" });
     expect(first.system[0]!.text).toContain("Narrow Gate Fitness coach");
     expect(first.system.at(-1)!.text).toContain("Athlete context");
@@ -618,7 +627,7 @@ test.describe("AI coach", () => {
     await page.getByRole("button", { name: "Allow and continue" }).click();
     const box = page.getByLabel("Message the AI coach");
     const question = "How long should I rest between heavy sets today?";
-    const asked = () => requests.filter((b) => JSON.stringify(b.messages).includes(question)).length;
+    const asked = () => coachRequests().filter((b) => JSON.stringify(b.messages).includes(question)).length;
 
     // The server answers and saves the reply, but the connection drops before any of it reaches the phone.
     let drop = true;
@@ -655,7 +664,7 @@ test.describe("AI coach", () => {
     await page.goto("/coach");
     await page.getByRole("button", { name: "Allow and continue" }).click();
     const box = page.getByLabel("Message the AI coach");
-    const systemOf = (needle: string) => requests.filter((r) => JSON.stringify(r.messages).includes(needle)).at(-1)!.system.map((b) => b.text).join("\n");
+    const systemOf = (needle: string) => coachRequests().filter((r) => JSON.stringify(r.messages).includes(needle)).at(-1)!.system.map((b) => b.text).join("\n");
     // The box restores drafts as the page hydrates, which can clear text typed a moment too early: retype until it sticks.
     const sendMessage = async (text: string) => {
       await expect(async () => {
