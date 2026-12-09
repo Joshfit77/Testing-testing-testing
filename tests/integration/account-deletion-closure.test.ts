@@ -64,6 +64,7 @@ const PUBLIC_TABLES_WITHOUT_MEMBER_FK: Record<string, string> = {
   ai_budget_day_alerts: "service-wide daily AI spend alerts (day, amounts; migration 081)",
   ai_budget_days: "service-wide daily AI spend totals (migration 081)",
   ai_budget_member_counts: "highest number of members the app-wide AI budget covered each month (counts only; migration 110)",
+  ai_budget_member_counts_by_source: "highest number of paying, granted and Free-with-AI members each month (counts only; migration 112)",
   ai_budget_months: "service-wide monthly AI spend totals",
   biblical_ai_source_documents: "approved commentary passages for retrieval (author, title, URL, text of a published source); no account reference",
   billing_reconcile_state: "one row: how far the billing check has replayed Stripe events (a timestamp; migration 096)",
@@ -100,6 +101,8 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
   let customerId: string;
   const objects: Record<string, string> = {};
   const auditIds: string[] = [];
+  // The AI budget settings row as it was before the test touched its updated_by (null: there was no row).
+  let priorBudgetSettings: { updated_by: string | null } | null = null;
   const ipOnlyKey = `signup:ip:${hashKey(`203.0.113.${Math.floor(Math.random() * 250)}`)}:${Date.now()}`;
 
   const fks = available ? userForeignKeys() : [];
@@ -243,6 +246,14 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     // Staff-side Biblical AI columns (the member is an administrator here): nulled, not deleted, with the account.
     await seed("biblical_ai_sources", { slug: "closure-test-source", kind: "history", name: "Closure test source", updated_by: u });
     await seed("biblical_ai_source_audit", { source_slug: "closure-test-source", new_status: "disabled", reason: "closure test", changed_by: u });
+    // Staff-side AI budget columns (migration 112), likewise nulled. The audit is append-only, so its row stays, naming
+    // nobody; the settings row is the deployment's one row, so only its updated_by is touched and it is restored after.
+    priorBudgetSettings = (await svc.from("ai_budget_settings").select("updated_by").eq("id", true).maybeSingle()).data ?? null;
+    {
+      const { error } = await svc.from("ai_budget_settings").upsert({ id: true, updated_by: u });
+      if (error) throw error;
+    }
+    await seed("ai_budget_settings_audit", { changed_by: u, action: "settings", new_values: { closure: true }, reason: "account deletion closure test" });
     await seed("faith_daily_goals", { user_id: u, goal_date: todayUtc, kind: "fitness" });
     // Started today: the every-15-minutes settle job (faith-journeys-settle) has nothing to settle, so it can't add an
     // attempt between this test's before/after row counts (a journey with missed days got a second attempt mid-test).
@@ -358,6 +369,8 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     if (auditIds.length) await svc.from("admin_audit_logs").delete().in("id", auditIds);
     await svc.from("biblical_ai_source_audit").delete().eq("source_slug", "closure-test-source");
     await svc.from("biblical_ai_sources").delete().eq("slug", "closure-test-source");
+    if (priorBudgetSettings) await svc.from("ai_budget_settings").update({ updated_by: priorBudgetSettings.updated_by }).eq("id", true);
+    else await svc.from("ai_budget_settings").delete().eq("id", true);
     await svc.from("rate_limit_counters").delete().eq("key", ipOnlyKey);
     for (const u of [member, otherAdmin, partner, lowerPartner]) if (u) await removeUserStorage(svc, u.id).catch(() => null);
     await Promise.all([member, otherAdmin, partner, lowerPartner].map((u) => (u ? svc.auth.admin.deleteUser(u.id).catch(() => null) : null)));
@@ -371,7 +384,7 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     expect(publicFks.filter((f) => f.onDelete !== "cascade" && f.onDelete !== "set null").map((f) => `${f.table}.${f.column} ${f.onDelete}`)).toEqual([]);
     // Only the staff-side columns are nulled; everything else cascades.
     expect(publicFks.filter((f) => f.onDelete === "set null").map((f) => `${f.table}.${f.column}`).sort()).toEqual(
-      ["admin_audit_logs.actor_id", "ai_live_testers.added_by", "biblical_ai_source_audit.changed_by", "biblical_ai_sources.updated_by", "sandbox_testers.added_by"].sort(),
+      ["admin_audit_logs.actor_id", "ai_budget_settings.updated_by", "ai_budget_settings_audit.changed_by", "ai_live_testers.added_by", "biblical_ai_source_audit.changed_by", "biblical_ai_sources.updated_by", "sandbox_testers.added_by"].sort(),
     );
     const withFk = new Set(publicFks.map((f) => f.table));
     const without = sql(`select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by 1`)

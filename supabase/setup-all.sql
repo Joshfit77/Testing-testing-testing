@@ -11547,7 +11547,8 @@ create table if not exists public.ai_budget_settings (
   -- Bumped on every change; a change sent against an older version is refused (no lost update).
   version bigint not null default 0 check (version >= 0),
   updated_at timestamptz not null default now(),
-  updated_by uuid
+  -- The administrator who made the last change; set to null when that account is deleted (as biblical_ai_sources).
+  updated_by uuid references auth.users (id) on delete set null
 );
 comment on table public.ai_budget_settings is 'Administrator settings for the app-wide AI budget (one row; none = the deployment defaults). Bounded by the deployment''s environment ceilings on the server. Changed only through admin_set_ai_budget_settings / admin_set_ai_emergency_stop, each audited.';
 alter table public.ai_budget_settings enable row level security;
@@ -11559,8 +11560,9 @@ create policy ai_budget_settings_admin_read on public.ai_budget_settings for sel
 create table if not exists public.ai_budget_settings_audit (
   id bigint generated always as identity primary key,
   changed_at timestamptz not null default now(),
-  -- The administrator's user id. Deliberately no foreign key: the record outlives the account.
-  changed_by uuid not null,
+  -- The administrator's user id. The record outlives the account, but not the ID: set to null when that account is
+  -- deleted (as admin_audit_logs.actor_id and biblical_ai_source_audit.changed_by), so a deleted admin is named nowhere.
+  changed_by uuid references auth.users (id) on delete set null,
   action text not null check (action in ('settings', 'emergency_stop')),
   -- Null when the change created the settings row.
   old_values jsonb,
@@ -11582,6 +11584,14 @@ language plpgsql
 set search_path = public
 as $$
 begin
+  -- The one change allowed: account deletion nulling changed_by (the foreign key above), with nothing else altered.
+  -- (Nested, so a DELETE or TRUNCATE never reads a row variable it doesn't have.)
+  if tg_op = 'UPDATE' then
+    if old.changed_by is not null and new.changed_by is null
+       and (to_jsonb(new) - 'changed_by') = (to_jsonb(old) - 'changed_by') then
+      return new;
+    end if;
+  end if;
   raise exception 'ai_budget_settings_audit is append-only' using errcode = '42501';
 end;
 $$;

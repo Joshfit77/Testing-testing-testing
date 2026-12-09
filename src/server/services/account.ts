@@ -142,6 +142,10 @@ export const NOT_EXPORTED: Record<string, string> = {
     "Biblical AI source inventory (licences and approval status); updated_by names the administrator who last changed a source and is set to null when that admin is deleted. Not data the member provided.",
   biblical_ai_source_audit:
     "Administrators' audit trail of source approvals; changed_by is set to null when that admin is deleted. Not data the member provided.",
+  ai_budget_settings:
+    "The app-wide AI budget settings (one row); updated_by names the administrator who last changed them and is set to null when that admin is deleted. Not data the member provided.",
+  ai_budget_settings_audit:
+    "Administrators' audit trail of AI budget changes (append-only); changed_by is set to null when that admin is deleted. Not data the member provided.",
   onboarding_drafts:
     "An unfinished first-time questionnaire, kept only until the plan is built and then deleted. A member reaches the export only after that, so there is never a row to export; the answers themselves are exported as the profile and onboarding_answers.",
   ai_live_testers:

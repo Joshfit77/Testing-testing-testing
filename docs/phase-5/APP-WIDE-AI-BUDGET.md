@@ -160,6 +160,9 @@ spending and rate limits.
   fail-safe resolution), `tests/integration/ai-budget-admin-controls.test.ts` (access rules, audit, concurrency,
   paid-only counting by source, the stop end to end, reservations held to the resolved budget), and the existing
   `ai-budget-scaled` suites.
+- Account deletion: the administrator IDs in the settings row (`updated_by`) and the audit (`changed_by`) are set to
+  null when that administrator's account is deleted, as in the other staff audit tables; the audit's append-only rule
+  allows that one change and nothing else (`tests/integration/account-deletion-closure.test.ts`).
 - Known limits: viewing the admin page refreshes the month's counts (as a request would); audit rows are permanent by
   design; the stop does not interrupt requests already running (at most 180 s); there is no scripted (service-role)
   path to change the settings: an administrator's session is required, or the owner can use SQL directly.
