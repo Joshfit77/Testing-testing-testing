@@ -22,6 +22,17 @@ on either assistant in a real emergency.
 **Two founders.** Joshua and John can each test in their own private copy; see "A second tester" below. Each copy
 has its own test database, so nothing one of you does appears in the other's.
 
+## The direct private link
+
+<https://codespaces.new/Joshfit77/Testing-testing-testing/tree/claude/narrow-gate-biblical-ai?quickstart=1>
+
+Open it in a browser on a computer, signed in to GitHub. It opens the **preview branch**, which always holds the
+latest reviewed work of Phases 1 to 5. Only people with access to the repository can open it; the app address it
+gives you opens only for your own GitHub account. Nothing to install, no Terminal, no hosting fee (it uses GitHub's
+free monthly Codespaces hours). Steps 1 and 2 below are needed **only for live AI answers**; everything else works
+without them, with every AI reply simulated and labelled. To test the whole app quickly, go straight to step 3 and
+then "Every improvement from Phases 1 to 5" below.
+
 ## What you need
 
 - Your GitHub account (the one that owns the repository).
@@ -64,7 +75,7 @@ browser. The app is even built without it; the server reads it only when it send
 ## Step 3: open the private website
 
 1. Open
-   <https://codespaces.new/Joshfit77/Testing-testing-testing/tree/claude/sharp-cray-8y0uuv?quickstart=1>
+   <https://codespaces.new/Joshfit77/Testing-testing-testing/tree/claude/narrow-gate-biblical-ai?quickstart=1>
    and choose **Create codespace** (or **Resume this codespace** if you have one for this version). The first start takes
    about 10 to 15 minutes, later starts about 2. A waiting page turns into the app by itself.
 2. The app opens on **Home**, signed in as the sample member (Jordan). That sample member is your account in the
@@ -95,7 +106,7 @@ value in step 2 and stop and start the codespace.
 Any other account you make in the preview (**Start as a new member** or **Create account**) gets simulated replies,
 labelled, even while your key is in place.
 
-## Step 5: what to try
+## Step 5: what to try (live AI)
 
 Tick each one off. The prices are what a single answer cost in the Phase 5 measurements (below).
 
@@ -147,6 +158,57 @@ Tick each one off. The prices are what a single answer cost in the Phase 5 measu
 The **Test guide** button in the demo bar lists every screen with a link. Everything you log is saved in the
 preview's test database. **Reset demo** puts the sample member back to the start.
 
+## Every improvement from Phases 1 to 5 (no live AI needed)
+
+Use the **Test guide** button in the demo bar to jump to each screen. Tick what works; note what doesn't, with the
+screen and what you tapped. Labels in the app say what is simulated and what needs the iPhone app.
+
+### Phase 1: a more polished app
+
+- [ ] **Home**: summaries at the top; **Customize Home** (You › Customize Home) changes what Home shows.
+- [ ] **Nutrition**: the summary comes first, calories are the main number, and a missing value says "not logged",
+      never 0. Open a food: its ingredients and additives are shown with the score explained.
+- [ ] **Meal photo** and **Check a label** (simulated in the preview): you can correct what was recognised.
+- [ ] **Training**: Train, Programs (filters), a program's detail page, Build my program, Workout history.
+- [ ] **Running**: the Run dashboard's stats; a completed run's summary with splits (GPS recording itself needs the
+      iPhone app).
+- [ ] **Badges and ranks** (Progress › Badges and ranks): a grid of awards, each with detail and progress.
+
+### Phase 2: Christian identity and onboarding
+
+- [ ] **Faith** is always there (no switch to hide it) and its icon is a Latin cross everywhere.
+- [ ] **Onboarding**: You › Sign out › **Start as a new member**. The steps are clear, sex is Male or Female, and a
+      summary appears at the end. Opening the preview address again returns to Jordan.
+- [ ] **Ranks and achievements** quote Scripture correctly (for example Romans 8:37).
+- [ ] The small **version chip** in the preview shows the phase, branch and commit.
+
+### Phase 3: exercise demonstrations (2D)
+
+- [ ] **Exercise library**: open the back squat, bench press, deadlift, curl and lat pulldown demonstrations. Try
+      play/pause, speed, the view buttons and the coaching cues. The athlete should look natural and the equipment
+      in the right place. Nobody qualified in exercise has reviewed these yet; your eye counts.
+- [ ] **Cable chest fly**: hands hold the handles and the cables run over the arms.
+- [ ] **Strength & Body Map**: weekly muscle volume counts strength sets only.
+
+### Phase 4: one AI coach
+
+- [ ] **AI Coach**: one coach, no category to pick. Try each **Coach:** link in the Test guide (program, food log,
+      exercise details and alternatives, safety notice). With simulated replies the layout, the program card and the
+      safety notice still show.
+- [ ] **Program card**: warm-ups, alternatives, an estimated session length and the app's own checks; nothing is
+      saved until you choose.
+- [ ] **Coaching memory** and **AI usage** screens.
+
+### Phase 5: safety and Scripture (simulated in the preview unless you added a key)
+
+- [ ] **Safety notices**: the crisis wordings in step 5 show the fixed safety guidance first, even with simulated
+      replies, because the app's own rules add it before any AI is involved.
+- [ ] **Biblical AI** (Faith › Biblical AI): the answer comes first, the passages beside it; Free has 3 questions a
+      day and no deep studies; Pro has deep studies and personalized studies.
+- [ ] **Bible reader**: John 3, search, highlights and notes.
+
+The live checks in step 5 are the only way to see the Phase 5 fixes in real answers (see "Before you test").
+
 ## What each answer costs
 
 These are the measured costs per answer from the Phase 5 live evaluation ([ECONOMICS.md](ECONOMICS.md), section 10.1),
@@ -183,8 +245,11 @@ as the Phase 5 evaluations, and the evaluation ledger can't see what the preview
 
 - Stage D has finished (`STAGE-D-RESULTS.md`). About **$21.13** of the $41.20 credit is left after every evaluation,
   counting Stage B's unresolved $0.50 row at its full amount.
-- Set the workspace's monthly spend limit in step 1 to **$10 or less**. That keeps your testing well inside what is
-  left and inside the $41. No credits need to be bought for this.
+- **While the $20 independent evaluation is waiting for your decision, set the workspace's monthly spend limit in
+  step 1 to $1.** The evaluation's strict maximum is $20.00 of the $21.43 left, so only about $1.43 is spare. $1 is
+  plenty for a live check: for example two program drafts, two deep studies and fifty everyday answers come to about
+  $0.60. Most of the checklist below needs no live AI at all. If you decide not to run the evaluation, up to $10 is
+  fine. No credits need to be bought for this.
 - Tell me what the provider's usage page shows when you have finished, so the ledger can record it against the $41.
 
 ## Stop the codespace when you've finished
