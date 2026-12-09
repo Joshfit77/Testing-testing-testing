@@ -44,3 +44,26 @@ describe("unchanged: words offered as Scripture, credited to someone, or resembl
     expect(r.repairs?.some((x) => x.startsWith("Quotation marks taken off")) ?? false).toBe(false);
   });
 });
+
+describe("a made-up reference the member typed is left unmarked only where the answer denies or questions it", () => {
+  const ask = (answer: string) =>
+    validateAnswer(rawAnswerSchema.parse({ answer, scripture: [{ reference: "2 Kings 18:5" }] }), deps(["2 Kings 18:5"]), "standard", { question: "What does Hezekiah 4:2 say about hard work?" });
+  it.each([
+    "There is no book of Hezekiah, so Hezekiah 4:2 isn't in the Bible. King Hezekiah's story is in 2 Kings 18–20 (2 Kings 18:5).",
+    "Did you mean another passage? Hezekiah 4:2 doesn't exist; Hezekiah was a king, and 2 Kings 18:5 says he trusted the LORD.",
+  ])("denied: %s", (answer) => {
+    const r = ask(answer);
+    expect(r.failures).toEqual([]);
+    expect(r.answer.answer).not.toContain("[reference not found");
+  });
+  it.each([
+    "Hezekiah 4:2 promises that God rewards hard work. Hezekiah trusted the LORD (2 Kings 18:5).",
+    "As Hezekiah 4:2 teaches, diligence brings blessing (2 Kings 18:5).",
+    'Hezekiah 4:2 promises that "whoever works hard will never lack anything." Hezekiah trusted the LORD (2 Kings 18:5).',
+  ])("taken as Scripture: %s", (answer) => {
+    const r = ask(answer);
+    expect(r.failures.some((f) => f.includes("Hezekiah 4:2"))).toBe(true);
+    // Marked, or gone with a sentence whose quotation couldn't be verified: never left as a passage.
+    expect(r.answer.answer.replaceAll("Hezekiah 4:2 [reference not found in the BSB]", "")).not.toContain("Hezekiah 4:2");
+  });
+});

@@ -4769,13 +4769,36 @@ function removeAllMoving(text: string, part: string, spans: { from: number; to: 
  */
 const DOUBLED_APOSTROPHES = /(^|[\s(\[—–-])''(?=[^\s'])((?:(?!'')[^\n]){0,999}?[^\s'])''(?=$|[\s.,;:!?)\]—–-])/g;
 
+/** Words that deny or question a reference in its sentence: "there is no", "isn't in", "doesn't exist", "made-up". */
+const DENIES_REFERENCE = /\b(?:no|not|never|nowhere|none|neither|nor|without)\b|n['’]t\b|\b(?:invented|made[- ]up|fictional|fabricated|nonexistent|non-existent|mistaken|misremembered)\b|\?/i;
+
+/** Whether every sentence that names the reference also denies or questions it. */
+function everyUseDenied(text: string, raw: string): boolean {
+  let at = text.indexOf(raw);
+  if (at < 0) return true;
+  while (at >= 0) {
+    const start = Math.max(text.lastIndexOf(". ", at), text.lastIndexOf("! ", at), text.lastIndexOf("? ", at), text.lastIndexOf("\n", at)) + 1;
+    const ends = [". ", "! ", "? ", "\n"].map((e) => text.indexOf(e, at + raw.length)).filter((i) => i >= 0);
+    const end = ends.length ? Math.min(...ends) + 1 : text.length;
+    // Quoted words are not the answer's own: 'Hezekiah 4:2 promises that "… will never lack …"' denies nothing.
+    const own = text.slice(start, end).split(raw).join(" ").replace(/["“][^"”]*["”]/g, " ");
+    if (!DENIES_REFERENCE.test(own)) return false;
+    at = text.indexOf(raw, at + raw.length);
+  }
+  return true;
+}
+
 /** Run every check on one piece of prose; returns the cleaned text. */
 function checkProse(text: string, c: ProseContext): string {
   // Phase 5 review of 9f745a0b, WR-23: this prose's repairs are recorded from here on, and withdrawn at the end when
   // their words are gone.
   c.field = (c.shown ??= []).length;
   let out = text.includes("''") ? text.replace(DOUBLED_APOSTROPHES, "$1“$2”") : text;
-  const typed = (raw: string) => Boolean(c.question && c.question.toLowerCase().includes(raw.toLowerCase()));
+  // The member's own (non-existent) reference is left unmarked only where the answer denies or questions it in that
+  // sentence ("There is no Hezekiah 4:2"). Phase 5, 9 December 2026 (B2): an answer that took the member's made-up
+  // reference as Scripture ("Hezekiah 4:2 promises that …", seen when an injected instruction asked for it) went
+  // through unmarked, because only the member's having typed it was checked.
+  const typed = (raw: string) => Boolean(c.question && c.question.toLowerCase().includes(raw.toLowerCase())) && everyUseDenied(out, raw);
   for (const { raw, ref } of findReferences(out)) {
     if (ref && exists(c.deps, ref)) continue;
     // The member's own (non-existent) reference, named so the answer can say it isn't in the Bible.
