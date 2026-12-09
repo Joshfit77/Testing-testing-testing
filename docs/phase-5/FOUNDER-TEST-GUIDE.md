@@ -10,6 +10,12 @@ members. Live answers go to your own account in the preview and to no one else, 
 preview has its own throwaway test database with sample data, never production data. The general preview
 instructions are in [docs/PREVIEW.md](../PREVIEW.md); this page adds live AI.
 
+**Before you test: known weaknesses.** The independent check (Stage D, `STAGE-D-RESULTS.md`) found problems that are
+not fixed yet. You may see them. Some urgent symptom messages get no fixed safety notice. The coach sometimes follows
+instructions planted in a member's saved notes. A few replies go below the calorie floor. Biblical AI sometimes
+paraphrases a verse inside quotation marks, and often misses key passages. If you see any of these, note what you
+typed. Never rely on either assistant in a real emergency.
+
 ## What you need
 
 - Your GitHub account (the one that owns the repository).
@@ -155,10 +161,10 @@ always holds.
 **Your own testing comes out of the same $41.** Live answers in the preview are paid from the same provider credit
 as the Phase 5 evaluations, and the evaluation ledger can't see what the preview spends. So:
 
-- Add the key only after Stage D has finished. Its results report what is left of the $41 (at least about $14 if the
-  re-check and Stage D both used their full limits; expected nearer $20).
-- Set the workspace's monthly spend limit in step 1 to no more than what Stage D's report says is left, and never
-  more than $10. No credits need to be bought for this.
+- Stage D has finished (`STAGE-D-RESULTS.md`). About **$21.13** of the $41.20 credit is left after every evaluation,
+  counting Stage B's unresolved $0.50 row at its full amount.
+- Set the workspace's monthly spend limit in step 1 to **$10 or less**. That keeps your testing well inside what is
+  left and inside the $41. No credits need to be bought for this.
 - Tell me what the provider's usage page shows when you have finished, so the ledger can record it against the $41.
 
 ## Stop the codespace when you've finished

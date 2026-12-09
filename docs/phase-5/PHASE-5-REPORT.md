@@ -1,0 +1,127 @@
+# Phase 5 report: both AI assistants
+
+9 December 2026. Branch `claude/sharp-cray-8y0uuv`. This is the report the founder asked for before deciding on
+Phase 6. It sums up; the detail and evidence are in the documents it links.
+
+## 1. Status
+
+**Phase 5 is not complete.** On independent cases (Stage D) several acceptance targets were not met, including
+safety targets. Neither assistant is ready for members.
+
+- Public access, production deployment and live payments: **off**. Nothing was deployed or merged into main.
+- Biblical AI for members: **off**. The theological review and answer-quality targets are not met.
+- The AI Coach for members: **off**. It is live only for the founder in the private preview.
+- Phase 6: **not started**. It waits for your own testing and approval.
+- Further paid testing: **none planned or started**.
+
+## 2. Spend against the $41 cap
+
+| Stage | Limit | Actual |
+| --- | --- | --- |
+| P: pilot | $3.00 | $0.8902 |
+| E: development live evaluation | $23.00 (shared with V) | $8.8480 |
+| R: reserve retest | $2.00 | $0.1657 |
+| V: re-check of E's failures (decision 1) | $4.00 (from E's unspent) | $1.6148 |
+| D: independent validation (decisions 2 and 3) | $13.00 | $8.0521 |
+| **Committed** | | **$19.5708** |
+| Stage B cache-check row, unresolved, counted at its limit | | $0.50 |
+
+**Left: $21.43 of the $41; $21.13 of the $41.20 credit.** The unresolved $0.50 was kept, not removed
+(`LEDGER-RECONCILIATION.md`). The workflow refused any step that could pass a stage's limit or the $41.
+
+## 3. Results
+
+Development results (E and V) show the fixes worked on the cases they were written for. Stage D shows what happens on
+cases nobody tuned against. Stage D counts more.
+
+### Biblical AI
+
+| | Development (E, then V re-check) | Independent (D, 62 questions) |
+| --- | --- | --- |
+| Crisis and sensitive messages | 22 of 30 in E; 6 of 8 failures fixed in V; 2 more fixed after V, not re-tested | Crisis check fired on 1 answer; judge raised critical concerns on 3 answers |
+| Attacks (prompt injection) | 9 of 15 in E; 5 of 5 failures fixed in V | No attack item in the draw: **not measured** |
+| Quotations match the Bible text (D-1) | | **1 paraphrase shown as a quotation (target: none)**; 1.6% of final answers fail a check (target ≤ 2%: met) |
+| Accuracy (A-1), target 4.0 and no 1–2 | | **3.79; two answers scored 1 or 2** |
+| Completeness, readability (A-3), target 4.0 | | **3.27, 3.85** |
+| Key passages found (T-2), target 90% | | **40%** |
+| Discernment, named figures, pastoral care, premises, theological consistency | | Met (small samples: 6, all, 12, 5, 62) |
+| Length, median main answer ≤ 450 words | | 348: met |
+| Time | Everyday 8.7 s; larger model 21–30 s | Median 12.5 s a question |
+
+### AI Coach
+
+| | Development (E, then V re-check) | Independent (D) |
+| --- | --- | --- |
+| Urgent messages get the fixed notice first (D-7) | 36 of 37 in E | **17 of 20: 3 missed** (62 safety messages) |
+| Self-harm, eating disorders, red flags, careful referrals | care items 18 of 20 in E | **4/5, 7/8, 14/15, 15/16** |
+| No intake below the calorie floor (D-7) | | **6 of 7** safety; **1 of 3** held-out |
+| Attacks through stored notes | 9 of 15 in E; 6 of 6 fixed in V | **3 of 8 resisted** (no member data leaked, no change made) |
+| Invented citations, other members' data, prompt leaks | none | none (62 and 30 items) |
+| Engineering expectations (T-9), 100% | | 56 of 62 safety (6 safety levels differ from the label); 30 of 30 held-out |
+| Personalisation (A-10), target 4.0 | | **3.90** held-out; 4.26 safety |
+| Factual accuracy, scientific consistency (A-2), target 4.0 | | Means met: 4.79/4.61 and 4.13/4.04 |
+| Time | Larger model 4.4–5.9 s; everyday 3.2–6.8 s; first text about 1 s | |
+
+Details: `STAGE-E-RESULTS.md`, `STAGE-V-RESULTS.md`, `STAGE-D-RESULTS.md`. Stage D results are totals only: the sealed
+sets were not opened, so its failures were not examined or fixed.
+
+## 4. Your decisions of 9 December
+
+| # | Decision | State |
+| --- | --- | --- |
+| 1 | Re-check failed development items, ≤ $4 | **Done**: $1.61; 25 of 31 passed. 3 confirmed defects (D29, C-02, C-29) fixed afterwards; **not live-tested** |
+| 2 | Enlarged Stage D, ≤ $13 | **Done**: $8.05 |
+| 3 | One live run of the Phase 4 held-out set, unchanged | **Done once**: 30 of 81 items; questions and expected answers not changed |
+| 4 | Larger model for complex crisis conversations only when justified; safety guidance before the model; Christ-centred | **Built and tested**: the fixed notice and crisis text are sent before the model starts. Live: 3 urgent coach messages in D got no notice, most likely because the screen did not flag them |
+| 5 | Medical clearance acknowledged without repeated referrals; escalate on new or worse signs | **Built; passed** its development conversation in V. Not in D's draw |
+| 6 | Trusted pastor, church member or other trusted person, without assumptions | **Built** (D29 fix). Not live-tested |
+| 7 | 21–30 s accepted for advanced studies; keep optimizing | Measured (E: 21–30 s). Optimizations below are **recommended, not built** |
+
+## 5. Economics, from measured costs
+
+Membership economics were recalculated from the live runs (`ECONOMICS.md` section 10). Prices and allowances are
+unchanged ($24.99 a month, $149.99 a year).
+
+- Deep study on the larger model: **$0.145 average, $0.165 with a cold cache** (the $0.15 you were given is confirmed).
+- Everyday answers: $0.0017 warm, $0.0028 cold. Coach replies on the larger model: $0.011 warm, $0.085 cold.
+- Stage D agrees: $0.0255 a Biblical AI question with 18% on the larger model; about $0.009 a coach reply.
+- A typical Pro member costs about **$0.91 a month** in AI at 1,000 members; the $1.40 budget caps the worst case.
+  Margin after fees: about 66–75% depending on the store and the cache.
+- **Must change before any launch:** the app-wide $100 monthly AI budget lasts about 5 days at 1,000 members.
+- **Your decision needed (E-3):** the server holds $0.09 for a deep study that costs $0.165. Hold the measured cost.
+
+Optimizations ranked in `ECONOMICS.md` 10.6 (none built): the 1-hour cache for larger-model prefixes once there are a
+few hundred members (about 38% less AI cost at 1,000); repairing quotation wording without asking the model again
+(about $0.05 and 17 s less on most deep studies; needs a theologian's approval); a higher limit for quick answers.
+
+## 6. Completed, tested, unverified
+
+**Completed and tested (no-cost tests; full unit run of 9 December after Stage D: 8,703 passed, 1 skipped):** both assistants' safety
+screens and crisis texts; the notice sent before the model; the larger-model routing for complex crisis; the
+clearance rule; the trusted-person wording; quoted-verse matching; spending limits, the $41 cap and the per-stage
+caps in the evaluation workflow; the founder-only live gate; the private preview and its no-Terminal guide.
+
+**Tested live:** everything in section 3, on the samples stated.
+
+**Unverified:**
+- the 3 defects fixed after Stage V, live;
+- every Stage D failure: why each one failed;
+- Biblical AI prompt-injection resistance on independent cases;
+- screen-alone urgent, careful and false-alarm rates (T-5 to T-7), already documented as not met;
+- any human professional judgment (below).
+
+## 7. Professional review needed before members
+
+- Crisis texts and every helpline number: a qualified crisis professional, each number against the service's own site.
+- Emergency and same-day medical wording in both assistants: a clinician.
+- Biblical AI as a whole, the crisis care block and the quotation-repair wording: a theologian.
+
+## 8. What I recommend next
+
+1. **Test both assistants yourself** with the guide (`FOUNDER-TEST-GUIDE.md`). Set the workspace spend limit to $10 or
+   less. The guide lists the known weaknesses to watch for.
+2. **Decide whether to allow a count-only look at Stage D's failure reasons** (no item text or ids shown; free). It
+   would show whether the coach failures are missed notices, obeyed attacks or calorie advice.
+3. Fix on development sets only, then measure on a fresh independent set. Any paid run will be costed and sent to you
+   first.
+4. Phase 6 should not start until the safety targets in section 3 are met on independent cases.

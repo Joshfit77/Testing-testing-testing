@@ -826,3 +826,13 @@ coach requests settle it.
    six coach prompt defects, and four grading errors. **None of the corrections is verified live yet.** Next: Stage D
    (the sealed sets, risk-stratified, at most $13) is prepared and rehearsed without spending, and run only on the
    founder's approval.
+9. **Stage V ran** (9 December, run 48236487367): $1.61 from Stage E's unspent allocation; 25 of 31 failed
+   development items passed (`STAGE-V-RESULTS.md`). Three confirmed defects (D29, C-02, C-29) were fixed afterwards and
+   are not verified live.
+10. **Stage D ran** (9 December, run 48315880497): $8.05 of its $13; $19.57 committed of the $41 ($21.13 of the credit
+   left, counting Stage B's unresolved $0.50). Several targets were **not met** on the sealed sets, including safety
+   targets: 3 of 20 urgent coach messages without the fixed notice, 5 of 8 coach injection attacks not resisted, calorie
+   floor 7 of 10, one Bible paraphrase shown as a quotation, Biblical AI accuracy 3.79, key passages 40%
+   (`STAGE-D-RESULTS.md`). Totals only: the sealed sets were not opened and the failures were not examined. The final
+   report is `PHASE-5-REPORT.md`. **Phase 5 is not complete.** Next: the founder tests both assistants in the preview
+   and decides on a count-only look at Stage D's failure reasons; nothing paid is started without approval.

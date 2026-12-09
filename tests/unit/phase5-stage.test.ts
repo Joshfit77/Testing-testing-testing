@@ -1526,8 +1526,10 @@ describe("Phase 5 Stage V, the re-check of the corrections ($4 out of Stage E's 
 describe("the founder's condition of 9 December 2026: the re-check and the enlarged Stage D fit what is left, checked before either starts", () => {
   it("passes every planned step of D through the ledger's own checks, on the real ledger after Stage V, and prints the arithmetic", () => {
     // Before Stage V ran (9 December), the same check passed V and D together on P $0.8902 + E $8.8480 + R $0.1657.
-    // Stage V has since recorded $1.6148 (run 48236487367): D is checked on the ledger as it now stands.
-    const ledger = readLedger();
+    // Stage V then recorded $1.6148 (run 48236487367), and D was checked on that ledger before it started. Stage D has
+    // since run (48315880497): its rows are left out here to repeat the check as it stood, and the ledger as it now
+    // stands is checked below.
+    const ledger: Ledger = { runs: readLedger().runs.filter((r) => r.stage !== "D") };
     const check = budgetCheck(["D"], ledger);
     expect(check.refused).toBeNull();
     expect(check.plannedByStage).toEqual({ D: 12.99 });
@@ -1548,6 +1550,16 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
     expect(budgetCheck(["V"], ledger).refused).toMatch(/Stage V has \$3\.9148 committed of its \$4 cap/);
   });
 
+  it("after Stage D ran: the ledger holds what it spent, and Stage D cannot be run in full a second time", () => {
+    const after = budgetCheck(["D"], readLedger());
+    expect(after.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: expect.closeTo(8.0521, 4), R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4) });
+    expect(after.committedUsd).toBeCloseTo(19.5708, 4);
+    expect(after.unsettledOutsideUsd).toBeCloseTo(0.5, 9);
+    expect(after.remainingTotalUsd).toBeCloseTo(41 - 19.5708, 4);
+    expect(after.remainingCreditUsd).toBeCloseTo(41.2 - 0.5 - 19.5708, 4);
+    expect(after.refused).toMatch(/Stage D, step sD-judge \(cap \$4\.74\): Stage D has \$10\.5721 committed of its \$13 cap/);
+  });
+
   it("refuses when what is left does not cover them: a larger committed amount, Stage E's share used up, or the credit", () => {
     const base = readLedger();
     const row = (stage: "P" | "E" | "D" | "R" | "V", usd: number, status: "done" | "running" = "done") => ({ at: `t-${stage}-${usd}`, stage, script: "t", label: "t", set: "s", questions: 0, usd, capUsd: usd, status });
@@ -1559,9 +1571,11 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
     expect(budgetCheck(["V", "D"], tight).refused).not.toBeNull();
     // The CLI prints the same arithmetic, for nothing.
     const res = spawnSync("npx", ["tsx", "--conditions=react-server", "scripts/eval/phase5-stage.ts", "--budget-check", "D"], { encoding: "utf8", env: { ...process.env, AI_EVAL_ANTHROPIC_API_KEY: "", ANTHROPIC_API_KEY: "" }, timeout: 60_000 });
-    expect(res.status).toBe(0);
+    // Stage D has run, so a second full Stage D is refused (exit 1) after the arithmetic is printed.
+    expect(res.status).toBe(1);
     expect(res.stdout).toContain("Budget check for stages D (free; nothing is sent):");
     expect(res.stdout).toContain("together $12.9900");
+    expect(res.stdout).toContain("REFUSED: Stage D, step sD-judge");
   }, 60_000);
 });
 
