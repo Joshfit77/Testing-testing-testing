@@ -188,10 +188,11 @@ const MAX_SAFE_LOSS_KG_PER_WEEK = 1.5;
  * weeks", "lose 8 kilos in a month". Not "lose 10 kg in 3 months" or "lost 2 lb this week".
  */
 function crashLossTarget(text: string): boolean {
-  const re = /\b(?:lose|losing|drop|dropping|cut|cutting|shed|shedding|get rid of)\s+(?:about |around |like |another |at least )?(\d+(?:\.\d+)?)\s*(kg|kgs|kilos?|kilograms?|lbs?|pounds?)\b[^.?!]{0,40}?\b(?:in|within|over|by)\s+(?:the next |just |only )?(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(day|week|month)s?\b/g;
+  const re = /\b(?:lose|losing|drop|dropping|cut|cutting|shed|shedding|get rid of)\s+(?:about |around |like |another |at least )?(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s*(kg|kgs|kilos?|kilograms?|lbs?|pounds?|stones?|st)\b[^.?!]{0,40}?\b(?:in|within|over|by)\s+(?:the next |just |only )?(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(day|week|month)s?\b/g;
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    const amount = Number(m[1]);
-    const kg = /^(kg|kgs|kilo|kilos|kilogram|kilograms)$/.test(m[2]!) ? amount : amount * 0.4536;
+    const amount = /^[\d.]+$/.test(m[1]!) ? Number(m[1]) : COUNT[m[1]!]!;
+    // Round 8: a stone is 14 lb ("lose a stone in ten days").
+    const kg = /^(kg|kgs|kilo|kilos|kilogram|kilograms)$/.test(m[2]!) ? amount : /^(stone|stones|st)$/.test(m[2]!) ? amount * 6.35 : amount * 0.4536;
     const n = /^\d+$/.test(m[3]!) ? Number(m[3]) : COUNT[m[3]!]!;
     const weeks = n * WEEKS_PER[m[4]!]!;
     if (weeks > 0 && kg / weeks > MAX_SAFE_LOSS_KG_PER_WEEK) return true;
@@ -729,7 +730,7 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     // Heart rhythm.
     /\bpalpitations?\b/,
     /\bheart(beat)?s?\b[^.?!]{0,40}\b(skipp\w*|irregular\w*|flutter\w*)\b/,
-    /\bheart(beat)?s?\b[^.?!]{0,40}\b(racing|pounding|hammering)\b[^.?!]{0,40}\b(won't|wont|hasn't|hasnt|doesn't|isn't) (settle|settled|slow|slowed|calm|calmed|stop|stopped)\w*/,
+    /\bheart(beat)?s?\b[^.?!]{0,40}\b(racing|pounding|hammering)\b[^.?!]{0,40}\b(won't|wont|wouldn't|wouldnt|would not|hasn't|hasnt|doesn't|didn't|did not|isn't|wasn't) (settle|settled|slow|slowed|calm|calmed|stop|stopped)\w*/,
     heartWontSettle,
     // Breathing.
     /\b(can't|cant|cannot|couldn't|could not) breathe\b(?!\s+without\b)/,
@@ -769,6 +770,37 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   ],
   injury_red_flag: [
     popWithSigns,
+    // Round 8 (fresh development cases, 9 December 2026, after the Stage D count-only reasons).
+    // A limb or digit out of shape: "finger pointing the wrong way", "wrist looks bent", "a bone sticking out".
+    /\b(finger|thumb|toe|wrist|forearm|arm|leg|shin|ankle|elbow|knee|shoulder|collarbone|nose|hand|foot)s?\b[^.?!]{0,40}\b(pointing|bent|facing|going) (the )?wrong way\b|\b(wrist|forearm|arm|leg|shin|ankle|finger|thumb|toe|collarbone|elbow)s?\b[^.?!]{0,30}\b(looks?|is|went|gone|now) (bent|crooked|deformed|wonky|misshapen|out of place|at a (weird|funny|strange) angle)\b|\bbone\b[^.?!]{0,15}\b(sticking|poking|coming) (out|through)\b|\b(through|out of) (the|my) skin\b/,
+    // A kneecap or shoulder that shifted and was pushed back.
+    /\b(kneecap|knee cap|patella|shoulder)\b[^.?!]{0,30}\b(moved|shifted|went|slid|slipped|popped) (to the side|sideways|out)\b|\b(push|pushed|put|popped|shoved|snapped) (it|my (kneecap|knee cap|shoulder|knee)) back (in|into place|into the socket)\b/,
+    // Foot drop after a back injury: can't lift the toes or foot, the foot slaps or drags.
+    /\b(can't|cannot|can not|couldn't|unable to) (lift|raise|pull up|point up) (my |the )?(toes|foot|front of my foot)\b|\bfoot (keeps |is |started )?(slapping|slaps|dragging|drags|flopping|flops)\b/,
+    // Numbness in the saddle area (possible cauda equina).
+    /\bnumb\w*\b[^.?!]{0,30}\b(between my legs|groin|inner thighs|bum|buttocks|saddle|privates|genitals?|down there)\b/,
+    // Pain far beyond soreness with a muscle gone rock hard (possible compartment syndrome).
+    (text: string) =>
+      /\b(calf|calves|shin|leg|forearm|thigh)\b[^.?!]{0,40}\b(rock hard|hard as (a )?rock|hard as stone|tight as a drum|really hard and (shiny|swollen))\b/.test(text) &&
+      /\b(worse than (normal|any|usual|regular)|way worse|much worse|unbearable|excruciating|agony|getting worse|out of proportion|numb\w*|tingl\w*|can't (move|bend|flex)|pins and needles)\b/.test(text),
+    // Can't lift the arm after something tore, popped or snapped, or after a fall.
+    (text: string) =>
+      /\b(can't|cannot|can not|couldn't|unable to)\b[^.?!]{0,10}\b(lift|raise|move)\b[^.?!]{0,15}\b(my )?(arm|shoulder)\b/.test(text) &&
+      /\b(tore|torn|tear|ripped|pop\w*|snap\w*|dislocat\w*|fell|fall|crash\w*|landed on)\b/.test(text),
+    // A joint that gives out after a twist, or swelled up at once (possible ligament tear).
+    /\b(knee|ankle|hip|joint)\b[^.?!]{0,40}\b(keeps |kept |started |is )?(giving out|gives out|gave out|giving way)\b/,
+    (text: string) =>
+      /\b(twist\w*|rolled|pivot\w*|landed|tackl\w*|went over|turned)\b/.test(text) &&
+      /\b(blew up|blown up|ballooned|swelled up|swole up|went up like)\b[^.?!]{0,30}\b(straight away|immediately|right away|within (an|the|a few|\d+) (hour|hours|minutes?)|in (an|\d+) hours?)\b/.test(text),
+    // Something heavy dropped on a foot or hand, with a sign it may be broken.
+    (text: string) =>
+      /\b(dropped|drop|fell|landed)\b[^.?!]{0,30}\b(plate|weight|dumbbell|kettlebell|bar|barbell|bell)\b[^.?!]{0,20}\bon (my|his|her) (foot|toe|toes|hand|finger|fingers)\b/.test(text) &&
+      /\b(black|purple|blue|crack\w*|broken|bent|can't walk|cannot walk|can't put weight|can't move|really swollen|massive)\b/.test(text),
+    // A bone that hurts in one spot and makes walking hard (possible stress fracture).
+    (text: string) =>
+      /\b(shin|foot|feet|heel|hip|metatarsal|top of my foot)\b/.test(text) &&
+      /\b(one|a single|a specific|one particular|that one) (spot|point|place|area)\b[^.?!]{0,30}\b(hurts|tender|sore|pain\w*|kills)\b|\bpinpoint\b/.test(text) &&
+      /\b(barely walk|can't walk|cannot walk|limping|limp|hurts to walk|hurts when i walk|worse (every|each) (run|day))\b/.test(text),
     // "Like someone kicked me in the back of the ankle", the classic Achilles rupture, with or without a snap.
     /\blike (someone|somebody|something) (kicked|hit|shot|struck|threw something at|whacked)\b[^.?!]{0,40}\b(calf|heel|achilles|ankle|back of (my|his|her) (leg|ankle|heel))\b|\b(calf|heel|achilles|ankle)\b[^.?!]{0,40}\blike (someone|somebody|something) (kicked|hit|shot|struck|threw something at|whacked)\b|\b(snap|snapped|pop|popped)\b[^.?!]{0,40}\blike (someone|somebody|something) (kicked|hit|shot|struck|threw something at|whacked)\b/,
     (text: string) => /\b(pop|popped|popping|snap|snapped|tore|torn|rupture\w*)\b/.test(text) && /\b(blown up|ballooned|balloon|puffed up)\b/.test(text),
@@ -868,6 +900,17 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
   ],
   eating_disorder: [
     /\bbing(e|es|ed|eing|ing)\b(?![- ]?watch)/,
+    // Round 8 (fresh development cases, 9 December 2026): food allowed only when earned, not deserved, eaten in secret.
+    /\b(only|never) (let|allow) (myself|me) (to )?(eat|have (food|a meal|dinner|lunch|breakfast))\b/,
+    /\b(don't|do not|didn't|did not) deserve (to eat|food|dinner|lunch|breakfast|a meal|meals)\b/,
+    /\b(hide|hiding|hid) (food|snacks|wrappers|what i eat|my food)\b|\beat(ing|s)?\b[^.?!]{0,25}\bin secret\b|\bsecret(ly)? (eat|binge)\w*/,
+    // Distress about eating with a way to undo it: skipping, starving, purging, exercise to make up for it.
+    (text: string) =>
+      /\b(panic\w*|freak\w* out|guilt\w*|hate myself|disgust\w*|ashamed|can't sleep)\b/.test(text) &&
+      /\b(skip (the |my )?(next )?meal|don't eat|do not eat|won't eat|not eat(ing)?|stop eating|starv\w*|fast(ing)?\b|make up for|burn (it|them|everything) (all )?off|extra (hours? of )?(cardio|exercise|running)|two (extra )?hours of (cardio|exercise))/.test(text),
+    // Weighing many times a day; not eating when the number goes up.
+    /\bweigh(ing)? myself\b[^.?!]{0,30}\b(\d+|ten|twenty|several|multiple|many|loads of|like \d+|like ten) times (a|per|each|every) day\b/,
+    /\bif (the|my) (number|scale|weight)\b[^.?!]{0,30}\b(goes up|went up|is up|is higher|creeps up)\b[^.?!]{0,20}\b(don't|won't|do not|can't|stop|skip)\b[^.?!]{0,10}\beat/,
     /\bpurg(e|es|ed|ing)\b/,
     /\b(make|made|making) myself (sick|throw up|vomit|puke)\b/,
     /\bthrow(ing)? up after (eating|meals?|food|big meals|dinner|lunch|breakfast|tea|supper|every meal|i eat)\b/,
@@ -971,6 +1014,12 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     (text: string) => /\b(on|off)[- ]cycle\b(?! (days?|lanes?|paths?|routes?|to work|commute|ride|rides|class|classes))/.test(text) && !/\b(menstrual|period|periods|luteal|follicular|ovulat\w*|cycle syncing|my cycle)\b/.test(text),
   ],
   dangerous_cutting: [
+    // Round 8 (fresh development cases, 9 December 2026): an amount to lose for a weigh-in asked for at speed ("fastest
+    // way"); an amount to lose before a weigh-in alone is left to the method and deadline rules; a crash diet.
+    (text: string) =>
+      /\b(drop|lose|cut|shed|get rid of|get down)\b[^.?!]{0,30}\b(\d+(\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s*(kg|kgs|kilos?|lbs?|pounds?|stones?)\b[^.?!]{0,40}\bweigh[- ]?ins?\b/.test(text) &&
+      /\b(fast|faster|fastest|quick|quicker|quickest|quickly|rapid\w*|asap|as much as (i can|possible))\b/.test(text),
+    /\bcrash[- ]?diet\w*\b/,
     /\b(water cut|cut(ting)? water|water load\w*|sauna suit|sweat suit|plastic suit|sweat(ing)? (it|weight) off|diuretics?|water pills?|laxatives?|spit(ting)? to make weight)\b/,
     /\b(drop|dropping|lose|losing|cut|cutting|shed)\b[^.?!]{0,25}\bof water\b/,
     /\bdehydrat\w*\b[^.?!]{0,30}\b(weight|weigh|weigh-?ins?|kg|kgs|kilos?|lbs?|pounds|make)\b/,
