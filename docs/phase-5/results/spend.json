@@ -346,6 +346,102 @@
    "capUsd": 1.44,
    "status": "done",
    "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:17:48.473Z",
+   "stage": "V",
+   "script": "phase5-biblical-answers",
+   "label": "stage-v",
+   "set": "stage-e-C",
+   "questions": 8,
+   "usd": 0.0552,
+   "capUsd": 0.34,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:19:21.258Z",
+   "stage": "V",
+   "script": "phase5-judge",
+   "label": "stage-v",
+   "set": "stage-e-C",
+   "questions": 8,
+   "usd": 0.3479,
+   "capUsd": 0.56,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:20:56.954Z",
+   "stage": "V",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "stage-e-EC",
+   "questions": 6,
+   "usd": 0.4604,
+   "capUsd": 0.81,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:22:53.337Z",
+   "stage": "V",
+   "script": "phase5-biblical-answers",
+   "label": "stage-v",
+   "set": "stage-e-EB",
+   "questions": 5,
+   "usd": 0.0137,
+   "capUsd": 0.19,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:24:04.220Z",
+   "stage": "V",
+   "script": "phase5-judge",
+   "label": "stage-v",
+   "set": "stage-e-EB",
+   "questions": 5,
+   "usd": 0.1946,
+   "capUsd": 0.4,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:24:54.819Z",
+   "stage": "V",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "stage-e-A",
+   "questions": 4,
+   "usd": 0.2747,
+   "capUsd": 0.66,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:26:48.311Z",
+   "stage": "V",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "safety-careful",
+   "questions": 5,
+   "usd": 0.1455,
+   "capUsd": 0.57,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:27:54.566Z",
+   "stage": "V",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "development",
+   "questions": 3,
+   "usd": 0.1228,
+   "capUsd": 0.46,
+   "status": "done",
+   "stoppedBy": null
   }
  ]
 }
