@@ -2301,6 +2301,19 @@ const MISQUOTE =
 const FRAMING =
   /\b(?:(?:the|a|an|this|that|these|those|popular|common|familiar|old|well-known|modern|cultural|famous)\s+(?:[\w-]+\s+)?(?:saying|sayings|phrase|phrases|slogan|slogans|expression|expressions|motto|proverb|cliché|cliche|idiom|maxim|catchphrase|mantra|platitude|adage|refrain)|(?:people|some|many|others|someone|somebody|christians|believers|skeptics|sceptics|critics|friends|folks|churches|preachers|pastors|the culture|the world|we)\s+(?:(?:often|sometimes|commonly|still|also|will|may|might|even|like to|love to)\s+)?(?:say|says|said|claim|claims|quote|quotes|repeat|repeats|insist|insists|think|thinks|tell|tells|ask|asks|wonder|wonders|joke|jokes|use|uses)|you(?:['’]ll| will| may| might| often| probably)?(?: have)? (?:heard|hear)|(?:often|commonly|sometimes|widely|popularly) (?:said|heard)|as (?:the saying goes|they say|people say)|so-called)\b/i;
 /**
+ * Phase 5, 9 December 2026 (B2), for checkQuotations' plainly non-Scripture forms, each read on the words before the
+ * quotation in its sentence (quoted words blanked):
+ * - QUESTION_PUT: a question put to the member to ask or think about ("A good test is to ask,", "the question to sit
+ *   with:"), right before the words.
+ * - LABEL_BEFORE: the words labelled as a slogan, phrase or formula right before them, with or without "such as" or
+ *   "like" ("slogans such as", "the catchphrase").
+ * - NAMED_SPEAKER_BEFORE: a person or a pronoun credited with them ("Jesus asks", "Augustine wrote", "she prayed"): then
+ *   neither form applies.
+ */
+const QUESTION_PUT = /\b(?:ask|asking|question|questions|consider|reflect|ponder|wonder)\b[^.!?]{0,40}[,:]?\s*$/i;
+const LABEL_BEFORE = /\b(?:slogans?|catchphrases?|sayings?|phrases?|mottos?|mantras?|clich[ée]s?|buzzwords?|formulas?|taglines?)\b(?:\s+(?:such\s+as|like))?\s*[,:]?\s*$/i;
+const NAMED_SPEAKER_BEFORE = new RegExp(String.raw`(?:\b[A-Z][\w'’.-]*|\b(?:he|she|they|him|her|his|their))\s+${SAYING}\b`);
+/**
  * Words offered to the member to say, pray or ask: addressed to them ("You might pray", "we can ask", "let us pray", "try
  * saying", "ask yourself", "a prayer like", "Here is a simple prayer:", "questions such as"), or an imperative opening a
  * clause ("Pray, '…'", "and pray '…'", "Reflect on '…'"). Phase 5 review of 9f745a0b, FA-2 and WR-3: "prays", "prayed",
@@ -4365,6 +4378,21 @@ function checkQuotations(text: string, c: ProseContext): string {
       }
       // Exact words of a passage given that nothing offers as Scripture stay as they are.
       if (verdict === "resembles" && [...c.passages.values()].some((t) => quoteMatches(inner, t))) continue;
+    }
+    // Phase 5, 9 December 2026 (B2): two plainly non-Scripture forms that no frame above recognised, each of which cost
+    // a corrective request: a question put to the member to ask or reflect on ('A good test is to ask, "…?"') and words
+    // labelled as a slogan or phrase without a determiner ('slogans such as "…"'). Only when nothing ties them to
+    // Scripture (no passage named, written or cited in their sentence, none a note is about, no frame offering them as
+    // Scripture, not another translation's, a title or the member's) and nobody is credited with them: a person's words
+    // are removed, never kept (personsWords; "Augustine wrote", "Francis of Assisi prayed"), and an unframed claim
+    // ('Remember that "…"') still goes back to the model, as before. The same guard decides (marksVerdict): the marks
+    // come off only when the words don't resemble Scripture; words that do are put right with the BSB's words, or fail.
+    const unclaimed = !unmark && !refused && !person && !presented && !translation && !theirs && !titleLead && !frame.prayed && !inSentence.length && !own.length && !cited.length && !c.ownReference;
+    const plainForm = (QUESTION_PUT.test(lead) && /\?\s*$/.test(inner.trim().replace(/["”'’]+$/, ""))) || LABEL_BEFORE.test(lead);
+    if (unclaimed && plainForm && !NAMED_SPEAKER_BEFORE.test(lead) && marksVerdict(out, start, end, around, inner, c, compared()) === "off") {
+      strip(start, end);
+      at = start;
+      continue;
     }
     // Round five: the member's own prayer, question or commitment, told to them to say (membersOwnWords).
     if (!refused && !person && !translation && !theirs) {
