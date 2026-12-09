@@ -362,3 +362,133 @@ export function versesQuoted(text: string): ScriptureRef[] {
   }
   return found.map(refOf);
 }
+
+/**
+ * Where a member repeats the words of a verse without naming it or saying it is Scripture ("the Lord is my shepherd, I
+ * shall not want — my grandma wants it read at her funeral", "they that wait upon the Lord shall renew their strength,
+ * what is the context?"). `versesQuoted` needs a cue ("the Bible says…"); this needs none, so it asks for more:
+ *
+ * - word for word: five words or more as the BSB has them, in one to three verses, two of them meaningful and rare enough
+ *   together to pick a saying out (ECHO_MIN_WEIGHT), the older pronouns read as the BSB's ("thy word… unto my feet");
+ * - or in other words: three meaningful words or more of the question, in the same order, close together in one or two
+ *   verses, rarer together still (ECHO_MIN_RUN_WEIGHT), as a quotation from another translation is.
+ *
+ * A common saying in more verses than that picks nothing out and is left to the other sources. Retrieval round 2: a
+ * phrase index over the BSB, built from the verse index itself (no separate data).
+ */
+const ARCHAIC = new Map(Object.entries({ thy: "your", thine: "your", thee: "you", thou: "you", ye: "you", hath: "has", doth: "does", unto: "to", shalt: "shall", wilt: "will", saith: "says" }));
+/** Words that carry no meaning of their own in a quotation. */
+const FUNCTION_WORDS = new Set(
+  "a an the and or but nor of to in on at by for with from as into onto is are was were be been being am i you he she it we they me him her us them my your his its our their this that these those not no so if then than do does did have has had will would shall should can could may might must there what who whom which when where why how all also upon".split(" "),
+);
+const ECHO_MIN_WORDS = 5;
+export const ECHO_MIN_WEIGHT = 6;
+const ECHO_MIN_RUN = 3;
+/** A run of this many meaningful words in order is as sure as a quotation word for word. */
+const ECHO_SURE_RUN = 4;
+export const ECHO_MIN_RUN_WEIGHT = 12;
+const ECHO_MAX_VERSES = 3;
+const ECHO_MAX_RUN_VERSES = 2;
+/**
+ * What a word the search leaves out as too common ("know", "still", "things") counts toward a quotation's weight: such
+ * words are not indexed, but in a saying they are part of what picks it out ("Be still, and know that I am God").
+ */
+const UNINDEXED_WEIGHT = 2.5;
+
+function echoWords(text: string): string[] {
+  return normalizeText(text)
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => ARCHAIC.get(w) ?? w);
+}
+
+export interface EchoedVerse {
+  ref: ScriptureRef;
+  /**
+   * Word for word, or four meaningful words or more in order: as sure as a quotation with a cue. Three words in order
+   * are less sure ("the older brother", "next year"): on the development set about half of them were a quotation, so
+   * retrieval ranks them with the other candidates rather than before them.
+   */
+  sure: boolean;
+}
+
+/** The verses whose words the text repeats (see above), at most `max`, in the order the text gives them. */
+export function versesEchoed(text: string, max = 3): EchoedVerse[] {
+  const ix = verseIndex();
+  const words = echoWords(text);
+  const found: { n: number; sure: boolean }[] = [];
+  const add = (ids: number[], sure: boolean) => {
+    for (const n of ids) if (!found.some((f) => f.n === n)) found.push({ n, sure });
+  };
+  // The meaningful word in fewest verses (stop words are not indexed, so they cannot be looked up).
+  const rarest = (stems: string[]) => stems.filter((s) => ix.postings.has(s)).reduce<string | null>((best, s) => (best === null || ix.postings.get(s)!.ids.length < ix.postings.get(best)!.ids.length ? s : best), null);
+  // Word for word.
+  for (let i = 0; i + ECHO_MIN_WORDS <= words.length; ) {
+    let matched: { n: number; ids: number[] } | null = null;
+    for (let n = ECHO_MIN_WORDS; i + n <= words.length; n++) {
+      const span = words.slice(i, i + n);
+      const meaningful = span.filter((w) => !FUNCTION_WORDS.has(w) && !/^\d+$/.test(w));
+      if (meaningful.length < 2) continue;
+      // Looked up by its rarest indexed word; the words the index leaves out are checked in the verse's text.
+      const key = rarest(meaningful.filter((w) => !STOP_WORDS.has(w)).map(stem));
+      if (!key) continue;
+      const phrase = ` ${span.join(" ")} `;
+      const ids: number[] = [];
+      for (const v of ix.postings.get(key)!.ids) if (ix.norm[v]!.includes(phrase)) ids.push(v);
+      if (!ids.length) break;
+      const weight = [...new Set(meaningful)].reduce((a, w) => a + (STOP_WORDS.has(w) ? UNINDEXED_WEIGHT : idf(stem(w))), 0);
+      if (ids.length <= ECHO_MAX_VERSES && weight >= ECHO_MIN_WEIGHT) matched = { n, ids };
+      else if (matched) break;
+    }
+    if (matched) {
+      add(matched.ids, true);
+      i += matched.n;
+    } else i++;
+  }
+  // In other words: meaningful words in order, close together.
+  const content = words.filter((w) => w.length >= 2 && !STOP_WORDS.has(w) && !FUNCTION_WORDS.has(w) && !/^\d+$/.test(w)).map(stem).filter((s) => s.length >= 2);
+  const verseStems = new Map<number, string[]>();
+  const stemsOf = (v: number) => {
+    let s = verseStems.get(v);
+    if (!s) verseStems.set(v, (s = ix.norm[v]!.trim().split(" ").filter((w) => w.length >= 2 && !STOP_WORDS.has(w) && !FUNCTION_WORDS.has(w)).map(stem)));
+    return s;
+  };
+  const inOrder = (hay: string[], needle: string[]): boolean => {
+    for (let start = 0; start < hay.length; start++) {
+      if (hay[start] !== needle[0]) continue;
+      let at = start;
+      let k = 1;
+      for (; k < needle.length; k++) {
+        let next = -1;
+        for (let j = at + 1; j < hay.length && j <= at + 3; j++)
+          if (hay[j] === needle[k]) {
+            next = j;
+            break;
+          }
+        if (next < 0) break;
+        at = next;
+      }
+      if (k === needle.length) return true;
+    }
+    return false;
+  };
+  for (let i = 0; i + ECHO_MIN_RUN <= content.length; ) {
+    let matched: { n: number; ids: number[] } | null = null;
+    for (let n = Math.min(10, content.length - i); n >= ECHO_MIN_RUN; n--) {
+      const run = content.slice(i, i + n);
+      if (new Set(run).size < ECHO_MIN_RUN || run.some((s) => !ix.postings.has(s))) continue;
+      const weight = [...new Set(run)].reduce((a, s) => a + idf(s), 0);
+      if (weight < ECHO_MIN_RUN_WEIGHT) continue;
+      const ids = ix.postings.get(rarest(run)!)!.ids.filter((v) => inOrder(stemsOf(v), run));
+      if (ids.length && ids.length <= ECHO_MAX_RUN_VERSES) {
+        matched = { n, ids: [...ids] };
+        break;
+      }
+    }
+    if (matched) {
+      add(matched.ids, matched.n >= ECHO_SURE_RUN);
+      i += matched.n;
+    } else i++;
+  }
+  return found.slice(0, max).map((f) => ({ ref: refOf(f.n), sure: f.sure }));
+}

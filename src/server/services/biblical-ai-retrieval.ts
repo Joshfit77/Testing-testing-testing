@@ -21,7 +21,8 @@ import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase
 import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, glossNames, isLoanword, isOwnSpelling, isOwnSpellingOf, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { weighsTeacherOfToday } from "./biblical-ai-routing";
-import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex, versesQuoted } from "@/server/bible/verse-index";
+import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex, versesEchoed, versesQuoted } from "@/server/bible/verse-index";
+import { crossReferenceConsensus, fuseCandidates, nameChapters, topicNeighbours, type RankedList } from "@/server/bible/candidate-expansion";
 
 /*
  * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
@@ -36,6 +37,11 @@ import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, ver
  *   5. ranked full-text search (BM25 over stems, with modern wording mapped to the BSB's vocabulary and the earlier
  *      question's words in a follow-up), gathered into passages with surrounding verses;
  *   6. cross references (OpenBible.info) of the passages it is about.
+ * Words of a verse the question repeats without naming it ("the Lord is my shepherd") count almost as a reference
+ * (versesEchoed). The places left after the curated passages go to one ranked list of further candidates (retrieval
+ * round 2, candidate-expansion.ts): the search, the matched topics' further passages, the passages the index lists
+ * beside those already chosen, the curated passages matched one by one, and the chapters of a person or place of the
+ * Bible the question names, ranked together by how reliable each source has been and how many of them agree.
  * Passages are whole units with context, never isolated words, and sizes are capped per depth so cost stays bounded.
  * Everything comes from the app's own verified data; nothing is fetched from the web.
  */
@@ -91,7 +97,7 @@ function topicPassageWords(t: { passages: string[] }): string {
     .join(" ");
 }
 
-type Source = "named" | "follow-up" | "suggested" | "topic" | "language" | "search" | "cross-reference";
+type Source = "named" | "follow-up" | "echo" | "suggested" | "topic" | "language" | "search" | "expansion" | "cross-reference";
 interface Candidate {
   ref: ScriptureRef;
   priority: number;
@@ -487,6 +493,30 @@ const SECONDARY_TOPIC_SHARE = 0.8;
 const LONE_TOPIC_PASSAGES: Record<Depth, number> = { quick: 4, standard: 7, deep: 9 };
 /** The fewest verses worth sending of a trusted passage that has to be cut to fit the room left. */
 const MIN_CUT_VERSES = 4;
+/**
+ * How much a place in each list of further candidates counts when they are ranked together (fuseCandidates): in
+ * proportion to how often each source's first three candidates were key passages that nothing else had given, on the
+ * development set (topics' further passages 11.8%, the index's neighbours 6.2%, the curated passages matched one by one
+ * 6.0%, the chapters of a person or place of the Bible the question names 9.7%). A verse whose words the question
+ * repeats, three meaningful words in order, was a quotation about half the time.
+ *
+ * The search is the exception. Its passages were key 1.5% of the time on the development set, but that set is mostly
+ * doctrine and pastoral questions, and its recall was the same whatever the search's weight (0.15 to 1). On a fresh set
+ * with more narrative questions, written before it was run, a weight of 0.15 lost search passages that were key (the
+ * Philistines' wars, the golden calf). So the search counts as much as the topics' further passages: where the index
+ * has the subject, they agree or the index leads; where it does not, the search does.
+ */
+export const EXPANSION_WEIGHTS = { echo: 1.5, topics: 1, neighbours: 0.55, annotated: 0.5, names: 0.8, search: 1 } as const;
+/** How many curated passages matched one by one are looked at, the first few as candidates and the rest as further ones. */
+const ANNOTATED_FURTHER = 20;
+/** How many topics the further candidates are drawn from (the question's own and the next ones it matches). */
+const EXPANSION_TOPICS = 6;
+
+/** A verse with one verse before it and two after (within its chapter): enough to read it in context. */
+function inContext(ref: ScriptureRef): ScriptureRef {
+  const v = ref.verseStart ?? 1;
+  return { bookId: ref.bookId, chapter: ref.chapter, verseStart: Math.max(1, v - 1), verseEnd: Math.min(chapterLength(ref.bookId, ref.chapter), v + 2) };
+}
 
 /** Retrieval without knowledge documents (those need the database; see biblical-ai.ts). Pure over the app's data. */
 export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Retrieved, "documents"> {
@@ -540,10 +570,28 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     subject.slice(0, 2).forEach((r, i) => push(r, 890 - i, "follow-up"));
   }
 
+  // 1b. Verses whose words the question repeats without naming them ("the Lord is my shepherd, I shall not want"), in
+  // context, unless a passage it names already holds them. Only those as sure as a quotation come here; the rest are
+  // ranked with the further candidates below.
+  const namedIds = new Set(named.flatMap((r) => verseIds(r)));
+  const echoes = versesEchoed(question).filter((e) => !namedIds.has(verseIds(e.ref)[0]!));
+  /** Each such candidate and the verse it was found for. */
+  const echoed = new Map<Candidate, number>();
+  echoes
+    .filter((e) => e.sure)
+    .forEach((e, i) => {
+      const before = candidates.length;
+      push(inContext(e.ref), 870 - i, "echo");
+      if (candidates.length > before) echoed.set(candidates.at(-1)!, verseIds(e.ref)[0]!);
+    });
+
   // 2b. Passages the planner suggested (checked against the BSB; text always from the BSB).
   (opts.suggested ?? []).forEach((r, i) => push(parseReference(r), 850 - i, "suggested"));
 
   // 3. Curated topics (pending theological review). In a follow-up with no topics of its own, the earlier question's.
+  /** Further candidates from the index (ranked with the search after it, below). */
+  const topicMore: (ScriptureRef | null)[] = [];
+  const annotatedMore: ScriptureRef[] = [];
   if (opts.useTopics !== false) {
     const maxTopics = opts.depth === "deep" ? 3 : 2;
     // A question that weighs what a teacher, a church, a ministry or a book of today teaches (on the member's words as
@@ -561,9 +609,11 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
       testing.slice(0, lead).forEach((r, i) => push(parseReference(r), 830 - i, "topic"));
     }
     // Topics the question names (an alias whole), then topics whose name and passages cover most of its wording.
-    const named = matchTopics(question, maxTopics, termWeight);
+    const namedAll = matchTopics(question, EXPANSION_TOPICS, termWeight);
+    const named = namedAll.slice(0, maxTopics);
     // Ranked only on the wording the named topics leave unexplained.
-    const ranked = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, maxTopics, 0.5, named);
+    const rankedAll = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, EXPANSION_TOPICS, 0.5, named);
+    const ranked = rankedAll.slice(0, maxTopics);
     const own = [...named, ...ranked.filter((r) => !named.some((n) => n.topic.id === r.topic.id))].slice(0, maxTopics);
     const carried = own.length || !isFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, termWeight);
     const per = opts.depth === "quick" ? 2 : opts.depth === "standard" ? 5 : 7;
@@ -582,6 +632,15 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     const lists = [...own, ...carried].map((m, i) => ({ first: share(m, i), passages: m.topic.passages.slice(0, named.includes(m) ? Math.max(per, share(m, i)) : share(m, i)) }));
     // Interleave: each topic's first passage, then each one's second, and so on.
     for (let k = 0; k < Math.max(per, ...lists.map((l) => l.passages.length)); k++) lists.forEach((l, ti) => push(l.passages[k] ? parseReference(l.passages[k]!) : null, (k < l.first ? 800 : 690) - k * 10 - ti, "topic"));
+    // For the further candidates: the rest of these topics' passages, and the passages of the next topics the question
+    // matches, interleaved in the same way (each one's first, then each one's second…).
+    const further = [...own, ...carried, ...[...namedAll, ...rankedAll].filter((m) => ![...own, ...carried].some((o) => o.topic.id === m.topic.id))].slice(0, EXPANSION_TOPICS + carried.length);
+    const given = new Map(lists.map((l, i) => [i, l.passages.length]));
+    for (let k = 0; k < Math.max(0, ...further.map((m) => m.topic.passages.length)); k++)
+      further.forEach((m, i) => {
+        const p = m.topic.passages[k];
+        if (p && k >= (given.get(i) ?? 0)) topicMore.push(parseReference(p));
+      });
     // Curated passages matched one by one through their descriptions (document expansion). Who said something and
     // when are left out here too: "our pastor mentioned on Sunday that we should fast" is not about pastors.
     // Beside a topic, such a passage stands among the topic's own only when two of the question's words describe it
@@ -593,11 +652,23 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
       const worded = withinWordings(question, named);
       let beside = 0;
       let later = 0;
-      for (const a of annotatedPassages(subjectText(question), termWeight, per, worded)) {
-        if (!own.length || a.on.length >= 2) push(a.ref, 795 - 10 * beside++, "topic");
-        else if (!worded.has(a.on[0]!)) push(a.ref, 685 - 10 * later++, "topic");
-      }
+      // The first `per` are candidates here; the next ones, on the same terms, are further candidates (below).
+      annotatedPassages(subjectText(question), termWeight, ANNOTATED_FURTHER, worded).forEach((a, i) => {
+        const besideTopics = !own.length || a.on.length >= 2;
+        if (!besideTopics && worded.has(a.on[0]!)) return;
+        if (i >= per) annotatedMore.push(a.ref);
+        else if (besideTopics) push(a.ref, 795 - 10 * beside++, "topic");
+        else push(a.ref, 685 - 10 * later++, "topic");
+      });
     }
+  }
+
+  // A verse whose words the question repeats is read in the curated passage that holds it, when there is one and it
+  // fits in a passage's room ("the Lord is my shepherd": the whole psalm, not its first verses and then the rest as a
+  // second passage).
+  for (const [c, verse] of echoed) {
+    const whole = candidates.find((t) => t.source === "topic" && verseIds(t.ref).includes(verse) && verseIds(t.ref).length <= lim.perPassage);
+    if (whole) c.ref = whole.ref;
   }
 
   // 5. Full-text search (computed before 4: the language verses prefer passages it finds relevant).
@@ -681,10 +752,28 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
       singles.push({ bookId: r.bookId, chapter: r.chapter, verseStart: Math.max(1, r.verseStart! - 1), verseEnd: Math.min(len, r.verseStart! + 1) });
     }
   }
+  const searchList: ScriptureRef[] = [];
   for (let i = 0; i < Math.max(searched.length, singles.length); i++) {
-    if (searched[i]) push(searched[i]!.ref, 600 - 2 * i, "search");
-    if (singles[i]) push(singles[i]!, 599 - 2 * i, "search");
+    if (searched[i]) searchList.push(searched[i]!.ref);
+    if (singles[i]) searchList.push(singles[i]!);
   }
+
+  // 5b. The places left after the curated passages: the search results and the further candidates, ranked together
+  // (retrieval round 2, candidate-expansion.ts). Before this, they went to the search alone, whose passages were key
+  // passages 1.5% of the time. Anchored on what is already chosen: the index's neighbours of those passages; and
+  // nothing already chosen is proposed again.
+  const anchors = new Set(candidates.filter((c) => c.source !== "search" && c.source !== "language").flatMap((c) => verseIds(c.ref)));
+  const chosenIds = new Set(candidates.flatMap((c) => verseIds(c.ref)));
+  const lists: RankedList[] = [
+    { name: "echo", weight: EXPANSION_WEIGHTS.echo, refs: echoes.filter((e) => !e.sure).map((e) => inContext(e.ref)) },
+    { name: "topics", weight: EXPANSION_WEIGHTS.topics, refs: topicMore.filter((r): r is ScriptureRef => Boolean(r)) },
+    { name: "neighbours", weight: EXPANSION_WEIGHTS.neighbours, refs: opts.useTopics === false ? [] : topicNeighbours(anchors, { exclude: chosenIds }) },
+    { name: "annotated", weight: EXPANSION_WEIGHTS.annotated, refs: annotatedMore },
+    { name: "names", weight: EXPANSION_WEIGHTS.names, refs: nameChapters(question, { score: direct }) },
+    { name: "search", weight: EXPANSION_WEIGHTS.search, refs: searchList },
+  ];
+  // No cap per book: on the development set it changed nothing, and on a fresh set it cut short a story told in one book.
+  fuseCandidates(lists, { exclude: chosenIds, max: 2 * lim.passages }).forEach((c, i) => push(c.ref, 600 - 2 * i, "expansion"));
 
   // Assemble within the budget: most trusted first; a passage mostly covered by one already chosen is skipped.
   candidates.sort((a, b) => b.priority - a.priority);
@@ -805,12 +894,12 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   // are (Deuteronomy 5:1–21 before 5:22–33). Named passages and short ones (at most half the per-passage limit)
   // never give theirs up: with too little left even so, the long passage is passed over, as it always was.
   const short = Math.floor(lim.perPassage / 2);
-  const firstOther = candidates.findIndex((c) => c.source === "topic" || c.source === "search");
+  const firstOther = candidates.findIndex((c) => c.source === "topic" || c.source === "search" || c.source === "expansion");
   const heldFor = new Map<Candidate, number>();
   const held = () => [...heldFor.values()].reduce((a, b) => a + b, 0);
   for (const [at, c] of candidates.entries()) {
     if (passages.length >= lim.passages) break;
-    const isOther = c.source === "topic" || c.source === "search";
+    const isOther = c.source === "topic" || c.source === "search" || c.source === "expansion";
     if (isOther && other >= capOther) continue;
     const theirs = c.source === "named" || c.source === "follow-up";
     // Its turn has come: what was kept for it is its own to use.
@@ -864,19 +953,18 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
     }
   }
 
-  // 6. Cross references of the passages the question is about.
+  // 6. Cross references of the passages the question is about: those it names or the conversation is about (from their
+  // first verses), or else every passage chosen. Ranked by how many of those passages point to them and whether another
+  // source of candidates proposed them too (retrieval round 2, crossReferenceConsensus); before, they were taken in
+  // order from the first passage alone, and were key passages 2.2% of the time on the development set.
   const crossRefs: PromptPassage[] = [];
   if (lim.crossRefs) {
     const targets = chosen.filter((c) => c.source === "named" || c.source === "follow-up").map((c) => c.ref);
-    const from = targets.length ? targets : chosen.slice(0, 1).map((c) => c.ref);
-    outer: for (const ref of from) {
-      for (const v of firstVerses(ref, 2)) {
-        for (const x of crossReferences(v.bookId, v.chapter, v.verse)) {
-          if (crossRefs.length >= lim.crossRefs) break outer;
-          const r = parseCompactReference(x);
-          if (r) add(r, 6, crossRefs);
-        }
-      }
+    const support = new Set(lists.filter((l) => l.name !== "search").flatMap((l) => l.refs.flatMap((r) => verseIds(r))));
+    const from = targets.length ? targets : chosen.map((c) => c.ref);
+    for (const r of crossReferenceConsensus(from, { support, exclude: covered, versesPer: targets.length ? 2 : 6, max: 4 * lim.crossRefs })) {
+      if (crossRefs.length >= lim.crossRefs) break;
+      add(r, 6, crossRefs);
     }
   }
 
