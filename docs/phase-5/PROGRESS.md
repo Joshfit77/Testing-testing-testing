@@ -801,7 +801,7 @@ The founder approved a free, count-only look at Stage D's failure reasons, then 
 | Economics (`3f25bf3b`) | Deep-study hold $0.30; concurrent reservations tested; projections to 100,000 (`ECONOMICS-UPDATE-2026-12-09.md`) |
 | Scripture verification (`68b7eadc`, `e556fbd2`, `2a9058a2`) | Non-Scripture questions and slogans unmarked in code; made-up references marked; `SCRIPTURE-VERIFICATION.md` |
 | Documents (`8e0c0402`, `5ee7b5cf`, `5497b00d`) | `SAFETY-ARCHITECTURE.md`, `EVALUATION-PROPOSAL-2026-12.md` (Option A, strict maximum $20, not started), `HANDOFF-2026-12-12.md`, founder guide |
-| Biblical retrieval (B1) | In progress on the development set only |
+| Biblical retrieval round 2 (`64692413`, `52ade976`) | Development 38.9% → 41.7%; fresh blind sets no gain (200/289 vs 204); name chapters off (unrelated same-name passages). `BIBLICAL-RETRIEVAL-ROUND-2.md` |
 
 **Founder decisions waiting:** the economics questions in `ECONOMICS-UPDATE-2026-12-09.md` section 6 and the fresh
 evaluation (`EVALUATION-PROPOSAL-2026-12.md`). **Not verified live:** every item above.
