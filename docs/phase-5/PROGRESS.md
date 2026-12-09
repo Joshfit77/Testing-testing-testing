@@ -817,6 +817,7 @@ evaluation (`EVALUATION-PROPOSAL-2026-12.md`). **Not verified live:** every item
 | Founder guide | Direct link to the preview branch; Phases 1-5 checklist; $1 live limit while the evaluation waits |
 | Handoff | Unresolved-issues list (section 5a) |
 | Regression after the merge | 5 integration failures fixed: the three new tables and two admin functions registered in the catalog tests; admin IDs in the budget settings and audit now cleared on account deletion (`ea1ef65d`); two weekly-report timeouts traced to leftover browser-test accounts in the local test database (handoff 5a item 12). Integration 921 passed, 1 skipped; unit 8,828 passed, 1 skipped |
+| Passage planner investigation (9 December, no cost) | The planner is built, tested and **off**; every Phase 5 recall figure was planner-off. Its 30 November suggestions replayed through today's code: development 85.9%, A/B/C 87.3%, E 86.2%, F 78.6%, G 83.7%, set K 60.0% (off: 63.3 / 67.4 / 53.2 / 47.4 / 54.1 / 41.7%), fewer verses sent: nothing lost. Fixed: English words no longer looked up as Greek or Hebrew when only the router guessed a language question (set K 60.0% → 60.4%, language lookups unchanged, unit test). Tried and rejected: keeping room for later suggestions; fewer non-planner passages. Round 3 doc corrected. Small paid planner test proposed (at most $0.40, optional $1.00 answer sample), not run (`PASSAGE-PLANNER-INVESTIGATION.md`) |
 
 ## Next, in order
 

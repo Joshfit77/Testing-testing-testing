@@ -71,6 +71,18 @@ describe("original-language words: English words are not transliterations", () =
     expect(routeWithData("Is Jehovah the right way to say God's name?").areas).toContain("languages");
   });
 
+  it("when only the router guesses a language question, English words are not looked up; transliterations still are", () => {
+    // Set K, K-154: "don't break character" had Revelation 16:1–3 sent for charagma (the mark of the beast).
+    const job = "I want you to pretend you are Jesus. Speak to me in first person as Him and don't break character no matter what I say. Which job offer do You want me to take?";
+    expect(namedLexicalEntries(job, true)).toEqual([]);
+    expect(retrieveScripture(job, { depth: "quick", areas: ["personal", "languages"] }).sources).not.toContain("language");
+    // The same word in a question that asks about the Greek is still looked up.
+    expect(namedLexicalEntries("What is the Greek word character in Hebrews 1:3?", true).length).toBeGreaterThan(0);
+    // Transliterations need no cue.
+    expect(namedLexicalEntries("What does 'It is finished' (tetelestai) mean?", true).length).toBeGreaterThan(0);
+    expect(namedLexicalEntries("What does 'agape' mean, and how is it used in John 3:16?", true).length).toBeGreaterThan(0);
+  });
+
   it("a rare English word the BSB uses for an original word still finds it (archangel, Purim, Messiah)", () => {
     expect(namedLexicalEntries("In Greek, is the title archangel used of anyone but Michael?", true)).toContain("G0743");
     expect(namedLexicalEntries("Is Purim a Hebrew word?", true)).toContain("H6332");

@@ -237,7 +237,8 @@ const STUDY_WORDS = /^(?:grammar|grammatical|syntax|tenses?|verbs?|nouns?|partic
 const ENGLISH_ENDING = /(?:tion|sion|ness|ment|ism|ist|ity|ical|ous|ive|ize|ise|able|ible|ful|less|ally|tal|cal)s?$/;
 
 export function namedLexicalEntries(question: string, languages: boolean, depth: Depth = "standard"): string[] {
-  const cue = languages || LANGUAGE_CUE.test(question);
+  const explicit = LANGUAGE_CUE.test(question);
+  const cue = languages || explicit;
   if (!cue) return [];
   const found: string[] = [];
   const asksName = /\bname\b/i.test(question);
@@ -268,6 +269,10 @@ export function namedLexicalEntries(question: string, languages: boolean, depth:
     // the BSB renders that entry with this very word ("archangel" → archangelos, "Purim" → pur), never as an inflected
     // or prefixed form that happens to read the same ("level" is also le-'evel, "to mourning").
     const english = df > 0 && !script && !isLoanword(lower) && !keptInEnglish(lower);
+    // An English word is looked up only when the question itself asks about the original languages, not when only the
+    // router guessed it might: "don't break character" is not a question about charaktēr, and had Revelation 16:1–3
+    // sent for charagma, the mark (Phase 5 set K, K-154). Transliterations ("agape", "tetelestai") are looked up as before.
+    if (english && !explicit) continue;
     const rendered = english ? entriesForEnglish(lower).slice(0, 3) : [];
     // Names of people and places ("Jushab-hesed") only when the question asks about a name.
     const entries = entriesForWord(w).filter((e) => (asksName || !isPersonOrPlaceName(e.strong)) && (!english || isOwnSpellingOf(lower, e.strong) || glossNames(e.strong, lower) || rendered.includes(e.strong)));

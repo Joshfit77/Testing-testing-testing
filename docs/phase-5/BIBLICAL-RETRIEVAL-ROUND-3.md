@@ -286,13 +286,20 @@ everyday-name rule did not remove Job chapters from "stress at his job". The liv
 **What this round and round 2 show together.** On blind questions recall sits near 55-63% whatever local, no-cost
 mechanism is added (lexical topic classifier, co-occurrence semantics (LSA), pseudo-relevance feedback, cross-reference
 discovery and consensus, reranking, name chapters). Most misses are in books the question's wording never reaches: the
-member's words and the key passage share no vocabulary and no curated topic. Options that could move this, none
-started (each needs a founder decision):
+member's words and the key passage share no vocabulary and no curated topic. Options that could move this (each needs a
+founder decision):
 
-1. **Semantic embeddings** of every passage and of the question (a hosted embedding service, a per-question cost of a
-   small fraction of a cent, or an open model run on the server, which must first be downloaded and licence-checked).
+> **Correction (9 December 2026).** An earlier version of this list said both of the first two options were "not
+> started" and that the planner "was never measured on recall". Both statements were wrong: they had been measured on
+> 30 November (docs/biblical-ai/RETRIEVAL.md, third round; docs/biblical-ai/EMBEDDINGS.md). Every recall figure in this
+> document was measured with the planner **off**. See docs/phase-5/PASSAGE-PLANNER-INVESTIGATION.md.
+
+1. **Semantic embeddings** of every passage and of the question. *Benchmarked on 30 November and not adopted*
+   (EMBEDDINGS.md): a small open model (bge-small-en-v1.5, MIT) run locally added at most 0.9 points without the planner
+   and at most 0.3 points with it, for a 300 MB runtime, a 133 MB model and 48 MB of vectors.
 2. **The passage planner** that already exists (off; `BIBLICAL_AI_PASSAGE_PLANNER`): the everyday model suggests
-   passages, each checked against the BSB. It costs a model call per question (an estimate: a small fraction of a cent) and was never
-   measured on recall; measuring it on these blind sets would be a small paid run (estimate before any approval).
+   passages, each checked against the BSB. *Measured live on 30 November*: blind set E 51.7% → 84.2%, independent sets
+   A/B/C 62.3% → 86.5%, $0.000124 a question (RETRIEVAL.md). Replayed through today's retrieval on 9 December, at no
+   cost, it still gives 78.6-87.3% on those sets and 60.0% on Phase 5 set K (planner off: 41.7%).
 3. **A theologian-led expansion of the curated topic index**, with every question pattern a member might use; no
    running cost, weeks of reviewer time.
