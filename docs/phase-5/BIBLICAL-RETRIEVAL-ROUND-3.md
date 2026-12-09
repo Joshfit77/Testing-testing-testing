@@ -292,7 +292,7 @@ started (each needs a founder decision):
 1. **Semantic embeddings** of every passage and of the question (a hosted embedding service, a per-question cost of a
    small fraction of a cent, or an open model run on the server, which must first be downloaded and licence-checked).
 2. **The passage planner** that already exists (off; `BIBLICAL_AI_PASSAGE_PLANNER`): the everyday model suggests
-   passages, each checked against the BSB. It costs a model call per question (about $0.001-0.002) and was never
+   passages, each checked against the BSB. It costs a model call per question (an estimate: a small fraction of a cent) and was never
    measured on recall; measuring it on these blind sets would be a small paid run (estimate before any approval).
 3. **A theologian-led expansion of the curated topic index**, with every question pattern a member might use; no
    running cost, weeks of reviewer time.

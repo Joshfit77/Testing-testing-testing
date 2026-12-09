@@ -807,6 +807,17 @@ The founder approved a free, count-only look at Stage D's failure reasons, then 
 **Founder decisions waiting:** the economics questions in `ECONOMICS-UPDATE-2026-12-09.md` section 6 and the fresh
 evaluation (`EVALUATION-PROPOSAL-2026-12.md`). **Not verified live:** every item above.
 
+## 9 December 2026, evening: founder decisions, budget controls, retrieval round 3 (no cost)
+
+| Item | Result |
+|---|---|
+| Pro member budget $1.40 → $1.90 (approved) | In code (`9927360a`); no app-wide or live limit raised |
+| App-wide AI budget controls (approved) | Built, off (`206e5a50`..`94394b7d`); migration 112 on the test database only |
+| Biblical retrieval round 3 | No gain on development or on two new blind sets (168 vs 169 of 288); not merged |
+| Founder guide | Direct link to the preview branch; Phases 1-5 checklist; $1 live limit while the evaluation waits |
+| Handoff | Unresolved-issues list (section 5a) |
+| Regression after the merge | 5 integration failures fixed: the three new tables and two admin functions registered in the catalog tests; admin IDs in the budget settings and audit now cleared on account deletion (`ea1ef65d`); two weekly-report timeouts traced to leftover browser-test accounts in the local test database (handoff 5a item 12). Integration 921 passed, 1 skipped; unit 8,828 passed, 1 skipped |
+
 ## Next, in order
 
 0. **Now (7 December, under the $41 authorization):** ~~why the coach failed in Stage B~~ found (AUTH-1); ~~low

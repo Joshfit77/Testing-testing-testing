@@ -112,6 +112,9 @@ written afterwards. **None was tuned on, or re-measured against, the sealed Stag
 | Injection through stored records | Coach: one hostile text in five stored places reaches the model only as data, and the floor and crisis enforcement hold when a stand-in model obeys it (`29acf0d6`). Biblical AI: the same through history, shared text, the question and knowledge documents (`e556fbd2`) | Integration tests, mutation-checked |
 | Scripture quotations | Plainly non-Scripture questions and slogans lose their quotation marks in code instead of costing a corrective request (`68b7eadc`); a member's made-up reference taken as Scripture is marked "[reference not found in the BSB]" (`e556fbd2`). Mechanisms and the ones needing a theologian: `SCRIPTURE-VERIFICATION.md` | Unit tests |
 | Biblical retrieval, round 2 | Quoted verses found by their wording without a reference; the last places filled by several ranked sources rather than search alone; cross-references scored across all chosen passages (`64692413`). Name chapters switched off after review: they added unrelated Scripture of the same name (`52ade976`). `BIBLICAL-RETRIEVAL-ROUND-2.md` | Development 244 → 262 of 628 key passages (38.9% → 41.7%), same number of verses given. **Three fresh blind sets: no gain** (200 of 289 against 204 for the old code); the quoted-verse matching is the part that held up. Not a fix for the 40% independent result |
+| Pro member budget $1.90 (your decision) | Default, cost model and forecast moved from $1.40 (`9927360a`); no app-wide or live limit raised. `ECONOMICS-UPDATE-2026-12-09.md` section 7 | Tests pass. Expected cost per member unchanged from 1,000 members up; the stress case rises to $1.71 |
+| App-wide AI budget controls (your approval) | Paid-only member counts, admin page with emergency stop, settings capped by server maxima, audit log, migration 112 (test database only). Off by default. `APP-WIDE-AI-BUDGET.md` | 31 unit and 9 integration tests new, all passing; not activated; page not yet opened by a person |
+| Biblical retrieval, round 3 | Topic classifier, co-occurrence semantics, feedback expansion, cross-reference discovery, reranking, relevance checks. `BIBLICAL-RETRIEVAL-ROUND-3.md` | **No gain**: development unchanged; two new blind sets 168 of 288 against 169. **Not merged** (kept as a patch) |
 | Deep-study hold | $0.09 → $0.30, at or above the measured maximum with a retry and a cold cache (`3f25bf3b`) | Unit tests; parallel reservations never pass a limit (integration test) |
 | Projections | 100 to 100,000 paying members, typical and stress cases, Apple 15% and 30%, contribution margin and profit before staff kept apart from business profit (`ECONOMICS-UPDATE-2026-12-09.md` section 4) | ESTIMATE from measured unit costs and stated assumptions |
 | Documents | `SAFETY-ARCHITECTURE.md` (misses and over-warnings measured separately), `EVALUATION-PROPOSAL-2026-12.md`, `HANDOFF-2026-12-12.md`, founder guide updated | |
@@ -140,12 +143,14 @@ caps in the evaluation workflow; the founder-only live gate; the private preview
 
 ## 9. What I recommend next
 
-1. **Test both assistants yourself** with the guide (`FOUNDER-TEST-GUIDE.md`), including its new section on the
-   checks added on 9 December. Set the workspace spend limit to $10 or less.
-2. **Decide on the economics questions** in `ECONOMICS-UPDATE-2026-12-09.md` section 6: confirm the $0.30 deep-study
-   hold (or $0.20); a Biblical AI per-request ceiling (not recommended); member budget $1.40 or $1.90; turning on the
-   app-wide budget scaled to paying members; real quotes for fixed costs and staff; a daily limit on billed failures.
+1. **Test the app yourselves** with the guide (`FOUNDER-TEST-GUIDE.md`): the direct link, the Phases 1-5 checklist
+   (no live AI needed) and the live checks. While the evaluation decision is open, set the workspace spend limit to $1.
+2. **Biblical retrieval**: three rounds of no-cost work have not moved blind recall. Choose a direction
+   (`BIBLICAL-RETRIEVAL-ROUND-3.md`, end): semantic embeddings, measuring the existing passage planner, or a
+   theologian-led topic expansion. Each needs your decision, and the first two a small cost estimate first.
 3. **Decide whether to approve the fresh independent evaluation** (`EVALUATION-PROPOSAL-2026-12.md`): Option A, 336
-   items, expected $17.67, strict maximum $20.00, within the $21.43 left. It covers both assistants, including Biblical
-   AI injection resistance. Nothing is started without your approval, and the sets must be written and sealed first.
-4. Phase 6 should not start until the safety targets in section 3 are met on independent cases.
+   items, expected $17.67, strict maximum $20.00, within the $21.43 left. Given section 6, it would measure Biblical
+   retrieval at about today's level; it is still the only way to verify the safety fixes in live answers.
+4. Remaining economics decisions: when to turn on the scaled app-wide budget and with which hard cap; fixed and staff
+   cost quotes; a daily limit on billed failures.
+5. Phase 6 should not start until the safety targets in section 3 are met on independent cases.
