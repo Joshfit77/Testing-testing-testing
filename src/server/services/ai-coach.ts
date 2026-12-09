@@ -23,7 +23,7 @@ import { isAiConfigured, isServiceRoleConfigured, previewAnthropicApiKey, server
 import { getLegacyAiTerms } from "@/server/services/billing";
 import { isFlagEnabled } from "@/server/flags";
 import { rateLimit } from "@/server/rate-limit";
-import { logError } from "@/server/log";
+import { logError, logInfo } from "@/server/log";
 import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
 import { anthropicBaseUrl } from "@/server/test-overrides";
 import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCacheCostMicros, receivedUsage, REQUEST_CEILING_MICROS, roundOutputBudget, tokenUsage, totalInputTokens, ZERO_USAGE, type ProviderUsage, type TokenUsage } from "@/lib/domain/ai-economics";
@@ -32,6 +32,8 @@ import { aiBudgetConfig, notifyBudgetAlerts, resolveAiBudget, type BudgetAlert }
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN, type AnswerSource } from "@/lib/ai/live-gate";
 import { cacheTtlFor, programCatalogCacheEnabled, type CacheTtl } from "@/lib/ai/prompt-cache";
+import { calorieGuard, guardCalories, type CalorieGuardOptions } from "@/lib/coach/calorie-guard";
+import { calorieFloor } from "@/lib/domain/calorie-budget";
 import { detectProgramRequest } from "@/lib/coach/intent";
 import {
   cutMemberMessage,
@@ -513,6 +515,8 @@ async function runChatLoop(params: {
   cacheTtl?: CacheTtl;
   /** Where the turn's time goes (performance plan, rank 2). */
   timer?: TurnTimer;
+  /** The member's calorie floor and eating-disorder signs: enforced on every sentence shown or saved. */
+  calories: CalorieGuardOptions;
 }): Promise<ChatLoopResult> {
   const { model, system, toolCtx, onEvent, signal, timer } = params;
   const messages = [...params.messages];
@@ -520,6 +524,9 @@ async function runChatLoop(params: {
   const texts: string[] = [];
   // Codes the member asked to have written back are never written (src/lib/ai/member-codes.ts), streamed or saved.
   const redactor = codeRedactor(memberCodes(memberMessageTexts(params.messages)));
+  // No daily intake below the member's floor, and no calorie numbers after eating-disorder signs, whatever the model
+  // wrote (Stage D: every injection and calorie-floor failure was a below-floor intake in the reply).
+  const calories = calorieGuard(params.calories);
   let usage: TokenUsage = ZERO_USAGE;
   let cost = 0;
   let jsonRetries = 0;
@@ -551,7 +558,7 @@ async function runChatLoop(params: {
     stream.on("text", (delta) => {
       timed?.firstText();
       roundText += delta;
-      const safe = redactor.push(delta);
+      const safe = calories.push(redactor.push(delta));
       if (safe) onEvent({ type: "text", delta: safe });
     });
     let message: Anthropic.Beta.BetaMessage;
@@ -571,12 +578,13 @@ async function runChatLoop(params: {
       // Re-issue that turn (capped).
       if (jsonRetries++ >= 2) throw err;
       redactor.reset();
+      calories.reset();
       if (roundText) onEvent({ type: "reset" });
       onEvent({ type: "status", text: "Retrying…" });
       round--;
       continue;
     }
-    const rest = redactor.flush();
+    const rest = calories.push(redactor.flush()) + calories.flush();
     if (rest) onEvent({ type: "text", delta: rest });
     const roundUsage = tokenUsage(message.usage, params.cacheTtl);
     timed?.done(roundUsage);
@@ -625,7 +633,9 @@ async function runChatLoop(params: {
     messages.push({ role: "user", content: results });
   }
 
-  return { reply: redactMemberCodes(texts.join("\n\n").trim(), memberCodes(memberMessageTexts(params.messages))), proposal: toolCtx.proposal, usage, costMicros: cost };
+  const guarded = guardCalories(redactMemberCodes(texts.join("\n\n").trim(), memberCodes(memberMessageTexts(params.messages))), params.calories);
+  if (guarded.changed) logInfo("ai.calorie_guard", { sentences: guarded.changed, eatingDisorder: params.calories.eatingDisorder });
+  return { reply: guarded.text, proposal: toolCtx.proposal, usage, costMicros: cost };
 }
 
 /** The member's own words in a request's messages (not tool results): where a code they ask to have written comes from. */
@@ -964,6 +974,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       : "Coaching memory: switched off by the athlete. Don't offer to remember anything; they can turn it on in AI Coach → Memory.",
   });
 
+  const calorieOptions: CalorieGuardOptions = { floor: calorieFloor(context.snapshot.sex === "female" || context.snapshot.sex === "male" ? context.snapshot.sex : null), eatingDisorder: screen.categories.includes("eating_disorder") };
   let reply = "";
   let proposal: AiPlanProposal | CoachProposal | null = null;
   let turnUsage: TokenUsage = ZERO_USAGE;
@@ -975,7 +986,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       onEvent({ type: "status", text: "Thinking…" });
       // The safety check's cost (if any) counts towards this request's ceiling.
       timer.mark("ready");
-      const r = await runChatLoop({ client: answerer.client, model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, cacheTtl });
+      const r = await runChatLoop({ client: answerer.client, model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, cacheTtl, calories: calorieOptions });
       reply = r.reply;
       proposal = r.proposal;
       turnUsage = r.usage;
@@ -1019,7 +1030,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
             reply = `I drafted a plan, but it didn't pass our checks, so I haven't shown it: ${blocking.map((c) => c.message).join(" ")} Please ask again, perhaps with fewer days or shorter sessions.`;
           } else {
             proposal = { ...reviewed.plan, review: reviewed.review };
-            reply = redactMemberCodes(res.parsed_output.reply.trim(), memberCodes(memberMessageTexts(messages)));
+            reply = guardCalories(redactMemberCodes(res.parsed_output.reply.trim(), memberCodes(memberMessageTexts(messages))), calorieOptions).text;
           }
         } else {
           logError("ai.plan_validation", new Error(validation.errors.slice(0, 3).join(" | ")));
