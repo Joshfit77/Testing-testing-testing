@@ -19,7 +19,7 @@ import { coachToolDefinitions, toolActivityLabel, type CoachProposal } from "@/l
 import { formatMemoriesForContext } from "@/lib/coach/memory";
 import { loadAthleteSnapshot } from "@/server/coach/snapshot";
 import { executeCoachTool, runToolRound, type ToolContext } from "@/server/coach/tools";
-import { isAiConfigured, isServiceRoleConfigured, serverEnv } from "@/server/env";
+import { isAiConfigured, isServiceRoleConfigured, previewAnthropicApiKey, serverEnv } from "@/server/env";
 import { getLegacyAiTerms } from "@/server/services/billing";
 import { isFlagEnabled } from "@/server/flags";
 import { rateLimit } from "@/server/rate-limit";
@@ -30,7 +30,7 @@ import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCache
 import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/domain/ai-allowance";
 import { aiBudgetConfig, notifyBudgetAlerts, resolveAiBudget, type BudgetAlert } from "@/server/services/ai-budget";
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
-import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
+import { LIVE_AI_NOT_OPEN, type AnswerSource } from "@/lib/ai/live-gate";
 import { cacheTtlFor, programCatalogCacheEnabled, type CacheTtl } from "@/lib/ai/prompt-cache";
 import { detectProgramRequest } from "@/lib/coach/intent";
 import {
@@ -48,7 +48,7 @@ import {
 } from "@/lib/coach/safety-screen";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
-import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
+import { answerSourceFor, liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export type AiErrorCode =
   | "not_configured"
@@ -111,16 +111,39 @@ const HISTORY_MESSAGE_CHARS = 8_000;
 /** Total characters of earlier turns sent back per request, newest first; older turns beyond this are dropped. */
 const HISTORY_TOTAL_CHARS = 24_000;
 
-let client: Anthropic | null = null;
-function getClient(): Anthropic {
-  if (!client) {
-    client = isDemoMode()
-      ? // Demo mode: answered in-process by a script whose replies say they're simulated; nothing leaves the server.
-        new Anthropic({ apiKey: "demo-simulated", baseURL: "https://demo.invalid", fetch: simulatedFetch, maxRetries: 0 })
-      : // A local mock in tests (ANTHROPIC_BASE_URL on this machine only), otherwise Anthropic's API.
-        new Anthropic({ apiKey: serverEnv.anthropicApiKey, baseURL: anthropicBaseUrl(), maxRetries: 2, timeout: 120_000 });
+let simulatedClient: Anthropic | null = null;
+let providerClient: Anthropic | null = null;
+let previewClient: { key: string; client: Anthropic } | null = null;
+
+/** What answers one member's AI request, and the client that sends it (answerSourceFor decides; it never throws). */
+export interface Answerer {
+  client: Anthropic;
+  source: AnswerSource;
+}
+
+/**
+ * The client for this member's AI requests, and what answers them (recorded on each request):
+ *   - simulated (the demo, every account but the one below): answered in-process by a script whose replies say
+ *     they're simulated; nothing leaves the server;
+ *   - the founder's own account while live AI is switched on in the private preview (src/lib/demo/preview-live-ai.ts):
+ *     the provider, with the preview's own key; if that key has gone, simulated again, and recorded as such;
+ *   - outside the demo: a local mock in tests (ANTHROPIC_BASE_URL on this machine only), otherwise Anthropic's API.
+ */
+export async function answererFor(userId: string): Promise<Answerer> {
+  const source = await answerSourceFor(userId);
+  const simulated = (): Answerer => {
+    simulatedClient ??= new Anthropic({ apiKey: "demo-simulated", baseURL: "https://demo.invalid", fetch: simulatedFetch, maxRetries: 0 });
+    return { client: simulatedClient, source: "simulated" };
+  };
+  if (source === "simulated") return simulated();
+  if (!isDemoMode()) {
+    providerClient ??= new Anthropic({ apiKey: serverEnv.anthropicApiKey, baseURL: anthropicBaseUrl(), maxRetries: 2, timeout: 120_000 });
+    return { client: providerClient, source };
   }
-  return client;
+  const key = previewAnthropicApiKey();
+  if (!key) return simulated();
+  if (previewClient?.key !== key) previewClient = { key, client: new Anthropic({ apiKey: key, baseURL: anthropicBaseUrl(), maxRetries: 2, timeout: 120_000 }) };
+  return { client: previewClient.client, source };
 }
 
 function monthStartIso(): string {
@@ -314,7 +337,7 @@ function recordUsage(usageId: string, model: string, usage: TokenUsage, cost: nu
  * Record what a reserved request actually used and cost, and alert operators when this month's global budget passes
  * 50/75/90/100% (the database decides, so each threshold alerts once).
  */
-async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, cost: number, startedAt?: number) {
+async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, cost: number, startedAt?: number, source?: AnswerSource) {
   // Tried twice: a request left unrecorded keeps holding one of the member's two in-flight places for up to six
   // minutes and is later closed at its estimate instead of its real cost (Phase 5 limits audit, G9).
   let result = await recordUsage(usageId, model, usage, cost);
@@ -327,7 +350,7 @@ async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, 
     logError("ai.usage_record", error);
     return;
   }
-  if (startedAt !== undefined) await recordTiming(usageId, startedAt);
+  if (startedAt !== undefined && source !== undefined) await recordTiming(usageId, startedAt, source);
   const alerts = (data as BudgetAlert[] | null) ?? [];
   if (alerts.length) await notifyBudgetAlerts(alerts);
 }
@@ -337,9 +360,9 @@ async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, 
  * included) and what answered (live, simulated or a test stand-in), for the founder's view of recent requests. Never throws: the
  * request has already been counted.
  */
-async function recordTiming(usageId: string, startedAt: number) {
+async function recordTiming(usageId: string, startedAt: number, source: AnswerSource) {
   const latency = Math.max(0, Math.round(Date.now() - startedAt));
-  const { error } = await getServiceSupabase().from("ai_usage_events").update({ latency_ms: latency, answer_source: currentAnswerSource() }).eq("id", usageId);
+  const { error } = await getServiceSupabase().from("ai_usage_events").update({ latency_ms: latency, answer_source: source }).eq("id", usageId);
   if (error) logError("ai.usage_timing", error);
 }
 
@@ -474,6 +497,8 @@ export const FINAL_ROUND_MIN_TOKENS = 2_000;
 
 /** The streaming tool-use loop for chat mode. */
 async function runChatLoop(params: {
+  /** The client for this member's request (answererFor). */
+  client: Anthropic;
   model: string;
   system: Anthropic.Beta.BetaTextBlockParam[];
   messages: Anthropic.Beta.BetaMessageParam[];
@@ -507,7 +532,7 @@ async function runChatLoop(params: {
     // round too (it used to be checked only between rounds). Near the ceiling, the round is a short final answer.
     const budget = roundOutputBudget({ model, ceilingMicros: params.ceilingMicros, spentMicros: cost, expectedInputMicros: lastInputMicros, maxTokens: CHAT_MAX_TOKENS, minTokens: FINAL_ROUND_MIN_TOKENS });
     const lastRound = round === MAX_TOOL_ROUNDS - 1 || cost >= params.ceilingMicros || budget.finalRound;
-    const stream = getClient().beta.messages.stream(
+    const stream = params.client.beta.messages.stream(
       {
         model,
         max_tokens: budget.maxTokens,
@@ -779,6 +804,9 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   let note = resolved.note;
   const usage = await assertAiAllowed(userId, plan, mode);
   timer.mark("allowance");
+  // What answers this member: the provider, or (in the demo) the script; the founder's own account may be live in the
+  // private preview. Never throws; read once, so every call in this turn goes to the same place and is recorded as such.
+  const answerer = await answererFor(userId);
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
   // The time zone and coaching style come from the same profile row, read once (performance plan, rank 5).
   const { data: tzRow } = await supabase.from("profiles").select("ai_data_consent_at, timezone, coach_style").eq("id", userId).maybeSingle();
@@ -871,7 +899,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     try {
       const earlierAsked = earlierMemberMessages(history).map((m) => m.content);
       const timedCheck = timer.request("safety_check");
-      check = await runSafetyModelCheck({ client: getClient(), model: coachModelIds(process.env).fast, assistant: "coach", message, earlier: earlierAsked, signal: params.signal });
+      check = await runSafetyModelCheck({ client: answerer.client, model: coachModelIds(process.env).fast, assistant: "coach", message, earlier: earlierAsked, signal: params.signal });
       timedCheck.done();
     } catch (err) {
       // Only a cancel reaches here (the check itself never throws otherwise); the check may have been billed.
@@ -947,7 +975,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       onEvent({ type: "status", text: "Thinking…" });
       // The safety check's cost (if any) counts towards this request's ceiling.
       timer.mark("ready");
-      const r = await runChatLoop({ model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, cacheTtl });
+      const r = await runChatLoop({ client: answerer.client, model, system, messages, toolCtx, onEvent, signal: params.signal, ceilingMicros: REQUEST_CEILING_MICROS[reservation.tier] - safetyCost, meter, timer, cacheTtl });
       reply = r.reply;
       proposal = r.proposal;
       turnUsage = r.usage;
@@ -961,7 +989,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       const catalogEntries = new Map<string, PlanCatalogEntry>((exRows ?? []).map((e) => [e.slug as string, { name: e.name as string, equipment: e.equipment as Equipment[] }]));
       timer.mark("ready");
       const timedPlan = timer.request("plan");
-      const res = await getClient().beta.messages.parse(
+      const res = await answerer.client.beta.messages.parse(
         {
           model,
           max_tokens: PLAN_MAX_TOKENS,
@@ -1028,7 +1056,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   }
 
   // Counted before anything else can fail.
-  await finalizeUsage(reservation.usageId, model, turnUsage, cost + safetyCost, startedAt);
+  await finalizeUsage(reservation.usageId, model, turnUsage, cost + safetyCost, startedAt, answerer.source);
   try {
     // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
     const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
@@ -1100,13 +1128,18 @@ export async function withAiRequest<T>(
      */
     requestId?: string | null;
   },
-  /** `downgradeReason`: why the larger model asked for was not used (null when it was, or was not asked for). */
-  run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null }>,
+  /**
+   * `downgradeReason`: why the larger model asked for was not used (null when it was, or was not asked for).
+   * `source`: what answers this request (answererFor): "simulated" when the demo's script does.
+   */
+  run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null; source: AnswerSource }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null }>,
 ): Promise<T> {
   // Consent first: a member who hasn't allowed AI use is told so, and their request doesn't count against the rate limit.
   const { data: consent } = await params.supabase.from("profiles").select("ai_data_consent_at").eq("id", params.userId).maybeSingle();
   if (!consent?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI features to use your data first (on the AI Coach screen).");
   const usage = await assertAiAllowed(params.userId, params.plan, "chat", params.allowance);
+  // What answers this member (the founder's own account may be live in the private preview); never throws.
+  const answerer = await answererFor(params.userId);
   const reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, params.routeReason ?? "feature", params.allowance?.memberBudgetMicros);
   if (params.requestId) {
     let claimed: "claimed" | "in_progress";
@@ -1125,7 +1158,7 @@ export async function withAiRequest<T>(
   const startedAt = Date.now();
   let result: { value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null };
   try {
-    result = await run({ client: getClient(), model, tier: reservation.tier, downgradeReason: reservation.downgradeReason });
+    result = await run({ client: answerer.client, model, tier: reservation.tier, downgradeReason: reservation.downgradeReason, source: answerer.source });
   } catch (err) {
     const cutOff = err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError;
     // The provider answered (and billed), but the SDK couldn't read the structured output it sent back.
@@ -1138,7 +1171,7 @@ export async function withAiRequest<T>(
     const billed = Math.max(reported, Number.isFinite(soFar) ? Math.max(0, soFar) : 0);
     const charge = billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0);
     if (charge > 0 && params.chargeMember?.(err)) {
-      await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt);
+      await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt, answerer.source);
       // Charged without a result: the same id sent again is a new request, charged again (it is never given back).
       await forgetRequestId(params.userId, params.requestId);
     } else await releaseUsage(reservation.usageId, charge);
@@ -1164,6 +1197,6 @@ export async function withAiRequest<T>(
   // priced as uncached input (an over-estimate, never an under-estimate).
   const tokens: TokenUsage = result.usage ? tokenUsage(result.usage) : { input: result.inputTokens, cacheWrite: 0, cacheRead: 0, output: result.outputTokens };
   const cost = result.usage ? costMicros(model, tokens) : (result.costMicros ?? costMicros(model, tokens));
-  await finalizeUsage(reservation.usageId, model, tokens, cost, startedAt);
+  await finalizeUsage(reservation.usageId, model, tokens, cost, startedAt, answerer.source);
   return result.value;
 }

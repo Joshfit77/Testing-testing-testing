@@ -158,7 +158,8 @@ export function biblicalAiLimits(plan: Plan): Limits & { tier: "free" | "pro" } 
 
 /** Whether Biblical AI is switched on for everyone (strict flag) and can run on this server. */
 export async function biblicalAiEnabled(): Promise<boolean> {
-  // In the demo the answers come from the scripted stand-in (labelled as simulated); nothing is sent to a provider.
+  // In the demo the answers come from the scripted stand-in (labelled as simulated), except for the founder's own account
+  // while live AI is switched on in the private preview (src/lib/demo/preview-live-ai.ts).
   return (await isFlagOn(BIBLICAL_AI_FLAG)) && isAiConfigured();
 }
 
@@ -564,6 +565,9 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
   let deepDowngrade: DowngradeReason | null = null;
   // The request id's claim on the counted request (migration 109), let go once the answer is saved or can't be.
   let claimHeld = false;
+  // Whether the demo's script wrote this answer (labelled on the answer). In the demo it is, unless the request was
+  // answered live for the founder's own account in the private preview (src/lib/demo/preview-live-ai.ts).
+  let simulatedAnswer = isDemoMode();
   try {
     const result = await withAiRequest(
       {
@@ -578,8 +582,9 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
         chargeMember: (err) => stoppedByMember(input.signal, err),
         requestId: input.requestId,
       },
-      async ({ client, model, tier, downgradeReason }) => {
+      async ({ client, model, tier, downgradeReason, source }) => {
         modelUsed = model;
+        simulatedAnswer = source === "simulated";
         everydayModelForDeep = input.depth === "deep" && modelRoute.tier === "smart" && tier === "fast";
         deepDowngrade = downgradeReason;
         usageId = await reserveQuestion(input.userId, limits);
@@ -684,8 +689,8 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
     // Nothing usable even after a retry: a Scripture-centered fallback from the passages found, never an unchecked answer.
     const { answer, usable } = answerShown(result, { question, passages: scripture.passages, crisis, safetyText });
 
-    // The demo's answers are a script's sample prose over the passages really retrieved: said on every answer.
-    if (isDemoMode()) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
+    // The demo's answers are a script's sample prose over the passages really retrieved: said on every such answer.
+    if (simulatedAnswer) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
     // Told plainly, not silently: this month's larger-model studies are used, so this one came from the everyday model.
     if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, deepStudyDowngradeNote(deepDowngrade)];
 

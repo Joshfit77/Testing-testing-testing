@@ -1,6 +1,13 @@
 # Shared by scripts/preview/start.sh and watchdog.sh (sourced, from the repository root).
 PREVIEW_STATUS_FILE="${PREVIEW_STATUS_FILE:-.preview/status.json}"
 APP_PORT="${PREVIEW_APP_PORT:-3001}"
+# The preview's own AI spending limits in US dollars (the same figures as PREVIEW_AI_BUDGET_USD in
+# src/lib/demo/preview-live-ai.ts; tests/unit/preview-live-ai.test.ts checks they agree): the whole preview at most
+# $3 a UTC day and $10 a calendar month, the founder's account at most $10 a month, two AI requests at once.
+PREVIEW_AI_DAILY_USD=3
+PREVIEW_AI_MONTHLY_USD=10
+PREVIEW_AI_MEMBER_USD=10
+PREVIEW_AI_CONCURRENT=2
 
 say() { # step, detail, ready, failed
   printf '{"step":"%s","detail":"%s","ready":%s,"failed":%s}\n' "$1" "${2:-}" "${3:-false}" "${4:-false}" > "$PREVIEW_STATUS_FILE"
@@ -141,6 +148,54 @@ unreleased_features_on() {
     -H "apikey: ${SERVICE_ROLE_KEY}" -H "Authorization: Bearer ${SERVICE_ROLE_KEY}" -H "content-type: application/json" -d '{"enabled":true}' || true
 }
 
+# The sample member's account id (the password never appears on a command line or in a log).
+sample_member_id() {
+  [ -n "${DEMO_ACCOUNT_EMAIL:-}" ] && [ -n "${DEMO_ACCOUNT_PASSWORD:-}" ] && [ -n "${API_URL:-}" ] || return 1
+  node -e '
+    fetch(process.env.API_URL + "/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { apikey: process.env.ANON_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ email: process.env.DEMO_ACCOUNT_EMAIL, password: process.env.DEMO_ACCOUNT_PASSWORD }),
+      signal: AbortSignal.timeout(10000),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((j) => process.stdout.write(String(j?.user?.id ?? "")), () => process.exit(1));
+  '
+}
+
+# Live AI for the founder's own account (src/lib/demo/preview-live-ai.ts; docs/phase-5/FOUNDER-TEST-GUIDE.md). Only in
+# a codespace, and only when the founder has added the PREVIEW_ANTHROPIC_API_KEY Codespaces secret on github.com. The
+# key is never written to a file or a log, and never printed: the app inherits it from the codespace. This puts the
+# sample member (the account the founder is signed in as) on this test database's live AI tester list and notes its id
+# for the app (write_app_env). Anything that goes wrong leaves every AI reply simulated, and the preview still starts.
+# .preview/live-ai says which, in words (shown in the report at <address>/_preview/report).
+preview_live_ai() {
+  : > .preview/live-ai-account
+  if [ -z "${CODESPACE_NAME:-}" ] && [ -z "${PREVIEW_LIVE_AI_ANYWHERE:-}" ]; then
+    echo "off (simulated replies): not running in a codespace" > .preview/live-ai
+    return 0
+  fi
+  if [ -z "$(printf '%s' "${PREVIEW_ANTHROPIC_API_KEY:-}" | tr -d '[:space:]')" ]; then
+    echo "off (simulated replies): no PREVIEW_ANTHROPIC_API_KEY Codespaces secret in this codespace" > .preview/live-ai
+    return 0
+  fi
+  local id
+  id="$(sample_member_id 2>/dev/null)" || id=""
+  if ! printf '%s' "$id" | grep -Eqi '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+    echo "off (simulated replies): the sample member's account could not be read" > .preview/live-ai
+    return 0
+  fi
+  if ! curl -fsS -m 10 -o /dev/null -X POST "${API_URL}/rest/v1/ai_live_testers?on_conflict=user_id" \
+    -H "apikey: ${SERVICE_ROLE_KEY}" -H "Authorization: Bearer ${SERVICE_ROLE_KEY}" -H "content-type: application/json" \
+    -H "Prefer: resolution=merge-duplicates,return=minimal" \
+    -d "{\"user_id\":\"${id}\",\"note\":\"Founder: the private preview's sample member\",\"expires_at\":null}" 2>/dev/null; then
+    echo "off (simulated replies): the test database's live AI tester list could not be written" > .preview/live-ai
+    return 0
+  fi
+  echo "$id" > .preview/live-ai-account
+  echo "on for the sample member's account only; limits \$${PREVIEW_AI_DAILY_USD} a day and \$${PREVIEW_AI_MONTHLY_USD} a month" > .preview/live-ai
+}
+
 # What the app runs with, kept for restarts (local test keys and the sample member's sign-in only; never committed).
 write_app_env() {
   (
@@ -159,8 +214,24 @@ write_app_env() {
       # The run map's street-map background, in the private preview only (docs/premium-ux/MAP-PROVIDERS.md: OpenFreeMap,
       # free and key-less; production needs the owner's approval). Unreachable, the route is still drawn.
       echo "NEXT_PUBLIC_MAP_STYLE_URL=${PREVIEW_MAP_STYLE_URL-https://tiles.openfreemap.org/styles/dark}"
-      # Empty (not unset), so nothing from a local .env file is loaded either: no payments, no AI provider.
+      # Empty (not unset), so nothing from a local .env file is loaded either: no payments, and the deployment's AI key
+      # is never used (live AI for the founder's own account uses the preview's own key: preview_live_ai above).
       for k in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET REVENUECAT_SECRET_API_KEY REVENUECAT_WEBHOOK_AUTH REVENUECAT_PUBLIC_KEY_IOS REVENUECAT_PUBLIC_KEY_ANDROID ANTHROPIC_API_KEY; do echo "${k}="; done
+      # The preview's own AI spending limits, whatever the codespace's environment says (fixed, never scaled).
+      echo "AI_GLOBAL_BUDGET_MODE=fixed"
+      echo "AI_GLOBAL_DAILY_BUDGET_USD=${PREVIEW_AI_DAILY_USD}"
+      echo "AI_GLOBAL_MONTHLY_BUDGET_USD=${PREVIEW_AI_MONTHLY_USD}"
+      echo "AI_MEMBER_MONTHLY_BUDGET_USD=${PREVIEW_AI_MEMBER_USD}"
+      echo "AI_MAX_CONCURRENT=${PREVIEW_AI_CONCURRENT}"
+      # Live AI for the founder's own account, only once preview_live_ai has put it on the tester list; otherwise
+      # empty (not unset), so nothing in the codespace's environment can switch it on. The key is not written here.
+      if [ -s .preview/live-ai-account ]; then
+        echo "PREVIEW_LIVE_AI=founder"
+        echo "PREVIEW_LIVE_AI_USER_ID=$(cat .preview/live-ai-account)"
+      else
+        echo "PREVIEW_LIVE_AI="
+        echo "PREVIEW_LIVE_AI_USER_ID="
+      fi
       [ -n "${AUTH_RATE_LIMIT_SCALE:-}" ] && echo "AUTH_RATE_LIMIT_SCALE=${AUTH_RATE_LIMIT_SCALE}"
       [ -n "${PREVIEW_VERSION:-}" ] && echo "PREVIEW_VERSION=\"${PREVIEW_VERSION}\""
     } > .preview/app.env
@@ -169,7 +240,8 @@ write_app_env() {
 
 with_app_env() { (set -a; . ./.preview/app.env; set +a; "$@"); }
 
-build_app() { with_app_env npm run build >> .preview/build.log 2>&1; }
+# Built without the preview's AI key in its environment, so no build step can ever see it (the server reads it when asked).
+build_app() { with_app_env env -u PREVIEW_ANTHROPIC_API_KEY npm run build >> .preview/build.log 2>&1; }
 # A finished build is checked before it is used (scripts/preview/check-build.mjs): once, a build that finished without
 # an error left a screen without one of its parts, and that screen answered with an error until the next build.
 build_sound() { node scripts/preview/check-build.mjs .next >> .preview/build.log 2>&1; }

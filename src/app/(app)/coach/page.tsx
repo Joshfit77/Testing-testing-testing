@@ -16,10 +16,12 @@ import { COACH_FEEDBACK_FLAG, isFlagEnabled, isFlagOn } from "@/server/flags";
 import { AiError, getAiUsage } from "@/server/services/ai-coach";
 import { suggestedQuestions } from "@/lib/coach/context";
 import { loadAthleteSnapshot } from "@/server/coach/snapshot";
-import { demoAiSimulated } from "@/server/demo";
+import { isDemoMode } from "@/server/demo";
+import { aiBudgetConfig } from "@/server/services/ai-budget";
+import { usd } from "@/lib/domain/ai-economics";
 import { Notice } from "@/components/common/states";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
-import { liveAiAllowed } from "@/server/services/ai-live-testers";
+import { answerSourceFor, liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export const metadata = { title: "AI Coach" };
 
@@ -121,6 +123,11 @@ export default async function CoachPage({
   else if (usage.chatUsed >= usage.chatLimit)
     disabledReason = `You've used all ${usage.chatLimit} AI requests for this month. They renew on ${allowanceRenewsOn(new Date())}; everything else in the app keeps working.`;
 
+  // In the demo: whether this account's replies come from the script or, for the founder's own account in the private
+  // preview once its key is added, from the real AI model (src/lib/demo/preview-live-ai.ts).
+  const aiSource = isDemoMode() ? await answerSourceFor(user.id) : null;
+  const budget = aiSource === "live" || aiSource === "stand_in" ? aiBudgetConfig() : null;
+
   // Pro members are asked once before the coach sends anything to the AI provider.
   const needsConsent =
     entitled && !disabledReason && !profile.ai_data_consent_at;
@@ -166,7 +173,16 @@ export default async function CoachPage({
           ) : undefined
         }
       />
-      {demoAiSimulated() && (
+      {budget && (
+        <Notice tone="info">
+          <span data-testid="demo-ai-live">
+            <strong>Preview: live AI for your account.</strong> Replies here come from the real AI model and are paid from the preview&apos;s own key,
+            within this preview&apos;s limits of {usd(budget.globalDailyMicros)} a day and {usd(budget.globalMonthlyMicros)} a month. Replies have no
+            &ldquo;simulated&rdquo; label. Any other account in this preview gets simulated replies.
+          </span>
+        </Notice>
+      )}
+      {aiSource === "simulated" && (
         <Notice tone="warning">
           <span data-testid="demo-ai-simulated">
             <strong>Demo:</strong> no AI model is connected. Replies here are written by a script and labelled as simulated. The app&apos;s real tools

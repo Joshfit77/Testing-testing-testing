@@ -8,9 +8,10 @@ import { PreviewVersion } from "@/components/demo/preview-version";
 
 /**
  * Shown on every screen of a demo deployment: what's sample data, the server-held Free/Pro switch, the presenter's
- * guided path (20 stops, skip and return), and which build is running.
+ * guided path (20 stops, skip and return), which build is running, and whether this account's AI replies are simulated
+ * or live (live only for the founder's own account in the private preview, src/lib/demo/preview-live-ai.ts).
  */
-export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated }: { plan: "free" | "pro" | "plus"; canSwitch: boolean; canReset?: boolean; aiSimulated: boolean }) {
+export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated, aiLive = false }: { plan: "free" | "pro" | "plus"; canSwitch: boolean; canReset?: boolean; aiSimulated: boolean; aiLive?: boolean }) {
   return (
     <div
       role="note"
@@ -28,6 +29,16 @@ export function DemoBar({ plan, canSwitch, canReset = false, aiSimulated }: { pl
               {" "}
               · <span className="sm:hidden">AI simulated</span>
               <span className="hidden sm:inline">AI replies simulated</span>
+            </>
+          )}
+          {aiLive && (
+            <>
+              {" "}
+              ·{" "}
+              <span className="font-semibold text-emerald-400" data-testid="demo-ai-live">
+                <span className="sm:hidden">AI live</span>
+                <span className="hidden sm:inline">AI live for your account (real AI, paid)</span>
+              </span>
             </>
           )}
         </span>

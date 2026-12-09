@@ -3,7 +3,9 @@
 # else: the real app in demo mode (sample member, Free/Pro switch, purchases off, AI replies simulated and labelled)
 # with its own throwaway database, all behind the codespace's one private address. docs/PREVIEW.md.
 #
-# It never talks to a hosted database, Stripe, RevenueCat or an AI provider, and holds no real member's data.
+# It never talks to a hosted database, Stripe or RevenueCat, and holds no real member's data. It talks to an AI provider
+# only for the founder's own account, and only once the founder has added the preview's own key as a Codespaces secret
+# (preview_live_ai in lib.sh; src/lib/demo/preview-live-ai.ts), within the preview's own small spending limits.
 # Every step that can fail is retried or repaired here, so a start never needs anyone to type a command.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -113,6 +115,9 @@ if [ ! -f .preview/seeded ] || ! sample_member_signs_in; then
 fi
 # Everything that is built but not yet released is on in this test database only, so it can be tried here.
 unreleased_features_on
+# Live AI for the founder's own account, when the founder has added the preview's key as a Codespaces secret (otherwise,
+# and if anything about it fails, every AI reply stays simulated and labelled). docs/phase-5/FOUNDER-TEST-GUIDE.md.
+preview_live_ai
 
 write_app_env
 # The public address is built into the app, so it is rebuilt only when the address or the code changes, or when the

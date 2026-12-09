@@ -6,6 +6,7 @@ import { isDemoMode } from "@/server/demo";
 import { isFlagOn } from "@/server/flags";
 import { logError } from "@/server/log";
 import { anthropicBaseUrl } from "@/server/test-overrides";
+import { previewAnswersLive, previewLiveAccount } from "@/lib/demo/preview-live-ai";
 
 /** The strict switch that opens live AI to every entitled member (migration 107). Off unless set on. */
 export const AI_PUBLIC_FLAG = "ai_coach_public";
@@ -22,6 +23,27 @@ export function realProviderInUse(): boolean {
 /** What answers this server's AI requests (recorded on each request). */
 export function currentAnswerSource(): AnswerSource {
   return answerSource(gateInputs());
+}
+
+/**
+ * What answers this member's AI requests. Outside the demo, the same for everyone (currentAnswerSource). In the demo,
+ * the script, except for the founder's own account while live AI is switched on in the private preview
+ * (src/lib/demo/preview-live-ai.ts): that account, and only while it is on the live AI tester list, gets the provider.
+ * Never throws: a missing key, another account or a list that can't be read all mean simulated.
+ */
+export async function answerSourceFor(userId: string): Promise<AnswerSource> {
+  if (!isDemoMode()) return currentAnswerSource();
+  const account = previewLiveAccount(process.env);
+  if (account === null || userId.toLowerCase() !== account) return "simulated";
+  let tester: boolean | null = null;
+  try {
+    tester = isServiceRoleConfigured() ? await isAiLiveTester(userId) : null;
+  } catch (err) {
+    logError("ai.preview_live.read", err);
+  }
+  if (!previewAnswersLive({ account, userId, tester })) return "simulated";
+  // The real provider, or a local stand-in when a test points the app at one (never in production: anthropicBaseUrl).
+  return usesRealProvider({ demo: false, providerUrl: anthropicBaseUrl() }) ? "live" : "stand_in";
 }
 
 /** Is the account on the live AI tester list (and not expired)? Throws if the list can't be read. */

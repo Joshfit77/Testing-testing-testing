@@ -1,5 +1,6 @@
 import "server-only";
 import { demoModeOn, demoModeRefused } from "@/lib/demo/mode";
+import { previewLiveAiKey } from "@/lib/demo/preview-live-ai";
 import { isProductionDeployment, localStandIn } from "@/server/test-overrides";
 
 if (demoModeRefused()) {
@@ -75,6 +76,12 @@ export const serverEnv = {
   revenueCatPublicKeyIos: process.env.REVENUECAT_PUBLIC_KEY_IOS ?? "",
   revenueCatPublicKeyAndroid: process.env.REVENUECAT_PUBLIC_KEY_ANDROID ?? "",
 };
+
+/**
+ * The private preview's own AI provider key (a GitHub Codespaces secret), only while live AI is switched on for the
+ * founder's account there (src/lib/demo/preview-live-ai.ts); "" everywhere else. Read when asked, never at build time.
+ */
+export const previewAnthropicApiKey = () => previewLiveAiKey(process.env);
 
 /** In demo mode AI features run against the scripted stand-in, so they count as configured. */
 export const isAiConfigured = () => Boolean(serverEnv.anthropicApiKey) || demoModeOn();

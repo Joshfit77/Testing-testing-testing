@@ -12,13 +12,17 @@ import { JourneyCheckinSync } from "@/components/faith/journey-checkin-sync";
 import { NotificationSync } from "@/components/notifications/notification-sync";
 import { getNotificationSyncAction, importDeviceWorkoutReminderAction } from "@/server/actions/notifications";
 import { DemoBar } from "@/components/demo/demo-bar";
-import { demoAccount, demoAiSimulated, isDemoMode, isDemoUser } from "@/server/demo";
+import { demoAccount, isDemoMode, isDemoUser } from "@/server/demo";
+import { answerSourceFor } from "@/server/services/ai-live-testers";
 import { isoDateInTz } from "@/lib/domain/dates";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   if (!isSupabaseConfigured()) return <SetupRequired />;
   const { user, profile } = await requireOnboardedUser();
   const plan = await getUserPlan(user.id);
+  // The demo bar says what answers this account's AI requests: the script, or (the founder's own account in the private
+  // preview, once its key is added) the real AI model.
+  const aiSource = isDemoMode() ? await answerSourceFor(user.id) : null;
   return (
     <AppShell
       userId={user.id}
@@ -41,7 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <NotificationSync load={getNotificationSyncAction} importWorkout={importDeviceWorkoutReminderAction} />
       {/* Journey check-ins tapped offline are sent from any screen once the connection is back. */}
       <JourneyCheckinSync userId={user.id} />
-      {isDemoMode() && <DemoBar plan={plan} canSwitch={isDemoUser(user)} canReset={isDemoUser(user) && user.email === demoAccount()?.email} aiSimulated={demoAiSimulated()} />}
+      {isDemoMode() && <DemoBar plan={plan} canSwitch={isDemoUser(user)} canReset={isDemoUser(user) && user.email === demoAccount()?.email} aiSimulated={aiSource === "simulated"} aiLive={aiSource !== null && aiSource !== "simulated"} />}
       <DraftUserProvider userId={user.id}>{children}</DraftUserProvider>
     </AppShell>
   );

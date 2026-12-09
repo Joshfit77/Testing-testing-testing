@@ -2,7 +2,9 @@
 
 The real Narrow Gate Fitness app, running in a private computer that GitHub starts for you, with its own throwaway
 test database and sample data. Nothing is installed on your Mac or iPhone, nothing is deployed anywhere, and nothing
-here touches production, payments or an AI provider.
+here touches production or payments. AI replies are simulated unless you add the preview's own AI key as a Codespaces
+secret; then your own account (the sample member) gets live answers within a small spending limit, and every other
+account stays simulated. How: [docs/phase-5/FOUNDER-TEST-GUIDE.md](phase-5/FOUNDER-TEST-GUIDE.md).
 
 ## Open it
 
@@ -95,8 +97,8 @@ sample data).
 | Workouts, food, water, runs, sleep, prayer journal, progress, settings | Real: saved in the preview's own test database |
 | Free and Pro | The demo bar at the top of every screen switches the member between Free and Pro All Access |
 | Purchases | Off. Nothing can be bought or charged |
-| AI Coach replies | Simulated by a script, and every reply says so |
-| Biblical AI | The search of the Berean Standard Bible, the checks, the limits and the screens are real. The wording of each answer and study is a fixed sample written by a script, and a notice on every answer says so. No AI model is called. Biblical AI is switched on only inside this preview's test database |
+| AI Coach replies | Simulated by a script, and every reply says so. With the preview's own key added (FOUNDER-TEST-GUIDE.md), the sample member's replies are live and the demo bar says **AI live for your account**; every other account stays simulated |
+| Biblical AI | The search of the Berean Standard Bible, the checks, the limits and the screens are real. The wording of each answer and study is a fixed sample written by a script, and a notice on every answer says so. No AI model is called, unless the preview's own key is added: then the sample member's answers are live (no notice) and every other account's stay simulated. Biblical AI is switched on only inside this preview's test database |
 | Friends, accountability partners, coach feedback | Built but not yet released: switched on in this preview's test database only |
 | Sign-in and Create account | Real accounts in the test database. Create account works with any email address: no confirmation email is sent (a demo server delivers none), the account is created at once and goes straight into onboarding. No real member's data exists in the database |
 | Apple Health, background GPS, App Store purchases, push notifications | Not in a browser preview; these need the iPhone app on a device |

@@ -37,6 +37,8 @@ const redact = (line) =>
     .replace(/\u001b\[[0-9;]*[A-Za-z]/g, "")
     .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "[removed]")
     .replace(/\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+/g, "[removed]")
+    // An AI provider key (the preview's own, PREVIEW_ANTHROPIC_API_KEY), wherever it might appear.
+    .replace(/\bsk-ant-[A-Za-z0-9_-]+/g, "[removed]")
     .replace(/((?:key|secret|token|password|passwd|authorization)["']?\s*[:=]\s*)\S+/gi, "$1[removed]")
     .replace(/(postgres(?:ql)?:\/\/[^:\s]+:)[^@\s]+@/g, "$1[removed]@");
 function tail(file, lines) {
@@ -49,6 +51,9 @@ function tail(file, lines) {
 function report(lines = 12) {
   const s = status();
   const out = [`Narrow Gate Fitness preview: ${s.failed ? "COULD NOT START" : s.ready ? "running" : "starting"}`, `Version: ${VERSION || "unknown"}`, `Address: ${PUBLIC.origin}`, `Step: ${s.step}${s.detail ? ` (${s.detail})` : ""}`, `Time: ${new Date().toISOString()}`];
+  // Whether AI replies are live for the founder's own account or simulated (scripts/preview/lib.sh, preview_live_ai).
+  const liveAi = tail("live-ai", 1)[0];
+  if (liveAi) out.push(`Live AI: ${liveAi}`);
   const problem = tail("update-problem", 1)[0];
   if (problem) out.push(`Update: ${problem}`);
   for (const log of LOGS) {
