@@ -117,20 +117,25 @@ export default async function AdminAiCostsPage({ searchParams }: { searchParams:
                   {usdPrecise(budget.memberMonthlyMicros)} allowance, and there are {n(s.proMembers)} Pro members now ({usdPrecise(coverage.fullAllowanceMicros)} at
                   their full allowance). When the limit is reached, the AI stops for every member until the month ends.{" "}
                   {budget.mode === "scaled"
-                    ? `The scaled budget is held down by AI_GLOBAL_HARD_CAP_USD; consider raising it to about ${usdPrecise(budget.scaling?.neededMicros ?? coverage.suggestedMicros)}.`
-                    : `Consider setting AI_GLOBAL_MONTHLY_BUDGET_USD to about ${usdPrecise(coverage.suggestedMicros)} (and AI_GLOBAL_DAILY_BUDGET_USD to match), or the scaled budget (AI_GLOBAL_BUDGET_MODE=scaled with AI_GLOBAL_HARD_CAP_USD).`}
+                    ? `The scaled budget is held down by the hard cap C (AI budget page, within AI_GLOBAL_HARD_CAP_USD); it would need about ${usdPrecise(budget.scaling?.neededMicros ?? coverage.suggestedMicros)}.`
+                    : `Consider setting AI_GLOBAL_MONTHLY_BUDGET_USD to about ${usdPrecise(coverage.suggestedMicros)} (and AI_GLOBAL_DAILY_BUDGET_USD to match), or the scaled budget (AI budget page, with the deployment's AI_GLOBAL_HARD_CAP_USD).`}
                 </span>
               </Notice>
             )}
             <p className="text-sm" data-testid="ai-budget-mode">
               {budget.mode === "scaled" && budget.scaling
-                ? `Scaled budget: ${usdPrecise(budget.globalMonthlyMicros)} this month, for ${n(budget.scaling.aiPlanMembers)} members with AI in their plan and ${n(budget.scaling.freeAiMembers)} other members who used AI (the month's highest counts), with ${budget.scaling.headroom}× headroom; never below ${usdPrecise(budget.scaling.floorMicros)} or above the hard cap of ${usdPrecise(budget.scaling.hardCapMicros)}.${budget.scaling.capped ? " Held at the hard cap." : ""}${budget.scaling.stale ? " The member count could not be refreshed; the last count this month is used." : ""}`
+                ? `Scaled budget: ${usdPrecise(budget.globalMonthlyMicros)} this month, for ${n(budget.scaling.aiPlanMembers)} paying members at ${budget.scaling.headroom}× their allowance, ${n(budget.scaling.grantedCounted)} of ${n(budget.scaling.grantedMembers)} members given AI without paying and ${n(budget.scaling.freeCounted)} of ${n(budget.scaling.freeAiMembers)} other members who used AI (the month's highest counts); never below ${usdPrecise(budget.scaling.floorMicros)} or above the hard cap of ${usdPrecise(budget.scaling.hardCapMicros)}.${budget.scaling.capped ? " Held at the hard cap." : ""}${budget.scaling.stale ? " The member count could not be refreshed; the last count this month is used." : ""}`
                 : budget.fallback === "no_hard_cap"
                   ? "Fixed budget: scaled mode was asked for, but AI_GLOBAL_HARD_CAP_USD is not set."
                   : budget.fallback === "count_unavailable"
                     ? "Fixed budget: scaled mode was asked for, but the member count could not be read."
-                    : "Fixed budget (AI_GLOBAL_MONTHLY_BUDGET_USD)."}{" "}
-              At most {n(budget.maxInflightGlobal)} AI requests at once.
+                    : budget.fallback === "settings_unavailable"
+                      ? "Fixed budget: the AI budget settings could not be read."
+                      : "Fixed budget (AI_GLOBAL_MONTHLY_BUDGET_USD)."}{" "}
+              At most {n(budget.maxInflightGlobal)} AI requests at once.{" "}
+              <Link href="/admin/ai-budget" className="underline">
+                AI budget settings and emergency stop
+              </Link>
             </p>
             <p className="text-sm">
               This month: {usdPrecise(Number(thisMonth?.spent_micros ?? 0))} spent of {usdPrecise(monthBudgetMicros)}
