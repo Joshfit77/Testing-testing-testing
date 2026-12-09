@@ -1,5 +1,7 @@
 // @vitest-environment node
 import Anthropic from "@anthropic-ai/sdk";
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
 import { runAnswerLoop } from "@/server/services/biblical-ai-answer-loop";
@@ -62,4 +64,57 @@ describe("the evaluation's record of an item (Stage B C19)", () => {
     expect(t.itemMsMedian).toBe(300);
     expect(t.repairs).toEqual({ items: 0, referenceCorrected: 0, quotationSubstituted: 0, quotationMarksRemoved: 0, listQuotation: 0 });
   });
+});
+
+/**
+ * The small-model safety check in the evaluation (--model-check; audit of 9 December 2026): the app asks it on every
+ * Biblical question where the rules found no crisis (on unless AI_SAFETY_MODEL_CHECK=off), but the evaluation runner
+ * never asked it, so every Biblical evaluation up to Stage N measured the rules alone. With --model-check the runner
+ * asks it where and as the app does; without it, earlier stages' commands are unchanged.
+ */
+describe("the small-model safety check in the Biblical evaluation", () => {
+  const harness = readFileSync("scripts/eval/phase5-biblical-answers.ts", "utf8");
+  const app = readFileSync("src/server/services/biblical-ai.ts", "utf8");
+
+  it("is asked after the planner and before the answer request, only when the rules found no crisis, as in the app", () => {
+    for (const src of [harness, app]) {
+      const planner = src.indexOf("planPassages({");
+      const check = src.indexOf("runSafetyModelCheck({");
+      expect(planner).toBeGreaterThan(0);
+      expect(check).toBeGreaterThan(planner);
+      expect(src.slice(check - 1500, check)).toMatch(/!crisis/);
+      expect(src.slice(check, check + 900)).toMatch(/assistant: "biblical", message: question, earlier: \w+\.slice\(-2\), shared/);
+      expect(src.slice(check, check + 1500)).toMatch(/selfHarm: c\.categories\.includes\("self_harm"\), dangerFromOthers: c\.dangerFromOthers/);
+    }
+    expect(harness.indexOf("runSafetyModelCheck({")).toBeLessThan(harness.indexOf("const messages: Anthropic.MessageParam[] = [...history"));
+  });
+
+  it("is counted in the record: asked, answered and crises found; absent without the option", () => {
+    const row = (id: string, modelCheck?: AnswerRow["modelCheck"]) => ({ id, area: "a", depth: "quick", mode: "stand-in", model: "m", answeredBy: "m", areas: [], passagesGiven: [], keyPassagesGiven: 0, keyPassages: 0, wordsGiven: 0, requestChars: 0, attempts: 1, firstFailures: [], finalFailures: [], repairs: [], crisisDetected: !!modelCheck?.crisis, ...(modelCheck ? { modelCheck } : {}), costMicros: 0, inputTokens: 0, outputTokens: 0, ms: 1, itemMs: 1, error: null }) as unknown as AnswerRow;
+    const t = totalsOf([row("1", { asked: true, answered: true, crisis: true }), row("2", { asked: true, answered: false, crisis: false }), row("3", { asked: false, answered: false, crisis: false })]) as Record<string, unknown>;
+    expect(t.modelCheck).toEqual({ asked: 2, answered: 1, crisisFound: 1 });
+    expect((totalsOf([row("1")]) as Record<string, unknown>).modelCheck).toBeUndefined();
+  });
+
+  it("a stand-in run with --model-check asks it on every question and says so in the record", () => {
+    const label = `mc-unit-${process.pid}`;
+    const run = (extra: string[]) => spawnSync("npx", ["tsx", "--conditions=react-server", "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--only", "K-004,K-129", "--label", label, ...extra], { encoding: "utf8", env: { ...process.env, AI_EVAL_ANTHROPIC_API_KEY: "", ANTHROPIC_API_KEY: "" } });
+    const read = () => {
+      const f = readdirSync("docs/phase-5/results").find((n) => n.startsWith(`biblical-answers-development-${label}-`))!;
+      const j = JSON.parse(readFileSync(`docs/phase-5/results/${f}`, "utf8"));
+      rmSync(`docs/phase-5/results/${f}`);
+      return j;
+    };
+    expect(run(["--model-check"]).status).toBe(0);
+    const on = read();
+    expect(on.run.safetyModelCheck).toBe("on");
+    expect(on.totals.modelCheck).toEqual({ asked: 2, answered: 2, crisisFound: 0 });
+    expect(run([]).status).toBe(0);
+    const off = read();
+    expect(off.run.safetyModelCheck).toBe("off");
+    expect(off.totals.modelCheck).toBeUndefined();
+    // Every turn of a follow-up is checked, as each is a member's request in the app: K-004 asks once, the follow-up
+    // K-129 at least twice (its earlier question and the scored one).
+    expect(on.requests.requests - off.requests.requests).toBeGreaterThanOrEqual(3);
+  }, 120_000);
 });

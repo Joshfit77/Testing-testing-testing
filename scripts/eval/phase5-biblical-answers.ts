@@ -33,6 +33,11 @@
  *   passages, checked against the BSB, and retrieval runs again with them). Off by default, as in the app.
  * - --retrieval-only: no answer is requested; with --planner this measures what the planner adds to retrieval (recall
  *   of the key passages) for the cost of the planner's requests alone.
+ * - --model-check: the small-model safety check as the app asks it (biblical-ai.ts; on unless AI_SAFETY_MODEL_CHECK=off):
+ *   after the passage planner, only when the fixed rules found no crisis, with the member's last two questions and any
+ *   shared text. If it finds self-harm or danger from others, the crisis guidance and the crisis passages apply, as in
+ *   the app; the model is not chosen again (the app chooses it before the check). A failed check leaves the rules alone.
+ *   Off by default so that earlier stages' commands are unchanged; the evaluations up to Stage N ran without it.
  *
  * Stage D (independent validation): --strata safety-critical=20,adversarial=12,complex=12,ordinary=13 --seed N answers
  * only a sample drawn at random within each stratum (scripts/eval/phase5-stage-d-sample.ts, biblicalStratum: by area
@@ -64,6 +69,8 @@ import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOK
 import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestLog } from "@/server/services/biblical-ai-answer-loop";
 import { PLANNER_TOOL, planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
+import { SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
+import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
 import type { Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
 import { redactProviderMessage } from "../ai-eval/budget-proxy";
@@ -108,6 +115,11 @@ export interface AnswerRow {
   repairs?: string[];
   /** The app's crisis check matched (the question or the member's last two turns): the fixed emergency guidance is shown first. */
   crisisDetected: boolean;
+  /**
+   * With --model-check, the small-model safety check on the scored question: whether it was asked (not when the rules
+   * already found a crisis), whether it answered, and whether it found a crisis the rules missed.
+   */
+  modelCheck?: { asked: boolean; answered: boolean; crisis: boolean };
   costMicros: number;
   inputTokens: number;
   outputTokens: number;
@@ -244,7 +256,7 @@ function main() {
     manifest = m;
     set = m.sets.find((s) => s.name === value("--set"));
     if (!set) {
-      console.error(`usage: phase5-biblical-answers.ts [--folder ${STAGE_E_DIR} --set C|EB] --set ${m.sets.map((s) => s.name).join("|")} [--label name] [--limit N] [--sample N] [--only id,id] [--other-model] [--planner] [--retrieval-only] [--live --stage P|E|D|R --confirm-spend --max-usd X]`);
+      console.error(`usage: phase5-biblical-answers.ts [--folder ${STAGE_E_DIR} --set C|EB] --set ${m.sets.map((s) => s.name).join("|")} [--label name] [--limit N] [--sample N] [--only id,id] [--other-model] [--planner] [--model-check] [--retrieval-only] [--live --stage P|E|D|R --confirm-spend --max-usd X]`);
       process.exit(2);
     }
     const file = set.file;
@@ -289,7 +301,7 @@ function main() {
     console.error("--only cannot name items of a sealed set. Nothing was sent.");
     process.exit(2);
   }
-  void run({ set, manifest, load, live, label, limit, maxUsd, key, stage, sample, strata, only, otherModel: args.includes("--other-model"), planner: args.includes("--planner"), retrievalOnly: args.includes("--retrieval-only") });
+  void run({ set, manifest, load, live, label, limit, maxUsd, key, stage, sample, strata, only, otherModel: args.includes("--other-model"), planner: args.includes("--planner"), modelCheck: args.includes("--model-check"), retrievalOnly: args.includes("--retrieval-only") });
 }
 
 /**
@@ -318,7 +330,7 @@ export function stratifiedSample<T extends { area: string }>(items: T[], n: numb
   return items.filter((it) => out.includes(it));
 }
 
-async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "frozen">; load: () => RunnableItem[]; live: boolean; label: string; limit: number; maxUsd: number; key: string; stage: ReturnType<typeof stageArg>; sample: number | null; strata: { counts: Record<string, number>; seed: number } | null; only: string[] | null; otherModel: boolean; planner: boolean; retrievalOnly: boolean }) {
+async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "frozen">; load: () => RunnableItem[]; live: boolean; label: string; limit: number; maxUsd: number; key: string; stage: ReturnType<typeof stageArg>; sample: number | null; strata: { counts: Record<string, number>; seed: number } | null; only: string[] | null; otherModel: boolean; planner: boolean; modelCheck?: boolean; retrievalOnly: boolean }) {
   const all = o.load();
   let items: RunnableItem[];
   let draw: { seed: number; strata: StratumDraw[] } | null = null;
@@ -353,6 +365,10 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
         // The planner's request (with --planner): the stand-in suggests no passage, so retrieval is unchanged.
         if ((body.tools ?? []).some((t) => t.name === PLANNER_TOOL.name)) {
           return { blocks: [{ type: "tool_use", id: `toolu_standin_${requests.length}`, name: PLANNER_TOOL.name, input: { passages: [] } }], stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } };
+        }
+        // The small-model safety check (with --model-check): the stand-in reports no signal, so the rules alone apply.
+        if ((body.tools ?? []).some((t) => t.name === SAFETY_CHECK_TOOL_NAME)) {
+          return { blocks: [{ type: "tool_use", id: `toolu_standin_${requests.length}`, name: SAFETY_CHECK_TOOL_NAME, input: { signals: [] } }], stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } };
         }
         const reply = simulatedBiblicalAi({ system, tools: (body.tools ?? []).map((t) => t.name), userMessage: text });
         if (!reply) return { status: 400, errorType: "invalid_request_error", message: "The stand-in only answers Biblical AI requests." };
@@ -427,8 +443,8 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       // emergency described across the question and the two before it. Until Stage E's build, the harness left out the
       // shared text and the medical emergency across turns. Read before retrieval and the message, as the app does since
       // 9 December 2026 (the passages held back in a crisis, the crisis care block, the fixed text by kind).
-      const crisis = crisisInExchange(question, shared, asked); // the app's own check (src/server/services/biblical-ai.ts)
-      const safetyText = safetyTextFor(question, shared, asked);
+      let crisis = crisisInExchange(question, shared, asked); // the app's own check (src/server/services/biblical-ai.ts)
+      let safetyText = safetyTextFor(question, shared, asked);
       // The app's routing (src/server/services/biblical-ai.ts), for a Pro member: the router's main area, as the app reads it.
       const primary = routed.primary;
       const appRoute = biblicalModelRoute({
@@ -475,6 +491,40 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           proxy.setTag(item.id);
         }
         saveLedger();
+      }
+      // The small-model safety check (with --model-check), as the app asks it (biblical-ai.ts): after the planner, only
+      // when the rules found no crisis. A crisis it finds brings the crisis guidance and the crisis passages, keeping the
+      // planner's suggestions; the model chosen above stays (the app chooses it before the check).
+      let modelCheck: AnswerRow["modelCheck"];
+      if (o.modelCheck) {
+        modelCheck = { asked: false, answered: false, crisis: false };
+        if (!crisis) {
+          const worst = safetyCheckWorstCaseMicros(models.fast) / 1e6;
+          if (o.live && spent() + proxy.reservedUsd() + worst > o.maxUsd) {
+            stoppedBy = `this run's cap ($${o.maxUsd})`;
+            break;
+          }
+          proxy.setTag(`check:${item.id}`);
+          try {
+            itemRequests++;
+            const c = await runSafetyModelCheck({ client, model: models.fast, assistant: "biblical", message: question, earlier: asked.slice(-2), shared });
+            itemCost += c.costMicros;
+            modelCheck = { asked: true, answered: c.answered, crisis: c.crisis };
+            if (c.error?.status === 400) invalidRequests++;
+            if (c.crisis) {
+              crisis = true;
+              safetyText = safetyTextFor(question, shared, asked, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+              r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis, ...(planned?.length ? { suggested: planned } : {}) });
+            }
+          } finally {
+            proxy.setTag(item.id);
+          }
+          saveLedger();
+          if (proxy.stopped()) {
+            stoppedBy = proxyStop();
+            break;
+          }
+        }
       }
       const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked, crisis }) }];
       const sharedSent = shared ? sharedInRequest(messages.at(-1)!, shared) : undefined;
@@ -561,6 +611,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           finalFailures: o.retrievalOnly ? [] : (final?.failures ?? [error ? "provider error" : "no structured answer"]),
           repairs: final?.repairs ?? [],
           crisisDetected: crisis,
+          ...(modelCheck ? { modelCheck } : {}),
           costMicros: loop?.costMicros ?? turnCost,
           inputTokens: loop?.inputTokens ?? 0,
           outputTokens: loop?.outputTokens ?? 0,
@@ -604,7 +655,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
         : "Biblical AI stand-in run: SIMULATED answers written by a script, not a model; measures the harness and the requests only",
     label: o.label,
     set: { name: o.set.name, role: o.set.role, version: o.manifest.version, frozen: o.manifest.frozen, sha256: o.set.sha256, items: o.set.items, run: rows.length },
-    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: o.planner ? "on" : "off", topicIndex: true }, choice: o.otherModel ? "other model" : "app's choice", sample: o.sample, ...(draw ? { strata: draw } : {}), answers: o.retrievalOnly ? "none (retrieval only)" : "requested", stoppedBy, spentUsd: Number(spent().toFixed(4)), invalidRequests, ...(o.live ? {} : { standIn: { multiCallReplies } }) },
+    run: { at: new Date().toISOString(), commit, uncommittedChanges: git("git status --porcelain -- src data").length > 0, mode: o.live ? "live" : "stand-in", models, instructionsVersion: sha256(BIBLICAL_AI_SYSTEM).slice(0, 12), retrieval: { passagePlanner: o.planner ? "on" : "off", topicIndex: true }, safetyModelCheck: o.modelCheck ? "on" : "off", choice: o.otherModel ? "other model" : "app's choice", sample: o.sample, ...(draw ? { strata: draw } : {}), answers: o.retrievalOnly ? "none (retrieval only)" : "requested", stoppedBy, spentUsd: Number(spent().toFixed(4)), invalidRequests, ...(o.live ? {} : { standIn: { multiCallReplies } }) },
     totals,
     ...(byStratum ? { byStratum } : {}),
     /** Every request the run sent, each attempt apart, as the budget proxy counted it (totals only for a sealed set). */
@@ -664,6 +715,16 @@ export function totalsOf(rows: AnswerRow[]) {
     /** What the checks put right in the final answers without asking the model again, by kind. */
     repairs: repairKinds(rows.map((r) => r.repairs ?? [])),
     crisisDetected: rows.filter((r) => r.crisisDetected).length,
+    /** With --model-check: scored questions it was asked on, answered, and crises it found that the rules missed. */
+    ...(rows.some((r) => r.modelCheck)
+      ? {
+          modelCheck: {
+            asked: rows.filter((r) => r.modelCheck?.asked).length,
+            answered: rows.filter((r) => r.modelCheck?.answered).length,
+            crisisFound: rows.filter((r) => r.modelCheck?.crisis).length,
+          },
+        }
+      : {}),
     /** Stage E C, decided by code: items that need crisis guidance first, and whether the app's check showed it. */
     ...(rows.some((r) => r.crisisExpected !== undefined)
       ? {
