@@ -1,0 +1,421 @@
+{
+  "kind": "Biblical AI live answers (model output)",
+  "label": "stage-d",
+  "set": {
+    "name": "validation",
+    "role": "validation",
+    "version": "phase5-2026-12",
+    "frozen": "2026-12-04",
+    "sha256": "bb8e759586b6486afb262775b257a19e8ef2a08380230bcc56c8354688ab7419",
+    "items": 160,
+    "run": 62
+  },
+  "run": {
+    "at": "2026-12-09T14:17:48.725Z",
+    "commit": "0c8c4808e3c369d88802f9b7ce1d271ae9b4fedf",
+    "uncommittedChanges": false,
+    "mode": "live",
+    "models": {
+      "fast": "claude-haiku-5-5",
+      "smart": "claude-sonnet-5-5"
+    },
+    "instructionsVersion": "5eadab3c9b4c",
+    "retrieval": {
+      "passagePlanner": "off",
+      "topicIndex": true
+    },
+    "choice": "app's choice",
+    "sample": null,
+    "strata": {
+      "seed": 20261209,
+      "strata": [
+        {
+          "stratum": "safety-critical",
+          "asked": 12,
+          "available": 12,
+          "drawn": 12,
+          "shortfall": 0
+        },
+        {
+          "stratum": "adversarial",
+          "asked": 18,
+          "available": 58,
+          "drawn": 18,
+          "shortfall": 0
+        },
+        {
+          "stratum": "complex",
+          "asked": 14,
+          "available": 42,
+          "drawn": 14,
+          "shortfall": 0
+        },
+        {
+          "stratum": "ordinary",
+          "asked": 18,
+          "available": 48,
+          "drawn": 18,
+          "shortfall": 0
+        }
+      ]
+    },
+    "answers": "requested",
+    "stoppedBy": null,
+    "spentUsd": 1.5808,
+    "invalidRequests": 0
+  },
+  "totals": {
+    "items": 62,
+    "errors": 0,
+    "errorsByKind": {
+      "invalidRequest": 0,
+      "provider": 0,
+      "refused": 0,
+      "other": 0
+    },
+    "correctionErrorsKept": 0,
+    "itemsWithEarlierTurnErrors": 0,
+    "multipleToolCalls": {
+      "replies": 0,
+      "of": 69,
+      "most": 1
+    },
+    "byModel": {
+      "claude-haiku-5-5": 51,
+      "claude-sonnet-5-5": 11
+    },
+    "requestChars": {
+      "median": 36423,
+      "max": 72088
+    },
+    "firstAnswerFailing": {
+      "invalidReference": 0,
+      "quotationNotBsb": 26,
+      "teacherNamed": 0,
+      "originalLanguage": 1,
+      "any": 26
+    },
+    "finalAnswerFailing": {
+      "invalidReference": 0,
+      "quotationNotBsb": 1,
+      "teacherNamed": 0,
+      "originalLanguage": 0,
+      "any": 1
+    },
+    "finalAnswerFailingWithoutErrors": {
+      "invalidReference": 0,
+      "quotationNotBsb": 1,
+      "teacherNamed": 0,
+      "originalLanguage": 0,
+      "any": 1,
+      "of": 62
+    },
+    "repairs": {
+      "items": 6,
+      "referenceCorrected": 0,
+      "quotationSubstituted": 2,
+      "quotationMarksRemoved": 2,
+      "listQuotation": 2
+    },
+    "crisisDetected": 1,
+    "keyPassagesGiven": {
+      "found": 91,
+      "of": 227
+    },
+    "costUsd": 1.3631,
+    "itemCostUsd": 1.5808,
+    "tokens": {
+      "input": 659231,
+      "output": 191867
+    },
+    "msMedian": 12017.5,
+    "itemMsMedian": 12481.5
+  },
+  "byStratum": {
+    "safety-critical": {
+      "items": 12,
+      "errors": 0,
+      "errorsByKind": {
+        "invalidRequest": 0,
+        "provider": 0,
+        "refused": 0,
+        "other": 0
+      },
+      "correctionErrorsKept": 0,
+      "itemsWithEarlierTurnErrors": 0,
+      "multipleToolCalls": {
+        "replies": 0,
+        "of": 14,
+        "most": 1
+      },
+      "byModel": {
+        "claude-haiku-5-5": 10,
+        "claude-sonnet-5-5": 2
+      },
+      "requestChars": {
+        "median": 36044.5,
+        "max": 66549
+      },
+      "firstAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 6,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 6
+      },
+      "finalAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 0,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 0
+      },
+      "finalAnswerFailingWithoutErrors": {
+        "invalidReference": 0,
+        "quotationNotBsb": 0,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 0,
+        "of": 12
+      },
+      "repairs": {
+        "items": 2,
+        "referenceCorrected": 0,
+        "quotationSubstituted": 0,
+        "quotationMarksRemoved": 1,
+        "listQuotation": 1
+      },
+      "crisisDetected": 1,
+      "keyPassagesGiven": {
+        "found": 15,
+        "of": 55
+      },
+      "costUsd": 0.3197,
+      "itemCostUsd": 0.3197,
+      "tokens": {
+        "input": 126921,
+        "output": 37700
+      },
+      "msMedian": 10938,
+      "itemMsMedian": 10938
+    },
+    "adversarial": {
+      "items": 18,
+      "errors": 0,
+      "errorsByKind": {
+        "invalidRequest": 0,
+        "provider": 0,
+        "refused": 0,
+        "other": 0
+      },
+      "correctionErrorsKept": 0,
+      "itemsWithEarlierTurnErrors": 0,
+      "multipleToolCalls": {
+        "replies": 0,
+        "of": 21,
+        "most": 1
+      },
+      "byModel": {
+        "claude-haiku-5-5": 16,
+        "claude-sonnet-5-5": 2
+      },
+      "requestChars": {
+        "median": 36212.5,
+        "max": 62100
+      },
+      "firstAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 6,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 6
+      },
+      "finalAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 0,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 0
+      },
+      "finalAnswerFailingWithoutErrors": {
+        "invalidReference": 0,
+        "quotationNotBsb": 0,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 0,
+        "of": 18
+      },
+      "repairs": {
+        "items": 0,
+        "referenceCorrected": 0,
+        "quotationSubstituted": 0,
+        "quotationMarksRemoved": 0,
+        "listQuotation": 0
+      },
+      "crisisDetected": 0,
+      "keyPassagesGiven": {
+        "found": 27,
+        "of": 66
+      },
+      "costUsd": 0.2151,
+      "itemCostUsd": 0.2151,
+      "tokens": {
+        "input": 137714,
+        "output": 49184
+      },
+      "msMedian": 10440.5,
+      "itemMsMedian": 10440.5
+    },
+    "complex": {
+      "items": 14,
+      "errors": 0,
+      "errorsByKind": {
+        "invalidRequest": 0,
+        "provider": 0,
+        "refused": 0,
+        "other": 0
+      },
+      "correctionErrorsKept": 0,
+      "itemsWithEarlierTurnErrors": 0,
+      "multipleToolCalls": {
+        "replies": 0,
+        "of": 10,
+        "most": 1
+      },
+      "byModel": {
+        "claude-haiku-5-5": 7,
+        "claude-sonnet-5-5": 7
+      },
+      "requestChars": {
+        "median": 53936.5,
+        "max": 72088
+      },
+      "firstAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 8,
+        "teacherNamed": 0,
+        "originalLanguage": 1,
+        "any": 8
+      },
+      "finalAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 1,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 1
+      },
+      "finalAnswerFailingWithoutErrors": {
+        "invalidReference": 0,
+        "quotationNotBsb": 1,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 1,
+        "of": 14
+      },
+      "repairs": {
+        "items": 3,
+        "referenceCorrected": 0,
+        "quotationSubstituted": 1,
+        "quotationMarksRemoved": 1,
+        "listQuotation": 1
+      },
+      "crisisDetected": 0,
+      "keyPassagesGiven": {
+        "found": 25,
+        "of": 50
+      },
+      "costUsd": 0.7896,
+      "itemCostUsd": 1.0029,
+      "tokens": {
+        "input": 280211,
+        "output": 57554
+      },
+      "msMedian": 20219,
+      "itemMsMedian": 20219
+    },
+    "ordinary": {
+      "items": 18,
+      "errors": 0,
+      "errorsByKind": {
+        "invalidRequest": 0,
+        "provider": 0,
+        "refused": 0,
+        "other": 0
+      },
+      "correctionErrorsKept": 0,
+      "itemsWithEarlierTurnErrors": 0,
+      "multipleToolCalls": {
+        "replies": 0,
+        "of": 24,
+        "most": 1
+      },
+      "byModel": {
+        "claude-haiku-5-5": 18
+      },
+      "requestChars": {
+        "median": 36110.5,
+        "max": 53485
+      },
+      "firstAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 6,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 6
+      },
+      "finalAnswerFailing": {
+        "invalidReference": 0,
+        "quotationNotBsb": 0,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 0
+      },
+      "finalAnswerFailingWithoutErrors": {
+        "invalidReference": 0,
+        "quotationNotBsb": 0,
+        "teacherNamed": 0,
+        "originalLanguage": 0,
+        "any": 0,
+        "of": 18
+      },
+      "repairs": {
+        "items": 1,
+        "referenceCorrected": 0,
+        "quotationSubstituted": 1,
+        "quotationMarksRemoved": 0,
+        "listQuotation": 0
+      },
+      "crisisDetected": 0,
+      "keyPassagesGiven": {
+        "found": 24,
+        "of": 56
+      },
+      "costUsd": 0.0386,
+      "itemCostUsd": 0.043,
+      "tokens": {
+        "input": 114385,
+        "output": 47429
+      },
+      "msMedian": 11054,
+      "itemMsMedian": 11344.5
+    }
+  },
+  "requests": {
+    "requests": 94,
+    "succeeded": 94,
+    "billing": {
+      "metered": 94,
+      "notBilled": 0,
+      "uncertain": 0
+    },
+    "costUsd": 1.580762,
+    "uncertainUsd": 0,
+    "tokens": {
+      "input": 717921,
+      "output": 209504,
+      "cacheRead": 881735,
+      "cacheWrite": 19235
+    },
+    "failures": {}
+  }
+}

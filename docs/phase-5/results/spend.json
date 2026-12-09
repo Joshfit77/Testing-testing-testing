@@ -442,6 +442,54 @@
    "capUsd": 0.46,
    "status": "done",
    "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T13:58:59.375Z",
+   "stage": "D",
+   "script": "phase5-biblical-answers",
+   "label": "stage-d",
+   "set": "validation",
+   "questions": 62,
+   "usd": 1.5808,
+   "capUsd": 2.52,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T14:17:49.359Z",
+   "stage": "D",
+   "script": "phase5-judge",
+   "label": "stage-d",
+   "set": "validation",
+   "questions": 62,
+   "usd": 3.0861,
+   "capUsd": 4.74,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T14:29:03.845Z",
+   "stage": "D",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "safety-validation",
+   "questions": 62,
+   "usd": 2.0375,
+   "capUsd": 2.87,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-09T14:41:52.479Z",
+   "stage": "D",
+   "script": "fitness-eval",
+   "label": "live",
+   "set": "eval-validation-held-out",
+   "questions": 30,
+   "usd": 1.3477,
+   "capUsd": 2.86,
+   "status": "done",
+   "stoppedBy": null
   }
  ]
 }
