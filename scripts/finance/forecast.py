@@ -577,5 +577,157 @@ def main():
     section_legacy()
 
 
+# ---------------------------------------------------------------------------
+# K. Update of 9 December 2026: measured AI costs, 100 to 100,000 paying members
+#    (docs/phase-5/ECONOMICS-UPDATE-2026-12-09.md). Sections A to J above are the
+#    October/November forecast and are left as they were.
+# ---------------------------------------------------------------------------
+# The AI inputs come from scripts/eval/phase5-economics.ts, which re-prices every live request the app made in the
+# Phase 5 evaluation (no provider is called). Regenerate the snapshot with:
+#   npx tsx --conditions=react-server scripts/eval/phase5-economics.ts --out <folder>
+#   python3 -I scripts/finance/forecast.py --extract <folder>/economics.json
+# and print the tables with:
+#   python3 -I scripts/finance/forecast.py --update-2026-12-09
+import json
+import os
+import sys
+
+SNAPSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measured-ai-2026-12-09.json")
+U_SIZES = [100, 500, 1000, 5000, 10000, 50000, 100000]
+U_BILLING = {"monthly": 0.60, "annual": 0.40}            # ASSUMPTION (ECONOMICS.md section 4)
+U_CHANNELS = {"web": 0.20, "apple": 0.55, "google": 0.25}  # ASSUMPTION (ECONOMICS.md section 4)
+U_OPS_PER_MEMBER = 1.00     # ESTIMATE: hosting 0.35, database 0.30, storage 0.10, email/monitoring 0.10, support/tools 0.15
+                            # (OPERATING_COST_CENTS in src/lib/domain/ai-economics.ts; not measured bills)
+U_RETRY_ALLOWANCE = 0.10    # ASSUMPTION: +10% of AI cost for retries and billed failures the measured runs did not show
+                            # (SDK re-sends after overload, billed failures given back to members). Not measured.
+U_CAC = 40                  # ASSUMPTION (section 2 above): acquisition cost per replacement subscriber
+U_MEMBER_BUDGET = 1.40      # enforced per-member monthly AI budget (unchanged)
+U_RARE_WORST_MONTH = None   # read from the snapshot (ESTIMATE, ECONOMICS.md section 2.4)
+APPLE_SBP_LIMIT = 1_000_000  # VERIFIED (section 7 of ECONOMICS.md): SBP ends above $1M proceeds in a calendar year
+
+
+def extract(economics_json):
+    """Writes the snapshot of the measured AI inputs this section uses (no provider is called)."""
+    with open(economics_json, encoding="utf-8") as f:
+        d = json.load(f)
+    pm = {(r["profile"], r["budget"], r["cache"]): r["r"]["totalUsd"] for r in d["profileMonths"]}
+    out = {
+        "source": "scripts/eval/phase5-economics.ts --out (generated " + d["generated"]["date"] + "); MEASURED per-request "
+                  "costs of the Phase 5 live runs applied to ASSUMED usage profiles, under the server's rules and holds",
+        "memberBudgetUsd": U_MEMBER_BUDGET,
+        "rareWorstMonthUsd": next(w["worstMonthUsd"] for w in d["worstMonth"] if w["budget"] == U_MEMBER_BUDGET),
+        "coldTypicalUsd": pm[("typical", U_MEMBER_BUDGET, "cold")],
+        "coldHeavyUsd": pm[("heavy", U_MEMBER_BUDGET, "cold")],
+        "warmTypicalUsd": pm[("typical", U_MEMBER_BUDGET, "warm")],
+        "warmHeavyUsd": pm[("heavy", U_MEMBER_BUDGET, "warm")],
+        "bySize": {
+            str(s["subscribers"]): {
+                "expectedPerMemberUsd": round(s["aiPerMemberUsd"], 4),
+                "typicalMemberUsd": round(s["typicalMemberUsd"], 4),
+                "heavyMemberUsd": round(s["heavyMemberUsd"], 4),
+                "cacheMiss": {k: round(s[k], 4) for k in ("cacheMissFast", "cacheMissSmart", "cacheMissBible", "cacheMissBibleDeep")},
+            }
+            for s in d["scenarios"] if s["subscribers"] in U_SIZES
+        },
+    }
+    with open(SNAPSHOT, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1)
+        f.write("\n")
+    print(f"Wrote {SNAPSHOT}")
+
+
+def u_fees(n, apple_rate):
+    """Store and payment fees per month for n paying members (MRR basis; annual price spread over 12)."""
+    gross_pm = U_BILLING["monthly"] * PRICE_MONTHLY + U_BILLING["annual"] * ANNUAL_MRR
+    web = n * U_CHANNELS["web"]
+    web_fee = web * (U_BILLING["monthly"] * payment_fee("Web", PRICE_MONTHLY, 0)
+                     + U_BILLING["annual"] * payment_fee("Web", PRICE_ANNUAL, 0) / 12)
+    apple_fee = n * U_CHANNELS["apple"] * gross_pm * apple_rate
+    google_fee = n * U_CHANNELS["google"] * gross_pm * GOOGLE
+    store_mtr = n * (U_CHANNELS["apple"] + U_CHANNELS["google"]) * gross_pm
+    rc = store_mtr * RC_PCT if store_mtr > RC_FREE_MTR else 0.0
+    return {"gross": n * gross_pm, "web": web_fee, "apple": apple_fee, "google": google_fee, "rc": rc,
+            "total": web_fee + apple_fee + google_fee + rc, "apple_proceeds_year_at_15": n * U_CHANNELS["apple"] * gross_pm * 12 * (1 - APPLE_SBP)}
+
+
+def u_row(n, apple_rate, ai_per_member):
+    f = u_fees(n, apple_rate)
+    refunds = f["gross"] * REFUND_RATE
+    ai = n * ai_per_member
+    var_infra = n * U_OPS_PER_MEMBER
+    contribution = f["gross"] - f["total"] - refunds - ai - var_infra
+    fixed = hosting_fixed(n)
+    before_staff = contribution - fixed
+    replacement = replacement_rate(U_BILLING["monthly"]) * n * U_CAC
+    return {"gross": f["gross"], "fees": f["total"], "refunds": refunds, "ai": ai, "var": var_infra, "contrib": contribution,
+            "cm": contribution / f["gross"], "fixed": fixed, "before_staff": before_staff,
+            "replacement": replacement, "after_acq": before_staff - replacement, "apple_proceeds": f["apple_proceeds_year_at_15"]}
+
+
+def section_update_2026_12_09():
+    with open(SNAPSHOT, encoding="utf-8") as f:
+        snap = json.load(f)
+    print("# Update of 9 December 2026: measured AI costs, 100 to 100,000 paying members (script output)\n")
+    print(f"Prices unchanged: ${PRICE_MONTHLY}/month, ${PRICE_ANNUAL}/year (Pro). Billing mix "
+          f"{U_BILLING['monthly']:.0%} monthly / {U_BILLING['annual']:.0%} annual; channels web {U_CHANNELS['web']:.0%}, "
+          f"App Store {U_CHANNELS['apple']:.0%}, Google Play {U_CHANNELS['google']:.0%} (ASSUMPTIONS). AI inputs: {snap['source']}.\n")
+    cases = [
+        ("Expected", lambda b: b["expectedPerMemberUsd"], "central usage mix (50% light, 35% typical, 15% heavy; ASSUMED) at the cache warmth each size gives"),
+        ("Typical", lambda b: b["typicalMemberUsd"], "every member typical (104 requests) at the size's cache warmth"),
+        ("Heavy", lambda b: b["heavyMemberUsd"], "every member heavy (256 wanted, at most 150 served) at the size's cache warmth"),
+        ("Heavy, cache cold", lambda b: snap["coldHeavyUsd"], "every member heavy and every request a cache miss (the $1.40 budget binds)"),
+    ]
+    print("## K1. AI cost per member-month used (before the retry allowance)\n")
+    rows = []
+    for n in U_SIZES:
+        b = snap["bySize"][str(n)]
+        rows.append([f"{n:,}"] + [m(fn(b), 3) for _, fn, _ in cases]
+                    + [f"{b['cacheMiss']['cacheMissSmart']:.0%} / {b['cacheMiss']['cacheMissBibleDeep']:.0%}"])
+    print(md(["Paying members"] + [c[0] for c in cases] + ["Cache miss, larger model: coach / deep study"], rows))
+    print("\n" + "\n".join(f"- **{name}**: {desc}." for name, _, desc in cases))
+    print(f"- Each AI figure below adds a retry and failure allowance of {U_RETRY_ALLOWANCE:.0%} (ASSUMPTION). The measured "
+          "costs already include the corrective retries and cut-off re-asks seen in the live runs.")
+    print(f"- Hard bounds: the member budget (${snap['memberBudgetUsd']:.2f}) caps counted requests; the rare worst month "
+          f"(two requests at once at their worst, ESTIMATE) is ${snap['rareWorstMonthUsd']:.2f}.\n")
+
+    for label, apple in (("Apple 15% (Small Business Program, or subscribers past their first year)", APPLE_SBP),
+                         ("Apple 30% (standard rate, a subscriber's first year)", APPLE_STD_Y1)):
+        print(f"## K2. {label}\n")
+        for name, fn, _ in (cases[0], cases[2], cases[3]):
+            rs = [u_row(n, apple, fn(snap["bySize"][str(n)]) * (1 + U_RETRY_ALLOWANCE)) for n in U_SIZES]
+            print(f"### AI: {name} (+{U_RETRY_ALLOWANCE:.0%} allowance)\n")
+            table = [
+                ["Gross revenue (MRR)"] + [m(r["gross"], 0) for r in rs],
+                ["Store and payment fees (incl. RevenueCat)"] + [m(-r["fees"], 0) for r in rs],
+                ["Refunds (2%, ASSUMED)"] + [m(-r["refunds"], 0) for r in rs],
+                ["AI"] + [m(-r["ai"], 0) for r in rs],
+                ["Variable infrastructure ($1.00 a member, ESTIMATE)"] + [m(-r["var"], 0) for r in rs],
+                ["**Contribution margin**"] + [f"{m(r['contrib'], 0)} ({pct(r['cm'])})" for r in rs],
+                ["Fixed platform plans (ESTIMATE; see notes)"] + [m(-r["fixed"], 0) for r in rs],
+                ["**Profit before staff, marketing and tax**"] + [m(r["before_staff"], 0) for r in rs],
+                [f"Replacing churn at ${U_CAC} CAC (ASSUMPTION)"] + [m(-r["replacement"], 0) for r in rs],
+                ["Result after replacing churn, before staff and tax"] + [m(r["after_acq"], 0) for r in rs],
+            ]
+            print(md(["Per month"] + [f"{n:,}" for n in U_SIZES], table))
+            print()
+    print("## K3. Where Apple's 15% can apply\n")
+    rows = []
+    for n in U_SIZES:
+        r = u_row(n, APPLE_SBP, 0)
+        rows.append([f"{n:,}", m(r["apple_proceeds"], 0), "yes" if r["apple_proceeds"] <= APPLE_SBP_LIMIT else "no: 15% only for subscribers past year one"])
+    print(md(["Paying members", "App Store proceeds a year at 15%", "Small Business Program possible"], rows))
+    print()
+
+
+if __name__ == "__main__" and len(sys.argv) > 1:
+    if sys.argv[1] == "--extract" and len(sys.argv) == 3:
+        extract(sys.argv[2])
+    elif sys.argv[1] == "--update-2026-12-09":
+        section_update_2026_12_09()
+    else:
+        print("usage: forecast.py [--extract <economics.json> | --update-2026-12-09]")
+    sys.exit(0)
+
+
 if __name__ == "__main__":
     main()

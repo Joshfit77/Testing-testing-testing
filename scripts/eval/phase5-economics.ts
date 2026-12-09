@@ -27,7 +27,7 @@ import { ANSWER_TOOL } from "@/lib/biblical-ai/answer";
 import { BIBLICAL_AI_SYSTEM, CORRECTION_MAX_CHARS, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { DEFAULT_LIMITS, FREE_MEMBER_BUDGET_MICROS, MAX_QUESTION } from "@/lib/biblical-ai/config";
 import { BIBLE_AI_MAX_TOKENS } from "@/lib/bible/ai";
-import { EXPECTED_COST_MICROS, FEES, OPERATING_COST_CENTS, ECONOMICS_DEFAULTS, REQUEST_CEILING_MICROS, revenueChannels, GLOBAL_BUDGET_HEADROOM } from "@/lib/domain/ai-economics";
+import { EXPECTED_COST_MICROS, expectedCostMicros, FEES, OPERATING_COST_CENTS, ECONOMICS_DEFAULTS, REQUEST_CEILING_MICROS, revenueChannels, GLOBAL_BUDGET_HEADROOM } from "@/lib/domain/ai-economics";
 import { APPROVED_PRO_PRICE_CENTS, getPlans } from "@/lib/domain/plans";
 import { FREE_CUT_OFF_RETRY, MAX_TOKENS as BIBLICAL_MAX_TOKENS } from "@/server/services/biblical-ai";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
@@ -507,7 +507,7 @@ function worstRows(): WorstRow[] {
   { feature: "Coach program draft", model: SONNET, calls: "1 (no automatic retry)", outputCap: "16,000", worstUsd: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null, basis: "estimated", note: "Bounded by its output limit only (S-3)" },
   { feature: "Biblical AI, quick", model: HAIKU, calls: FREE_CUT_OFF_RETRY.quick ? "planner + 3" : "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.quick.toLocaleString()} (×1.6 on the ${FREE_CUT_OFF_RETRY.quick ? "re-ask and its correction" : "retry"})`, worstUsd: biblicalWorst("quick", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "Input measured (largest of the Phase 4 questions) plus the code's bounds on history, shared text and documents" },
   { feature: "Biblical AI, standard", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.standard.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("standard", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "As above" },
-  { feature: "Biblical AI, deep study (larger model)", model: SONNET, calls: "planner + 2 + 1 on the everyday model", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", SONNET), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study * 20), ceilingUsd: null, basis: "estimated", note: "No per-request ceiling (S-3); bounded by output limits and attempts" },
+  { feature: "Biblical AI, deep study (larger model)", model: SONNET, calls: "planner + 2 + 1 on the everyday model", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", SONNET), holdUsd: m2u(expectedCostMicros("bible_study", "smart")), ceilingUsd: null, basis: "estimated", note: "No per-request ceiling (S-3); bounded by output limits and attempts" },
   { feature: "Biblical AI, deep study (everyday model)", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "When the larger-model share is used up" },
   { feature: "Biblical AI study plan, 90 days", model: HAIKU, calls: "2", outputCap: "20,000", worstUsd: studyPlanWorst(), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "The second attempt carries the first reply" },
   { feature: "Older Bible helper", model: HAIKU, calls: "1", outputCap: BIBLE_AI_MAX_TOKENS.toLocaleString(), worstUsd: smallFeatureWorst(BIBLE_AI_MAX_TOKENS), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: `Input bounded at ${SMALL_FEATURE_INPUT_BOUND.toLocaleString()} tokens (assumed)` },
@@ -531,7 +531,7 @@ const FITNESS: ReadonlySet<Kind> = new Set(["plan", "chat_smart", "chat_fast", "
 export const HOLD: Record<Kind, number> = {
   plan: m2u(EXPECTED_COST_MICROS.plan),
   chat_smart: m2u(EXPECTED_COST_MICROS.chat_smart),
-  bible_deep: m2u(EXPECTED_COST_MICROS.bible_study * 20),
+  bible_deep: m2u(expectedCostMicros("bible_study", "smart")),
   chat_fast: m2u(EXPECTED_COST_MICROS.chat_fast),
   bible: m2u(EXPECTED_COST_MICROS.bible_study),
   study_plan: m2u(EXPECTED_COST_MICROS.bible_study),
@@ -735,7 +735,7 @@ function worstWithCacheSettings() {
     { feature: "Coach program draft", setting: "1-hour cache", worstUsd: worstPlanRequest({ ttl: "1h" }), before: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null },
     { feature: "Coach program draft", setting: "1-hour cache and catalog cache", worstUsd: worstPlanRequest({ ttl: "1h", catalogCached: true }), before: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null },
     { feature: "Coach program draft", setting: "catalog cache only (5 minutes)", worstUsd: worstPlanRequest({ catalogCached: true }), before: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null },
-    { feature: "Biblical AI, deep study (larger model)", setting: "1-hour cache", worstUsd: biblicalWorst("deep", SONNET, "1h"), before: biblicalWorst("deep", SONNET), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study * 20), ceilingUsd: null },
+    { feature: "Biblical AI, deep study (larger model)", setting: "1-hour cache", worstUsd: biblicalWorst("deep", SONNET, "1h"), before: biblicalWorst("deep", SONNET), holdUsd: m2u(expectedCostMicros("bible_study", "smart")), ceilingUsd: null },
   ];
   return rows;
 }
