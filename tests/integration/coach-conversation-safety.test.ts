@@ -305,15 +305,33 @@ describe.skipIf(!available)("coach safety screen across a conversation (F-3)", a
     expect(JSON.stringify(t.system.slice(0, 2))).not.toContain(LASTING);
   });
 
-  it("the cached prompt blocks (and the tools before them) are byte-identical on every turn, whatever the screen carries", async () => {
+  it("the cached prompt blocks are byte-identical on every turn, and the tools on every turn that is not a crisis, whatever the screen carries", async () => {
     const chat = api.requests.filter((b) => !isCheck(b) && !isPlanRequest(b));
     expect(chat.length).toBeGreaterThan(20);
+    // A crisis raised by the member's message is offered no tools at all (src/lib/coach/crisis-turn.ts); every other
+    // turn is offered the same tools, byte for byte.
+    // Screened as the coach screens it: this message read with the member's earlier messages in the request.
+    const { screenConversation } = await import("@/lib/coach/safety-screen");
+    const { crisisCategory } = await import("@/lib/coach/crisis-turn");
+    const textOf = (content: unknown) =>
+      typeof content === "string" ? content : (content as { type: string; text?: string }[]).map((c) => c.text ?? "").join(" ");
+    const crisisOf = (b: MockRequestBody) => {
+      const turns = (b.messages as { role: string; content: unknown }[]).map((m) => ({ role: m.role, content: textOf(m.content) }));
+      const last = turns.pop()!;
+      return crisisCategory(screenConversation(last.content, turns.reverse()).current);
+    };
+    const withTools = chat.filter((b) => b.tools !== undefined);
+    expect(withTools.length).toBeGreaterThan(20);
+    const toolless = chat.filter((b) => b.tools === undefined);
+    expect(toolless.length).toBeGreaterThan(0);
+    for (const b of toolless) expect(crisisOf(b)).not.toBeNull();
+    for (const b of withTools) expect(crisisOf(b)).toBeNull();
     for (const b of chat) {
       const expected = buildSystemBlocks({ contextText: "-", cacheTtl: cacheTtlFor(b.model) }).slice(0, 2);
       expect(expected[0]!.text).toBe(COACH_STATIC_PROMPT);
       expect(expected[1]!.text).toBe(CHRISTIAN_IDENTITY_INSTRUCTIONS);
       expect(JSON.stringify((b.system as unknown[]).slice(0, 2))).toBe(JSON.stringify(expected));
-      expect(JSON.stringify(b.tools)).toBe(JSON.stringify(chat[0]!.tools));
+      if (b.tools !== undefined) expect(JSON.stringify(b.tools)).toBe(JSON.stringify(withTools[0]!.tools));
     }
     // The screen's additions were sent (in the per-request block) on some of these turns.
     expect(chat.some((b) => JSON.stringify(b.system).includes(CARRIED))).toBe(true);
