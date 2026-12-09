@@ -250,7 +250,8 @@ export function channelEconomics(aiMicros: number, prices?: { monthCents: number
  * tokens per round); the rest are sized from each feature's max_tokens. The real cost replaces the hold afterwards.
  * Phase 4's larger requests are estimated higher (docs/phase-4/COST-ESTIMATES.md: $0.0044 / $0.099 / $0.145 cold).
  * These figures were left as they are: they also size the allowance check, so changing them is the founder's decision,
- * best taken on measured costs.
+ * best taken on measured costs. The larger-model Biblical AI hold was raised to its measured cost on 9 December 2026
+ * (BIBLE_STUDY_LARGER_HOLD_MICROS).
  */
 export const EXPECTED_COST_MICROS = {
   chat_fast: 3_400,
@@ -260,18 +261,42 @@ export const EXPECTED_COST_MICROS = {
   food_photo: 4_000,
   food_explain: 2_500,
   weekly_report: 1_500,
-  // Biblical AI, measured live (2026-11-30, passage planner and corrective requests included): $0.0038 an answer on
-  // the everyday model and $0.090 a deep study on the larger one (20 × this figure).
+  // Biblical AI on the everyday model, measured live (2026-11-30, passage planner and corrective requests included):
+  // $0.0038 an answer (Phase 5 measured $0.0028 cold, p90 $0.0031). The larger model has its own hold, below.
   bible_study: 4_500,
 } as const;
 
 export type ExpectedCostKey = keyof typeof EXPECTED_COST_MICROS;
 
+/**
+ * What is held while a Biblical AI request runs on the larger model: a deep study, or a quick or standard crisis
+ * question the route sends to the larger model (src/lib/biblical-ai/model-route.ts). $0.30.
+ *
+ * Until 9 December 2026 this was the everyday figure × 20 ($0.090, from 8 answers measured on 30 November). Phase 5
+ * measured 35 deep studies on the larger model (docs/phase-5/ECONOMICS.md section 10.1; the development result files
+ * in docs/phase-5/results/): as run, mean $0.1444, p90 $0.1882, max $0.2488; re-priced with a cold cache (the first
+ * request writes the shared instructions, as a quiet app pays), mean $0.1650, p90 $0.1995, max $0.2713. 31 of the 35
+ * needed a corrective second request, and the most expensive one (two requests, about 72,000 input and 10,300 output
+ * tokens) is the $0.2488 / $0.2713. With the 1-hour cache setting (AI_CACHE_LARGER_MODEL_TTL=1h, off by default) its
+ * cold write costs about $0.014 more: $0.285. The hold is $0.30, the next round figure above both: one corrective
+ * retry and a cold cache are inside it, because the largest measured study had both. It is about 1.8× the cold mean,
+ * so most studies hand money back when they finish (the real cost replaces the hold).
+ *
+ * Holding about half the real cost (finding E-3) let the larger-model rule in reserve_ai_usage (spending + this hold
+ * + a standard hold for every request left must fit the member's budget) grant more deep studies than the budget could
+ * carry, and refuse later everyday requests. The hold is an estimate, not a limit: the member's monthly budget, the
+ * app-wide budgets and every other limit are unchanged. There is no per-request ceiling for Biblical AI: one request is
+ * bounded by its output limits and its two attempts (estimated worst case $0.37 with the 5-minute cache, $0.49 with the
+ * 1-hour cache; ECONOMICS.md section 2.3), which this hold stays below.
+ */
+export const BIBLE_STUDY_LARGER_HOLD_MICROS = 300_000;
+
 export function expectedCostMicros(kind: string, tier: "fast" | "smart"): number {
   if (kind === "chat") return tier === "smart" ? EXPECTED_COST_MICROS.chat_smart : EXPECTED_COST_MICROS.chat_fast;
   if (kind === "plan") return EXPECTED_COST_MICROS.plan;
+  if (kind === "bible_study" && tier === "smart") return BIBLE_STUDY_LARGER_HOLD_MICROS;
   const base = EXPECTED_COST_MICROS[kind as ExpectedCostKey] ?? EXPECTED_COST_MICROS.chat_fast;
-  // A feature that runs on the larger model costs roughly 20× its fast-model figure (Sonnet vs Haiku prices).
+  // Any other feature on the larger model: roughly 20× its everyday-model figure (the two models' price ratio).
   return tier === "smart" ? base * 20 : base;
 }
 

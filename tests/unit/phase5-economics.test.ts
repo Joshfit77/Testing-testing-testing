@@ -81,8 +81,11 @@ describe("phase5-economics: a member's month under the server's rules", () => {
     expect(heavy190.served).toBe(150);
     expect(heavy190.totalUsd).toBeCloseTo(1.8193, 3);
     expect(memberMonth(PROFILES.heavy!.usage, warm, 1.4).served).toBe(150);
+    // The larger-model Biblical AI hold rose from $0.09 to $0.30 on 9 December 2026 (BIBLE_STUDY_LARGER_HOLD_MICROS).
+    // Until then this was [144, 10]: ten deep studies on the larger model, held at $0.09 each, left too little for the
+    // later questions. Now three fewer run on the larger model and every question is served.
     const biblical140 = memberMonth(PROFILES.biblicalOnly!.usage, cold, 1.4);
-    expect([biblical140.served, biblical140.larger]).toEqual([144, 10]);
+    expect([biblical140.served, biblical140.larger]).toEqual([150, 7]);
     expect(memberMonth(PROFILES.biblicalOnly!.usage, cold, 1.9).served).toBe(150);
   });
 
@@ -187,9 +190,12 @@ describe("phase5-economics: measured live costs", () => {
     const cold = costTable({ fast: 1, smart: 1 });
     const warm = costTable({ fast: 0, smart: 0 });
     const month = (p: keyof typeof PROFILES, t: typeof cold, budget = 1.4) => memberMonth(PROFILES[p]!.usage, t.values, budget, { downgradedCost: t.downgraded });
+    // With the $0.30 larger-model Biblical AI hold (9 December 2026; it was $0.09) one of the typical member's deep
+    // studies runs on the everyday model at $1.40 with a cold cache: [104, 7, 0] and $1.2415 before.
     const typical = month("typical", cold);
-    expect([typical.served, typical.larger, typical.refusedBudget]).toEqual([104, 7, 0]);
-    expect(typical.totalUsd).toBeCloseTo(1.2415, 3);
+    expect([typical.served, typical.larger, typical.refusedBudget]).toEqual([104, 6, 0]);
+    expect(typical.totalUsd).toBeCloseTo(1.084, 3);
+    expect(month("typical", cold, 1.9).totalUsd).toBeCloseTo(1.2415, 3);
     expect(month("typical", warm).totalUsd).toBeCloseTo(0.6625, 3);
     // Finding E-1 stands with measured costs: a heavy member with a cold cache is refused before 150 at $1.40.
     const heavy = month("heavy", cold);
@@ -197,10 +203,13 @@ describe("phase5-economics: measured live costs", () => {
     expect(month("heavy", cold, 1.9).served).toBe(150);
     expect(month("heavy", warm).served).toBe(150);
     expect(month("fitnessOnly", cold).served).toBe(113);
-    // The measured deep study costs more than its hold ($0.09), so the larger-model reserve rule lets fewer through.
-    expect(cold.values.bible_deep).toBeGreaterThan(HOLD.bible_deep * 1.5);
+    // Finding E-3: the deep study's hold was $0.09, about half its measured cost, so the larger-model rule granted
+    // more deep studies than the budget could carry and the heavy Biblical AI member was served only 104 at $1.90 with
+    // a cold cache ([150, 5] at $1.40). The hold is now $0.30, above the measured cold mean, so every question is served.
+    expect(HOLD.bible_deep).toBeGreaterThanOrEqual(cold.values.bible_deep);
     const biblical = month("biblicalOnly", cold);
-    expect([biblical.served, biblical.larger]).toEqual([150, 5]);
+    expect([biblical.served, biblical.larger]).toEqual([150, 4]);
+    expect(month("biblicalOnly", cold, 1.9).served).toBe(150);
   });
 
   it("Free and legacy Plus: 60 questions, the $0.30 budget, everyday model only", () => {

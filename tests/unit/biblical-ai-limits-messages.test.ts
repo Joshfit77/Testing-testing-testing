@@ -5,7 +5,8 @@ vi.mock("server-only", () => ({}));
 
 import { MAX_TOKENS, STUDY_NOT_PREPARED, deepStudyDowngradeNote, freeQuestionsLeft, limitMessage, quotaMessage } from "@/server/services/biblical-ai";
 import { costMicros } from "@/lib/domain/ai-economics";
-import { EXPECTED_COST_MICROS, expectedCostMicros } from "@/lib/domain/ai-economics";
+import { BIBLE_STUDY_LARGER_HOLD_MICROS, EXPECTED_COST_MICROS, expectedCostMicros, sustainableAiBudget } from "@/lib/domain/ai-economics";
+import { FREE_MEMBER_BUDGET_MICROS } from "@/lib/biblical-ai/config";
 import { coachModelIds } from "@/lib/coach/routing";
 
 /**
@@ -53,7 +54,28 @@ describe("the most one Biblical AI request can cost", () => {
   it("holds budget at the measured cost of an answer while it runs", () => {
     expect(EXPECTED_COST_MICROS.bible_study).toBe(4_500);
     expect(expectedCostMicros("bible_study", "fast")).toBe(4_500);
-    expect(expectedCostMicros("bible_study", "smart")).toBe(90_000);
+    // The larger model (deep study): $0.090 until 9 December 2026, about half its measured cost (finding E-3). Now the
+    // measured maximum with a corrective retry and a cold cache, rounded up (BIBLE_STUDY_LARGER_HOLD_MICROS).
+    expect(expectedCostMicros("bible_study", "smart")).toBe(BIBLE_STUDY_LARGER_HOLD_MICROS);
+    expect(BIBLE_STUDY_LARGER_HOLD_MICROS).toBe(300_000);
+  });
+
+  it("the larger-model hold covers the measured deep studies and stays below the member's budget and the worst case", () => {
+    const hold = expectedCostMicros("bible_study", "smart");
+    // Phase 5, 35 deep studies on the larger model (docs/phase-5/ECONOMICS.md section 10.1): as-run max $0.2488;
+    // re-priced cold, max $0.2713 ($0.285 with the 1-hour cache write), p90 $0.1995.
+    expect(hold).toBeGreaterThanOrEqual(248_760);
+    expect(hold).toBeGreaterThanOrEqual(271_278 + 14_054);
+    // A deep study can still be granted at the start of a month: its hold plus a standard hold for every other request
+    // fits the member's budget (the larger-model rule in reserve_ai_usage).
+    expect(hold + 149 * EXPECTED_COST_MICROS.chat_fast).toBeLessThan(sustainableAiBudget().perMemberMonthlyMicros);
+    // Not above what one request can cost at most (two attempts at their output limits and one fallback).
+    const models = coachModelIds({} as NodeJS.ProcessEnv);
+    const input = 3 * 30_000;
+    const worstDeep = costMicros(models.smart, { input, cacheWrite: 0, cacheRead: 0, output: MAX_TOKENS.deep + Math.round(MAX_TOKENS.deep * 1.6) }) + costMicros(models.fast, { input: 30_000, cacheWrite: 0, cacheRead: 0, output: MAX_TOKENS.deep });
+    expect(hold).toBeLessThan(worstDeep);
+    // The everyday model's hold is unchanged, and a Free member's budget still covers a question.
+    expect(expectedCostMicros("bible_study", "fast")).toBeLessThan(FREE_MEMBER_BUDGET_MICROS);
   });
 });
 

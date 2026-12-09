@@ -10,6 +10,11 @@ model, the server's holds or the measured costs that moves them fails that test.
 runs (Stages B, P, R and E), not an estimate. Where a figure in sections 2 to 9 differs, section 10 has the measured one
 and says which it replaces; the earlier figures stay below as the record of what was estimated.
 
+**Later on 9 December 2026: the deep-study hold is now $0.30** (it was $0.09; finding E-3 in section 10.2), set from
+the measured costs with a corrective retry and a cold cache. The heavy Biblical AI member is now served all 150 at
+$1.90. `ECONOMICS-UPDATE-2026-12-09.md` has the change, a concurrency test of the spending limits, the scalable app-wide
+budget design and projections from 100 to 100,000 paying members; figures below that depend on the hold are as they were.
+
 The budgets in this document ($1.40, $1.90, $2.50, $3.00 a Pro member-month) are compared as the directive asks. That
 comparison is not authorisation to change the budget, and none has been changed: the server still enforces $1.40.
 
