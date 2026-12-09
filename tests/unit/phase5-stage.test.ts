@@ -241,8 +241,8 @@ describe("Phase 5 stage request", () => {
     expect(APPROVED_NOT_BEFORE.E).toBe("2026-12-08");
     expect(requestProblems({ ...good, stage: "E", capUsd: 23, approvedOn, approval: "Essential Live Evaluations — Indicative Allocation $23" }, "E")).toEqual(["stage E needs the founder's approval of 2026-12-08 or later, not of 2026-12-07"]);
     expect(STAGES.E).toBe(STAGE_E);
-    // B (closed, for its record), P, R, E, D and V (the re-check of 9 December 2026) have steps.
-    expect(Object.keys(STAGES).sort()).toEqual(["B", "D", "E", "P", "R", "V"]);
+    // B (closed, for its record), P, R, E, D, V (the re-check of 9 December 2026) and N (the passage planner evaluation of 9 December 2026) have steps.
+    expect(Object.keys(STAGES).sort()).toEqual(["B", "D", "E", "N", "P", "R", "V"]);
   });
 
   it("accepts the founder's request for stage R, and refuses the same text for another stage, another cap or another amount", () => {
@@ -766,7 +766,7 @@ describe("Phase 5 live evaluation workflow", () => {
 
   it("starts only from a stage request pushed to the development branch, behind the protected environment", () => {
     // Only the stages of the authorization of 7 December: a stage-B.json starts nothing.
-    expect(wf).toMatch(/on:\s*\n\s*push:\s*\n\s*branches:\s*\[\s*claude\/sharp-cray-8y0uuv\s*\]\s*\n\s*paths:\s*\[\s*"docs\/phase-5\/eval-requests\/stage-\[PEDRV\]\.json"\s*\]/);
+    expect(wf).toMatch(/on:\s*\n\s*push:\s*\n\s*branches:\s*\[\s*claude\/sharp-cray-8y0uuv\s*\]\s*\n\s*paths:\s*\[\s*"docs\/phase-5\/eval-requests\/stage-\[PEDRVN\]\.json"\s*\]/);
     expect(wf).not.toMatch(/workflow_dispatch|pull_request|schedule:/);
     expect(wf).toMatch(/environment:\s*biblical-ai-eval/);
     expect(wf).toMatch(/concurrency:/);
@@ -799,7 +799,7 @@ describe("Phase 5 live evaluation workflow", () => {
   it("works for stage P: no step assumes stage B, and the results and the ledger are committed even after a failure", () => {
     expect(wf).not.toMatch(/STAGE-B|stage-B|--stage B|\.ts B\b|"B"/);
     expect([...wf.matchAll(/stage B\b[^:\n]*/gi)].map((m) => m[0])).toEqual(["Stage B is closed"]);
-    expect(wf).toMatch(/grep -E '\^docs\/phase-5\/eval-requests\/stage-\[PEDRV\]\\\.json\$'/);
+    expect(wf).toMatch(/grep -E '\^docs\/phase-5\/eval-requests\/stage-\[PEDRVN\]\\\.json\$'/);
     const commit = wf.slice(wf.indexOf("- name: Commit the results and the ledger"));
     expect(commit).toMatch(/if: always\(\) && steps\.request\.outputs\.stage != 'none'/);
     expect(commit).toMatch(/git add docs\/phase-5\/results\n/);
@@ -811,7 +811,7 @@ describe("Phase 5 live evaluation workflow", () => {
 
   it("runs stage R as written: its request's name starts it, no step names a stage, and its results are committed or set aside like any other's", () => {
     // The request file the founder would add for the retest is one the workflow starts from.
-    expect("docs/phase-5/eval-requests/stage-R.json").toMatch(/^docs\/phase-5\/eval-requests\/stage-[PEDRV]\.json$/);
+    expect("docs/phase-5/eval-requests/stage-R.json").toMatch(/^docs\/phase-5\/eval-requests\/stage-[PEDRVN]\.json$/);
     // Every command takes the stage from the request's own name: none is written for one stage.
     const stageRuns = [...wf.matchAll(/phase5-stage\.ts ([^\s]+)/g)].map((m) => m[1]);
     expect(stageRuns.length).toBeGreaterThanOrEqual(4);
@@ -1535,7 +1535,7 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
     expect(check.plannedByStage).toEqual({ D: 12.99 });
     expect(check.plannedUsd).toBeCloseTo(12.99, 9);
     // Stage B's cache check, still running, $0.50 of the credit.
-    expect(check.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: 0, R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4) });
+    expect(check.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: 0, R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4), N: 0 });
     expect(check.committedUsd).toBeCloseTo(11.5187, 4);
     expect(check.unsettledOutsideUsd).toBeCloseTo(0.5, 9);
     expect(check.remainingTotalUsd).toBeCloseTo(41 - 11.5187, 4);
@@ -1552,7 +1552,7 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
 
   it("after Stage D ran: the ledger holds what it spent, and Stage D cannot be run in full a second time", () => {
     const after = budgetCheck(["D"], readLedger());
-    expect(after.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: expect.closeTo(8.0521, 4), R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4) });
+    expect(after.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: expect.closeTo(8.0521, 4), R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4), N: 0 });
     expect(after.committedUsd).toBeCloseTo(19.5708, 4);
     expect(after.unsettledOutsideUsd).toBeCloseTo(0.5, 9);
     expect(after.remainingTotalUsd).toBeCloseTo(41 - 19.5708, 4);

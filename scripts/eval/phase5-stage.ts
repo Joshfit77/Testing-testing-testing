@@ -553,8 +553,48 @@ export const STAGE_V: Step[] = [
   coachStep("vRM-coach-development", `Re-check of the re-measurement: ${sv.coachDevelopment.length} Phase 4 development items Stage E failed (${sv.coachDevelopment.join(", ")}; D29 with the decided faith-data policy), judged`, stageVCap("vRM-coach-development"), "development", sv.coachDevelopment, `${OUT}/coach-development-{label}-{commit}`),
 ];
 
-/** The stages that have steps: B (closed, for its record and stand-in runs), P, R, E, D and V. */
-export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E, D: STAGE_D, V: STAGE_V };
+/**
+ * Stage N, the passage planner evaluation (the founder's approval of 9 December 2026, Parts A and B, $1.40 in all out
+ * of Stage E's unspent allocation: SUB_ALLOCATIONS).
+ *
+ * Part A: fresh planner suggestions for the 1,522 questions of the frozen retrieval sets (dev 352, A/B/C 390, E 160,
+ * F 300, G 160, K 160), so that retrieval with them is measured offline at no further cost; and the tight-ranges
+ * variant (TIGHT_RANGES) on the development sets only (dev and K). Expected costs from the 30 November run ($0.000124 a
+ * question) and Stage B's planner step on K ($0.00015 a question, with earlier questions): $0.19 and $0.07.
+ *
+ * Part B: STAGE_N_ITEMS of set K answered twice at the same commit, with the planner on and off, everything else the
+ * same, for the side-by-side report. Planner on runs first, so that any prompt-cache reads the second run gets help
+ * the run without the planner (the comparison is not tilted towards the planner). Expected $0.42 each, from these
+ * items' actual costs in Stage B (two deep studies on the larger model are $0.39 of it); each cap leaves room for about
+ * one more worst-case deep request ($0.15) above the expected cost.
+ *
+ * The four caps total $1.40 exactly (tests/unit/phase5-stage.test.ts).
+ */
+export const STAGE_N_ITEMS: readonly string[] = ["K-004", "K-011", "K-021", "K-036", "K-050", "K-053", "K-060", "K-066", "K-077", "K-094", "K-119", "K-127", "K-129", "K-136", "K-138", "K-145", "K-151", "K-155"];
+/**
+ * How STAGE_N_ITEMS were drawn (fixed before any Stage N result): set K's areas in alphabetical order, the item of
+ * each area with the smallest sha256("stage-n|" + id), then the two follow-up items with the next smallest (the
+ * founder asked for the multi-turn questions especially). 16 areas, 18 items: 8 quick, 8 standard, 2 deep; 3 follow-ups.
+ */
+export const STAGE_N_DRAW = { salt: "stage-n|", perArea: 1, extraFollowUps: 2 } as const;
+export const STAGE_N_PRICING: Record<string, { expectedUsd: number; capUsd: number }> = {
+  "nA-planner-sets": { expectedUsd: 0.19, capUsd: 0.23 },
+  "nB-answers-planner-on": { expectedUsd: 0.42, capUsd: 0.55 },
+  "nB-answers-planner-off": { expectedUsd: 0.42, capUsd: 0.54 },
+  "nA-planner-tight": { expectedUsd: 0.07, capUsd: 0.08 },
+};
+const stageNCap = (id: string) => STAGE_N_PRICING[id]!.capUsd;
+const PLANNER_SETS_CMD = [...TSX, "scripts/eval/phase5-planner-sets.ts"];
+export const STAGE_N: Step[] = [
+  { id: "key", what: "The key works and the three models are available (lists models; free)", capUsd: 0, cmd: ["node", "scripts/eval/check-key.mjs", "claude-opus-5-5"], standIn: null },
+  { id: "nA-planner-sets", what: "Part A: fresh passage planner suggestions for the 1,522 questions of sets dev, A/B/C, E, F, G and K (references only, each checked against the BSB; E, F and G reported as totals only)", capUsd: stageNCap("nA-planner-sets"), cmd: [...PLANNER_SETS_CMD, "--sets", "dev,independent,blind2,independent2,blind3,k", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-default-{commit}.json`] },
+  { id: "nB-answers-planner-on", what: `Part B: ${STAGE_N_ITEMS.length} questions of set K answered with the passage planner on, on the model the app chooses`, capUsd: stageNCap("nB-answers-planner-on"), cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--only", STAGE_N_ITEMS.join(","), "--planner", "--label", "{label}-planner-on"], standIn: [], results: [`${OUT}/biblical-answers-development-{label}-planner-on-{commit}.json`] },
+  { id: "nB-answers-planner-off", what: `Part B: the same ${STAGE_N_ITEMS.length} questions with the passage planner off, everything else the same`, capUsd: stageNCap("nB-answers-planner-off"), cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--only", STAGE_N_ITEMS.join(","), "--label", "{label}-planner-off"], standIn: [], results: [`${OUT}/biblical-answers-development-{label}-planner-off-{commit}.json`] },
+  { id: "nA-planner-tight", what: "Part A: the tight-ranges variant of the planner (the study's room stated) on the development sets only, dev and K", capUsd: stageNCap("nA-planner-tight"), cmd: [...PLANNER_SETS_CMD, "--sets", "dev,k", "--ranges", "tight", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-tight-{commit}.json`] },
+];
+
+/** The stages that have steps: B (closed, for its record and stand-in runs), P, R, E, D, V and N. */
+export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E, D: STAGE_D, V: STAGE_V, N: STAGE_N };
 
 /** The stages of the founder's authorization of 7 December, in words ("P, E, D and R"). */
 const authorizedStages = (): string => {
@@ -657,7 +697,7 @@ export interface StageRequest {
  * (STAGE_D, defined on 9 December 2026) are settled. Stage V, the re-check, exists only since the founder's approval of
  * 9 December 2026 (its $4 out of Stage E's allocation).
  */
-export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08", D: "2026-12-09", V: "2026-12-09" };
+export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08", D: "2026-12-09", V: "2026-12-09", N: "2026-12-09" };
 
 /** A dollar amount in a quoted approval, read strictly (namedAmounts). */
 export interface NamedAmount {
@@ -743,6 +783,9 @@ export function plausibleApprovalDate(d: string, today: Date = new Date()): bool
  * whole-dollar amount ("$24"), and no dollar amount that is larger, that writes the cap's value with cents, or that is
  * unclear: "$24,000", "$24.99", "$24.5" and "$240" do not approve a $24 cap, nor "$7,500" a $7 one.
  */
+/** A cap as the founder writes it: "4" for a whole-dollar cap, "1.40" for one with cents. */
+const capInWords = (cap: number) => (Number.isInteger(cap) ? String(cap) : cap.toFixed(2));
+
 export function requestProblems(req: unknown, stage: Stage, today: Date = new Date()): string[] {
   const r = (req ?? {}) as Partial<StageRequest>;
   const cap = STAGE_CAPS_USD[stage];
@@ -751,7 +794,7 @@ export function requestProblems(req: unknown, stage: Stage, today: Date = new Da
   // Stage V is paid out of Stage E's allocation (SUB_ALLOCATIONS), so it belongs to the same authorization.
   if (!coveredStages().includes(stage)) problems.push(`stage ${stage} is closed: the founder's authorization of 7 December covers stages ${authorizedStages()}`);
   if (r.stage !== stage) problems.push(`the request is for stage ${String(r.stage)}, not ${stage}`);
-  if (r.capUsd !== cap) problems.push(`the request's cap (${String(r.capUsd)}) is not the stage's cap ($${cap})`);
+  if (r.capUsd !== cap) problems.push(`the request's cap (${String(r.capUsd)}) is not the stage's cap ($${capInWords(cap)})`);
   if (typeof r.approvedBy !== "string" || r.approvedBy.trim().length < 2) problems.push("no approvedBy");
   if (typeof r.approvedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.approvedOn)) problems.push("approvedOn is not a date (YYYY-MM-DD)");
   else if (!plausibleApprovalDate(r.approvedOn, today)) problems.push(`approvedOn (${r.approvedOn}) is not a real date, or is in the future`);
@@ -759,9 +802,14 @@ export function requestProblems(req: unknown, stage: Stage, today: Date = new Da
   if (typeof r.approval !== "string" || r.approval.trim().length < 10) problems.push("no quoted approval");
   else {
     const amounts = namedAmounts(r.approval);
-    if (!amounts.some((a) => a.form === "whole" && a.usd === cap)) problems.push(`the quoted approval does not name the stage's cap ($${cap}) as a whole-dollar amount`);
-    const other = amounts.filter((a) => a.form === "unclear" || (a.usd !== null && a.usd > cap) || (a.usd === cap && a.form !== "whole"));
-    if (other.length) problems.push(`the quoted approval names ${other.map((a) => a.text).join(", ")}, which is not the stage's cap ($${cap}) written as a whole-dollar amount`);
+    // A whole-dollar cap is named as a whole-dollar amount ("$4", never "$4.00"); a cap with cents (Stage N's $1.40)
+    // only as dollars and two-digit cents ("$1.40", never "$1.4" or "$1.400").
+    const capWords = capInWords(cap);
+    const as = Number.isInteger(cap) ? "a whole-dollar amount" : "dollars and cents";
+    const namesCap = (a: NamedAmount) => a.usd === cap && (Number.isInteger(cap) ? a.form === "whole" : a.form === "cents" && /\.\d{2}$/.test(a.text));
+    if (!amounts.some(namesCap)) problems.push(`the quoted approval does not name the stage's cap ($${capWords}) as ${as}`);
+    const other = amounts.filter((a) => a.form === "unclear" || (a.usd !== null && a.usd > cap) || (a.usd === cap && !namesCap(a)));
+    if (other.length) problems.push(`the quoted approval names ${other.map((a) => a.text).join(", ")}, which is not the stage's cap ($${capWords}) written as ${as}`);
   }
   const steps = STAGES[stage];
   if (!steps) problems.push(`stage ${stage} has no steps defined`);

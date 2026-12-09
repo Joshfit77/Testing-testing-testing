@@ -38,9 +38,11 @@ const REPOSITORY_LEDGER = path.resolve(__dirname, "../..", LEDGER_PATH);
  * D (Stage D independent validation) and R (emergency retesting reserve): the founder's allocation of 7 December.
  * V (the re-check of the failed development items against the corrections): the founder's approval of 9 December 2026,
  * $4 of Stage E's unspent allocation (SUB_ALLOCATIONS), so Stages E and V together stay within Stage E's $23.
+ * N (the passage planner evaluation, Parts A and B): the founder's approval of 9 December 2026, $1.40 in all, also out
+ * of Stage E's unspent allocation, so Stages E, V and N together stay within Stage E's $23.
  * Stages never roll over.
  */
-export const STAGE_CAPS_USD = { B: 24, P: 3, E: 23, D: 13, R: 2, V: 4 } as const;
+export const STAGE_CAPS_USD = { B: 24, P: 3, E: 23, D: 13, R: 2, V: 4, N: 1.4 } as const;
 export type Stage = keyof typeof STAGE_CAPS_USD;
 export const STAGES = Object.keys(STAGE_CAPS_USD) as Stage[];
 
@@ -73,6 +75,17 @@ export const SUB_ALLOCATIONS: Partial<Record<Stage, { of: Stage; approvedOn: str
     of: "E",
     approvedOn: "2026-12-09",
     quote: "1. Re-check the failed development items against the fixes using a maximum of $4 from Stage E's unspent allocation.",
+  },
+  /**
+   * Stage N, 9 December 2026, the founder: "I approve both Part A and Part B of the passage planner evaluation, with a
+   * combined strict maximum expenditure of $1.40." Paid out of Stage E's unspent allocation (with Stage V, $8.8480 and
+   * $1.6148 committed, $12.5372 was unspent), so that the $41 is not raised: E, V and N together never commit more
+   * than Stage E's $23, and every stage of the authorization together never more than $41.
+   */
+  N: {
+    of: "E",
+    approvedOn: "2026-12-09",
+    quote: "I approve both Part A and Part B of the passage planner evaluation, with a combined strict maximum expenditure of $1.40.",
   },
 };
 
@@ -324,9 +337,14 @@ export function plannedRunsCheck(
       ? []
       : [`Left of the founder's credit of 7 December: $${auth.creditUsd} - ${usd(unsettledOutsideUsd)} (Stage B's runs still marked running, at their cap less what they recorded) - ${usd(committedUsd)} = ${usd(remainingCreditUsd)}.`]),
     `Planned caps: ${(Object.entries(plannedByStage) as [Stage, number][]).map(([st, x]) => `${st} ${usd(x)} (its cap $${STAGE_CAPS_USD[st]}, ${usd(committedByStage[st] ?? 0)} committed)`).join("; ")}; together ${usd(plannedUsd)}.`,
-    ...(Object.entries(subs) as [Stage, { of: Stage }][])
-      .filter(([st]) => plannedByStage[st] !== undefined)
-      .map(([st, v]) => `Stage ${st} is paid out of Stage ${v.of}'s $${STAGE_CAPS_USD[v.of]}: ${usd(committedByStage[v.of] ?? 0)} (${v.of}) + ${usd(committedByStage[st] ?? 0)} (${st}) + ${usd(plannedByStage[st]!)} planned = ${usd((committedByStage[v.of] ?? 0) + (committedByStage[st] ?? 0) + plannedByStage[st]!)} of $${STAGE_CAPS_USD[v.of]}.`),
+    // One line for each allocation shared by a planned stage: what the stage it is paid out of and every stage paid out
+    // of it have committed (Stage E, V and N together), plus what is planned for them.
+    ...[...new Set((Object.entries(subs) as [Stage, { of: Stage }][]).filter(([st]) => plannedByStage[st] !== undefined).map(([, v]) => v.of))].map((parent) => {
+      const sharing = [parent, ...(Object.entries(subs) as [Stage, { of: Stage }][]).filter(([, v]) => v.of === parent).map(([st]) => st)];
+      const committed = sharing.reduce((a, st) => a + (committedByStage[st] ?? 0), 0);
+      const planned = sharing.reduce((a, st) => a + (plannedByStage[st] ?? 0), 0);
+      return `Stage ${parent}'s $${STAGE_CAPS_USD[parent]} is shared with Stage ${sharing.slice(1).join(" and ")} (paid out of it): ${sharing.map((st) => `${usd(committedByStage[st] ?? 0)} (${st})`).join(" + ")} committed + ${usd(planned)} planned = ${usd(committed + planned)} of $${STAGE_CAPS_USD[parent]}.`;
+    }),
     `After every planned cap: ${usd(remainingTotalUsd)} - ${usd(plannedUsd)} = ${usd(remainingTotalUsd - plannedUsd)} left of the $${auth.totalUsd}${auth.creditUsd === undefined ? "" : `, ${usd(remainingCreditUsd)} - ${usd(plannedUsd)} = ${usd(remainingCreditUsd - plannedUsd)} of the credit`}.`,
     refused ? `REFUSED: ${refused}` : `Every planned run passes the ledger's checks in order (capProblem), each earlier one counted at its whole cap: they fit.`,
   ];

@@ -32,11 +32,52 @@ const row = (stage: LedgerRun["stage"], usd: number, capUsd: number, status: Led
 /** The ledger as it stood on 9 December 2026: P, E and R spent; Stage B's cache check still running at its $0.50 cap. */
 const ninthDecember: Ledger = { runs: [row("B", 0, 0.5, "running"), row("P", 0.8902, 3), row("E", 8.8476, 23), row("R", 0.1657, 2)] };
 
+describe("Stage N in the ledger: the passage planner evaluation, $1.40 out of Stage E's allocation", () => {
+  /** The ledger after Stage V: E $8.8480 and V $1.6148 committed of E's $23 ($12.5372 unspent). */
+  const afterV: Ledger = { runs: [...ninthDecember.runs.filter((r) => r.stage !== "E"), row("E", 8.848, 23), row("V", 1.6148, 4)] };
+
+  it("has its own $1.40 cap, is paid out of E with the founder's words, and is not a new allocation", () => {
+    expect(STAGE_CAPS_USD.N).toBe(1.4);
+    expect(SUB_ALLOCATIONS.N).toEqual({ of: "E", approvedOn: "2026-12-09", quote: "I approve both Part A and Part B of the passage planner evaluation, with a combined strict maximum expenditure of $1.40." });
+    expect(SUB_ALLOCATIONS.N!.quote).toContain("$1.40");
+    expect(AUTHORIZATION_7_DECEMBER.totalUsd).toBe(41);
+    expect(AUTHORIZATION_7_DECEMBER.stages.reduce((a, st) => a + STAGE_CAPS_USD[st], 0)).toBe(41);
+    expect(stageArg(["--stage", "N"])).toBe("N");
+  });
+
+  it("opens N's runs up to its $1.40 in all, and not a cent more, counting a running run at its whole cap", () => {
+    expect(capProblem(afterV, "N", 1.4)).toBeNull();
+    expect(capProblem(afterV, "N", 1.41)).toMatch(/^Stage N has \$0\.0000 committed of its \$1\.4 cap/);
+    const part: Ledger = { runs: [...afterV.runs, row("N", 0.2, 0.23), row("N", 0.1, 0.55, "running")] };
+    expect(stageCommitted(part, "N")).toBeCloseTo(0.75, 9);
+    expect(capProblem(part, "N", 0.65)).toBeNull();
+    expect(capProblem(part, "N", 0.66)).toMatch(/Stage N has \$0\.7500 committed of its \$1\.4 cap/);
+  });
+
+  it("keeps Stages E, V and N together within Stage E's $23", () => {
+    const tight: Ledger = { runs: [...afterV.runs.filter((r) => r.stage !== "E"), row("E", 20.5, 23)] };
+    // E $20.50 and V $1.6148: $0.8852 is left of E's $23, less than N's own $1.40.
+    expect(capProblem(tight, "N", 0.8852)).toBeNull();
+    expect(capProblem(tight, "N", 0.89)).toMatch(/^Stage E's \$23 is shared with Stage V and N \(paid out of it\): together they have \$22\.1148 committed/);
+    // What N commits is no longer there for V or E.
+    const nRunning: Ledger = { runs: [...afterV.runs, row("N", 0, 1.4, "running")] };
+    expect(capProblem(nRunning, "E", 23 - 8.848 - 1.6148 - 1.4)).toBeNull();
+    expect(capProblem(nRunning, "E", 23 - 8.848 - 1.6148 - 1.4 + 0.01)).toMatch(/shared with Stage V and N/);
+  });
+
+  it("counts N's runs in the $41 with the other stages", () => {
+    expect(authorizationCommitted({ runs: [...afterV.runs, row("N", 0.3, 1.4, "running")] })).toBeCloseTo(authorizationCommitted(afterV) + 1.4, 9);
+  });
+});
+
 describe("Stage V in the ledger: $4 out of Stage E's allocation", () => {
   it("has its own $4 cap, is paid out of E, and belongs to the authorization of 7 December without being a fifth allocation", () => {
     expect(STAGE_CAPS_USD.V).toBe(4);
-    expect(SUB_ALLOCATIONS).toEqual({ V: { of: "E", approvedOn: "2026-12-09", quote: "1. Re-check the failed development items against the fixes using a maximum of $4 from Stage E's unspent allocation." } });
-    expect(coveredStages()).toEqual(["P", "E", "D", "R", "V"]);
+    expect(SUB_ALLOCATIONS).toEqual({
+      V: { of: "E", approvedOn: "2026-12-09", quote: "1. Re-check the failed development items against the fixes using a maximum of $4 from Stage E's unspent allocation." },
+      N: { of: "E", approvedOn: "2026-12-09", quote: "I approve both Part A and Part B of the passage planner evaluation, with a combined strict maximum expenditure of $1.40." },
+    });
+    expect(coveredStages()).toEqual(["P", "E", "D", "R", "V", "N"]);
     expect([...AUTHORIZATION_7_DECEMBER.stages]).toEqual(["P", "E", "D", "R"]);
     expect(AUTHORIZATION_7_DECEMBER.stages.reduce((a, st) => a + STAGE_CAPS_USD[st], 0)).toBe(41);
     expect(stageArg(["--stage", "V"])).toBe("V");
@@ -62,11 +103,11 @@ describe("Stage V in the ledger: $4 out of Stage E's allocation", () => {
     // E has committed $20: V's own cap would allow $4, but only $3 is left of E's $23.
     const eLarge: Ledger = { runs: [...ninthDecember.runs.filter((r) => r.stage !== "E"), row("E", 20, 23)] };
     expect(capProblem(eLarge, "V", 3)).toBeNull();
-    expect(capProblem(eLarge, "V", 3.01)).toMatch(/^Stage E's \$23 is shared with Stage V \(paid out of it\): together they have \$20\.0000 committed, and this run's cap of \$3\.01 could pass it\.$/);
+    expect(capProblem(eLarge, "V", 3.01)).toMatch(/^Stage E's \$23 is shared with Stage V and N \(paid out of it\): together they have \$20\.0000 committed, and this run's cap of \$3\.01 could pass it\.$/);
     // V has committed its $4 (one run still running): E can now commit only what is left of $23 after both.
     const vFull: Ledger = { runs: [...ninthDecember.runs, row("V", 1, 4, "running")] };
     expect(capProblem(vFull, "E", 23 - 8.8476 - 4)).toBeNull();
-    expect(capProblem(vFull, "E", 23 - 8.8476 - 4 + 0.01)).toMatch(/Stage E's \$23 is shared with Stage V/);
+    expect(capProblem(vFull, "E", 23 - 8.8476 - 4 + 0.01)).toMatch(/Stage E's \$23 is shared with Stage V and N/);
     // Stage E's own cap is still its approved $23 when V has committed nothing.
     expect(capProblem({ runs: [] }, "E", 23)).toBeNull();
     expect(capProblem({ runs: [] }, "E", 23.01)).toMatch(/committed of its \$23 cap/);
@@ -85,7 +126,7 @@ describe("Stage V in the ledger: $4 out of Stage E's allocation", () => {
     expect(capProblem(near2, "V", 2)).toBeNull();
     expect(capProblem(near2, "V", 2.01)).toMatch(/Stage V has \$2\.0000 committed of its \$4 cap/);
     const tight = { totalUsd: 36, stages: AUTHORIZATION_7_DECEMBER.stages, creditUsd: 41.2 };
-    expect(capProblem(near2, "V", 1.01, tight)).toMatch(/^Stages P, E, D, R, V have \$35\.0000 committed of the \$36 the founder authorized on 7 December/);
+    expect(capProblem(near2, "V", 1.01, tight)).toMatch(/^Stages P, E, D, R, V, N have \$35\.0000 committed of the \$36 the founder authorized on 7 December/);
     expect(capProblem(near2, "V", 1, tight)).toBeNull();
     const credit = { totalUsd: 41, stages: AUTHORIZATION_7_DECEMBER.stages, creditUsd: 36.5 };
     expect(capProblem(near2, "V", 1.01, credit)).toMatch(/credit of 7 December \(\$36\.5\) less \$0\.5000/);
@@ -93,6 +134,7 @@ describe("Stage V in the ledger: $4 out of Stage E's allocation", () => {
   });
 
   it("refuses V, as any stage, in a ledger that has no sub-allocation for it", () => {
+    expect(capProblem(ninthDecember, "N", 1, AUTHORIZATION_7_DECEMBER, {})).toMatch(/Stage N is closed/);
     expect(capProblem(ninthDecember, "V", 1, AUTHORIZATION_7_DECEMBER, {})).toMatch(/Stage V is closed/);
     expect(capProblem(ninthDecember, "B", 0.01)).toMatch(/Stage B is closed/);
   });
