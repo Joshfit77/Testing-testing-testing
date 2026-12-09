@@ -601,7 +601,7 @@ U_OPS_PER_MEMBER = 1.00     # ESTIMATE: hosting 0.35, database 0.30, storage 0.1
 U_RETRY_ALLOWANCE = 0.10    # ASSUMPTION: +10% of AI cost for retries and billed failures the measured runs did not show
                             # (SDK re-sends after overload, billed failures given back to members). Not measured.
 U_CAC = 40                  # ASSUMPTION (section 2 above): acquisition cost per replacement subscriber
-U_MEMBER_BUDGET = 1.40      # enforced per-member monthly AI budget (unchanged)
+U_MEMBER_BUDGET = 1.90      # enforced per-member monthly AI budget ($1.90 approved 2026-12-09; was $1.40)
 U_RARE_WORST_MONTH = None   # read from the snapshot (ESTIMATE, ECONOMICS.md section 2.4)
 APPLE_SBP_LIMIT = 1_000_000  # VERIFIED (section 7 of ECONOMICS.md): SBP ends above $1M proceeds in a calendar year
 
@@ -675,7 +675,7 @@ def section_update_2026_12_09():
         ("Expected", lambda b: b["expectedPerMemberUsd"], "central usage mix (50% light, 35% typical, 15% heavy; ASSUMED) at the cache warmth each size gives"),
         ("Typical", lambda b: b["typicalMemberUsd"], "every member typical (104 requests) at the size's cache warmth"),
         ("Heavy", lambda b: b["heavyMemberUsd"], "every member heavy (256 wanted, at most 150 served) at the size's cache warmth"),
-        ("Heavy, cache cold", lambda b: snap["coldHeavyUsd"], "every member heavy and every request a cache miss (the $1.40 budget binds)"),
+        ("Heavy, cache cold", lambda b: snap["coldHeavyUsd"], f"every member heavy and every request a cache miss (the ${snap['memberBudgetUsd']:.2f} budget binds)"),
     ]
     print("## K1. AI cost per member-month used (before the retry allowance)\n")
     rows = []

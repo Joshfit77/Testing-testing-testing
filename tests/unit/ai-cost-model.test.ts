@@ -25,7 +25,8 @@ describe("cost model: a heavy member's month under the server's budget rule", ()
   });
 
   it("when larger-model requests cost more than their holds, later ones run on the fast model so standard requests keep their room", () => {
-    const m = heavyMemberMonth({ fast: HOLD.fast, smart: 0.2, plan: 0.2 });
+    // Worked at the former $1.40 budget, where the rule binds within ten larger requests (at $1.90 it binds later).
+    const m = heavyMemberMonth({ fast: HOLD.fast, smart: 0.2, plan: 0.2 }, 1.4);
     // Five drafts at $0.20 are $1.00. A sixth larger request needs its hold and a standard hold for each of the 144
     // requests after it: $1.00 + $0.08 + 144 x $0.0034 = $1.57, over $1.40. So all five advanced chats run on the fast
     // model. The $0.40 left then holds 117 standard requests at $0.0034, so the month stops at 122 of 150.
@@ -34,10 +35,18 @@ describe("cost model: a heavy member's month under the server's budget rule", ()
   });
 
   it("a program draft is refused, not downgraded, once the budget no longer covers the standard requests left", () => {
-    const m = heavyMemberMonth({ fast: HOLD.fast, smart: 0.3, plan: 0.3 });
-    // After three drafts ($0.90): $0.90 + $0.10 + 146 x $0.0034 = $1.50, over the budget. The other two drafts are refused.
+    const m = heavyMemberMonth({ fast: HOLD.fast, smart: 0.3, plan: 0.3 }, 1.4);
+    // At the former $1.40 budget. After three drafts ($0.90): $0.90 + $0.10 + 146 x $0.0034 = $1.50, over the budget. The other two drafts are refused.
     expect(m.plansRefused).toBe(2);
     expect(m.larger).toBe(3);
+    expect(m.downgraded).toBe(5);
+  });
+
+  it("at the $1.90 budget the same rule binds later: the drafts run, and the advanced chats move to the fast model", () => {
+    const m = heavyMemberMonth({ fast: HOLD.fast, smart: 0.3, plan: 0.3 }, 1.9);
+    // Five drafts at $0.30 are $1.50; a sixth larger request needs $1.50 + $0.10 + 144 x $0.0034 = $2.09, over $1.90.
+    expect(m.plansRefused).toBe(0);
+    expect(m.larger).toBe(5);
     expect(m.downgraded).toBe(5);
   });
 

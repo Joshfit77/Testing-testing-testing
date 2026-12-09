@@ -64,7 +64,7 @@ export const LIMITS = {
   ceilingUsd: { fast: 0.015, smart: 0.4 },
   historyCapTokens: TOK(24_000),
   messageCapTokens: TOK(4_000),
-  memberBudgetUsd: 1.4,
+  memberBudgetUsd: 1.9, // the enforced member budget ($1.90 since 9 December 2026; was $1.40)
   pro: { requests: 150, larger: 10 },
 };
 

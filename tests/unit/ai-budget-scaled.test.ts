@@ -80,11 +80,11 @@ describe("resolveAiBudget", () => {
     vi.stubEnv("AI_GLOBAL_BUDGET_MODE", "scaled");
     vi.stubEnv("AI_GLOBAL_HARD_CAP_USD", "5000");
     const r = await resolveAiBudget(NOV, counter(1_000, 200));
-    // 1.2 x (1,000 x $1.40 + 200 x $0.30) = $1,752.
+    // 1.2 x (1,000 x $1.90 + 200 x $0.30) = $2,352 (the member budget is $1.90 since 9 December 2026).
     expect(FREE_MEMBER_BUDGET_MICROS).toBe(300_000);
     expect(r.mode).toBe("scaled");
-    expect(r.globalMonthlyMicros).toBe(1_752_000_000);
-    expect(r.globalDailyMicros).toBe(Math.ceil((1_752_000_000 * 2) / 30));
+    expect(r.globalMonthlyMicros).toBe(2_352_000_000);
+    expect(r.globalDailyMicros).toBe(Math.ceil((2_352_000_000 * 2) / 30));
     expect(r.scaling).toMatchObject({ aiPlanMembers: 1_000, freeAiMembers: 200, floorMicros: 100_000_000, hardCapMicros: 5_000_000_000, headroom: 1.2, capped: false, stale: false });
     // The member's own limits do not change.
     expect(r.memberMonthlyMicros).toBe(aiBudgetConfig(NOV).memberMonthlyMicros);
@@ -96,7 +96,7 @@ describe("resolveAiBudget", () => {
     vi.stubEnv("AI_GLOBAL_HARD_CAP_USD", "1000");
     const r = await resolveAiBudget(NOV, counter(10_000));
     expect(r.globalMonthlyMicros).toBe(1_000_000_000);
-    expect(r.scaling).toMatchObject({ capped: true, neededMicros: 16_800_000_000 });
+    expect(r.scaling).toMatchObject({ capped: true, neededMicros: 22_800_000_000 });
     expect(logs.info).toContain("ai.budget_scaled_capped");
   });
 
@@ -106,7 +106,7 @@ describe("resolveAiBudget", () => {
     vi.stubEnv("AI_GLOBAL_DAILY_BUDGET_USD", "40");
     vi.stubEnv("AI_GLOBAL_BUDGET_HEADROOM", "1.5");
     const r = await resolveAiBudget(NOV, counter(1_000));
-    expect(r.globalMonthlyMicros).toBe(2_100_000_000);
+    expect(r.globalMonthlyMicros).toBe(2_850_000_000);
     expect(r.globalDailyMicros).toBe(40_000_000);
   });
 
@@ -151,7 +151,7 @@ describe("resolveAiBudget", () => {
     await resolveAiBudget(NOV, counter(1_000));
     const later = new Date(NOV.getTime() + MEMBER_COUNT_TTL_MS + 1);
     const r = await resolveAiBudget(later, failing);
-    expect(r).toMatchObject({ mode: "scaled", globalMonthlyMicros: 1_680_000_000 });
+    expect(r).toMatchObject({ mode: "scaled", globalMonthlyMicros: 2_280_000_000 });
     expect(r.scaling?.stale).toBe(true);
     // A new month never uses last month's count.
     expect(await resolveAiBudget(new Date("2026-12-01T00:00:00Z"), failing)).toMatchObject({ mode: "fixed", fallback: "count_unavailable" });

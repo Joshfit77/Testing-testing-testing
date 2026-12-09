@@ -1457,7 +1457,7 @@ function main() {
     (results.lowestChannel as { byBudget: { budget: number; heavyBothCold: MonthResult; leftAfterHeavyUsd: number; leftAfterBudgetUsd: number; leftAfterWorstMonthUsd: number; aiShareOfNetAtBudgetPct: number }[] }).byBudget.map((b) => [usd(b.budget), `${b.heavyBothCold.served} of ${b.heavyBothCold.wanted}`, usd(b.heavyBothCold.totalUsd), usd(b.leftAfterHeavyUsd), usd(b.leftAfterBudgetUsd), usd(b.leftAfterWorstMonthUsd), `${b.aiShareOfNetAtBudgetPct.toFixed(1)}%`]),
   );
 
-  lines.push("## Subscriber scenarios at the current $1.40 budget (monthly figures)", "", `AI cost per request MEASURED (9 December 2026), priced at the cache warmth each size gives. Assumed: usage ${pct(MIX.light)} light, ${pct(MIX.typical)} typical, ${pct(MIX.heavy)} heavy (both assistants); ${pct(BILLING.monthly)} monthly and ${pct(BILLING.annual)} annual; ${pct(CHANNELS.web)} web, ${pct(CHANNELS.apple)} App Store, ${pct(CHANNELS.google)} Google Play. Above Apple's $1M threshold every App Store subscriber is counted at 30% (the conservative case). Contribution is before staff, tax, fixed platform plans, marketing, developer-program fees and everything else not listed: **it is not profit**.`, "");
+  lines.push(`## Subscriber scenarios at the current ${usd(LIMITS.memberBudgetUsd)} budget (monthly figures)`, "", `AI cost per request MEASURED (9 December 2026), priced at the cache warmth each size gives. Assumed: usage ${pct(MIX.light)} light, ${pct(MIX.typical)} typical, ${pct(MIX.heavy)} heavy (both assistants); ${pct(BILLING.monthly)} monthly and ${pct(BILLING.annual)} annual; ${pct(CHANNELS.web)} web, ${pct(CHANNELS.apple)} App Store, ${pct(CHANNELS.google)} Google Play. Above Apple's $1M threshold every App Store subscriber is counted at 30% (the conservative case). Contribution is before staff, tax, fixed platform plans, marketing, developer-program fees and everything else not listed: **it is not profit**.`, "");
   table(
     ["Subscribers", "Gross", "Store and payment fees", "Apple rate", "Refunds", "AI, expected", "AI per member", "Hosting, database, storage", "Other", "Contribution", "Margin", "Contribution if every member used the whole budget"],
     scenarios.map((s) => [s.subscribers.toLocaleString(), usd(s.grossUsd, 0), usd(s.feesUsd, 0), s.appleRate, usd(s.refundsUsd, 0), usd(s.aiExpectedUsd, 0), usd(s.aiPerMemberUsd), usd(s.hostingDatabaseUsd, 0), usd(s.otherOpsUsd, 0), usd(s.contributionUsd, 0), `${s.contributionMarginPct.toFixed(1)}%`, usd(s.contributionAtBudgetUsd, 0)]),
@@ -1565,7 +1565,7 @@ function main() {
   writeFileSync(path.join(outDir, "economics-tables.md"), `${lines.join("\n").trimEnd()}\n`);
   console.log(`Wrote ${path.join(outDir, "economics.json")} and economics-tables.md. No request was made.`);
   console.log(`Worst single request: ${WORST.map((w) => `${w.feature} ${usd(w.worstUsd, 3)}`).join("; ")}`);
-  console.log(`Scenarios (contribution, $1.40): ${scenarios.map((s) => `${s.subscribers}: ${usd(s.contributionUsd, 0)} (${s.contributionMarginPct.toFixed(1)}%)`).join("; ")}`);
+  console.log(`Scenarios (contribution, ${usd(LIMITS.memberBudgetUsd)}): ${scenarios.map((s) => `${s.subscribers}: ${usd(s.contributionUsd, 0)} (${s.contributionMarginPct.toFixed(1)}%)`).join("; ")}`);
 }
 
 if (process.argv[1]?.endsWith("phase5-economics.ts")) main();

@@ -5,7 +5,7 @@ import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailabl
 /**
  * AI policy as configured and as enforced (audit 2026-11-14). The intended policy: Pro only; 150 AI requests per member
  * per calendar month; at most 10 of them on the advanced model; at most 2 requests running at once per member; about
- * $1.40 of AI per paying member per month. These tests read the real configuration (no test-only limits) and drive the
+ * $1.90 of AI per paying member per month ($1.40 until 9 December 2026). These tests read the real configuration (no test-only limits) and drive the
  * real request path against a local stand-in for the provider: nothing reaches Anthropic, nothing here is model output.
  */
 let answer: (body: { stream?: boolean }) => MockAnswer = () => ({ blocks: [{ type: "text", text: "Three sets of five." }] });
@@ -61,7 +61,7 @@ describe.skipIf(!available)("AI policy: configured values and enforcement", () =
     await api.close();
   });
 
-  it("the configuration in force is the policy: 150 requests, 10 advanced, 2 at once, $1.40 a month; Free and Plus get none", async () => {
+  it("the configuration in force is the policy: 150 requests, 10 advanced, 2 at once, $1.90 a month; Free and Plus get none", async () => {
     const { getPlans, aiAllowance } = await import("@/lib/domain/plans");
     const { aiBudgetConfig } = await import("@/server/services/ai-budget");
     // No environment override is in play in this run (an override would be a deployment decision, reported separately).
@@ -74,7 +74,7 @@ describe.skipIf(!available)("AI policy: configured values and enforcement", () =
     expect(aiAllowance("plus")).toMatchObject({ chatLimit: 0, planLimit: 0, smartLimit: 0 });
     const budget = aiBudgetConfig();
     expect(budget.maxInflightPerMember).toBe(2);
-    expect(budget.memberMonthlyMicros).toBe(1_400_000);
+    expect(budget.memberMonthlyMicros).toBe(1_900_000);
   });
 
   it("the monthly allowance is counted by UTC calendar month: last month's requests don't count, this month's do, to the second", async () => {

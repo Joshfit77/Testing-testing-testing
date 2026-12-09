@@ -8,7 +8,7 @@ import { logError, logInfo } from "@/server/log";
  * Server-side AI spending limits (migration 066). Every value has a safe default derived from the subscription
  * economics (src/lib/domain/ai-economics.ts) and can be changed by environment variable without a deploy:
  *
- *   AI_MEMBER_MONTHLY_BUDGET_USD   per member per calendar month (default: the sustainable budget, about $1.40)
+ *   AI_MEMBER_MONTHLY_BUDGET_USD   per member per calendar month (default: the owner's target, $1.90)
  *   AI_GLOBAL_MONTHLY_BUDGET_USD   for the whole app per calendar month (default $100: an owner decision; see AI_COST.md)
  *   AI_GLOBAL_DAILY_BUDGET_USD     for the whole app per UTC day (migration 081; default twice the month's average
  *                                  day, e.g. $100 x 2 / 30 = $6.67), so one bad day can't use up the month

@@ -1,7 +1,7 @@
 /**
  * The AI cost report (pure, unit-tested): what `admin_ai_cost_report` (migration 081) returns, and the figures the
  * owner reads from it. Everything is measured from recorded requests: real token counts at the published prices,
- * which model served each request and why. The per-member budget ($1.40 a month by default) is a ceiling the server
+ * which model served each request and why. The per-member budget ($1.90 a month by default) is a ceiling the server
  * enforces, never an average: actual spend per member is shown separately here.
  *
  * Aggregates only: the report has no member ids or personal data.

@@ -77,7 +77,7 @@ GPS recording left unsaved on the phone stays there until it's saved (with Pro) 
   has the feature on for testing and still reads as unreleased.
 - Pro: 150 AI requests a calendar month, at most 10 of them on the advanced model (plan generations and complex
   questions; plan generations are capped at 10 as well), the rest on the fast model (`PLAN_PRO_AI_*`). On top of the
-  request counts, a per-member AI cost budget of about $1.40 a month (`AI_MEMBER_MONTHLY_BUDGET_USD`, default from
+  request counts, a per-member AI cost budget of $1.90 a month (founder decision, 9 December 2026; was $1.40) (`AI_MEMBER_MONTHLY_BUDGET_USD`, default from
   `sustainableAiBudget()` in `src/lib/domain/ai-economics.ts`) stops further AI calls if a member's measured spend
   reaches it first. Every AI feature reserves one request in the database before calling the model
   (`reserve_ai_usage`), so the limit holds across server instances. One coach message counts once, even when it makes

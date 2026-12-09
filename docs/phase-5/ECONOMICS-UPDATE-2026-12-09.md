@@ -358,3 +358,43 @@ members at Apple 15%, expected AI: 75.9% here, 76.3% there before the allowance)
    profit.
 6. **Given-back billed failures** (ECONOMICS.md section 8.2): the 10% allowance in section 4 stands in for them until
    they are bounded.
+
+## 7. Founder decisions of 9 December 2026 (evening) and what changed
+
+Decided: the $0.30 deep-study hold (decision 1) and a **$1.90 monthly AI budget per Pro member** (decision 3), and the
+scalable app-wide budget is to be built with administrative controls and hard limits (decision 4) **but no higher live
+spending limit is to be activated yet**.
+
+**Changed in code.** `ECONOMICS_DEFAULTS.aiTargetMicros` 1,400,000 → 1,900,000 (`src/lib/domain/ai-economics.ts`), the
+cost model's member budget (`scripts/ai-eval/cost-model.ts`) and the forecast input (`scripts/finance/forecast.py`,
+snapshot regenerated from `scripts/eval/phase5-economics.ts`; no provider was called). Tests that assert the policy
+now assert $1.90; the two cost-model tests that worked an example at $1.40 keep it at $1.40 explicitly, and a
+hand-computed $1.90 case was added.
+
+**Not changed (no higher live limit is active).** The app-wide budget stays the fixed $100 a month
+(`AI_GLOBAL_MONTHLY_BUDGET_USD`) with its daily budget; scaled mode stays off; the request limits (150, 10 on the larger
+model, 2 at once, 6 a minute), the per-request ceilings, the kill switches and the in-flight limits are unchanged; the
+evaluation caps and the $41 ledger cap are unchanged. Public AI access stays off, so no member can reach the higher
+per-member ceiling today. At $1.90 the fixed $100 covers about 52 members at the full allowance (71 at $1.40): the
+admin cost page already warns when Pro members outnumber that.
+
+**Guideline note.** $1.90 is 22% of the lowest-net channel (App Store yearly at 30%, $8.62 net): above the 20% guideline
+(`aiShareOfNet`), which the channel table now flags for that channel only. Every channel still has more than $5 a month
+left after AI and other costs. This is the founder's decision; the guideline figure ($1.72) is still reported.
+
+**Effect on the projections (ESTIMATE, script output, `python3 -I scripts/finance/forecast.py --update-2026-12-09`).**
+Expected cost rises only where the cache is cold enough for typical members to reach $1.40: per member-month $0.717 →
+$0.800 at 100 members, $0.610 → $0.674 at 500, unchanged from 1,000 up. The stress case (every member heavy, every
+request a cache miss) rises from $1.40 to $1.71, and the rare worst month from $2.33 to $2.83.
+
+| Paying members | Contribution, Apple 15%, expected ($1.40 → $1.90) | Contribution, Apple 30%, stress ($1.40 → $1.90) |
+|---|---|---|
+| 100 | $1,522 → $1,512 | $1,282 → $1,247 |
+| 500 | $7,587 → $7,551 | $6,328 → $6,157 |
+| 1,000 | $15,179 (unchanged) | $12,656 → $12,313 |
+| 10,000 | $153,845 (unchanged) | $126,556 → $123,134 |
+| 100,000 | $1,538,837 (unchanged) | $1,265,561 → $1,231,340 |
+
+With u = 1.2 the suggested hard cap becomes C = 1.2 × $1.90 = **$2.28 × paying members** (was $1.68). It is not set:
+setting C and turning scaled mode on are the "higher live limits" the founder has not yet authorised. The app-wide
+architecture built for decision 4 is described in `APP-WIDE-AI-BUDGET.md` (shipped off).

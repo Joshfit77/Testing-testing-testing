@@ -71,21 +71,27 @@ describe("what a Pro member pays us", () => {
     expect(net("apple_year_30")).toBeCloseTo((14999 * 0.69) / 12, 1);
   });
 
-  it("keeps the owner's $1.40 AI target, and shows what the lowest-net channel would sustain", () => {
+  it("keeps the owner's $1.90 AI target (approved 9 December 2026), and shows what the lowest-net channel would sustain", () => {
     const b = sustainableAiBudget();
     expect(b.worstChannel.key).toBe("apple_year_30");
     expect(b.worstChannel.netMonthlyCents).toBeCloseTo((14999 * 0.69) / 12, 1); // $8.62
     expect(b.perMemberMonthlyMicros).toBe(ECONOMICS_DEFAULTS.aiTargetMicros);
-    // 20% of $8.62 = $1.72: the higher price leaves room above the target, but the AI budget stays at the owner's
-    // $1.40 target (a price change never raises AI spending on its own).
+    // 20% of $8.62 = $1.72. The owner's $1.90 target is above that guideline (22% of the lowest channel's net): the
+    // owner's decision, which the budget follows; the guideline figure is still reported, and the channel is flagged
+    // (next test). A price change never raises AI spending on its own: the target, not the derived figure, is enforced.
     expect(b.derivedMicros).toBe(Math.floor(b.worstChannel.netMonthlyCents * 0.2 * 10_000));
-    expect(b.derivedMicros).toBeGreaterThan(b.perMemberMonthlyMicros);
-    expect(b.perMemberMonthlyMicros).toBe(1_400_000);
+    expect(b.derivedMicros).toBeLessThan(b.perMemberMonthlyMicros);
+    expect(b.perMemberMonthlyMicros).toBe(1_900_000);
+    // Never more than the lowest channel can pay for after its other costs.
+    expect(b.perMemberMonthlyMicros).toBeLessThan(b.worstChannel.netMonthlyCents * 10_000);
   });
 
-  it("flags no channel at the full AI target, flags the lowest-net one at a larger spend, and every channel stays profitable", () => {
+  it("flags no channel at $1.40, only the lowest-net one at the $1.90 target, and every channel stays profitable", () => {
     const rows = channelEconomics(1_400_000);
     expect(rows.filter((r) => r.flagged)).toEqual([]);
+    const atTarget = channelEconomics(ECONOMICS_DEFAULTS.aiTargetMicros);
+    expect(atTarget.filter((r) => r.flagged).map((r) => r.key)).toEqual(["apple_year_30"]);
+    expect(Math.min(...atTarget.map((r) => r.marginCents))).toBeGreaterThan(500);
     expect(Math.min(...rows.map((r) => r.marginCents))).toBeGreaterThan(550);
     // At $1.80 a month, AI passes 20% of net only on the App Store yearly channel at 30% ($8.62 net).
     expect(channelEconomics(1_800_000).filter((r) => r.flagged).map((r) => r.key)).toEqual(["apple_year_30"]);

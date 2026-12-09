@@ -192,8 +192,12 @@ export const ECONOMICS_DEFAULTS = {
   opsCostPerMemberCents: Object.values(OPERATING_COST_CENTS).reduce((a, b) => a + b, 0),
   refundShareOfGross: 0.02,
   aiShareOfNet: 0.2,
-  /** The owner's AI spending target per Pro member-month (brief 2026-11-13): the enforced member budget. */
-  aiTargetMicros: 1_400_000,
+  /**
+   * The owner's AI spending target per Pro member-month: the enforced member budget. $1.40 from the brief of 2026-11-13;
+   * $1.90 approved by the founder on 2026-12-09 (with the $0.30 deep-study hold). It is a ceiling per member, not an
+   * app-wide limit: the app-wide budget (ai-budget.ts) and every other limit are unchanged.
+   */
+  aiTargetMicros: 1_900_000,
 } as const;
 
 export interface AiBudget {
@@ -230,7 +234,7 @@ export interface ChannelEconomics extends Channel {
   flagged: boolean;
 }
 
-/** Per-channel monthly economics for a member who spends `aiMicros` on AI (e.g. the full $1.40 target). */
+/** Per-channel monthly economics for a member who spends `aiMicros` on AI (e.g. the full $1.90 target). */
 export function channelEconomics(aiMicros: number, prices?: { monthCents: number; yearCents: number }): ChannelEconomics[] {
   return revenueChannels(prices).map((c) => {
     const refundsCents = Math.round(c.grossMonthlyCents * ECONOMICS_DEFAULTS.refundShareOfGross * 100) / 100;
