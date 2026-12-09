@@ -118,7 +118,7 @@ written afterwards. **None was tuned on, or re-measured against, the sealed Stag
 
 ## 7. Completed, tested, unverified
 
-**Completed and tested (no-cost tests; full unit run of 9 December after Stage D: 8,703 passed, 1 skipped):** both assistants' safety
+**Completed and tested (no-cost tests; latest full runs, 9 December evening: unit 8,796 passed, 1 skipped; integration 912 passed, 1 skipped; browser suite 178 passed, 125 opt-in skipped, with the two coach browser failures fixed and that file re-run, 13 of 13; see `PROGRESS.md`):** both assistants' safety
 screens and crisis texts; the notice sent before the model; the larger-model routing for complex crisis; the
 clearance rule; the trusted-person wording; quoted-verse matching; spending limits, the $41 cap and the per-stage
 caps in the evaluation workflow; the founder-only live gate; the private preview and its no-Terminal guide.
