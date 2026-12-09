@@ -1,0 +1,313 @@
+diff --git a/src/server/bible/candidate-relevance.ts b/src/server/bible/candidate-relevance.ts
+new file mode 100644
+index 00000000..7368de11
+--- /dev/null
++++ b/src/server/bible/candidate-relevance.ts
+@@ -0,0 +1,76 @@
++import "server-only";
++import type { ScriptureRef } from "@/lib/bible/reference";
++import { expandStem, isStopWord, normalizeText, stem } from "@/lib/biblical-ai/retrieval-text";
++import { subjectText } from "@/lib/biblical-ai/topic-match";
++import { getPassage } from "./text";
++
++/*
++ * Relevance checks on the weaker candidates of Biblical AI retrieval (Phase 5, retrieval round 3). Measured on the
++ * development set, and read one by one on a sample of its questions, about half of the passages given were unrelated to
++ * the question, most of them from the last places of the budget: the further candidates found by the word search alone
++ * and the cross references. This module does not find new passages and adds nothing to the budget. It decides which of
++ * the weaker candidates may take a place:
++ *
++ * - `distinctiveMatches`: how many distinct, distinctive words of the question a passage contains. A passage that the
++ *   word search alone proposes must share at least two of them (one word, such as "perfect" or "year", is too weak to
++ *   say a passage is on the subject), and a cross reference at least one, unless another source proposed it too.
++ *
++ * A reordering of the curated and further candidates by their cross-reference links to the passages the question names
++ * was also tried; cross-validated on the development set it found no more key passages than the order it replaced, so it
++ * is not used (docs/phase-5/BIBLICAL-RETRIEVAL-ROUND-3.md).
++ *
++ * Everything here is the app's own data (the BSB and the OpenBible.info cross references); nothing is fetched.
++ */
++
++/** A question word counts as distinctive from this weight (termWeight, 0–1), as for the curated passages matched one by one. */
++export const DISTINCTIVE_WEIGHT = 0.4;
++/**
++ * The settings of these checks (fixed; varied only for measurement, as RETRIEVAL_LIMITS is):
++ * - `searchOnlyMinWords`: distinct distinctive question words a passage that only the word search proposes must contain;
++ * - `crossReferenceMinWords`: the same for a cross reference that no other source proposes;
++ * - `minPassages`: the search-only check never leaves a question with fewer candidates than this (the fewest any question
++ *   of the development set was given before it);
++ * - `everydayNames`: a name members also use as an everyday word names no topic when written as that word.
++ * The two word counts were set beforehand, as for the curated passages matched one by one, and checked on the development
++ * set (a grid of 0–3 and 0–2: every setting found between 259 and 264 of its 628 key passages, against 262 without them).
++ */
++export const RELEVANCE = { searchOnlyMinWords: 2, crossReferenceMinWords: 1, minPassages: 3, everydayNames: true };
++
++const passageWords = (ref: ScriptureRef): Set<string> =>
++  new Set(
++    normalizeText(
++      getPassage(ref)
++        .map((v) => v.text)
++        .join(" "),
++    )
++      .split(" ")
++      .filter((w) => w.length >= 3 && !isStopWord(w))
++      .map(stem),
++  );
++
++/**
++ * The question's distinctive words (stems, with the BSB words they stand for: "worry" is also "anxious"), leaving out
++ * who said something and when ("my pastor said on Sunday": subjectText).
++ */
++export function distinctiveWords(question: string, weight: (s: string) => number, minWeight = DISTINCTIVE_WEIGHT): Map<string, string[]> {
++  const out = new Map<string, string[]>();
++  for (const raw of normalizeText(subjectText(question)).split(" ")) {
++    if (raw.length < 3 || isStopWord(raw)) continue;
++    const s = stem(raw);
++    if (out.has(s) || weight(s) < minWeight) continue;
++    out.set(
++      s,
++      expandStem(s, raw).map(([t]) => t),
++    );
++  }
++  return out;
++}
++
++/** How many of the question's distinctive words (`distinctiveWords`) the passage contains. */
++export function distinctiveMatches(words: ReadonlyMap<string, string[]>, ref: ScriptureRef): number {
++  if (!words.size) return 0;
++  const inPassage = passageWords(ref);
++  let n = 0;
++  for (const forms of words.values()) if (forms.some((f) => inPassage.has(f))) n++;
++  return n;
++}
+diff --git a/src/server/bible/question-vocabulary.ts b/src/server/bible/question-vocabulary.ts
+index fb7bd58a..975de35e 100644
+--- a/src/server/bible/question-vocabulary.ts
++++ b/src/server/bible/question-vocabulary.ts
+@@ -2,7 +2,9 @@ import "server-only";
+ import { readFileSync, readdirSync } from "node:fs";
+ import path from "node:path";
+ import { normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
+-import { distinctiveness } from "./verse-index";
++import { isPersonOrPlaceName } from "./original-languages";
++import { entriesForEnglish } from "./original-terms";
++import { distinctiveness, verseIndex } from "./verse-index";
+ 
+ /**
+  * How distinctive a word is in members' questions, from the routing training questions (data/routing/training*.json,
+@@ -53,3 +55,54 @@ export function questionDistinctiveness(s: string): number {
+ export function termWeight(s: string): number {
+   return Math.min(distinctiveness(s), questionDistinctiveness(s));
+ }
++
++let everyday: Set<string> | null = null;
++/** A name counts as an everyday word when members write it lower-case in this many capitalised questions, or more. */
++const EVERYDAY_MIN = 5;
++
++/**
++ * Names of people and places in the BSB (written with a capital there, verseIndex().proper, and rendering a name in the
++ * original languages) that members mostly write lower-case, as an ordinary word, in routing training questions that use
++ * capitals elsewhere: "a higher-paying job", "God at my job" (the man Job). Lower-case words only, from
++ * data/routing/training*.json (no evaluation question is among them).
++ */
++export function everydayWordNames(): Set<string> {
++  if (everyday) return everyday;
++  const proper = verseIndex().proper;
++  const lower = new Map<string, number>();
++  const capital = new Map<string, number>();
++  const dir = path.join(process.cwd(), "data", "routing");
++  for (const f of readdirSync(dir).filter((x) => /^training.*\.json$/.test(x))) {
++    for (const row of JSON.parse(readFileSync(path.join(dir, f), "utf8")) as { q: string }[]) {
++      if (!/[A-Z]/.test(row.q.slice(1))) continue;
++      for (const w of new Set(row.q.split(/[^A-Za-z]+/).filter(Boolean))) {
++        const l = w.toLowerCase();
++        if (!proper.has(l)) continue;
++        const m = w === l ? lower : capital;
++        m.set(l, (m.get(l) ?? 0) + 1);
++      }
++    }
++  }
++  everyday = new Set(
++    [...lower].filter(([w, n]) => n >= EVERYDAY_MIN && n >= (capital.get(w) ?? 0) && isPersonOrPlaceName(entriesForEnglish(w)[0] ?? "")).map(([w]) => w),
++  );
++  return everyday;
++}
++
++/**
++ * The stems of everyday-word names (everydayWordNames) that a question writes only lower-case while it capitalises other
++ * words after its first letter: there they are the ordinary word ("my nephew's first job"), not the name. A question
++ * written all in lower case says nothing either way, and keeps both readings.
++ */
++export function namesReadAsWords(question: string): Set<string> {
++  const out = new Set<string>();
++  if (!/[A-Z]/.test(question.slice(1).replace(/\bI\b/g, ""))) return out;
++  const names = everydayWordNames();
++  const tokens = question.split(/[^A-Za-z]+/).filter(Boolean);
++  for (const w of new Set(tokens.map((t) => t.toLowerCase()))) {
++    if (!names.has(w)) continue;
++    if (tokens.some((t) => t.toLowerCase() === w && t !== w)) continue;
++    out.add(stem(w));
++  }
++  return out;
++}
+diff --git a/src/server/services/biblical-ai-retrieval.ts b/src/server/services/biblical-ai-retrieval.ts
+index bf770cb0..d1704599 100644
+--- a/src/server/services/biblical-ai-retrieval.ts
++++ b/src/server/services/biblical-ai-retrieval.ts
+@@ -19,10 +19,11 @@ import { correctSpelling } from "@/server/bible/spelling";
+ import { getPassage, passageText } from "@/server/bible/text";
+ import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse, wordFamily } from "@/server/bible/original-languages";
+ import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, glossNames, isLoanword, isOwnSpelling, isOwnSpellingOf, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
+-import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
++import { namesReadAsWords, questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
+ import { weighsTeacherOfToday } from "./biblical-ai-routing";
+ import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex, versesEchoed, versesQuoted } from "@/server/bible/verse-index";
+ import { crossReferenceConsensus, fuseCandidates, nameChapters, topicNeighbours, type RankedList } from "@/server/bible/candidate-expansion";
++import { distinctiveMatches, distinctiveWords, RELEVANCE } from "@/server/bible/candidate-relevance";
+ 
+ /*
+  * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
+@@ -612,10 +613,14 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
+       testing.slice(0, lead).forEach((r, i) => push(parseReference(r), 830 - i, "topic"));
+     }
+     // Topics the question names (an alias whole), then topics whose name and passages cover most of its wording.
+-    const namedAll = matchTopics(question, EXPANSION_TOPICS, termWeight);
++    // A name of the Bible that members also use as an everyday word, written as that word ("my nephew's first job" in a
++    // question that capitalises its names), names no topic by itself (retrieval round 3: the man Job).
++    const asWords = RELEVANCE.everydayNames ? namesReadAsWords(asked) : new Set<string>();
++    const notAsWords = (m: { stems?: string[] }) => !m.stems?.length || !m.stems.every((s) => asWords.has(s));
++    const namedAll = matchTopics(question, EXPANSION_TOPICS, termWeight).filter(notAsWords);
+     const named = namedAll.slice(0, maxTopics);
+     // Ranked only on the wording the named topics leave unexplained.
+-    const rankedAll = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, EXPANSION_TOPICS, 0.5, named);
++    const rankedAll = opts.useTopicRanking === false ? [] : rankTopics(question, termWeight, topicPassageWords, EXPANSION_TOPICS, 0.5, named).filter(notAsWords);
+     const ranked = rankedAll.slice(0, maxTopics);
+     const own = [...named, ...ranked.filter((r) => !named.some((n) => n.topic.id === r.topic.id))].slice(0, maxTopics);
+     const carried = own.length || !isFollowUp || !lastPrevious ? [] : matchTopics(lastPrevious, 1, termWeight);
+@@ -776,7 +781,16 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
+     { name: "search", weight: EXPANSION_WEIGHTS.search, refs: searchList },
+   ];
+   // No cap per book: on the development set it changed nothing, and on a fresh set it cut short a story told in one book.
+-  fuseCandidates(lists, { exclude: chosenIds, max: 2 * lim.passages }).forEach((c, i) => push(c.ref, 600 - 2 * i, "expansion"));
++  // A candidate that only the word search proposes must share at least two distinctive words with the question (retrieval
++  // round 3): those sharing one were key passages 2 times in 120 on the development set, and most were unrelated
++  // ("perfect", "a year old"). Where another source agrees, one word is not asked for. The check never leaves a question
++  // with fewer than RELEVANCE.minPassages candidates: the first of those it held back make up the number.
++  const asked3 = distinctiveWords(question, termWeight);
++  const fused = fuseCandidates(lists, { exclude: chosenIds, max: 2 * lim.passages });
++  const onSubject = (c: (typeof fused)[number]) => c.from.some((n) => n !== "search") || distinctiveMatches(asked3, c.ref) >= RELEVANCE.searchOnlyMinWords;
++  const kept = fused.filter(onSubject);
++  const makeUp = fused.filter((c) => !onSubject(c)).slice(0, Math.max(0, RELEVANCE.minPassages - candidates.length - kept.length));
++  [...kept, ...makeUp].forEach((c, i) => push(c.ref, 600 - 2 * i, "expansion"));
+ 
+   // Assemble within the budget: most trusted first; a passage mostly covered by one already chosen is skipped.
+   candidates.sort((a, b) => b.priority - a.priority);
+@@ -965,7 +979,11 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
+     const targets = chosen.filter((c) => c.source === "named" || c.source === "follow-up").map((c) => c.ref);
+     const support = new Set(lists.filter((l) => l.name !== "search").flatMap((l) => l.refs.flatMap((r) => verseIds(r))));
+     const from = targets.length ? targets : chosen.map((c) => c.ref);
+-    for (const r of crossReferenceConsensus(from, { support, exclude: covered, versesPer: targets.length ? 2 : 6, max: 4 * lim.crossRefs })) {
++    // A cross reference must share a distinctive word with the question, or be proposed by another source too (retrieval
++    // round 3): the references of a passage's first verses are often about something else ("Daniel had a dream" for a
++    // question on the Son of Man).
++    const related = (r: ScriptureRef) => distinctiveMatches(asked3, r) >= RELEVANCE.crossReferenceMinWords || verseIds(r).some((n) => support.has(n));
++    for (const r of crossReferenceConsensus(from, { support, exclude: covered, versesPer: targets.length ? 2 : 6, max: 4 * lim.crossRefs }).filter(related)) {
+       if (crossRefs.length >= lim.crossRefs) break;
+       add(r, 6, crossRefs);
+     }
+diff --git a/tests/unit/biblical-ai-retrieval-relevance.test.ts b/tests/unit/biblical-ai-retrieval-relevance.test.ts
+new file mode 100644
+index 00000000..de08ce0e
+--- /dev/null
++++ b/tests/unit/biblical-ai-retrieval-relevance.test.ts
+@@ -0,0 +1,90 @@
++import { afterEach, describe, expect, it } from "vitest";
++import { parseReference } from "@/lib/bible/reference";
++import { distinctiveMatches, distinctiveWords, RELEVANCE } from "@/server/bible/candidate-relevance";
++import { everydayWordNames, namesReadAsWords, termWeight } from "@/server/bible/question-vocabulary";
++import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
++
++/**
++ * Phase 5, retrieval round 3: the relevance checks on the weaker candidates (candidate-relevance.ts) and the names that
++ * members also use as everyday words (question-vocabulary.ts). Every question here was written for these tests; none
++ * comes from an evaluation set.
++ */
++
++const ref = (r: string) => parseReference(r)!;
++const sent = (question: string, depth: "quick" | "standard" | "deep" = "standard") => retrieveScripture(question, { depth, areas: ["scripture"] }).references;
++const settings = { ...RELEVANCE };
++afterEach(() => {
++  Object.assign(RELEVANCE, settings);
++});
++
++describe("the distinctive words of a question", () => {
++  const words = distinctiveWords("My pastor said on Sunday that worrying about money is a sin. Is that true?", termWeight);
++
++  it("are its subject words, with the words of the BSB they stand for, not who said it or when", () => {
++    expect([...words.keys()]).toEqual(expect.arrayContaining(["worry", "money", "sin"]));
++    expect(words.get("worry")).toContain("anxious");
++    for (const aside of ["pastor", "sunday", "said"]) expect(words.has(aside)).toBe(false);
++  });
++
++  it("are counted in a passage once each, whichever form it uses", () => {
++    expect(distinctiveMatches(words, ref("Philippians 4:6-7"))).toBe(1);
++    expect(distinctiveMatches(words, ref("1 Timothy 6:6-10"))).toBeGreaterThanOrEqual(1);
++    expect(distinctiveMatches(words, ref("Exodus 12:1-5"))).toBe(0);
++    expect(distinctiveMatches(new Map(), ref("Philippians 4:6-7"))).toBe(0);
++  });
++
++  it("a word below the distinctive weight does not count", () => {
++    expect(distinctiveWords("What does it mean and why is it so?", termWeight).size).toBe(0);
++  });
++});
++
++describe("a passage proposed by the word search alone, or a lone cross reference", () => {
++  it("is not given when it shares only one word with the question (\"cross\" is not the crucifixion)", () => {
++    const got = sent("Is it okay for a Christian to get a tattoo of a cross?");
++    expect(got).toContain("Leviticus 19:26–28");
++    expect(got).not.toContain("Mark 15:22–34");
++  });
++
++  it("is still given to make up the fewest passages a question is given, so no question is left with none", () => {
++    const question = "Should Christians celebrate Halloween?";
++    const checked = sent(question);
++    expect(checked.length).toBeGreaterThanOrEqual(RELEVANCE.minPassages);
++    Object.assign(RELEVANCE, { searchOnlyMinWords: 0, crossReferenceMinWords: 0 });
++    expect(sent(question).length).toBeGreaterThan(checked.length);
++  });
++
++  it("the checks hold no more than the limits and give the same passages each time", () => {
++    for (const question of ["How should I pray when I feel nothing at all?", "What does the Bible say about cremation versus burial?"]) {
++      const a = sent(question, "quick");
++      expect(a.length).toBeLessThanOrEqual(5);
++      expect(sent(question, "quick")).toEqual(a);
++    }
++  });
++});
++
++describe("a name of the Bible that members also use as an everyday word", () => {
++  it("is found in members' own questions: \"job\", not names they only use as names", () => {
++    const names = everydayWordNames();
++    expect(names.has("job")).toBe(true);
++    for (const name of ["satan", "pilate", "david", "moses", "deity", "hesed"]) expect(names.has(name)).toBe(false);
++  });
++
++  it("is read as the word when a question that capitalises its names writes it lower-case", () => {
++    expect([...namesReadAsWords("My nephew just started his first job at a warehouse. How should he act?")]).toEqual(["job"]);
++    expect(namesReadAsWords("Why did God let Job suffer?").size).toBe(0);
++    // A question all in lower case (a capital "I" aside) says nothing either way.
++    expect(namesReadAsWords("i lost my job and I don't know what to do").size).toBe(0);
++  });
++
++  it("then names no topic: a question about a first job is not given the book of Job", () => {
++    const work = sent("My nephew just started his first job at a warehouse and his manager mocks his faith. How should he respond?");
++    expect(work.some((r) => r.startsWith("Job "))).toBe(false);
++    expect(work).toContain("Matthew 5:10–12");
++    expect(sent("Why did God let Job suffer so much?").filter((r) => r.startsWith("Job ")).length).toBeGreaterThanOrEqual(2);
++  });
++
++  it("can be switched off, as for measurement", () => {
++    Object.assign(RELEVANCE, { everydayNames: false });
++    expect(sent("My nephew just started his first job at a warehouse and his manager mocks his faith. How should he respond?").some((r) => r.startsWith("Job "))).toBe(true);
++  });
++});
