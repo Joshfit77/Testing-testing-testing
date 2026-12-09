@@ -419,6 +419,71 @@ export function scaledGlobalBudget(i: ScaledGlobalBudgetInput): ScaledGlobalBudg
   return { micros: Math.min(cap, Math.max(nonNeg(i.floorMicros), neededMicros)), neededMicros, capped: neededMicros > cap };
 }
 
+export interface AppWideBudgetInput {
+  /** F: the app-wide monthly budget never goes below this (AI_GLOBAL_MONTHLY_BUDGET_USD). */
+  floorMicros: number;
+  /** C: nor above this, whatever the counts (the founder's absolute ceiling, itself bounded by the deployment). */
+  hardCapMicros: number;
+  /** A: each Pro member's monthly money budget (AI_MEMBER_MONTHLY_BUDGET_USD). */
+  memberMonthlyMicros: number;
+  /** P: members whose AI comes from a payment (the month's highest count). */
+  paidMembers: number;
+  /** u: the authorised utilisation factor, applied to paying members only (at least 1). */
+  utilisation: number;
+  /** A_free: a Free member's own monthly money budget for Biblical AI. */
+  freeMemberMonthlyMicros: number;
+  /** N_free: other members who used AI this month (the month's highest count). */
+  freeAiMembers: number;
+  /** N_free_cap: at most this many of them are budgeted for. */
+  freeCap: number;
+  /** T: members given AI without a payment (admin grants, trials, testers; the month's highest count). */
+  grantedMembers: number;
+  /** T_cap: at most this many of them are budgeted for. */
+  grantedCap: number;
+}
+
+export interface AppWideBudget {
+  /** The app-wide monthly budget to enforce. */
+  micros: number;
+  /** ⌈u × A × P + A_free × min(N_free, N_free_cap) + A × min(T, T_cap)⌉, in whole dollars. */
+  neededMicros: number;
+  /** True when C is below what the members need: the AI could stop for everyone before the month ends. */
+  capped: boolean;
+  /** The three terms, before rounding. */
+  paidMicros: number;
+  freeMicros: number;
+  grantedMicros: number;
+  /** min(N_free, N_free_cap) and min(T, T_cap). */
+  freeCounted: number;
+  grantedCounted: number;
+}
+
+/**
+ * The app-wide monthly budget in scaled mode (docs/phase-5/APP-WIDE-AI-BUDGET.md):
+ *
+ *   min(C, max(F, ⌈u × A × P + A_free × min(N_free, N_free_cap) + A × min(T, T_cap)⌉))
+ *
+ * Paying members get their whole allowance times the authorised utilisation factor; members given AI without a payment
+ * and Free members who used AI are budgeted at their own allowance, each only up to a cap, so many new free accounts or
+ * grants cannot raise it far; and C bounds it whatever the counts say. C = 0 stops AI for everyone. Negative or
+ * non-finite counts and caps count as none; a factor below 1 (or not a number) is the default 1.2.
+ */
+export function appWideMonthlyBudget(i: AppWideBudgetInput): AppWideBudget {
+  const nonNeg = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const whole = (v: number) => Math.floor(nonNeg(v));
+  const u = Number.isFinite(i.utilisation) && i.utilisation >= 1 ? i.utilisation : GLOBAL_BUDGET_HEADROOM;
+  const member = nonNeg(i.memberMonthlyMicros);
+  const freeCounted = Math.min(whole(i.freeAiMembers), whole(i.freeCap));
+  const grantedCounted = Math.min(whole(i.grantedMembers), whole(i.grantedCap));
+  // Rounded to whole micros first, so floating-point noise (1.2 × 1,900,000 × 1,000) never adds a dollar.
+  const paidMicros = Math.round(u * member * whole(i.paidMembers));
+  const freeMicros = Math.round(nonNeg(i.freeMemberMonthlyMicros) * freeCounted);
+  const grantedMicros = Math.round(member * grantedCounted);
+  const neededMicros = Math.ceil((paidMicros + freeMicros + grantedMicros) / MICROS_PER_USD) * MICROS_PER_USD;
+  const cap = nonNeg(i.hardCapMicros);
+  return { micros: Math.min(cap, Math.max(nonNeg(i.floorMicros), neededMicros)), neededMicros, capped: neededMicros > cap, paidMicros, freeMicros, grantedMicros, freeCounted, grantedCounted };
+}
+
 /** Thresholds newly crossed when spend moves from `before` to `after`. */
 export function crossedThresholds(beforeMicros: number, afterMicros: number, budgetMicros: number): number[] {
   const b = percentOf(beforeMicros, budgetMicros);

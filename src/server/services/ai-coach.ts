@@ -262,7 +262,8 @@ async function reserveUsage(
   /** A feature's own, smaller per-member money budget (AllowanceOverride). */
   memberBudgetMicros?: number,
 ): Promise<{ usageId: string; tier: ModelTier; downgradeReason: DowngradeReason | null }> {
-  // Fixed by default; with AI_GLOBAL_BUDGET_MODE=scaled the app-wide figures follow the number of members (ai-budget.ts).
+  // Fixed by default; in scaled mode (both keys: the deployment's hard cap and the administrators' setting) the app-wide
+  // figures follow the number of paying members (ai-budget.ts).
   const budget = await resolveAiBudget();
   const { data, error } = await getServiceSupabase().rpc("reserve_ai_usage", {
     p_user_id: userId,
@@ -291,6 +292,8 @@ async function reserveUsage(
     const msg = error?.message ?? "";
     const renews = allowanceRenewsOn(new Date());
     // Running out of AI never touches the rest of the app; the messages say so.
+    // The administrators' emergency stop (migration 112): refused in the database, for everyone, until it is lifted.
+    if (msg.includes("ai_emergency_stop")) throw new AiError("disabled", "AI features are paused for everyone right now. Everything else in the app keeps working as usual.");
     if (msg.includes("ai_in_flight")) throw new AiError("in_progress", "Your previous AI request is still being answered. Please wait for it to finish.", 15);
     if (msg.includes("ai_budget_user"))
       throw new AiError("budget_member", `This month's AI capacity is used up early, because of several unusually long requests. It renews on ${renews}; nothing extra is charged and everything else in the app keeps working.`);

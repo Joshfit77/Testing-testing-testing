@@ -126,9 +126,14 @@ describe.skipIf(!available)("scaled app-wide AI budget (count_ai_budget_members)
     try {
       const { coachTurn } = await import("@/server/services/ai-coach");
       const { resetAiBudgetCountCache, aiBudgetConfig, defaultDailyBudgetMicros } = await import("@/server/services/ai-budget");
-      const { scaledGlobalBudget } = await import("@/lib/domain/ai-economics");
+      const { appWideMonthlyBudget } = await import("@/lib/domain/ai-economics");
+      const { AI_BUDGET_SETTING_DEFAULTS } = await import("@/lib/domain/ai-budget-settings");
       const { FREE_MEMBER_BUDGET_MICROS } = await import("@/lib/biblical-ai/config");
       resetAiBudgetCountCache();
+      // Since migration 112 scaled mode counts paying members only (an admin grant is budgeted only up to T_cap, 0 by
+      // default), so this member pays through Stripe.
+      expect((await svc.from("subscriptions").insert({ user_id: pro.id, stripe_subscription_id: `sub_scaled_pro_${pro.id.slice(0, 8)}`, plan: "pro", status: "active", current_period_end: new Date(Date.now() + 20 * 86_400_000).toISOString() })).error).toBeNull();
+      expect((await svc.from("user_entitlements").upsert({ user_id: pro.id, plan: "pro", source: "stripe" }, { onConflict: "user_id" })).error).toBeNull();
       // Start from no spend this month and today (earlier suites' spend is put back by snapshotAiBudgets afterwards), so
       // the small scaled figure isn't already used up.
       const today = new Date().toISOString().slice(0, 10);
@@ -137,15 +142,22 @@ describe.skipIf(!available)("scaled app-wide AI budget (count_ai_budget_members)
       const { data: convo } = await svc.from("ai_conversations").insert({ user_id: pro.id, title: "Scaled budget" }).select("id").single();
       const result = await coachTurn({ supabase: pro.client, userId: pro.id, plan: "pro", conversationId: String(convo!.id), message: "How long should I rest?", mode: "chat" });
       expect(result).toBeTruthy();
-      const c = await count();
-      const expected = scaledGlobalBudget({
+      // The paid-only counts (migration 112) and the founder-approved formula, with the default u and caps (no settings row).
+      const r = await svc.rpc("count_ai_budget_members_by_source");
+      expect(r.error).toBeNull();
+      const c = (r.data as { paid_members: number; granted_members: number; free_ai_members: number }[])[0]!;
+      expect(Number(c.paid_members)).toBeGreaterThanOrEqual(1);
+      const expected = appWideMonthlyBudget({
         floorMicros: 10_000,
         hardCapMicros: 100_000_000_000,
         memberMonthlyMicros: aiBudgetConfig().memberMonthlyMicros,
-        aiPlanMembers: c.paid,
+        paidMembers: Number(c.paid_members),
+        utilisation: 1.2,
         freeMemberMonthlyMicros: FREE_MEMBER_BUDGET_MICROS,
-        freeAiMembers: c.free,
-        headroom: 1.2,
+        freeAiMembers: Number(c.free_ai_members),
+        freeCap: AI_BUDGET_SETTING_DEFAULTS.freeCap,
+        grantedMembers: Number(c.granted_members),
+        grantedCap: AI_BUDGET_SETTING_DEFAULTS.grantedCap,
       }).micros;
       expect(expected).toBeGreaterThan(10_000);
       const m = await svc.from("ai_budget_months").select("budget_micros").eq("month", month).single();

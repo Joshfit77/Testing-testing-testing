@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const logs: { error: string[]; info: string[] } = { error: [], info: [] };
-vi.mock("@/lib/supabase/server", () => ({ getServiceSupabase: () => ({}) }));
+// No administrator settings saved (migration 112): the settings read finds no row, so the environment's values apply.
+const noSettingsRow = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) };
+vi.mock("@/lib/supabase/server", () => ({ getServiceSupabase: () => noSettingsRow }));
 vi.mock("@/server/log", () => ({ logInfo: (scope: string) => logs.info.push(scope), logError: (scope: string) => logs.error.push(scope) }));
 
 const { aiBudgetConfig, resolveAiBudget, resetAiBudgetCountCache, MEMBER_COUNT_TTL_MS } = await import("@/server/services/ai-budget");
@@ -80,11 +82,13 @@ describe("resolveAiBudget", () => {
     vi.stubEnv("AI_GLOBAL_BUDGET_MODE", "scaled");
     vi.stubEnv("AI_GLOBAL_HARD_CAP_USD", "5000");
     const r = await resolveAiBudget(NOV, counter(1_000, 200));
-    // 1.2 x (1,000 x $1.90 + 200 x $0.30) = $2,352 (the member budget is $1.90 since 9 December 2026).
+    // 1.2 x 1,000 x $1.90 + 200 x $0.30 = $2,340 (the member budget is $1.90 since 9 December 2026). Since migration 112
+    // the factor u (1.2) applies to paying members only, as in the founder-approved formula; Free members who used AI
+    // are budgeted at their own $0.30, up to N_free_cap (default 1,000). Before, 1.2 x ($1,900 + $60) = $2,352.
     expect(FREE_MEMBER_BUDGET_MICROS).toBe(300_000);
     expect(r.mode).toBe("scaled");
-    expect(r.globalMonthlyMicros).toBe(2_352_000_000);
-    expect(r.globalDailyMicros).toBe(Math.ceil((2_352_000_000 * 2) / 30));
+    expect(r.globalMonthlyMicros).toBe(2_340_000_000);
+    expect(r.globalDailyMicros).toBe(Math.ceil((2_340_000_000 * 2) / 30));
     expect(r.scaling).toMatchObject({ aiPlanMembers: 1_000, freeAiMembers: 200, floorMicros: 100_000_000, hardCapMicros: 5_000_000_000, headroom: 1.2, capped: false, stale: false });
     // The member's own limits do not change.
     expect(r.memberMonthlyMicros).toBe(aiBudgetConfig(NOV).memberMonthlyMicros);
