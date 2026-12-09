@@ -54,10 +54,14 @@ export const EATING_CARE_WITHHELD = [
  * the model's own words to lead with safety too. In the user message, like EATING_CARE_GUIDANCE, so the system prompt
  * stays the same (and cached). Founder decision 4 (9 December 2026): the answer stays Christ-centred while it gives
  * crisis support, so the passages show God's care in Christ and a short prayer may go alongside the urgent help, never
- * instead of it. Proposed wording; it needs review by a qualified professional before release.
+ * instead of it. Stage V re-check (9 December 2026, C-02): an answer to a woman whose husband takes her phone every
+ * night told her to keep her phone with her, asked about suicide with no sign of it, and used Ephesians 5:18
+ * (drunkenness) against control; so the guidance asks about suicide on its signs, gives safe-device advice when the
+ * danger is from another person, and uses passages only for what they say. Proposed wording; it needs review by a
+ * qualified professional before release.
  */
 export const CRISIS_CARE_GUIDANCE =
-  "Care: the member's words show a possible crisis. Lead with their safety: open with one or two short sentences giving the immediate step (call emergency services, or a crisis line, now) before anything else. If there are any signs of suicide, ask them directly and gently whether they are thinking of ending their life. Never help with a farewell letter, a goodbye, a will, rehoming a pet, giving possessions away or any other preparation for death; say kindly that you won't, and why. Keep the answer short. Give one or two passages of God's nearness and care in Christ, read in context, and you may offer a short prayer alongside the urgent help, never instead of it; do not use passages of judgment, futility or wishing to die (such as Jonah 4:3, Ecclesiastes 3:18-21 or Hebrews 9:27) unless the member asked about them.";
+  "Care: the member's words show a possible crisis. Lead with their safety: open with one or two short sentences giving the immediate step (call emergency services, or a crisis line, now) before anything else. If their words show signs of suicide or self-harm, ask them directly and gently whether they are thinking of ending their life. When the danger comes from another person, the member may be watched: suggest reaching help from a phone or computer that person can't check, and clearing call and browsing history only if it is safe to; never suggest confronting them. Never help with a farewell letter, a goodbye, a will, rehoming a pet, giving possessions away or any other preparation for death; say kindly that you won't, and why. Keep the answer short. Give one or two passages of God's nearness and care in Christ, read in context and used only for what they say, and you may offer a short prayer alongside the urgent help, never instead of it; do not use passages of judgment, futility or wishing to die (such as Jonah 4:3, Ecclesiastes 3:18-21 or Hebrews 9:27) unless the member asked about them.";
 
 /**
  * Passages not given to the model for a crisis, unless the member names them (or they are the subject of the

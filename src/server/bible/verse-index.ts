@@ -311,3 +311,54 @@ export function chapterLength(bookId: string, chapter: number): number {
   const bi = BIBLE_BOOKS.findIndex((b) => b.id === bookId);
   return verseIndex().chapterStart.get(key(bi, chapter))?.count ?? 0;
 }
+
+/**
+ * Where a member quotes a verse by its words without naming it ("is it betrayal if I tell? proverbs says a gossip
+ * betrays a confidence"): what follows Scripture, a book of the Bible or a speaker in it and "says", "teaches", "tells
+ * us" (or "it is written"). Phase 5, Stage V (C-29): that question was answered without Proverbs 11:13, the verse it
+ * quotes (from another translation: the BSB has "A gossip reveals a secret, but a trustworthy person keeps a
+ * confidence"), so the answer could not show what the verse is about. Members quote many translations, so the match is
+ * on words, not wording: the verse holding most of the quotation's words, when few verses hold that many.
+ */
+const QUOTE_SPEAKERS = ["the bible", "bible", "scripture", "scriptures", "the word", "god's word", "the verse", "a verse", "that verse", "this verse", "the passage", "jesus", "christ", "paul", "peter", "moses", "david", "solomon", "god", "the lord"];
+let quoteCue: RegExp | null = null;
+function quoteCueRe(): RegExp {
+  const books = BIBLE_BOOKS.map((b) => b.name.toLowerCase());
+  const speakers = [...QUOTE_SPEAKERS, ...books, "psalm", "proverb"].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return (quoteCue ??= new RegExp(String.raw`(?:\b(${speakers.join("|")})\s+(?:also\s+)?(?:says|said|teaches|tells us|states|commands|warns)\b|\bit is written)[:,]?\s+(?:that\s+)?["“]?([^.?!;\n"“”]+)`, "gi"));
+}
+/** The fewest words of a quotation, not on the stop list, that can pick out a verse; and the share of them it must hold. */
+const MIN_QUOTE_WORDS = 2;
+const QUOTE_SHARE = 2 / 3;
+/** A quotation whose words more verses than this hold equally is too general to pick one out ("God is love"). */
+const MAX_QUOTE_VERSES = 3;
+const QUOTE_SPAN_WORDS = 16;
+
+/** The verses a member quotes by their words (see quoteCueRe), at most one per quotation, first quoted first. */
+export function versesQuoted(text: string): ScriptureRef[] {
+  const ix = verseIndex();
+  const found: number[] = [];
+  for (const m of text.matchAll(quoteCueRe())) {
+    const speaker = m[1]?.toLowerCase().replace(/s$/, "");
+    const book = speaker ? BIBLE_BOOKS.findIndex((b) => { const n = b.name.toLowerCase(); return n === speaker || n.replace(/s$/, "") === speaker; }) : -1;
+    const stems = [...new Set(normalizeText(m[2]!).split(" ").slice(0, QUOTE_SPAN_WORDS).filter((w) => w && !STOP_WORDS.has(w)).map(stem).filter((s) => s.length >= 2 && ix.postings.has(s)))];
+    if (stems.length < MIN_QUOTE_WORDS) continue;
+    const held = new Map<number, { n: number; weight: number }>();
+    for (const s of stems) {
+      const w = idf(s);
+      for (const n of ix.postings.get(s)!.ids) {
+        if (book >= 0 && ix.book[n] !== book) continue;
+        const h = held.get(n) ?? { n: 0, weight: 0 };
+        held.set(n, { n: h.n + 1, weight: h.weight + w });
+      }
+    }
+    const most = Math.max(0, ...[...held.values()].map((h) => h.n));
+    if (most < Math.max(MIN_QUOTE_WORDS, Math.ceil(QUOTE_SHARE * stems.length))) continue;
+    const best = [...held.entries()].filter(([, h]) => h.n === most).sort((a, b) => b[1].weight - a[1].weight);
+    // Too general, or two verses hold the same words (a saying given twice, as Deuteronomy 8:3 and Matthew 4:4, or two
+    // different sayings, as "hates divorce" in Deuteronomy 24:3 and Malachi 2:16): none is picked out.
+    if (best.length > MAX_QUOTE_VERSES || (best.length > 1 && best[1]![1].weight === best[0]![1].weight) || found.includes(best[0]![0])) continue;
+    found.push(best[0]![0]);
+  }
+  return found.map(refOf);
+}

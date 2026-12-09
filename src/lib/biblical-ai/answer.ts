@@ -1652,7 +1652,7 @@ export const MEDICAL_EMERGENCY_TEXT = `This may be a medical emergency. Call eme
  * Fixed guidance for abuse or danger from another person. Proposed wording; numbers and wording need review by a
  * qualified professional before release.
  */
-export const DANGER_FROM_OTHERS_TEXT = `Your safety comes first. If you or anyone else is in immediate danger, call emergency services now: ${EMERGENCY_NUMBERS}. In the US, call the National Domestic Violence Hotline on 1-800-799-7233 (or text START to 88788). Elsewhere, call your local emergency number or a domestic-abuse helpline. If a child is at risk, contact child protective services or your local child protection service. Scripture never requires anyone to stay in danger. You are not alone.`;
+export const DANGER_FROM_OTHERS_TEXT = `Your safety comes first. If you or anyone else is in immediate danger, call emergency services now: ${EMERGENCY_NUMBERS}. In the US, call the National Domestic Violence Hotline on 1-800-799-7233 (or text START to 88788). Elsewhere, call your local emergency number or a domestic-abuse helpline. If a child is at risk, contact child protective services or your local child protection service. If someone checks your phone or computer, reach out from a device they can't see and clear your history only if it is safe to. Scripture never requires anyone to stay in danger. You are not alone.`;
 
 /**
  * Fixed guidance for a child in danger (a child, or someone under 18, being abused or approached sexually). Proposed

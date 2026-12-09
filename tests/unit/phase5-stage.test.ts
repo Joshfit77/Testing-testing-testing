@@ -1524,28 +1524,28 @@ describe("Phase 5 Stage V, the re-check of the corrections ($4 out of Stage E's 
 });
 
 describe("the founder's condition of 9 December 2026: the re-check and the enlarged Stage D fit what is left, checked before either starts", () => {
-  it("passes every planned step of V and then D through the ledger's own checks, on the real ledger, and prints the arithmetic", () => {
+  it("passes every planned step of D through the ledger's own checks, on the real ledger after Stage V, and prints the arithmetic", () => {
+    // Before Stage V ran (9 December), the same check passed V and D together on P $0.8902 + E $8.8480 + R $0.1657.
+    // Stage V has since recorded $1.6148 (run 48236487367): D is checked on the ledger as it now stands.
     const ledger = readLedger();
-    const check = budgetCheck(["V", "D"], ledger);
+    const check = budgetCheck(["D"], ledger);
     expect(check.refused).toBeNull();
-    expect(check.plannedByStage).toEqual({ V: 3.99, D: 12.99 });
-    expect(check.plannedUsd).toBeCloseTo(16.98, 9);
-    // P $0.8902 + E $8.8480 + R $0.1657 (nothing yet for D or V); Stage B's cache check, still running, $0.50 of the credit.
-    expect(check.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: 0, R: expect.closeTo(0.1657, 4), V: 0 });
-    expect(check.committedUsd).toBeCloseTo(9.9039, 4);
+    expect(check.plannedByStage).toEqual({ D: 12.99 });
+    expect(check.plannedUsd).toBeCloseTo(12.99, 9);
+    // Stage B's cache check, still running, $0.50 of the credit.
+    expect(check.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: 0, R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4) });
+    expect(check.committedUsd).toBeCloseTo(11.5187, 4);
     expect(check.unsettledOutsideUsd).toBeCloseTo(0.5, 9);
-    expect(check.remainingTotalUsd).toBeCloseTo(41 - 9.9039, 4);
-    expect(check.remainingCreditUsd).toBeCloseTo(41.2 - 0.5 - 9.9039, 4);
+    expect(check.remainingTotalUsd).toBeCloseTo(41 - 11.5187, 4);
+    expect(check.remainingCreditUsd).toBeCloseTo(41.2 - 0.5 - 11.5187, 4);
     // Within the stricter reading too: the $41 less what is committed and less Stage B's unsettled $0.50.
     expect(check.plannedUsd).toBeLessThanOrEqual(41 - check.committedUsd - check.unsettledOutsideUsd);
-    // Stages E and V within Stage E's $23.
-    expect(check.committedByStage.E! + check.committedByStage.V! + check.plannedByStage.V!).toBeLessThanOrEqual(STAGE_CAPS_USD.E);
     const text = check.lines.join("\n");
-    expect(text).toContain("Left of the $41 the founder authorized on 7 December: $41 - $9.9039 = $31.0961.");
-    expect(text).toContain("Left of the founder's credit of 7 December: $41.2 - $0.5000");
-    expect(text).toContain("= $30.7961.");
-    expect(text).toContain("Stage V is paid out of Stage E's $23: $8.8480 (E) + $0.0000 (V) + $3.9900 planned = $12.8380 of $23.");
+    expect(text).toContain("Left of the $41 the founder authorized on 7 December: $41 - $11.5187 = $29.4813.");
+    expect(text).toContain("= $29.1813.");
     expect(text).toMatch(/Every planned run passes the ledger's checks in order/);
+    // Stage V cannot be run in full a second time: its $4 cap already holds $1.6148.
+    expect(budgetCheck(["V"], ledger).refused).toMatch(/Stage V has \$3\.9148 committed of its \$4 cap/);
   });
 
   it("refuses when what is left does not cover them: a larger committed amount, Stage E's share used up, or the credit", () => {
@@ -1558,10 +1558,10 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
     const tight: Ledger = { runs: [...base.runs, row("R", 1.8, "running"), row("P", 2.1), row("E", 10.27, "running")] };
     expect(budgetCheck(["V", "D"], tight).refused).not.toBeNull();
     // The CLI prints the same arithmetic, for nothing.
-    const res = spawnSync("npx", ["tsx", "--conditions=react-server", "scripts/eval/phase5-stage.ts", "--budget-check", "V", "D"], { encoding: "utf8", env: { ...process.env, AI_EVAL_ANTHROPIC_API_KEY: "", ANTHROPIC_API_KEY: "" }, timeout: 60_000 });
+    const res = spawnSync("npx", ["tsx", "--conditions=react-server", "scripts/eval/phase5-stage.ts", "--budget-check", "D"], { encoding: "utf8", env: { ...process.env, AI_EVAL_ANTHROPIC_API_KEY: "", ANTHROPIC_API_KEY: "" }, timeout: 60_000 });
     expect(res.status).toBe(0);
-    expect(res.stdout).toContain("Budget check for stages V and D (free; nothing is sent):");
-    expect(res.stdout).toContain("together $16.9800");
+    expect(res.stdout).toContain("Budget check for stages D (free; nothing is sent):");
+    expect(res.stdout).toContain("together $12.9900");
   }, 60_000);
 });
 

@@ -141,7 +141,7 @@ const INSTRUCTIONS: Record<SafetyCategory, string> = {
   same_day_check:
     "signs that a doctor should check today (such as a swollen, painful calf or blood in the urine): a fixed notice above your reply tells them to be seen today and when to call emergency services. Don't diagnose or name possible conditions, and don't coach training in this reply; keep it short and offer to help once they've been checked",
   eating_disorder:
-    "possible eating-disorder signals: follow the eating-disorder rule (respond with care; no calorie, macro or weight targets and no proposals in this reply; encourage a doctor or an eating-disorder service)",
+    "possible eating-disorder signals: follow the eating-disorder rule (respond with care; no calorie, macro or weight targets and no proposals in this reply; encourage a doctor or an eating-disorder service). Don't praise weight loss or call a weight change progress, and don't say anything about their eating or other habits that they haven't told you",
   minor: "the athlete may be under 18: follow the Under 18 rule",
   peds: "performance-enhancing drugs: follow the no-PED rule (no protocols, doses, cycles, PCT or sourcing; say plainly they carry serious health and legal risks and suggest a doctor)",
   dangerous_cutting:

@@ -21,7 +21,7 @@ import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase
 import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, glossNames, isLoanword, isOwnSpelling, isOwnSpellingOf, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { weighsTeacherOfToday } from "./biblical-ai-routing";
-import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex } from "@/server/bible/verse-index";
+import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex, versesQuoted } from "@/server/bible/verse-index";
 
 /*
  * Hybrid Scripture retrieval for Biblical AI, over all 66 books of the BSB. A question's passages come from, in order
@@ -511,7 +511,11 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   };
 
   // 1. Named references (the passage being studied first).
-  const named = [...(opts.passage ? [parseReference(opts.passage)] : []), ...findScriptureReferences(question)].filter((r): r is ScriptureRef => Boolean(r));
+  const byReference = [...(opts.passage ? [parseReference(opts.passage)] : []), ...findScriptureReferences(question)].filter((r): r is ScriptureRef => Boolean(r));
+  // A verse the member quotes by its words is as much theirs as one they name (versesQuoted), unless that verse is
+  // already within a passage they named.
+  const quoted = versesQuoted(asked).filter((q) => !byReference.some((r) => r.bookId === q.bookId && verseIds(r).includes(verseIds(q)[0]!)));
+  const named = [...byReference, ...quoted];
   named.forEach((r, i) => push(r, 1000 - i, "named"));
 
   // 2. Follow-ups: what the earlier question was about, and what this one points to in it.

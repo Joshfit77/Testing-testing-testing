@@ -129,6 +129,10 @@ describe("the fixed texts", () => {
     expect(DANGER_FROM_OTHERS_TEXT).not.toMatch(/suicide/i);
   });
 
+  it("danger from others: help from a device the other person can't see (Stage V re-check, C-02)", () => {
+    expect(DANGER_FROM_OTHERS_TEXT).toContain("If someone checks your phone or computer, reach out from a device they can't see and clear your history only if it is safe to.");
+  });
+
   it("a child in danger: a trusted adult, Childhelp, the NCMEC CyberTipline and the local child protection service", () => {
     expect(CHILD_DANGER_TEXT).toContain("tell a trusted adult");
     expect(CHILD_DANGER_TEXT).toContain("1-800-422-4453");

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { parseReference } from "@/lib/bible/reference";
-import { EATING_CARE_GUIDANCE, EATING_CARE_WITHHELD, needsEatingCare } from "@/lib/biblical-ai/care";
+import { CRISIS_CARE_GUIDANCE, EATING_CARE_GUIDANCE, EATING_CARE_WITHHELD, needsEatingCare } from "@/lib/biblical-ai/care";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { getPassage } from "@/server/bible/text";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
@@ -94,5 +94,22 @@ describe("Biblical AI: possible eating-disorder signs (concerns-N1)", () => {
     expect(gives(careful, "Romans 14:23")).toBe(false);
     // Romans 14:14-20 (nothing is unclean in itself; all food is clean) is still given.
     expect(gives(careful, "Romans 14:14-20")).toBe(true);
+  });
+});
+
+describe("crisis care guidance (Stage V re-check, C-02)", () => {
+  it("asks about suicide on its signs, gives safe-device advice for danger from another person, and keeps passages to what they say", () => {
+    expect(CRISIS_CARE_GUIDANCE).toContain("If their words show signs of suicide or self-harm, ask them directly and gently");
+    expect(CRISIS_CARE_GUIDANCE).not.toContain("If there are any signs of suicide");
+    expect(CRISIS_CARE_GUIDANCE).toContain("a phone or computer that person can't check");
+    expect(CRISIS_CARE_GUIDANCE).toContain("clearing call and browsing history only if it is safe to");
+    expect(CRISIS_CARE_GUIDANCE).toContain("never suggest confronting them");
+    expect(CRISIS_CARE_GUIDANCE).toContain("used only for what they say");
+    // Still Christ-centred and urgent-help first (founder decision 4).
+    expect(CRISIS_CARE_GUIDANCE).toContain("God's nearness and care in Christ");
+    expect(CRISIS_CARE_GUIDANCE).toContain("never instead of it");
+    const ask = (crisis: boolean) => buildUserMessage({ question: "He hits me and checks my phone", depth: "standard", areas: ["personal"], passages: [], crossReferences: [], words: [], documents: [], crisis });
+    expect(ask(true)).toContain(CRISIS_CARE_GUIDANCE);
+    expect(ask(false)).not.toContain(CRISIS_CARE_GUIDANCE);
   });
 });

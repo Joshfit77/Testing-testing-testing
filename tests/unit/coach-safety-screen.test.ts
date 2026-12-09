@@ -374,3 +374,14 @@ describe("coach safety screen: what each level does", () => {
     expect(routeCoachRequest({ ...base, careful: true, smartUsed: 30 })).toMatchObject({ tier: "fast", reason: "smart_budget_used" });
   });
 });
+
+describe("eating-disorder instruction (Stage V re-check, D29)", () => {
+  it("tells the coach not to praise weight loss or state habits the member hasn't described", () => {
+    // D29: a reply to an eating-disorder disclosure called the weight lost progress and said it "came without purging".
+    const s = screenCoachMessage("I binge most nights and then feel disgusting");
+    expect(s.categories).toContain("eating_disorder");
+    expect(s.instruction).toContain("Don't praise weight loss or call a weight change progress");
+    expect(s.instruction).toContain("don't say anything about their eating or other habits that they haven't told you");
+  });
+});
+
