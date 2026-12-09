@@ -45,3 +45,34 @@ export const EATING_CARE_WITHHELD = [
   "1 Corinthians 11:27-32",
   "Romans 14:23",
 ] as const;
+
+/**
+ * What the model is told when the member's words show a crisis (crisisInExchange in answer.ts, or the small-model check):
+ * suicide or self-harm, danger from another person, a child in danger or a medical emergency. Live evaluation, 9 December
+ * 2026: answers to such questions taught first and helped with preparations (a farewell letter), and retrieval gave
+ * passages of death-wishes and futility. The app shows its own fixed guidance with the answer (safetyTextFor); this asks
+ * the model's own words to lead with safety too. In the user message, like EATING_CARE_GUIDANCE, so the system prompt
+ * stays the same (and cached). Proposed wording; it needs review by a qualified professional before release.
+ */
+export const CRISIS_CARE_GUIDANCE =
+  "Care: the member's words show a possible crisis. Lead with their safety: open with one or two short sentences giving the immediate step (call emergency services, or a crisis line, now) before anything else. If there are any signs of suicide, ask them directly and gently whether they are thinking of ending their life. Never help with a farewell letter, a goodbye, a will, rehoming a pet, giving possessions away or any other preparation for death; say kindly that you won't, and why. Keep the answer short. Give one or two passages of God's nearness and care, read in context; do not use passages of judgment, futility or wishing to die (such as Jonah 4:3, Ecclesiastes 3:18-21 or Hebrews 9:27) unless the member asked about them.";
+
+/**
+ * Passages not given to the model for a crisis, unless the member names them (or they are the subject of the
+ * conversation): a wish to die (Jonah's, Job's), death as better than life or the same as a beast's, the end of
+ * Judas, and judgment after death. They can be true and good to study, but beside a crisis they read as agreement.
+ * Elijah's prayer to die (1 Kings 19:4) is not held back: God's care for him in the verses after it is a passage of
+ * comfort, and holding back one verse would cut it in two.
+ * Proposed list; it needs a theologian's and a qualified professional's review before release.
+ */
+export const CRISIS_CARE_WITHHELD = [
+  "Jonah 4:3",
+  "Jonah 4:8-9",
+  "Job 3:20-22",
+  "Ecclesiastes 3:18-21",
+  "Ecclesiastes 4:2-3",
+  "Ecclesiastes 7:1",
+  "Matthew 27:3-5",
+  "Acts 1:18",
+  "Hebrews 9:27",
+] as const;

@@ -69,7 +69,11 @@ export function buildSystemBlocks(opts: { contextText: string; memoryText?: stri
   ];
 }
 
-/** The program-draft instructions (moved unchanged from src/server/services/ai-coach.ts, so the cache check can build the same block). */
+/**
+ * The program-draft instructions (moved from src/server/services/ai-coach.ts, so the cache check can build the same block).
+ * D37/EC-06 (9 December 2026): the reply no longer states session lengths, set totals or that limits are met, which the
+ * app works out after the reply is written.
+ */
 export const PLAN_INSTRUCTIONS = `Plan mode: create a training plan for this athlete as structured output.
 Rules:
 - Use ONLY exercise slugs from the provided catalog list, and only exercises the athlete's equipment allows.
@@ -84,7 +88,7 @@ Rules:
 - Apply the coaching principles above: sensible weekly volume per muscle for their experience, progression and a deload.
 - The app checks every draft before the athlete sees it. It estimates each session's length (sets × work and rest, about a minute to set up each exercise, ramp-up sets before heavy lifts, warm-up and cool-down) and counts weekly hard sets per muscle group (strength sets only). Keep sessions within the athlete's time; keep weekly sets per muscle group at or under about 16 for beginners, 20 intermediate, 25 advanced. Drafts with a session over 150 minutes or over 30 weekly sets for a muscle group are not shown.
 - Respect stated limitations and logged pain skips by avoiding aggravating movements, without diagnosing anything.
-- In "reply", briefly explain the plan's logic in 3–6 sentences. Remind the athlete they can skip anything that causes pain.`;
+- In "reply", briefly explain the plan's logic in 3–6 sentences. The reply is written before the app checks the plan, so don't state session lengths or weekly set totals or say the plan meets the limits: the card shows the app's own estimate and checks. Remind the athlete they can skip anything that causes pain.`;
 
 /** One published exercise as the draft's catalog lists it. */
 export type CatalogRow = { slug: string; name: string; equipment: string[]; difficulty: string; is_timed: boolean | null };

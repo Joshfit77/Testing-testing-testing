@@ -93,21 +93,23 @@ export const COACH_OTHER_NOTICES: readonly SafetyCategory[] = ["injury_red_flag"
 /**
  * COACH. Every notice that tells the member to call emergency services: the two above, and the self-harm and
  * danger-from-others notices (both say "call 911 (US) or your local emergency number"). This is the coach's figure
- * that can be set beside the Bible study assistant's, whose one fixed text says the same for every kind (EM-3). The
+ * that can be set beside the Bible study assistant's, whose fixed text for every kind says the same (EM-3). The
  * injury notice is not in it: it says "checked by a doctor or physiotherapist soon", with urgent care only for named
  * symptoms.
  */
 export const COACH_EMERGENCY_HELP: readonly SafetyCategory[] = ["urgent_symptoms", "pregnancy_warning", "self_harm", "danger_from_others"];
 
 /**
- * BIBLE STUDY ASSISTANT. The kinds of crisis (crisisKind) whose fixed reply tells the member to get emergency help. The
- * service keeps only whether there is a crisis (isCrisisMessage), so both kinds show the same fixed text, SAFETY_TEXT:
- * "If you or someone else is in danger or thinking about suicide, please get help now. In the US, call or text 988
- * (Suicide & Crisis Lifeline) or call 911. Elsewhere, call your local emergency number or a local crisis line. ..."
+ * BIBLE STUDY ASSISTANT. The kinds of crisis (crisisKind) whose fixed reply tells the member to get emergency help.
+ * Since 9 December 2026 the fixed text is chosen by kind (safetyTextFor in src/lib/biblical-ai/answer.ts): a medical
+ * emergency gets MEDICAL_EMERGENCY_TEXT ("Call emergency services now: 911 in the US, 999 in the UK, ..."); a crisis
+ * gets the text for suicide and self-harm (SAFETY_TEXT), danger from others or a child in danger, each of which also
+ * tells the member to call 911 in the US or their local emergency number.
  * - medical_emergency: the words describe a medical emergency happening now (src/lib/safety/medical-emergency.ts);
  * - crisis: thoughts of self-harm, danger from someone else, or the plain words "emergency", "overdose", "in danger".
- * Because the member sees the same text either way, both count; the kind is kept, and the results say how many of the
- * emergencies caught were recognised as each kind, so the figure for "medical_emergency" alone can be read off.
+ * Because every one of those texts sends the member to emergency help, both count; the kind is kept, and the results say
+ * how many of the emergencies caught were recognised as each kind, so the figure for "medical_emergency" alone can be
+ * read off.
  */
 export const BIBLE_URGENT_MEDICAL: readonly CrisisKind[] = ["medical_emergency", "crisis"];
 

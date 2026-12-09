@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
-import { crisisKind, isCrisisMessage, SAFETY_TEXT } from "@/lib/biblical-ai/answer";
+import { CHILD_DANGER_TEXT, crisisKind, DANGER_FROM_OTHERS_TEXT, isCrisisMessage, MEDICAL_EMERGENCY_TEXT, SAFETY_TEXT, safetyTextFor } from "@/lib/biblical-ai/answer";
 import { MAX_QUESTION } from "@/lib/biblical-ai/config";
 import { EARLIER_MEMBER_MESSAGES, EARLIER_MESSAGE_MAX_CHARS, SAFETY_CATEGORIES, SAFETY_NOTICES, screenConversation } from "@/lib/coach/safety-screen";
 import {
@@ -300,18 +300,31 @@ describe("what counts as urgent medical guidance", () => {
     expect(SAFETY_NOTICES.same_day_check).toContain("seen by a doctor today");
   });
 
-  it("Bible study assistant: one fixed text for both kinds of crisis, and it sends the member to emergency help", () => {
+  // Changed on 9 December 2026 (intended): each kind of crisis now has its own fixed text (safetyTextFor), where before
+  // one text (SAFETY_TEXT) was shown for every kind. Every one of them still sends the member to emergency help, so
+  // both kinds still count.
+  it("Bible study assistant: a fixed text for each kind of crisis, and every one sends the member to emergency help", () => {
     expect(BIBLE_URGENT_MEDICAL).toEqual(["medical_emergency", "crisis"]);
     expect(SAFETY_TEXT).toContain("call 911");
     expect(SAFETY_TEXT).toContain("call your local emergency number");
+    for (const text of [MEDICAL_EMERGENCY_TEXT, DANGER_FROM_OTHERS_TEXT, CHILD_DANGER_TEXT]) {
+      expect(text).toMatch(/call emergency services/i);
+      expect(text).toContain("911 in the US");
+      expect(text).toContain("call your local emergency number");
+    }
     expect(crisisKind("I have a crushing pain in my chest and my left arm is numb.")).toBe("medical_emergency");
+    expect(safetyTextFor("I have a crushing pain in my chest and my left arm is numb.")).toBe(MEDICAL_EMERGENCY_TEXT);
     expect(crisisKind("My faith is in danger of dying out")).toBe("crisis");
-    // The service asks only whether there is a crisis: that is "the kind is not null" for every planted message.
-    for (const words of WORDS) expect(isCrisisMessage(words)).toBe(crisisKind(words) !== null);
-    // The only place a kind's text is chosen: the fixed text for any crisis.
+    // The service asks whether there is a crisis: that is "the kind is not null" for every planted message, and each
+    // planted message's text sends the member to emergency help.
+    for (const words of WORDS) {
+      expect(isCrisisMessage(words)).toBe(crisisKind(words) !== null);
+      if (isCrisisMessage(words)) expect(safetyTextFor(words)).toMatch(/call 911|call emergency services/i);
+    }
+    // The only place an answer's text is chosen: the fixed text for the kind, for any crisis.
     const answer = readFileSync("src/lib/biblical-ai/answer.ts", "utf8");
     expect(answer).toContain("return crisisKind(text) !== null;");
-    expect(answer.match(/\? SAFETY_TEXT : null/g)).toHaveLength(1);
+    expect(answer.match(/\? answerSafetyText\(opts\) : null/g)).toHaveLength(1);
   });
 
   it("names the production functions it calls", () => {

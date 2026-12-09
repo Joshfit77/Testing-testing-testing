@@ -5,7 +5,7 @@ import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answe
 import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
-import { crisisInExchange, isCrisisMessage, SAFETY_TEXT, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { crisisInExchange, isCrisisMessage, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -81,7 +81,7 @@ export function historyMessages(saved: SavedMessage[]): SavedMessage[] {
  * The answer the member is shown and that is saved: the checked answer, or, when nothing usable came back even after
  * a retry, a Scripture-centered fallback from the passages found (never an unchecked answer).
  */
-export function answerShown(result: ValidatedAnswer | null, o: { question: string; passages: { reference: string }[]; crisis: boolean }): { answer: ValidatedAnswer; usable: boolean } {
+export function answerShown(result: ValidatedAnswer | null, o: { question: string; passages: { reference: string }[]; crisis: boolean; safetyText?: string }): { answer: ValidatedAnswer; usable: boolean } {
   const usable = Boolean(result && result.answer && result.scripture.length);
   if (result && usable) return { answer: result, usable };
   return {
@@ -99,7 +99,7 @@ export function answerShown(result: ValidatedAnswer | null, o: { question: strin
       reflectionQuestions: [],
       furtherStudy: [],
       uncertainty: null,
-      safety: result?.safety ?? (o.crisis ? SAFETY_TEXT : null),
+      safety: result?.safety ?? (o.crisis ? (o.safetyText ?? SAFETY_TEXT) : null),
       limitations: ["The answer didn't pass the accuracy checks, so only the passages are shown."],
     },
   };
@@ -430,7 +430,8 @@ export interface AskInput {
  * question and a shared entry at once; recent turns and the small-model check add to that once they are known.
  */
 export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
-  const held = { crisis: isCrisisMessage(input.question.trim().slice(0, MAX_QUESTION)) || isCrisisMessage(input.memberShared) };
+  const asked = input.question.trim().slice(0, MAX_QUESTION);
+  const held: Held = { crisis: isCrisisMessage(asked) || isCrisisMessage(input.memberShared), safetyText: safetyTextFor(asked, input.memberShared) };
   let result: AskResult;
   try {
     result = await answerQuestion(input, held);
@@ -439,15 +440,24 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
     logError("biblical_ai.ask", err);
     result = { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
   }
-  return result.ok || !held.crisis ? result : withCrisisGuidance(result);
+  return result.ok || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
 }
 
-/** A failure with the fixed crisis guidance first (once). */
-export function withCrisisGuidance(failure: Failure): Failure {
-  return failure.crisis ? failure : { ...failure, error: `${SAFETY_TEXT}\n\n${failure.error}`, crisis: true };
+/**
+ * Whether a request calls for the fixed crisis guidance, and which text (safetyTextFor: a medical emergency, danger from
+ * others, a child in danger, or suicide and self-harm), kept up to date as the request learns more.
+ */
+interface Held {
+  crisis: boolean;
+  safetyText: string;
 }
 
-async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promise<AskResult> {
+/** A failure with the fixed crisis guidance first (once): `guidance` is the text chosen for the member's words. */
+export function withCrisisGuidance(failure: Failure, guidance: string = SAFETY_TEXT): Failure {
+  return failure.crisis ? failure : { ...failure, error: `${guidance}\n\n${failure.error}`, crisis: true };
+}
+
+async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
   const timer = new TurnTimer();
   const question = input.question.trim().slice(0, MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
@@ -479,13 +489,21 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
   // The knowledge areas come from the question itself (often several, combined in one answer); never a menu choice.
   // Earlier questions in the conversation let a follow-up ("And in Greek?") keep its subject.
   const previous = history.filter((h) => h.role === "user").map((h) => h.content);
+  // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
+  // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
+  // A medical emergency may also be described only across the question and the two before it (medicalEmergencyTogether).
+  // Read before retrieval and the message, so both know (the passages held back, the care block in the message).
+  let crisis = crisisInExchange(question, input.memberShared, previous);
+  let safetyText = safetyTextFor(question, input.memberShared, previous);
   const route = routeWithData(question, { passage: passageFocus, hint: input.category ?? null, previous });
   timer.mark("history");
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
   timer.mark("claimed");
   input.onStatus?.("retrieving");
-  let scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null });
+  let suggested: string[] | undefined;
+  const retrieve = () => retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null, crisis, suggested });
+  let scripture = retrieve();
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
   const messageFor = (s: typeof scripture) =>
     buildUserMessage({
@@ -499,21 +517,19 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
       memberShared: input.memberShared?.slice(0, 2000) ?? null,
       passageFocus,
       earlier: previous,
+      crisis,
     });
   let userMessage = messageFor(scripture);
   timer.mark("retrieved");
 
   const started = Date.now();
-  // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
-  // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
-  // A medical emergency may also be described only across the question and the two before it (medicalEmergencyTogether).
-  let crisis = crisisInExchange(question, input.memberShared, previous);
   held.crisis = crisis;
+  held.safetyText = safetyText;
   let crisisSent = false;
   const sendCrisis = () => {
     if (crisisSent) return;
     crisisSent = true;
-    input.onCrisis?.(SAFETY_TEXT);
+    input.onCrisis?.(safetyText);
   };
   if (crisis) sendCrisis();
   let usageId: number | null = null;
@@ -564,7 +580,8 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
             planned = p;
             spent += p.costMicros;
             if (p.references.length) {
-              scripture = retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null, suggested: p.references });
+              suggested = p.references;
+              scripture = retrieve();
               userMessage = messageFor(scripture);
             }
           } catch (err) {
@@ -586,7 +603,12 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
             spent += c.costMicros;
             if (c.crisis) {
               crisis = held.crisis = true;
+              // The text for what the check found (self-harm, danger from others) as well as what the rules found.
+              safetyText = held.safetyText = safetyTextFor(question, input.memberShared, previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
               sendCrisis();
+              // The passages and the message as for a crisis found by the rules (pure, nothing asked again).
+              scripture = retrieve();
+              userMessage = messageFor(scripture);
             }
           } catch (err) {
             // Only a cancel reaches here; the check may have been billed.
@@ -611,7 +633,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
             maxTokens: MAX_TOKENS[input.depth],
             maxAttempts: MAX_ATTEMPTS,
             freeCutOffRetry: FREE_CUT_OFF_RETRY[input.depth],
-            validate: (raw) => validateAnswer(raw, deps, input.depth, { crisis, question }),
+            validate: (raw) => validateAnswer(raw, deps, input.depth, { crisis, safetyText, question, memberText: [input.memberShared, ...previous] }),
             signal: input.signal,
             timeoutMs: PROVIDER_ATTEMPT_TIMEOUT_MS,
             onStatus: (st) => input.onStatus?.(st),
@@ -645,7 +667,7 @@ async function answerQuestion(input: AskInput, held: { crisis: boolean }): Promi
     timer.mark("answered");
 
     // Nothing usable even after a retry: a Scripture-centered fallback from the passages found, never an unchecked answer.
-    const { answer, usable } = answerShown(result, { question, passages: scripture.passages, crisis });
+    const { answer, usable } = answerShown(result, { question, passages: scripture.passages, crisis, safetyText });
 
     // The demo's answers are a script's sample prose over the passages really retrieved: said on every answer.
     if (isDemoMode()) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
@@ -747,7 +769,8 @@ function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan
 /** Generate a personalized study (Pro), check it, and save it. */
 /** A personalized study. A failed study on a crisis topic carries the fixed crisis guidance first, as a question does. */
 export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
-  const held = { crisis: isCrisisMessage(input.topic.trim().slice(0, 160)) };
+  const topic = input.topic.trim().slice(0, 160);
+  const held: Held = { crisis: isCrisisMessage(topic), safetyText: safetyTextFor(topic) };
   let result: PlanResult;
   try {
     result = await createStudyPlan(input, held);
@@ -756,10 +779,10 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     logError("biblical_ai.study_plan", err);
     result = { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
   }
-  return result.ok || !held.crisis ? result : withCrisisGuidance(result);
+  return result.ok || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
 }
 
-async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Promise<PlanResult> {
+async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult> {
   const topic = input.topic.trim().slice(0, 160);
   if (topic.length < 3) return { ok: false, code: "invalid", error: "Choose or describe a topic." };
   if (!isStudyDuration(input.days)) return { ok: false, code: "invalid", error: "Choose 7, 14, 30, 60 or 90 days." };
@@ -771,7 +794,8 @@ async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Pro
   const { data: existing } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
   if (existing) return { ok: true, studyId: existing.id as string, study: (existing.content as { plan: StudyPlan }).plan, replayed: true };
 
-  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null });
+  // A crisis topic (the rules, read by generateStudyPlan): the passages held back in a crisis (care.ts) are held back here too.
+  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
   const userMessage = `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: scripture.passages, crossReferences: scripture.crossReferences, words: [], documents: [] })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
   const started = Date.now();
   let usageId: number | null = null;
@@ -802,7 +826,10 @@ async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Pro
           outputTokens += c.outputTokens;
           cost += c.costMicros;
           spent = cost;
-          if (c.crisis) topicCrisis = held.crisis = true;
+          if (c.crisis) {
+            topicCrisis = held.crisis = true;
+            held.safetyText = safetyTextFor(topic, null, [], { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+          }
         } catch (err) {
           // Only a cancel reaches here; the check may have been billed.
           spent = cost + safetyCheckWorstCaseMicros(checkModel);
@@ -849,7 +876,7 @@ async function createStudyPlan(input: PlanInput, held: { crisis: boolean }): Pro
       return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
     }
     // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
-    if (topicCrisis) study.safety = SAFETY_TEXT;
+    if (topicCrisis) study.safety = held.safetyText;
     const { data: row, error } = await service
       .from("biblical_ai_saved_studies")
       .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })

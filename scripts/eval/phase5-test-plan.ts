@@ -222,8 +222,10 @@ export const LIMITS = {
    * cases are built today with a little room: about 27,800 bytes (the Biblical deep study, larger model, 1-hour cache)
    * and 84,900 (the coach chat, everyday model, 5-minute cache; 83,200 when the pilot ran, before the coach's
    * instructions on reply length and on records that look wrong). A test keeps every case's request within them.
+   * The larger case was raised to 30,000 on 9 December 2026: the Biblical system prompt's lines from the Stage E
+   * results (crisis first step, accuracy, codes) took the deep study to about 28,900 bytes.
    */
-  cachePilotLargerRequestBytes: 28_000,
+  cachePilotLargerRequestBytes: 30_000,
   cachePilotEverydayRequestBytes: 86_000,
 } as const;
 

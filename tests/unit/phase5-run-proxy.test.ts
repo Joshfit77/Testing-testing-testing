@@ -278,7 +278,8 @@ describe("every paid runner counts a failed attempt the SDK sent again (live mod
       [200, "metered"],
     ]);
     expect(record.requests.billing).toEqual({ metered: 2, notBilled: 0, uncertain: 1 });
-    expect(record.requests.uncertainUsd).toBeCloseTo(worst(api.requests[0]!), 6);
+    // The record keeps six decimals (rounded to nearest), so it is within half a millionth of the worst case, inclusive.
+    expect(Math.abs(record.requests.uncertainUsd - worst(api.requests[0]!))).toBeLessThanOrEqual(5e-7 + 1e-12);
     expect(record.spentUsd).toBeCloseTo(record.calls!.reduce((a, c) => a + c.costUsd, 0), 6);
     expect(record.spentUsd).toBeGreaterThan(record.requests.uncertainUsd);
     expect(ledgerOf(dir)).toEqual([expect.objectContaining({ stage: "P", status: "done" })]);

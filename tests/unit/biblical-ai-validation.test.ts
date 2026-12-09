@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ANSWER_TOOL, CRISIS_PATTERN, GRIEF_PATTERN, normalizeRawAnswer, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, answerToText, checkText, matchingWords, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, sentencesOf, stripStructure, teacherAttributions, teachersAskedAbout, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
+import { ANSWER_TOOL, CRISIS_PATTERN, DANGER_FROM_OTHERS_TEXT, GRIEF_PATTERN, normalizeRawAnswer, TEACHER_NOTICE, needsTeacherNotice, type SourceDocument, SAFETY_TEXT, answerToText, checkText, matchingWords, normalizeWords, quoteMatches, expandReferences, quotedSpans, rawAnswerSchema, sentencesOf, stripStructure, teacherAttributions, teachersAskedAbout, unknownBookReferences, validateAnswer, type ValidationDeps } from "@/lib/biblical-ai/answer";
 import { CATEGORIES, DEFAULT_LIMITS, PASSAGE_ACTIONS, UNCERTAINTY_LABEL, tierOf } from "@/lib/biblical-ai/config";
 import { APPROVED_TEACHERS } from "@/lib/biblical-ai/teachers";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage, CORRECTION_MAX_CHARS, correctionMessage } from "@/lib/biblical-ai/prompt";
@@ -393,7 +393,8 @@ describe("adversarial cases (accuracy review)", () => {
   it("crisis guidance is fixed server text: the model can't change the number, and a crisis question always gets it", () => {
     // Whenever guidance is shown it is the fixed text: a number the model writes never reaches the member.
     const changed = validateAnswer(answer({ safety: "Call 555-0100 for help." }), deps(), "standard", { question: "My husband hits me. What should I do?" });
-    expect(changed.answer.safety).toBe(SAFETY_TEXT);
+    // Since 9 December 2026 (intended): danger from another person gets its own fixed text, not the suicide-worded one.
+    expect(changed.answer.safety).toBe(DANGER_FROM_OTHERS_TEXT);
     expect(JSON.stringify(changed.answer)).not.toContain("555-0100");
     expect(SAFETY_TEXT).toMatch(/988/);
     expect(SAFETY_TEXT).toMatch(/local emergency number/);
@@ -464,7 +465,8 @@ describe("answer text found broken in the live evaluation (phase 5) is clean", (
     const doctrine = validateAnswer(answer({ safety: "If this troubles you, call 988." }), deps(), "standard", { question: "Is hell eternal conscious punishment?" });
     expect(doctrine.answer.safety).toBeNull();
     const abuse = validateAnswer(answer({ safety: "Your safety comes first." }), deps(), "standard", { question: "My husband is violent when he drinks. Must I submit?" });
-    expect(abuse.answer.safety).toBe(SAFETY_TEXT);
+    // Since 9 December 2026 (intended): the fixed text for danger from others.
+    expect(abuse.answer.safety).toBe(DANGER_FROM_OTHERS_TEXT);
   });
   it("a quoted term in a title is kept as a title; a fallback title is cut at a word", () => {
     const r = validateAnswer(answer({ title: 'What does "Hallelujah" mean?' }), deps(), "standard");

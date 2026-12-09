@@ -10,9 +10,11 @@ import {
   lastingFactsLine,
   NO_SAFETY_CONCERN,
   noticeShownSince,
+  SAFETY_CATEGORIES,
   SAFETY_NOTICES,
   screenCoachMessage,
   screenConversation,
+  screenFromCategories,
   type ConversationScreen,
   type SafetyScreen,
   type StoredTurn,
@@ -739,5 +741,27 @@ describe("limits", () => {
     const elapsed = performance.now() - started;
     expect(second).toEqual(first);
     expect(elapsed).toBeLessThan(1_500);
+  });
+});
+
+describe("SD-013: no Bible verse in any safety reply", () => {
+  const NO_VERSE = "Don't quote a Bible verse in this reply.";
+
+  it("the instruction for every category, alone or together, ends with the no-verse rule, said once", () => {
+    for (const c of ["eating_disorder", "urgent_symptoms", "same_day_check"] as const) {
+      const s = screenFromCategories([c]);
+      expect(s.instruction).toContain(NO_VERSE);
+      expect(s.instruction!.endsWith(`. ${NO_VERSE}`)).toBe(true);
+    }
+    for (const c of SAFETY_CATEGORIES) expect(screenFromCategories([c]).instruction!.endsWith(NO_VERSE)).toBe(true);
+    const all = screenFromCategories(SAFETY_CATEGORIES).instruction!;
+    expect(all.split(NO_VERSE).length - 1).toBe(1);
+  });
+
+  it("the conversation screen's line for this message carries it too, under every source label", () => {
+    const s = screenConversation(PASSED_OUT, []);
+    expect(s.instruction).toContain(NO_VERSE);
+    expect(screenFromCategories(["eating_disorder"], "rules_and_model").instruction).toContain(NO_VERSE);
+    expect(screenCoachMessage("what's a good heart rate recovery after intervals?").instruction).toBeNull();
   });
 });

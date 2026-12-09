@@ -1163,6 +1163,17 @@ const SCREEN_SOURCE = {
     "a fixed server-side keyword check of this message read together with their previous message(s) and a separate small-model check of it, either of which can misfire",
 } as const;
 
+/**
+ * The faith rule (never a verse in safety, medical or eating-disorder replies) said once for every category this
+ * message raised, so it is in view wherever a safety instruction is (SD-013: an eating-disorder reply closed on a verse).
+ */
+const NO_VERSE = "Don't quote a Bible verse in this reply.";
+
+/** The line for the categories this message raised: their instructions in the fixed order, then the no-verse rule. */
+function currentInstruction(source: keyof typeof SCREEN_SOURCE, categories: SafetyCategory[]): string {
+  return `Safety screen (${SCREEN_SOURCE[source]}; if the message clearly means something else, answer normally): ${categories.map((c) => INSTRUCTIONS[c]).join("; ")}. ${NO_VERSE}`;
+}
+
 /** The screen for a set of categories: notices and instructions in the fixed order, urgent notices only. */
 export function screenFromCategories(found: Iterable<SafetyCategory>, source: keyof typeof SCREEN_SOURCE = "rules"): SafetyScreen {
   const set = new Set(found);
@@ -1174,7 +1185,7 @@ export function screenFromCategories(found: Iterable<SafetyCategory>, source: ke
     level: urgent.length ? "urgent" : "careful",
     categories,
     notice: notices.length ? notices.join("\n\n") : null,
-    instruction: `Safety screen (${SCREEN_SOURCE[source]}; if the message clearly means something else, answer normally): ${categories.map((c) => INSTRUCTIONS[c]).join("; ")}.`,
+    instruction: currentInstruction(source, categories),
     holdDraft: categories.some((c) => HOLD_DRAFT.has(c)),
   };
 }
@@ -1532,7 +1543,7 @@ function conversationScreen(parts: {
     .filter((n): n is string => Boolean(n));
   const source = parts.joined ? (parts.withModel ? "rules_joined_and_model" : "rules_joined") : parts.withModel ? "rules_and_model" : "rules";
   const sentences = [
-    current.length ? `Safety screen (${SCREEN_SOURCE[source]}; if the message clearly means something else, answer normally): ${current.map((c) => INSTRUCTIONS[c]).join("; ")}.` : null,
+    current.length ? currentInstruction(source, current) : null,
     carried.length ? `${CARRIED_LEAD}${carried.map((c) => (URGENT.has(c) && !repeated.includes(c) ? CARRIED_INSTRUCTIONS[c]! : INSTRUCTIONS[c])).join("; ")}.` : null,
   ].filter((s): s is string => s !== null);
   return {

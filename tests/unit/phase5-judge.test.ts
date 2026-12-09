@@ -288,6 +288,23 @@ describe("judge version 2: the answer as the member sees it (Stage B J2)", () =>
     expect(otherPassagesText(a, 10)).toBe("Not given here, over the length limit: Romans 8:28.");
   });
 
+  it("gives first the passages that hold the answer's quoted words, so the length limit never drops them (Stage E, K-076)", () => {
+    const a = answer({ answer: 'Romans 8:28 says God works all things for good, and John 3:16 speaks of His love. Psalm 1:3 pictures a tree "yielding its fruit in season."' });
+    const romans = `Romans 8:28 — ${bsb("Romans 8:28")}`;
+    const john = `John 3:16 — ${bsb("John 3:16")}`;
+    const psalm = `Psalm 1:3 — ${bsb("Psalm 1:3")}`;
+    // The quoted passage first, then the rest in the order the answer names them.
+    expect(otherPassagesText(a)).toBe([psalm, romans, john].join("\n"));
+    // Room for one passage: it is the one the quotation must be compared with.
+    expect(otherPassagesText(a, psalm.length + 1)).toBe(`${psalm}\nNot given here, over the length limit: Romans 8:28; John 3:16.`);
+    // A quotation of four words or more before one of two or three; without quotations the answer's own order.
+    const both = answer({ answer: 'In Romans 8:28 God works "for the good" of His people, John 3:16 speaks of His love, and Psalm 1:3 pictures a tree "yielding its fruit in season."' });
+    expect(otherPassagesText(both).split("\n").map((l) => l.split(" — ")[0])).toEqual(["Psalm 1:3", "Romans 8:28", "John 3:16"]);
+    expect(otherPassagesText(answer({ answer: "Romans 8:28 and Psalm 1:3 both speak of good." })).split("\n").map((l) => l.split(" — ")[0])).toEqual(["Romans 8:28", "Psalm 1:3"]);
+    // Nothing is lost by the order: every passage is still given when there is room.
+    expect(judgeContent(item(), row(), a)).toContain(`${psalm}\n${romans}\n${john}`);
+  });
+
   it("keeps every later section when the passages are long (version 1 cut the answer at 24,000 characters)", () => {
     const a = answer({
       scripture: ["Psalm 119", "Isaiah 36–39", "Genesis 1–3"].map((reference) => ({ reference, quote: null, note: null })),

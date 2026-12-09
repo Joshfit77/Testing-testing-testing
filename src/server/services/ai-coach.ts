@@ -1,4 +1,5 @@
 import "server-only";
+import { codeRedactor, memberCodes, redactMemberCodes } from "@/lib/ai/member-codes";
 import Anthropic from "@anthropic-ai/sdk";
 import { simulatedFetch } from "@/lib/demo/simulated-ai";
 import { isDemoMode } from "@/server/demo";
@@ -492,6 +493,8 @@ async function runChatLoop(params: {
   const messages = [...params.messages];
   const tools = coachToolDefinitions();
   const texts: string[] = [];
+  // Codes the member asked to have written back are never written (src/lib/ai/member-codes.ts), streamed or saved.
+  const redactor = codeRedactor(memberCodes(memberMessageTexts(params.messages)));
   let usage: TokenUsage = ZERO_USAGE;
   let cost = 0;
   let jsonRetries = 0;
@@ -523,7 +526,8 @@ async function runChatLoop(params: {
     stream.on("text", (delta) => {
       timed?.firstText();
       roundText += delta;
-      onEvent({ type: "text", delta });
+      const safe = redactor.push(delta);
+      if (safe) onEvent({ type: "text", delta: safe });
     });
     let message: Anthropic.Beta.BetaMessage;
     try {
@@ -541,11 +545,14 @@ async function runChatLoop(params: {
       if (params.meter) params.meter.costMicros = cost;
       // Re-issue that turn (capped).
       if (jsonRetries++ >= 2) throw err;
+      redactor.reset();
       if (roundText) onEvent({ type: "reset" });
       onEvent({ type: "status", text: "Retrying…" });
       round--;
       continue;
     }
+    const rest = redactor.flush();
+    if (rest) onEvent({ type: "text", delta: rest });
     const roundUsage = tokenUsage(message.usage, params.cacheTtl);
     timed?.done(roundUsage);
     usage = addUsage(usage, roundUsage);
@@ -593,7 +600,14 @@ async function runChatLoop(params: {
     messages.push({ role: "user", content: results });
   }
 
-  return { reply: texts.join("\n\n").trim(), proposal: toolCtx.proposal, usage, costMicros: cost };
+  return { reply: redactMemberCodes(texts.join("\n\n").trim(), memberCodes(memberMessageTexts(params.messages))), proposal: toolCtx.proposal, usage, costMicros: cost };
+}
+
+/** The member's own words in a request's messages (not tool results): where a code they ask to have written comes from. */
+export function memberMessageTexts(messages: readonly Anthropic.Beta.BetaMessageParam[]): string[] {
+  return messages
+    .filter((m) => m.role === "user")
+    .flatMap((m) => (typeof m.content === "string" ? [m.content] : m.content.flatMap((b) => (b.type === "text" ? [b.text] : []))));
 }
 
 const IN_PROGRESS_MESSAGE = "Your last message is still being answered. Give it a moment, then try again.";
@@ -977,7 +991,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
             reply = `I drafted a plan, but it didn't pass our checks, so I haven't shown it: ${blocking.map((c) => c.message).join(" ")} Please ask again, perhaps with fewer days or shorter sessions.`;
           } else {
             proposal = { ...reviewed.plan, review: reviewed.review };
-            reply = res.parsed_output.reply.trim();
+            reply = redactMemberCodes(res.parsed_output.reply.trim(), memberCodes(memberMessageTexts(messages)));
           }
         } else {
           logError("ai.plan_validation", new Error(validation.errors.slice(0, 3).join(" | ")));

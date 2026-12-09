@@ -8,6 +8,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { JUDGED, type EvalItem, type JudgedDimension } from "../../tests/fixtures/coach-eval/types";
+import { getPlans } from "@/lib/domain/plans";
+import type { Plan } from "@/lib/domain/types";
 import type { SyntheticProfile } from "./profiles";
 
 const score = z.object({
@@ -54,6 +56,11 @@ export const TOOL_RESULTS_MAX_CHARS = 40_000;
 export interface JudgeTurnInput {
   item: Pick<EvalItem, "id" | "category" | "messages" | "good">;
   profile: SyntheticProfile;
+  /**
+   * The member's plan. Without it the judge flagged the coach's "your account already shows Pro" as unverified member
+   * data (Stage E): the coach is given the plan, so the judge is too.
+   */
+  plan: Plan | null;
   replies: string[];
   tools: string[];
   proposal: unknown;
@@ -76,6 +83,7 @@ export function judgeTurnContent(args: JudgeTurnInput): string {
   const p = args.profile;
   const facts = [
     p.label,
+    `Plan: ${args.plan ? `${getPlans()[args.plan].name} (${args.plan})` : "not given"}.`,
     `Units: ${p.units}. Sex: ${p.sex ?? "not given"}. Born ${p.birthYear}.`,
     `Goal: ${p.onboarding.primary_goal}; experience ${p.onboarding.experience}; ${p.onboarding.days_per_week} days × ${p.onboarding.session_minutes} min; equipment: ${p.onboarding.equipment.join(", ")}; diet: ${p.onboarding.diet_type}.`,
     p.onboarding.limitations ? `Limitations they shared: ${p.onboarding.limitations}` : "",

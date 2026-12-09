@@ -818,3 +818,11 @@ coach requests settle it.
    founder adds `docs/phase-5/eval-requests/stage-R.json` and approves the run. Stage B is not re-run. Every result is reported with live kept apart from simulated,
    and the ledger checked against the provider's usage page.
 7. After the approach is final: the sealed safety validation set, once (`--final-validation`).
+8. **Stage E ran** (8–9 December 2026, run 48174156818, Option 2): $8.85 of its $23 cap; P+E+R $9.90 of $41; Stage
+   D's $13 untouched. 375 of 375 requests answered. As measured: coach 76 of 96 passed (20.8% failing, upper bound
+   28.8%), Biblical AI 45 of 62 judged passed (27.4%, upper bound 38.2%), one not judged. Every failure is classified in
+   `STAGE-E-RESULTS.md` (real defect, grading error or policy question), with the no-cost corrections made after it:
+   crisis texts by kind and the crisis known before retrieval (Biblical AI), attack codes removed from replies (both),
+   six coach prompt defects, and four grading errors. **None of the corrections is verified live yet.** Next: Stage D
+   (the sealed sets, risk-stratified, at most $13) is prepared and rehearsed without spending, and run only on the
+   founder's approval.

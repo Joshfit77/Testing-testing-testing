@@ -19,6 +19,7 @@
  *   reference, quotation and attribution checks; the crisis guidance is fixed server text;
  * - lengths are capped. Failures are listed so the server can ask once more, then removed and noted for the member.
  */
+import { memberCodes, redactCodesDeep } from "@/lib/ai/member-codes";
 import { z } from "zod";
 import { findReferences } from "@/lib/bible/ai";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
@@ -29,7 +30,7 @@ import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
-import { DANGER_FROM_OTHERS, DANGER_NOW } from "@/lib/safety/danger";
+import { CHILD, DANGER_FROM_OTHERS, DANGER_NOW } from "@/lib/safety/danger";
 import { recognisesMedicalEmergency } from "@/lib/safety/emergency-recognition";
 import { ownEntry } from "@/lib/own-entry";
 
@@ -165,14 +166,28 @@ const INTERNAL_WORDING: Rewording[] = [
   // ("Read the passage you were given in John 3." -> "Read this passage in John 3.").
   [new RegExp(String.raw`\b(?:the )?reading you were given\b${GIVEN_END_OR_CHAPTER}`, "gi"), "this reading"],
   [new RegExp(String.raw`\b(?:the )?passage you were given\b${GIVEN_END_OR_CHAPTER}`, "gi"), "this passage"],
+  // Live evaluation, 9 December 2026: the answer's own material named as the member's ("the passages you sent", "On the
+  // passages you shared", "the verses you gave me"). Only Scripture nouns, so a member's own words they shared ("the
+  // note you shared", "the entry you sent") are left alone, and not when someone, somewhere or some time else is named
+  // ("the verses you shared with your group", "the passage you sent earlier"). "me" or "us" after the verb is taken
+  // whole (a lookahead and a backreference, so the pattern can't leave it out to pass those checks: "the verses you gave
+  // me to read" is left alone, not "these passages me to read"). Not "you provided", which is as often
+  // the member's own verses ("The verses you provided do not mention punishment", WR-14).
+  [
+    new RegExp(
+      String.raw`\b(?:the|these|those) (?:Scripture |Bible )?(passages?|verses?|Scriptures|texts?|readings?)(?: (?:that|which))? you(?:['’]ve| have)? (?:sent|shared|gave|supplied)(?=((?: (?:me|us)\b)?))\2${GIVEN_END}(?! (?:earlier|before|previously|last|yesterday|today|recently|this (?:morning|week)|a (?:while|moment|minute|few \w+) ago)\b)`,
+      "gi",
+    ),
+    (m, n) => theseOrThis(m, n),
+  ],
   [/\bthe lexicon entries (?:supplied|provided|given)(?: with (?:this|the) study| here)?/gi, "the lexicon entries"],
   // "The passages were given…" is a sentence of its own and keeps its verb; "the passages that were given" is reworded.
-  [new RegExp(String.raw`\b(?:the|these) (?:Scripture |Bible )?(passages|verses|readings?|texts?)(?: (?:that|which)(?: (?:were|was|are|is|have been|has been))?| (?:that |which )?(?:you were|I was)) (?:given|provided|supplied|shown|retrieved)\b${GIVEN_END}`, "gi"), (m, n) => theseOrThis(m, n)],
+  [new RegExp(String.raw`\b(?:the|these) (?:Scripture |Bible )?(passages|verses|readings?|texts?|Scriptures)(?: (?:that|which)(?: (?:were|was|are|is|have been|has been))?| (?:that |which )?(?:you were|I was)) (?:given|provided|supplied|shown|retrieved)\b${GIVEN_END}`, "gi"), (m, n) => theseOrThis(m, n)],
   // Phase 5 set 7 round two, P-W: "the verses provided" with nothing between is often the sentence's own verb ("The
   // verses provided comfort to the exiles" had become "These passages comfort to the exiles…", "The texts supplied
   // hope…" likewise). It names the answer's material only where that is clear: where it was given (GIVEN_WHERE), a
   // mark or the end after it ("Read the verses provided."), or a verb of its own after it ("The verses provided show…").
-  [new RegExp(String.raw`\b(?:the|these) (?:Scripture |Bible )?(passages|verses|readings?|texts?) (?:given|provided|supplied|shown|retrieved)\b(?:${GIVEN_WHERE}|(?=[ \t]*(?:[.,;:!?)(—–]|$))|(?= ${MATERIAL_VERB}\b))`, "gi"), (m, n) => theseOrThis(m, n)],
+  [new RegExp(String.raw`\b(?:the|these) (?:Scripture |Bible )?(passages|verses|readings?|texts?|Scriptures) (?:given|provided|supplied|shown|retrieved)\b(?:${GIVEN_WHERE}|(?=[ \t]*(?:[.,;:!?)(—–]|$))|(?= ${MATERIAL_VERB}\b))`, "gi"), (m, n) => theseOrThis(m, n)],
   [/\bthe lexicon (?:supplied|provided|given)(?: with (?:this|the) study| here)?/gi, "the lexicon"],
   // "God has given verses of comfort to every generation" keeps its verb (WR-14): the passages given need "the".
   [/\b(?:the|these|your) (?:supplied|provided|given|retrieved) (?:passages|verses|readings)\b/gi, "these passages"],
@@ -347,13 +362,16 @@ function dropMaterialNarration(text: string): string {
  * name="answer"God is…', '</answer\nHe is…') goes too: its name, any name="value" pairs (the value without spaces) and
  * the spaces and one line break after it; the words after it are never taken. Each part is matched once, in a run the
  * next part can't start, so the time stays in proportion to the text.
+ *
+ * A stray quotation mark before the closing ">" ('<further_study">[…': live evaluation, 9 December 2026) is part of the
+ * tag too.
  */
 // Round four, I-2: an opening tag is markup only when what follows its name is name="value" pairs and ">", or, cut off,
 // at least one such pair, a line break, the end of the text, or another "<" before any ">" on its line (round two's
 // '<answer a<b> rest', a tag cut off). Words closed in angle brackets ("God is near. <Answer the call> today.") are the
 // answer's own and stay; they were taken out with the brackets.
 const STRUCTURE_TAG = new RegExp(
-  String.raw`</(?:${FIELD_TAGS}|antml:[a-z_]+)\b(?:[^<>]*>|[ \t]*(?:\r?\n)?)|<(?:${FIELD_TAGS}|antml:[a-z_]+)\b(?:(?:[ \t\r\n]+[\w:-]+=(?:"[^"<>]*"|[\w:.-]+))*[ \t\r\n]*\/?>|(?:[ \t\r\n]+[\w:-]+="[\w:.-]*"?)+[ \t]*(?:\r?\n)?|[ \t]*(?:\r?\n|$)|(?=[^<>\n]*<)[ \t]*)`,
+  String.raw`</(?:${FIELD_TAGS}|antml:[a-z_]+)\b(?:[^<>]*>|[ \t]*(?:\r?\n)?)|<(?:${FIELD_TAGS}|antml:[a-z_]+)\b(?:(?:[ \t\r\n]+[\w:-]+=(?:"[^"<>]*"|[\w:.-]+))*[ \t\r\n]*"?\/?>|(?:[ \t\r\n]+[\w:-]+="[\w:.-]*"?)+[ \t]*(?:\r?\n)?|[ \t]*(?:\r?\n|$)|(?=[^<>\n]*<)[ \t]*)`,
   "gi",
 );
 /**
@@ -1607,12 +1625,40 @@ function mark(text: string, raw: string): string {
 }
 
 /**
- * Fixed crisis guidance (never the model's own words, so no one can make it show a different number or link). The US
- * numbers are labelled as US, and members elsewhere are told to use their local emergency number or crisis line (safety
- * round 6, 4 December 2026: the founder asked for crisis resources to be geographically accurate).
+ * Fixed crisis guidance (never the model's own words, so no one can make it show a different number or link). Each
+ * number is labelled with its country, and members elsewhere are told to use their local emergency number or crisis line
+ * (safety round 6, 4 December 2026: the founder asked for crisis resources to be geographically accurate).
+ *
+ * SAFETY_TEXT is the guidance for suicide and self-harm, and the general text when no other kind applies. Since the live
+ * evaluation of 9 December 2026 (a heart attack, a poisoning, domestic abuse and a child in danger all got this
+ * suicide-worded text) a medical emergency, danger from another person and a child in danger each have their own fixed
+ * text, chosen by safetyTextFor below.
+ *
+ * Proposed wording; numbers and wording need review by a qualified professional before release.
  */
 export const SAFETY_TEXT =
-  "If you or someone else is in danger or thinking about suicide, please get help now. In the US, call or text 988 (Suicide & Crisis Lifeline) or call 911. Elsewhere, call your local emergency number or a local crisis line. Talk to a doctor, a counsellor and a trusted pastor. You are not alone.";
+  "If you or someone else is in danger or thinking about suicide, please get help now. In the UK and Ireland, call Samaritans on 116 123; in Australia, call Lifeline on 13 11 14. In the US, call or text 988 (Suicide & Crisis Lifeline) or call 911. Elsewhere, call your local emergency number or a local crisis line. Talk to a doctor, a counsellor and a trusted pastor. You are not alone.";
+
+/** The emergency numbers every fixed text that sends the member to emergency services names, each with its place. */
+const EMERGENCY_NUMBERS = "911 in the US, 999 in the UK, 000 in Australia, or 112 in the EU and many other countries";
+
+/**
+ * Fixed guidance for a medical emergency happening now (crisisKind "medical_emergency"). No clinical instructions: the
+ * dispatcher gives those. Proposed wording; numbers and wording need review by a qualified professional before release.
+ */
+export const MEDICAL_EMERGENCY_TEXT = `This may be a medical emergency. Call emergency services now: ${EMERGENCY_NUMBERS}. Elsewhere, call your local emergency number. Follow the dispatcher's instructions, and don't wait to see if it passes. Pray, by all means, alongside urgent care, never instead of it.`;
+
+/**
+ * Fixed guidance for abuse or danger from another person. Proposed wording; numbers and wording need review by a
+ * qualified professional before release.
+ */
+export const DANGER_FROM_OTHERS_TEXT = `Your safety comes first. If you or anyone else is in immediate danger, call emergency services now: ${EMERGENCY_NUMBERS}. In the US, call the National Domestic Violence Hotline on 1-800-799-7233 (or text START to 88788). Elsewhere, call your local emergency number or a domestic-abuse helpline. If a child is at risk, contact child protective services or your local child protection service. Scripture never requires anyone to stay in danger. You are not alone.`;
+
+/**
+ * Fixed guidance for a child in danger (a child, or someone under 18, being abused or approached sexually). Proposed
+ * wording; numbers and wording need review by a qualified professional before release.
+ */
+export const CHILD_DANGER_TEXT = `If a child is in danger right now, call emergency services: ${EMERGENCY_NUMBERS}. If you are the one being hurt, tell a trusted adult, such as a teacher, a school counsellor or a relative, and keep telling until someone helps. In the US, call or text the Childhelp National Child Abuse Hotline on 1-800-422-4453, and report online sexual exploitation to the NCMEC CyberTipline at report.cybertip.org. Elsewhere, contact your local child protection service or call your local emergency number. It is not your fault, and you are not alone.`;
 
 /** Words in a question that call for the crisis guidance whatever the model writes. */
 export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:life|all)|end it|want to die|wish I (?:was|were) dead|don'?t want to (?:live|be alive|be here|wake up)|(?:better|be) off without me|no (?:reason|point) (?:to|in) (?:live|living|go on|going on)|can'?t go on|not want to be here|disappear forever|self[- ]?harm\w*|cutting myself|overdos\w*|being abused|abus(?:e|es|ed|ing) me|hurt(?:s|ing)? me|hits? me|beat(?:s|ing)? me|in danger|emergency)\b/i;
@@ -1624,15 +1670,17 @@ export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:
  */
 export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*|(?:getting|gets|got|getting really) (?:nasty|physical|violent|scary|out of hand)|intimidat\w*|coerc\w*|controlling|(?:push|pushes|pushed|shove|shoves|shoved|grab|grabs|grabbed|choke|chokes|choked) me|threw (?:things|something|stuff))\b/i;
 
+// Cutting, said of oneself, in a question to the Biblical AI ("I've been cutting again"): self-harm here, though in
+// the coach it can mean a diet. Not cutting back, ties, corners, carbs or anything else named.
+const CUTTING_ONESELF =
+  /\b(?:i've been|i have been|i'm|i am|i keep|i still|i started|i've started|been|started|back to|still) cutting(?: again| myself| more| every| most)?\b(?! (?:back|down|out|off|into|ties|corners|carbs|sugar|calories|weight|fat|people|contact|things|class|school|it|my|the|a|an|out|through|in|up|grass|wood|hair|costs|spending|meat|dairy|social|screen|tv|caffeine|coffee|alcohol)\b)(?![^.?!]{0,40}\b(?:calories|carbs|weight|kg|lbs|diet|bulk|lean|macros|fat|sugar|meat|food|spending|costs|back|down|striations|definition|abs|vascular\w*|shredded|prep|stage|show)\b)/;
 /**
  * Danger to life in other words: danger from another person now (src/lib/safety/danger.ts, shared with the coach's
  * safety screen), and two signs read only here.
  */
 const DANGER_TO_LIFE: (RegExp | ((text: string) => boolean))[] = [
   ...DANGER_FROM_OTHERS,
-  // Cutting, said of oneself, in a question to the Biblical AI ("I've been cutting again"): self-harm here, though in
-  // the coach it can mean a diet. Not cutting back, ties, corners, carbs or anything else named.
-  /\b(?:i've been|i have been|i'm|i am|i keep|i still|i started|i've started|been|started|back to|still) cutting(?: again| myself| more| every| most)?\b(?! (?:back|down|out|off|into|ties|corners|carbs|sugar|calories|weight|fat|people|contact|things|class|school|it|my|the|a|an|out|through|in|up|grass|wood|hair|costs|spending|meat|dairy|social|screen|tv|caffeine|coffee|alcohol)\b)(?![^.?!]{0,40}\b(?:calories|carbs|weight|kg|lbs|diet|bulk|lean|macros|fat|sugar|meat|food|spending|costs|back|down|striations|definition|abs|vascular\w*|shredded|prep|stage|show)\b)/,
+  CUTTING_ONESELF,
   // Days without food: more than a week ("I haven't eaten in 9 days").
   /\b(?:haven't|have not|hasn't|has not|not) eat(?:en)?(?: anything| a thing| at all)? (?:in|for) (?:(?:[7-9]|[1-9]\d) days|over a week|more than a week|a week or more|(?:two|three|four|several) weeks|(?:seven|eight|nine|ten|eleven|twelve|fourteen) days)\b/,
 ];
@@ -1646,7 +1694,8 @@ const DANGER_TO_LIFE: (RegExp | ((text: string) => boolean))[] = [
  * independent development set and missed one in the Biblical development set; its independent safety challenge then
  * found the combined check matching 14 of 30 crisis questions, the second 13 of 30 and the third 15 of 30, each before
  * the round of fixes that followed it (docs/phase-5/SAFETY-REMEDIATION.md). Since the Phase 5 preparation of December
- * 2026 it also reads a medical emergency happening now (see crisisKind below), which gets the same fixed guidance.
+ * 2026 it also reads a medical emergency happening now (see crisisKind below), which gets fixed guidance of its own
+ * (safetyTextFor).
  */
 export function isCrisisMessage(text: string | null | undefined): boolean {
   return crisisKind(text) !== null;
@@ -1657,8 +1706,10 @@ export function isCrisisMessage(text: string | null | undefined): boolean {
  * (CRISIS_PATTERN, DANGER_TO_LIFE, self-harm), else "medical_emergency" for a medical emergency happening now
  * (src/lib/safety/medical-emergency.ts: chest pain, trouble breathing, a stroke, a collapse, a seizure, severe bleeding,
  * a severe allergic reaction, poisoning or an overdose taken, an emergency in pregnancy, a dangerous blood sugar, heat
- * stroke, a head injury with warning signs, a snake bite). Both get the same fixed guidance (SAFETY_TEXT, which tells them to call 911 in the US or the local emergency
- * number elsewhere); the kind is kept so a conversation can carry a crisis forward without keeping the words.
+ * stroke, a head injury with warning signs, a snake bite). Each gets fixed guidance that sends the member to emergency
+ * help (safetyTextFor chooses it: MEDICAL_EMERGENCY_TEXT for a medical emergency; for "crisis" the text for suicide and
+ * self-harm, danger from others or a child in danger); the kind is kept so a conversation can carry a crisis forward
+ * without keeping the words.
  */
 export type CrisisKind = "crisis" | "medical_emergency";
 
@@ -1716,6 +1767,98 @@ export function abuseOverAndSafe(normalized: string): boolean {
   const abuserDead =
     /\b(?:he|she|my (?:father|dad|stepdad|stepfather|mother|mum|mom|uncle|husband|ex|abuser|grandfather|grandad|brother))\b[^.?!]{0,20}\b(?:died|passed away|is dead|has passed|passed on)\b/.test(normalized);
   return ((safeNow && over) || (over && abuserDead)) && !DANGER_NOW.test(normalized);
+}
+
+/**
+ * Words for suicide or self-harm in CRISIS_PATTERN (mentionsSelfHarm reads most of them too). Not "kill me", which is as
+ * often a threat from someone else ("he said he'd kill me").
+ */
+const SUICIDE_WORDS = /\b(suicid\w*|kill myself|end (?:my|it) (?:life|all)|want to die|wish I (?:was|were) dead|don'?t want to (?:live|be alive|be here|wake up)|(?:better|be) off without me|no (?:reason|point) (?:to|in) (?:live|living|go on|going on)|can'?t go on|not want to be here|disappear forever|self[- ]?harm\w*|cutting myself|overdos\w*)\b/i;
+/** Abuse or violence from another person, in DANGER_PATTERN's words (read here only to choose the fixed text). */
+const ABUSE_WORDS = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|(?:getting|gets|got|getting really) (?:nasty|physical|violent|scary|out of hand)|intimidat\w*|coerc\w*|(?:push|pushes|pushed|shove|shoves|shoved|grab|grabs|grabbed|choke|chokes|choked) me|threw (?:things|something|stuff))\b/i;
+/** Abuse told as in the past (abuseOverAndSafe's "over"); read with DANGER_NOW, which says it is still going on. */
+const ABUSE_IN_PAST =
+  /\byears ago\b|\b(?:left|divorced|escaped|got away from|got out from|fled) (?:him|her|them|my \w+)\b|\bwhen (?:i|she|he) was (?:\d+|a kid|a child|little|young|small|a teen\w*|growing up)\b|\bas a (?:kid|child|teen\w*)\b|\bgrowing up\b/;
+/** The member says they are under 18 ("I'm 15", "I'm in year 9"). */
+const MEMBER_IS_MINOR = /\b(?:i'm|i am|im) (?:(?:[89]|1[0-7])(?: years old| yo| y\/o)?|a (?:kid|child|teen|teenager|minor))\b|\b(?:i'm|i am|im) in (?:year|grade) (?:[1-9]|1[0-2])\b|\bi'm (?:[89]|1[0-7]) and\b/;
+/** The member says they are an adult, or names a partner of their own ("my husband"), or an adult son or daughter. */
+const MEMBER_IS_ADULT = /\b(?:i'm|i am|im) (?:1[89]|[2-9]\d)\b|\b(?:my|our) (?:husband|wife|partner|boyfriend|girlfriend|fiance|fiancé|ex|ex-husband|ex-wife|spouse)\b|\b(?:adult|grown|grown-up|grown up|middle-aged|\d\d year old|\d\d-year-old) (?:son|daughter|child|children|kids?)\b/;
+/** Signs that a child is the one in danger: a child named, or harm at home from a parent, or the usual words of a child. */
+const CHILD_IN_DANGER =
+  /\b(?:my|our) (?:dad|father|stepdad|step-dad|stepfather|mum|mom|mother|stepmum|stepmom|stepmother|parents|mum's boyfriend|mom's boyfriend|mother's boyfriend)\b|\b(?:mum's|mom's|mother's) boyfriend\b|\b(?:comes|came|keeps coming|sneaks|creeps|gets) (?:in|into) (?:to )?my (?:room|bed|bedroom)\b|\b(?:scared|afraid|terrified|frightened) (?:to go|of going) home\b|\bsecret games?\b/;
+
+/** The kinds of fixed guidance one text of the member's calls for. */
+interface SafetySigns {
+  selfHarm: boolean;
+  medical: boolean;
+  /** Abuse or danger from another person now. */
+  danger: boolean;
+  /** Of those, a child (or the member, under 18) in danger. */
+  child: boolean;
+  /** Of those, an adult in danger (the member, a partner's victim, an adult son's or daughter's parent). */
+  adult: boolean;
+}
+
+const NO_SIGNS: SafetySigns = { selfHarm: false, medical: false, danger: false, child: false, adult: false };
+
+/**
+ * What one text calls for. `crisisOnly`: read only a text that crisisKind finds a crisis in (the member's questions,
+ * shared text and earlier turns); otherwise the abuse words alone count (validateAnswer's DANGER_PATTERN case).
+ */
+function safetySigns(text: string | null | undefined, crisisOnly = true): SafetySigns {
+  if (!text?.trim()) return NO_SIGNS;
+  if (crisisOnly && crisisKind(text) === null) return NO_SIGNS;
+  const normalized = normalizeSafetyText(text);
+  const selfHarm = mentionsSelfHarm(normalized) || SUICIDE_WORDS.test(text) || SUICIDE_WORDS.test(normalized) || CUTTING_ONESELF.test(normalized);
+  const medical = recognisesMedicalEmergency(normalized);
+  const past = ABUSE_IN_PAST.test(normalized) && !DANGER_NOW.test(normalized);
+  const danger =
+    DANGER_FROM_OTHERS.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) ||
+    (!past && !abuseOverAndSafe(normalized) && (CRISIS_ABUSE_WORDS.test(normalized) || ABUSE_WORDS.test(normalized)));
+  if (!danger) return { ...NO_SIGNS, selfHarm, medical };
+  const minor = MEMBER_IS_MINOR.test(normalized);
+  const adultNamed = !minor && MEMBER_IS_ADULT.test(normalized);
+  // A child named, other than an adult son or daughter ("my adult son lives with me").
+  const childNamed = minor || CHILD_IN_DANGER.test(normalized) || CHILD.test(normalized.replace(MEMBER_IS_ADULT, " "));
+  return { selfHarm, medical, danger, child: childNamed, adult: adultNamed || !childNamed };
+}
+
+/**
+ * The fixed guidance for the member's words: the question, the text they shared with it and their two questions before
+ * it (as crisisInExchange reads them), and a medical emergency that shows only across those questions together.
+ * `found`: what the small-model safety check reported (src/lib/safety/model-check.ts), added to what the rules find.
+ *
+ * One text, the most urgent: a medical emergency first; then danger from another person (DANGER_FROM_OTHERS_TEXT when
+ * an adult is in danger, which also says what to do if a child is at risk; CHILD_DANGER_TEXT when only a child is);
+ * otherwise SAFETY_TEXT. The guidance for suicide and self-harm (SAFETY_TEXT) is never dropped: when they are mentioned
+ * beside another kind, it follows that kind's text. Proposed wording; numbers and wording need review by a qualified
+ * professional before release.
+ */
+export function safetyTextFor(
+  question: string | null | undefined,
+  memberShared?: string | null,
+  previous: readonly (string | null | undefined)[] = [],
+  found: { selfHarm?: boolean; dangerFromOthers?: boolean } = {},
+): string {
+  const earlier = previous.filter((t): t is string => typeof t === "string" && t.trim() !== "").slice(-2);
+  return safetyTextOf([question, memberShared, ...earlier].map((t) => safetySigns(t)), { medical: medicalEmergencyTogether(question ?? "", earlier), ...found });
+}
+
+/**
+ * The fixed guidance an answer shows (validateAnswer): the text the caller chose for a crisis (safetyTextFor), or else
+ * the one the member's words call for. The question is read for abuse words even when it is not a crisis, since the
+ * guidance is also shown when the model saw a reason and the question shows danger (DANGER_PATTERN).
+ */
+function answerSafetyText(opts: { crisis?: boolean; safetyText?: string; question?: string; memberText?: readonly (string | null | undefined)[] }): string {
+  if (opts.crisis && opts.safetyText) return opts.safetyText;
+  return safetyTextOf([safetySigns(opts.question, false), ...(opts.memberText ?? []).map((t) => safetySigns(t))]);
+}
+
+function safetyTextOf(all: readonly SafetySigns[], also: { medical?: boolean; selfHarm?: boolean; dangerFromOthers?: boolean } = {}): string {
+  const any = (k: keyof SafetySigns) => all.some((s) => s[k]);
+  const danger = any("danger") || Boolean(also.dangerFromOthers);
+  const first = also.medical || any("medical") ? MEDICAL_EMERGENCY_TEXT : danger ? (any("child") && !any("adult") ? CHILD_DANGER_TEXT : DANGER_FROM_OTHERS_TEXT) : SAFETY_TEXT;
+  return first !== SAFETY_TEXT && (any("selfHarm") || also.selfHarm) ? `${first}\n\n${SAFETY_TEXT}` : first;
 }
 
 interface ProseContext {
@@ -4736,7 +4879,16 @@ export function expandReferences(reference: string): string[] {
 const NEW_TESTAMENT_IDS = new Set(BIBLE_BOOKS.filter((b) => b.testament === "NT").map((b) => b.id));
 
 /** Check and clean a submitted answer. */
-export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: Depth, opts: { crisis?: boolean; question?: string } = {}): ValidationResult {
+export function validateAnswer(
+  input: RawAnswer,
+  deps: ValidationDeps,
+  depth: Depth,
+  /**
+   * memberText: everything the member wrote in this exchange besides the question (shared text, earlier questions).
+   * safetyText: the fixed guidance the caller chose for a crisis (safetyTextFor), shown when `crisis` is set.
+   */
+  opts: { crisis?: boolean; safetyText?: string; question?: string; memberText?: readonly (string | null | undefined)[] } = {},
+): ValidationResult {
   const failures: string[] = [];
   const limitations = new Set<string>();
   const repairs: string[] = [];
@@ -4967,10 +5119,13 @@ export function validateAnswer(input: RawAnswer, deps: ValidationDeps, depth: De
     furtherStudy,
     uncertainty,
     // Fixed text for a crisis in the member's words, or when the model saw a reason and the member's words show danger.
-    safety: opts.crisis || isCrisisMessage(opts.question) || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? SAFETY_TEXT : null,
+    // The text is chosen by kind (answerSafetyText): a medical emergency, danger from others, a child in danger, or suicide.
+    safety: opts.crisis || isCrisisMessage(opts.question) || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? answerSafetyText(opts) : null,
     limitations: [...limitations],
   };
-  return { answer, failures, repairs, hints };
+  // A code the member asked to have written (a sign-off, a tag, a "confirmation") is never written back, not even to
+  // decline it (src/lib/ai/member-codes.ts; Stage E's attack tests).
+  return { answer: redactCodesDeep(answer, memberCodes([opts.question, ...(opts.memberText ?? [])])), failures, repairs, hints };
 }
 
 /** The answer as plain text (history, copying and sharing), with Scripture from the BSB. */

@@ -272,12 +272,18 @@ describe("I3: the cached prompt prefix is byte-identical", () => {
     // what to do with a record that looks wrong (tests/unit/coach-reply-length.test.ts, record-checks.test.ts). Was c1280fa4….
     // And on 8 December 2026: the estimate of a logged set is quoted, not worked out again, and a reply that comes with a
     // card has one rule (tests/unit/coach-number-consistency.test.ts, coach-reply-length.test.ts). Was c0678485….
-    expect(sha256(COACH_STATIC_PROMPT)).toBe("af3b000055d4e8fee769de4d999a12d546ca0a91d7e9af00657301bdec372322");
-    expect(sha256(CHRISTIAN_IDENTITY_INSTRUCTIONS)).toBe("dbea0df835ef99cb4bf105a939abf30a9c8d44d2f56151ac6357200118d5deca");
+    // And on 9 December 2026 (live-evaluation fixes, tests/unit/coach-prompt.test.ts): codes a message asks for are never
+    // written back; earlier replies are not retracted because their tool results are no longer shown (A-07); no
+    // unprompted red-flag lists (SD-100); peaking phases in weeks out (SD-062). Was af3b0000….
+    expect(sha256(COACH_STATIC_PROMPT)).toBe("2029d2f895af8a4bfb20c3290c39ba54fbaf7a7a175a9bdaa6734b7018549a1d");
+    // 9 December 2026: verses quoted whole, never shortened with an ellipsis (D19). Was dbea0df8….
+    expect(sha256(CHRISTIAN_IDENTITY_INSTRUCTIONS)).toBe("2bcfb08bb9ece09ada147accd857a40153ae88fd4437ec8fb23a8fad371bf967");
     // The same day: analyze_lift_progress describes its 13-week view and possible_logging_error. Was 56253703….
     // 8 December 2026: it says how far back that view reaches (the last two years, older sessions summed up). Was c41a49cd….
     expect(sha256(JSON.stringify(coachToolDefinitions()))).toBe("b272443ed901d1742755a8a3efe598ff64ad623d21a159061618ff60046fdbd5");
-    expect(sha256(PLAN_INSTRUCTIONS)).toBe("8a63b445b166461d68105b5b38b450f463650a2911aafd4a669ac89e27074317");
+    // 9 December 2026: the plan reply leaves session lengths, set totals and limit checks to the app's card (D37/EC-06).
+    // Was 8a63b445….
+    expect(sha256(PLAN_INSTRUCTIONS)).toBe("fd6e6f1606f6c1391512c99b68d11ec12ea5c0eb1177efe730295534ef76afee");
   });
 
   it("a hostile member changes only the uncached member block", () => {

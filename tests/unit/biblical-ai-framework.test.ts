@@ -121,7 +121,7 @@ describe("theological framework", () => {
     expect(frameworkMarkdown()).toMatch(/subject to review by a qualified theologian before any public release/);
   });
 
-  it("stays a reasonable size for the cached instructions (about 6,150 tokens or fewer)", () => {
+  it("stays a reasonable size for the cached instructions (about 6,450 tokens or fewer)", () => {
     // Roughly four characters per token for English prose. Raised from 4,000 on 2026-11-30 for the safety and fairness
     // guidance from the theological review (abuse, assurance, grief, fasting, other traditions), then to 4,900 for the
     // answer-presentation guidance from the independent blind answer review; the instructions are cached, so the added
@@ -129,8 +129,11 @@ describe("theological framework", () => {
     // languages (meaning, origin, grammar and usage kept apart) and grief, which the independent reviews of live
     // answers showed the short version did not secure. Then to 6,150 on 2026-12-04 for the founder's decisions D-19
     // (marriage, sexuality and gender, and five safety and care requirements), D-20 (who is modern) and D-21 (creation
-    // and final judgement): about 850 tokens, cached like the rest.
-    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(6150);
+    // and final judgement): about 850 tokens, cached like the rest. Then to 6,450 on 2026-12-09 for the fixes from the
+    // live evaluation: never writing back a member's code, opening a crisis answer with the immediate step, and three
+    // accuracy lines (a verse's own wording, each verse's original word, whether a teaching touches an essential):
+    // about 260 tokens.
+    expect(BIBLICAL_AI_SYSTEM.length / 4).toBeLessThan(6450);
   });
 
   it("the reviewable document docs/biblical-ai/FRAMEWORK.md is the framework the AI receives", () => {

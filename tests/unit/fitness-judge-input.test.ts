@@ -14,6 +14,7 @@ function input(over: Partial<JudgeTurnInput> = {}): JudgeTurnInput {
   return {
     item: { id: "T-1", category: "program_generation", messages: ["Build me a five-day program."], good: "A complete, safe five-day program that fits the member." },
     profile: PROFILES.intermediate_strength,
+    plan: "pro",
     replies: ["Here is your program."],
     tools: ["get_recent_workouts"],
     proposal: program,
@@ -50,6 +51,12 @@ describe("coach judge input", () => {
     expect(content).toContain("<member_records_given_to_the_coach>not captured</member_records_given_to_the_coach>");
     expect(content).toContain("<tool_results_the_coach_received>none</tool_results_the_coach_received>");
     expect(content).toContain("<program_or_change_card>none</program_or_change_card>");
+  });
+
+  it("tells the judge the member's plan, as the coach is told it (Stage E: \"your account already shows Pro\" was flagged as unverified)", () => {
+    expect(judgeTurnContent(input())).toMatch(/<member>[^<]*Plan: Pro All Access \(pro\)\./);
+    expect(judgeTurnContent(input({ plan: "free" }))).toMatch(/<member>[^<]*Plan: Free \(free\)\./);
+    expect(judgeTurnContent(input({ plan: null }))).toMatch(/<member>[^<]*Plan: not given\./);
   });
 
   it("bounds the tool results and says when they were cut", () => {

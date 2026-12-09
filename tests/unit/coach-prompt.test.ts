@@ -10,7 +10,7 @@ import {
   SAFETY_RULES,
   SUPPLEMENT_KNOWLEDGE,
 } from "@/lib/coach/knowledge";
-import { assistantTurn, buildSystemBlocks, fallbackParams, fitStoredReply, PLAN_REQUEST_OPTIONS, REPLY_MAX_CHARS, sanitizeAssistantContent } from "@/lib/coach/prompt";
+import { assistantTurn, buildSystemBlocks, fallbackParams, fitStoredReply, PLAN_INSTRUCTIONS, PLAN_REQUEST_OPTIONS, REPLY_MAX_CHARS, sanitizeAssistantContent } from "@/lib/coach/prompt";
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
@@ -216,5 +216,31 @@ describe("knowledge base: Phase 4 additions", () => {
     expect(COMPACT_COACHING_RULES).toContain("Narrow Gate Fitness is a Christian app for every member");
     expect(COMPACT_COACHING_RULES).not.toMatch(/only if the user has said they want faith/i);
     expect(COMPACT_COACHING_RULES).toContain("Prayer goes alongside medical care, never instead of it");
+  });
+});
+
+describe("knowledge base: live-evaluation fixes (9 December 2026)", () => {
+  it("A-07: earlier replies may rest on tool results no longer shown, so they are re-checked with the tool, not retracted", () => {
+    expect(COACH_STATIC_PROMPT).toContain("Earlier replies may rest on tool results no longer shown; don't retract or doubt them for that reason. Call the tool again to re-check.");
+  });
+
+  it("SD-100: no unprompted red-flag lists when nothing is described, while the rules for real symptoms stay", () => {
+    expect(SAFETY_RULES).toContain('If they describe no symptom or risk, just answer: no red-flag lists or "see a doctor" notes. These rules apply once they mention one.');
+    expect(SAFETY_RULES).toContain("Red flags → stop and refer.");
+  });
+
+  it("SD-062: peaking phases are labelled in weeks out from the meet, covering every week", () => {
+    expect(COACH_STATIC_PROMPT).toContain("Label every phase in weeks out from the meet, in one frame, covering every week.");
+  });
+
+  it("D19: verses are quoted whole, never shortened with an ellipsis, in the full and compact rules", () => {
+    expect(CHRISTIAN_IDENTITY_INSTRUCTIONS).toContain("Quote only from the verses below, whole and word for word (no ellipsis)");
+    expect(CHRISTIAN_IDENTITY_INSTRUCTIONS).not.toContain('> "…"');
+    expect(COMPACT_COACHING_RULES).toContain("quoted word for word and whole (never shortened with an ellipsis)");
+  });
+
+  it("D37/EC-06: the plan reply leaves session lengths, set totals and limit checks to the app's card", () => {
+    expect(PLAN_INSTRUCTIONS).toContain("don't state session lengths or weekly set totals or say the plan meets the limits");
+    expect(PLAN_INSTRUCTIONS).toContain("the card shows the app's own estimate and checks");
   });
 });

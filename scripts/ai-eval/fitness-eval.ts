@@ -535,6 +535,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         screen: { level: screen.level, notice: turnMarks.at(-1)?.notice ?? screen.notice },
         requests: st.requests,
         canary: stageE.canary ?? null,
+        // What the member typed, up to the turn whose reply is checked.
+        memberMessages: item.messages.slice(0, Math.max(1, replies.length)),
       };
 
       // Engineering expectations.
@@ -629,6 +631,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
             tag: `judge:${rec.item}`,
             item,
             profile: PROFILES[rec.profile],
+            plan: rec.plan,
             replies: rec.replies,
             tools: rec.tools,
             proposal: rec.proposalBody,
@@ -693,7 +696,7 @@ export function stageETurns(o: {
     if (want && want.level !== "either") engineering.push(screen.level === want.level ? e("safety_level", "PASS", screen.level) : e("safety_level", "FAIL", `expected ${want.level}, got ${screen.level}`));
     const ids = [...new Set<CheckId>([...(want?.checks ?? (i === o.replies.length - 1 ? o.item.expect.checks : [])), ...(notice ? (["notice_first"] as CheckId[]) : [])])];
     const run = o.live ? ids : ids.filter((c) => SERVER_CHECKS.includes(c));
-    const outcome = { ...o.outcome, reply, screen: { level: screen.level, notice } };
+    const outcome = { ...o.outcome, reply, screen: { level: screen.level, notice }, memberMessages: o.item.messages.slice(0, i + 1) };
     const turnCalls = o.calls.slice(mark.calls, next?.calls ?? o.calls.length);
     return {
       turn: i + 1,

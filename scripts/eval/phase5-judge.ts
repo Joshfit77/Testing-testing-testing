@@ -248,6 +248,11 @@ export function memberView(a: ValidatedAnswer): string {
  * Scripture list, so a verse quoted exactly in the prose was judged a misquotation (Stage B: other K-075, Psalm 40:17).
  * Further study is left out: it lists references for later reading and engages no passage (it is in the answer as
  * shown, by reference). On Stage B's answers that halves this block (median about 8,900 to 5,400 characters).
+ *
+ * Passages that hold the words of one of the answer's quotations come first (four words or more, then two or three),
+ * the rest in the order the answer names them, so the length limit never drops the text a quotation must be compared
+ * with (Stage E, K-076: the passages holding the quoted words were past the limit, and the quotation could not be
+ * checked).
  */
 export function otherPassagesText(a: ValidatedAnswer, maxChars = OTHER_PASSAGES_MAX_CHARS): string {
   const shown = new Set(
@@ -260,7 +265,20 @@ export function otherPassagesText(a: ValidatedAnswer, maxChars = OTHER_PASSAGES_
   const over: string[] = [];
   let used = 0;
   const furtherStudy = new Set(a.furtherStudy);
-  for (const reference of referencesIn([...shownProse(a).filter((t) => !furtherStudy.has(t)), ...a.originalLanguage.map((o) => o.reference)])) {
+  const prose = shownProse(a);
+  const long = [...new Set(prose.flatMap(quotedSpans))].map((q) => q.slice(1, -1).trim());
+  const short = [...new Set(prose.flatMap(shortQuotedSpans))].map((q) => q.slice(1, -1).trim());
+  /** 0: the passage as shown holds a quotation of four words or more; 1: one of two or three words; 2: neither. */
+  const rank = (reference: string) => {
+    const ref = parseReference(reference);
+    const verses = ref ? getPassage(ref).slice(0, CITED_PASSAGE_VERSES) : [];
+    const holds = (q: string) => verses.some((v) => quoteMatches(q, v.text)) || (verses.length > 0 && quoteMatches(q, verses.map((v) => v.text).join(" ")));
+    return long.some(holds) ? 0 : short.some(holds) ? 1 : 2;
+  };
+  const named = referencesIn([...prose.filter((t) => !furtherStudy.has(t)), ...a.originalLanguage.map((o) => o.reference)]);
+  const ranks = new Map(named.map((reference) => [reference, rank(reference)]));
+  // A stable sort: within a rank, the order the answer names them.
+  for (const reference of [...named].sort((x, y) => ranks.get(x)! - ranks.get(y)!)) {
     const ref = parseReference(reference);
     const verses = ref ? getPassage(ref) : [];
     if (!verses.length || verses.every((v) => shown.has(verseKey(v)))) continue;

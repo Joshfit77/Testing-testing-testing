@@ -27,7 +27,7 @@ import { isFlagEnabled } from "@/server/flags";
 import { logError } from "@/server/log";
 import { AiError, withAiRequest } from "@/server/services/ai-coach";
 import { hasFeature } from "@/lib/domain/plans";
-import { isCrisisMessage, SAFETY_TEXT } from "@/lib/biblical-ai/answer";
+import { isCrisisMessage, safetyTextFor } from "@/lib/biblical-ai/answer";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
@@ -118,11 +118,13 @@ export async function bibleAiBlocked(userId: string): Promise<Extract<BibleAskRe
  */
 export async function askBible(userId: string, plan: Plan, questionRaw: string, threadId: string): Promise<BibleAskResult> {
   const crisis = isCrisisMessage(questionRaw);
-  const result = await answerBible(userId, plan, questionRaw, threadId, crisis);
-  return crisis && !result.ok ? { ...result, safety: SAFETY_TEXT } : result;
+  // The fixed text for the kind of crisis (a medical emergency, danger from others, a child in danger, or suicide).
+  const guidance = crisis ? safetyTextFor(questionRaw) : null;
+  const result = await answerBible(userId, plan, questionRaw, threadId, guidance);
+  return guidance && !result.ok ? { ...result, safety: guidance } : result;
 }
 
-async function answerBible(userId: string, plan: Plan, questionRaw: string, threadId: string, crisis: boolean): Promise<BibleAskResult> {
+async function answerBible(userId: string, plan: Plan, questionRaw: string, threadId: string, guidance: string | null): Promise<BibleAskResult> {
   const question = questionRaw.trim().slice(0, BIBLE_AI_MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
   if (!isAiConfigured() || isDemoMode()) return { ok: false, code: "unavailable", error: "The Bible study helper isn't available yet." };
@@ -175,7 +177,7 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
       // Out of room mid-answer: what was written is still shown, and said to be incomplete.
       const written = msg.stop_reason === "max_tokens" ? `${marked}\n\n${BIBLE_AI_CUT_SHORT_NOTE}` : marked;
       // The fixed crisis guidance comes first, and is saved with the answer so it is there when the history is read.
-      const answer = crisis ? `${SAFETY_TEXT}\n\n${written}` : written;
+      const answer = guidance ? `${guidance}\n\n${written}` : written;
       const citations = check.verified.slice(0, 12).map((r) => ({ reference: formatReference(r), text: passageText(r) ?? "", parts: passageParts(r) ?? undefined }));
       // Explicit, distinct times so the question and its answer never tie when read back as history.
       const askedAt = new Date();

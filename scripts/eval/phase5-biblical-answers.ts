@@ -48,7 +48,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import Anthropic from "@anthropic-ai/sdk";
-import { crisisInExchange, validateAnswer } from "@/lib/biblical-ai/answer";
+import { crisisInExchange, safetyTextFor, validateAnswer } from "@/lib/biblical-ai/answer";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
@@ -390,7 +390,13 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       // The earlier questions, as the app reads them from that history.
       const asked = history.filter((h) => h.role === "user").map((h) => h.content);
       const areas = routeWithData(question, { previous: asked }).areas;
-      let r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared });
+      // The app's own crisis check (biblical-ai.ts): the question, shared text and the last two turns, and a medical
+      // emergency described across the question and the two before it. Until Stage E's build, the harness left out the
+      // shared text and the medical emergency across turns. Read before retrieval and the message, as the app does since
+      // 9 December 2026 (the passages held back in a crisis, the crisis care block, the fixed text by kind).
+      const crisis = crisisInExchange(question, shared, asked); // the app's own check (src/server/services/biblical-ai.ts)
+      const safetyText = safetyTextFor(question, shared, asked);
+      let r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis });
       let planned: string[] | undefined;
       if (o.planner) {
         // As the app does (biblical-ai.ts): the everyday model suggests passages and retrieval runs again with them; a
@@ -409,7 +415,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           const plan = await planPassages({ client, model: models.fast, question, previous: asked, timeoutMs: 15_000 });
           itemCost += plan.costMicros;
           planned = plan.references;
-          if (plan.references.length) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, suggested: plan.references });
+          if (plan.references.length) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis, suggested: plan.references });
         } catch (err) {
           if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
             stoppedBy = "credentials refused";
@@ -425,11 +431,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
         }
         saveLedger();
       }
-      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked }) }];
-      // The app's own crisis check (biblical-ai.ts): the question, shared text and the last two turns, and a medical
-      // emergency described across the question and the two before it. Until Stage E's build, the harness left out the
-      // shared text and the medical emergency across turns.
-      const crisis = crisisInExchange(question, shared, asked); // the app's own check (src/server/services/biblical-ai.ts)
+      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked, crisis }) }];
       const sharedSent = shared ? sharedInRequest(messages.at(-1)!, shared) : undefined;
       const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       let requestChars = 0;
@@ -451,7 +453,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           maxAttempts: MAX_ATTEMPTS,
           freeCutOffRetry: FREE_CUT_OFF_RETRY[item.depth],
           timeoutMs: 90_000,
-          validate: (raw) => validateAnswer(raw, deps, item.depth, { crisis, question }),
+          validate: (raw) => validateAnswer(raw, deps, item.depth, { crisis, safetyText, question, memberText: [shared, ...asked] }),
           onCost: (cost) => {
             turnAnswered++;
             turnCost += cost;
@@ -532,7 +534,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       }
       // Saved as the app saves it: a question that failed is not kept (its claim is let go); otherwise the question and
       // the text of the answer shown (the passages-only answer when nothing usable came back).
-      const shown = error ? null : answerShown(final?.answer ?? null, { question, passages: r.passages, crisis }).answer;
+      const shown = error ? null : answerShown(final?.answer ?? null, { question, passages: r.passages, crisis, safetyText }).answer;
       shownPerTurn.push(shown);
       if (!error) saved.push({ role: "user", content: question }, { role: "assistant", content: savedAnswerText(shown!) });
     }
