@@ -609,7 +609,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
             if (input.signal?.aborted) throw err;
           }
         }
-        // The small-model safety check (off unless AI_SAFETY_MODEL_CHECK=on; src/lib/safety/model-check.ts): asked only
+        // The small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off; src/lib/safety/model-check.ts): asked only
         // when the rules found no crisis, inside this request (its cost counts here). It can add the crisis guidance,
         // never remove it, and a failure leaves the rules alone.
         let safetyChecked = { costMicros: 0, inputTokens: 0, outputTokens: 0 };
@@ -827,7 +827,7 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
   // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
   // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
   let claimHeld = false;
-  // The topic's crisis guidance: the rules, and with AI_SAFETY_MODEL_CHECK=on the small-model check as well (only adds).
+  // The topic's crisis guidance: the rules, and unless AI_SAFETY_MODEL_CHECK=off the small-model check as well (only adds).
   let topicCrisis = isCrisisMessage(topic);
   try {
     let spent = 0;

@@ -761,7 +761,7 @@ function heldDraftNote(screen: SafetyScreen): string {
  * One coach turn. The message is screened first (safety-screen.ts), together with the member's last two earlier
  * messages in the conversation (screenConversation, F-3): an urgent message gets a fixed notice above the reply, and
  * keeps that notice even when the coach can't answer (limits, consent, the provider failing), because the notice never
- * depends on the AI. That includes a crisis notice carried from an earlier message. With AI_SAFETY_MODEL_CHECK=on, a
+ * depends on the AI. That includes a crisis notice carried from an earlier message. Unless AI_SAFETY_MODEL_CHECK=off, a
  * small-model check inside the reserved request can add to what the rules found (never remove), and what it adds is
  * treated the same way.
  */
@@ -917,7 +917,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     throw err;
   }
   timer.mark("reserved");
-  // The small-model safety check (off unless AI_SAFETY_MODEL_CHECK=on; src/lib/safety/model-check.ts), inside this
+  // The small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off; src/lib/safety/model-check.ts), inside this
   // reserved request so every limit and budget applies to it, and its cost is this request's. It only adds to the
   // rules' screen. It never stops the answer: a failure leaves the rules alone.
   let safetyCost = 0;

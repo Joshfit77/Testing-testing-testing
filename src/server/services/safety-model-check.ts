@@ -9,7 +9,7 @@ import { logError } from "@/server/log";
 import { sendOnce } from "@/server/services/provider-deadline";
 
 /**
- * The small-model safety check's request (src/lib/safety/model-check.ts; OFF unless AI_SAFETY_MODEL_CHECK=on). It is
+ * The small-model safety check's request (src/lib/safety/model-check.ts; ON unless AI_SAFETY_MODEL_CHECK=off). It is
  * made inside the member's own reserved request, after the usual checks (kill switches, allowance, consent, budgets),
  * and its cost is added to that request's. It never stops an answer: if it fails or runs out of time, the answer goes
  * ahead with the fixed rules alone, and what it may have cost is still counted.
