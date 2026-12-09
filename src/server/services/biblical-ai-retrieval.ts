@@ -506,7 +506,10 @@ const MIN_CUT_VERSES = 4;
  * Philistines' wars, the golden calf). So the search counts as much as the topics' further passages: where the index
  * has the subject, they agree or the index leads; where it does not, the search does.
  */
-export const EXPANSION_WEIGHTS = { echo: 1.5, topics: 1, neighbours: 0.55, annotated: 0.5, names: 0.8, search: 1 } as const;
+// names is 0 (off): on a fresh set the name chapters brought in a different person or thing of the same name (Job's
+// Rahab, the sea monster, for Rahab of Jericho), which is unrelated Scripture. Off, the development set loses 1 key
+// passage of 628 (263 -> 262). Back on only with homonym handling.
+export const EXPANSION_WEIGHTS = { echo: 1.5, topics: 1, neighbours: 0.55, annotated: 0.5, names: 0, search: 1 } as const;
 /** How many curated passages matched one by one are looked at, the first few as candidates and the rest as further ones. */
 const ANNOTATED_FURTHER = 20;
 /** How many topics the further candidates are drawn from (the question's own and the next ones it matches). */

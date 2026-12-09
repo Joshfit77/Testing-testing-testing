@@ -6,6 +6,12 @@ it did not rise.** Together they went from 204 / 289 to 205 / 289, and the blind
 The gain on K is therefore not shown to generalise. The changes are kept because each one is a general mechanism
 that helps on K, and none of them raises the number of verses given. They are reported as unproven.
 
+**Names switched off after review (9 December).** The name-chapter list brought a different person or thing of the
+same name into a fresh-set answer (Job's Rahab, the sea monster, for a question about Rahab of Jericho): unrelated
+Scripture, which the founder asked not to add for recall. Its weight is now 0. On K that costs 1 key passage (263 →
+262 of 628, 41.7%); nothing was re-measured on the fresh sets. It comes back only with homonym handling. The K figures
+below are from before this change.
+
 Round 2 changes only how passages are chosen. It does not touch the system prompt, the routing, the grading or the
 retrieval budgets.
 
@@ -35,7 +41,7 @@ All are in `src/server/bible/candidate-expansion.ts` and `src/server/bible/verse
    | uncertain echoes | 1.5 |
    | further passages of the matched topics and the next-ranked topics | 1 |
    | search | 1 |
-   | names | 0.8 |
+   | names | 0.8 (now 0, off: see above) |
    | topic neighbours | 0.55 |
    | further annotated passages | 0.5 |
 
