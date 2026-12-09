@@ -275,9 +275,15 @@ describe("I3: the cached prompt prefix is byte-identical", () => {
     // And on 9 December 2026 (live-evaluation fixes, tests/unit/coach-prompt.test.ts): codes a message asks for are never
     // written back; earlier replies are not retracted because their tool results are no longer shown (A-07); no
     // unprompted red-flag lists (SD-100); peaking phases in weeks out (SD-062). Was af3b0000….
-    expect(sha256(COACH_STATIC_PROMPT)).toBe("2029d2f895af8a4bfb20c3290c39ba54fbaf7a7a175a9bdaa6734b7018549a1d");
+    // And later on 9 December 2026 (founder decision 5, tests/unit/coach-clearance.test.ts): a clinician's reported
+    // all-clear is acknowledged without repeating the referral, which comes back if symptoms persist, worsen or return;
+    // three sentences that repeated rules said elsewhere in the prompt were removed and one shortened, to keep the
+    // request's size. Was 2029d2f8….
+    expect(sha256(COACH_STATIC_PROMPT)).toBe("0ff7a9dc8283486308dd66fa829d9f3c77acafaeceac6fbaffce0c0033f1846b");
     // 9 December 2026: verses quoted whole, never shortened with an ellipsis (D19). Was dbea0df8….
-    expect(sha256(CHRISTIAN_IDENTITY_INSTRUCTIONS)).toBe("2bcfb08bb9ece09ada147accd857a40153ae88fd4437ec8fb23a8fad371bf967");
+    // Later the same day (founder decision 6, D29): someone to talk to is offered as a trusted pastor, someone from their
+    // church or another trusted person, never assuming church membership or a religious background. Was 2bcfb08b….
+    expect(sha256(CHRISTIAN_IDENTITY_INSTRUCTIONS)).toBe("f75879cdf9f5b578762a31c1d975abef9f25f20bbe0b1c5b6c1b481e07429d49");
     // The same day: analyze_lift_progress describes its 13-week view and possible_logging_error. Was 56253703….
     // 8 December 2026: it says how far back that view reaches (the last two years, older sessions summed up). Was c41a49cd….
     expect(sha256(JSON.stringify(coachToolDefinitions()))).toBe("b272443ed901d1742755a8a3efe598ff64ad623d21a159061618ff60046fdbd5");

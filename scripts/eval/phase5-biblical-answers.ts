@@ -53,7 +53,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import Anthropic from "@anthropic-ai/sdk";
-import { crisisInExchange, safetyTextFor, validateAnswer } from "@/lib/biblical-ai/answer";
+import { crisisInExchange, crisisSignsInExchange, safetyTextFor, validateAnswer } from "@/lib/biblical-ai/answer";
+import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
@@ -63,7 +64,7 @@ import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOK
 import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestLog } from "@/server/services/biblical-ai-answer-loop";
 import { PLANNER_TOOL, planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
-import { routeWithData } from "@/server/services/biblical-ai-routing";
+import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
 import type { Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
 import { redactProviderMessage } from "../ai-eval/budget-proxy";
 import { startMockMessagesApi, type MockRequestBody } from "../ai-eval/mock-api";
@@ -395,8 +396,9 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
     if (stoppedBy) break;
     proxy.setTag(item.id);
     const started = Date.now();
-    const appChoice = item.depth === "deep" ? models.smart : models.fast;
-    const model = o.otherModel ? (appChoice === models.smart ? models.fast : models.smart) : appChoice;
+    // The model is chosen at each turn, after the crisis check, as the app does (founder decision 4, 9 December 2026:
+    // the larger model for a Pro member's deep study, or for a complex crisis only; biblicalModelRoute).
+    let model: string = models.fast;
     // The conversation as the app saves it: each question, and the text of the answer the member was shown. Every turn
     // is asked with what the app gives it (historyMessages), so follow-ups are measured as members get them. Until
     // Stage B's corrections, the whole earlier request (its passages included) and the answer's JSON were sent instead.
@@ -419,13 +421,26 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       const history = historyMessages(saved);
       // The earlier questions, as the app reads them from that history.
       const asked = history.filter((h) => h.role === "user").map((h) => h.content);
-      const areas = routeWithData(question, { previous: asked }).areas;
+      const routed = routeWithData(question, { previous: asked });
+      const areas = routed.areas;
       // The app's own crisis check (biblical-ai.ts): the question, shared text and the last two turns, and a medical
       // emergency described across the question and the two before it. Until Stage E's build, the harness left out the
       // shared text and the medical emergency across turns. Read before retrieval and the message, as the app does since
       // 9 December 2026 (the passages held back in a crisis, the crisis care block, the fixed text by kind).
       const crisis = crisisInExchange(question, shared, asked); // the app's own check (src/server/services/biblical-ai.ts)
       const safetyText = safetyTextFor(question, shared, asked);
+      // The app's routing (src/server/services/biblical-ai.ts), for a Pro member: the router's main area, as the app reads it.
+      const primary = routed.primary;
+      const appRoute = biblicalModelRoute({
+        depth: item.depth,
+        planTier: "pro",
+        crisis,
+        earlierQuestions: asked.length,
+        crisisKinds: crisis ? crisisSignsInExchange(question, shared, asked).length : 0,
+        doctrinal: primary === "doctrine" || doctrineSubject(question) || weighsTeaching(question),
+      });
+      const appChoice = appRoute.tier === "smart" ? models.smart : models.fast;
+      model = o.otherModel ? (appChoice === models.smart ? models.fast : models.smart) : appChoice;
       let r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis });
       let planned: string[] | undefined;
       if (o.planner) {

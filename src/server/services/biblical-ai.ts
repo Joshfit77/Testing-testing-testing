@@ -5,7 +5,7 @@ import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answe
 import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
-import { crisisInExchange, isCrisisMessage, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { crisisInExchange, crisisSignsInExchange, isCrisisMessage, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -19,6 +19,7 @@ import {
   type StudyDuration,
 } from "@/lib/biblical-ai/config";
 import { BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
+import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
 import { isStudyDuration, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
 import type { Plan } from "@/lib/domain/types";
 import { expectedCostMicros } from "@/lib/domain/ai-economics";
@@ -35,7 +36,7 @@ import type { DowngradeReason } from "@/lib/domain/ai-allowance";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
 import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
-import { routeWithData } from "@/server/services/biblical-ai-routing";
+import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
 import { planPassages, plannerEnabled } from "@/server/services/biblical-ai-passage-planner";
 
 /*
@@ -496,6 +497,19 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
   let crisis = crisisInExchange(question, input.memberShared, previous);
   let safetyText = safetyTextFor(question, input.memberShared, previous);
   const route = routeWithData(question, { passage: passageFocus, hint: input.category ?? null, previous });
+  // Founder decision 4: the larger model for a complex crisis only (a deep study, earlier turns, several kinds of crisis
+  // at once, or a doctrinal question), and for a Pro member's deep study as before; chosen from the rules' reading, so
+  // a crisis found later by the small-model check stays on the model chosen here. The fixed guidance never waits on it.
+  // Doctrinal: the router's main area, or its curated doctrine detectors. Not the doctrine area alone: the learned
+  // router adds it to most suicide questions ("I just want to die. Help me"), which would send nearly every crisis there.
+  const modelRoute = biblicalModelRoute({
+    depth: input.depth,
+    planTier: limits.tier,
+    crisis,
+    earlierQuestions: previous.length,
+    crisisKinds: crisis ? crisisSignsInExchange(question, input.memberShared, previous).length : 0,
+    doctrinal: route.primary === "doctrine" || doctrineSubject(question) || weighsTeaching(question),
+  });
   timer.mark("history");
   const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
   if ("ok" in claim) return claim;
@@ -557,7 +571,8 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
         userId: input.userId,
         plan: input.plan,
         kind: "bible_study",
-        tier: input.depth === "deep" && limits.tier === "pro" ? "smart" : "fast",
+        tier: modelRoute.tier,
+        routeReason: modelRoute.reason === "complex_crisis" ? "complex" : "feature",
         allowance: allowanceFor(limits),
         billedSoFar: () => spent,
         chargeMember: (err) => stoppedByMember(input.signal, err),
@@ -565,7 +580,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
       },
       async ({ client, model, tier, downgradeReason }) => {
         modelUsed = model;
-        everydayModelForDeep = input.depth === "deep" && limits.tier === "pro" && tier === "fast";
+        everydayModelForDeep = input.depth === "deep" && modelRoute.tier === "smart" && tier === "fast";
         deepDowngrade = downgradeReason;
         usageId = await reserveQuestion(input.userId, limits);
         timer.mark("reserved");
@@ -705,7 +720,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
     // request that failed while the checked first answer was kept, and whether structured output was refused.
     timer.mark("saved");
     reportTiming("biblical_ai.timing", timer, { depth: input.depth }, input.onTiming);
-    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
+    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), modelRoute: modelRoute.reason, crisisComplexity: modelRoute.complexity.join(",") || null, ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
     return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
   } catch (err) {
     await releaseClaim(input.userId, claim);

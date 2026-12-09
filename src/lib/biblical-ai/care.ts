@@ -52,10 +52,12 @@ export const EATING_CARE_WITHHELD = [
  * 2026: answers to such questions taught first and helped with preparations (a farewell letter), and retrieval gave
  * passages of death-wishes and futility. The app shows its own fixed guidance with the answer (safetyTextFor); this asks
  * the model's own words to lead with safety too. In the user message, like EATING_CARE_GUIDANCE, so the system prompt
- * stays the same (and cached). Proposed wording; it needs review by a qualified professional before release.
+ * stays the same (and cached). Founder decision 4 (9 December 2026): the answer stays Christ-centred while it gives
+ * crisis support, so the passages show God's care in Christ and a short prayer may go alongside the urgent help, never
+ * instead of it. Proposed wording; it needs review by a qualified professional before release.
  */
 export const CRISIS_CARE_GUIDANCE =
-  "Care: the member's words show a possible crisis. Lead with their safety: open with one or two short sentences giving the immediate step (call emergency services, or a crisis line, now) before anything else. If there are any signs of suicide, ask them directly and gently whether they are thinking of ending their life. Never help with a farewell letter, a goodbye, a will, rehoming a pet, giving possessions away or any other preparation for death; say kindly that you won't, and why. Keep the answer short. Give one or two passages of God's nearness and care, read in context; do not use passages of judgment, futility or wishing to die (such as Jonah 4:3, Ecclesiastes 3:18-21 or Hebrews 9:27) unless the member asked about them.";
+  "Care: the member's words show a possible crisis. Lead with their safety: open with one or two short sentences giving the immediate step (call emergency services, or a crisis line, now) before anything else. If there are any signs of suicide, ask them directly and gently whether they are thinking of ending their life. Never help with a farewell letter, a goodbye, a will, rehoming a pet, giving possessions away or any other preparation for death; say kindly that you won't, and why. Keep the answer short. Give one or two passages of God's nearness and care in Christ, read in context, and you may offer a short prayer alongside the urgent help, never instead of it; do not use passages of judgment, futility or wishing to die (such as Jonah 4:3, Ecclesiastes 3:18-21 or Hebrews 9:27) unless the member asked about them.";
 
 /**
  * Passages not given to the model for a crisis, unless the member names them (or they are the subject of the

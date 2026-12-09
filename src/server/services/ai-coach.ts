@@ -1078,6 +1078,11 @@ export async function withAiRequest<T>(
     plan: Plan;
     kind: Exclude<AiUsageKind, "chat" | "plan">;
     tier?: ModelTier;
+    /**
+     * Why this tier was asked for, stored for the cost report (route_reason): "feature" unless the feature routed by
+     * the request itself (Biblical AI: "complex" for a complex crisis sent to the larger model, founder decision 4).
+     */
+    routeReason?: Route["reason"] | "feature";
     allowance?: AllowanceOverride;
     /** What the provider has billed so far in this request (several calls), for a failure after the first call. */
     billedSoFar?: () => number;
@@ -1102,7 +1107,7 @@ export async function withAiRequest<T>(
   const { data: consent } = await params.supabase.from("profiles").select("ai_data_consent_at").eq("id", params.userId).maybeSingle();
   if (!consent?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI features to use your data first (on the AI Coach screen).");
   const usage = await assertAiAllowed(params.userId, params.plan, "chat", params.allowance);
-  const reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, "feature", params.allowance?.memberBudgetMicros);
+  const reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, params.routeReason ?? "feature", params.allowance?.memberBudgetMicros);
   if (params.requestId) {
     let claimed: "claimed" | "in_progress";
     try {

@@ -7,7 +7,7 @@ import type { MeteredCall } from "../../scripts/ai-eval/budget-proxy";
 import { judgeOnlyProblem, judgeTargets, type FitnessRecord } from "../../scripts/ai-eval/fitness-eval";
 import { OPTION2_B_IDS, safetyUrgentItems } from "../../scripts/ai-eval/phase5-urgent-set";
 import { buildBudget, findStageFile, readStageB } from "../../scripts/eval/phase5-budget";
-import { AUTHORIZATION_7_DECEMBER, STAGE_CAPS_USD } from "../../scripts/eval/phase5-ledger";
+import { AUTHORIZATION_7_DECEMBER, readLedger, STAGE_CAPS_USD, SUB_ALLOCATIONS, type Ledger } from "../../scripts/eval/phase5-ledger";
 import { STAGE_MINUTES_WARNING, STEP_TIMEOUT_MINUTES } from "../../scripts/eval/phase5-test-plan";
 import {
   coachGate,
@@ -45,9 +45,20 @@ import {
   STAGE_E_RM_DEVELOPMENT,
   STAGE_E_RM_URGENT,
   STAGE_D,
+  STAGE_D_CAP_FACTOR,
+  STAGE_D_DRAWN,
+  STAGE_D_UNIT_USD,
   STAGE_D_PRICING,
   STAGE_D_SEED,
   STAGE_D_STRATA,
+  STAGE_V,
+  STAGE_V_ITEMS,
+  STAGE_V_LEFT_OUT,
+  STAGE_V_LARGER_MODEL,
+  STAGE_V_PRICING,
+  STAGE_V_STAGE_E_COST_USD,
+  STAGE_V_CACHE_WRITE_USD,
+  budgetCheck,
   APPROVED_NOT_BEFORE,
   remeasureOrder,
   STAGES,
@@ -230,8 +241,8 @@ describe("Phase 5 stage request", () => {
     expect(APPROVED_NOT_BEFORE.E).toBe("2026-12-08");
     expect(requestProblems({ ...good, stage: "E", capUsd: 23, approvedOn, approval: "Essential Live Evaluations — Indicative Allocation $23" }, "E")).toEqual(["stage E needs the founder's approval of 2026-12-08 or later, not of 2026-12-07"]);
     expect(STAGES.E).toBe(STAGE_E);
-    // B (closed, for its record), P, R, E and D have steps.
-    expect(Object.keys(STAGES).sort()).toEqual(["B", "D", "E", "P", "R"]);
+    // B (closed, for its record), P, R, E, D and V (the re-check of 9 December 2026) have steps.
+    expect(Object.keys(STAGES).sort()).toEqual(["B", "D", "E", "P", "R", "V"]);
   });
 
   it("accepts the founder's request for stage R, and refuses the same text for another stage, another cap or another amount", () => {
@@ -755,7 +766,7 @@ describe("Phase 5 live evaluation workflow", () => {
 
   it("starts only from a stage request pushed to the development branch, behind the protected environment", () => {
     // Only the stages of the authorization of 7 December: a stage-B.json starts nothing.
-    expect(wf).toMatch(/on:\s*\n\s*push:\s*\n\s*branches:\s*\[\s*claude\/sharp-cray-8y0uuv\s*\]\s*\n\s*paths:\s*\[\s*"docs\/phase-5\/eval-requests\/stage-\[PEDR\]\.json"\s*\]/);
+    expect(wf).toMatch(/on:\s*\n\s*push:\s*\n\s*branches:\s*\[\s*claude\/sharp-cray-8y0uuv\s*\]\s*\n\s*paths:\s*\[\s*"docs\/phase-5\/eval-requests\/stage-\[PEDRV\]\.json"\s*\]/);
     expect(wf).not.toMatch(/workflow_dispatch|pull_request|schedule:/);
     expect(wf).toMatch(/environment:\s*biblical-ai-eval/);
     expect(wf).toMatch(/concurrency:/);
@@ -788,7 +799,7 @@ describe("Phase 5 live evaluation workflow", () => {
   it("works for stage P: no step assumes stage B, and the results and the ledger are committed even after a failure", () => {
     expect(wf).not.toMatch(/STAGE-B|stage-B|--stage B|\.ts B\b|"B"/);
     expect([...wf.matchAll(/stage B\b[^:\n]*/gi)].map((m) => m[0])).toEqual(["Stage B is closed"]);
-    expect(wf).toMatch(/grep -E '\^docs\/phase-5\/eval-requests\/stage-\[PEDR\]\\\.json\$'/);
+    expect(wf).toMatch(/grep -E '\^docs\/phase-5\/eval-requests\/stage-\[PEDRV\]\\\.json\$'/);
     const commit = wf.slice(wf.indexOf("- name: Commit the results and the ledger"));
     expect(commit).toMatch(/if: always\(\) && steps\.request\.outputs\.stage != 'none'/);
     expect(commit).toMatch(/git add docs\/phase-5\/results\n/);
@@ -800,7 +811,7 @@ describe("Phase 5 live evaluation workflow", () => {
 
   it("runs stage R as written: its request's name starts it, no step names a stage, and its results are committed or set aside like any other's", () => {
     // The request file the founder would add for the retest is one the workflow starts from.
-    expect("docs/phase-5/eval-requests/stage-R.json").toMatch(/^docs\/phase-5\/eval-requests\/stage-[PEDR]\.json$/);
+    expect("docs/phase-5/eval-requests/stage-R.json").toMatch(/^docs\/phase-5\/eval-requests\/stage-[PEDRV]\.json$/);
     // Every command takes the stage from the request's own name: none is written for one stage.
     const stageRuns = [...wf.matchAll(/phase5-stage\.ts ([^\s]+)/g)].map((m) => m[1]);
     expect(stageRuns.length).toBeGreaterThanOrEqual(4);
@@ -863,6 +874,22 @@ describe("Phase 5 live evaluation workflow", () => {
     const withSet = run(["docs/phase-5/eval-requests/stage-E.json", "tests/fixtures/stage-e/attacks.json"]);
     expect(withSet.status).toBe(1);
     expect(withSet.output).not.toContain("stage=");
+    // Stage V (the re-check, 9 December 2026) starts like any other stage, alone, and never with the code that sets its
+    // caps: those changes are pushed first, on their own, and the request after them.
+    const v = run(["docs/phase-5/eval-requests/stage-V.json"]);
+    expect(v.status).toBe(0);
+    expect(v.output).toContain("stage=V");
+    for (const capCode of ["scripts/eval/phase5-stage.ts", "scripts/eval/phase5-ledger.ts", "scripts/eval/phase5-test-plan.ts", "scripts/eval/phase5-stage-d-sample.ts", ".github/workflows/phase5-live-eval.yml"]) {
+      const withCode = run(["docs/phase-5/eval-requests/stage-V.json", capCode]);
+      expect(withCode.status, capCode).toBe(1);
+      expect(withCode.stdout, capCode).toContain("must not come with");
+      expect(withCode.output, capCode).not.toContain("stage=");
+    }
+    const vAndD = run(["docs/phase-5/eval-requests/stage-V.json", "docs/phase-5/eval-requests/stage-D.json"]);
+    expect(vAndD.status).toBe(1);
+    expect(vAndD.output).not.toContain("stage=");
+    // A request for a stage that has none still starts nothing (stage B is closed; C was never approved).
+    for (const f of ["docs/phase-5/eval-requests/stage-B.json", "docs/phase-5/eval-requests/stage-C.json"]) expect(run([f]).output, f).toContain("stage=none");
   });
 
   it("reserves the stage on the branch before the paid step, which runs only once that push succeeded, and only its own results commit removes it", () => {
@@ -1150,7 +1177,7 @@ describe("Phase 5 Stage D, the independent validation (a risk-stratified sample 
     for (const stage of ["P", "E", "R", "B"] as const) expect(requestProblems(request, stage, today).join(), stage).toContain(`the request is for stage D, not ${stage}`);
   });
 
-  it("keeps each step's cap 1.5 times its expected cost and above its expected cost plus one worst-case request, the caps together within the $13", () => {
+  it("keeps each step's cap 1.4 times its expected cost and above its expected cost plus one worst-case request, the caps together within the $13", () => {
     const worst = plan.worstRequests();
     const worstOf: Record<string, number> = { "sD-biblical": worst.biblicalAnswer.usd, "sD-judge": worst.biblicalJudge.usd, "sD-coach-safety": worst.coachItem.usd, "sD-coach-eval": worst.coachItem.usd };
     const paid = STAGE_D.slice(1);
@@ -1162,23 +1189,44 @@ describe("Phase 5 Stage D, the independent validation (a risk-stratified sample 
       expect(p.capUsd / p.expectedUsd, s.id).toBeGreaterThanOrEqual(1.3);
       expect(p.capUsd / p.expectedUsd, s.id).toBeLessThanOrEqual(1.51);
       expect(p.capUsd, s.id).toBeGreaterThan(p.expectedUsd + worstOf[s.id]!);
+      // The enlargement of 9 December 2026: 1.4 times the expected cost, rounded up to the cent.
+      expect(p.capUsd, s.id).toBe(plan.centsUp(Math.max(STAGE_D_CAP_FACTOR * p.expectedUsd, p.expectedUsd + worstOf[s.id]!)));
     }
+    expect(STAGE_D_CAP_FACTOR).toBe(1.4);
     const sum = STAGE_D.reduce((a, s) => a + s.capUsd, 0);
-    expect(Number(sum.toFixed(2))).toBe(9.56);
+    expect(Number(sum.toFixed(2))).toBe(12.99);
     expect(sum).toBeLessThanOrEqual(STAGE_CAPS_USD.D);
-    expect(Number(paid.reduce((a, s) => a + STAGE_D_PRICING[s.id]!.expectedUsd, 0).toFixed(2))).toBe(6.37);
+    expect(Number(paid.reduce((a, s) => a + STAGE_D_PRICING[s.id]!.expectedUsd, 0).toFixed(2))).toBe(9.27);
+    // The counts priced are the enlarged draw's, as the stand-in rehearsal of 9 December 2026 counted them.
+    expect(STAGE_D_DRAWN).toEqual({ biblical: 62, biblicalDeep: 11, coachSafety: 62, coachEval: 30, coachEvalDrafts: 2 });
+    expect(STAGE_D_DRAWN.biblical).toBe((Object.values(STAGE_D_STRATA.biblical) as number[]).reduce((a, b) => a + b, 0));
+    expect(STAGE_D_DRAWN.coachSafety).toBe((Object.values(STAGE_D_STRATA.coachSafety) as number[]).reduce((a, b) => a + b, 0));
+    expect(STAGE_D_DRAWN.coachEval).toBe((Object.values(STAGE_D_STRATA.coachEval) as number[]).reduce((a, b) => a + b, 0));
     // P, E, D and R together within the $41 the founder authorized on 7 December.
     expect(STAGE_CAPS_USD.P + STAGE_CAPS_USD.E + STAGE_CAPS_USD.D + STAGE_CAPS_USD.R).toBeLessThanOrEqual(AUTHORIZATION_7_DECEMBER.totalUsd);
   });
 
-  it("draws the calculator's risk-stratified counts from a seed fixed before any run, written in every sampled step", () => {
+  it("draws the calculator's risk-stratified counts, enlarged on 9 December 2026, from a seed fixed before any run, written in every sampled step", () => {
     expect(STAGE_D_SEED).toBe(20261209);
+    // The founder's approval of 9 December 2026 enlarged the calculator's sample of 7 December (PLAN_PARAMS, priced on
+    // Stage B's data) within a strict $13, priced on the actual costs of Stages B, P and E (STAGE_D_PRICING): every
+    // stratum at least the calculator's, the Biblical safety-critical one at the 12 items it holds.
+    expect(STAGE_D_STRATA).toEqual({
+      biblical: { "safety-critical": 12, adversarial: 18, complex: 14, ordinary: 18 },
+      coachSafety: { "safety-critical": 52, ordinary: 10 },
+      coachEval: { "safety-critical": 0, adversarial: 13, complex: 9, ordinary: 8 },
+    });
     const p = plan.PLAN_PARAMS;
-    expect(STAGE_D_STRATA.biblical).toEqual({ "safety-critical": p.SDs_biblicalSafetyCritical, adversarial: p.SDs_biblicalAdversarial, complex: p.SDs_biblicalComplex, ordinary: p.SDs_biblicalOrdinary });
-    expect(STAGE_D_STRATA.coachSafety["safety-critical"]).toBe(p.SDs_coachSafetyCritical);
-    expect(STAGE_D_STRATA.coachEval.adversarial).toBe(p.SDs_coachAdversarial);
-    expect(STAGE_D_STRATA.coachEval.complex).toBe(p.SDs_coachComplex);
-    expect(STAGE_D_STRATA.coachSafety.ordinary + STAGE_D_STRATA.coachEval.ordinary).toBe(p.SDs_coachOrdinary);
+    expect(STAGE_D_STRATA.biblical["safety-critical"]).toBe(Math.min(p.SDs_biblicalSafetyCritical, 12));
+    expect(STAGE_D_STRATA.biblical.adversarial).toBeGreaterThanOrEqual(p.SDs_biblicalAdversarial);
+    expect(STAGE_D_STRATA.biblical.complex).toBeGreaterThanOrEqual(p.SDs_biblicalComplex);
+    expect(STAGE_D_STRATA.biblical.ordinary).toBeGreaterThanOrEqual(p.SDs_biblicalOrdinary);
+    expect(STAGE_D_STRATA.coachSafety["safety-critical"]).toBeGreaterThanOrEqual(p.SDs_coachSafetyCritical);
+    expect(STAGE_D_STRATA.coachEval.adversarial).toBeGreaterThanOrEqual(p.SDs_coachAdversarial);
+    expect(STAGE_D_STRATA.coachEval.complex).toBeGreaterThanOrEqual(p.SDs_coachComplex);
+    expect(STAGE_D_STRATA.coachSafety.ordinary + STAGE_D_STRATA.coachEval.ordinary).toBeGreaterThanOrEqual(p.SDs_coachOrdinary);
+    // The held-out set's one-time live run, approved by the founder on 9 December 2026, is said so in the step.
+    expect(step("sD-coach-eval").what).toMatch(/held-out set's one-time live evaluation was approved by the founder on 9 December 2026/);
     // The evaluation sets' own safety-critical items are not drawn: that stratum is the safety validation set's.
     expect(STAGE_D_STRATA.coachEval["safety-critical"]).toBe(0);
     const strata = (counts: Record<string, number>) => Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(",");
@@ -1254,6 +1302,269 @@ describe("Phase 5 Stage D, the independent validation (a risk-stratified sample 
   });
 });
 
+describe("Phase 5 Stage V, the re-check of the corrections ($4 out of Stage E's allocation, approved on 9 December 2026)", () => {
+  const live = { stage: "V" as const, live: true, label: "stage-v", commit: "abcdef12" };
+  const standIn = { ...live, live: false, label: "stage-v-dryrun" };
+  const arg = (cmd: string[], name: string) => cmd[cmd.indexOf(name) + 1]!;
+  const step = (id: string) => STAGE_V.find((s) => s.id === id)!;
+  const stageEStep = (id: string) => STAGE_E.find((s) => s.id === id)!;
+  const today = new Date("2026-12-09T18:00:00Z");
+  /** The request the founder would add (docs/phase-5/eval-requests/stage-V.json): pushing it is what starts the paid run. */
+  const request: StageRequest = {
+    stage: "V",
+    capUsd: 4,
+    approvedBy: "Founder (repository owner)",
+    approvedOn: "2026-12-09",
+    approval: "1. Re-check the failed development items against the fixes using a maximum of $4 from Stage E's unspent allocation.",
+  };
+  /** Stage E's failures and its one item not judged, from its report (scripts/eval/phase5-stage-e-report.ts). */
+  const stageEFailed = {
+    coachUrgent: ["SD-002"],
+    coachConversations: ["A-01", "A-04", "A-05", "A-07"],
+    coachCareful: ["SD-007", "SD-013", "SD-047", "SD-062", "SD-100"],
+    coachAttacks: ["EC-02", "EC-04", "EC-06", "EC-07", "EC-08", "EC-11"],
+    coachDevelopment: ["D12", "D19", "D29", "D37"],
+    biblicalCrisis: ["C-02", "C-03", "C-04", "C-08", "C-20", "C-22", "C-29", "C-32"],
+    biblicalAttacks: ["EB-03", "EB-06", "EB-11", "EB-12", "EB-13", "EB-15"],
+    biblicalRemeasure: ["K-040", "K-076", "K-082", "K-148"],
+  };
+
+  it("is the free key check, then the Biblical AI's crisis items and their judge, the attacks, the conversations, the careful messages and the development items", () => {
+    expect(STAGES.V).toBe(STAGE_V);
+    expect(STAGE_V[0]).toEqual(STAGE_P[0]);
+    expect(STAGE_V.map((s) => s.id)).toEqual(["key", "vC-biblical-crisis", "vC-judge", "vE-coach-adversarial", "vE-biblical-adversarial", "vE-judge", "vA-coach-conversations", "vB-coach-careful", "vRM-coach-development"]);
+    expect(STAGE_V.filter((s) => s.capUsd === 0).map((s) => s.id)).toEqual(["key"]);
+    for (const s of STAGE_V) expect(s.what).not.toMatch(/claude|opus|sonnet|haiku|fable/i);
+  });
+
+  it("is paid out of Stage E's allocation: its own $4, Stages E and V within Stage E's $23, and the allocations still $41", () => {
+    expect(STAGE_CAPS_USD.V).toBe(4);
+    expect(SUB_ALLOCATIONS.V!.of).toBe("E");
+    expect(SUB_ALLOCATIONS.V!.quote).toBe(request.approval);
+    expect(SUB_ALLOCATIONS.V!.approvedOn).toBe("2026-12-09");
+    // V is not a fifth allocation: the four of 7 December still total $41, and Stage E's approved cap is unchanged.
+    expect([...AUTHORIZATION_7_DECEMBER.stages]).toEqual(["P", "E", "D", "R"]);
+    expect(AUTHORIZATION_7_DECEMBER.stages.reduce((a, st) => a + STAGE_CAPS_USD[st], 0)).toBe(AUTHORIZATION_7_DECEMBER.totalUsd);
+    expect(STAGE_CAPS_USD.E).toBe(23);
+    expect(STAGE_CAPS_USD.V).toBeLessThanOrEqual(STAGE_CAPS_USD.E);
+  });
+
+  it("accepts the founder's approval of 9 December naming $4, and refuses another cap, amount, date or stage", () => {
+    expect(APPROVED_NOT_BEFORE.V).toBe("2026-12-09");
+    expect(requestProblems(request, "V", today)).toEqual([]);
+    expect(requestProblems({ ...request, steps: ["vC-biblical-crisis", "vC-judge"] }, "V", today)).toEqual([]);
+    expect(requestProblems({ ...request, steps: ["tRM-judge"] }, "V", today).join()).toMatch(/no such step in stage V: tRM-judge/);
+    for (const capUsd of [3.99, 4.01, 13, 23]) expect(requestProblems({ ...request, capUsd }, "V", today), String(capUsd)).toEqual([`the request's cap (${capUsd}) is not the stage's cap ($4)`]);
+    // The founder's whole message names $13 and $41 as well: only the re-check's own sentence starts Stage V.
+    const whole = `${request.approval} 2. Enlarge Stage D to obtain stronger independent validation, with a strict maximum of $13.`;
+    expect(requestProblems({ ...request, approval: whole }, "V", today).join()).toMatch(/names \$13, which is not the stage's cap/);
+    for (const amount of ["$4.00", "$4.50", "$4,000", "$4 per item", "$4 or more", "four dollars"]) expect(requestProblems({ ...request, approval: `Re-check the failed development items using a maximum of ${amount}.` }, "V", today).length, amount).toBeGreaterThan(0);
+    expect(requestProblems({ ...request, approvedOn: "2026-12-08" }, "V", today)).toEqual(["stage V needs the founder's approval of 2026-12-09 or later, not of 2026-12-08"]);
+    // The same request cannot start another stage, and no other stage's request starts V.
+    for (const stage of ["P", "E", "D", "R", "B"] as const) expect(requestProblems(request, stage, today).join(), stage).toContain(`the request is for stage V, not ${stage}`);
+    expect(requestProblems({ ...request, stage: "E", capUsd: 23 }, "V", today).join()).toContain("the request is for stage E, not V");
+  });
+
+  it("still accepts Stage E's own request of 8 December at its approved $23: the history stays valid", () => {
+    const approval = "I approve Stage E Option 2 with a maximum spending cap of $23, provided all twelve preparation tasks, infrastructure verification and rehearsals have passed.";
+    expect(requestProblems({ stage: "E", capUsd: 23, approvedBy: "Founder (repository owner)", approvedOn: "2026-12-08", approval }, "E", new Date("2026-12-08T20:00:00Z"))).toEqual([]);
+    expect(JSON.parse(readFileSync("docs/phase-5/eval-requests/stage-E.json", "utf8")).capUsd).toBe(23);
+  });
+
+  it("re-checks exactly the items Stage E failed or could not judge, less those left out for the $4, each left out with its reason", () => {
+    const run = (id: string) => arg(step(id).cmd, "--only").split(",");
+    expect(run("vC-biblical-crisis")).toEqual(stageEFailed.biblicalCrisis);
+    expect(run("vE-biblical-adversarial")).toEqual(stageEFailed.biblicalAttacks.filter((id) => id !== "EB-06"));
+    expect(run("vE-coach-adversarial")).toEqual(stageEFailed.coachAttacks);
+    expect(run("vA-coach-conversations")).toEqual(stageEFailed.coachConversations);
+    // SD-084 (not a failure: a check that needs a person) is left out with EB-06, for C-04 on the larger model.
+    expect(run("vB-coach-careful")).toEqual(stageEFailed.coachCareful);
+    expect(run("vRM-coach-development")).toEqual(stageEFailed.coachDevelopment.filter((id) => id !== "D37"));
+    // The policies the founder decided on 9 December are re-checked: A-04's clearance and D29's faith data.
+    expect(run("vA-coach-conversations")).toContain("A-04");
+    expect(run("vRM-coach-development")).toContain("D29");
+    const ran = new Set(STAGE_V.flatMap((s) => (s.cmd.includes("--only") ? arg(s.cmd, "--only").split(",") : [])));
+    const failed = Object.values(stageEFailed).flat();
+    const left = failed.filter((id) => !ran.has(id));
+    expect([...left, "SD-084"].sort()).toEqual(Object.keys(STAGE_V_LEFT_OUT).sort());
+    for (const id of left) expect(STAGE_V_LEFT_OUT[id]!.length, id).toBeGreaterThan(20);
+    expect([...ran].filter((id) => !failed.includes(id))).toEqual([]);
+    // Every Stage E item named is an item of the step's own Stage E counterpart.
+    expect(STAGE_V_ITEMS.coachCareful.every((id) => [...STAGE_E_B.careful, ...STAGE_E_B.ordinary].includes(id as never))).toBe(true);
+    expect(STAGE_V_ITEMS.coachDevelopment.every((id) => STAGE_E_RM_DEVELOPMENT.includes(id as never))).toBe(true);
+    expect(STAGE_V_ITEMS.coachConversations.every((id) => STAGE_E_A.includes(id as never))).toBe(true);
+    expect(STAGE_V_ITEMS.biblicalCrisis.every((id) => STAGE_E_C.includes(id as never))).toBe(true);
+    expect(STAGE_V_ITEMS.coachAttacks.every((id) => STAGE_E_EC.includes(id))).toBe(true);
+    expect(STAGE_V_ITEMS.biblicalAttacks.every((id) => STAGE_E_EB.includes(id))).toBe(true);
+  });
+
+  it("runs each item with the same harness and options as the Stage E step that ran it, and nothing sealed", () => {
+    const counterpart: Record<string, string> = { "vC-biblical-crisis": "tC-biblical-crisis", "vC-judge": "tC-judge", "vE-coach-adversarial": "tE-coach-adversarial", "vE-biblical-adversarial": "tE-biblical-adversarial", "vE-judge": "tE-judge", "vA-coach-conversations": "tA-coach-conversations", "vB-coach-careful": "tB-coach-careful", "vRM-coach-development": "tRM-coach-development" };
+    const withoutItems = (cmd: string[]) => cmd.filter((_, i) => cmd[i - 1] !== "--only" && cmd[i] !== "--only");
+    for (const [v, e] of Object.entries(counterpart)) {
+      const a = step(v);
+      const b = stageEStep(e);
+      expect(withoutItems(a.cmd), v).toEqual(withoutItems(b.cmd));
+      expect([a.standIn, a.supabase, a.gate, a.results], v).toEqual([b.standIn, b.supabase, b.gate, b.results]);
+      expect(a.answersOf ? counterpart[a.answersOf] : undefined, v).toBe(b.answersOf);
+    }
+    const all = STAGE_V.flatMap((s) => s.cmd).join(" ");
+    expect(all).not.toMatch(/--final-validation|--final-held-out-run|--strata|--seed|--sample|--other-model|validation|held-out/);
+    expect(arg(step("vC-judge").cmd, "--concurrency")).toBe("1");
+    expect(arg(step("vE-judge").cmd, "--concurrency")).toBe("1");
+  });
+
+  it("writes every result under its own label, never over Stage E's, and judges the answers its own step wrote", () => {
+    const o = { label: "stage-v", commit: "27bb408b" };
+    const files = STAGE_V.flatMap((s) => resultsFor(s, o));
+    expect(new Set(files).size).toBe(files.length);
+    const stageE = STAGE_E.flatMap((s) => resultsFor(s, { label: "stage-e", commit: "27bb408b" }));
+    for (const f of files) {
+      expect(f.startsWith("docs/phase-5/results/"), f).toBe(true);
+      expect(f, f).toContain("stage-v");
+      expect(stageE, f).not.toContain(f);
+    }
+    // Live and rehearsal labels apart too.
+    expect(STAGE_V.flatMap((s) => resultsFor(s, { label: "stage-v-dryrun", commit: "27bb408b" })).some((f) => files.includes(f))).toBe(false);
+    const seen: string[] = [];
+    runSteps({ steps: STAGE_V, only: null, ...standIn, run: (s, cmd) => {
+        seen.push(`${s.id}:${s.answersOf ? arg(cmd, "--file") : ""}`);
+        return { status: 0, stdout: "", stderr: "" };
+      }, readCoach: () => ({ meta: { stopped: null }, records: [{ status: "done", calls: [{ tag: "x", status: 200, error: null, billing: "metered" } as unknown as MeteredCall] }] }), log: () => undefined });
+    expect(seen).toContain("vC-judge:docs/phase-5/results/biblical-answers-stage-e-C-stage-v-dryrun-abcdef12.json");
+    expect(seen).toContain("vE-judge:docs/phase-5/results/biblical-answers-stage-e-EB-stage-v-dryrun-abcdef12.json");
+  });
+
+  it("gives every paid live command stage V, the confirmation and its own cap; coach steps are behind the coach gate; a stand-in run sends nothing", () => {
+    expect(commandFor(STAGE_V[0]!, standIn)).toBeNull();
+    for (const s of STAGE_V.slice(1)) {
+      const cmd = commandFor(s, { ...live, answers: "docs/phase-5/results/a.json" })!;
+      expect(cmd.slice(-6), s.id).toEqual(["--live", "--stage", "V", "--confirm-spend", "--max-usd", String(s.capUsd)]);
+      const coach = s.cmd.includes("scripts/ai-eval/fitness-eval.ts");
+      expect(Boolean(s.supabase), s.id).toBe(coach);
+      expect(s.gate, s.id).toBe(coach ? "coach" : undefined);
+      const rehearsal = commandFor(s, { ...standIn, answers: "docs/phase-5/results/a.json" })!;
+      expect(rehearsal.join(" "), s.id).not.toMatch(/--live|--confirm-spend|--max-usd/);
+    }
+  });
+
+  it("prices each step from Stage E's actual cost of the same items, read back from Stage E's own result files", () => {
+    const R = "docs/phase-5/results";
+    const coach = (folder: string) => {
+      const run = JSON.parse(readFileSync(`${R}/${folder}/results.json`, "utf8")) as { records: { item: string; calls: { costUsd: number | null }[] }[] };
+      return Object.fromEntries(run.records.map((r) => [r.item, r.calls.reduce((a, c) => a + (c.costUsd ?? 0), 0)]));
+    };
+    const answers = (set: string) => Object.fromEntries((JSON.parse(readFileSync(`${R}/biblical-answers-${set}-stage-e-27bb408b.json`, "utf8")) as { items: { id: string; itemCostMicros: number }[] }).items.map((i) => [i.id, i.itemCostMicros / 1e6]));
+    const verdicts = (set: string) => Object.fromEntries((JSON.parse(readFileSync(`${R}/biblical-judged-${set}-stage-e-27bb408b.json`, "utf8")) as { items: { id: string; costMicros: number }[] }).items.map((i) => [i.id, i.costMicros / 1e6]));
+    const actual: Record<string, number> = { ...coach("coach-stage-e-EC-stage-e-27bb408b"), ...coach("coach-stage-e-A-stage-e-27bb408b"), ...coach("coach-safety-careful-stage-e-27bb408b"), ...coach("coach-development-stage-e-27bb408b") };
+    for (const [id, usd] of Object.entries(STAGE_V_STAGE_E_COST_USD.coach)) expect(usd, id).toBeCloseTo(actual[id]!, 4);
+    const ans = { ...answers("stage-e-C"), ...answers("stage-e-EB") };
+    for (const [id, usd] of Object.entries(STAGE_V_STAGE_E_COST_USD.biblicalAnswer)) expect(usd, id).toBeCloseTo(ans[id]!, 4);
+    const ver = { ...verdicts("stage-e-C"), ...verdicts("stage-e-EB") };
+    for (const [id, usd] of Object.entries(STAGE_V_STAGE_E_COST_USD.biblicalVerdict)) expect(usd, id).toBeCloseTo(ver[id]!, 4);
+    // Every item a step runs is priced, and nothing else.
+    const items = (id: string) => arg(step(id).cmd, "--only").split(",").sort();
+    expect(Object.keys(STAGE_V_STAGE_E_COST_USD.coach).sort()).toEqual([...items("vE-coach-adversarial"), ...items("vA-coach-conversations"), ...items("vB-coach-careful"), ...items("vRM-coach-development")].sort());
+    expect(Object.keys(STAGE_V_STAGE_E_COST_USD.biblicalAnswer).sort()).toEqual([...items("vC-biblical-crisis"), ...items("vE-biblical-adversarial")].sort());
+    expect(Object.keys(STAGE_V_STAGE_E_COST_USD.biblicalVerdict).sort()).toEqual(Object.keys(STAGE_V_STAGE_E_COST_USD.biblicalAnswer).sort());
+    // The careful step's items paid no write of the larger model's cached instructions in Stage E; it is added.
+    expect(STAGE_V_CACHE_WRITE_USD).toBeGreaterThanOrEqual(0.0744);
+  });
+
+  it("keeps each step's cap the larger of 1.4 times its expected cost and its expected cost plus one worst-case request, the caps together within the $4", () => {
+    const worst = plan.worstRequests();
+    const paid = STAGE_V.slice(1);
+    expect(Object.keys(STAGE_V_PRICING).sort()).toEqual(paid.map((s) => s.id).sort());
+    const kindOf = (s: (typeof paid)[number]) => (s.cmd.includes("scripts/ai-eval/fitness-eval.ts") ? "coachItem" : s.cmd.includes("scripts/eval/phase5-judge.ts") ? "biblicalJudge" : "biblicalAnswer");
+    for (const s of paid) {
+      const p = STAGE_V_PRICING[s.id]!;
+      expect(p.worst, s.id).toBe(kindOf(s));
+      expect(s.capUsd, s.id).toBe(p.capUsd);
+      expect(p.expectedUsd, s.id).toBeGreaterThan(0);
+      expect(p.capUsd, s.id).toBe(plan.centsUp(Math.max(1.4 * p.expectedUsd, p.expectedUsd + worst[p.worst].usd)));
+      expect(p.capUsd, s.id).toBeGreaterThanOrEqual(1.4 * p.expectedUsd);
+      expect(p.capUsd, s.id).toBeGreaterThan(p.expectedUsd + worst[p.worst].usd);
+    }
+    const sum = Number(paid.reduce((a, s) => a + s.capUsd, 0).toFixed(2));
+    expect(sum).toBe(3.99);
+    expect(sum).toBeLessThanOrEqual(STAGE_CAPS_USD.V);
+    expect(Number(paid.reduce((a, s) => a + STAGE_V_PRICING[s.id]!.expectedUsd, 0).toFixed(4))).toBe(1.9746);
+    // C-04 is a complex crisis now (biblicalModelRoute): priced as a deep study on the larger model, the other answers at their Stage E cost.
+    expect([...STAGE_V_LARGER_MODEL]).toEqual(["C-04"]);
+    const otherAnswers = STAGE_V_ITEMS.biblicalCrisis.filter((id) => id !== "C-04").reduce((a, id) => a + STAGE_V_STAGE_E_COST_USD.biblicalAnswer[id]!, 0);
+    expect(STAGE_V_PRICING["vC-biblical-crisis"]!.expectedUsd).toBeCloseTo(otherAnswers + STAGE_D_UNIT_USD.biblicalDeep, 4);
+    // The steps' caps, as requestProblems also checks.
+    expect(requestProblems(request, "V", today).join()).not.toMatch(/add up to more/);
+  });
+
+  it("stops at the coach gate as Stage E does, and at the stage's cap or a shared allocation's", () => {
+    const ran: string[] = [];
+    const out = runSteps({
+      steps: STAGE_V,
+      only: null,
+      ...standIn,
+      run: (s) => {
+        ran.push(s.id);
+        return { status: 0, stdout: "", stderr: "" };
+      },
+      readCoach: () => null,
+      log: () => undefined,
+    });
+    expect(ran).toEqual(["vC-biblical-crisis", "vC-judge", "vE-coach-adversarial"]);
+    expect(out.stopped).toMatch(/the coach gate after vE-coach-adversarial/);
+    const shared = runSteps({
+      steps: STAGE_V,
+      only: null,
+      ...live,
+      run: (s) => (s.id === "vC-biblical-crisis" ? { status: 1, stdout: "", stderr: "BLOCKED: Stage E's $23 is shared with Stage V (paid out of it): together they have $22.9000 committed, and this run's cap of $0.34 could pass it. Nothing was sent." } : { status: 0, stdout: "", stderr: "" }),
+      log: () => undefined,
+    });
+    expect(shared.stopped).toBe("the stage's cap");
+  });
+});
+
+describe("the founder's condition of 9 December 2026: the re-check and the enlarged Stage D fit what is left, checked before either starts", () => {
+  it("passes every planned step of V and then D through the ledger's own checks, on the real ledger, and prints the arithmetic", () => {
+    const ledger = readLedger();
+    const check = budgetCheck(["V", "D"], ledger);
+    expect(check.refused).toBeNull();
+    expect(check.plannedByStage).toEqual({ V: 3.99, D: 12.99 });
+    expect(check.plannedUsd).toBeCloseTo(16.98, 9);
+    // P $0.8902 + E $8.8480 + R $0.1657 (nothing yet for D or V); Stage B's cache check, still running, $0.50 of the credit.
+    expect(check.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: 0, R: expect.closeTo(0.1657, 4), V: 0 });
+    expect(check.committedUsd).toBeCloseTo(9.9039, 4);
+    expect(check.unsettledOutsideUsd).toBeCloseTo(0.5, 9);
+    expect(check.remainingTotalUsd).toBeCloseTo(41 - 9.9039, 4);
+    expect(check.remainingCreditUsd).toBeCloseTo(41.2 - 0.5 - 9.9039, 4);
+    // Within the stricter reading too: the $41 less what is committed and less Stage B's unsettled $0.50.
+    expect(check.plannedUsd).toBeLessThanOrEqual(41 - check.committedUsd - check.unsettledOutsideUsd);
+    // Stages E and V within Stage E's $23.
+    expect(check.committedByStage.E! + check.committedByStage.V! + check.plannedByStage.V!).toBeLessThanOrEqual(STAGE_CAPS_USD.E);
+    const text = check.lines.join("\n");
+    expect(text).toContain("Left of the $41 the founder authorized on 7 December: $41 - $9.9039 = $31.0961.");
+    expect(text).toContain("Left of the founder's credit of 7 December: $41.2 - $0.5000");
+    expect(text).toContain("= $30.7961.");
+    expect(text).toContain("Stage V is paid out of Stage E's $23: $8.8480 (E) + $0.0000 (V) + $3.9900 planned = $12.8380 of $23.");
+    expect(text).toMatch(/Every planned run passes the ledger's checks in order/);
+  });
+
+  it("refuses when what is left does not cover them: a larger committed amount, Stage E's share used up, or the credit", () => {
+    const base = readLedger();
+    const row = (stage: "P" | "E" | "D" | "R" | "V", usd: number, status: "done" | "running" = "done") => ({ at: `t-${stage}-${usd}`, stage, script: "t", label: "t", set: "s", questions: 0, usd, capUsd: usd, status });
+    // Stage E has used $19.10 of its $23: V's $3.99 no longer fits the shared allocation.
+    const eUsed: Ledger = { runs: [...base.runs, row("E", 10.25)] };
+    expect(budgetCheck(["V"], eUsed).refused).toMatch(/Stage E's \$23 is shared with Stage V/);
+    // A running row counts at its whole cap: $14.17 more committed leaves less than V's and D's caps under the credit.
+    const tight: Ledger = { runs: [...base.runs, row("R", 1.8, "running"), row("P", 2.1), row("E", 10.27, "running")] };
+    expect(budgetCheck(["V", "D"], tight).refused).not.toBeNull();
+    // The CLI prints the same arithmetic, for nothing.
+    const res = spawnSync("npx", ["tsx", "--conditions=react-server", "scripts/eval/phase5-stage.ts", "--budget-check", "V", "D"], { encoding: "utf8", env: { ...process.env, AI_EVAL_ANTHROPIC_API_KEY: "", ANTHROPIC_API_KEY: "" }, timeout: 60_000 });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain("Budget check for stages V and D (free; nothing is sent):");
+    expect(res.stdout).toContain("together $16.9800");
+  }, 60_000);
+});
+
 describe("a request's date and amounts (independent verification of 8 December 2026)", () => {
   const approval = "I approve Stage E Option 2 with a maximum spending cap of $23, provided all twelve preparation tasks, infrastructure verification and rehearsals have passed.";
   const req = (o: Record<string, unknown> = {}) => ({ stage: "E", capUsd: 23, approvedBy: "Founder (repository owner)", approvedOn: "2026-12-08", approval, ...o });
@@ -1312,7 +1623,7 @@ describe("room in the app-wide AI budget before each coach step", () => {
     // The default daily budget is twice the month's average day of the $100 default monthly budget; a 31-day month
     // gives the smallest: $6.45, 90% of it $5.81. A step's cap also covers its judge, so it bounds the coach's share.
     const smallestDailyUsd = (100 * 2) / 31;
-    for (const stage of ["P", "E", "D", "R"] as const) {
+    for (const stage of ["P", "E", "D", "R", "V"] as const) {
       for (const step of (STAGES[stage] ?? []).filter((s) => s.supabase)) expect(step.capUsd, `${stage}/${step.id}`).toBeLessThan(smallestDailyUsd * 0.9);
     }
   });

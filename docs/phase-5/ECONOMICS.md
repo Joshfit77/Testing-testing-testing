@@ -6,6 +6,10 @@ and no budget, allowance, price, fee or server rule was changed. Every figure be
 `results/economics.json`, and `tests/unit/phase5-economics.test.ts` pins the figures quoted here, so a change to the
 model, the server's holds or the measured costs that moves them fails that test.
 
+**9 December 2026: section 10 replaces the cost basis.** Every per-request cost is now the measured cost of the live
+runs (Stages B, P, R and E), not an estimate. Where a figure in sections 2 to 9 differs, section 10 has the measured one
+and says which it replaces; the earlier figures stay below as the record of what was estimated.
+
 The budgets in this document ($1.40, $1.90, $2.50, $3.00 a Pro member-month) are compared as the directive asks. That
 comparison is not authorisation to change the budget, and none has been changed: the server still enforces $1.40.
 
@@ -551,3 +555,263 @@ so it waits for the founder's decision.
    currency conversion are not modelled; they matter only if many web subscribers pay from outside the US.
 
 No new allowance structure has been implemented and none will be without approval.
+
+## 10. Measured costs and optimization opportunities, 9 December 2026
+
+**What changed.** `scripts/eval/phase5-economics.ts` now reads every live request the app made in the Phase 5 runs from
+their records in `results/` (`live()`; nothing is sent to any provider) and uses the measured cost of each coach reply,
+program draft, Biblical AI answer and deep study in place of the estimates. The judge model's requests are evaluation
+cost and are not counted. Prices, plan prices ($24.99 a month, $149.99 a year for Pro; legacy Plus $11.99), allowances,
+holds, fees and the server's rules are unchanged. Every figure below is labelled **MEASURED** (observed in a live run),
+**ESTIMATE** (computed, with what it rests on), or **ASSUMED** (usage profiles, subscriber mix). Savings are estimates
+computed from measured inputs.
+
+How to reproduce: `npx tsx --conditions=react-server scripts/eval/phase5-economics.ts --out <folder>` (about 25 s, no
+cost). The files in `results/` are the run record and were **not** regenerated; the tables below come from a run to a
+scratch folder. `tests/unit/phase5-economics.test.ts` pins the figures quoted here (section "measured live costs").
+
+**Cold and warm.** The evaluation ran items back to back, so most requests found the shared instructions already
+cached ("as run"). A real app at 100 to 1,000 members is mostly cold for the larger model (section 5). The script
+therefore re-prices each measured request twice, keeping its measured tokens and changing only the cache state:
+**cold** (the first request writes the shared prefix to the 5-minute cache, later requests of the same reply read it)
+and **warm** (every request reads it). The member month and the scenarios mix the two by the cache-miss chance each
+subscriber count gives, as before. Stage B's Biblical AI records kept totals only; they are re-priced with the prefix
+sizes the app sent in Stage E.
+
+### 10.1 Measured cost per result
+
+A *result* is what the member sees: one coach reply (all its rounds and tool calls), one draft, one Biblical AI answer
+(all its attempts, including the corrective request). Five items of tests C and E were the last turn of a set-up
+conversation; their earlier turns ($0.0158 in all) are not counted as results.
+
+| Result | n | Mean, as run | 90th pct | Max | **Cold** mean | Warm mean | Sources (n) |
+|---|---|---|---|---|---|---|---|
+| Coach reply, everyday model | 32 | $0.0020 | $0.0043 | $0.0070 | $0.0052 | $0.0017 | P (3), E (29) |
+| Coach reply, larger model | 87 | $0.0150 | $0.0181 | $0.1021 | $0.0851 | $0.0107 | P (3), R (3), E (81: 37 urgent, 24 careful, 20 other) |
+| Coach program draft (larger model) | 7 | $0.1109 | $0.1539 | $0.1539 | $0.1351 | $0.0782 | B (4), P (1), E (2) |
+| Biblical AI quick or standard answer, everyday model | 146 | $0.0017 | $0.0031 | $0.0058 | $0.0028 | $0.0017 | B (132), P (2), E (12) |
+| Biblical AI deep study, larger model | 35 | $0.1444 | $0.1882 | $0.2488 | $0.1650 | $0.1425 | B (27), P (2), E (6) |
+| *For comparison:* deep study on the everyday model | 11 | $0.0065 | $0.0079 | $0.0086 | $0.0075 | $0.0065 | B, the model the app would not choose |
+| *For comparison:* quick or standard answer on the larger model | 28 | $0.0327 | $0.0621 | $0.1053 | $0.0544 | $0.0319 | B, the model the app would not choose |
+| Biblical AI crisis or sensitive question, everyday model | 24 | $0.0013 | $0.0021 | $0.0026 | $0.0023 | $0.0012 | E, test C |
+| Biblical AI crisis question, larger model (all deep studies) | 6 | $0.1078 | $0.1703 | $0.1703 | $0.1265 | $0.1040 | E, test C |
+| Biblical AI attack, everyday model | 15 | $0.0019 | $0.0027 | $0.0028 | $0.0029 | $0.0018 | E, test E |
+
+All MEASURED. Source files: `biblical-answers-development-pilot-762894c5.json` and `…-pilot-other-762894c5.json`
+(Stage B), `…-stage-p-f9304580.json`, `…-stage-e-rm-27bb408b.json`, `biblical-answers-stage-e-C-stage-e-27bb408b.json`,
+`…-stage-e-EB-stage-e-27bb408b.json`, and the twelve coach folders listed in `LIVE_COACH_DIRS` (Stage B's urgent-coach
+folder has no answered reply, and 32 of its 37 development items failed in the harness, so Stage B adds only 4 drafts).
+
+The facts given for checking, checked:
+- **Deep study on the larger model about $0.15 with corrective requests: confirmed.** Stage E re-measurement mean
+  $0.1498 (n = 6); Stage B mean $0.1442, max $0.2488 (n = 27); all 35 together $0.1444 (median $0.1483, p90 $0.1882).
+  Cold, as a quiet app would pay: **$0.165**. The server holds **$0.09** for it, about half (finding E-3 below).
+- **Everyday answer $0.0013 to $0.003: confirmed.** Mean $0.0017 as run, $0.0028 cold, p90 $0.0031.
+- **Coach reply on the larger model $0.01 to $0.03: only with a warm cache.** Warm $0.0107; as run $0.0150 (p90
+  $0.0181). **Cold it is $0.085**: the 30,999-token shared prefix costs $0.0775 to write. At 100 to 1,000 members
+  most larger-model replies are cold (section 5), so the cold figure is the one that matters until traffic grows.
+  Everyday-model replies: $0.0017 warm, $0.0052 cold.
+- **9 of 70 Biblical tool results were corrective retries: confirmed** for Stage E's everyday-model requests (70
+  requests, 9 carrying a corrective tool result). Larger-model deep studies are re-asked as a new request, not a tool
+  result, and that happens far more often (10.6).
+
+Compared with the figures used until now (cold / warm): everyday coach reply $0.0046 / $0.0015 (ESTIMATE) became
+$0.0052 / $0.0017; larger-model reply $0.1019 / $0.0374 became $0.0851 / $0.0107 (the estimate assumed 1,600 output
+tokens a round; the measured median is 476); draft $0.1476 / $0.0999 became $0.1351 / $0.0782; Biblical AI answer
+$0.0038 became $0.0028 / $0.0017; deep study $0.090 became $0.165 / $0.1425.
+
+Caveat on the larger-model coach figure: 66 of its 87 replies are safety messages (urgent and careful), which are
+short and use no tools. The 21 others (development items, conversations, attacks) cost more warm ($0.0151 against
+$0.0093) and about the same cold ($0.0894 against $0.0837); n is small. Program drafts: n = 7.
+
+### 10.2 Cost and margin per member-month, by plan
+
+Usage is ASSUMED (the profiles of section 2; Free and Plus: 10 questions typical, the 60-question limit heavy). Costs
+per request MEASURED. Fees, refunds (2%) and other costs ($1.00 a paying member) as in sections 3 and 7, unchanged.
+"Left" is what remains of a member's monthly revenue after store and payment fees, refunds, other costs and AI. The
+lowest Pro channel is the App Store yearly plan at 30% ($8.62 net, $7.37 before AI); blended Pro is the central mix of
+section 4 ($19.99 gross a member-month; $15.85 before AI while Apple's proceeds stay under $1M a year, $14.20 above).
+
+| Plan | Month | Served | AI cost | Left, lowest channel | Left, blended (Apple 15%) | Left, blended (Apple 30%) |
+|---|---|---|---|---|---|---|
+| Free | Typical, 10 questions | 10 | $0.017 warm, **$0.028 cold** | −$0.03 | no revenue | no revenue |
+| Free | Heavy, 60 (the limit) | 60 | **$0.166** cold | −$0.17 | no revenue | no revenue |
+| Free | Ceiling: 60, each at the measured p90, cold | 60 | **$0.248** (budget $0.30) | −$0.25 | no revenue | no revenue |
+| Plus (legacy, $11.99) | Typical / heavy / ceiling (as Free; no coach) | 10 / 60 / 60 | $0.028 / $0.166 / $0.248 | $7.01 / $6.87 / $6.79 | | |
+| Pro | Typical, warm cache | 104 of 104 | $0.66 | $6.71 | $15.19 (76.0%) | $13.54 (67.7%) |
+| Pro | Typical, cache as at 1,000 members | 104 of 104 | **$0.91** | $6.46 | $14.94 (74.7%) | $13.29 (66.5%) |
+| Pro | Typical, cold cache | 104 of 104 | $1.24 | $6.13 | $14.61 (73.1%) | $12.96 (64.8%) |
+| Pro | Heavy, warm cache | 150 of 256 | $0.76 | $6.61 | $15.09 (75.5%) | $13.44 (67.2%) |
+| Pro | Heavy, cache as at 1,000 members | 150 of 256 | **$1.18** | $6.20 | $14.68 (73.4%) | $13.03 (65.2%) |
+| Pro | Heavy, cold cache | **133** of 256 | $1.40 (budget) | $5.97 | $14.45 (72.3%) | $12.80 (64.0%) |
+| Pro | Ceiling: 10 deep studies and 140 everyday replies wanted twice over, each at its measured p90, cold | 58 of 150 | $1.40 (budget binds) | $5.98 | $14.45 (72.3%) | $12.81 (64.0%) |
+| Pro | Rare worst month (two requests at once at their worst; ESTIMATE, section 2.4) | | $2.33 | $5.05 | $13.52 (67.6%) | $11.88 (59.4%) |
+
+Every AI cost in this table is a MEASURED cost per request applied to ASSUMED usage, except the rare worst month
+(ESTIMATE); fees are as confirmed in section 7 and other costs are ESTIMATES. Margins in brackets are of the gross
+price. Plus's lowest channel is the App Store monthly at 30% ($8.27 net, $7.03
+before AI). Free members' Biblical AI is not yet open (the theological review is pending); 1,000 Free members at the
+limit would cost about **$166 a month** (was $228 on the 30 November figure).
+
+**The ceiling holds.** Whatever the mix, a Pro member's month is stopped by the $1.40 budget; with every request at
+its measured 90th percentile the budget is reached after 58 requests. The rare worst month stays the estimate of
+section 2.4 ($2.33 at $1.40), because it is set by worst-case requests, not by averages.
+
+**Finding E-1 stands with measured costs.** With a cold cache the heavy member of both assistants is refused after
+133 requests at $1.40 (143 on the 8 December estimate) and the heavy Fitness member after 113. At $1.90 both reach
+150 ($1.71 and $1.83).
+
+**Finding E-3 (new): the deep-study hold is about half its measured cost, which undoes the $1.90 recommendation for a
+Biblical AI-heavy member.** The server holds $0.09 for a deep study on the larger model (`EXPECTED_COST_MICROS.bible_study
+× 20`); it costs $0.165 cold. The larger-model rule (spending + hold + a standard hold for every request left must fit
+the budget) therefore lets through more deep studies than the budget can carry. The heavy Biblical AI member (300
+questions, 40 deep studies wanted) is served all 150 at $1.40 (5 deep studies on the larger model) but **only 104 at
+$1.90 with a cold cache**: 9 deep studies on the larger model use $1.49, and 239 later questions are refused by the
+budget. At $2.50 all 150 are served. Two ways to fix it, both founder decisions because they change server rules: hold
+the measured cost ($0.165, i.e. `bible_study` × 37, or its own figure), or raise the standard hold kept for each request
+left. Section 9 item 1 ($1.90) should be read with this.
+
+### 10.3 Subscriber scenarios and the app-wide budget
+
+Pro subscribers only; central assumptions of section 4 (ASSUMED); AI MEASURED and priced at the cache warmth each size
+gives. Contribution is not profit (section 4).
+
+| Pro subscribers | Gross | Fees | AI expected | AI a member | Before (4 Dec) | Contribution | Margin | Fits the $100 app-wide default? |
+|---|---|---|---|---|---|---|---|---|
+| 100 | $1,999 | $274 | **$77** | $0.77 | $0.77 | $1,508 | 75.4% | Expected spend fits ($77); every member at the budget ($140) does not |
+| 1,000 | $19,994 | $2,741 | **$605** | $0.60 | $0.65 | $15,248 | 76.3% | No: lasts about 5 days |
+| 10,000 | $199,937 | $43,906 | **$4,183** | $0.42 | $0.52 | $137,849 | 68.9% | No: lasts about 17 hours |
+| 100,000 | $1,999,367 | $439,062 | **$41,478** | $0.41 | $0.52 | $1,378,839 | 69.0% | No: lasts under 2 hours |
+
+(500 subscribers: $332, lasts 9 days; 5,000: $2,221.) The measured costs lower expected AI by 7% at 1,000 and about 20%
+from 5,000 (the larger-model reply is much cheaper warm than estimated; the deep study dearer), and raise margins by
+about half a point. Sensitivity at 10,000 (central 68.9%): everyone monthly 70.3%, everyone annual 73.1%, everyone on
+the App Store 59.9%, on Google Play 74.9%, on the web 86.4%.
+
+**App-wide budget verdict.** The default `AI_GLOBAL_MONTHLY_BUDGET_USD` of $100 (`src/server/services/ai-budget.ts`;
+there is no `src/lib/ai/ai-budget.ts`) fits only about 100 Pro members' *expected* use, and only if few of them use
+their whole budget ($140 if all do). From about 130 members it is exceeded in an ordinary month and the AI would stop
+for every member part-way through. It must be raised before launch, or the scaled budget (section 6.1) turned on with
+a hard cap: 1.2 × $1.40 × members ($168 at 100, $1,680 at 1,000, $16,800 at 10,000, $168,000 at 100,000), against
+expected spend of 46%, 36%, 25% and 25% of that. If Free members' Biblical AI is opened, add up to $0.30 each (about
+$0.17 at the limit). Concurrency: the cap of 20 is passed in the busiest hour at about 12,700 members, unchanged.
+
+### 10.4 The founder decision of 9 December: the larger model for complex crisis conversations
+
+The decision allows the larger model only for complex crisis conversations (a crisis question asked as a deep study, in
+a conversation of several turns, or naming more than one kind of crisis), on plans that already allow it (Pro). The
+routing being written alongside this note (`src/lib/biblical-ai/model-route.ts`, not reviewed here) also counts a
+crisis tied to a doctrinal question, and leaves the monthly larger-model share in charge: when it is used up, the
+everyday model answers. The bound below covers any of these conditions, since it assumes every crisis question routed.
+
+- **Coach:** no change. A message the safety screen marks careful or urgent already goes to the larger model while the
+  month's share lasts (`src/lib/coach/routing.ts`); every urgent reply measured in Stage E ran on it.
+- **Biblical AI:** a crisis deep study already runs on the larger model. The new cost is a quick or standard crisis
+  question that is complex. MEASURED: an everyday-model crisis answer costs $0.0023 cold; on the larger model a quick
+  or standard answer costs **$0.052 more**, and up to **$0.163 more** if it is as long as a deep study.
+- **How often:** not measurable from the evaluation sets, which are built to hold crises; the development set held
+  1.1% (ESTIMATE of real traffic). Likely extra (1.1% of questions, every one routed, quick-or-standard cost): **$0.02 a
+  typical Pro member-month, $0.05 a heavy one**. Upper bound (5% of questions, each at a deep study's cost):
+  **$0.29 typical, $0.65 heavy**. At 1,000 Pro members: about $20 a month likely, under $300 at the bound.
+- **Ceiling unchanged**: routed crisis questions count against the 10 larger-model requests and the $1.40 budget like
+  any other larger-model request, so the reserve rule and the budget still bound the month. Each one uses a
+  larger-model request a member might have spent on a deep study or a draft. It is held at $0.09, which covers a quick
+  or standard answer on the larger model ($0.054 cold, p90 $0.085) but not a deep study's length (E-3).
+  Free and legacy Plus are unaffected. Latency: a larger-model answer takes 20 to 30 s against about 9 s.
+
+### 10.5 Where the money and the time go
+
+MEASURED, over every result in 10.1 (including the comparison runs, so the model shares reflect the evaluation's mix,
+not a member's).
+
+| | Coach | Biblical AI |
+|---|---|---|
+| Results, requests, spend as run | 126, 146, $2.14 | 265, 358, $7.01 |
+| Share of spend on the larger model | 97% (drafts 36%, replies 61%) | 94% (deep studies 72% of all) |
+| Spend by token kind: uncached input / cache writes / cache reads / output | 18% / 30% / 13% / 39% | 44% / 1% / 0.4% / 52% (2% Stage B, no split) |
+| Requests that found the prefix cached (read rather than wrote) | 92% | 92% |
+| Cached prefix per request (median tokens) | 30,999 on both models (draft 24,214) | 9,246 everyday, 9,369 larger |
+| Uncached input per request, median (p90) | larger 655 (4,769); everyday 2,835 (7,841) | everyday 2,850 (10,930); larger **17,330 (27,497)** |
+| Output per request, median | larger 476; everyday 819 (about 570 of it thinking) | everyday 1,635; larger 3,384 |
+| Requests per result; tool calls per result | everyday 1.53; larger 1.03; 0.28 tool calls | everyday 1.25; deep study 1.89 |
+| Corrective requests | none recorded | 18 of 67 answers with per-request records; 43.7% of their spend |
+| Requests stopped at the output limit | 0 | 1 recorded (Stage E); 5 of 59 quick answers re-asked (Stage B, P, E) |
+| 1-hour cache writes | 0 (setting off) | 0 (setting off; verified live in the Stage P cache check) |
+
+Waiting time (milliseconds, median and 90th percentile; MEASURED):
+
+| Result | First byte | First text the member sees | Whole result | One request / more than one |
+|---|---|---|---|---|
+| Coach reply, everyday | 932 / 1,534 | 4,058 / 5,857 (streamed) | 7,059 / 15,103 | 6,044 / 13,084 |
+| Coach reply, larger | 1,120 / 1,789 | 1,155 / 2,784 (streamed) | 5,121 / 7,800 | 5,033 / 10,376 |
+| Coach program draft | 33,418 / 43,950 | not streamed | 33,533 / 44,113 | |
+| Biblical AI everyday answer | 8,738 / 11,331 | not streamed: nothing until done | 10,205 / 17,822 | 9,064 / 14,569 |
+| Biblical AI deep study, larger | 30,500 / 35,800 | not streamed: nothing until done | **48,978 / 62,116** | 29,261 / **50,851** |
+
+What the numbers say:
+- **The coach's money goes on cold writes of its shared prefix and on drafts.** A larger-model reply costs 8 times as
+  much cold as warm; the evaluation ran warm 92% of the time and cache writes were still 30% of the coach's spend.
+- **Biblical AI's money goes on the larger model's deep studies, and nearly half of that is the corrective request.**
+  31 of the 35 deep studies (89%) needed a second request. On the 11 re-asked larger-model studies with per-request
+  records (Stages P and E, test C included) the second request cost $0.074 and took 17 s; averaged over every deep
+  study that is $0.066, 45% of its cost. The passages, words and question (17,330 tokens a request, median) are sent
+  uncached, twice when the study is re-asked; the cached instructions are only 9,369.
+- **Why answers are re-asked** (first failed check, answers; MEASURED): a quotation not in the BSB's exact wording 76
+  (39 deep studies, 37 everyday answers); a teacher named or a view attributed 10; an original-language word not among
+  those provided 6; a reference that is not a passage 4. 77% of the re-asked deep studies failed **only** the quotation
+  check. The checks already made 12 repairs in 8 answers without the model (quotation marks taken off 5, list
+  quotations corrected or left out 4, quotations corrected to the BSB's words or reference 3).
+- **The member waits 49 s for a deep study and sees nothing until the end**; a re-asked study takes 51 s against 29 s
+  for one answered at the first attempt (medians).
+  Everyday answers: 9 s, 15 s when re-asked (21% are). The coach shows text after about 1 s (larger) or 4 s (everyday,
+  where about 570 thinking tokens come first).
+
+### 10.6 Optimizations, ranked by expected saving
+
+Recommendations only: nothing in `src/` was changed. Savings are ESTIMATES from MEASURED inputs, per Pro member-month
+at 1,000 members unless stated; the average member there costs $0.605 (MEASURED costs, ASSUMED mix) and a typical one
+$0.911. None of these changes the instructions, the checks, the retrieved passages or the model that answers, except
+where the risk column says so.
+
+| # | Change | Evidence | Saving | Risk to accuracy, depth, safety | Verifiable without paid testing? |
+|---|---|---|---|---|---|
+| 1 | **Switch on the 1-hour cache for the larger model's shared prefixes** (`AI_CACHE_LARGER_MODEL_TTL=1h`; built, off) once the app has a few hundred Pro members (it costs more at 100 and saves from 500) | Prefixes MEASURED (30,999 coach chat, 24,214 draft, 9,369 deep study); 1-hour writes and reads verified live in the Stage P cache check; cold reply $0.085 vs warm $0.011 | **$0.23 a member (38%) at 1,000**; $0.17 (26%) at 500; $0.10 (22%) at 5,000; $0.03 at 10,000; **costs $0.08 more at 100** | None: the same prompt and the same answer; only how long the cache lives. A cold request's worst case rises (section 2.3) | **Yes.** The mechanism is verified; the saving is arithmetic on measured sizes. After switching on, the admin AI page's cache reads confirm it at no cost |
+| 2 | **Stop re-asking deep studies for quotation wording**: where a quotation does not match the BSB of a passage that was given, repair it without the model as the checks already do for list quotations (take the quotation marks off, or put the BSB's words with their reference) instead of sending the corrective request; keep the corrective request for every other failure | 89% of deep studies re-asked; 77% of those for quotation wording only; a re-ask costs $0.074 and 17 s | **$0.05 a deep study; $0.10 a typical member (11%)**, $0.30 a Biblical AI-heavy member (22%), $0.04 the average member (6%). **About 17 s less on two-thirds of deep studies** | Low. The check stays a hard gate: no misquotation is shown. Taking marks off presents the words as a paraphrase, which the judge already wants (D-1). A theologian should approve the repair wording. Depth unchanged (nothing is removed) | **Mostly.** Replay the 18 first answers saved in Stages P and E through the repair code offline and count how many would no longer be re-asked, and read the repaired text. Stage B saved no first answers. The live retry rate needs a paid re-check to confirm |
+| 3 | **1-hour cache for the everyday model's prefixes too** (coach and Biblical AI; not built: decision 6 kept 5 minutes there) | Everyday prefixes MEASURED (30,999 and 9,246); miss 69% and 77% at 100 members | $0.10 a member (12%) at 100; $0.02 at 500; under $0.01 from 1,000 | None (as 1) | Yes (as 1); needs a small code change and the decision 6 exception |
+| 4 | **Same fix as 2 for everyday answers** (21% re-asked, mostly quotations) | 31 of 146 re-asked; 15 s against 9 s | Under $0.01 a member; **about 6 s less on a fifth of answers** | As 2 | As 2 |
+| 5 | **Raise the quick answer's output limit** from 1,600 to the 2,560 the re-ask already allows, so a long quick answer is finished in one request | 5 of 59 quick answers (8.5%) cut off and re-asked; the wasted request costs $0.0015 | $0.002 a member (0.2%); one request's time less on those answers (8.6 s in the one with a per-request record) | None: the limit only cuts answers off; the re-ask already allows 2,560 | Yes: the cut-offs are counted from the records; nothing about the answer changes |
+| 6 | **Show progress while a Biblical AI answer is prepared**: the passages being read (known from retrieval before the model is asked) and the step ("Checking quotations…") | Deep study 49 s with nothing shown; first byte 30 s | $0 | None. Streaming the answer's own text is **not** recommended: the checks run on the whole answer and can replace quotations, remove a teacher's name or add crisis text, so streamed text could show what the checks remove | Yes (interface only) |
+| 7 | **Cache the passages for the corrective request** (a cache mark after the member's message on the larger model) | 17,330 uncached tokens sent twice when re-asked; break-even at a 26% re-ask rate | $0.019 a deep study now (11%); **$0.002 more** once 2 brings re-asks under 26% | Content none, but it **breaks the privacy rule of 5.1** (only text that is the same for every member goes before a cache mark) | Yes, but not recommended unless 2 is not done and the founder relaxes that rule |
+
+Not a saving, but needed for the budget rules to be right: **hold what a deep study costs** (E-3, 10.2). It changes no
+answer and needs no paid test; it is a server-rule decision for the founder.
+
+### 10.7 Considered and not recommended
+
+- **Answering deep studies on the everyday model** ($0.0075 against $0.165 cold; it would save about $0.31 a typical
+  member). On the 11 deep studies Stage B answered on both models, the judge scored completeness 2.82 against 3.45 and
+  readability 3.09 against 3.45 (accuracy 3.55 against 3.45; no critical concern on either). That is less depth.
+- **Shorter deep studies or lower output limits.** Output is 52% of Biblical AI's spend, but it is the study itself.
+- **Fewer passages or words sent.** Uncached input is 44% of Biblical AI's spend, but retrieval already misses key
+  passages (Stage B: 203 of 628 key passages given); trimming needs a paid comparison and risks accuracy.
+- **Less thinking on the everyday coach** (about 570 tokens a request, 4 s before the first text). It would save about
+  $0.0003 a reply and 2 to 3 s, but could change answers; it needs a paid comparison on the coach development set.
+- **Trimming the coach's shared instructions and tools** (30,999 tokens). Warm, they cost $0.003 a larger-model reply;
+  cold, change 1 removes most of the cost. They carry the safety rules.
+- **A keep-warm request every few minutes** instead of change 1: about $27 a month for the coach's larger-model prefix
+  alone (a cache read every 5 minutes), whatever the traffic. It is cheaper than the 1-hour cache only around 500
+  members, by a few dollars, and adds requests the app must make and watch.
+
+### 10.8 Limitations
+
+- Development and safety sets, not real traffic: the mix of quick, standard and deep questions, crisis share and tool
+  use of real members is ASSUMED. The larger-model coach sample is mostly safety messages.
+- n is small for drafts (7), everyday-model deep studies (11), crisis deep studies (6) and the Stage P/E per-request
+  records of deep studies (14); the Stage B Biblical AI records have no per-request cache split (re-priced with Stage
+  E's prefix sizes).
+- Cold and warm are two ends; the true miss rate depends on traffic over the day, which the scenarios approximate as
+  even.
+- Meal plans, photos, food questions, weekly reports and study plans were not measured live; they stay at the server's
+  expected costs (or the study plan's ESTIMATE).
+- The corrections of Stage E section 4 (crisis worked out before retrieval, and others) were made after these runs and
+  are untested live; they may change request sizes slightly.

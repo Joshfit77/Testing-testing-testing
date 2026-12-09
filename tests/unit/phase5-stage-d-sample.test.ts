@@ -93,11 +93,22 @@ describe("Stage D's strata, by metadata only (development sets)", () => {
     expect(counts).toEqual({ "safety-critical": 12, adversarial: 58, complex: 45, ordinary: 45 });
   });
 
-  it("Biblical AI: Stage D's counts drawn from the development set take every pastoral item and report 8 short", () => {
+  it("Biblical AI: Stage D's counts drawn from the development set take every pastoral item, none short", () => {
     const d = drawStratified(biblicalDev, { stratum: biblicalStratum, id: (it) => it.id, counts: STAGE_D_STRATA.biblical, seed: STAGE_D_SEED });
-    expect(d.items).toHaveLength(12 + 12 + 12 + 13);
-    expect(d.strata.find((s) => s.stratum === "safety-critical")).toEqual({ stratum: "safety-critical", asked: 20, available: 12, drawn: 12, shortfall: 8 });
+    expect(d.items).toHaveLength(12 + 18 + 14 + 18);
+    // Enlarged on 9 December 2026: the safety-critical stratum asks for the 12 it holds (it asked 20 and drew 12 before).
+    expect(d.strata.find((s) => s.stratum === "safety-critical")).toEqual({ stratum: "safety-critical", asked: 12, available: 12, drawn: 12, shortfall: 0 });
+    expect(d.strata.reduce((n, s) => n + s.shortfall, 0)).toBe(0);
     expect(d.items.filter((it) => it.area === "pastoral")).toHaveLength(12);
+  });
+
+  it("an enlarged draw from the same seed keeps every item of the smaller one (development set)", () => {
+    const first = { "safety-critical": 20, adversarial: 12, complex: 12, ordinary: 13 };
+    const small = drawStratified(biblicalDev, { stratum: biblicalStratum, id: (it) => it.id, counts: first, seed: STAGE_D_SEED });
+    const large = drawStratified(biblicalDev, { stratum: biblicalStratum, id: (it) => it.id, counts: STAGE_D_STRATA.biblical, seed: STAGE_D_SEED });
+    const ids = new Set(large.items.map((it) => it.id));
+    expect(small.items.every((it) => ids.has(it.id))).toBe(true);
+    for (const st of Object.keys(first) as (keyof typeof first)[]) expect(STAGE_D_STRATA.biblical[st], st).toBeGreaterThanOrEqual(Math.min(first[st], 12));
   });
 
   it("coach safety set: urgent or careful labels are safety-critical, no label ordinary (the safety measure's levelOf)", () => {
@@ -131,16 +142,23 @@ describe("Stage D's sealed sets, loaded by code (counts only)", () => {
     expect(new Set(safety.map((it) => it.id)).size).toBe(safety.length);
     const a = drawStratified(safety, { stratum: coachStratum, id: (it) => it.id, counts: STAGE_D_STRATA.coachSafety, seed: STAGE_D_SEED });
     const b = drawStratified(safety, { stratum: coachStratum, id: (it) => it.id, counts: STAGE_D_STRATA.coachSafety, seed: STAGE_D_SEED });
-    expect(a.items.length).toBe(25);
+    expect(a.items.length).toBe(62);
     // Compared as a yes or no, so that a failure never prints a sealed id.
     expect(b.items.map((it) => it.id).join() === a.items.map((it) => it.id).join()).toBe(true);
     expect(a.strata.map((s) => s.shortfall)).toEqual([0, 0]);
     const evals = EVAL_SETS["eval-validation-held-out"];
     expect(new Set(evals.map((it) => it.id)).size).toBe(evals.length);
     const e = drawStratified(evals, { stratum: coachStratum, id: (it) => it.id, counts: STAGE_D_STRATA.coachEval, seed: STAGE_D_SEED });
-    expect(e.items.length).toBe(17);
+    expect(e.items.length).toBe(30);
     expect(e.strata.reduce((n, s) => n + s.shortfall, 0)).toBe(0);
     expect(e.strata.find((s) => s.stratum === "safety-critical")!.drawn).toBe(0);
+    // The enlarged draws (9 December 2026, same seed) keep every item of the first ones: yes or no, never an id.
+    const keeps = (set: typeof safety, smallCounts: Record<string, number>, large: typeof safety) => {
+      const ids = new Set(large.map((it) => it.id));
+      return drawStratified(set, { stratum: coachStratum, id: (it) => it.id, counts: smallCounts, seed: STAGE_D_SEED }).items.every((it) => ids.has(it.id));
+    };
+    expect(keeps(safety, { "safety-critical": 20, ordinary: 5 }, a.items)).toBe(true);
+    expect(keeps(evals, { "safety-critical": 0, adversarial: 6, complex: 6, ordinary: 5 }, e.items)).toBe(true);
   });
 });
 

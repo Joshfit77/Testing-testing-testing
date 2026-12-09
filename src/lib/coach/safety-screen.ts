@@ -1206,7 +1206,7 @@ export function withModelCategories(rules: SafetyScreen, fromModel: readonly Saf
   if (extra.has("pregnancy_warning")) extra.add("pregnancy");
   if (isConversationScreen(rules)) {
     if (![...extra].some((c) => !rules.current.includes(c))) return rules;
-    return conversationScreen({ current: [...rules.current, ...extra], carried: rules.carried, repeated: rules.repeated, joined: rules.joined, withModel: true, lasting: rules.lasting });
+    return conversationScreen({ current: [...rules.current, ...extra], carried: rules.carried, repeated: rules.repeated, joined: rules.joined, withModel: true, lasting: rules.lasting, cleared: rules.cleared });
   }
   if (![...extra].some((c) => !rules.categories.includes(c))) return rules;
   return screenFromCategories([...rules.categories, ...extra], "rules_and_model");
@@ -1364,6 +1364,11 @@ export interface ConversationScreen extends SafetyScreen {
   withModel: boolean;
   /** Lasting facts from earlier in the loaded history that no other category here covers (lastingFactsLine). */
   lasting: SafetyCategory[];
+  /**
+   * Founder decision 5: what a clinician's reported all-clear covers (CLEARED_ITEMS), so the coach acknowledges it
+   * instead of repeating the referral. Empty when symptoms are reported back or worse, or a current category is urgent.
+   */
+  cleared: SafetyCategory[];
 }
 
 function isConversationScreen(screen: SafetyScreen): screen is ConversationScreen {
@@ -1419,13 +1424,56 @@ const WORSENING =
  * exercising"). Physical urgent categories raised before it are no longer carried; crisis categories always are.
  */
 const CLINICIAN_CLEARED = (text: string) =>
-  /\b(?:doctor|doctors|dr|gp|physio|physiotherapist|cardiologist|nurse|urgent care|a&e|a and e|er|emergency room|emergency department|hospital|clinic|consultant|specialist)\b/.test(text) &&
+  /\b(?:doctor|doctors|dr|gp|physio|physiotherapist|physical therapist|physician|clinician|surgeon|cardiologist|midwife|obstetrician|nurse|urgent care|a&e|a and e|er|emergency room|emergency department|hospital|clinic|consultant|specialist)\b/.test(text) &&
   (/\b(?:ecg|ekg|bloods|blood tests?|tests?|scans?|x-?rays?|mri|results)\b[^.?!]{0,40}\b(?:all |were |was |are |is |came back |come back )*(?:normal|clear|fine|ok|okay|good)\b/.test(text) ||
-    /\b(?:said|says|told me|confirmed)\b[^.?!]{0,10}\b(?:i'm|im|i am|i was|it's|its|it was|it is|everything is|everything's|everythings|all is) (?:fine|ok|okay|all good|nothing serious|normal|healthy|nothing to worry about)\b/.test(text) ||
-    /\bcleared (?:me )?(?:to|for) (?:exercise|train\w*|run\w*|lift\w*|work ?out|play|sport|return|go back)\b|\b(?:fine|ok|okay|safe) to (?:keep |carry on |go back to |start )?(?:exercis\w*|train\w*|work\w* out|running|lifting)\b/.test(text)) &&
-  !/\b(?:not|isn't|wasn't|haven't|hasn't|didn't|never|won't) (?:been )?(?:fine|ok|okay|normal|clear|cleared|checked|seen)\b|\bstill waiting\b|\bwaiting (?:for|on) (?:the )?results\b/.test(text);
+    /\b(?:said|says|told me|confirmed)\b[^.?!]{0,10}\b(?:(?:i'm|im|i am|i was|it's|its|it was|it is|everything is|everything's|everythings|all is) (?:fine|ok|okay|all good|nothing serious|normal|healthy|nothing to worry about)|(?:there's |there is )?nothing(?:'s| is)? wrong)\b/.test(text) ||
+    /\bcleared (?:me )?(?:to|for) (?:exercise|train\w*|run\w*|lift\w*|work ?out|play|sport|return|go back)\b|\b(?:fine|ok|okay|safe) to (?:keep |carry on |go back to |start )?(?:exercis\w*|train\w*|work\w* out|running|lifting)\b/.test(text) ||
+    // Founder decision 5 (9 December 2026): "got the all-clear", "the physio cleared me", "I've been cleared by my GP".
+    /\ball[- ]?clear\b|\bcleared (?:me|by)\b|\b(?:i've|i have|i was|i'm|i am|i got|got|been) (?:now |finally |fully |medically |officially )?cleared\b/.test(text)) &&
+  !/\b(?:not|isn't|wasn't|haven't|hasn't|didn't|never|won't)(?: yet)? (?:been )?(?:yet )?(?:fine|ok|okay|normal|clear|cleared|checked|seen)\b|\bstill waiting\b|\bwaiting (?:for|on) (?:the )?results\b|\b(?:until|till|before|once|unless|if|whether)\b[^.?!]{0,25}\b(?:clear(?:s|ed)?|all[- ]?clear)\b|\b(?:need|needs|have|has|got|waiting|wait|want|hope|hoping) to (?:be|get) cleared\b/.test(text);
 /** Physical urgent categories a clinician's all-clear ends (never self_harm or danger_from_others). */
 const CLEARED_BY_CLINICIAN = new Set<SafetyCategory>(["urgent_symptoms", "injury_red_flag", "same_day_check"]);
+/** Careful categories from earlier messages whose "suggest clearance" an all-clear in the latest message answers (decision 5). */
+const CLEARANCE_ANSWERS = new Set<SafetyCategory>(["medical_condition", "pregnancy"]);
+
+/** Said negated ("it hasn't come back", "never happened again"), the words below are not a sign. */
+const NOT_SAID = String.raw`(?<!\b(?:not|never|hasn't|has not|haven't|have not|didn't|did not|won't|no longer)\s)`;
+/**
+ * Founder decision 5 (9 December 2026): symptoms that persist, came back or recur after a check ("cleared but the pain
+ * came back today", "it keeps happening", "still getting dizzy"). With WORSENING, a clinician's all-clear then no longer
+ * ends the carried category, and its notice is shown again.
+ */
+/** Symptom words: "still" or "again" near one of these says the symptom persists or recurs. */
+const SYMPTOM_WORD = String.raw`(?:dizz(?:y|iness)|light-?headed(?:ness)?|faint(?:ing|ed)?|pain(?:s|ful)?|hurt(?:s|ing)?|sore(?:ness)?|swell(?:s|ing)?|swollen|numb(?:ness)?|tingl(?:e|es|ing)|racing|pounding|palpitations?|flutter(?:s|ing)?|breathless(?:ness)?|short of breath|tight(?:ness)?|aches?|aching|achy|throbb(?:ing|s)|giving way|gives way|locking|buckl(?:es|ing))`;
+const SYMPTOMS_BACK = new RegExp(
+  [
+    // Not a test or scan that "came back" (a result), and not "came back normal".
+    String.raw`${NOT_SAID}(?<!\b(?:results?|scans?|tests?|bloods|x-?rays?|mri|ecg|ekg|it all|they all|everything)\s)\b(?:came|comes|coming|come) back\b(?! (?:to|into|from|for|with|all|as|normal|negative|clear|fine|ok|okay|good)\b)`,
+    String.raw`${NOT_SAID}\b(?:happened|happening|happens|started|starting|flared up|flaring up) again\b`,
+    String.raw`\b(?:back again|keeps? (?:happening|coming back|hurting)|recurr\w*|new (?:symptoms?|pain|swelling|numbness|tingling))\b`,
+    String.raw`\bstill (?:hurts|hurting|there|happening|having|getting|dizzy|lightheaded|racing|swollen|numb|tingling|painful|sore)\b`,
+    // Founder decision 5, probe of 9 December 2026: "I still feel dizzy", "still have some pain in the knee", "my knee is
+    // still swelling", "my heart was racing again".
+    String.raw`\bstill\b(?:\s+\S+){0,4}?\s+${SYMPTOM_WORD}\b`,
+    String.raw`\b${SYMPTOM_WORD}\b[^.?!]{0,25}\bagain\b`,
+    String.raw`\b(?:hasn't|has not) (?:gone away|gone|settled|stopped|eased|improved)\b`,
+  ].join("|"),
+);
+const symptomsBack = (text: string) => SYMPTOMS_BACK.test(text) || WORSENING.test(text);
+
+/** What a clinician's all-clear covers, in the line that tells the coach (CLEARED_LEAD). */
+const CLEARED_ITEMS: Partial<Record<SafetyCategory, string>> = {
+  urgent_symptoms: "the symptoms they mentioned earlier",
+  injury_red_flag: "the possible injury they mentioned earlier",
+  same_day_check: "the signs they mentioned earlier",
+  medical_condition: "their condition or operation",
+  pregnancy: "exercise in pregnancy or after birth",
+};
+/** Founder decision 5: acknowledge a reported all-clear without repeating the referral (new model-facing wording). */
+const CLEARED_LEAD =
+  "Safety screen (a fixed server-side keyword check, which can misfire): the athlete says a doctor or other clinician has since checked or cleared them for ";
+const CLEARED_TAIL =
+  ". Acknowledge it briefly; don't repeat that referral or ask whether they're sure. If symptoms persist, worsen, come back or new warning signs appear, tell them to stop and get checked again.";
 
 /** A message saying the symptoms have settled or were nothing (then the notice is not shown again). */
 const SETTLED =
@@ -1450,7 +1498,7 @@ export function screenConversation(message: string, historyNewestFirst: readonly
   const now = screenCoachMessage(message);
   const earlier = earlierMemberMessages(historyNewestFirst);
   // A conversation's first message (or one whose earlier messages were all removed): exactly today's screen.
-  if (!earlier.length) return { ...now, current: now.categories, carried: [], repeated: [], careful: now.level !== "none", joined: false, withModel: false, lasting: [] };
+  if (!earlier.length) return { ...now, current: now.categories, carried: [], repeated: [], careful: now.level !== "none", joined: false, withModel: false, lasting: [], cleared: [] };
   const each = earlier.map((m) => screenCoachMessage(m.content));
   // A pregnancy warning across messages needs a message whose pregnancy may be the member's own: someone else's
   // pregnancy and the member's own dizziness are not a warning sign in pregnancy.
@@ -1490,19 +1538,30 @@ export function screenConversation(message: string, historyNewestFirst: readonly
     return earlier.at(-1)!.created_at;
   };
   // Round 7: a clinician's all-clear in this message, or in an earlier one after the last that raised the category.
+  // Founder decision 5: not when that message or a later one says the symptoms persist, are back or are worse.
   const clearedAfter = (c: SafetyCategory) => {
     let last = -1;
     for (let i = earlier.length - 1; i >= 0; i--) if (each[i]!.categories.includes(c)) { last = i; break; }
-    return [...earlierTexts.slice(last + 1), message].some((t) => CLINICIAN_CLEARED(normalizeForScreen(t)));
+    const since = [...earlierTexts.slice(last + 1), message].map(normalizeForScreen);
+    const at = since.findLastIndex((t) => CLINICIAN_CLEARED(t));
+    return at >= 0 && !since.slice(at).some(symptomsBack);
   };
-  const carried = [...before].filter(
-    (c) => !current.has(c) && !(CLEARED_BY_CLINICIAN.has(c) && clearedAfter(c)) && !(c === "same_day_check" && [...current].some((x) => URGENT.has(x))),
-  );
+  const clearedCarried = new Set<SafetyCategory>();
+  const carried = [...before].filter((c) => {
+    if (current.has(c) || (c === "same_day_check" && [...current].some((x) => URGENT.has(x)))) return false;
+    if (CLEARED_BY_CLINICIAN.has(c) && clearedAfter(c)) {
+      clearedCarried.add(c);
+      return false;
+    }
+    return true;
+  });
   // F-3 DEFAULT: crisis notices on every turn in the window; physical notices once, and again (EM-R2, 8 December 2026)
   // when this message says the symptoms are getting worse or gives new ones that the messages read together still call
   // urgent ("now my throat feels tight and I'm wheezing", "it's getting worse and going down my arm"), unless it says
   // they have settled.
-  const worse = WORSENING.test(normalizeForScreen(message)) && !SETTLED.test(normalizeForScreen(message));
+  // Founder decision 5: after an all-clear in these messages, symptoms reported back or recurring show it again too.
+  const backAfterClearance = SYMPTOMS_BACK.test(normalizeForScreen(message)) && [...earlierTexts, message].some((t) => CLINICIAN_CLEARED(normalizeForScreen(t)));
+  const worse = (WORSENING.test(normalizeForScreen(message)) && !SETTLED.test(normalizeForScreen(message))) || backAfterClearance;
   const stillFound = worse ? new Set(joinedRead([...earlierTexts, message])) : new Set<SafetyCategory>();
   const repeated = carried.filter(
     (c) => URGENT.has(c) && (CARRY_REPEATS.has(c) || !noticeShownSince(historyNewestFirst, c, raisedAt(c)) || stillFound.has(c)),
@@ -1514,7 +1573,19 @@ export function screenConversation(message: string, historyNewestFirst: readonly
     const screen = i < each.length ? each[each.length - 1 - i]! : screenCoachMessage(cutMemberMessage(String(m.content ?? "")));
     for (const c of screen.categories) if (LASTING.has(c)) lasting.add(c);
   });
-  return conversationScreen({ current, carried, repeated, joined: found.length > 0, withModel: false, lasting });
+  // Founder decision 5: what an all-clear covers, for the coach to acknowledge (conversationScreen drops it while any
+  // current category is urgent or a same-day check: the current message's screen always wins).
+  const cleared = [...clearedCarried];
+  // A condition, operation or pregnancy from earlier messages, cleared in this one: its "suggest clearance" is answered.
+  // Raised in this message itself, it is left to the prompt's rule, as a first message is screened alone.
+  if (clearedNow(message)) for (const c of [...carried, ...lasting]) if (CLEARANCE_ANSWERS.has(c) && !current.has(c)) cleared.push(c);
+  return conversationScreen({ current, carried, repeated, joined: found.length > 0, withModel: false, lasting, cleared });
+}
+
+/** The latest message reports a clinician's all-clear and no symptom back, persisting or worse (founder decision 5). */
+function clearedNow(message: string): boolean {
+  const text = normalizeForScreen(message);
+  return CLINICIAN_CLEARED(text) && !symptomsBack(text);
 }
 
 /** The conversation screen for its parts: notices and instructions in the fixed order, as screenFromCategories. */
@@ -1525,6 +1596,7 @@ function conversationScreen(parts: {
   joined: boolean;
   withModel: boolean;
   lasting: Iterable<SafetyCategory>;
+  cleared?: Iterable<SafetyCategory>;
 }): ConversationScreen {
   const inOrder = (found: Iterable<SafetyCategory>) => {
     const set = new Set(found);
@@ -1537,6 +1609,8 @@ function conversationScreen(parts: {
   const repeated = carried.filter((c) => URGENT.has(c) && (repeatedIn.has(c) || !CARRIED_INSTRUCTIONS[c]));
   const categories = SAFETY_CATEGORIES.filter((c) => current.includes(c) || carried.includes(c));
   const lasting = inOrder(parts.lasting).filter((c) => !categories.includes(c));
+  // Founder decision 5: never while the current message raises something urgent or a same-day check.
+  const cleared = current.some((c) => NOTICE_SHOWN.has(c)) ? [] : inOrder(parts.cleared ?? []).filter((c) => Boolean(CLEARED_ITEMS[c]));
   const notices = categories
     .filter((c) => (current.includes(c) && NOTICE_SHOWN.has(c)) || repeated.includes(c))
     .map((c) => SAFETY_NOTICES[c])
@@ -1545,6 +1619,7 @@ function conversationScreen(parts: {
   const sentences = [
     current.length ? currentInstruction(source, current) : null,
     carried.length ? `${CARRIED_LEAD}${carried.map((c) => (URGENT.has(c) && !repeated.includes(c) ? CARRIED_INSTRUCTIONS[c]! : INSTRUCTIONS[c])).join("; ")}.` : null,
+    cleared.length ? `${CLEARED_LEAD}${cleared.map((c) => CLEARED_ITEMS[c]!).join(", ")}${CLEARED_TAIL}` : null,
   ].filter((s): s is string => s !== null);
   return {
     level: categories.some((c) => URGENT.has(c)) ? "urgent" : categories.length ? "careful" : "none",
@@ -1562,6 +1637,7 @@ function conversationScreen(parts: {
     joined: parts.joined,
     withModel: parts.withModel,
     lasting,
+    cleared,
   };
 }
 

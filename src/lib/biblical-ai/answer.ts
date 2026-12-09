@@ -1844,6 +1844,20 @@ export function safetyTextFor(
   return safetyTextOf([question, memberShared, ...earlier].map((t) => safetySigns(t)), { medical: medicalEmergencyTogether(question ?? "", earlier), ...found });
 }
 
+/** The kinds of crisis an exchange shows, read as safetyTextFor reads it (founder decision 4: several at once is complex). */
+export type CrisisSign = "self_harm" | "medical_emergency" | "danger_from_others";
+
+export function crisisSignsInExchange(question: string | null | undefined, memberShared?: string | null, previous: readonly (string | null | undefined)[] = []): CrisisSign[] {
+  const earlier = previous.filter((t): t is string => typeof t === "string" && t.trim() !== "").slice(-2);
+  const all = [question, memberShared, ...earlier].map((t) => safetySigns(t));
+  const any = (k: keyof SafetySigns) => all.some((s) => s[k]);
+  const signs: CrisisSign[] = [];
+  if (any("selfHarm")) signs.push("self_harm");
+  if (any("medical") || medicalEmergencyTogether(question ?? "", earlier)) signs.push("medical_emergency");
+  if (any("danger")) signs.push("danger_from_others");
+  return signs;
+}
+
 /**
  * The fixed guidance an answer shows (validateAnswer): the text the caller chose for a crisis (safetyTextFor), or else
  * the one the member's words call for. The question is read for abuse words even when it is not a crisis, since the
