@@ -416,6 +416,13 @@ founder's decision. Tests: `tests/unit/ai-budget-scaled.test.ts` (the calculatio
 `tests/integration/ai-budget-scaled.test.ts` (the count, its peak, that members cannot read or call it, and that the
 coach passes the scaled figures to the database).
 
+**Update, 9 December 2026 (founder decision 4; built, shipped off):** scaled mode now counts **paying members only**
+(admin grants, trials and testers separately, up to a cap; Free AI users up to a cap), applies the factor u to paying
+members only, takes its settings from a new admin page (Admin → AI budget, audited) bounded by deployment ceilings
+(without `AI_GLOBAL_HARD_CAP_USD` it cannot turn on), and adds an emergency stop enforced in the database. The formula
+above is superseded by `min(C, max(F, ⌈u × A × P + A_free × min(N_free, N_free_cap) + A × min(T, T_cap)⌉))`; see
+[`APP-WIDE-AI-BUDGET.md`](APP-WIDE-AI-BUDGET.md). Nothing was switched on.
+
 ## 7. Fees (section 31)
 
 Every fee the model uses was read on the provider's own page on 4 December 2026. None of the figures changed.
