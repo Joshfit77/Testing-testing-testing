@@ -11,6 +11,7 @@ import { sanitizeBasis, type MacroKey } from "@/lib/domain/food-basis";
 import { pctOfTarget, weeklyInsights, type DayMark, type DaySummary, type InsightItem } from "@/lib/domain/nutrition-insights";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { logError } from "@/server/log";
+import { fetchAll } from "@/server/fetch-all";
 
 export const metadata = { title: "Nutrition insights" };
 
@@ -34,15 +35,22 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const supabase = await getServerSupabase();
   const [itemsRes, marksRes, goalsRes] = await Promise.all([
-    supabase
-      .from("meal_items")
-      .select("name, source, calories, protein_g, carbs_g, fat_g, basis, meal:meals!inner(eaten_on, status, is_template)")
-      .eq("user_id", user.id)
-      .eq("meal.status", "logged")
-      .eq("meal.is_template", false)
-      .gte("meal.eaten_on", start)
-      .lte("meal.eaten_on", end)
-      .limit(2000),
+    // Every item of the week, in pages (the database returns at most 1,000 rows a request).
+    fetchAll((a, b) =>
+      supabase
+        .from("meal_items")
+        .select("name, source, calories, protein_g, carbs_g, fat_g, basis, meal:meals!inner(eaten_on, status, is_template)")
+        .eq("user_id", user.id)
+        .eq("meal.status", "logged")
+        .eq("meal.is_template", false)
+        .gte("meal.eaten_on", start)
+        .lte("meal.eaten_on", end)
+        .order("id")
+        .range(a, b),
+    ).then(
+      (data) => ({ data, error: null }),
+      (error: unknown) => ({ data: null, error }),
+    ),
     supabase.from("nutrition_day_marks").select("day, status").eq("user_id", user.id).gte("day", start).lte("day", end),
     supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g").eq("user_id", user.id).maybeSingle(),
   ]);

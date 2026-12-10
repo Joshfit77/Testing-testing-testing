@@ -3,20 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { localHour, type AchievementStats } from "@/lib/domain/achievements";
 import type { AwardEvidence } from "@/lib/domain/awards";
 import { isoDateInTz } from "@/lib/domain/dates";
+import { fetchAll } from "@/server/fetch-all";
 
-const PAGE = 1000;
-
-/** Page through a query (PostgREST caps responses at 1000 rows). */
-async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw error;
-    out.push(...(data ?? []));
-    if (!data || data.length < PAGE) break;
-  }
-  return out;
-}
 
 /**
  * Daily-practice check-ins. Their `created_at` arrives with migration 105 (permanent awards). This code may run for a

@@ -12,6 +12,7 @@ import { requireOnboardedUser } from "@/server/auth";
 import { deleteBibleNoteFormAction, removeBookmarkAction, removeHighlightAction } from "@/server/actions/bible";
 import { getChapter, wordsOfJesus } from "@/server/bible/text";
 import { ScriptureText } from "@/components/bible/scripture-text";
+import { fetchAll } from "@/server/fetch-all";
 
 export const metadata = { title: "My Bible" };
 
@@ -58,7 +59,8 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
       <EmptyState title="No bookmarks yet" description="Tap a verse while reading, then Bookmark. Or bookmark a whole chapter from the top of the page." />
     );
   } else if (tab === "highlights") {
-    const { data } = await supabase.from("bible_highlights").select("book_id, chapter, verse, color").eq("user_id", user.id).limit(2000);
+    // All highlights (in pages of 1,000), so the canonical sort below starts from Genesis, not from whichever rows came first.
+    const data = await fetchAll((a, b) => supabase.from("bible_highlights").select("book_id, chapter, verse, color").eq("user_id", user.id).order("book_id").order("chapter").order("verse").range(a, b)).catch(() => []);
     const rows = (data ?? []).sort((a, b) => order.get(a.book_id as string)! - order.get(b.book_id as string)! || (a.chapter as number) - (b.chapter as number) || (a.verse as number) - (b.verse as number));
     body = rows.length ? (
       <ul className="space-y-2">

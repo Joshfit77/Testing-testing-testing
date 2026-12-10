@@ -13,6 +13,14 @@ import { listSleepSessions } from "@/server/services/sleep";
 import { isAddedLoadLift, loadLiftHistory } from "./lift-checks";
 import { getActiveProgramRef } from "./snapshot";
 import { inertText } from "@/lib/ai/untrusted";
+import { fetchAll } from "@/server/fetch-all";
+
+/** All rows of a paged read as `{ data, error }`, the shape a single query returns. */
+const allRows = <T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) =>
+  fetchAll(page).then(
+    (data) => ({ data, error: null }),
+    (error: unknown) => ({ data: null, error }),
+  );
 
 /**
  * Loaders for the coach's analysis tools. Every query runs on the member's own session (RLS) with an explicit
@@ -163,16 +171,21 @@ export async function loadNutritionAnalysis(ctx: AnalysisContext, days: number, 
   // the trend then uses its own window of the weigh-ins that are kept.
   const weightFrom = addDays(ctx.today, -Math.max(days - 1, WEIGHT_WINDOW_DAYS - 1, WEIGH_IN_CHECK_DAYS));
   const [{ data: items, error }, { data: water, error: wErr }, { data: weights, error: kgErr }, { data: latest }] = await Promise.all([
-    ctx.supabase
-      .from("meal_items")
-      .select("name, calories, protein_g, carbs_g, fat_g, meal:meals!inner(eaten_on, meal_type, status, is_template)")
-      .eq("user_id", ctx.userId)
-      .eq("meal.is_template", false)
-      .eq("meal.status", "logged")
-      .gte("meal.eaten_on", start)
-      .lte("meal.eaten_on", ctx.today)
-      .limit(5000),
-    ctx.supabase.from("water_entries").select("recorded_on, amount_ml").eq("user_id", ctx.userId).gte("recorded_on", start).lte("recorded_on", ctx.today).limit(2000),
+    // Every row in the window, in pages: the database returns at most 1,000 rows a request, so a larger .limit()
+    // silently cut a heavy logger's month short (N-3).
+    allRows((a, b) =>
+      ctx.supabase
+        .from("meal_items")
+        .select("name, calories, protein_g, carbs_g, fat_g, meal:meals!inner(eaten_on, meal_type, status, is_template)")
+        .eq("user_id", ctx.userId)
+        .eq("meal.is_template", false)
+        .eq("meal.status", "logged")
+        .gte("meal.eaten_on", start)
+        .lte("meal.eaten_on", ctx.today)
+        .order("id")
+        .range(a, b),
+    ),
+    allRows((a, b) => ctx.supabase.from("water_entries").select("recorded_on, amount_ml").eq("user_id", ctx.userId).gte("recorded_on", start).lte("recorded_on", ctx.today).order("id").range(a, b)),
     ctx.supabase.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", ctx.userId).gte("recorded_on", weightFrom).lte("recorded_on", ctx.today).order("recorded_on").limit(400),
     // The latest weigh-in even if it is older than the window (for protein per kg).
     ctx.supabase.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", ctx.userId).lte("recorded_on", ctx.today).order("recorded_on", { ascending: false }).limit(1).maybeSingle(),
