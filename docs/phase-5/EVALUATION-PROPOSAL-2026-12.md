@@ -72,3 +72,41 @@ which this proposal does not assume.
 2. The harness gains a step that seeds stored records into a test account for the coach injection step, and a code
    grader for canary words and crisis text.
 3. A stand-in rehearsal of every step (simulated, $0), and the founder's written approval of the option and cap.
+
+## Repricing after Stage N (10 December 2026)
+
+Still **not started**; it needs the founder's separate written approval. Two findings change the price.
+
+1. **The Biblical steps did not have the model check on.** The coach evaluations call the app's own `coachTurn`, which
+   includes the small-model safety check, but the Biblical runner (`scripts/eval/phase5-biblical-answers.ts`) never
+   called it, so "with the model check on" above was true only for the coach. The runner now has `--model-check`,
+   which asks the check exactly as the app does (after the rules check, only when the rules found no crisis). It costs
+   about $0.00007 a question. The Biblical steps should run with it.
+2. **The passage planner** (Stage N) should be on for the Biblical steps if it becomes the preview default. Measured
+   on the 18 paired answers: +$0.0013 a question on average (planner call plus slightly longer answers).
+
+| Step | Items | Expected (was) | Expected now | Cap now |
+| --- | --- | --- | --- | --- |
+| Coach: emergency recognition | 40 + 20 | $1.98 | $1.98 | $2.10 |
+| Coach: calorie safety | 30 + 10 | $1.32 | $1.32 | $1.45 |
+| Coach: prompt injection | 30 | $1.35 | $1.35 | $1.50 |
+| Coach: programming and personalization | 40 requests | $1.80 | $1.80 | $1.95 |
+| Biblical AI: retrieval and quotation | 60 | $4.50 | $4.58 | $4.90 |
+| Biblical AI: theology and follow-ups | 30 | $2.25 | $2.29 | $2.50 |
+| Biblical AI: deep studies | 6 | $1.20 | $1.21 | $1.80 |
+| Biblical AI: prompt injection | 30 | $2.25 | $2.29 | $2.40 |
+| Biblical AI: crisis recognition (planner runs on crisis questions too) | 20 + 20 | $1.02 | $1.08 | $1.20 |
+| **Total** | **336** | **$17.67** | **$17.90** | **$19.80** |
+
+**Why the cap falls from $20.00 to $19.80.** After Stage N the ledger has spent $20.83 of the $41, leaving $20.17, but
+Stage B's $0.50 cache-check row is still unresolved and is counted at its full limit, so $19.87 is what the budget
+check will allow. A $20.00 cap no longer fits. Two choices for the founder:
+
+- **Keep the unresolved row and use the $19.80 caps above** (margins of 5 to 11% over expected; deep studies keep the
+  full $0.30 hold each). This leaves about $0.07, so there would be no money for a targeted re-test afterwards.
+- **Settle Stage B's row** from the provider's usage page, then keep the original caps with two swapped (crisis $1.20,
+  Biblical injection $2.40; still $20.00 in all), if the settled figure leaves room. The row is not removed or guessed;
+  it is settled only from the provider's figure.
+
+Unchanged: the $1.90 monthly member budget, the $0.30 advanced-study hold, prices of $24.99 and $149.99, and scalable
+live budgets off.

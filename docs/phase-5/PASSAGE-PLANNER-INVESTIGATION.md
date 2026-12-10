@@ -182,3 +182,29 @@ Scripture for its own sake: with it on, fewer verses are sent and precision@5 ri
   check, and a median planner time under 1.5 s.
 - The paid workflow needs a small stage definition for Part A that writes to the Phase 5 ledger (the November tool
   wrote to an older ledger). It will be built, rehearsed with a stand-in and priced before any request file is pushed.
+
+## 11. Stage N: the paid test, run (10 December 2026)
+
+The founder approved Parts A and B together with a strict maximum of $1.40 (run 48430781819, results at `427b6902`).
+**$1.2564 was spent.** Full results and the side-by-side report: `STAGE-N-RESULTS.md`.
+
+- **Part A, live (measured).** The planner was asked afresh for all 1,522 questions: 0 errors, 60 suggestions rejected
+  by the BSB check (about 1%), 11 questions with no suggestion; $0.000136 a question (November: $0.000124); median
+  time 0.93 s, 90th percentile 1.16 s. Recall with the fresh suggestions: development 85.6%, A/B/C 86.9%, E 85.7%,
+  F 78.6%, G 81.5%, set K 62.9% (planner off: 63.3 / 67.2 / 53.2 / 47.4 / 54.1 / 41.7%). Against the success test
+  (within 2 points of the November replay above), five sets pass and one narrowly fails: G is 2.2 points lower
+  (81.5% against 83.7%); set K is 2.9 points higher. The BSB rejections (under 2%) and the median time (under 1.5 s)
+  pass. Fewer verses are sent with the planner on, and
+  precision rises on every set. E, F and G were read as totals only.
+- **Tighter ranges (measured, rejected).** A variant asking for shorter ranges sent fewer verses (development 50.9 →
+  43.7 a question; set K 44.3 → 40.4) and raised development recall to 87.3%, but lowered set K to 60.5% (quick
+  single questions 56.8% → 53.7%), because it also asked for fewer passages. The default ranges stay. Untested next
+  idea: shorter ranges without fewer passages.
+- **Set K (multi-turn and hard questions).** Only 10 of its 160 questions are follow-ups; with the fresh planner they
+  reach 72.5% (29 of 40 key passages), above the 62.4% of single questions. The weakest group is quick single
+  questions (56.8%). Set K's answer key lists about 3.9 passages a question against about 2.0 on development, which is
+  most of the gap. Of the 232 key passages still missed on set K, 202 were never suggested and 30 were suggested but
+  not sent: the remaining gains are in what the planner proposes, not in what retrieval does with it.
+- **Part B (complete answers).** 18 set K questions answered with the planner on and off: key passages given 39 of 66
+  against 25 of 66, no final answer failing the app's checks in either arm, a blind review of both answers to each
+  question, and +$0.0013 a question. Details and the review in `STAGE-N-RESULTS.md`.

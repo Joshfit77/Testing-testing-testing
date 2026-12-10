@@ -193,6 +193,8 @@ describe("the preview's start-up", () => {
     expect(env).toMatch(/^AI_GLOBAL_MONTHLY_BUDGET_USD=10$/m);
     expect(env).toMatch(/^AI_MEMBER_MONTHLY_BUDGET_USD=10$/m);
     expect(env).toMatch(/^AI_MAX_CONCURRENT=2$/m);
+    // Passage planning is the preview's default (Stage N); the app's own default stays off.
+    expect(env).toMatch(/^BIBLICAL_AI_PASSAGE_PLANNER=on$/m);
     expect(env).toMatch(/^PREVIEW_LIVE_AI=$/m);
     expect(env).toMatch(/^PREVIEW_LIVE_AI_USER_ID=$/m);
     expect(env).toMatch(/^ANTHROPIC_API_KEY=$/m);

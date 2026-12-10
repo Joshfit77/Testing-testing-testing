@@ -223,6 +223,9 @@ write_app_env() {
       echo "AI_GLOBAL_MONTHLY_BUDGET_USD=${PREVIEW_AI_MONTHLY_USD}"
       echo "AI_MEMBER_MONTHLY_BUDGET_USD=${PREVIEW_AI_MEMBER_USD}"
       echo "AI_MAX_CONCURRENT=${PREVIEW_AI_CONCURRENT}"
+      # Passage planning is the private preview's default for Biblical AI since Stage N (docs/phase-5/STAGE-N-RESULTS.md).
+      # Preview only: the app's own default stays off, and members and the public are unchanged.
+      echo "BIBLICAL_AI_PASSAGE_PLANNER=on"
       # Live AI for the founder's own account, only once preview_live_ai has put it on the tester list; otherwise
       # empty (not unset), so nothing in the codespace's environment can switch it on. The key is not written here.
       if [ -s .preview/live-ai-account ]; then
