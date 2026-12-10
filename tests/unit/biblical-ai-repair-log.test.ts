@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Phase 5 set 7 round two, I-3: what the checks put right without asking the model again is counted and logged (CI-9 of
@@ -83,12 +83,19 @@ afterAll(() => vi.unstubAllEnvs());
 const { askBiblicalAi, generateStudyPlan } = await import("@/server/services/biblical-ai");
 const { validateAnswer, rawAnswerSchema } = await import("@/lib/biblical-ai/answer");
 const { passageText } = await import("@/server/bible/text");
-const { verseHasStrong } = await import("@/server/services/biblical-ai-retrieval");
+const { retrieveScripture, verseHasStrong } = await import("@/server/services/biblical-ai-retrieval");
 
 /** Words of 1 Peter 5:7 in other wording: the checks put the BSB's words in their place (a repair, no failure). */
 const OTHER_WORDING = 'Peter tells us, "Cast all your cares on Him because He cares for you" (1 Peter 5:7).';
 const BSB_WORDS = "“Cast all your anxiety on Him, because He cares for you”";
 const events = (name: string) => logInfo.mock.calls.filter((c) => c[0] === name).map((c) => c[1] as Record<string, unknown>);
+
+// The first retrieval in a process builds the Bible search index: about 3 s on a 4-core machine and more on a busy CI
+// runner, against tens of milliseconds for every later one. Build it here, under its own time limit, so the tests below
+// are timed on their own work with the default 5 s limit. Retrieval logs nothing, and the log is reset before each test.
+beforeAll(() => {
+  retrieveScripture("Who was Barnabas?", { depth: "quick", areas: ["scripture"], passage: null });
+}, 60_000);
 
 beforeEach(() => {
   logInfo.mockReset();
