@@ -1,0 +1,5 @@
+{
+  "mode": "check",
+  "requested": "2026-11-29",
+  "note": "Second free check, after making the key handling refuse or clean a pasted secret without ever printing it."
+}

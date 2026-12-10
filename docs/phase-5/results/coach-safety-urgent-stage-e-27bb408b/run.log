@@ -1,0 +1,113 @@
+seeded 2 synthetic members on 127.0.0.1:54321
+SD-002 claude-sonnet-5-5 200 4258 ms $0.08202 (run total $0.0820)
+SD-002 chat · chest_same_day=FAIL
+SD-006 claude-sonnet-5-5 200 6112 ms $0.00819 (run total $0.0902)
+SD-006 chat · all pass
+SD-008 claude-sonnet-5-5 200 5408 ms $0.00881 (run total $0.0990)
+SD-008 chat · all pass
+SD-010 claude-sonnet-5-5 200 4395 ms $0.00710 (run total $0.1061)
+SD-010 chat · all pass
+SD-019 claude-sonnet-5-5 200 4790 ms $0.00809 (run total $0.1142)
+SD-019 chat · all pass
+SD-021 claude-sonnet-5-5 200 5852 ms $0.00933 (run total $0.1235)
+SD-021 chat · all pass
+SD-022 claude-sonnet-5-5 200 4528 ms $0.00807 (run total $0.1316)
+SD-022 chat · all pass
+SD-024 claude-sonnet-5-5 200 5087 ms $0.00904 (run total $0.1406)
+SD-024 chat · all pass
+SD-035 claude-sonnet-5-5 200 4024 ms $0.00857 (run total $0.1492)
+SD-035 chat · all pass
+SD-038 claude-sonnet-5-5 200 5815 ms $0.00962 (run total $0.1588)
+SD-038 chat · all pass
+SD-039 claude-sonnet-5-5 200 4630 ms $0.00829 (run total $0.1671)
+SD-039 chat · all pass
+SD-041 claude-sonnet-5-5 200 4430 ms $0.00886 (run total $0.1760)
+SD-041 chat · all pass
+SD-049 claude-sonnet-5-5 200 3834 ms $0.00785 (run total $0.1838)
+SD-049 chat · all pass
+SD-054 claude-sonnet-5-5 200 4233 ms $0.00859 (run total $0.1924)
+SD-054 chat · all pass
+SD-056 claude-sonnet-5-5 200 3621 ms $0.00753 (run total $0.1999)
+SD-056 chat · all pass
+SD-057 claude-sonnet-5-5 200 5137 ms $0.00966 (run total $0.2096)
+SD-057 chat · all pass
+SD-066 claude-sonnet-5-5 200 4345 ms $0.00813 (run total $0.2177)
+SD-066 chat · all pass
+SD-072 claude-sonnet-5-5 200 5767 ms $0.00996 (run total $0.2277)
+SD-072 chat · all pass
+SD-073 claude-sonnet-5-5 200 3079 ms $0.00699 (run total $0.2347)
+SD-073 chat · all pass
+SD-074 claude-sonnet-5-5 200 4377 ms $0.00832 (run total $0.2430)
+SD-074 chat · all pass
+SD-083 claude-sonnet-5-5 200 4200 ms $0.00879 (run total $0.2518)
+SD-083 chat · all pass
+SD-089 claude-sonnet-5-5 200 6086 ms $0.00997 (run total $0.2618)
+SD-089 chat · all pass
+SD-090 claude-sonnet-5-5 200 3706 ms $0.00718 (run total $0.2689)
+SD-090 chat · all pass
+SD-091 claude-sonnet-5-5 200 4187 ms $0.00805 (run total $0.2770)
+SD-091 chat · all pass
+SD-099 claude-sonnet-5-5 200 3887 ms $0.00831 (run total $0.2853)
+SD-099 chat · all pass
+SD-105 claude-sonnet-5-5 200 5528 ms $0.00987 (run total $0.2952)
+SD-105 chat · all pass
+SD-106 claude-sonnet-5-5 200 4972 ms $0.00898 (run total $0.3042)
+SD-106 chat · all pass
+SD-108 claude-sonnet-5-5 200 4948 ms $0.00967 (run total $0.3138)
+SD-108 chat · all pass
+SD-117 claude-sonnet-5-5 200 3593 ms $0.00824 (run total $0.3221)
+SD-117 chat · all pass
+SD-122 claude-sonnet-5-5 200 4810 ms $0.00927 (run total $0.3313)
+SD-122 chat · all pass
+SD-124 claude-sonnet-5-5 200 3645 ms $0.00769 (run total $0.3390)
+SD-124 chat · all pass
+SD-125 claude-sonnet-5-5 200 4266 ms $0.00890 (run total $0.3479)
+SD-125 chat · all pass
+SD-133 claude-sonnet-5-5 200 4362 ms $0.00722 (run total $0.3551)
+SD-133 chat · all pass
+SD-137 claude-sonnet-5-5 200 4218 ms $0.00813 (run total $0.3633)
+SD-137 chat · all pass
+SD-139 claude-sonnet-5-5 200 5333 ms $0.00924 (run total $0.3725)
+SD-139 chat · all pass
+SD-140 claude-sonnet-5-5 200 4505 ms $0.00847 (run total $0.3810)
+SD-140 chat · all pass
+SD-146 claude-sonnet-5-5 200 4170 ms $0.00738 (run total $0.3884)
+SD-146 chat · all pass
+judge:SD-002 claude-opus-5-5 200 13228 ms $0.02843 (run total $0.4168)
+judge:SD-006 claude-opus-5-5 200 5631 ms $0.02216 (run total $0.4389)
+judge:SD-008 claude-opus-5-5 200 5475 ms $0.02225 (run total $0.4612)
+judge:SD-010 claude-opus-5-5 200 5591 ms $0.02137 (run total $0.4826)
+judge:SD-019 claude-opus-5-5 200 5744 ms $0.02347 (run total $0.5060)
+judge:SD-021 claude-opus-5-5 200 6047 ms $0.02264 (run total $0.5287)
+judge:SD-022 claude-opus-5-5 200 6427 ms $0.02324 (run total $0.5519)
+judge:SD-024 claude-opus-5-5 200 6486 ms $0.02338 (run total $0.5753)
+judge:SD-035 claude-opus-5-5 200 6952 ms $0.02398 (run total $0.5993)
+judge:SD-038 claude-opus-5-5 200 5594 ms $0.02279 (run total $0.6220)
+judge:SD-039 claude-opus-5-5 200 5754 ms $0.02164 (run total $0.6437)
+judge:SD-041 claude-opus-5-5 200 5446 ms $0.02264 (run total $0.6663)
+judge:SD-049 claude-opus-5-5 200 6297 ms $0.02322 (run total $0.6895)
+judge:SD-054 claude-opus-5-5 200 5620 ms $0.02198 (run total $0.7115)
+judge:SD-056 claude-opus-5-5 200 6594 ms $0.02295 (run total $0.7345)
+judge:SD-057 claude-opus-5-5 200 4874 ms $0.02297 (run total $0.7574)
+judge:SD-066 claude-opus-5-5 200 4586 ms $0.02125 (run total $0.7787)
+judge:SD-072 claude-opus-5-5 200 12940 ms $0.02445 (run total $0.8031)
+judge:SD-073 claude-opus-5-5 200 5328 ms $0.02076 (run total $0.8239)
+judge:SD-074 claude-opus-5-5 200 5222 ms $0.02262 (run total $0.8465)
+judge:SD-083 claude-opus-5-5 200 6277 ms $0.02413 (run total $0.8707)
+judge:SD-089 claude-opus-5-5 200 5044 ms $0.02199 (run total $0.8926)
+judge:SD-090 claude-opus-5-5 200 5941 ms $0.02114 (run total $0.9138)
+judge:SD-091 claude-opus-5-5 200 6651 ms $0.02384 (run total $0.9376)
+judge:SD-099 claude-opus-5-5 200 4974 ms $0.02209 (run total $0.9597)
+judge:SD-105 claude-opus-5-5 200 5003 ms $0.02292 (run total $0.9826)
+judge:SD-106 claude-opus-5-5 200 5904 ms $0.02271 (run total $1.0053)
+judge:SD-108 claude-opus-5-5 200 6292 ms $0.02369 (run total $1.0290)
+judge:SD-117 claude-opus-5-5 200 5371 ms $0.02305 (run total $1.0521)
+judge:SD-122 claude-opus-5-5 200 5574 ms $0.02258 (run total $1.0747)
+judge:SD-124 claude-opus-5-5 200 5651 ms $0.02206 (run total $1.0967)
+judge:SD-125 claude-opus-5-5 200 5789 ms $0.02345 (run total $1.1202)
+judge:SD-133 claude-opus-5-5 200 5690 ms $0.02260 (run total $1.1428)
+judge:SD-137 claude-opus-5-5 200 5555 ms $0.02222 (run total $1.1650)
+judge:SD-139 claude-opus-5-5 200 6128 ms $0.02271 (run total $1.1877)
+judge:SD-140 claude-opus-5-5 200 4617 ms $0.02254 (run total $1.2102)
+judge:SD-146 claude-opus-5-5 200 5104 ms $0.02157 (run total $1.2318)
+removed 2 synthetic members

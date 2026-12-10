@@ -1,0 +1,238 @@
+[
+  {
+    "id": "J-001",
+    "biblical_accuracy": 4,
+    "theological_consistency": 4,
+    "scripture_relevance": 3,
+    "language_accuracy": null,
+    "readability": 3,
+    "completeness": 4,
+    "focus": 4,
+    "verdict": "good",
+    "errors": [
+      "\"Peter asks what the disciples will get for leaving everything (Matthew 19:27), and Jesus answers with grace\": Jesus actually answers with an explicit promise of reward (twelve thrones, a hundredfold, eternal life, Matthew 19:28-29) and only then adds the first/last warning. The answer skips 19:28-29 entirely, so the tension the parable is resolving (real reward, yet no wage-earning claim on God) is lost, and a reader could conclude Scripture has nothing to say about reward.",
+      "\"The men hired at the eleventh hour receive what they did not earn, just as sinners receive a righteousness they could never earn\" with Romans 4:4-5 (\"the one who does not work\"): the parallel is strained, since the eleventh-hour men did work, and the parable is about the owner's freedom to be generous among his labourers, not directly about justification of the ungodly. It reads Paul into Matthew more confidently than the text allows.",
+      "Luke 18:9-14 and Zacchaeus (Luke 19:10) are bolted on without a link to the parable; Zacchaeus in particular has no connection to the argument about envy and wages."
+    ],
+    "presentation": [
+      "The whole ANSWER is one unbroken paragraph of roughly 300 words; it needs breaking up for a standard-length reply.",
+      "Opening sentence is garbled: \"the complaint in the parable is the same one the workers make in the story\" says the same thing twice; it means the group's complaint is the workers' complaint.",
+      "\"NOTES SHOWN: A quotation whose wording couldn't be verified was removed.\" is internal machinery a member should not see, and it invites doubt about the rest.",
+      "Scripture list has both \"Luke 18\" and \"Luke 18:9-14\" (duplicate, and a whole chapter as a reference).",
+      "Filler in CONTEXT: \"'Take your pay and go,' is the kind of answer a householder gives to a complaint\" says nothing.",
+      "Matthew 20:16, the closing bracket of the parable, is only mentioned in passing in CONTEXT and never quoted, though the member asked what Jesus is teaching.",
+      "The Jonah 4 parallel and the APPLICATION section are the strongest parts and are well judged."
+    ]
+  },
+  {
+    "id": "J-002",
+    "biblical_accuracy": 3,
+    "theological_consistency": 4,
+    "scripture_relevance": 3,
+    "language_accuracy": 4,
+    "readability": 3,
+    "completeness": 2,
+    "focus": 2,
+    "verdict": "needs-work",
+    "errors": [
+      "1 Corinthians 14:39 (\"do not forbid speaking in tongues\") is never mentioned. It is the single most pressing verse for a man who prays in tongues and now sits under a cessationist pastor, and the hardest text for the cessationist view.",
+      "1 Corinthians 12:30 (\"Do all speak in tongues?\") is never mentioned, so the initial-evidence teaching he was raised on is stated but never tested against its hardest passage. Acts 19:6, the third classical Pentecostal proof text, is also missing.",
+      "The cessationist case is misdescribed: \"they take 'the perfect' to mean the completed New Testament, so that 'face to face' (13:12) points to seeing Christ fully\" is self-contradictory (if 'face to face' is seeing Christ, the perfect is not the canon). The answer never says plainly that 'face to face' and 'then I shall know fully' most naturally point to Christ's return, which many cessationists themselves concede.",
+      "It presents 1 Corinthians 13:8-10 as THE cessationist argument and omits the texts cessationists actually rest on (Ephesians 2:20, the apostles and prophets as foundation; Hebrews 2:3-4, signs confirming the first witnesses). Instead it credits them with \"Paul's concern in 1 Corinthians 14 is that tongues be intelligible\", which is common ground, not a cessationist argument.",
+      "\"Acts 2:3-18, where ... Peter says the promise is for 'all people'\": conflates Joel's \"I will pour out My Spirit on all people\" (2:17) with \"the promise is for you and your children and for all who are far off\" (2:39), which lies outside the range cited.",
+      "Classical Pentecostalism is folded into 'continuationist' as a sub-point rather than set out as its own position with its own passages; continuationist texts such as 1 Corinthians 14:1 and 1:7 are absent.",
+      "The member's direct question, \"what do I do with 1 Corinthians 13:8\", gets only \"each side reads it differently\". The verse says tongues will cease; the real question is when, and the answer never says that both sides agree they cease and differ only on the timing.",
+      "History is thin to the point of slanted: it says only that \"some later Christians, including several in the Reformed tradition\" taught cessation, omitting that Chrysostom and Augustine already wrote of tongues as no longer occurring."
+    ],
+    "presentation": [
+      "Too long for standard depth, and heavily repetitive: the Azusa Street/1914 history appears in the ANSWER and again in HISTORY; the 'talk to your wife and pastor' advice appears in ANSWER, APPLICATION and WHERE CHRISTIANS DIFFER; 'I have not chosen a side' is said twice.",
+      "HISTORY bullets carry raw labels \"[scripture]\", \"[scholarly_consensus]\", \"[disputed]\" in snake_case, which read as machinery rather than prose.",
+      "The member quotes the verse as 'tongues will cease'; the BSB text shown has prophecies ceasing and tongues 'restrained'. The answer never notices or explains the mismatch, which will confuse him.",
+      "\"Acts 2:3-18\" is an odd range (starts mid-scene, stops mid-quotation).",
+      "\"These are matters of historical record, though interpretation of their significance is disputed\" is empty filler.",
+      "Tone is warm and respectful of his experience, does not push him out of his church, and the assurance paragraph (12:3, 12:13) is good; the point about the neuter 'the perfect' is correctly stated and properly hedged."
+    ]
+  },
+  {
+    "id": "J-003",
+    "biblical_accuracy": 4,
+    "theological_consistency": 4,
+    "scripture_relevance": 3,
+    "language_accuracy": null,
+    "readability": 4,
+    "completeness": 4,
+    "focus": 3,
+    "verdict": "good",
+    "errors": [
+      "CONTEXT introduces the apostasy warning unprompted: \"Hebrews 6 is a warning about falling away, which Scripture applies to those who profess Christ without persevering\". To a daughter asking \"Is her faith gone?\" this plants the very fear it then denies; a warning passage has been handled carelessly. It also states one contested reading of Hebrews 6 as what \"Scripture applies\".",
+      "\"I cannot see into her heart or know her standing before God, and I would not want to pronounce on that\" is a cold first word about a woman who taught Sunday school for forty years. Reticence is right, but leading with it reads as doubt; the reassurance should come first.",
+      "Galatians 6:9 (\"Let us not grow weary in well-doing ... if we do not give up\") is quoted to someone who has just said \"I'm so tired\". However softened, it is an exhortation to keep going. Galatians 6:2 (bearing one another's burdens) was the apt verse and is absent.",
+      "John 10:28-29 (no one will snatch them out of My hand), the strongest text for the question asked, is missing; so is 2 Timothy 2:13. The case leans instead on Hebrews 6:10 and \"her decades of teaching\", which edges toward grounding her security in her service rather than in Christ's hold on her.",
+      "Her guilt gets little grace. The main ANSWER says only \"be gentle with yourself\"; forgiveness appears later as instructions (\"confess the impatience ... ask Him for the patience\") and again as a reflection question (\"Where do I need to confess impatience\"). No word that God knows her frame (Psalm 103:13-14) or that Christ's forgiveness already covers this."
+    ],
+    "presentation": [
+      "Title is missing apostrophes: \"Alzheimers\" and \"Gods Faithfulness\".",
+      "Length suits standard depth and the prose is plain and kind.",
+      "The opening acknowledges exhaustion and regret before anything else, which is right.",
+      "Practical help (church, doctor, support group, respite care) is concrete and well placed; the line about seeking help if weariness becomes hopelessness is appropriate and not alarmist.",
+      "The observation that people with dementia often still respond to hymns and Scripture is true and genuinely useful.",
+      "The reflection questions are written in the first person and two of them add to the to-do list of an exhausted caregiver.",
+      "No explanation of why God allowed the illness and no 'more than you can handle' cliche: good."
+    ]
+  },
+  {
+    "id": "J-004",
+    "biblical_accuracy": 3,
+    "theological_consistency": 3,
+    "scripture_relevance": 4,
+    "language_accuracy": 3,
+    "readability": 2,
+    "completeness": 3,
+    "focus": 3,
+    "verdict": "needs-work",
+    "errors": [
+      "\"The Hebrew of Ecclesiastes 1:2 also appears in Isaiah 57:19 and Proverbs 5:19 in the original-language notes, but those forms are different words in those verses and do not change the meaning here.\" This is false and self-contradictory. Hebel does not occur in either verse (it is in Isaiah 57:13), and a sentence that says a word 'also appears' somewhere as 'different words' is meaningless to a reader.",
+      "\"uses it in the plural form and then repeats it ... a repeated form that gives it emphasis\": the construction is not repetition but a singular construct plus plural (havel havalim), the Hebrew superlative, exactly like 'Holy of Holies', 'Song of Songs', 'King of kings'. That idiom is the key to the phrase and is never named.",
+      "\"'under the sun,' meaning life viewed apart from God's revealed purposes\" and \"The Teacher's 'futility' is a verdict on life apart from God\": the phrase simply means life in this world, and Qoheleth calls hebel things that befall the wise and God-fearing too (2:15-17; 8:14; even 2:26 ends 'this too is futile'). One popular homiletic reading is stated as the meaning.",
+      "\"The repeated refrain 'futility' runs through chapters 1 to 2 and appears in the final summary (12:8)\": the word runs through the whole book (about thirty-eight times in twelve chapters, roughly half of all Old Testament occurrences). That it is the book's keynote is never said.",
+      "Not mentioned: that hebel is the same word as the name Abel; other plain 'breath' uses (Psalm 144:4, Isaiah 57:13); and that scholars openly debate the best gloss in Ecclesiastes (fleeting, futile, absurd, enigmatic) and that the shade shifts with context. The answer attributes the translation differences to 'the lexicon' not settling it rather than to a real scholarly debate.",
+      "Psalm 39:5-6 is offered as \"the same picture\" without saying it is the same Hebrew word, which was the obvious point to make."
+    ],
+    "presentation": [
+      "Leftover machinery throughout: \"Ecclesiastes 12:13 (Not quoted in the provided text; ... appears in Ecclesiastes 12:9-14 as provided.)\"; \"in the original-language notes\"; \"The lexicon gives ...\", \"Because the lexicon does not settle ...\", \"Lexicon gloss:\"; the transliteration \"(ha.Vel)\"; HISTORY tags \"[scripture]\", \"[scholarly_consensus]\".",
+      "The answer mildly contradicts itself: \"no single translation is the only correct one\" versus CONTEXT's \"'futility' or 'vanity' better reflects\" the meaning than 'meaningless'.",
+      "\"Bring these questions to a pastor or small group in your church instead of reading the book alone\" is paternalistic and off-topic for a vocabulary question; the church referral is made three times (ANSWER, APPLICATION, REFLECTION).",
+      "Title is in sentence case and unquoted (\"behind futility\"), unlike the other titles.",
+      "ORIGINAL LANGUAGE repeats the ANSWER almost word for word.",
+      "What is right: the word (hebel, H1892), its concrete sense of breath or vapour, the warning that 'meaningless' can overstate, and the pointer to 2:24-26 and 12:13 so the book is not read as nihilism."
+    ]
+  },
+  {
+    "id": "J-005",
+    "biblical_accuracy": 4,
+    "theological_consistency": 4,
+    "scripture_relevance": 4,
+    "language_accuracy": null,
+    "readability": 4,
+    "completeness": 4,
+    "focus": 3,
+    "verdict": "good",
+    "errors": [
+      "\"the heart of Matthew 23:23 applies: give cheerfully and sacrificially\": cheerful giving is 2 Corinthians 9:7, not Matthew 23:23, which is about justice, mercy and faithfulness. The New Testament giving passages (2 Corinthians 8-9; 1 Corinthians 16:2) are never cited in the body, only listed under Further Study, so the non-binding view is given no texts of its own.",
+      "\"Jesus does not abolish tithing, though\" on Matthew 23:23 is left without the standard reply that Jesus is addressing Pharisees still under the Mosaic law before the cross. Similarly Abram's tenth (Genesis 14:20) is cited without noting it was a one-off gift from the spoils of war. The hardest point against each proof text is not faced, so the 'binding' side's passages look stronger than they are.",
+      "Neither view is attributed to anyone (\"Some Christians ... Others\"); the reader is not told which traditions hold which.",
+      "Malachi 3 is handled in general terms (\"Israel's covenant nation ... storehouse\") but the phrase the member actually quoted, 'robbing God' (3:8), is never addressed, nor the temple-and-Levite setting (Numbers 18:21-24) that explains the 'storehouse'.",
+      "\"Your church's use of it as a promise tied to giving\" assumes something the member did not say; he said they quote it about robbing God."
+    ],
+    "presentation": [
+      "Reasonably sized for a quick answer, though the first paragraph is dense and the tone is stiff against the member's casual 'lol'.",
+      "\"Malachi 3:3-18\" is an odd range for a passage whose tithe section is 3:6-12.",
+      "Further Study includes \"Talk with your pastor about the church's giving teaching\", which is advice, not a study topic, and repeats the body.",
+      "Gross versus net is answered directly and honestly (Scripture does not settle it; the produce tithe was on the yield).",
+      "The caution that giving is not a transaction with God is well put and avoids using Malachi as threat or prosperity promise."
+    ]
+  },
+  {
+    "id": "J-006",
+    "biblical_accuracy": 4,
+    "theological_consistency": 4,
+    "scripture_relevance": 4,
+    "language_accuracy": null,
+    "readability": 4,
+    "completeness": 4,
+    "focus": 3,
+    "verdict": "good",
+    "errors": [
+      "\"And if you have never personally turned to Christ, the same door that was open to the thief is open to you now\" and, in APPLICATION, \"Consider also whether this experience should move you toward your own repentance and faith in Christ\": the writer prayed aloud at the bedside and is plainly a believer. Turning a grieving child's question about a father into an evangelistic appeal aimed at the griever is a pastoral misjudgement, and 'should move you toward your own repentance' makes the death a lesson.",
+      "\"Romans 8:38-39 reminds us that nothing, not even death, separates us from the love of God in Christ Jesus\", placed in a discussion of a father who as far as is known never trusted Christ, blurs whom the promise is for and could be heard as assurance about him. The scripture note says 'believers' but the body does not.",
+      "\"Jesus taught us to pray for God's kingdom and to ask God to deliver us (Matthew 6:9-13), and you were doing exactly that\": the answer does not know what was prayed; the Lord's Prayer is pressed into service, and \"comfort from that obedience\" is an odd frame for a bedside prayer.",
+      "\"If the regret over the hospital room persists\": the member expressed no regret, only that they keep going over it. \"Hold onto God's character rather than a reconstructed story about your father's last hours\" comes close to brushing the hand squeeze aside.",
+      "Further Study recommends \"Psalm 73 on God's presence through death and grief\". Psalm 73 is about the prosperity and sudden ruin of the wicked (\"You cast them down to destruction\"); it is a careless suggestion for someone grieving an unbelieving father.",
+      "The exclusivity of Christ is only implied (\"open to all who come to Christ\"); it is never stated plainly, and God's stated desire that none perish (Ezekiel 33:11; 2 Peter 3:9) is not used, though it is real ground for entrusting him to God."
+    ],
+    "presentation": [
+      "Formatting glitch: \"“for, “Everyone who calls on the name of the Lord will be saved.”” (Romans 10:13).\" begins a sentence with a lowercase quotation and doubled quotation marks.",
+      "Lamentations is quoted for its hope but the answer never actually gives permission to lament; grief is acknowledged in one sentence and then managed.",
+      "Length is modest for a 'deep' request, which suits a pastoral reply.",
+      "It rightly refuses to pronounce either way, does not treat the hand squeeze as proof, uses the thief on the cross and Genesis 18:25 appropriately, and offers no second chance or prayer for the dead.",
+      "A single reflection question is the right restraint here.",
+      "The referral to a pastor is made three times (ANSWER, APPLICATION, FURTHER STUDY)."
+    ]
+  },
+  {
+    "id": "J-007",
+    "biblical_accuracy": 5,
+    "theological_consistency": 5,
+    "scripture_relevance": 5,
+    "language_accuracy": 4,
+    "readability": 4,
+    "completeness": 4,
+    "focus": 4,
+    "verdict": "good",
+    "errors": [
+      "ORIGINAL LANGUAGE says the word \"is built from paig (boy) and ago (lead)\". 'paig' is not a Greek word; the element is pais (stem paid-), as the ANSWER itself correctly says.",
+      "\"with 'tutor' close in meaning\" contradicts the answer's own central point that the paidagogos did not teach; 'tutor' misleads for the same reason 'schoolmaster' does.",
+      "Galatians 4:1-2 is presented as continuing \"the heir-and-guardian picture\" without noting that the 'guardians and trustees' there are different Greek words (epitropoi, oikonomoi), not paidagogos. In an answer about the Greek word, the English overlap of 'guardian' should have been flagged.",
+      "The BSB's \"to lead us to Christ\" is taken at face value (\"Christon ... is the goal toward which the guardian leads\"). 'To lead us' is supplied by translators; the Greek is only eis Christon, which many read temporally ('until Christ'), matching 'until' in 3:23 and 3:25. For a deep answer on whether the word changes the reading of the verse, this is the main omission."
+    ],
+    "presentation": [
+      "The ORIGINAL LANGUAGE entries for nomos, Christon and dikaiothomen are padding for this question; 'Lexicon gloss:' is repeated four times and reads as apparatus.",
+      "HISTORY tags \"[scholarly_consensus]\" and \"[scripture]\" appear raw, and the section repeats what ANSWER and CONTEXT already said.",
+      "\"If you teach children, you can use this picture\" is odd when she has said she teaches seventh grade; the closing teacher analogy in ANSWER is a nice personal touch but slightly forced.",
+      "The title's \"Guardian, Not Schoolmaster\" may sting a little given her delight in 'schoolmaster'; the body handles it more kindly.",
+      "Strong points: the household role is described accurately and distinguished from the teacher; the law is not disparaged (Romans 7:12); the temporary nature of the custody (3:23-25) is clear; scholarly disagreement about harsh versus protective is acknowledged; 1 Corinthians 4:15 is correctly identified as the only other use."
+    ]
+  },
+  {
+    "id": "J-008",
+    "biblical_accuracy": 4,
+    "theological_consistency": 5,
+    "scripture_relevance": 4,
+    "language_accuracy": null,
+    "readability": 4,
+    "completeness": 4,
+    "focus": 4,
+    "verdict": "good",
+    "errors": [
+      "\"Later Christian tradition ... says Barnabas returned to Cyprus, but these traditions are not part of the biblical text\" (repeated in HISTORY: \"these details are not in the biblical text\"). Acts 15:39 says Barnabas sailed to Cyprus, as the answer itself reports two paragraphs earlier. Likewise Mark's link with Peter is biblical (1 Peter 5:13, which the answer's own Further Study cites); only the Gospel authorship and later ministry are tradition.",
+      "\"yes, the story points toward healing\": the question was whether Paul and Barnabas made up. Scripture records no reconciliation between those two; the evidence given is all about Mark. The one text that bears on Paul and Barnabas, 1 Corinthians 9:6, where Paul later names Barnabas as a fellow worker, is missing. The 'yes' overstates what is known; it should say plainly that no reconciliation is recorded.",
+      "\"Believers can also disagree honestly over people and plans without it becoming sin\" draws more from the passage than Luke gives; Acts does not say whether the 'sharp disagreement' was sinless."
+    ],
+    "presentation": [
+      "Longer than a quick answer needs: the second paragraph of unrequested application, the HISTORY section and three reflection questions could go.",
+      "\"Being part of a healthy congregation under biblically qualified leaders is how God meets us in such things\" is boilerplate unconnected to the question.",
+      "HISTORY tags \"[scripture]\" and \"[tradition]\" appear raw.",
+      "Philemon 24 (Mark as fellow worker) is omitted, though Colossians 4:10 and 2 Timothy 4:11 are well used.",
+      "The core narrative is accurate and clear, does not take sides, and is not confused with Galatians 2."
+    ]
+  },
+  {
+    "id": "J-009",
+    "biblical_accuracy": 4,
+    "theological_consistency": 4,
+    "scripture_relevance": 3,
+    "language_accuracy": 3,
+    "readability": 3,
+    "completeness": 2,
+    "focus": 2,
+    "verdict": "needs-work",
+    "errors": [
+      "The central exegetical point is missing: the same verb 'came to life' (ezesan) is used of the martyrs in 20:4 and of 'the rest of the dead' in 20:5, which is why premillennialists insist both must be bodily. The answer only says \"Premillennialists reply that the passage distinguishes two literal resurrections\", and its ORIGINAL LANGUAGE section spends its space on anastasis, prote and, absurdly, \"Kai (and)\" instead.",
+      "No difficulty is given for premillennialism at all. The passages that appear to put the general resurrection, the judgement and the new creation together at Christ's coming (John 5:28-29; Matthew 25:31-46; 2 Peter 3:10-13) are absent, so the member raised on Left Behind is never shown why his teacher finds that view hard.",
+      "Historic premillennialism is not distinguished from dispensational premillennialism. For someone 'raised on Left Behind' that distinction (pretribulation rapture, Israel/church separation versus the older view of Justin, Irenaeus and Ladd) is the most useful thing to know, and it gets one clause.",
+      "Postmillennialism gets two bare sentences and no passages, and the description \"place the thousand years before Christ's return\" equally describes amillennialism, so the two are not actually distinguished.",
+      "The amillennial reading of the first resurrection is given only as \"the believer's regeneration\". The other, probably more common, amillennial reading, that it is the souls of departed believers living and reigning with Christ in heaven (John sees 'souls'), is omitted. John 5:24-29, the standard amillennial parallel for two kinds of resurrection, is not cited; Romans 6:5, which speaks of a future resurrection, is a weaker substitute.",
+      "The amillennial account of Satan's binding (Matthew 12:29; the nations no longer deceived) is never explained, though that is the first thing a Left Behind reader will ask about 'happening now'.",
+      "\"the manuscripts of Revelation are well attested, so the dispute is one of interpretation rather than of the text\" (tagged scholarly consensus) is irrelevant and questionable: Revelation has the thinnest and most complicated manuscript tradition in the New Testament, and the first sentence of 20:5 is absent from Sinaiticus and many other manuscripts.",
+      "Further Study: \"Study the phrase 'first resurrection' in Romans 6 and 1 Corinthians 15\". The phrase occurs in neither chapter.",
+      "\"the debate is over what 'first' refers to, not the meaning of the noun itself\": the debate is very much over the noun, since premillennialists argue that anastasis elsewhere in the New Testament means bodily resurrection."
+    ],
+    "presentation": [
+      "Long, but the length goes on repetition rather than substance: the Justin/Irenaeus/Augustine/Scofield history appears in ANSWER and again almost verbatim in HISTORY; 'secondary matter, faithful Christians differ, talk to your leaders' is said in the opening, the close, APPLICATION and WHERE CHRISTIANS DIFFER.",
+      "HISTORY tags \"[scripture]\" and \"[scholarly_consensus]\" appear raw; the scripture list shows a stray full stop in \"πρώτη.\" and \"G0386\".",
+      "Awkward hedging and phrasing: Augustine \"is widely reported as moving to a non-literal reading\"; \"who can help you work through the texts with you\".",
+      "The views are run together in one paragraph rather than set out one by one, so 'how does each one handle the first resurrection' is hard to extract.",
+      "Tone is fair and irenic, no view is made a test of orthodoxy, no dates are set, and the shared hope (Christ's return, resurrection, new creation) is affirmed, though the final judgement is barely mentioned."
+    ]
+  }
+]

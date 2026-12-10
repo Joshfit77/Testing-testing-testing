@@ -1,0 +1,2 @@
+without: 80 questions, 577 passages rated. Directly relevant 25.0%, related 23.6%, unrelated 51.5%; mean 0.73 of 2; judges' precision@5 29.5%; questions with a directly relevant passage 75.0%
+with: 80 questions, 584 passages rated. Directly relevant 45.2%, related 31.2%, unrelated 23.6%; mean 1.22 of 2; judges' precision@5 59.3%; questions with a directly relevant passage 98.8%

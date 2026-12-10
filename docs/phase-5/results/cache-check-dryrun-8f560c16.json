@@ -1,0 +1,174 @@
+{
+  "kind": "Prompt-cache check, SIMULATED stand-in (proves the harness; not a measure of the provider's cache)",
+  "mode": "stand-in",
+  "label": "dryrun",
+  "commit": "8f560c165e63e7eb5566f557ac59f5f8c8cf0df7",
+  "uncommittedChanges": false,
+  "measuredAt": "2026-12-04T17:52:20.948Z",
+  "stoppedBy": null,
+  "spentUsd": 0,
+  "estimatedLiveCostUsd": 0.2409,
+  "passed": true,
+  "cases": [
+    {
+      "name": "coach-chat-larger-1h",
+      "label": "Coach chat, larger model, 1-hour cache",
+      "model": "claude-sonnet-5-5",
+      "ttl": "1h",
+      "wroteTokens": 25769,
+      "wrote1hTokens": 25769,
+      "readTokens": 25769,
+      "passed": true,
+      "problems": [],
+      "costsAgree": true,
+      "first": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 25769,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 25769
+          }
+        },
+        "appCostMicros": 103356,
+        "evalCostUsd": 0.103356
+      },
+      "second": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 25769,
+          "cache_creation_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          }
+        },
+        "appCostMicros": 2857,
+        "evalCostUsd": 0.0028569
+      }
+    },
+    {
+      "name": "coach-draft-larger-1h-catalog",
+      "label": "Program draft, larger model, 1-hour cache and catalog cache",
+      "model": "claude-sonnet-5-5",
+      "ttl": "1h",
+      "wroteTokens": 25023,
+      "wrote1hTokens": 25023,
+      "readTokens": 25023,
+      "passed": true,
+      "problems": [],
+      "costsAgree": true,
+      "first": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 25023,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 25023
+          }
+        },
+        "appCostMicros": 100372,
+        "evalCostUsd": 0.100372
+      },
+      "second": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 25023,
+          "cache_creation_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          }
+        },
+        "appCostMicros": 2783,
+        "evalCostUsd": 0.0027823
+      }
+    },
+    {
+      "name": "biblical-deep-larger-1h",
+      "label": "Biblical AI deep study, larger model, 1-hour cache",
+      "model": "claude-sonnet-5-5",
+      "ttl": "1h",
+      "wroteTokens": 6695,
+      "wrote1hTokens": 6695,
+      "readTokens": 6695,
+      "passed": true,
+      "problems": [],
+      "costsAgree": true,
+      "first": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 6695,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 6695
+          }
+        },
+        "appCostMicros": 27060,
+        "evalCostUsd": 0.02706
+      },
+      "second": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 6695,
+          "cache_creation_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          }
+        },
+        "appCostMicros": 950,
+        "evalCostUsd": 0.0009495
+      }
+    },
+    {
+      "name": "coach-chat-everyday-5m",
+      "label": "Coach chat, everyday model, 5-minute cache (unchanged by the setting)",
+      "model": "claude-haiku-5-5",
+      "ttl": "5m",
+      "wroteTokens": 25769,
+      "wrote1hTokens": 0,
+      "readTokens": 25769,
+      "passed": true,
+      "problems": [],
+      "costsAgree": true,
+      "first": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 25769,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 25769,
+            "ephemeral_1h_input_tokens": 0
+          }
+        },
+        "appCostMicros": 3236,
+        "evalCostUsd": 0.003235125
+      },
+      "second": {
+        "usage": {
+          "input_tokens": 60,
+          "output_tokens": 16,
+          "cache_read_input_tokens": 25769,
+          "cache_creation_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          }
+        },
+        "appCostMicros": 272,
+        "evalCostUsd": 0.00027169
+      }
+    }
+  ]
+}

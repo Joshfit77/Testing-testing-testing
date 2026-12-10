@@ -1,0 +1,4 @@
+{
+  "about": "Professional reviews of the built-in exercise demonstrations. A person adds an entry when a qualified reviewer signs an exercise off: { \"by\": name, \"credential\": qualification, \"date\": \"YYYY-MM-DD\", \"scope\": [\"animation\", \"instructions\", \"muscles\"] }, keyed by the exercise slug. It ships empty. Code never adds to it.",
+  "reviews": {}
+}

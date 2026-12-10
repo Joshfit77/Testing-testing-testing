@@ -4,14 +4,17 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { actionError, actionInvalid, type ActionState } from "@/lib/action-state";
-import { isoDateInTz } from "@/lib/domain/dates";
-import { estimateNutritionTargets } from "@/lib/domain/nutrition";
-import { buildStarterProgram } from "@/lib/domain/program-generator";
-import { onboardingSchema, type OnboardingInput } from "@/lib/validation/schemas";
+import { fieldErrors } from "@/lib/validation/schemas";
+import { isValidTimeZone, isoDateInTz } from "@/lib/domain/dates";
+import { onboardingPlanSchema, onboardingSchema, type OnboardingInput, type OnboardingPlanInput } from "@/lib/validation/schemas";
 import { requireUser } from "@/server/auth";
-import { loadExercises, toCatalog } from "@/server/services/catalog";
-import { activateProgram, createPrivateProgram } from "@/server/services/programs";
 import { logError } from "@/server/log";
+import { buildAndActivateCustomProgram } from "@/server/services/custom-programs";
+import { estimateAndSaveTargets, waterTargetMl } from "@/server/services/nutrition-targets";
+import { calorieBudget, rateTowardGoal, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
+import { starterProgramInput } from "@/lib/domain/starter-program";
+import { onboardingDraftSchema } from "@/lib/domain/onboarding";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function saveOnboardingAction(input: OnboardingInput & { rebuildProgram?: boolean }): Promise<ActionState> {
   const user = await requireUser();
@@ -33,8 +36,10 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
         unit_system: v.unitSystem,
         birth_year: new Date().getUTCFullYear() - v.age,
         height_cm: v.heightCm,
-        sex: v.sex,
-        faith_enabled: v.faithEnabled,
+        // Only when the member chose one: an older account without an answer keeps what it has.
+        ...(v.sex ? { sex: v.sex } : {}),
+        ...(v.textSize ? { text_size: v.textSize } : {}),
+        ...(v.reduceMotion !== undefined ? { reduce_motion: v.reduceMotion } : {}),
         wellness_consent_at: consentAt,
         onboarding_completed_at: existing?.onboarding_completed_at ?? new Date().toISOString(),
       })
@@ -52,6 +57,7 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
       limitations: v.wellnessConsent && v.limitations ? v.limitations : null,
       dietary_preferences: v.dietaryPreferences,
       diet_type: v.dietType,
+      ...(v.secondaryGoal !== undefined ? { secondary_goal: v.secondaryGoal } : {}),
     });
     if (aErr) throw aErr;
 
@@ -61,42 +67,28 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
     if (wErr) throw wErr;
 
     const { data: goals } = await supabase.from("nutrition_goals").select("user_id, is_estimate").eq("user_id", user.id).maybeSingle();
-    if (!goals || goals.is_estimate) {
-      const t = estimateNutritionTargets({
-        weightKg: v.weightKg,
-        trainingDaysPerWeek: v.daysPerWeek,
-        goal: v.primaryGoal,
-        sex: v.sex,
-        age: v.age,
-        heightCm: v.heightCm,
-        diet: v.dietType,
-      });
-      await supabase.from("nutrition_goals").upsert({
-        user_id: user.id,
-        calories: t.calories,
-        protein_g: t.protein_g,
-        carbs_g: t.carbs_g,
-        fat_g: t.fat_g,
-        water_ml: t.water_ml,
-        is_estimate: true,
-      });
-    }
+    if (!goals || goals.is_estimate) await estimateAndSaveTargets(supabase, user.id);
 
     if (firstTime || input.rebuildProgram) {
-      const catalog = toCatalog(await loadExercises(supabase));
-      const seed = buildStarterProgram(
-        {
-          primary_goal: v.primaryGoal,
+      // The same generator as sign-up and the schedule preview, so a rebuild gives the program the preview shows.
+      await buildAndActivateCustomProgram(
+        supabase,
+        user.id,
+        starterProgramInput({
+          goal: v.primaryGoal,
           experience: v.experience,
-          days_per_week: v.daysPerWeek,
-          session_minutes: v.sessionMinutes,
-          equipment: v.equipment,
-          preferred_types: v.preferredTypes,
-        },
-        catalog,
+          daysPerWeek: v.daysPerWeek,
+          sessionMinutes: v.sessionMinutes,
+          age: v.age,
+          heightCm: v.heightCm,
+          bodyweightKg: v.weightKg,
+          equipment: [...new Set(v.equipment)],
+          units: v.unitSystem,
+          secondaryGoal: v.secondaryGoal ?? null,
+          lowImpact: v.preferredTypes.includes("low_impact"),
+        }),
+        "starter",
       );
-      const programId = await createPrivateProgram(supabase, user.id, seed, "starter");
-      await activateProgram(supabase, user.id, programId);
     }
   } catch (err) {
     logError("onboarding.save", err);
@@ -106,4 +98,183 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
   revalidatePath("/", "layout");
   if (firstTime) redirect("/home?welcome=1");
   return { ok: true, message: input.rebuildProgram ? "Saved. Your starter program has been rebuilt and activated." : "Your training preferences were saved.", at: Date.now() };
+}
+
+/** The drafts table is newer than the code that may run against it during a rollout: its absence is not an error. */
+const draftsMissing = (error: { code?: string } | null | undefined) => error?.code === "42P01" || error?.code === "PGRST205";
+/** How long a "Build my plan" in flight keeps others out before it is taken to have died. */
+const COMPLETING_STALE_MS = 2 * 60_000;
+
+/**
+ * Keep the unfinished questionnaire on the account, so it can be picked up after the app is closed, on another device
+ * or after signing in again. Called as the member moves between steps. It never marks onboarding complete, and a
+ * failure never blocks the questionnaire (the browser tab keeps its own copy).
+ */
+export async function saveOnboardingDraftAction(input: unknown): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = onboardingDraftSchema.safeParse(input);
+  if (!parsed.success) return actionError("Couldn't save your progress.");
+  const supabase = await getServerSupabase();
+  const { data: profile } = await supabase.from("profiles").select("onboarding_completed_at").eq("id", user.id).maybeSingle();
+  // Nothing to keep once the plan is built (a slow request from an old tab must not bring a draft back).
+  if (profile?.onboarding_completed_at) return { ok: true, at: Date.now() };
+  const { error } = await supabase.from("onboarding_drafts").upsert({ user_id: user.id, answers: parsed.data }, { onConflict: "user_id" });
+  if (error && !draftsMissing(error)) {
+    logError("onboarding.draft", error);
+    return actionError("Couldn't save your progress.");
+  }
+  return { ok: true, at: Date.now() };
+}
+
+/**
+ * Take the one "building" slot for this account. A second tap, or the same account in another tab, finds it taken and
+ * is told so instead of building a second program. The check and the claim are one UPDATE, so two requests arriving
+ * together cannot both win. A slot left behind by a request that died is taken over after two minutes.
+ */
+async function claimCompletion(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const seeded = await supabase.from("onboarding_drafts").upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
+  if (draftsMissing(seeded.error)) return true;
+  if (seeded.error) throw seeded.error;
+  const now = new Date();
+  const stale = new Date(now.getTime() - COMPLETING_STALE_MS).toISOString();
+  const { data, error } = await supabase
+    .from("onboarding_drafts")
+    .update({ completing_at: now.toISOString() })
+    .eq("user_id", userId)
+    .or(`completing_at.is.null,completing_at.lt.${stale}`)
+    .select("user_id");
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+/**
+ * Finish the guided sign-up questionnaire: save the answers and a bodyweight entry, set a calorie budget
+ * (an estimate), build the starter program through the custom-program path and make it active, then
+ * show the plan summary. Onboarding is only marked complete once everything above has been saved, so a
+ * failure leaves the user on the questionnaire to try again.
+ */
+export async function completeOnboardingAction(input: OnboardingPlanInput): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = onboardingPlanSchema.safeParse(input);
+  if (!parsed.success) {
+    const errors = fieldErrors(parsed.error);
+    return actionError(Object.values(errors)[0] ?? "Please check your answers.", errors);
+  }
+  const v = parsed.data;
+  const supabase = await getServerSupabase();
+
+  // One build at a time for an account: a double tap or a second tab waits here instead of building a second program.
+  let claimed = false;
+  try {
+    claimed = await claimCompletion(supabase, user.id);
+  } catch (err) {
+    logError("onboarding.claim", err);
+    return actionError("We couldn't finish setting up your plan. Please try again.");
+  }
+  // Read after the claim: a submission that finished a moment ago is seen here, not built again.
+  const { data: existing } = await supabase.from("profiles").select("onboarding_completed_at, timezone").eq("id", user.id).single();
+  if (existing?.onboarding_completed_at) {
+    if (claimed) await supabase.from("onboarding_drafts").delete().eq("user_id", user.id);
+    redirect("/plan");
+  }
+  if (!claimed) return actionError("Your plan is already being set up. Give it a moment, then refresh this page.");
+  const today = isoDateInTz(new Date(), existing?.timezone ?? "UTC");
+  const weeklyChangeKg = rateTowardGoal(v.weightKg, v.goalWeightKg, v.weeklyChangeKg as WeeklyRateKg);
+
+  try {
+    const { error: pErr } = await supabase
+      .from("profiles")
+      .update({
+        display_name: v.displayName,
+        unit_system: v.unitSystem,
+        birth_year: new Date().getUTCFullYear() - v.age,
+        height_cm: v.heightCm,
+        sex: v.sex,
+        // Optional accessibility step; skipped = keep the defaults.
+        ...(v.textSize ? { text_size: v.textSize } : {}),
+        ...(v.reduceMotion !== undefined ? { reduce_motion: v.reduceMotion } : {}),
+        // Dates (today's workout, the food diary, the calendar) follow the member's clock, not the server's.
+        ...(isValidTimeZone(v.timeZone) ? { timezone: v.timeZone } : {}),
+      })
+      .eq("id", user.id);
+    if (pErr) throw pErr;
+
+    const { error: aErr } = await supabase.from("onboarding_answers").upsert({
+      user_id: user.id,
+      primary_goal: v.primaryGoal,
+      secondary_goal: v.secondaryGoal ?? null,
+      experience: v.experience,
+      days_per_week: v.daysPerWeek,
+      session_minutes: v.sessionMinutes,
+      equipment: [...new Set(v.equipment)],
+      preferred_types: [],
+      dietary_preferences: v.dietaryPreferences?.length ? [...new Set(v.dietaryPreferences)] : ["no_preference"],
+      diet_type: v.dietType,
+      goal_weight_kg: v.goalWeightKg,
+      weekly_change_kg: weeklyChangeKg,
+      activity_level: v.activityLevel,
+    });
+    if (aErr) throw aErr;
+
+    const { error: wErr } = await supabase
+      .from("weight_entries")
+      .upsert({ user_id: user.id, recorded_on: today, weight_kg: v.weightKg }, { onConflict: "user_id,recorded_on" });
+    if (wErr) throw wErr;
+
+    const { data: goals } = await supabase.from("nutrition_goals").select("is_estimate").eq("user_id", user.id).maybeSingle();
+    if (!goals || goals.is_estimate) {
+      const b = calorieBudget({
+        sex: v.sex,
+        age: v.age,
+        heightCm: v.heightCm,
+        weightKg: v.weightKg,
+        activity: v.activityLevel,
+        weeklyChangeKg,
+        goal: v.primaryGoal,
+        diet: v.dietType,
+      });
+      const { error: gErr } = await supabase.from("nutrition_goals").upsert({
+        user_id: user.id,
+        calories: b.calories,
+        protein_g: b.protein_g,
+        carbs_g: b.carbs_g,
+        fat_g: b.fat_g,
+        water_ml: waterTargetMl(v.weightKg, { daysPerWeek: v.daysPerWeek, goal: v.primaryGoal }),
+        is_estimate: true,
+      });
+      if (gErr) throw gErr;
+    }
+
+    await buildAndActivateCustomProgram(
+      supabase,
+      user.id,
+      starterProgramInput({
+        goal: v.primaryGoal,
+        experience: v.experience,
+        daysPerWeek: v.daysPerWeek,
+        sessionMinutes: v.sessionMinutes,
+        age: v.age,
+        heightCm: v.heightCm,
+        bodyweightKg: v.weightKg,
+        equipment: [...new Set(v.equipment)],
+        units: v.unitSystem,
+        secondaryGoal: v.secondaryGoal ?? null,
+      }),
+      "starter",
+    );
+
+    const { error: doneErr } = await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("id", user.id);
+    if (doneErr) throw doneErr;
+    // The unfinished copy has done its job (and held the lock): gone with the plan built.
+    const cleared = await supabase.from("onboarding_drafts").delete().eq("user_id", user.id);
+    if (cleared.error && !draftsMissing(cleared.error)) logError("onboarding.draft_clear", cleared.error);
+  } catch (err) {
+    logError("onboarding.complete", err);
+    // Let the member try again straight away; their saved answers stay.
+    await supabase.from("onboarding_drafts").update({ completing_at: null }).eq("user_id", user.id);
+    return actionError("We couldn't finish setting up your plan. Please try again.");
+  }
+
+  revalidatePath("/", "layout");
+  redirect("/plan?new=1");
 }

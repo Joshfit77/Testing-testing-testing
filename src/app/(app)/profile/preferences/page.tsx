@@ -1,29 +1,40 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
-import { WorkoutReminders } from "@/components/profile/workout-reminders";
-import type { DietaryPreference, Equipment, ExperienceLevel, PrimaryGoal, ProgramType } from "@/lib/domain/types";
+import type { DietaryPreference, Equipment, ExperienceLevel, PrimaryGoal, ProgramType, SecondaryGoal } from "@/lib/domain/types";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { isDietType } from "@/lib/domain/diets";
-import type { Sex } from "@/lib/domain/nutrition";
+import { sexForEstimates } from "@/lib/domain/nutrition";
 import { requireOnboardedUser } from "@/server/auth";
+import { SchedulePreview } from "@/components/train/schedule-preview";
+import { previewAnswersFromSaved } from "@/lib/domain/member-answers";
+import { loadExercises, toCatalog } from "@/server/services/catalog";
+import { getActivePlanSummary } from "@/server/services/plan-summary";
 
 export const metadata = { title: "Training preferences" };
 
-export default async function PreferencesPage() {
+export default async function PreferencesPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const { user, profile } = await requireOnboardedUser();
+  // The training review can link here with a suggested number of days to preview (nothing changes until applied).
+  const suggestedDays = Number.parseInt((await searchParams).days ?? "", 10);
   const supabase = await getServerSupabase();
-  const [{ data: a }, { data: w }] = await Promise.all([
+  const [{ data: a }, { data: w }, exercises, current] = await Promise.all([
     supabase.from("onboarding_answers").select("*").eq("user_id", user.id).maybeSingle(),
     supabase.from("weight_entries").select("weight_kg").eq("user_id", user.id).order("recorded_on", { ascending: false }).limit(1).maybeSingle(),
+    loadExercises(supabase),
+    getActivePlanSummary(supabase, user.id),
   ]);
+  const previewAnswers = previewAnswersFromSaved(profile, a, w?.weight_kg, new Date().getUTCFullYear());
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Link href="/profile" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Profile
-      </Link>
-      <PageHeader title="Training preferences" description="Update any onboarding answer. Optionally rebuild your starter program from the new answers." />
+      <PageHeader back={{ href: "/profile", label: "You" }} title="Training preferences" description="Update any onboarding answer. Optionally rebuild your starter program from the new answers." />
+      {previewAnswers && (
+        <SchedulePreview
+          answers={previewAnswers}
+          catalog={toCatalog(exercises)}
+          current={current}
+          suggestedDays={suggestedDays >= 1 && suggestedDays <= 7 ? suggestedDays : undefined}
+        />
+      )}
       <OnboardingWizard
         mode="edit"
         initial={{
@@ -33,6 +44,9 @@ export default async function PreferencesPage() {
           heightCm: profile.height_cm ? Number(profile.height_cm) : undefined,
           weightKg: w?.weight_kg ? Number(w.weight_kg) : undefined,
           primaryGoal: a?.primary_goal as PrimaryGoal | undefined,
+          secondaryGoal: (a?.secondary_goal as SecondaryGoal | null | undefined) ?? null,
+          textSize: profile.text_size ?? "default",
+          reduceMotion: profile.reduce_motion ?? false,
           experience: a?.experience as ExperienceLevel | undefined,
           daysPerWeek: a?.days_per_week as number | undefined,
           sessionMinutes: a?.session_minutes as number | undefined,
@@ -41,12 +55,11 @@ export default async function PreferencesPage() {
           dietaryPreferences: (a?.dietary_preferences as DietaryPreference[] | undefined) ?? ["no_preference"],
           limitations: (a?.limitations as string | null) ?? "",
           wellnessConsent: Boolean(profile.wellness_consent_at),
-          faithEnabled: profile.faith_enabled,
-          sex: (profile.sex as Sex | null) ?? undefined,
+          // Male or Female when the account has one; an older "prefer not to say" starts unselected and is not changed for them.
+          sex: sexForEstimates(profile.sex) ?? undefined,
           dietType: isDietType(a?.diet_type) ? a.diet_type : "balanced",
         }}
       />
-      <WorkoutReminders faithEnabled={profile.faith_enabled} />
     </div>
   );
 }

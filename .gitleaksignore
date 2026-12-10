@@ -1,0 +1,22 @@
+# Findings reviewed and accepted (gitleaks reads this file; one fingerprint per line).
+#
+# 2026-11-04: scripts/perf/progress-overview-load.mjs line 23 in commit 979b4a7 (2026-11-03) held the fixed password
+# the browser tests use for throwaway accounts on the local Supabase stack (the same value as PASSWORD in
+# e2e/helpers.ts, which .gitleaks.toml already allows under e2e/). It opens nothing outside a developer's own local
+# stack. The script now generates a random password each run; this entry only covers that historical commit.
+979b4a785e6657a08b4bb2cce4c063fda7b8f396:scripts/perf/progress-overview-load.mjs:generic-api-key:23
+
+# 2026-12-03, approved by the owner ("If a narrowly scoped allowlist exception is necessary, document the
+# justification"). tests/unit/preview-front-door.test.ts in commit 175de990 (2026-12-01) held two made-up values that
+# check the preview's failure page hides keys from logs:
+#   - line 193, a token-shaped string: header {"alg":"HS256","typ":"JWT"}, payload {"role":"service_role"} with no issuer,
+#     project or expiry, and as its "signature" the 19 ASCII letters "signature-signature" (an HS256 signature is 32
+#     random bytes), so no server can accept it;
+#   - line 196, the placeholder "sb_secret_abcdef123456".
+# Neither value appears anywhere else in any branch, in app code or in configuration. Both were replaced with values
+# that say they are fake in the commit that adds these lines; the two entries below cover only those two findings in
+# that one historical commit (commit, file, rule, line), so the file stays scanned in every other commit, and so does
+# every other line, rule and file in 175de990. History is not rewritten because the preview branch and its
+# codespaces are built on it.
+175de99064af9d3eaf3326ddfb25dfee52bf78c9:tests/unit/preview-front-door.test.ts:jwt:193
+175de99064af9d3eaf3326ddfb25dfee52bf78c9:tests/unit/preview-front-door.test.ts:generic-api-key:196

@@ -62,17 +62,18 @@ describe("reminder schedule mapping", () => {
 });
 
 describe("reminder messages", () => {
-  it("only uses faith-flavoured messages when faith is enabled", () => {
-    const faith = reminderMessage("faith", 1, true);
-    const fallback = reminderMessage("faith", 1, false);
-    expect(faith.body).not.toBe(fallback.body);
-    expect(fallback).toEqual(reminderMessage("friendly", 1, false));
+  it("uses the style the member chose for their workout reminder: there is no account switch that overrides it", () => {
+    const faith = reminderMessage("faith", 1);
+    const friendly = reminderMessage("friendly", 1);
+    expect(faith.title).toBe("Rooted in faith. Built for strength.");
+    expect(friendly.title).toBe("Time to train");
+    expect(faith.body).not.toBe(friendly.body);
   });
 
   it("has a message for every weekday in both styles", () => {
     for (const d of [0, 1, 2, 3, 4, 5, 6] as JsWeekday[]) {
-      expect(reminderMessage("friendly", d, true).body.length).toBeGreaterThan(10);
-      expect(reminderMessage("faith", d, true).body.length).toBeGreaterThan(10);
+      expect(reminderMessage("friendly", d).body.length).toBeGreaterThan(10);
+      expect(reminderMessage("faith", d).body.length).toBeGreaterThan(10);
     }
   });
 

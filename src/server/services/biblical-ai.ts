@@ -1,0 +1,929 @@
+import "server-only";
+import type Anthropic from "@anthropic-ai/sdk";
+import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
+import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answer-loop";
+import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
+import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
+import { crisisInExchange, crisisSignsInExchange, isCrisisMessage, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import {
+  BIBLICAL_AI_FLAG,
+  DEFAULT_LIMITS,
+  FREE_MEMBER_BUDGET_MICROS,
+  MAX_QUESTION,
+  categoryById,
+  tierOf,
+  type CategoryId,
+  type Depth,
+  type Limits,
+  type StudyDuration,
+} from "@/lib/biblical-ai/config";
+import { BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
+import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
+import { isStudyDuration, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
+import type { Plan } from "@/lib/domain/types";
+import { expectedCostMicros } from "@/lib/domain/ai-economics";
+import { getServiceSupabase } from "@/lib/supabase/server";
+import { citedPassage, getPassage, passageText, type CitedPassage } from "@/server/bible/text";
+import { isDemoMode } from "@/server/demo";
+import { SIMULATED_STUDY_NOTICE } from "@/lib/demo/simulated-biblical-ai";
+import { isAiConfigured } from "@/server/env";
+import { isFlagOn } from "@/server/flags";
+import { logError, logInfo } from "@/server/log";
+import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
+import { AiError, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
+import type { DowngradeReason } from "@/lib/domain/ai-allowance";
+import { bibleAiBlocked } from "@/server/services/bible-ai";
+import { coachModelIds } from "@/lib/coach/routing";
+import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
+import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
+import { plannerEnabled } from "@/server/services/biblical-ai-passage-planner";
+import { planAndCheckBeforeAnswer } from "@/server/services/biblical-ai-before-answer";
+
+/*
+ * Narrow Gate Biblical AI (behind the strict flag `biblical_ai`). One question:
+ *   1. checks: flag, AI kill switch and consent (bibleAiBlocked), plan and depth, the question itself;
+ *   2. idempotency: a request id already answered returns the saved answer (a retry never asks twice);
+ *   3. retrieval from the app's verified data (retrieveScripture) and approved knowledge documents;
+ *   4. the provider call through withAiRequest (the member's and the app's money budgets, in-flight limits; Free
+ *      members get their own small allowance) and the Bible questions counter (reserve_bible_ai_usage);
+ *   5. the answer is a forced tool call, checked by validateAnswer; on failures it is asked once more with the list,
+ *      then whatever still fails is removed and said so;
+ *   6. saved (conversation, question, answer) and returned with the BSB text of every passage it cites.
+ * The model never sees the prayer journal, notes or anything else, unless the member chose to share a piece of text
+ * with this question (memberShared), which the screen shows before it is sent.
+ */
+
+export const MAX_ATTEMPTS = 2;
+// Measured in the live evaluation (2026-11-29): at 900/1800/3600, 37% of Haiku's standard answers and most of Sonnet's
+// were cut off at the limit (paid for, then asked again). These limits fit the full answer structure.
+export const MAX_TOKENS: Record<Depth, number> = { quick: 1600, standard: 3400, deep: 6000 };
+/**
+ * Quick answers only: a first answer cut off at the limit is asked again without using up the corrective request
+ * (biblical-ai-answer-loop.ts). Not for standard and deep answers, whose extra request would not fit the time budget.
+ */
+export const FREE_CUT_OFF_RETRY: Record<Depth, boolean> = { quick: true, standard: false, deep: false };
+const HISTORY_TURNS = 4;
+
+/** A saved message of a conversation: the member's question, or the text of the answer they were shown. */
+export interface SavedMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/**
+ * The earlier turns a question is asked with: the conversation's last HISTORY_TURNS questions and answers as saved,
+ * each cut to its length. The evaluation runners use the same, so follow-ups are measured as members get them.
+ */
+export function historyMessages(saved: SavedMessage[]): SavedMessage[] {
+  return saved.slice(-HISTORY_TURNS * 2).map((m) => ({ role: m.role, content: String(m.content).slice(0, m.role === "assistant" ? 1500 : 1200) }));
+}
+
+/**
+ * The answer the member is shown and that is saved: the checked answer, or, when nothing usable came back even after
+ * a retry, a Scripture-centered fallback from the passages found (never an unchecked answer).
+ */
+export function answerShown(result: ValidatedAnswer | null, o: { question: string; passages: { reference: string }[]; crisis: boolean; safetyText?: string }): { answer: ValidatedAnswer; usable: boolean } {
+  const usable = Boolean(result && result.answer && result.scripture.length);
+  if (result && usable) return { answer: result, usable };
+  return {
+    usable,
+    answer: {
+      title: o.question.slice(0, 60),
+      answer: "A verified answer couldn't be prepared for this question. Here are passages from the Berean Standard Bible that relate to it; read them in their context, and try asking in another way.",
+      scripture: o.passages.slice(0, 5).map((p) => ({ reference: p.reference, quote: null, note: null })),
+      context: null,
+      originalLanguage: [],
+      history: [],
+      sources: [],
+      notices: needsTeacherNotice(o.question) ? [TEACHER_NOTICE] : [],
+      application: null,
+      reflectionQuestions: [],
+      furtherStudy: [],
+      uncertainty: null,
+      safety: result?.safety ?? (o.crisis ? (o.safetyText ?? SAFETY_TEXT) : null),
+      limitations: ["The answer didn't pass the accuracy checks, so only the passages are shown."],
+    },
+  };
+}
+
+/** An answer as saved in its conversation, and so as later questions are given it: its text, with the BSB passages. */
+export function savedAnswerText(answer: ValidatedAnswer): string {
+  const text = answerToText(answer, (r) => {
+    const ref = parseReference(r);
+    return ref ? passageText(ref) : null;
+  });
+  return text || answer.answer;
+}
+/**
+ * Time budgets, nested so each layer gives up after the one inside it: one provider attempt (90 s: a deep answer of
+ * up to 5,000 tokens from the larger model can pass 60 s) < the whole
+ * question with its one retry (BIBLICAL_AI_TIMEOUT_MS, 140 s) < the route's maxDuration (180 s) < the screen's own
+ * timer (170 s, it shows Try again). A question that runs out of time is given back and can be retried.
+ */
+export const PROVIDER_ATTEMPT_TIMEOUT_MS = 90_000;
+/** The passage planner is a short request (about 300 output tokens); if it is slow, the answer goes ahead without it. */
+export const PLANNER_TIMEOUT_MS = 15_000;
+export const BIBLICAL_AI_TIMEOUT_MS = 140_000;
+
+export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
+/** `crisis`: the error starts with the fixed crisis guidance (withCrisisGuidance), which a screen keeps in view. */
+export type Failure = { ok: false; code: BiblicalAiCode; error: string; retryAfter?: number; crisis?: true };
+
+/** The displayed passage now lives with the Bible text (src/server/bible/text.ts), where the Phase 5 judge uses it too. */
+export { citedPassage, type CitedPassage };
+export interface AskSuccess {
+  ok: true;
+  conversationId: string;
+  messageId: string;
+  answer: ValidatedAnswer;
+  passages: CitedPassage[];
+  depth: Depth;
+  /** True when the same request id had already been answered (nothing new was asked or counted). */
+  replayed: boolean;
+}
+export type AskResult = AskSuccess | Failure;
+
+export function envInt(name: string, fallback: number): number {
+  const n = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+/** The member's limits: the defaults, with the owner's BIBLICAL_AI_{FREE,PRO}_{DAILY,MONTHLY,PER_MINUTE} overrides. */
+export function biblicalAiLimits(plan: Plan): Limits & { tier: "free" | "pro" } {
+  const tier = tierOf(plan);
+  const d = DEFAULT_LIMITS[tier];
+  const p = `BIBLICAL_AI_${tier.toUpperCase()}`;
+  return { ...d, tier, daily: envInt(`${p}_DAILY`, d.daily), monthly: envInt(`${p}_MONTHLY`, d.monthly), perMinute: Math.max(1, envInt(`${p}_PER_MINUTE`, d.perMinute)) };
+}
+
+/** Whether Biblical AI is switched on for everyone (strict flag) and can run on this server. */
+export async function biblicalAiEnabled(): Promise<boolean> {
+  // In the demo the answers come from the scripted stand-in (labelled as simulated), except for the founder's own account
+  // while live AI is switched on in the private preview (src/lib/demo/preview-live-ai.ts).
+  return (await isFlagOn(BIBLICAL_AI_FLAG)) && isAiConfigured();
+}
+
+/** The flag alone (screens use it to decide whether to show Biblical AI at all). */
+export async function biblicalAiFlagOn(): Promise<boolean> {
+  return isFlagOn(BIBLICAL_AI_FLAG);
+}
+
+/** Questions left today (rolling 24 hours, like the counter). */
+export async function biblicalAiRemaining(userId: string, plan: Plan): Promise<{ today: number; month: number; renewsOn: string; limits: ReturnType<typeof biblicalAiLimits> }> {
+  const limits = biblicalAiLimits(plan);
+  const admin = getServiceSupabase();
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+  const count = (from: string) => admin.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", userId).neq("status", "failed").gte("created_at", from);
+  const [day, month] = await Promise.all([count(since), count(monthStart)]);
+  if (day.error || month.error) return { today: 0, month: 0, renewsOn: nextMonthStarts(), limits };
+  let monthLeft = Math.max(0, limits.monthly - (month.count ?? 0));
+  if (limits.tier === "free" && monthLeft > 0) {
+    // A Free member's questions are also checked against all of this month's AI use (allowanceFor): the request count
+    // and the Free money budget. For a member who used AI on Pro earlier this month the screen would otherwise show
+    // questions that the server then refuses (Phase 5 limits audit, G4).
+    const { data: rows, error } = await admin.from("ai_usage_events").select("kind, cost_micros, reserved_micros, finalized_at").eq("user_id", userId).gte("created_at", monthStart);
+    if (error) return { today: 0, month: 0, renewsOn: nextMonthStarts(), limits };
+    monthLeft = Math.min(monthLeft, freeQuestionsLeft(limits.monthly, rows ?? []));
+  }
+  return { today: Math.max(0, limits.daily - (day.count ?? 0)), month: monthLeft, renewsOn: nextMonthStarts(), limits };
+}
+
+/**
+ * How many Free questions this month's AI use still allows: the shared request count (everything but the automatic
+ * weekly report) and the Free money budget, which must cover at least one more everyday-model question.
+ */
+export function freeQuestionsLeft(monthly: number, rows: { kind: string; cost_micros: number | null; reserved_micros: number | null; finalized_at: string | null }[]): number {
+  const requests = rows.filter((r) => r.kind !== "weekly_report").length;
+  const spent = rows.reduce((acc, r) => acc + Number((r.finalized_at ? r.cost_micros : r.reserved_micros) ?? 0), 0);
+  if (spent + expectedCostMicros("bible_study", "fast") > FREE_MEMBER_BUDGET_MICROS) return 0;
+  return Math.max(0, monthly - requests);
+}
+
+/** Approved knowledge documents relevant to the question (empty until a source is approved and loaded). */
+async function retrieveDocuments(question: string, limit: number): Promise<SourceDocument[]> {
+  if (limit <= 0) return [];
+  const admin = getServiceSupabase();
+  const { data: sources, error } = await admin.from("biblical_ai_sources").select("slug, attribution, attribution_required").eq("status", "approved").eq("kind", "history");
+  if (error) {
+    logError("biblical_ai.sources", error);
+    return [];
+  }
+  if (!sources?.length) return [];
+  const terms = question.replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim().split(/\s+/).filter((w) => w.length > 3).slice(0, 8).join(" or ");
+  if (!terms) return [];
+  const { data: docs, error: docError } = await admin
+    .from("biblical_ai_source_documents")
+    .select("id, source_slug, author, title, url, published_on, body")
+    .in("source_slug", sources.map((s) => s.slug as string))
+    .textSearch("search", terms, { type: "websearch", config: "english" })
+    .limit(limit);
+  if (docError) {
+    logError("biblical_ai.documents", docError);
+    return [];
+  }
+  // A credit is shown only where the source's licence requires one (set in the admin backend).
+  const credit = new Map(sources.map((s) => [s.slug as string, s.attribution_required ? ((s.attribution as string | null) ?? null) : null]));
+  return (docs ?? []).map((d) => ({ id: String(d.id), author: String(d.author), title: String(d.title), url: String(d.url), publishedOn: (d.published_on as string | null) ?? null, body: String(d.body), attribution: credit.get(String(d.source_slug)) ?? null }));
+}
+
+function codeOf(err: AiError): BiblicalAiCode {
+  if (err.code === "not_entitled" || err.code === "plan_not_entitled") return "not_entitled";
+  if (err.code === "consent_required") return "consent_required";
+  if (err.code === "rate_limited" || err.code === "in_progress" || err.code === "busy") return "rate_limited";
+  if (err.code === "quota" || err.code === "budget_member") return "quota";
+  if (err.code === "not_configured" || err.code === "disabled" || err.code === "budget_global" || err.code === "not_open") return "unavailable";
+  return "error";
+}
+
+const UNAVAILABLE = "Biblical AI is temporarily unavailable. The Bible is free to read and search.";
+
+/** Stopped by the member (not by running out of time), or declined by the model: both count toward the member's limits. */
+function stoppedByMember(signal: AbortSignal | undefined, err: unknown): boolean {
+  const timedOut = (signal?.reason as { name?: string } | undefined)?.name === "TimeoutError";
+  return Boolean(signal?.aborted && !timedOut) || (err instanceof AiError && err.message === "refused");
+}
+
+/** The first day of next month in UTC, as members read it ("1 December"). */
+function nextMonthStarts(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+/** A study plan whose every attempt failed the checks: what the member is told (and it is accurate about counting). */
+export const STUDY_NOT_PREPARED = "A study that passed every check couldn't be prepared. It wasn't counted as a Biblical AI question, but it did use one request from this month's AI allowance. Please try again, perhaps with a narrower topic.";
+
+/**
+ * Why a deep study came from the everyday model, in the member's words. Each reason is stated as it is: the larger
+ * model's monthly share used up comes back on the 1st; the others are not the member's share being used up (until
+ * Phase 5 every reason was reported as "used up", which was untrue for the app-wide limits). No amounts are given.
+ */
+export function deepStudyDowngradeNote(reason: DowngradeReason | null, now = new Date()): string {
+  switch (reason) {
+    case "member_budget":
+      return `This study was prepared in the standard way, so the rest of this month's AI requests stay available to you. The most detailed deep studies come back on ${nextMonthStarts(now)}.`;
+    case "global_budget":
+      return "The most detailed deep studies are limited for the rest of this month, so this study was prepared in the standard way. It doesn't use your allowance any differently.";
+    case "global_daily_budget":
+      return "The most detailed deep studies are limited for the rest of today, so this study was prepared in the standard way. It doesn't use your allowance any differently.";
+    default:
+      return `This month's most detailed deep studies are used up, so this study was prepared in the standard way. They come back on ${nextMonthStarts(now)}.`;
+  }
+}
+
+/** Stopped by the member, or out of time: neither is counted; running out of time can be retried. */
+export function abortedResult(signal: AbortSignal, counted = false): Failure {
+  const reason = signal.reason as { name?: string } | undefined;
+  if (reason?.name === "TimeoutError") return { ok: false, code: "timeout", error: "That took too long, so it wasn't counted toward your questions. Please try again." };
+  return { ok: false, code: "cancelled", error: counted ? "Cancelled. A question already sent to the AI still counts toward your limit." : "Cancelled. It wasn't counted toward your questions." };
+}
+
+/** Common checks before anything is retrieved, counted or sent. */
+async function preflight(userId: string, plan: Plan, depth: Depth): Promise<Failure | { limits: ReturnType<typeof biblicalAiLimits> }> {
+  if (!(await biblicalAiEnabled())) return { ok: false, code: "unavailable", error: UNAVAILABLE };
+  const blocked = await bibleAiBlocked(userId);
+  // The shared check's messages name the older Bible helper's screen; these name this one.
+  if (blocked) {
+    if (blocked.code === "consent_required") return { ok: false, code: "consent_required", error: "Allow AI data sharing first: choose Allow on the Biblical AI screen. Reading and searching the Bible never need it." };
+    return { ok: false, code: blocked.code === "unavailable" ? "unavailable" : "error", error: blocked.code === "unavailable" ? UNAVAILABLE : blocked.error };
+  }
+  const limits = biblicalAiLimits(plan);
+  if (limits.daily <= 0 || limits.monthly <= 0) return { ok: false, code: "not_entitled", error: "Biblical AI is included with Pro All Access. The Bible is free to read and search." };
+  if (!limits.depths.includes(depth)) return { ok: false, code: "not_entitled", error: "Deep studies are included with Pro All Access. Quick answers and standard studies are included in the Free plan." };
+  return { limits };
+}
+
+function allowanceFor(limits: ReturnType<typeof biblicalAiLimits>): AllowanceOverride | undefined {
+  // Pro members use their plan's AI allowance; Free members use Biblical AI's own small allowance.
+  return limits.tier === "free" ? { chatLimit: limits.monthly, smartLimit: 0, memberBudgetMicros: FREE_MEMBER_BUDGET_MICROS } : undefined;
+}
+
+/**
+ * A limit shared with the rest of the app's AI (the monthly AI message pool) says when it comes back; the shared
+ * message alone doesn't.
+ */
+export function limitMessage(err: { code: string; message: string }, now = new Date()): string {
+  return err.code === "quota" && !/come back|renew|reset/i.test(err.message) ? `${err.message} They come back on ${nextMonthStarts(now)}. The Bible is always free to read and search.` : err.message;
+}
+
+/** What a member reads when their questions are used up: which limit it was and when questions come back. */
+export function quotaMessage(limits: { daily: number; monthly: number }, monthUsedUp: boolean, now = new Date()): string {
+  return monthUsedUp
+    ? `You've used this month's ${limits.monthly} Biblical AI questions. They come back on ${nextMonthStarts(now)}. The Bible is always free to read and search.`
+    : `You've used today's ${limits.daily} Biblical AI questions. They come back over the next 24 hours. The Bible is always free to read and search.`;
+}
+
+/** Reserve one Bible question on the shared counter (per minute, per day, per month). */
+async function reserveQuestion(userId: string, limits: Limits): Promise<number> {
+  const service = getServiceSupabase();
+  // A reservation left behind by a request that died (a crashed worker) would count forever; anything still reserved
+  // after 10 minutes can't be running (requests are limited to 3 minutes), so it stops counting.
+  await service.from("bible_ai_usage").update({ status: "failed" }).eq("user_id", userId).eq("status", "reserved").lt("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
+  const { data, error } = await service.rpc("reserve_bible_ai_usage", { p_user_id: userId, p_per_minute: limits.perMinute, p_daily: limits.daily, p_monthly: limits.monthly });
+  if (error) {
+    if (error.message?.includes("bible_ai_rate_limited")) throw new AiError("rate_limited", "That's a lot of questions at once. Please wait a minute.", 60);
+    if (error.message?.includes("bible_ai_quota")) {
+      // Which limit, and when questions come back (the counter alone can't say).
+      const { count } = await service.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", userId).neq("status", "failed").gte("created_at", new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString());
+      throw new AiError("quota", quotaMessage(limits, (count ?? 0) >= limits.monthly));
+    }
+    logError("biblical_ai.reserve", error);
+    throw new AiError("metering_unavailable", "Couldn't ask right now. Please try again.");
+  }
+  return data as number;
+}
+
+async function replay(userId: string, requestId: string): Promise<AskSuccess | null> {
+  const { data } = await getServiceSupabase().from("biblical_ai_messages").select("id, conversation_id, answer, depth").eq("user_id", userId).eq("request_id", requestId).eq("role", "assistant").maybeSingle();
+  if (!data?.answer) return null;
+  const answer = data.answer as ValidatedAnswer;
+  return { ok: true, conversationId: data.conversation_id as string, messageId: data.id as string, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: (data.depth as Depth) ?? "standard", replayed: true };
+}
+
+interface Claim {
+  conversationId: string;
+  /** The conversation was created for this question (removed again if it fails). */
+  created: boolean;
+  messageId: string;
+  askedAt: number;
+}
+
+/** A claim older than this with no answer belongs to a request that died; it may be taken over. */
+const STALE_CLAIM_MS = 4 * 60_000;
+
+async function claimRequest(input: AskInput, question: string, passage: string | null): Promise<Claim | Failure> {
+  const service = getServiceSupabase();
+  let conversationId = input.conversationId ?? null;
+  let created = false;
+  if (!conversationId) {
+    const { data: convo, error } = await service.from("biblical_ai_conversations").insert({ user_id: input.userId, title: question.slice(0, 120), category: input.category, passage }).select("id").single();
+    if (error || !convo) {
+      logError("biblical_ai.claim_conversation", error);
+      return { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+    }
+    conversationId = convo.id as string;
+    created = true;
+  }
+  const askedAt = Date.now();
+  const row = { conversation_id: conversationId, user_id: input.userId, role: "user", content: question, depth: input.depth, request_id: input.requestId, created_at: new Date(askedAt).toISOString() };
+  let { data, error } = await service.from("biblical_ai_messages").insert(row).select("id").single();
+  if (error?.code === "23505") {
+    // Already claimed: answered (replay), still running (say so), or left by a request that died (take it over).
+    const earlier = await replay(input.userId, input.requestId);
+    if (earlier) {
+      if (created) await service.from("biblical_ai_conversations").delete().eq("id", conversationId).eq("user_id", input.userId);
+      return earlier as unknown as Failure;
+    }
+    const { data: old } = await service.from("biblical_ai_messages").select("id, created_at").eq("user_id", input.userId).eq("request_id", input.requestId).eq("role", "user").maybeSingle();
+    if (old && Date.now() - new Date(old.created_at as string).getTime() > STALE_CLAIM_MS) {
+      await service.from("biblical_ai_messages").delete().eq("id", old.id).eq("user_id", input.userId);
+      ({ data, error } = await service.from("biblical_ai_messages").insert(row).select("id").single());
+    } else {
+      if (created) await service.from("biblical_ai_conversations").delete().eq("id", conversationId).eq("user_id", input.userId);
+      return { ok: false, code: "rate_limited", error: "This question is already being answered. Please wait a moment.", retryAfter: 10 };
+    }
+  }
+  if (error || !data) {
+    if (created) await service.from("biblical_ai_conversations").delete().eq("id", conversationId).eq("user_id", input.userId);
+    logError("biblical_ai.claim", error);
+    return { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+  }
+  return { conversationId, created, messageId: data.id as string, askedAt };
+}
+
+/** Undo a claim after a failed question: its question row, and the conversation if it was made for it. */
+async function releaseClaim(userId: string, claim: Claim): Promise<void> {
+  const service = getServiceSupabase();
+  if (claim.created) await service.from("biblical_ai_conversations").delete().eq("id", claim.conversationId).eq("user_id", userId);
+  else await service.from("biblical_ai_messages").delete().eq("id", claim.messageId).eq("user_id", userId);
+}
+
+export interface AskInput {
+  userId: string;
+  plan: Plan;
+  question: string;
+  depth: Depth;
+  /** Optional hint (a suggested question or a link); the areas are worked out from the question itself. */
+  category?: CategoryId | null;
+  requestId: string;
+  conversationId?: string | null;
+  /** The passage being studied (from the reader), as a reference. */
+  passage?: string | null;
+  /** Text the member chose to share with this question (from their journal or a prayer), shown to them first. */
+  memberShared?: string | null;
+  signal?: AbortSignal;
+  onStatus?: (status: "retrieving" | "answering" | "checking" | "saving") => void;
+  /**
+   * Called once, with the fixed crisis guidance, as soon as the rules (or the small-model check) find a crisis, so the
+   * member sees it while the answer is still being written and checked (performance plan, rank 1). The answer itself
+   * still carries the guidance; nothing else about it changes.
+   */
+  onCrisis?: (guidance: string) => void;
+  /**
+   * Called once, when a question is answered, with where its time went (performance plan, rank 2): names, times and
+   * token counts only. The evaluation harnesses record it; the app does not need it.
+   */
+  onTiming?: (t: TurnTimings) => void;
+}
+
+/**
+ * A question to Biblical AI. Crisis guidance never depends on the AI: when a question that calls for it can't be
+ * answered (a limit, the feature switched off, the provider or the server failing), the failure carries the fixed
+ * guidance first. Before Phase 5's Stage B review it said only that Biblical AI couldn't answer. The rules look at the
+ * question and a shared entry at once; recent turns and the small-model check add to that once they are known.
+ */
+export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
+  const asked = input.question.trim().slice(0, MAX_QUESTION);
+  const held: Held = { crisis: isCrisisMessage(asked) || isCrisisMessage(input.memberShared), safetyText: safetyTextFor(asked, input.memberShared) };
+  let result: AskResult;
+  try {
+    result = await answerQuestion(input, held);
+  } catch (err) {
+    if (!held.crisis) throw err;
+    logError("biblical_ai.ask", err);
+    result = { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+  }
+  return result.ok || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
+}
+
+/**
+ * Whether a request calls for the fixed crisis guidance, and which text (safetyTextFor: a medical emergency, danger from
+ * others, a child in danger, or suicide and self-harm), kept up to date as the request learns more.
+ */
+interface Held {
+  crisis: boolean;
+  safetyText: string;
+}
+
+/** A failure with the fixed crisis guidance first (once): `guidance` is the text chosen for the member's words. */
+export function withCrisisGuidance(failure: Failure, guidance: string = SAFETY_TEXT): Failure {
+  return failure.crisis ? failure : { ...failure, error: `${guidance}\n\n${failure.error}`, crisis: true };
+}
+
+async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
+  const timer = new TurnTimer();
+  const question = input.question.trim().slice(0, MAX_QUESTION);
+  if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
+  if (input.category && !categoryById(input.category)) return { ok: false, code: "invalid", error: "That isn't a study area." };
+  const passageRef = input.passage ? parseReference(input.passage) : null;
+  if (input.passage && (!passageRef || !passageText(passageRef))) return { ok: false, code: "invalid", error: "That passage isn't in the Bible." };
+  const pre = await preflight(input.userId, input.plan, input.depth);
+  if ("ok" in pre) return pre;
+  timer.mark("preflight");
+  const { limits } = pre;
+  const service = getServiceSupabase();
+
+  const earlier = await replay(input.userId, input.requestId);
+  if (earlier) return earlier;
+  timer.mark("replay_checked");
+
+  let history: SavedMessage[] = [];
+  if (input.conversationId) {
+    const { data: convo } = await service.from("biblical_ai_conversations").select("id").eq("id", input.conversationId).eq("user_id", input.userId).maybeSingle();
+    if (!convo) return { ok: false, code: "not_found", error: "That conversation no longer exists." };
+    const { data: rows } = await service.from("biblical_ai_messages").select("role, content").eq("conversation_id", input.conversationId).eq("user_id", input.userId).order("created_at", { ascending: false }).limit(HISTORY_TURNS * 2);
+    history = historyMessages((rows ?? []).reverse().map((r) => ({ role: r.role as "user" | "assistant", content: String(r.content) })));
+  }
+
+  // Claim the request id before anything is asked: the question is saved now under the unique (member, request id)
+  // index, so a second request with the same id (a double tap, a retry while the first is still running) can't ask
+  // and pay a second time. It is removed again if the question fails.
+  const passageFocus = passageRef ? formatReference(passageRef) : null;
+  // The knowledge areas come from the question itself (often several, combined in one answer); never a menu choice.
+  // Earlier questions in the conversation let a follow-up ("And in Greek?") keep its subject.
+  const previous = history.filter((h) => h.role === "user").map((h) => h.content);
+  // Crisis guidance looks at everything the member wrote here: the question, a shared journal entry, and their recent
+  // turns in this conversation ("I want to die" in a journal entry, then "What does Scripture say?").
+  // A medical emergency may also be described only across the question and the two before it (medicalEmergencyTogether).
+  // Read before retrieval and the message, so both know (the passages held back, the care block in the message).
+  let crisis = crisisInExchange(question, input.memberShared, previous);
+  let safetyText = safetyTextFor(question, input.memberShared, previous);
+  const route = routeWithData(question, { passage: passageFocus, hint: input.category ?? null, previous });
+  // Founder decision 4: the larger model for a complex crisis only (a deep study, earlier turns, several kinds of crisis
+  // at once, or a doctrinal question), and for a Pro member's deep study as before; chosen from the rules' reading, so
+  // a crisis found later by the small-model check stays on the model chosen here. The fixed guidance never waits on it.
+  // Doctrinal: the router's main area, or its curated doctrine detectors. Not the doctrine area alone: the learned
+  // router adds it to most suicide questions ("I just want to die. Help me"), which would send nearly every crisis there.
+  const modelRoute = biblicalModelRoute({
+    depth: input.depth,
+    planTier: limits.tier,
+    crisis,
+    earlierQuestions: previous.length,
+    crisisKinds: crisis ? crisisSignsInExchange(question, input.memberShared, previous).length : 0,
+    doctrinal: route.primary === "doctrine" || doctrineSubject(question) || weighsTeaching(question),
+  });
+  timer.mark("history");
+  const claim = await claimRequest({ ...input, category: route.primary }, question, passageFocus);
+  if ("ok" in claim) return claim;
+  timer.mark("claimed");
+  input.onStatus?.("retrieving");
+  let suggested: string[] | undefined;
+  const retrieve = () => retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null, crisis, suggested });
+  let scripture = retrieve();
+  const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
+  const messageFor = (s: typeof scripture) =>
+    buildUserMessage({
+      question,
+      depth: input.depth,
+      areas: route.areas,
+      passages: s.passages,
+      crossReferences: s.crossReferences,
+      words: s.words,
+      documents: toPromptDocuments(documents),
+      memberShared: input.memberShared?.slice(0, 2000) ?? null,
+      passageFocus,
+      earlier: previous,
+      crisis,
+    });
+  let userMessage = messageFor(scripture);
+  timer.mark("retrieved");
+
+  const started = Date.now();
+  held.crisis = crisis;
+  held.safetyText = safetyText;
+  let crisisSent = false;
+  const sendCrisis = () => {
+    if (crisisSent) return;
+    crisisSent = true;
+    input.onCrisis?.(safetyText);
+  };
+  if (crisis) sendCrisis();
+  let usageId: number | null = null;
+  let modelUsed = "";
+  let validationFailures = 0;
+  // Phase 5 review of 9f745a0b, CI-9: what the checks put right in the answer kept, without asking the model again
+  // (a count, for the log; the usage table stores failures only, and storing repairs there would need a migration).
+  let repairsMade = 0;
+  // For the log (counts and codes only): the most answer-tool calls in one reply, the status of a failed corrective
+  // request after which the checked first answer was kept, and whether structured output was refused.
+  let answerToolCallsMost = 0;
+  let correctionErrorStatus: number | null = null;
+  let structuredOutputRefused = false;
+  // What the provider has billed in this request so far (planner and every attempt), kept for a failure part-way.
+  let spent = 0;
+  // A deep study answered by the everyday model because this month's larger-model share is used: the member is told.
+  let everydayModelForDeep = false;
+  let deepDowngrade: DowngradeReason | null = null;
+  // The request id's claim on the counted request (migration 109), let go once the answer is saved or can't be.
+  let claimHeld = false;
+  // Whether the demo's script wrote this answer (labelled on the answer). In the demo it is, unless the request was
+  // answered live for the founder's own account in the private preview (src/lib/demo/preview-live-ai.ts).
+  let simulatedAnswer = isDemoMode();
+  try {
+    const result = await withAiRequest(
+      {
+        supabase: service,
+        userId: input.userId,
+        plan: input.plan,
+        kind: "bible_study",
+        tier: modelRoute.tier,
+        routeReason: modelRoute.reason === "complex_crisis" ? "complex" : "feature",
+        allowance: allowanceFor(limits),
+        billedSoFar: () => spent,
+        chargeMember: (err) => stoppedByMember(input.signal, err),
+        requestId: input.requestId,
+      },
+      async ({ client, model, tier, downgradeReason, source }) => {
+        modelUsed = model;
+        simulatedAnswer = source === "simulated";
+        everydayModelForDeep = input.depth === "deep" && modelRoute.tier === "smart" && tier === "fast";
+        deepDowngrade = downgradeReason;
+        usageId = await reserveQuestion(input.userId, limits);
+        timer.mark("reserved");
+        // Before the answer, two small requests on the everyday model, sent at the same time and both finished before
+        // the answer is asked (biblical-ai-before-answer.ts, shared with the live evaluation; founder, 10 December 2026):
+        // - passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): suggested passages, checked against the BSB;
+        // - the small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off; src/lib/safety/model-check.ts), asked
+        //   only when the rules found no crisis. It can add the crisis guidance, never remove it, and a failure leaves
+        //   the rules alone.
+        // Their costs count in this request's budget as each finishes; a cancel is passed on once both have settled.
+        const before = await planAndCheckBeforeAnswer({
+          client,
+          model: coachModelIds(process.env).fast,
+          question,
+          previous,
+          shared: input.memberShared ?? null,
+          planner: plannerEnabled(),
+          check: !crisis && safetyModelCheckEnabled(),
+          plannerTimeoutMs: PLANNER_TIMEOUT_MS,
+          signal: input.signal,
+          timer,
+          onCost: (c) => {
+            spent += c;
+          },
+          onCheckCrisis: (c) => {
+            crisis = held.crisis = true;
+            // The text for what the check found (self-harm, danger from others) as well as what the rules found.
+            safetyText = held.safetyText = safetyTextFor(question, input.memberShared, previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+            // Sent the moment the check answers, without waiting for the planner.
+            sendCrisis();
+          },
+        });
+        const planned = before.planner;
+        const safetyChecked = before.check ?? { costMicros: 0, inputTokens: 0, outputTokens: 0 };
+        if (planned.references.length) suggested = planned.references;
+        // Scripture and the message once, with the planner's passages and the crisis state together (pure, nothing
+        // asked again): what running the two one after the other ended with.
+        if (planned.references.length || before.check?.crisis) {
+          scripture = retrieve();
+          userMessage = messageFor(scripture);
+        }
+        input.onStatus?.("answering");
+        const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content: userMessage }];
+        const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references, originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: scripture.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: scripture.words.map((w) => w.transliteration) };
+        // Shared with the live evaluation (biblical-ai-answer-loop.ts): structured output where the tool can't be
+        // forced (Sonnet 5.5), the tool forced elsewhere (Haiku 5.5), one corrective request, and Haiku as a fallback
+        // when the main model gives nothing usable.
+        let loop: Awaited<ReturnType<typeof runAnswerLoop>>;
+        try {
+          loop = await runAnswerLoop({
+            client,
+            model,
+            fallbackModel: coachModelIds(process.env).fast,
+            system: BIBLICAL_AI_SYSTEM,
+            messages,
+            maxTokens: MAX_TOKENS[input.depth],
+            maxAttempts: MAX_ATTEMPTS,
+            freeCutOffRetry: FREE_CUT_OFF_RETRY[input.depth],
+            validate: (raw) => validateAnswer(raw, deps, input.depth, { crisis, safetyText, question, memberText: [input.memberShared, ...previous] }),
+            signal: input.signal,
+            timeoutMs: PROVIDER_ATTEMPT_TIMEOUT_MS,
+            onStatus: (st) => input.onStatus?.(st),
+            onCost: (c) => {
+              spent += c;
+            },
+            timer,
+          });
+        } catch (err) {
+          if (err instanceof RefusedError) throw new AiError("provider", "refused", undefined, spent);
+          throw err;
+        }
+        validationFailures += loop.validationFailures;
+        repairsMade = loop.validated?.repairs?.length ?? 0;
+        if (loop.answeredBy) modelUsed = loop.answeredBy;
+        answerToolCallsMost = Math.max(0, ...loop.toolCallsPerReply);
+        correctionErrorStatus = loop.correctionError?.status ?? null;
+        structuredOutputRefused = loop.structuredOutputRefused;
+        // Cancelled (or out of time) while the answer was being checked: nothing is saved or counted for the member;
+        // what the provider billed still goes into the app's spend figures.
+        if (input.signal?.aborted) throw new AiError("provider", "aborted", undefined, spent);
+        return {
+          value: loop.validated?.answer ?? null,
+          inputTokens: loop.inputTokens + planned.inputTokens + safetyChecked.inputTokens,
+          outputTokens: loop.outputTokens + planned.outputTokens + safetyChecked.outputTokens,
+          costMicros: loop.costMicros + planned.costMicros + safetyChecked.costMicros,
+        };
+      },
+    );
+    claimHeld = true;
+    timer.mark("answered");
+
+    // Nothing usable even after a retry: a Scripture-centered fallback from the passages found, never an unchecked answer.
+    const { answer, usable } = answerShown(result, { question, passages: scripture.passages, crisis, safetyText });
+
+    // The demo's answers are a script's sample prose over the passages really retrieved: said on every such answer.
+    if (simulatedAnswer) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
+    // Told plainly, not silently: this month's larger-model studies are used, so this one came from the everyday model.
+    if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, deepStudyDowngradeNote(deepDowngrade)];
+
+    input.onStatus?.("saving");
+    const conversationId = claim.conversationId;
+    const now = new Date();
+    await service
+      .from("biblical_ai_conversations")
+      .update({ updated_at: now.toISOString(), ...(claim.created ? { title: answer.title.slice(0, 120) || "Bible study" } : {}) })
+      .eq("id", conversationId)
+      .eq("user_id", input.userId);
+    const { data: saved, error: saveError } = await service
+      .from("biblical_ai_messages")
+      .insert({ conversation_id: conversationId, user_id: input.userId, role: "assistant", content: savedAnswerText(answer), answer, depth: input.depth, model: modelUsed, request_id: input.requestId, created_at: new Date(Math.max(now.getTime(), claim.askedAt + 1)).toISOString() })
+      .select("id, role");
+    if (saveError) {
+      // The same request id saved by a parallel attempt: return that one.
+      const again = await replay(input.userId, input.requestId);
+      if (again) return again;
+      throw saveError;
+    }
+    const messageId = (saved ?? []).find((m) => m.role === "assistant")?.id as string;
+    if (usageId !== null) {
+      const { error } = await service
+        .from("bible_ai_usage")
+        // The passages-only fallback isn't counted against the member's questions.
+        .update({ status: usable ? "done" : "failed", model: modelUsed, feature: "biblical_ai", depth: input.depth, latency_ms: Date.now() - started, validation_failures: validationFailures })
+        .eq("id", usageId);
+      if (error) logError("biblical_ai.usage", error);
+    }
+    // Counts and codes only: the most answer-tool calls in one reply (one is asked for), the status of a corrective
+    // request that failed while the checked first answer was kept, and whether structured output was refused.
+    timer.mark("saved");
+    reportTiming("biblical_ai.timing", timer, { depth: input.depth }, input.onTiming);
+    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), modelRoute: modelRoute.reason, crisisComplexity: modelRoute.complexity.join(",") || null, ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
+    return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
+  } catch (err) {
+    await releaseClaim(input.userId, claim);
+    // A question already sent to the AI and then cancelled or declined still counts toward the member's limits
+    // ('cancelled'), so neither can be used to spend the app's AI budget freely. Provider failures and time-outs don't.
+    const memberStopped = stoppedByMember(input.signal, err);
+    if (usageId !== null) await service.from("bible_ai_usage").update({ status: memberStopped ? "cancelled" : "failed", model: modelUsed, feature: "biblical_ai", depth: input.depth, latency_ms: Date.now() - started, validation_failures: validationFailures }).eq("id", usageId);
+    if (input.signal?.aborted) return abortedResult(input.signal, memberStopped && usageId !== null);
+    if (err instanceof AiError) {
+      if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't answer that one. Try asking about a passage, a person, a doctrine or a theme in the Bible." };
+      return { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
+    }
+    logError("biblical_ai.ask", err);
+    return { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+  } finally {
+    if (claimHeld) await forgetRequestId(input.userId, input.requestId);
+  }
+}
+
+export interface PlanInput {
+  userId: string;
+  plan: Plan;
+  topic: string;
+  days: number;
+  passage?: string | null;
+  requestId: string;
+  signal?: AbortSignal;
+}
+export type PlanResult = { ok: true; studyId: string; study: StudyPlan; replayed: boolean } | Failure;
+
+const PLAN_TOKENS: Record<StudyDuration, number> = { 7: 4000, 14: 6500, 30: 11000, 60: 15000, 90: 20000 };
+/** One plan attempt may take this long; the whole request is limited by the page (180 s). */
+const PLAN_ATTEMPT_TIMEOUT_MS = 150_000;
+
+/**
+ * Run the prose checks over every free-text field of a plan; returns the cleaned plan, what was wrong, and what was put
+ * right without asking the model again (Phase 5 review of 9f745a0b, CI-9: a plan's repairs were dropped).
+ */
+function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan; failures: string[]; repairs: string[] } {
+  const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, documents: new Map<string, SourceDocument>(), retrieved };
+  const failures: string[] = [];
+  const repairs: string[] = [];
+  const clean = (t: string) => {
+    const r = checkText(t, deps);
+    failures.push(...r.failures);
+    repairs.push(...r.repairs);
+    return r.text;
+  };
+  return {
+    plan: {
+      ...plan,
+      title: clean(plan.title) || plan.title.replace(/[^\p{L}\p{N} ,'-]/gu, ""),
+      objective: clean(plan.objective),
+      days: plan.days.map((d) => ({ ...d, title: clean(d.title) || `Day ${d.day}`, explanation: clean(d.explanation), questions: d.questions.map(clean).filter(Boolean), application: d.application ? clean(d.application) || null : null, prayer: d.prayer ? clean(d.prayer) || null : null })),
+    },
+    failures,
+    repairs,
+  };
+}
+
+/** Generate a personalized study (Pro), check it, and save it. */
+/** A personalized study. A failed study on a crisis topic carries the fixed crisis guidance first, as a question does. */
+export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
+  const topic = input.topic.trim().slice(0, 160);
+  const held: Held = { crisis: isCrisisMessage(topic), safetyText: safetyTextFor(topic) };
+  let result: PlanResult;
+  try {
+    result = await createStudyPlan(input, held);
+  } catch (err) {
+    if (!held.crisis) throw err;
+    logError("biblical_ai.study_plan", err);
+    result = { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
+  }
+  return result.ok || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
+}
+
+async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult> {
+  const topic = input.topic.trim().slice(0, 160);
+  if (topic.length < 3) return { ok: false, code: "invalid", error: "Choose or describe a topic." };
+  if (!isStudyDuration(input.days)) return { ok: false, code: "invalid", error: "Choose 7, 14, 30, 60 or 90 days." };
+  const days = input.days;
+  const pre = await preflight(input.userId, input.plan, "standard");
+  if ("ok" in pre) return pre;
+  if (!pre.limits.studyPlans) return { ok: false, code: "not_entitled", error: "Personalized Bible studies are included with Pro All Access." };
+  const service = getServiceSupabase();
+  const { data: existing } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
+  if (existing) return { ok: true, studyId: existing.id as string, study: (existing.content as { plan: StudyPlan }).plan, replayed: true };
+
+  // A crisis topic (the rules, read by generateStudyPlan): the passages held back in a crisis (care.ts) are held back here too.
+  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
+  const userMessage = `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: scripture.passages, crossReferences: scripture.crossReferences, words: [], documents: [] })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
+  const started = Date.now();
+  let usageId: number | null = null;
+  let modelUsed = "";
+  // Most plan-tool calls in one reply (one is asked for; counts only, logged when a reply made more than one).
+  let planToolCallsMost = 0;
+  // CI-9: how many repairs the checks made in each plan checked, for the log once the plan kept is saved (counts only).
+  const planRepairs = new WeakMap<StudyPlan, number>();
+  // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
+  // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
+  let claimHeld = false;
+  // The topic's crisis guidance: the rules, and unless AI_SAFETY_MODEL_CHECK=off the small-model check as well (only adds).
+  let topicCrisis = isCrisisMessage(topic);
+  try {
+    let spent = 0;
+    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId }, async ({ client, model }) => {
+      modelUsed = model;
+      usageId = await reserveQuestion(input.userId, pre.limits);
+      const messages: Anthropic.MessageParam[] = [{ role: "user", content: userMessage }];
+      let inputTokens = 0;
+      let outputTokens = 0;
+      let cost = 0;
+      if (!topicCrisis && safetyModelCheckEnabled()) {
+        const checkModel = coachModelIds(process.env).fast;
+        try {
+          const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: topic, signal: input.signal });
+          inputTokens += c.inputTokens;
+          outputTokens += c.outputTokens;
+          cost += c.costMicros;
+          spent = cost;
+          if (c.crisis) {
+            topicCrisis = held.crisis = true;
+            held.safetyText = safetyTextFor(topic, null, [], { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+          }
+        } catch (err) {
+          // Only a cancel reaches here; the check may have been billed.
+          spent = cost + safetyCheckWorstCaseMicros(checkModel);
+          throw err;
+        }
+      }
+      // The plan's request loop (biblical-ai-plan-loop.ts): one tool call per reply and every call answered, a plan cut
+      // off at the output limit asked again with more room, one corrective request listing the failures.
+      let loop: Awaited<ReturnType<typeof runPlanLoop>>;
+      try {
+        loop = await runPlanLoop({
+          client,
+          model,
+          system: STUDY_PLAN_SYSTEM,
+          messages,
+          maxTokens: PLAN_TOKENS[days],
+          maxAttempts: MAX_ATTEMPTS,
+          timeoutMs: PLAN_ATTEMPT_TIMEOUT_MS,
+          signal: input.signal,
+          checkPlan: (raw) => validatePlan(raw, { days, topic, verseCount: (r) => getPassage(r).filter((v) => v.text).length }),
+          checkProse: (plan) => {
+            const checked = checkPlanProse(plan, scripture.references);
+            planRepairs.set(checked.plan, checked.repairs.length);
+            return checked;
+          },
+          onCost: (c) => {
+            cost += c;
+            spent = cost;
+          },
+        });
+      } catch (err) {
+        if (err instanceof PlanRefusedError) throw new AiError("provider", "refused", undefined, cost);
+        throw err;
+      }
+      planToolCallsMost = Math.max(0, ...loop.toolCallsPerReply);
+      return { value: loop.plan, inputTokens: inputTokens + loop.inputTokens, outputTokens: outputTokens + loop.outputTokens, costMicros: cost };
+    });
+    claimHeld = true;
+    if (planToolCallsMost > 1) logInfo("biblical_ai.multiple_tool_calls", { feature: "study_plan", most: planToolCallsMost });
+    if (!study) {
+      if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+      // Not counted as a Biblical AI question; it still used one request from the month's AI allowance (the provider
+      // answered, and a failed study given back for free could be repeated at the app's expense).
+      return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
+    }
+    // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
+    if (topicCrisis) study.safety = held.safetyText;
+    const { data: row, error } = await service
+      .from("biblical_ai_saved_studies")
+      .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })
+      .select("id")
+      .single();
+    if (error?.code === "23505") {
+      // The same request was sent twice at once (a double tap): the other one saved it; return that study.
+      const { data: same } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
+      if (same) {
+        if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+        return { ok: true, studyId: same.id as string, study: (same.content as { plan: StudyPlan }).plan, replayed: true };
+      }
+    }
+    if (error || !row) throw error ?? new Error("study not saved");
+    if (usageId !== null) await service.from("bible_ai_usage").update({ status: "done", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+    const repaired = planRepairs.get(study) ?? 0;
+    if (repaired > 0) logInfo("biblical_ai.study_plan_repaired", { repairs: repaired });
+    return { ok: true, studyId: row.id as string, study, replayed: false };
+  } catch (err) {
+    // As for questions: a refusal or a stop after the provider was called counts as "cancelled" (it counts towards
+    // the daily and monthly limits), so repeated refusals or abandoned requests can't spend without limit.
+    // Running out of time is not the member's doing: it isn't counted, and the message says so (it used to be counted
+    // while the message said it wasn't).
+    const counted = stoppedByMember(input.signal, err);
+    if (usageId !== null) await service.from("bible_ai_usage").update({ status: counted ? "cancelled" : "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+    if (input.signal?.aborted) return abortedResult(input.signal, counted && usageId !== null);
+    if (err instanceof AiError) {
+      if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't create a study on that topic. Try another topic." };
+      // The same study sent again while the first is still being prepared: not generated or counted a second time.
+      if (err.code === "in_progress" && err.message === SAME_REQUEST_RUNNING) return { ok: false, code: "rate_limited", error: "This study is already being prepared. Please wait a moment.", retryAfter: err.retryAfterSeconds };
+      return { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
+    }
+    logError("biblical_ai.plan", err);
+    return { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
+  } finally {
+    if (claimHeld) await forgetRequestId(input.userId, input.requestId);
+  }
+}

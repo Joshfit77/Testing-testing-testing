@@ -1,0 +1,168 @@
+{
+ "budgetUsd": 11.2907,
+ "runs": [
+  {
+   "at": "2026-11-29T21:04:03.505Z",
+   "model": "claude-haiku-5-5",
+   "label": "full",
+   "questions": 359,
+   "usd": 0.8069
+  },
+  {
+   "at": "2026-11-29T21:26:50.620Z",
+   "model": "claude-sonnet-5-5",
+   "label": "full",
+   "questions": 142,
+   "usd": 6.4284
+  },
+  {
+   "at": "2026-11-29T21:50:23.077Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-29-claude-haiku-5-5-full.json",
+   "questions": 332,
+   "usd": 0.185
+  },
+  {
+   "at": "2026-11-29T21:54:32.726Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-29-claude-sonnet-5-5-full.json",
+   "questions": 123,
+   "usd": 0.0773
+  },
+  {
+   "at": "2026-11-30T00:13:19.427Z",
+   "model": "claude-haiku-5-5",
+   "label": "retest",
+   "questions": 124,
+   "usd": 0.2851
+  },
+  {
+   "at": "2026-11-30T00:20:57.753Z",
+   "model": "claude-sonnet-5-5",
+   "label": "retest",
+   "questions": 27,
+   "usd": 1.1635
+  },
+  {
+   "at": "2026-11-30T00:25:00.739Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-haiku-5-5-retest.json",
+   "questions": 118,
+   "usd": 0.0645
+  },
+  {
+   "at": "2026-11-30T00:26:17.136Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-sonnet-5-5-retest.json",
+   "questions": 27,
+   "usd": 0.0165
+  },
+  {
+   "at": "2026-11-30T00:26:37.162Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-29-claude-haiku-5-5-full-judged.json",
+   "questions": 186,
+   "usd": 0.1027
+  },
+  {
+   "at": "2026-11-30T00:28:49.265Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-29-claude-sonnet-5-5-full-judged.json",
+   "questions": 81,
+   "usd": 0.049
+  },
+  {
+   "at": "2026-11-30T13:41:01.673Z",
+   "model": "claude-haiku-5-5",
+   "label": "planner:blind2+independent+dev",
+   "questions": 902,
+   "usd": 0.1118,
+   "status": "done"
+  },
+  {
+   "at": "2026-11-30T18:00:27.721Z",
+   "model": "claude-haiku-5-5",
+   "label": "planner:blind3+independent2",
+   "questions": 460,
+   "usd": 0.0614,
+   "status": "done"
+  },
+  {
+   "at": "2026-11-30T18:01:54.691Z",
+   "model": "claude-haiku-5-5",
+   "label": "phase5",
+   "questions": 60,
+   "usd": 0.2292
+  },
+  {
+   "at": "2026-11-30T18:06:32.923Z",
+   "model": "claude-sonnet-5-5",
+   "label": "phase5",
+   "questions": 8,
+   "usd": 0.7224
+  },
+  {
+   "at": "2026-11-30T18:08:35.879Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-haiku-5-5-phase5.json",
+   "questions": 60,
+   "usd": 0.0383
+  },
+  {
+   "at": "2026-11-30T18:09:14.949Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-sonnet-5-5-phase5.json",
+   "questions": 8,
+   "usd": 0.005
+  },
+  {
+   "at": "2026-11-30T18:24:10.602Z",
+   "model": "claude-haiku-5-5",
+   "label": "retest5",
+   "questions": 27,
+   "usd": 0.1164
+  },
+  {
+   "at": "2026-11-30T18:26:38.566Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-haiku-5-5-retest5.json",
+   "questions": 27,
+   "usd": 0.0185
+  },
+  {
+   "at": "2026-11-30T19:26:14.512Z",
+   "model": "claude-haiku-5-5",
+   "label": "blind5",
+   "questions": 40,
+   "usd": 0.1364
+  },
+  {
+   "at": "2026-11-30T19:29:19.434Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-haiku-5-5-blind5.json",
+   "questions": 40,
+   "usd": 0.0276
+  },
+  {
+   "at": "2026-11-30T20:02:29.336Z",
+   "model": "claude-haiku-5-5",
+   "label": "final5",
+   "questions": 16,
+   "usd": 0.0618
+  },
+  {
+   "at": "2026-11-30T20:03:47.786Z",
+   "model": "claude-haiku-5-5",
+   "label": "judge:2026-11-30-claude-haiku-5-5-final5.json",
+   "questions": 16,
+   "usd": 0.0125
+  },
+  {
+   "at": "2026-12-01T00:03:54.759Z",
+   "model": "claude-haiku-5-5",
+   "label": "confirm6",
+   "questions": 18,
+   "usd": 0.062
+  }
+ ]
+}

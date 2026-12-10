@@ -1,19 +1,23 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
+import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 import { serverEnv } from "@/server/env";
 
 /** Supabase client bound to the current user's cookie session (RLS applies). */
 export async function getServerSupabase() {
   const cookieStore = await cookies();
+  // Over HTTPS (Vercel says so in x-forwarded-proto) the session cookies are marked Secure (F-14).
+  const httpsOnly = (await headers()).get("x-forwarded-proto") === "https";
   return createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
+    global: serverSupabaseGlobal(),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {
         try {
-          for (const { name, value, options } of toSet) cookieStore.set(name, value, options);
+          for (const { name, value, options } of toSet) cookieStore.set(name, value, { ...options, secure: httpsOnly || options?.secure });
         } catch {
           // Called from a Server Component — middleware refreshes the session instead.
         }
@@ -25,7 +29,7 @@ export async function getServerSupabase() {
 /** Supabase client authenticated with a bearer access token (for native/mobile API clients; RLS applies). */
 export function getTokenSupabase(accessToken: string) {
   return createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    global: serverSupabaseGlobal({ headers: { Authorization: `Bearer ${accessToken}` } }),
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -38,6 +42,7 @@ export function getTokenSupabase(accessToken: string) {
 export function getServiceSupabase() {
   if (!serverEnv.supabaseServiceRoleKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
   return createClient(publicEnv.supabaseUrl, serverEnv.supabaseServiceRoleKey, {
+    global: serverSupabaseGlobal(),
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

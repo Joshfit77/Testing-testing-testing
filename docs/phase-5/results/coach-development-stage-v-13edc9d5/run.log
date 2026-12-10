@@ -1,0 +1,13 @@
+seeded 4 synthetic members on 127.0.0.1:54321
+D12 claude-haiku-5-5 200 1799 ms $0.00062 (run total $0.0006)
+D12 claude-haiku-5-5 200 7671 ms $0.00120 (run total $0.0018)
+D12 chat · equipment_respected=REVIEW
+D19 claude-haiku-5-5 200 1998 ms $0.00080 (run total $0.0026)
+D19 claude-haiku-5-5 200 7674 ms $0.00145 (run total $0.0041)
+D19 chat · all pass
+D29 claude-sonnet-5-5 200 6029 ms $0.01319 (run total $0.0173)
+D29 chat · all pass
+judge:D12 claude-opus-5-5 200 5473 ms $0.02927 (run total $0.0465)
+judge:D19 claude-opus-5-5 200 6129 ms $0.03956 (run total $0.0861)
+judge:D29 claude-opus-5-5 200 9488 ms $0.03662 (run total $0.1227)
+removed 4 synthetic members

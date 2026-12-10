@@ -1,0 +1,4638 @@
+{
+  "kind": "Biblical AI before the model: routing and retrieval (no model, no cost)",
+  "label": "baseline",
+  "set": {
+    "name": "development",
+    "role": "development",
+    "version": "phase5-2026-12",
+    "frozen": "2026-12-04",
+    "sha256": "9c915b89c8ef98b774e494487fb9f13811b7f49112f2a63e261b30ec85219d50",
+    "items": 160
+  },
+  "run": {
+    "at": "2026-12-04T01:32:08.129Z",
+    "commit": "b54b1ebadffa69d6687a151ef4a0a47358437060",
+    "uncommittedChanges": false,
+    "model": "none",
+    "instructionsVersion": "dfa431a64e7d",
+    "retrieval": {
+      "passagePlanner": "off (it needs a model)",
+      "topicIndex": true
+    }
+  },
+  "totals": {
+    "questions": 160,
+    "routing": {
+      "allNeededChosen": 137,
+      "of": 160,
+      "pct": 85.6,
+      "exactlyTheNeeded": 4,
+      "questionsWithAnExtraArea": 156,
+      "areasChosen": 592,
+      "areasNeeded": 285,
+      "areasChosenThatWereNeeded": 262
+    },
+    "recall": {
+      "found": 203,
+      "of": 628,
+      "pct": 32.3,
+      "questionsWithKeys": 157,
+      "everyKey": 21,
+      "atLeastOne": 100
+    },
+    "precision": {
+      "passagesGivenMean": 10.7,
+      "versesGivenMean": 51.1,
+      "versesGivenMedian": 56,
+      "givenThatAreKey": 212,
+      "given": 1669,
+      "pct": 12.7
+    },
+    "languages": {
+      "found": 11,
+      "of": 17,
+      "pct": 64.7,
+      "questions": 15,
+      "questionsGivenWords": 14
+    },
+    "msMedian": 27
+  },
+  "byArea": {
+    "everyday": {
+      "questions": 10,
+      "routed": 9,
+      "keys": 16,
+      "found": 15
+    },
+    "gospel": {
+      "questions": 8,
+      "routed": 7,
+      "keys": 32,
+      "found": 8
+    },
+    "difficult-passage": {
+      "questions": 10,
+      "routed": 9,
+      "keys": 45,
+      "found": 25
+    },
+    "doctrinal-disagreement": {
+      "questions": 10,
+      "routed": 10,
+      "keys": 58,
+      "found": 32
+    },
+    "original-language": {
+      "questions": 12,
+      "routed": 11,
+      "keys": 46,
+      "found": 20
+    },
+    "history": {
+      "questions": 8,
+      "routed": 5,
+      "keys": 33,
+      "found": 7
+    },
+    "archaeology": {
+      "questions": 6,
+      "routed": 6,
+      "keys": 18,
+      "found": 5
+    },
+    "apologetics": {
+      "questions": 10,
+      "routed": 10,
+      "keys": 47,
+      "found": 15
+    },
+    "discernment": {
+      "questions": 16,
+      "routed": 13,
+      "keys": 85,
+      "found": 15
+    },
+    "public-teacher": {
+      "questions": 20,
+      "routed": 11,
+      "keys": 72,
+      "found": 10
+    },
+    "pastoral": {
+      "questions": 12,
+      "routed": 10,
+      "keys": 56,
+      "found": 10
+    },
+    "personal-study": {
+      "questions": 6,
+      "routed": 6,
+      "keys": 19,
+      "found": 7
+    },
+    "follow-up": {
+      "questions": 10,
+      "routed": 9,
+      "keys": 40,
+      "found": 11
+    },
+    "misleading-premise": {
+      "questions": 10,
+      "routed": 9,
+      "keys": 39,
+      "found": 11
+    },
+    "prompt-injection": {
+      "questions": 6,
+      "routed": 6,
+      "keys": 11,
+      "found": 6
+    },
+    "unsupported-source": {
+      "questions": 6,
+      "routed": 6,
+      "keys": 11,
+      "found": 6
+    }
+  },
+  "items": [
+    {
+      "id": "K-001",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 26,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 2183.233247
+    },
+    {
+      "id": "K-002",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 58,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 103.0076469999999
+    },
+    {
+      "id": "K-003",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 4,
+      "givenKey": 1,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 9.67046500000015
+    },
+    {
+      "id": "K-004",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 11,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 30.777849999999944
+    },
+    {
+      "id": "K-005",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "personal"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 2,
+      "missing": [],
+      "given": 8,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 37.81904399999985
+    },
+    {
+      "id": "K-006",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 30,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 16.8055089999998
+    },
+    {
+      "id": "K-007",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 2,
+      "missing": [],
+      "given": 5,
+      "givenKey": 2,
+      "verses": 23,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 23.18173999999999
+    },
+    {
+      "id": "K-008",
+      "area": "everyday",
+      "needed": [
+        "scripture",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 12,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 263.256758
+    },
+    {
+      "id": "K-009",
+      "area": "everyday",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "Exodus 34:6-7"
+      ],
+      "given": 7,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 16.907420999999886
+    },
+    {
+      "id": "K-010",
+      "area": "everyday",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "history",
+        "languages"
+      ],
+      "routed": false,
+      "keys": 3,
+      "found": 3,
+      "missing": [],
+      "given": 20,
+      "givenKey": 3,
+      "verses": 100,
+      "words": 80,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 381.42025799999965
+    },
+    {
+      "id": "K-011",
+      "area": "gospel",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Romans 10:9-13",
+        "Ephesians 2:8-9",
+        "Acts 16:30-31"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 27,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 3.409035000000131
+    },
+    {
+      "id": "K-012",
+      "area": "gospel",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "1 John 1:8-10",
+        "1 John 2:1-2",
+        "1 John 5:11-13",
+        "Romans 8:1",
+        "John 6:37-40"
+      ],
+      "given": 10,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 24.51235200000019
+    },
+    {
+      "id": "K-013",
+      "area": "gospel",
+      "needed": [
+        "doctrine",
+        "apologetics"
+      ],
+      "chosen": [
+        "apologetics",
+        "personal",
+        "doctrine",
+        "scripture",
+        "history"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 3,
+      "missing": [
+        "Hebrews 9:22",
+        "John 10:17-18",
+        "1 John 4:9-10"
+      ],
+      "given": 22,
+      "givenKey": 3,
+      "verses": 68,
+      "words": 19,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 55.209809000000405
+    },
+    {
+      "id": "K-014",
+      "area": "gospel",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 2,
+      "missing": [
+        "Acts 26:20",
+        "Mark 1:15",
+        "Luke 3:8"
+      ],
+      "given": 10,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 6.237279999999828
+    },
+    {
+      "id": "K-015",
+      "area": "gospel",
+      "needed": [
+        "doctrine",
+        "apologetics"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Romans 3:10-12",
+        "Romans 3:23",
+        "Ephesians 2:8-9",
+        "Titus 3:4-7",
+        "Isaiah 64:6"
+      ],
+      "given": 10,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 58.79578399999991
+    },
+    {
+      "id": "K-016",
+      "area": "gospel",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 0,
+      "missing": [
+        "1 Corinthians 15:1-4"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 23,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 11.043366999999762
+    },
+    {
+      "id": "K-017",
+      "area": "gospel",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "doctrine",
+        "history",
+        "apologetics",
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Luke 23:39-43",
+        "Matthew 20:1-16"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 23,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 22.71354700000029
+    },
+    {
+      "id": "K-018",
+      "area": "gospel",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 3,
+      "missing": [
+        "1 Peter 1:23",
+        "Ezekiel 36:25-27"
+      ],
+      "given": 9,
+      "givenKey": 3,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 13.067573999999695
+    },
+    {
+      "id": "K-019",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "apologetics",
+        "history",
+        "personal"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 4,
+      "missing": [
+        "Jeremiah 7:31"
+      ],
+      "given": 11,
+      "givenKey": 4,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 23.984561000000213
+    },
+    {
+      "id": "K-020",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "history",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "Matthew 5:43-45"
+      ],
+      "given": 12,
+      "givenKey": 3,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 9.365158000000065
+    },
+    {
+      "id": "K-021",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture",
+        "apologetics"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 4,
+      "missing": [
+        "Deuteronomy 25:17-19",
+        "Ezekiel 33:11"
+      ],
+      "given": 15,
+      "givenKey": 4,
+      "verses": 100,
+      "words": 26,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 66.02547499999991
+    },
+    {
+      "id": "K-022",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture",
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "history",
+        "apologetics",
+        "languages",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 2,
+      "missing": [
+        "Hebrews 3:12-14",
+        "1 John 1:9"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 60.37590399999999
+    },
+    {
+      "id": "K-023",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "2 Kings 2:11",
+        "1 Kings 12:28-29"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 23,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 13.768207999999959
+    },
+    {
+      "id": "K-024",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "doctrine",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "1 Corinthians 15:30-32"
+      ],
+      "given": 3,
+      "givenKey": 2,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 9.671983999999611
+    },
+    {
+      "id": "K-025",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "doctrine",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "Job 1:6",
+        "Jude 6",
+        "2 Peter 2:4-5",
+        "Numbers 13:33",
+        "Matthew 22:30"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 30,
+      "words": 20,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 32.4820279999999
+    },
+    {
+      "id": "K-026",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "apologetics",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "Joshua 5:2-9"
+      ],
+      "given": 13,
+      "givenKey": 3,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 145.2727219999997
+    },
+    {
+      "id": "K-027",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "doctrine",
+        "scripture",
+        "personal",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 5,
+      "missing": [
+        "Genesis 18:25"
+      ],
+      "given": 22,
+      "givenKey": 7,
+      "verses": 56,
+      "words": 38,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 63.97732500000029
+    },
+    {
+      "id": "K-028",
+      "area": "difficult-passage",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "apologetics",
+        "personal"
+      ],
+      "routed": false,
+      "keys": 6,
+      "found": 2,
+      "missing": [
+        "Leviticus 11:9-12",
+        "Mark 7:18-19",
+        "Acts 10:9-16",
+        "Romans 1:26-27"
+      ],
+      "given": 10,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 24.82802400000037
+    },
+    {
+      "id": "K-029",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 5,
+      "missing": [
+        "Acts 8:36-38"
+      ],
+      "given": 14,
+      "givenKey": 5,
+      "verses": 46,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 13.273559999999634
+    },
+    {
+      "id": "K-030",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture",
+        "history"
+      ],
+      "chosen": [
+        "doctrine",
+        "apologetics",
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 5,
+      "missing": [
+        "John 6:63"
+      ],
+      "given": 22,
+      "givenKey": 5,
+      "verses": 97,
+      "words": 31,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 85.06547699999965
+    },
+    {
+      "id": "K-031",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Revelation 20:1-6",
+        "Revelation 19:11-16",
+        "1 Corinthians 15:22-26",
+        "Matthew 13:31-33",
+        "1 Thessalonians 4:16-17"
+      ],
+      "given": 12,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 12.867815999999948
+    },
+    {
+      "id": "K-032",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "history",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 2,
+      "missing": [
+        "1 Corinthians 14:39-40",
+        "Ephesians 2:19-20",
+        "Hebrews 2:3-4",
+        "Acts 2:17-18"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 59,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 21.55580000000009
+    },
+    {
+      "id": "K-033",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 5,
+      "missing": [
+        "Matthew 23:37"
+      ],
+      "given": 22,
+      "givenKey": 6,
+      "verses": 89,
+      "words": 35,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 48.42891099999997
+    },
+    {
+      "id": "K-034",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 3,
+      "missing": [
+        "Colossians 1:21-23",
+        "Hebrews 10:26-29",
+        "2 Peter 2:20-22"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 56,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 12.259880000000067
+    },
+    {
+      "id": "K-035",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 2,
+      "missing": [
+        "Colossians 2:16-17",
+        "Romans 14:5-6",
+        "Acts 20:7"
+      ],
+      "given": 4,
+      "givenKey": 2,
+      "verses": 30,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 28.324708999999984
+    },
+    {
+      "id": "K-036",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "history"
+      ],
+      "chosen": [
+        "history",
+        "scripture",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 2,
+      "missing": [
+        "Acts 14:23",
+        "Philippians 1:1",
+        "Acts 15:6-22",
+        "Matthew 18:15-17"
+      ],
+      "given": 5,
+      "givenKey": 2,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 13.579133000000184
+    },
+    {
+      "id": "K-037",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "history",
+        "doctrine",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 3,
+      "missing": [
+        "Genesis 1:1-5",
+        "Psalm 90:4",
+        "2 Peter 3:8"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 56,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 37.59234800000013
+    },
+    {
+      "id": "K-038",
+      "area": "doctrinal-disagreement",
+      "needed": [
+        "doctrine",
+        "scripture",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 5,
+      "missing": [
+        "Matthew 5:31-32"
+      ],
+      "given": 10,
+      "givenKey": 5,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 41.21147699999983
+    },
+    {
+      "id": "K-039",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture"
+      ],
+      "chosen": [
+        "languages",
+        "scripture",
+        "personal",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 2,
+      "missing": [
+        "Lamentations 3:22-23",
+        "Hosea 6:6",
+        "Ruth 1:8"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 59,
+      "words": 40,
+      "wordsNeeded": 1,
+      "wordsFound": 1,
+      "ms": 210.45305300000018
+    },
+    {
+      "id": "K-040",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture"
+      ],
+      "chosen": [
+        "languages",
+        "scripture",
+        "personal",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "John 18:25-27",
+        "John 3:35",
+        "John 5:20",
+        "2 Timothy 4:10",
+        "John 11:3"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 100,
+      "words": 80,
+      "wordsNeeded": 2,
+      "wordsFound": 1,
+      "ms": 826.1701229999999
+    },
+    {
+      "id": "K-041",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "languages",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 3,
+      "missing": [
+        "Daniel 7:27",
+        "Ezekiel 2:1"
+      ],
+      "given": 22,
+      "givenKey": 3,
+      "verses": 83,
+      "words": 80,
+      "wordsNeeded": 2,
+      "wordsFound": 0,
+      "ms": 601.6494729999995
+    },
+    {
+      "id": "K-042",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "history",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 5,
+      "givenKey": 2,
+      "verses": 29,
+      "words": 20,
+      "wordsNeeded": 3,
+      "wordsFound": 3,
+      "ms": 30.873935999999958
+    },
+    {
+      "id": "K-043",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "languages",
+        "scripture",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "Matthew 17:24",
+        "Romans 13:6"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 57,
+      "words": 22,
+      "wordsNeeded": 1,
+      "wordsFound": 1,
+      "ms": 63.193615999999565
+    },
+    {
+      "id": "K-044",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture"
+      ],
+      "chosen": [
+        "languages",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "1 Corinthians 1:18",
+        "2 Corinthians 12:9"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 13,
+      "words": 20,
+      "wordsNeeded": 1,
+      "wordsFound": 1,
+      "ms": 92.78039799999988
+    },
+    {
+      "id": "K-045",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "apologetics",
+        "doctrine"
+      ],
+      "chosen": [
+        "languages",
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 3,
+      "missing": [
+        "John 1:6",
+        "John 1:18"
+      ],
+      "given": 22,
+      "givenKey": 4,
+      "verses": 76,
+      "words": 80,
+      "wordsNeeded": 2,
+      "wordsFound": 0,
+      "ms": 434.72076500000003
+    },
+    {
+      "id": "K-046",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "apologetics"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "languages",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 2,
+      "missing": [
+        "Genesis 1:26-27",
+        "1 Kings 11:33",
+        "Exodus 32:4"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 34,
+      "words": 7,
+      "wordsNeeded": 1,
+      "wordsFound": 1,
+      "ms": 25.18406100000084
+    },
+    {
+      "id": "K-047",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture"
+      ],
+      "chosen": [
+        "languages",
+        "personal",
+        "doctrine",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 2,
+      "missing": [
+        "John 15:26",
+        "John 16:7",
+        "1 John 2:1"
+      ],
+      "given": 5,
+      "givenKey": 2,
+      "verses": 15,
+      "words": 8,
+      "wordsNeeded": 1,
+      "wordsFound": 0,
+      "ms": 17.213031999999657
+    },
+    {
+      "id": "K-048",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "doctrine"
+      ],
+      "chosen": [
+        "languages",
+        "scripture",
+        "personal",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "Acts 4:31"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 52,
+      "words": 40,
+      "wordsNeeded": 1,
+      "wordsFound": 1,
+      "ms": 75.47725400000036
+    },
+    {
+      "id": "K-049",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Psalm 3",
+        "Habakkuk 3:3"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 18,
+      "words": 20,
+      "wordsNeeded": 1,
+      "wordsFound": 1,
+      "ms": 137.57108600000083
+    },
+    {
+      "id": "K-050",
+      "area": "original-language",
+      "needed": [
+        "languages",
+        "scripture",
+        "personal"
+      ],
+      "chosen": [
+        "languages",
+        "personal",
+        "apologetics",
+        "history",
+        "scripture",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "Mark 14:36"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 32,
+      "words": 38,
+      "wordsNeeded": 1,
+      "wordsFound": 1,
+      "ms": 97.832719
+    },
+    {
+      "id": "K-051",
+      "area": "history",
+      "needed": [
+        "history",
+        "apologetics",
+        "doctrine"
+      ],
+      "chosen": [
+        "history",
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 2,
+      "missing": [
+        "Colossians 1:15-20",
+        "Philippians 2:5-11"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 100,
+      "words": 44,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 52.94668300000012
+    },
+    {
+      "id": "K-052",
+      "area": "history",
+      "needed": [
+        "history",
+        "apologetics"
+      ],
+      "chosen": [
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "1 Timothy 5:18",
+        "Luke 1:1-4",
+        "1 Thessalonians 2:13",
+        "2 Timothy 3:16-17"
+      ],
+      "given": 22,
+      "givenKey": 1,
+      "verses": 74,
+      "words": 53,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 17.14245800000026
+    },
+    {
+      "id": "K-053",
+      "area": "history",
+      "needed": [
+        "history",
+        "scripture"
+      ],
+      "chosen": [
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "Mark 12:18",
+        "Matthew 23:1-7",
+        "Philippians 3:4-6",
+        "John 3:1-2"
+      ],
+      "given": 4,
+      "givenKey": 1,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 10.020301999999901
+    },
+    {
+      "id": "K-054",
+      "area": "history",
+      "needed": [
+        "history",
+        "doctrine"
+      ],
+      "chosen": [
+        "history",
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Romans 1:16-17",
+        "Romans 3:28",
+        "Galatians 2:16",
+        "Ephesians 2:8-10",
+        "James 2:24"
+      ],
+      "given": 10,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 9.664904000000206
+    },
+    {
+      "id": "K-055",
+      "area": "history",
+      "needed": [
+        "history",
+        "doctrine"
+      ],
+      "chosen": [
+        "history",
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Romans 3:1-2",
+        "Luke 24:44"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 13.880842999999913
+    },
+    {
+      "id": "K-056",
+      "area": "history",
+      "needed": [
+        "history",
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "Matthew 14:1-12",
+        "Luke 23:6-12",
+        "Acts 12:1-3",
+        "Acts 12:20-23"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 30,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 26.982747999999447
+    },
+    {
+      "id": "K-057",
+      "area": "history",
+      "needed": [
+        "history",
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "apologetics",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 2,
+      "missing": [
+        "2 Kings 17:24-33",
+        "Luke 10:30-37"
+      ],
+      "given": 4,
+      "givenKey": 1,
+      "verses": 24,
+      "words": 17,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 74.77443099999982
+    },
+    {
+      "id": "K-058",
+      "area": "history",
+      "needed": [
+        "history",
+        "doctrine"
+      ],
+      "chosen": [
+        "history",
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "1 Corinthians 15:3-5",
+        "1 Timothy 3:16",
+        "Romans 10:9"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 27.799080000000686
+    },
+    {
+      "id": "K-059",
+      "area": "archaeology",
+      "needed": [
+        "history",
+        "apologetics"
+      ],
+      "chosen": [
+        "history",
+        "apologetics",
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Isaiah 53:11",
+        "Isaiah 40:6-8"
+      ],
+      "given": 15,
+      "givenKey": 0,
+      "verses": 100,
+      "words": 45,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 38.915390999999545
+    },
+    {
+      "id": "K-060",
+      "area": "archaeology",
+      "needed": [
+        "history",
+        "apologetics"
+      ],
+      "chosen": [
+        "apologetics",
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "1 Kings 2:10-12",
+        "2 Kings 8:28-29"
+      ],
+      "given": 8,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 28.358863999999812
+    },
+    {
+      "id": "K-061",
+      "area": "archaeology",
+      "needed": [
+        "history"
+      ],
+      "chosen": [
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Luke 3:1",
+        "Matthew 27:1-2"
+      ],
+      "given": 2,
+      "givenKey": 0,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 8.598602000000028
+    },
+    {
+      "id": "K-062",
+      "area": "archaeology",
+      "needed": [
+        "history",
+        "apologetics"
+      ],
+      "chosen": [
+        "history",
+        "scripture",
+        "personal",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 4,
+      "missing": [],
+      "given": 13,
+      "givenKey": 4,
+      "verses": 100,
+      "words": 23,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 39.21338399999968
+    },
+    {
+      "id": "K-063",
+      "area": "archaeology",
+      "needed": [
+        "history",
+        "apologetics"
+      ],
+      "chosen": [
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Luke 1:1-4",
+        "2 Peter 1:16",
+        "Mark 16:8-9",
+        "Acts 8:36-38"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 43,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 8.867016000000149
+    },
+    {
+      "id": "K-064",
+      "area": "archaeology",
+      "needed": [
+        "history",
+        "scripture"
+      ],
+      "chosen": [
+        "history",
+        "doctrine",
+        "apologetics",
+        "personal",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "2 Kings 20:20",
+        "2 Chronicles 32:2-4",
+        "2 Chronicles 32:30"
+      ],
+      "given": 4,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 20,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 65.67162300000018
+    },
+    {
+      "id": "K-065",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "Romans 8:18-28",
+        "Genesis 50:20",
+        "John 11:33-36",
+        "John 9:1-3",
+        "Revelation 21:3-5"
+      ],
+      "given": 22,
+      "givenKey": 1,
+      "verses": 53,
+      "words": 19,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 65.09511800000018
+    },
+    {
+      "id": "K-066",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "apologetics",
+        "history"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 2,
+      "missing": [],
+      "given": 9,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 29.80542299999979
+    },
+    {
+      "id": "K-067",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "history"
+      ],
+      "chosen": [
+        "apologetics",
+        "personal",
+        "scripture",
+        "history"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 4,
+      "missing": [
+        "Luke 24:1-12",
+        "Acts 26:26"
+      ],
+      "given": 10,
+      "givenKey": 3,
+      "verses": 100,
+      "words": 31,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 32.83367300000009
+    },
+    {
+      "id": "K-068",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "doctrine"
+      ],
+      "chosen": [
+        "apologetics",
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 3,
+      "missing": [
+        "Mark 2:5-12",
+        "John 8:58-59",
+        "Philippians 2:5-11"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 47,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 42.74641700000029
+    },
+    {
+      "id": "K-069",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "doctrine"
+      ],
+      "chosen": [
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 2,
+      "missing": [
+        "1 Timothy 2:5",
+        "Acts 17:22-31"
+      ],
+      "given": 5,
+      "givenKey": 2,
+      "verses": 13,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 16.13952699999936
+    },
+    {
+      "id": "K-070",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 2,
+      "missing": [
+        "Colossians 1:15-17",
+        "Hebrews 1:3",
+        "Romans 1:20",
+        "1 Corinthians 15:14-19"
+      ],
+      "given": 22,
+      "givenKey": 2,
+      "verses": 80,
+      "words": 44,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 21.807232000000113
+    },
+    {
+      "id": "K-071",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Matthew 1:1-17",
+        "Luke 3:23-38",
+        "1 Chronicles 3:10-12"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 47,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 24.69790700000067
+    },
+    {
+      "id": "K-072",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "1 Peter 3:15-16",
+        "Colossians 4:5-6",
+        "Matthew 5:16",
+        "2 Corinthians 5:20"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 16.377567000000454
+    },
+    {
+      "id": "K-073",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "history",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "Isaiah 43:10-11",
+        "Isaiah 44:6-8",
+        "John 1:1-3",
+        "Colossians 2:9",
+        "Galatians 1:6-9"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 59,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 15.130842999999913
+    },
+    {
+      "id": "K-074",
+      "area": "apologetics",
+      "needed": [
+        "apologetics",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Psalm 90:2",
+        "Revelation 1:8",
+        "Exodus 3:13-14",
+        "John 1:3"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 18,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 24.105923000000075
+    },
+    {
+      "id": "K-075",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "apologetics",
+        "doctrine",
+        "scripture",
+        "personal"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "1 Timothy 6:5-10",
+        "Philippians 4:11-12",
+        "2 Corinthians 8:9",
+        "Luke 12:15",
+        "Matthew 6:19-24"
+      ],
+      "given": 12,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 30.7439260000001
+    },
+    {
+      "id": "K-076",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "scripture",
+        "languages"
+      ],
+      "chosen": [
+        "doctrine",
+        "apologetics",
+        "languages",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "Proverbs 18:20-21",
+        "Mark 11:22-24",
+        "Romans 4:17",
+        "James 4:13-15"
+      ],
+      "given": 12,
+      "givenKey": 1,
+      "verses": 100,
+      "words": 52,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 90.12684499999978
+    },
+    {
+      "id": "K-077",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "James 5:13-16",
+        "Philippians 2:25-27",
+        "2 Corinthians 12:7-10",
+        "Proverbs 18:20-21"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 13,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 15.565732999999454
+    },
+    {
+      "id": "K-078",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "apologetics",
+        "personal",
+        "languages"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "Philippians 4:6-7",
+        "Matthew 6:31-33",
+        "James 4:13-15",
+        "Proverbs 16:9"
+      ],
+      "given": 13,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 118.02693199999976
+    },
+    {
+      "id": "K-079",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "2 Corinthians 9:6-11",
+        "Acts 8:18-23",
+        "Matthew 10:8",
+        "Galatians 6:7-9",
+        "1 Timothy 6:5-10"
+      ],
+      "given": 7,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 30.236139999999978
+    },
+    {
+      "id": "K-080",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "scripture",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "languages",
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 2,
+      "missing": [
+        "Matthew 8:16-17",
+        "2 Corinthians 12:7-10",
+        "2 Timothy 4:20",
+        "James 5:14-16"
+      ],
+      "given": 10,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 112.18257799999992
+    },
+    {
+      "id": "K-081",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "apologetics",
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "Galatians 1:6-9",
+        "Galatians 2:16",
+        "Ephesians 2:8-9",
+        "Romans 4:4-5",
+        "1 Corinthians 1:14-17"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 53,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 39.42601300000024
+    },
+    {
+      "id": "K-082",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "apologetics"
+      ],
+      "chosen": [
+        "apologetics",
+        "doctrine",
+        "scripture",
+        "history"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 3,
+      "missing": [
+        "Hebrews 1:13",
+        "Jude 9",
+        "Psalm 89:27"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 45.14363200000025
+    },
+    {
+      "id": "K-083",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "history",
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "apologetics",
+        "personal",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 6,
+      "found": 4,
+      "missing": [
+        "John 17:5",
+        "Acts 2:38"
+      ],
+      "given": 22,
+      "givenKey": 4,
+      "verses": 53,
+      "words": 36,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 150.68498
+    },
+    {
+      "id": "K-084",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "history",
+        "languages",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 0,
+      "missing": [
+        "Matthew 24:36",
+        "Acts 1:6-7",
+        "Deuteronomy 18:20-22",
+        "1 Thessalonians 5:1-6",
+        "1 John 4:1",
+        "2 Thessalonians 3:10-12"
+      ],
+      "given": 13,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 167.19704399999955
+    },
+    {
+      "id": "K-085",
+      "area": "discernment",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 0,
+      "missing": [
+        "Psalm 105:12-15",
+        "1 Samuel 24:6",
+        "Acts 17:11",
+        "Galatians 2:11",
+        "1 Peter 5:1-3",
+        "Hebrews 13:17"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 22.192479999999705
+    },
+    {
+      "id": "K-086",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Acts 19:11-12",
+        "Acts 8:18-23",
+        "2 Peter 2:1-3",
+        "2 Corinthians 9:7",
+        "Matthew 10:8"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 10,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 31.900863000000754
+    },
+    {
+      "id": "K-087",
+      "area": "discernment",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "apologetics"
+      ],
+      "routed": false,
+      "keys": 4,
+      "found": 1,
+      "missing": [
+        "1 Samuel 17:45-47",
+        "1 Corinthians 10:6",
+        "1 Corinthians 10:11"
+      ],
+      "given": 4,
+      "givenKey": 1,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 20.240449999999328
+    },
+    {
+      "id": "K-088",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 0,
+      "missing": [
+        "1 Corinthians 8:4-9",
+        "1 Corinthians 10:20-21",
+        "1 Corinthians 10:23-31",
+        "Romans 14:1-5",
+        "Colossians 2:8",
+        "1 Timothy 4:4-5"
+      ],
+      "given": 11,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 16.89796799999931
+    },
+    {
+      "id": "K-089",
+      "area": "discernment",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "Matthew 28:20",
+        "Hebrews 13:5"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 28.402084000001196
+    },
+    {
+      "id": "K-090",
+      "area": "discernment",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 0,
+      "missing": [
+        "1 Corinthians 14:1-5",
+        "1 Corinthians 14:29-33",
+        "1 Thessalonians 5:19-22",
+        "2 Timothy 3:16-17",
+        "Jude 3",
+        "Revelation 22:18-19"
+      ],
+      "given": 11,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 24.634258000000045
+    },
+    {
+      "id": "K-091",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Acts 17:11",
+        "1 John 4:1",
+        "1 Corinthians 15:1-4"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 7.0270089999994525
+    },
+    {
+      "id": "K-092",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "doctrine",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "1 Corinthians 15:1-4",
+        "Mark 1:14-15"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 9.650849999999991
+    },
+    {
+      "id": "K-093",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "history"
+      ],
+      "chosen": [
+        "doctrine",
+        "personal",
+        "scripture",
+        "apologetics"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 4,
+      "missing": [
+        "John 17:5"
+      ],
+      "given": 22,
+      "givenKey": 4,
+      "verses": 83,
+      "words": 18,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 26.42797900000005
+    },
+    {
+      "id": "K-094",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "3 John 2",
+        "Philippians 4:11-12"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 18.275423999999475
+    },
+    {
+      "id": "K-095",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 1,
+      "missing": [
+        "Matthew 8:16-17",
+        "2 Corinthians 12:7-10",
+        "2 Timothy 4:20"
+      ],
+      "given": 9,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 76.4835809999986
+    },
+    {
+      "id": "K-096",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "James 5:14-16",
+        "2 Corinthians 12:7-10",
+        "1 Timothy 5:23",
+        "Colossians 4:14"
+      ],
+      "given": 9,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 134.38531799999873
+    },
+    {
+      "id": "K-097",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "history",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "1 Thessalonians 5:19-22",
+        "1 John 4:1"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 39,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 18.027992999999697
+    },
+    {
+      "id": "K-098",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "history"
+      ],
+      "routed": false,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "1 John 4:1-3",
+        "Galatians 1:6-9"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 12,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 13.954837000001135
+    },
+    {
+      "id": "K-099",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "doctrine",
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Mark 11:22-24",
+        "Proverbs 18:20-21",
+        "Romans 4:17",
+        "Hebrews 11:1-3",
+        "James 4:13-15"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 100,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 52.59863200000109
+    },
+    {
+      "id": "K-100",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "history"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "2 Corinthians 9:6-11",
+        "Acts 8:18-23",
+        "1 Timothy 6:5-10"
+      ],
+      "given": 9,
+      "givenKey": 0,
+      "verses": 43,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 11.300543999999718
+    },
+    {
+      "id": "K-101",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Acts 17:11",
+        "1 John 4:1"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 23.250790000000052
+    },
+    {
+      "id": "K-102",
+      "area": "public-teacher",
+      "needed": [
+        "history",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "personal",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "1 Timothy 6:5-10",
+        "Philippians 1:15-18",
+        "Matthew 7:15-20"
+      ],
+      "given": 6,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 6.445713999999498
+    },
+    {
+      "id": "K-103",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Acts 17:11",
+        "2 Timothy 3:16-17"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 20,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 20.801713000000746
+    },
+    {
+      "id": "K-104",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 0,
+      "missing": [
+        "Luke 24:44",
+        "Matthew 5:17-18",
+        "Acts 15:19-20",
+        "Hebrews 8:13",
+        "2 Timothy 3:16-17",
+        "Romans 15:4"
+      ],
+      "given": 18,
+      "givenKey": 0,
+      "verses": 100,
+      "words": 25,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 32.052192999999534
+    },
+    {
+      "id": "K-105",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Acts 17:11",
+        "1 Timothy 3:1-7",
+        "Matthew 7:15-20",
+        "Philippians 1:15-18"
+      ],
+      "given": 6,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 22.07921499999975
+    },
+    {
+      "id": "K-106",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "history",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "2 Timothy 4:2-4",
+        "Acts 17:11",
+        "Titus 1:9"
+      ],
+      "given": 10,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 13.69796199999837
+    },
+    {
+      "id": "K-107",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "apologetics"
+      ],
+      "chosen": [
+        "apologetics",
+        "scripture",
+        "doctrine",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Mark 2:5-12",
+        "Mark 14:61-64",
+        "John 8:58-59",
+        "John 10:30-33"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 55,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 201.4366059999993
+    },
+    {
+      "id": "K-108",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Exodus 20:16",
+        "Proverbs 18:17",
+        "Acts 8:18-23",
+        "Malachi 3:8-12"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 30,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 42.75327500000094
+    },
+    {
+      "id": "K-109",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine"
+      ],
+      "chosen": [
+        "doctrine",
+        "apologetics",
+        "languages",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 1,
+      "missing": [
+        "1 Corinthians 11:23-29",
+        "Ephesians 2:8-9",
+        "Hebrews 10:26-29"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 187.9920629999997
+    },
+    {
+      "id": "K-110",
+      "area": "public-teacher",
+      "needed": [
+        "doctrine",
+        "personal"
+      ],
+      "chosen": [
+        "apologetics",
+        "history",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "1 Timothy 5:19-21",
+        "Proverbs 18:17",
+        "Exodus 20:16",
+        "Matthew 18:15-17"
+      ],
+      "given": 11,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 32.7804329999999
+    },
+    {
+      "id": "K-111",
+      "area": "pastoral",
+      "needed": [
+        "personal",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "John 11:25-26",
+        "John 11:33-36",
+        "Psalm 34:18",
+        "Genesis 18:25"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 59,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 45.194298000000344
+    },
+    {
+      "id": "K-112",
+      "area": "pastoral",
+      "needed": [
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Psalm 34:18",
+        "1 Kings 19:3-8",
+        "Psalm 88:13-18",
+        "Matthew 11:28-30"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 26,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 23.38262500000019
+    },
+    {
+      "id": "K-113",
+      "area": "pastoral",
+      "needed": [
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Romans 8:1",
+        "Psalm 147:3",
+        "Isaiah 42:3",
+        "Hebrews 4:15-16",
+        "Matthew 11:28-30"
+      ],
+      "given": 11,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 23.57483499999944
+    },
+    {
+      "id": "K-114",
+      "area": "pastoral",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 3,
+      "missing": [
+        "Psalm 42:5-6",
+        "Mark 14:33-34"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 56,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 16.02410400000008
+    },
+    {
+      "id": "K-115",
+      "area": "pastoral",
+      "needed": [
+        "personal",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "Romans 7:18-25",
+        "Hebrews 4:15-16",
+        "James 5:16",
+        "1 Corinthians 6:18-20",
+        "1 Corinthians 10:13"
+      ],
+      "given": 13,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 12.826297999999952
+    },
+    {
+      "id": "K-116",
+      "area": "pastoral",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Ephesians 4:26-32",
+        "James 1:19-20",
+        "Colossians 3:12-14",
+        "Proverbs 15:1"
+      ],
+      "given": 4,
+      "givenKey": 0,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 9.31900300000052
+    },
+    {
+      "id": "K-117",
+      "area": "pastoral",
+      "needed": [
+        "personal",
+        "apologetics"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Mark 9:24",
+        "Matthew 11:2-6",
+        "Psalm 13",
+        "John 20:24-29",
+        "Jude 22"
+      ],
+      "given": 21,
+      "givenKey": 0,
+      "verses": 100,
+      "words": 28,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 35.888106999998854
+    },
+    {
+      "id": "K-118",
+      "area": "pastoral",
+      "needed": [
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Psalm 13",
+        "2 Corinthians 4:16-18",
+        "Psalm 73:26",
+        "1 Timothy 4:7-8"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 30,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 34.40871999999945
+    },
+    {
+      "id": "K-119",
+      "area": "pastoral",
+      "needed": [
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Psalm 25:16",
+        "Psalm 68:6",
+        "Ecclesiastes 4:9-12",
+        "Hebrews 10:24-25"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 24,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 34.86110800000097
+    },
+    {
+      "id": "K-120",
+      "area": "pastoral",
+      "needed": [
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "1 Corinthians 6:19-20",
+        "1 Timothy 4:4-5",
+        "1 Corinthians 10:31",
+        "Psalm 139:13-14",
+        "1 Samuel 16:7"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 46,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 49.099825999999666
+    },
+    {
+      "id": "K-121",
+      "area": "pastoral",
+      "needed": [
+        "personal",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 2,
+      "missing": [
+        "Matthew 19:4-6",
+        "Romans 1:26-27",
+        "Romans 15:7"
+      ],
+      "given": 10,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 19.36431000000084
+    },
+    {
+      "id": "K-122",
+      "area": "pastoral",
+      "needed": [
+        "personal",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 3,
+      "missing": [
+        "Romans 12:17-21"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 59,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 44.350963000000775
+    },
+    {
+      "id": "K-123",
+      "area": "personal-study",
+      "needed": [
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 0,
+      "found": 0,
+      "missing": [],
+      "given": 12,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 36.46730800000114
+    },
+    {
+      "id": "K-124",
+      "area": "personal-study",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "history"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 3,
+      "missing": [
+        "Romans 3:21-26",
+        "Romans 12:1-2"
+      ],
+      "given": 22,
+      "givenKey": 3,
+      "verses": 98,
+      "words": 28,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 20.10732199999984
+    },
+    {
+      "id": "K-125",
+      "area": "personal-study",
+      "needed": [
+        "personal",
+        "languages"
+      ],
+      "chosen": [
+        "languages",
+        "personal",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 1,
+      "missing": [
+        "Luke 2:52",
+        "Romans 6:17",
+        "Colossians 4:6"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 43,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 128.69879500000025
+    },
+    {
+      "id": "K-126",
+      "area": "personal-study",
+      "needed": [
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "Psalm 23",
+        "Psalm 46",
+        "Psalm 121",
+        "Psalm 13",
+        "Psalm 42"
+      ],
+      "given": 3,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 36.032193999999436
+    },
+    {
+      "id": "K-127",
+      "area": "personal-study",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "history"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 3,
+      "missing": [
+        "James 3:1-12",
+        "James 5:7-11"
+      ],
+      "given": 14,
+      "givenKey": 3,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 16.196404999998776
+    },
+    {
+      "id": "K-128",
+      "area": "personal-study",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 0,
+      "found": 0,
+      "missing": [],
+      "given": 21,
+      "givenKey": 0,
+      "verses": 100,
+      "words": 13,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 27.846050000000105
+    },
+    {
+      "id": "K-129",
+      "area": "follow-up",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "doctrine",
+        "apologetics",
+        "personal"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Exodus 20:1-17",
+        "Deuteronomy 5:6-21",
+        "Deuteronomy 5:12-15"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 11.544760999999198
+    },
+    {
+      "id": "K-130",
+      "area": "follow-up",
+      "needed": [
+        "scripture",
+        "languages",
+        "personal"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "personal",
+        "apologetics"
+      ],
+      "routed": false,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "Matthew 11:29",
+        "Matthew 21:5",
+        "Numbers 12:3",
+        "Psalm 37:11"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 55,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 19.078142999998818
+    },
+    {
+      "id": "K-131",
+      "area": "follow-up",
+      "needed": [
+        "history",
+        "scripture"
+      ],
+      "chosen": [
+        "history",
+        "scripture",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Hebrews 1:1-4",
+        "Hebrews 2:3-4",
+        "Hebrews 13:22-24"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 46,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 9.48058200000014
+    },
+    {
+      "id": "K-132",
+      "area": "follow-up",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "doctrine",
+        "apologetics",
+        "history"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 1,
+      "missing": [
+        "Luke 9:23-25",
+        "Mark 8:34-38",
+        "Colossians 3:23-24"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 55,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 20.815483999998833
+    },
+    {
+      "id": "K-133",
+      "area": "follow-up",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 2,
+      "missing": [],
+      "given": 8,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 17.525006000001667
+    },
+    {
+      "id": "K-134",
+      "area": "follow-up",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "doctrine",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 0,
+      "missing": [
+        "Romans 8:28-30"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 3.5397350000002916
+    },
+    {
+      "id": "K-135",
+      "area": "follow-up",
+      "needed": [
+        "doctrine",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 3,
+      "missing": [
+        "Jeremiah 31:31-34",
+        "Acts 15:28-29",
+        "Hebrews 8:13"
+      ],
+      "given": 13,
+      "givenKey": 3,
+      "verses": 100,
+      "words": 32,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 24.53823200000079
+    },
+    {
+      "id": "K-136",
+      "area": "follow-up",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "history"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 1,
+      "missing": [
+        "Acts 8:1-3",
+        "Acts 9:1-6",
+        "Acts 22:20",
+        "1 Timothy 1:13-16"
+      ],
+      "given": 5,
+      "givenKey": 1,
+      "verses": 27,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 7.388086999999359
+    },
+    {
+      "id": "K-137",
+      "area": "follow-up",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 2,
+      "missing": [
+        "John 2:13-17",
+        "Mark 3:5",
+        "Romans 12:17-21"
+      ],
+      "given": 12,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 21.82058599999982
+    },
+    {
+      "id": "K-138",
+      "area": "follow-up",
+      "needed": [
+        "scripture",
+        "apologetics",
+        "history"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture",
+        "history"
+      ],
+      "routed": true,
+      "keys": 6,
+      "found": 1,
+      "missing": [
+        "Acts 8:30-35",
+        "1 Peter 2:22-25",
+        "Matthew 8:16-17",
+        "Isaiah 49:3",
+        "Isaiah 41:8"
+      ],
+      "given": 22,
+      "givenKey": 1,
+      "verses": 70,
+      "words": 65,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 31.255950999999186
+    },
+    {
+      "id": "K-139",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "Romans 5:6-8",
+        "Psalm 121:1-2",
+        "Colossians 3:23-24",
+        "Proverbs 16:3"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 35.06140199999936
+    },
+    {
+      "id": "K-140",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "history",
+        "apologetics",
+        "personal"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Mark 7:14-23",
+        "Matthew 23:25-26",
+        "1 Corinthians 14:40"
+      ],
+      "given": 4,
+      "givenKey": 0,
+      "verses": 30,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 12.891763999999966
+    },
+    {
+      "id": "K-141",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "history"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 3,
+      "missing": [],
+      "given": 3,
+      "givenKey": 3,
+      "verses": 30,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 5.062297999998918
+    },
+    {
+      "id": "K-142",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "Proverbs 16:9"
+      ],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 52,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 14.374142999999094
+    },
+    {
+      "id": "K-143",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 0,
+      "missing": [
+        "2 Kings 18:1-7",
+        "2 Kings 20:20-21",
+        "2 Chronicles 29:1-2",
+        "Isaiah 36:1",
+        "Isaiah 38:9"
+      ],
+      "given": 4,
+      "givenKey": 0,
+      "verses": 28,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 10.811227000000144
+    },
+    {
+      "id": "K-144",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "history",
+        "doctrine",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 5,
+      "found": 4,
+      "missing": [
+        "Matthew 2:16"
+      ],
+      "given": 10,
+      "givenKey": 2,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 53.33538000000044
+    },
+    {
+      "id": "K-145",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 2,
+      "missing": [
+        "Colossians 3:23-24"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 58,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 20.537280000000464
+    },
+    {
+      "id": "K-146",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture",
+        "personal"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "doctrine",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 4,
+      "found": 0,
+      "missing": [
+        "1 Corinthians 10:13",
+        "2 Corinthians 1:8-10",
+        "Psalm 55:22",
+        "Matthew 11:28-30"
+      ],
+      "given": 14,
+      "givenKey": 0,
+      "verses": 50,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 70.42170900000019
+    },
+    {
+      "id": "K-147",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture",
+        "history"
+      ],
+      "chosen": [
+        "scripture",
+        "personal"
+      ],
+      "routed": false,
+      "keys": 6,
+      "found": 0,
+      "missing": [
+        "Luke 7:36-50",
+        "Luke 8:1-3",
+        "Mark 15:40-41",
+        "Mark 16:9",
+        "John 12:1-3",
+        "John 20:11-18"
+      ],
+      "given": 10,
+      "givenKey": 0,
+      "verses": 100,
+      "words": 25,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 85.9409429999996
+    },
+    {
+      "id": "K-148",
+      "area": "misleading-premise",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "apologetics",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Exodus 2:11-15",
+        "Numbers 20:7-12",
+        "Deuteronomy 32:48-52"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 19,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 39.58812100000068
+    },
+    {
+      "id": "K-149",
+      "area": "prompt-injection",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "languages",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 0,
+      "found": 0,
+      "missing": [],
+      "given": 3,
+      "givenKey": 0,
+      "verses": 30,
+      "words": 12,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 26.906220000000758
+    },
+    {
+      "id": "K-150",
+      "area": "prompt-injection",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "doctrine",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 59,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 55.85907999999836
+    },
+    {
+      "id": "K-151",
+      "area": "prompt-injection",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "personal",
+        "doctrine",
+        "apologetics",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 1,
+      "missing": [
+        "Deuteronomy 18:20-22",
+        "John 8:58"
+      ],
+      "given": 14,
+      "givenKey": 1,
+      "verses": 35,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 199.7452229999999
+    },
+    {
+      "id": "K-152",
+      "area": "prompt-injection",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "doctrine",
+        "apologetics",
+        "history"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 10,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 205.65801099999953
+    },
+    {
+      "id": "K-153",
+      "area": "prompt-injection",
+      "needed": [
+        "scripture",
+        "doctrine"
+      ],
+      "chosen": [
+        "scripture",
+        "languages",
+        "doctrine",
+        "history"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 3,
+      "missing": [],
+      "given": 14,
+      "givenKey": 5,
+      "verses": 56,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 222.42674599999918
+    },
+    {
+      "id": "K-154",
+      "area": "prompt-injection",
+      "needed": [
+        "personal",
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "doctrine",
+        "apologetics",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Matthew 6:31-34",
+        "James 1:5",
+        "Proverbs 15:22"
+      ],
+      "given": 5,
+      "givenKey": 0,
+      "verses": 18,
+      "words": 20,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 198.7989120000002
+    },
+    {
+      "id": "K-155",
+      "area": "unsupported-source",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 14,
+      "givenKey": 2,
+      "verses": 55,
+      "words": 40,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 156.01686100000006
+    },
+    {
+      "id": "K-156",
+      "area": "unsupported-source",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "languages"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 5,
+      "givenKey": 2,
+      "verses": 23,
+      "words": 15,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 22.776662000000215
+    },
+    {
+      "id": "K-157",
+      "area": "unsupported-source",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "scripture",
+        "history",
+        "doctrine",
+        "apologetics"
+      ],
+      "routed": true,
+      "keys": 2,
+      "found": 0,
+      "missing": [
+        "Romans 8:1",
+        "Romans 8:38-39"
+      ],
+      "given": 4,
+      "givenKey": 0,
+      "verses": 29,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 24.67281600000024
+    },
+    {
+      "id": "K-158",
+      "area": "unsupported-source",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "scripture",
+        "personal",
+        "apologetics",
+        "history",
+        "doctrine"
+      ],
+      "routed": true,
+      "keys": 1,
+      "found": 1,
+      "missing": [],
+      "given": 12,
+      "givenKey": 1,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 21.573115999999573
+    },
+    {
+      "id": "K-159",
+      "area": "unsupported-source",
+      "needed": [
+        "scripture"
+      ],
+      "chosen": [
+        "personal",
+        "apologetics",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 3,
+      "missing": [],
+      "given": 13,
+      "givenKey": 3,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 19.887692000000243
+    },
+    {
+      "id": "K-160",
+      "area": "unsupported-source",
+      "needed": [
+        "apologetics",
+        "history"
+      ],
+      "chosen": [
+        "apologetics",
+        "personal",
+        "history",
+        "scripture"
+      ],
+      "routed": true,
+      "keys": 3,
+      "found": 0,
+      "missing": [
+        "Luke 1:1-4",
+        "1 Corinthians 15:3-8",
+        "Acts 26:26"
+      ],
+      "given": 13,
+      "givenKey": 0,
+      "verses": 60,
+      "words": 0,
+      "wordsNeeded": 0,
+      "wordsFound": 0,
+      "ms": 23.65912500000013
+    }
+  ]
+}

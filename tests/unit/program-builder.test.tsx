@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { EXERCISES } from "@/data/exercises";
 import type { CatalogExercise } from "@/lib/domain/program-generator";
+import { EQUIPMENT } from "@/lib/domain/types";
 
 const buildAction = vi.fn();
 vi.mock("@/server/actions/custom-programs", () => ({ buildCustomProgramAction: (...args: unknown[]) => buildAction(...args) }));
@@ -78,7 +79,16 @@ describe("ProgramBuilder", () => {
     expect(payload.lifts.bench.reps).toBe(5);
     expect(payload.lifts.bench.weightKg).toBeCloseTo(102.06, 1);
     expect(payload.lifts.squat).toBeUndefined();
+    // "Build & start" asks the server to make it the active program.
+    expect(buildAction.mock.calls[0]![1]).toBe(true);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Test stop"));
+
+    // "Save for later" builds the same program without starting it (the active program is left alone).
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save for later" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Save for later" }));
+    await waitFor(() => expect(buildAction).toHaveBeenCalledTimes(2));
+    expect(buildAction.mock.calls[1]![0]).toMatchObject({ type: "bench", daysPerWeek: 4, weeks: 8 });
+    expect(buildAction.mock.calls[1]![1]).toBe(false);
   });
 
   it("skips the numbers step for types that don't need it and requires a show division", () => {
@@ -91,5 +101,77 @@ describe("ProgramBuilder", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bikini" }));
     next();
     expect(screen.getByText("Your equipment")).toBeInTheDocument();
+  });
+
+  // Phase 5, QC-3 review (LI-4): the builder never passed low impact, so a member who asked for it got jumps and throws.
+  it("low impact: prefilled from training styles, used in the preview and sent with the plan", async () => {
+    buildAction.mockResolvedValue({ ok: false, message: "Test stop" });
+    render(
+      <ProgramBuilder
+        initialType="mma"
+        catalog={catalog}
+        initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, experience: "intermediate", daysPerWeek: 3, equipment: [...EQUIPMENT], lowImpact: true }}
+      />,
+    );
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /General fight shape/ }));
+    while (!screen.queryByText("Your equipment")) next();
+    expect(screen.getByRole("button", { name: /^Low impact/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Prefilled from your training styles/)).toBeInTheDocument();
+    next();
+    expect(screen.getByText("Review your program")).toBeInTheDocument();
+    expect(screen.getByText(/Low impact, as you asked/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Jumps, /)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Build & start program" }));
+    await waitFor(() => expect(buildAction).toHaveBeenCalledTimes(1));
+    expect(buildAction.mock.calls[0]![0]).toMatchObject({ type: "mma", goal: "fight_shape", lowImpact: true });
+  });
+
+  it("low impact can be turned off, and a speed plan says it keeps its sprints and jumps", async () => {
+    buildAction.mockResolvedValue({ ok: false, message: "Test stop" });
+    const { unmount } = render(
+      <ProgramBuilder initialType="mma" catalog={catalog} initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, equipment: [...EQUIPMENT] }} />,
+    );
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /General fight shape/ }));
+    while (!screen.queryByText("Your equipment")) next();
+    const toggle = screen.getByRole("button", { name: /^Low impact/ });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText(/Prefilled from your training styles/)).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Build & start program" }));
+    await waitFor(() => expect(buildAction).toHaveBeenCalledTimes(1));
+    expect("lowImpact" in buildAction.mock.calls[0]![0]).toBe(false);
+    unmount();
+
+    render(<ProgramBuilder initialType="speed" catalog={catalog} initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, equipment: [...EQUIPMENT], lowImpact: true }} />);
+    while (!screen.queryByText("Your equipment")) next();
+    expect(screen.getByText(/built around sprints and jumps, so this plan keeps them/)).toBeInTheDocument();
+  });
+
+  // Phase 5, QC-3 review (LI-R4): the toggle sat in the fieldset named "Available equipment", its explanation wasn't tied
+  // to it, and "Prefilled from your training styles" stayed after the member turned it off.
+  it("low impact has its own group, is described by its explanation, and says it was prefilled only while it still is", () => {
+    render(
+      <ProgramBuilder initialType="mma" catalog={catalog} initial={{ units: "metric", age: 30, heightCm: 180, weightKg: 80, equipment: [...EQUIPMENT], lowImpact: true }} />,
+    );
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /General fight shape/ }));
+    while (!screen.queryByText("Your equipment")) next();
+    const toggle = screen.getByRole("button", { name: /^Low impact/ });
+    const group = screen.getByRole("group", { name: "Impact" });
+    expect(group).toContainElement(toggle);
+    expect(screen.getByRole("group", { name: "Available equipment" })).not.toContainElement(toggle);
+    const help = document.getElementById(toggle.getAttribute("aria-describedby") ?? "");
+    expect(help).not.toBeNull();
+    expect(help).toHaveTextContent("Low impact leaves out jumping, skipping, sprinting on foot");
+    expect(help).toHaveTextContent("Prefilled from your training styles.");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText(/Prefilled from your training styles/)).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText(/Prefilled from your training styles/)).toBeInTheDocument();
   });
 });

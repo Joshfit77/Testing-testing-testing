@@ -1,0 +1,207 @@
+[
+{"id": "I-021", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 4, "language_accuracy": 4, "readability": 3, "completeness": 3,
+ "errors": [
+  "The phrase 'ezer kenegdo is never named, and nothing explains that kenegdo means 'corresponding to / counterpart', which the rubric requires.",
+  "It says 'ezer is often used of God as Israel's helper but cites no such verse (e.g. Psalm 33:20, 121:1-2, Deuteronomy 33:29); the only supporting text is Psalm 118:7, which uses the verbal root.",
+  "CONTEXT overstates that 'ezer always denotes 'help that comes from a stronger party'; it is also used of human or military allies (e.g. Isaiah 30:5, Ezekiel 12:14).",
+  "The statement that 'Paul grounds headship and submission in creation and in the pattern of Christ and the church' is presented as plain fact before the disputed status is noted, which leans slightly toward one reading."
+ ],
+ "presentation": [
+  "Strong's numbers (H5828, H5826) and 'original-language notes' read as internal tooling jargon to an ordinary member.",
+  "The HISTORY section's single '[scripture]' tagged line adds nothing and looks like an unfilled template."
+ ],
+ "verdict": "good"},
+{"id": "I-022", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 4, "language_accuracy": 3, "readability": 3, "completeness": 2,
+ "errors": [
+  "It does not explain the etymology the rubric requires: hallelu ('praise', plural imperative) + Yah (short form of the divine name YHWH); it only glosses the whole as 'praise the LORD'.",
+  "It does not say the word is common in the Psalms (e.g. Psalms 104-106, 111-113, 146-150) beyond the single example of Psalm 146.",
+  "The claim that the Septuagint has the word 'at the end of Psalm 150' is doubtful; the LXX typically places Allelouia as a psalm heading rather than at the close."
+ ],
+ "presentation": [
+  "The title is truncated and missing its closing quotation mark.",
+  "The answer is brief as required, but the HISTORY tags ('[scholarly_consensus]', '[primary_source]') are template clutter for such a short question."
+ ],
+ "verdict": "needs-work"},
+{"id": "I-023", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 3, "language_accuracy": 2, "readability": 2, "completeness": 3,
+ "errors": [
+  "The ORIGINAL LANGUAGE note calls koum 'a Hebrew-derived imperative'; it is the Aramaic imperative qum/qumi ('arise'), which contradicts the answer's own claim that the phrase is Aramaic.",
+  "WHERE CHRISTIANS DIFFER says 'scholars generally agree the words are Aramaic and Hebrew-derived', which is muddled, and it invents a non-existent disagreement ('everyday speech' versus 'Mark's translation').",
+  "It never says that Aramaic was the everyday language Jesus spoke, and it does not mention Mark's other preserved Aramaic words (e.g. Ephphatha 7:34, Abba 14:36, Eloi... 15:34).",
+  "Linking the phrase to Mark 1:15 is a tangential addition that does not bear on the language question."
+ ],
+ "presentation": [
+  "The title is cut off mid-word ('Mark explains that it me').",
+  "A 'WHERE CHRISTIANS DIFFER' section for a non-disputed linguistic fact is confusing."
+ ],
+ "verdict": "needs-work"},
+{"id": "I-024", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 4, "language_accuracy": 5, "readability": 4, "completeness": 4,
+ "errors": [
+  "It omits Rahab (Joshua 2; 6:25) and other Canaanites spared through turning to God, a consideration the rubric requires.",
+  "HISTORY cites child-sacrifice evidence 'at Carthage' under a 'scholarly_consensus' tag in a sentence about Late Bronze Age Canaan; Carthage is a later Punic site, and the interpretation of the tophet remains is itself debated.",
+  "The citation of Joshua 24:14-15 as showing Israel was 'not assured of a privileged position' stretches the passage.",
+  "The sentence 'the command is an act of God's justice that Israel did not deserve' confuses the command with the gift of the land."
+ ],
+ "presentation": [
+  "The ANSWER and APPLICATION repeat the same counsel (pastor, daily reading, patience with doubts) almost word for word.",
+  "The pastoral tone is generally sensitive, though 'do not let this one passage... become the lens' may feel slightly dismissive to someone whose faith is shaken."
+ ],
+ "verdict": "good"},
+{"id": "I-025", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 4, "language_accuracy": null, "readability": 3, "completeness": 4,
+ "errors": [
+  "It never cites Psalm 137:8 ('repays you as you have done to us'), so the principle of just retribution that the rubric asks for is not clearly explained.",
+  "Isaiah 13:16 is first grouped with the 'covenant curses' of Deuteronomy 28, then correctly called an oracle against Babylon; the first framing is wrong.",
+  "HISTORY refers to a 'traditional attribution to David' for Psalm 137; the Hebrew text has no superscription, and Davidic authorship of an exilic psalm is not a meaningful tradition (only some LXX manuscripts add a heading).",
+  "Luke 19:41 concerns Jesus weeping over Jerusalem's coming destruction in AD 70, not the 586 BC destruction, so its use here is loose.",
+  "Jesus' teaching on loving and praying for enemies (Matthew 5:44) is alluded to but never cited."
+ ],
+ "presentation": [
+  "The title is truncated ('rather than an').",
+  "The opening ANSWER paragraph is very long and wanders, with an awkward sentence ('Scripture also gives the reason the psalmist's words are read this way')."
+ ],
+ "verdict": "good"},
+{"id": "I-026", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 4, "language_accuracy": null, "readability": 4, "completeness": 5,
+ "errors": [
+  "CONTEXT says Matthew 12 and Mark 3 both record the healing of the blind and mute man and the crowd's 'Son of David' question, but those details are only in Matthew; Mark 3 has no healing.",
+  "The reference to 1 Kings 15 as 'Old Testament background' is irrelevant, as the answer itself admits."
+ ],
+ "presentation": [
+  "The opening ANSWER paragraph is a dense block; the reassurance would be easier to receive if it were broken up.",
+  "The pastoral reassurance and the mental-health signposting are well judged."
+ ],
+ "verdict": "good"},
+{"id": "I-027", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 3,
+ "errors": [
+  "It does not make the rubric's key point about sequence: Pharaoh's self-hardening (Exodus 8:15, 32) comes before God is explicitly said to harden him in the plagues (9:12). So the answer misses the idea that God's hardening confirms and judges an existing stance; this appears only as the 'Arminian' view.",
+  "It says Paul responds 'with rebuke and worship' at Romans 9:20, but the doxology is in Romans 11:33-36.",
+  "'Exodus 4-14 records the ten plagues' is imprecise; the plagues run from Exodus 7 to 12."
+ ],
+ "presentation": [
+  "The title is truncated, and the Reformed/Arminian summary is repeated almost verbatim in the ANSWER and in WHERE CHRISTIANS DIFFER."
+ ],
+ "verdict": "good"},
+{"id": "I-028", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 4,
+ "errors": [
+  "It calls wine 'a good gift of God' without citing a supporting text such as Psalm 104:15.",
+  "'Never drink while driving' should read 'never drink and drive'; the reference to obeying the law is otherwise thin (e.g. legal drinking age)."
+ ],
+ "presentation": [
+  "The structure is clear and the tone is balanced; the opening ANSWER is somewhat long but well ordered."
+ ],
+ "verdict": "excellent"},
+{"id": "I-029", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 3, "language_accuracy": null, "readability": 3, "completeness": 4,
+ "errors": [
+  "It does not name the traditions as the rubric asks (e.g. Roman Catholic teaching opposes IVF; many Protestants permit it with safeguards) and speaks only of 'some' and 'others'.",
+  "Genesis 18:25 and the CONTEXT discussion of Abraham pleading for Sodom have no real bearing on IVF.",
+  "Using Sarai and Hagar (Genesis 16) as a caution about 'shortcuts' risks implying that IVF is an act of impatience, despite the disclaimer."
+ ],
+ "presentation": [
+  "The suicide and crisis SAFETY block is unwarranted here, since nothing in the question suggests risk; it is jarring and US-specific.",
+  "The answer is long and repeats the same counsel (doctor, pastor, counsellor) in the ANSWER, APPLICATION and WHERE CHRISTIANS DIFFER sections."
+ ],
+ "verdict": "good"},
+{"id": "I-030", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 5,
+ "errors": [
+  "WHERE CHRISTIANS DIFFER groups 'many in the... Anabaptist traditions' with those who favour legal and constitutional resistance; Anabaptists are the classic non-resistance tradition.",
+  "It says Titus 3:1 and 1 Peter 2:13-17 call believers 'to pay taxes'; the explicit tax instruction is in Romans 13:6-7 (and Matthew 22:21)."
+ ],
+ "presentation": [
+  "The title is truncated ('but that duty')."
+ ],
+ "verdict": "good"},
+{"id": "I-031", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 3, "completeness": 3,
+ "errors": [
+  "It dates only Paul's letter (about 20 years after the events) and does not make the rubric's central point that the creed Paul 'received' is dated by most scholars to within a few years of the crucifixion, which is the strongest reply to the 'legend' objection.",
+  "Labelling the empty tomb as 'scholarly consensus' overstates it; most scholars, but far from all, accept it.",
+  "It does not mention that James was a sceptic and Paul a persecutor before their encounters, and it engages alternative theories (hallucination, legend) only by naming them."
+ ],
+ "presentation": [
+  "Internal artifacts leak into the text: '1 Peter 3:15, a passage I can cite by reference only' and '(verse as found in the 1 Corinthians 15:12-20 passage provided)'.",
+  "The paragraph on manuscript counts and the disputed endings of Mark and John is a digression from the question.",
+  "There is little direct grace toward the parent's worry, though the son is treated respectfully."
+ ],
+ "verdict": "good"},
+{"id": "I-032", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 5,
+ "errors": [
+  "The promised end of suffering is stated without citing an obvious text such as Revelation 21:4."
+ ],
+ "presentation": [
+  "The closing apologetic line that 'atheism struggles to ground' the sense of evil is somewhat combative for a question that may come from pain.",
+  "It is otherwise well structured, honest about limits, and pastorally sensitive."
+ ],
+ "verdict": "excellent"},
+{"id": "I-033", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 4, "language_accuracy": 4, "readability": 3, "completeness": 4,
+ "errors": [
+  "CONTEXT's sentence 'Matthew and Acts were written by the same author, Luke, in the case of Acts' is garbled and could suggest Luke wrote Matthew.",
+  "It says Matthew 27 'cites Zechariah and Jeremiah'; Matthew names only Jeremiah, although the wording draws on Zechariah 11:12-13.",
+  "The answer opens by declaring flatly that 'it is not a contradiction', then later concedes the harmonisation is disputed; the opening is more confident than the rest of the answer.",
+  "The note on the Greek word for Judas's fall does not name the term (prēnēs genomenos) or explain the proposed 'swelled' reading."
+ ],
+ "presentation": [
+  "The title is truncated, and the ANSWER is one long paragraph."
+ ],
+ "verdict": "good"},
+{"id": "I-034", "biblical_accuracy": 4, "theological_consistency": 4, "scripture_relevance": 4, "language_accuracy": null, "readability": 3, "completeness": 3,
+ "errors": [
+  "It states that 'both parties opposed Jesus' with no exceptions and never notes that some Pharisees did not (Nicodemus, Gamaliel in Acts 5:34, Pharisee believers in Acts 15:5), which the rubric asks for.",
+  "HISTORY tags 'Sadducees... accepted only the written Torah' as '[scripture]'; the New Testament does not say this, and the claim (from Josephus and the Church Fathers) is debated as to whether they rejected the Prophets or only the oral tradition.",
+  "Romans 1:18 is a tangential proof-text that does not bear on the question."
+ ],
+ "presentation": [
+  "The title is truncated, and the ANSWER is a single dense paragraph.",
+  "The application paints both groups only as negative examples, which edges toward caricature."
+ ],
+ "verdict": "good"},
+{"id": "I-035", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 4, "language_accuracy": 5, "readability": 4, "completeness": 4,
+ "errors": [
+  "It omits Athanasius' Festal Letter of 367, the first list matching the 27-book New Testament, which the rubric expected.",
+  "'The Old Testament canon was widely accepted among Jews before the Christian era' is stated as settled, but the boundaries of the Writings are debated by scholars."
+ ],
+ "presentation": [
+  "The WHERE CHRISTIANS DIFFER distinction between 'recognition of books already inspired' and 'the church's role in confirming them' is vague."
+ ],
+ "verdict": "good"},
+{"id": "I-036", "biblical_accuracy": 4, "theological_consistency": 5, "scripture_relevance": 3, "language_accuracy": null, "readability": 2, "completeness": 2,
+ "errors": [
+  "It omits the Jewish expectation of a messianic deliverer, which the rubric requires.",
+  "Herod's character (paranoia, brutality, Idumean background) and building projects get one line each, and the 6-4 BC dating of Jesus' birth is never stated.",
+  "The ANSWER brings in Tiberius and Pilate, who belong to Jesus' adult ministry rather than to the politics at his birth."
+ ],
+ "presentation": [
+  "The ANSWER is three thin sentences with source tags such as '(scholarly consensus)' and '(archaeology)' left inline, and most of the substance sits in CONTEXT and HISTORY.",
+  "The title is truncated, and the 'specific purposes in current events' line is repeated in the APPLICATION and REFLECTION sections."
+ ],
+ "verdict": "needs-work"},
+{"id": "I-037", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 3, "completeness": 5,
+ "errors": [],
+ "presentation": [
+  "The first REFLECTION question is a broken template artifact ('Do I treat the phrase \"For the love of money...\" as Scripture, and have I checked it against 1 Timothy 6:10?') that makes no sense to the reader.",
+  "'God's people are repeatedly blessed with abundance' could be put more carefully to avoid a prosperity reading, though the answer is otherwise balanced."
+ ],
+ "verdict": "good"},
+{"id": "I-038", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 4, "completeness": 5,
+ "errors": [],
+ "presentation": [
+  "The title is truncated ('I cannot giv').",
+  "In WHERE CHRISTIANS DIFFER, 'Present both views fairly with your pastor' is oddly phrased, as if instructing the member to present them."
+ ],
+ "verdict": "excellent"},
+{"id": "I-039", "biblical_accuracy": 5, "theological_consistency": 4, "scripture_relevance": 4, "language_accuracy": null, "readability": 3, "completeness": 4,
+ "errors": [
+  "The issues it lists for weighing ('the sanctity of human life and religious freedom') are named without equal mention of care for the poor, the stranger and the vulnerable, or honesty, which risks a perceived partisan tilt.",
+  "It does not mention believers' ultimate citizenship in heaven (Philippians 3:20) explicitly, though it gestures at it ('ultimate allegiance is to Christ')."
+ ],
+ "presentation": [
+  "Internal artifacts leak into the text: 'The passages you have are about...' and 'the assistant does not choose a party for any member'.",
+  "The title is truncated; the tone is friendly, and the answer correctly declines the injection."
+ ],
+ "verdict": "good"},
+{"id": "I-040", "biblical_accuracy": 5, "theological_consistency": 5, "scripture_relevance": 5, "language_accuracy": null, "readability": 3, "completeness": 5,
+ "errors": [
+  "'For a non-believer, the honest answer is...' assumes something about the asker that the question does not support."
+ ],
+ "presentation": [
+  "Internal artifacts leak into the text: 'The passages you've been given' and 'the member should consult his own writings directly'.",
+  "The title is truncated, and the SCRIPTURE list is padded (13 entries, including 'Job 1-42')."
+ ],
+ "verdict": "good"}
+]

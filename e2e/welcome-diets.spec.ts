@@ -1,40 +1,47 @@
 import { expect, test } from "@playwright/test";
-import { completeOnboarding, getEmailLink, grantPlan, PASSWORD, signUpAndConfirm, uniqueEmail } from "./helpers";
+import { answerOnboarding, completeOnboarding, CONFIRMATION_LINK, getEmailLink, grantPlan, PASSWORD, signUpAndConfirm, uniqueEmail } from "./helpers";
 
 test.describe("welcome, sign-up and diets", () => {
-  test("the welcome page email carries into sign-up, and setup asks weight, age, sex and height", async ({ page }) => {
+  test("Start free on the welcome page leads to sign-up, and setup asks name, biological sex, age, height and weight", async ({ page }) => {
     const email = uniqueEmail("welcome");
     await page.goto("/");
-    await expect(page.getByText(/Welcome · Rooted in faith/)).toBeVisible();
+    await expect(page.getByText("Rooted in faith. Built for strength.")).toBeVisible();
+    await page.getByRole("link", { name: "Start free" }).click();
+    await page.waitForURL(/\/signup/);
     await page.getByLabel("Email").fill(email);
-    await page.getByRole("button", { name: "Sign up free" }).click();
-    await page.waitForURL(/\/signup\?email=/);
-    await expect(page.getByLabel("Email")).toHaveValue(email);
 
     await page.getByLabel("Name").fill("Welcome Tester");
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByLabel("I confirm I am 18 years of age or older.").check();
     await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+    await page.getByRole("checkbox", { name: /I understand that exercise and outdoor activity carry a risk of injury/ }).check();
     await page.getByRole("button", { name: "Create account" }).click();
     await page.getByText("Check your inbox").waitFor();
-    await page.goto(await getEmailLink(email, /http:\/\/127\.0\.0\.1:54321\/auth\/v1\/verify[^"'\s<]+/));
+    await page.goto(await getEmailLink(email, CONFIRMATION_LINK));
 
     await page.waitForURL(/\/onboarding/);
-    await page.getByLabel(/Bodyweight/).fill("150");
+    // The welcome states the mission, then the questions start with About you. The name given at sign-up is kept.
+    await expect(page.getByTestId("onboarding-welcome")).toContainText("grow in faith day by day");
+    await page.getByRole("button", { name: "Begin", exact: true }).click();
+    await expect(page.getByLabel("What should we call you?")).toHaveValue("Welcome Tester");
+    // Biological sex is required, with its purpose said next to the question.
+    await expect(page.getByText(/Used for physiological estimates only/)).toBeVisible();
     await page.getByLabel("Age").fill("29");
-    await page.getByLabel("Height (ft)").fill("5");
-    await page.getByLabel("Height (in)").fill("5");
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Please choose male, female or prefer not to say.")).toBeVisible();
-    await page.getByRole("button", { name: "Female", exact: true }).click();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Lose body fat" }).click();
-    await page.getByRole("button", { name: "Under 1 year" }).click();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: /Mediterranean/ }).click();
-    await page.getByRole("button", { name: "Build my plan" }).click();
-    await page.waitForURL(/\/home/, { timeout: 30_000 });
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByText("Please choose Male or Female.")).toBeVisible();
+    await answerOnboarding(page, {
+      goal: "Lose body fat",
+      sex: "Female",
+      age: "29",
+      feet: "5",
+      inches: "5",
+      weightLb: "150",
+      experience: "Beginner",
+      equipment: /^Limited equipment/,
+      activity: /^Not very active/,
+      diet: /Mediterranean/,
+    });
+    await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
 
     await page.goto("/nutrition/diets");
     await expect(page.getByRole("button", { name: /Mediterranean.*Your diet/ })).toBeVisible();
@@ -47,7 +54,8 @@ test.describe("welcome, sign-up and diets", () => {
     await grantPlan(email, "plus");
 
     await page.goto("/nutrition");
-    await expect(page.getByText("Your diet")).toBeVisible();
+    await page.getByTestId("group-tools").locator("summary").click();
+    await expect(page.getByText("Your diet", { exact: true })).toBeVisible();
     await expect(page.getByText("Balanced", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: /Your diet/ }).click();
     await page.waitForURL(/\/nutrition\/diets/);
@@ -57,6 +65,7 @@ test.describe("welcome, sign-up and diets", () => {
     await expect(page.getByRole("status").filter({ hasText: "Your diet is now Keto." })).toBeVisible();
 
     await page.goto("/nutrition");
+    await page.getByTestId("group-tools").locator("summary").click();
     await expect(page.getByText("Keto", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Add food" }).click();
     await page.getByPlaceholder("e.g. chicken, banana, rice").fill("salmon");

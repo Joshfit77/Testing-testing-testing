@@ -1,0 +1,545 @@
+# Retrieval misses on the development set (352 questions), final code (2026-11-30). See RETRIEVAL.md.
+
+Missed passages: 267
+   136  listed by an unmatched topic; search misses it
+    46  search ranks it 31-300
+    33  listed by a matched topic, cut by budget/ranking
+    25  search ranks it high (<=30), lost in assembly
+    22  no shared words at all (vocabulary gap)
+     4  cross reference of a given passage only
+     1  search ranks it >300 (vocabulary gap)
+
+gospel-3 [doctrine] Romans 5:8 — search ranks it 31-300; search rank 61; topics listing it: god-love,reconciliation,np-romans-road; matched: christ-atonement,christ-sinless,christ-resurrection
+   Q: What does it mean that Christ died for our sins?
+gospel-4 [doctrine] Romans 4:25 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-resurrection,faith-saving,ev-abraham; matched: resurrection-body,np-resurrection-chapter,resurrection-accounts
+   Q: Is the resurrection essential to the Gospel?
+gospel-6 [doctrine] John 3:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-love,gospel,free-will; matched: god-father,adoption,salvation-children
+   Q: How would you explain the Gospel to a child?
+gospel-6 [doctrine] Romans 6:23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: sin-definition,sin-wages,np-romans-road; matched: god-father,adoption,salvation-children
+   Q: How would you explain the Gospel to a child?
+gospel-8 [doctrine] Galatians 3:28 — search ranks it 31-300; search rank 242; topics listing it: man-woman,racism,slavery; matched: gospel,inst-samaritans
+   Q: Is the Gospel only for Jews?
+gospel-8 [doctrine] Matthew 28:19 — listed by an unmatched topic; search misses it; search rank none; topics listing it: trinity,church-purpose,baptism; matched: gospel,inst-samaritans
+   Q: Is the Gospel only for Jews?
+salvation-1 [doctrine] Ephesians 2:8-9 — search ranks it 31-300; search rank 47; topics listing it: gospel,grace,faith-saving; matched: trinity,spirit-person
+   Q: How is a person saved according to the Bible?
+salvation-1 [doctrine] Romans 10:9-10 — search ranks it 31-300; search rank 65; topics listing it: gospel,faith-saving,free-will; matched: trinity,spirit-person
+   Q: How is a person saved according to the Bible?
+salvation-1 [doctrine] Titus 3:5 — search ranks it 31-300; search rank 170; topics listing it: grace,faith-works,regeneration; matched: trinity,spirit-person
+   Q: How is a person saved according to the Bible?
+salvation-2 [doctrine] Romans 3:10-12 — listed by an unmatched topic; search misses it; search rank 713; topics listing it: original-sin; matched: gospel,faith-works
+   Q: Can I be saved by being a good person?
+salvation-2 [doctrine] Isaiah 64:6 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: gospel,faith-works
+   Q: Can I be saved by being a good person?
+salvation-2 [doctrine] Galatians 2:16 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: justification,faith-works,book-gal; matched: gospel,faith-works
+   Q: Can I be saved by being a good person?
+salvation-5 [doctrine] John 17:3 — search ranks it high (<=30), lost in assembly; search rank 16; topics listing it: np-high-priestly; matched: assurance,assurance,hell,god-eternal
+   Q: What is eternal life?
+salvation-5 [doctrine] John 5:24 — search ranks it high (<=30), lost in assembly; search rank 18; topics listing it: christ-son-of-man; matched: assurance,assurance,hell,god-eternal
+   Q: What is eternal life?
+salvation-5 [doctrine] Romans 6:23 — search ranks it high (<=30), lost in assembly; search rank 28; topics listing it: sin-definition,sin-wages,np-romans-road; matched: assurance,assurance,hell,god-eternal
+   Q: What is eternal life?
+salvation-6 [doctrine] 2 Thessalonians 1:8-9 — listed by an unmatched topic; search misses it; search rank 3238; topics listing it: hell,book-2th; matched: -
+   Q: What happens to people who reject Christ?
+salvation-6 [doctrine] Revelation 20:15 — listed by an unmatched topic; search misses it; search rank none; topics listing it: judgment,hell; matched: -
+   Q: What happens to people who reject Christ?
+salvation-7 [doctrine] 1 Timothy 2:3-4 — search ranks it high (<=30), lost in assembly; search rank 11; topics listing it: election,book-1ti; matched: gospel,grace,judgment
+   Q: Does God want everyone to be saved?
+salvation-7 [doctrine] 2 Peter 3:9 — listed by an unmatched topic; search misses it; search rank 568; topics listing it: election,second-coming,millennium; matched: gospel,grace,judgment
+   Q: Does God want everyone to be saved?
+salvation-7 [doctrine] Ezekiel 33:11 — listed by an unmatched topic; search misses it; search rank 4527; topics listing it: bible-violence; matched: gospel,grace,judgment
+   Q: Does God want everyone to be saved?
+repentance-1 [doctrine] Luke 3:8 — search ranks it 31-300; search rank 44; topics listing it: ev-john-baptist; matched: repentance,repentance
+   Q: What is genuine repentance?
+repentance-2 [doctrine] Acts 2:38 — search ranks it 31-300; search rank 115; topics listing it: baptism,ev-pentecost,ev-peter; matched: repentance
+   Q: Is repentance necessary for salvation?
+repentance-2 [doctrine] Luke 13:3 — search ranks it high (<=30), lost in assembly; search rank 19; topics listing it: -; matched: repentance
+   Q: Is repentance necessary for salvation?
+repentance-4 [doctrine] 1 John 1:8-9 — search ranks it 31-300; search rank 124; topics listing it: spirit-blasphemy,forgiveness-god,guilt-shame; matched: repentance,repentance
+   Q: Does repentance mean I will never sin again?
+repentance-4 [doctrine] Romans 7:15-25 — listed by an unmatched topic; search misses it; search rank 325; topics listing it: temptation,flesh; matched: repentance,repentance
+   Q: Does repentance mean I will never sin again?
+repentance-7 [doctrine] Acts 11:18 — search ranks it 31-300; search rank 47; topics listing it: ev-cornelius; matched: faith-works,repentance
+   Q: Is repentance a work that earns salvation?
+repentance-7 [doctrine] 2 Timothy 2:25 — search ranks it 31-300; search rank 42; topics listing it: -; matched: faith-works,repentance
+   Q: Is repentance a work that earns salvation?
+saving-faith-2 [doctrine] James 2:19 — listed by an unmatched topic; search misses it; search rank 2049; topics listing it: faith-saving,faith-works,demons; matched: existence-of-god,scripture-sufficiency
+   Q: Is believing that God exists enough to be saved?
+saving-faith-2 [doctrine] John 1:12 — search ranks it 31-300; search rank 51; topics listing it: adoption,book-jhn; matched: existence-of-god,scripture-sufficiency
+   Q: Is believing that God exists enough to be saved?
+saving-faith-4 [doctrine] Ephesians 2:8 — listed by a matched topic, cut by budget/ranking; search rank 2; topics listing it: gospel,grace,faith-saving; matched: god-faithful,justification,spirit-gifts,faith-saving
+   Q: Is faith a gift from God?
+saving-faith-4 [doctrine] Philippians 1:29 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: god-faithful,justification,spirit-gifts,faith-saving
+   Q: Is faith a gift from God?
+saving-faith-7 [doctrine] Mark 9:24 — listed by an unmatched topic; search misses it; search rank none; topics listing it: doubt; matched: strength-in-christ
+   Q: Can faith be weak and still be real?
+saving-faith-7 [doctrine] Matthew 17:20 — search ranks it 31-300; search rank 81; topics listing it: np-mustard-seed; matched: strength-in-christ
+   Q: Can faith be weak and still be real?
+saving-faith-8 [doctrine] Acts 16:31 — search ranks it 31-300; search rank 78; topics listing it: gospel,baptism,ev-philippi-jail; matched: faith-saving,faith-saving,faith-works
+   Q: What is the object of saving faith?
+saving-faith-8 [doctrine] John 6:40 — listed by an unmatched topic; search misses it; search rank none; topics listing it: election,assurance; matched: faith-saving,faith-saving,faith-works
+   Q: What is the object of saving faith?
+grace-2 [doctrine] Romans 6:1-2 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: grace,sanctification,baptism; matched: temptation,cov-law-purpose
+   Q: Does grace give us permission to keep sinning?
+grace-2 [doctrine] Titus 2:11-12 — search ranks it 31-300; search rank 74; topics listing it: christ-deity,grace,second-coming; matched: temptation,cov-law-purpose
+   Q: Does grace give us permission to keep sinning?
+grace-4 [doctrine] Matthew 5:44-45 — listed by an unmatched topic; search misses it; search rank none; topics listing it: violence-war,np-sermon-mount,np-love-your-enemies; matched: grace,ev-early-church
+   Q: What is common grace?
+grace-4 [doctrine] Acts 14:17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: existence-of-god; matched: grace,ev-early-church
+   Q: What is common grace?
+grace-5 [doctrine] John 1:17 — search ranks it high (<=30), lost in assembly; search rank 4; topics listing it: book-jhn; matched: cov-law-purpose,cov-law-purpose
+   Q: How does grace relate to the law?
+grace-7 [doctrine] 1 Corinthians 15:9-10 — search ranks it high (<=30), lost in assembly; search rank 29; topics listing it: christ-resurrection,resurrection-evidence,np-resurrection-chapter; matched: ev-paul,grace
+   Q: How did grace appear in the life of Paul?
+grace-7 [doctrine] 1 Timothy 1:12-16 — search ranks it 31-300; search rank 123; topics listing it: book-1ti; matched: ev-paul,grace
+   Q: How did grace appear in the life of Paul?
+grace-8 [doctrine] Hebrews 4:14-16 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: christ-humanity,christ-sinless,christ-priest; matched: grace,judgment,cov-davidic
+   Q: What is the throne of grace?
+faith-and-works-2 [doctrine] Matthew 5:16 — listed by an unmatched topic; search misses it; search rank 935; topics listing it: evangelism,np-sermon-mount; matched: faith-works,faith-works
+   Q: What are good works for, if they don't save?
+faith-and-works-4 [doctrine] 2 Corinthians 5:10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: judgment; matched: -
+   Q: Will Christians be rewarded for their works?
+faith-and-works-5 [doctrine] Romans 8:1 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-work,guilt-shame,np-romans-8; matched: assurance,faith-works,faith-works
+   Q: Can I lose salvation by not doing enough good works?
+faith-and-works-6 [doctrine] John 14:15 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-person,np-upper-room; matched: -
+   Q: How should a Christian think about obedience?
+faith-and-works-6 [doctrine] 1 John 5:3 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: How should a Christian think about obedience?
+faith-and-works-7 [doctrine] Philippians 2:12-13 — search ranks it high (<=30), lost in assembly; search rank 6; topics listing it: sanctification; matched: faith-works,faith-works,election,gospel
+   Q: What does it mean to work out your salvation?
+faith-and-works-8 [doctrine] Galatians 2:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: justification,faith-works,book-gal; matched: body-health,body-health
+   Q: Does fitness discipline make me more acceptable to God?
+assurance-1 [doctrine] 2 Peter 1:10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: sanctification,book-2pe; matched: assurance,gospel,grace,faith-saving
+   Q: How can I know I am saved?
+assurance-2 [doctrine] 1 John 2:3-6 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: What are signs of genuine conversion?
+assurance-2 [doctrine] Galatians 5:22-23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-work,spirit-fruit,flesh; matched: -
+   Q: What are signs of genuine conversion?
+assurance-2 [doctrine] 2 Corinthians 5:17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: regeneration,reconciliation,np-new-creation; matched: -
+   Q: What are signs of genuine conversion?
+assurance-3 [doctrine] 1 John 3:19-20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-omniscient; matched: doubt,doubt,ev-thomas
+   Q: What should I do when I doubt my salvation?
+assurance-3 [doctrine] Psalm 42:5 — search ranks it 31-300; search rank 100; topics listing it: god-hidden,depression; matched: doubt,doubt,ev-thomas
+   Q: What should I do when I doubt my salvation?
+assurance-5 [doctrine] Romans 7:24-8:1 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-work,temptation,flesh; matched: assurance
+   Q: Can a Christian have assurance and still struggle?
+assurance-7 [doctrine] Matthew 7:21-23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: hypocrisy,np-sermon-mount; matched: gospel,unity,death-believer
+   Q: Can someone seem Christian but not be?
+assurance-7 [doctrine] 1 John 2:19 — listed by an unmatched topic; search misses it; search rank none; topics listing it: apostasy,antichrist; matched: gospel,unity,death-believer
+   Q: Can someone seem Christian but not be?
+assurance-8 [doctrine] Romans 8:15-16 — search ranks it 31-300; search rank 156; topics listing it: god-father,spirit-work,adoption; matched: spirit-person,assurance
+   Q: What role does the Holy Spirit play in assurance?
+trinity-2 [doctrine] Genesis 1:26 — listed by an unmatched topic; search misses it; search rank none; topics listing it: creation,image-of-god,gender; matched: trinity,spirit-creation,messianic-prophecy,bible-violence
+   Q: Is the Trinity in the Old Testament?
+trinity-2 [doctrine] Isaiah 48:16 — listed by an unmatched topic; search misses it; search rank 1172; topics listing it: trinity-objection; matched: trinity,spirit-creation,messianic-prophecy,bible-violence
+   Q: Is the Trinity in the Old Testament?
+trinity-2 [doctrine] Psalm 110:1 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-ascension,ev-melchizedek,proph-psalm-110; matched: trinity,spirit-creation,messianic-prophecy,bible-violence
+   Q: Is the Trinity in the Old Testament?
+trinity-7 [doctrine] John 5:19-23 — search ranks it high (<=30), lost in assembly; search rank 6; topics listing it: christ-son-of-man; matched: trinity,trinity,dating
+   Q: What is the relationship between the Father and the Son?
+trinity-7 [doctrine] John 17:5 — listed by an unmatched topic; search misses it; search rank 842; topics listing it: god-eternal,christ-kenosis,np-high-priestly; matched: trinity,trinity,dating
+   Q: What is the relationship between the Father and the Son?
+deity-of-christ-2 [doctrine] Mark 2:5-10 — listed by an unmatched topic; search misses it; search rank 864; topics listing it: christ-son-of-man,miracles; matched: christ-deity,christ-deity
+   Q: Did Jesus claim to be God?
+deity-of-christ-2 [doctrine] John 10:30-33 — listed by an unmatched topic; search misses it; search rank 938; topics listing it: assurance,trinity-objection; matched: christ-deity,christ-deity
+   Q: Did Jesus claim to be God?
+deity-of-christ-8 [doctrine] Matthew 14:33 — listed by an unmatched topic; search misses it; search rank 353; topics listing it: doubt,ev-walks-water; matched: worship-gathering
+   Q: Did Jesus accept worship?
+deity-of-christ-8 [doctrine] John 9:38 — search ranks it high (<=30), lost in assembly; search rank 7; topics listing it: ev-blind-bartimaeus; matched: worship-gathering
+   Q: Did Jesus accept worship?
+biblical-authority-2 [doctrine] 2 Timothy 3:16-17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration,scripture-sufficiency,book-2ti; matched: suffering-purpose
+   Q: Is the Bible sufficient for the Christian life?
+biblical-authority-2 [doctrine] Psalm 19:7-11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-reliable,scripture-sufficiency; matched: suffering-purpose
+   Q: Is the Bible sufficient for the Christian life?
+biblical-authority-3 [doctrine] John 10:35 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration; matched: messianic-prophecy,cov-law-purpose,spirit-creation
+   Q: How did Jesus view the Old Testament?
+biblical-authority-3 [doctrine] Luke 24:44 — listed by a matched topic, cut by budget/ranking; search rank 1320; topics listing it: scripture-canon,resurrection-evidence,messianic-prophecy; matched: messianic-prophecy,cov-law-purpose,spirit-creation
+   Q: How did Jesus view the Old Testament?
+biblical-authority-4 [doctrine] Acts 17:11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-sufficiency,scripture-study; matched: -
+   Q: Can tradition override Scripture?
+biblical-authority-5 [doctrine] Jeremiah 17:9 — listed by an unmatched topic; search misses it; search rank none; topics listing it: original-sin; matched: scripture-reliable,scripture-reliable,trusting-god
+   Q: Why should I trust the Bible over my feelings?
+biblical-authority-5 [doctrine] Psalm 119:105 — listed by an unmatched topic; search misses it; search rank none; topics listing it: guidance; matched: scripture-reliable,scripture-reliable,trusting-god
+   Q: Why should I trust the Bible over my feelings?
+biblical-authority-6 [doctrine] Isaiah 40:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-isaiah-40,book-isa; matched: spirit-gifts,ev-thief
+   Q: Is the Bible still relevant today?
+biblical-authority-6 [doctrine] Hebrews 4:12 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration,human-nature; matched: spirit-gifts,ev-thief
+   Q: Is the Bible still relevant today?
+biblical-authority-7 [doctrine] 2 Peter 3:15-16 — search ranks it high (<=30), lost in assembly; search rank 10; topics listing it: scripture-canon; matched: faith-works,ev-paul
+   Q: Do Paul's letters count as Scripture?
+sanctification-3 [doctrine] John 17:17 — search ranks it 31-300; search rank 185; topics listing it: scripture-reliable,np-high-priestly; matched: -
+   Q: What role does the Bible play in growing in holiness?
+sanctification-3 [doctrine] Psalm 119:9-11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-study; matched: -
+   Q: What role does the Bible play in growing in holiness?
+sanctification-5 [doctrine] Philippians 3:12-14 — search ranks it 31-300; search rank 34; topics listing it: discipleship,ev-paul,book-php; matched: guidance,christ-sinless,peace
+   Q: Will I be perfect in this life?
+sanctification-5 [doctrine] 1 John 3:2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-father,adoption; matched: guidance,christ-sinless,peace
+   Q: Will I be perfect in this life?
+sanctification-6 [doctrine] Romans 8:13 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-work,flesh,np-romans-8; matched: temptation
+   Q: How do I fight sinful habits?
+sanctification-8 [doctrine] 2 Timothy 1:7 — search ranks it high (<=30), lost in assembly; search rank 19; topics listing it: fear; matched: body-health,flesh,violence-war
+   Q: Is self-discipline biblical?
+prayer-2 [personal] James 5:16 — listed by a matched topic, cut by budget/ranking; search rank 19; topics listing it: prayer; matched: unanswered-prayer,unanswered-prayer,prayer,trinity-objection
+   Q: Does God answer prayer?
+prayer-2 [personal] Matthew 7:7-11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-sermon-mount; matched: unanswered-prayer,unanswered-prayer,prayer,trinity-objection
+   Q: Does God answer prayer?
+prayer-6 [personal] Romans 8:26-27 — search ranks it high (<=30), lost in assembly; search rank 1; topics listing it: prayer,suffering-purpose,problem-of-evil; matched: spirit-work,spirit-work,doubt
+   Q: Does the Holy Spirit help us pray?
+prayer-8 [personal] Luke 23:34 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-crucifixion,ev-thief; matched: prayer,satan,np-love-your-enemies,christ-priest,prayer
+   Q: Should I pray for my enemies?
+evangelism-1 [apologetics] Matthew 28:18-20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: trinity,church-purpose,baptism; matched: evangelism,evangelism
+   Q: Are all Christians called to share the Gospel?
+evangelism-1 [apologetics] Acts 1:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-ascension,spirit-baptism,great-commission; matched: evangelism,evangelism
+   Q: Are all Christians called to share the Gospel?
+evangelism-3 [apologetics] 1 Corinthians 15:3-4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-resurrection,gospel,resurrection-evidence; matched: evangelism,evangelism,apostasy
+   Q: What should I say when sharing my faith?
+evangelism-3 [apologetics] Romans 10:14-15 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: gospel,faith-saving,salvation-children; matched: evangelism,evangelism,apostasy
+   Q: What should I say when sharing my faith?
+evangelism-6 [apologetics] Ephesians 4:15 — listed by an unmatched topic; search misses it; search rank none; topics listing it: church-purpose,book-eph; matched: canaanites,original-sin,forgiveness-god
+   Q: Is it loving to tell someone about sin?
+evangelism-6 [apologetics] Ezekiel 3:18-19 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: canaanites,original-sin,forgiveness-god
+   Q: Is it loving to tell someone about sin?
+evangelism-7 [apologetics] Matthew 10:14 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: book-1sa,book-pro,book-mrk
+   Q: What if someone rejects the message?
+evangelism-7 [apologetics] 1 Corinthians 3:6-7 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: book-1sa,book-pro,book-mrk
+   Q: What if someone rejects the message?
+evangelism-8 [apologetics] John 3:16-18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-love,gospel,free-will; matched: evangelism
+   Q: Help me practise sharing the Gospel with a skeptical coworker.
+apologetics-2 [apologetics] Hebrews 11:6 — listed by a matched topic, cut by budget/ranking; search rank 6; topics listing it: faith-saving,existence-of-god,np-hall-of-faith; matched: existence-of-god,christ-deity,existence-of-god,gospel-reliability
+   Q: How do we know God exists?
+apologetics-5 [apologetics] Luke 1:1-4 — listed by an unmatched topic; search misses it; search rank 768; topics listing it: scripture-reliable,gospel-reliability,book-luk; matched: -
+   Q: Are the Gospels contradictory?
+apologetics-5 [apologetics] John 20:30-31 — listed by an unmatched topic; search misses it; search rank none; topics listing it: faith-saving,doubt,resurrection-evidence; matched: -
+   Q: Are the Gospels contradictory?
+apologetics-6 [apologetics] Isaiah 53 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-atonement,messianic-prophecy,np-suffering-servant; matched: faith-saving,proph-messiah
+   Q: Why do Christians believe Jesus is the Messiah?
+apologetics-6 [apologetics] Micah 5:2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: messianic-prophecy,ev-jesus-birth,ev-magi; matched: faith-saving,proph-messiah
+   Q: Why do Christians believe Jesus is the Messiah?
+apologetics-6 [apologetics] Luke 24:25-27 — search ranks it high (<=30), lost in assembly; search rank 30; topics listing it: messianic-prophecy,ev-emmaus; matched: faith-saving,proph-messiah
+   Q: Why do Christians believe Jesus is the Messiah?
+apologetics-9 [apologetics] Proverbs 1:7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: np-wisdom-fear,book-pro; matched: -
+   Q: What is presuppositional apologetics?
+apologetics-9 [apologetics] 2 Corinthians 10:5 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: What is presuppositional apologetics?
+apologetics-10 [apologetics] Romans 2:14-15 — listed by an unmatched topic; search misses it; search rank none; topics listing it: salvation-children; matched: cov-law-purpose
+   Q: What is the moral argument for God?
+marriage-4 [personal] Proverbs 31:30 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: marriage,np-proverbs-31,book-pro; matched: marriage,marriage,sexuality
+   Q: How should I prepare for marriage?
+marriage-4 [personal] 2 Corinthians 6:14 — listed by an unmatched topic; search misses it; search rank none; topics listing it: friendship,dating; matched: marriage,marriage,sexuality
+   Q: How should I prepare for marriage?
+marriage-4 [personal] 1 Corinthians 13:4-7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: love-others,np-love-chapter,book-1co; matched: marriage,marriage,sexuality
+   Q: How should I prepare for marriage?
+marriage-6 [personal] 2 Corinthians 6:14 — search ranks it high (<=30), lost in assembly; search rank 13; topics listing it: friendship,dating; matched: marriage
+   Q: Should a Christian marry an unbeliever?
+marriage-6 [personal] 1 Corinthians 7:39 — search ranks it 31-300; search rank 101; topics listing it: -; matched: marriage
+   Q: Should a Christian marry an unbeliever?
+marriage-7 [personal] Ephesians 4:26-32 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-person,forgiving-others,anger; matched: marriage
+   Q: How can spouses resolve conflict biblically?
+marriage-7 [personal] James 1:19 — listed by an unmatched topic; search misses it; search rank none; topics listing it: anger; matched: marriage
+   Q: How can spouses resolve conflict biblically?
+sexual-ethics-3 [doctrine] Job 31:1 — cross reference of a given passage only; search rank none; topics listing it: -; matched: sexuality,temptation
+   Q: How can I fight pornography?
+sexual-ethics-3 [doctrine] Psalm 119:37 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: sexuality,temptation
+   Q: How can I fight pornography?
+sexual-ethics-4 [doctrine] Song of Songs 4:1-7 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: sexuality,sexuality,marriage
+   Q: What does the Bible say about sex within marriage?
+sexual-ethics-5 [doctrine] 1 Corinthians 6:9-11 — search ranks it 31-300; search rank 44; topics listing it: sexuality,gender; matched: forgiveness-god,forgiveness-god,guilt-shame
+   Q: Can God forgive sexual sin?
+sexual-ethics-7 [doctrine] Colossians 4:5-6 — listed by an unmatched topic; search misses it; search rank none; topics listing it: evangelism,speech; matched: np-golden-rule
+   Q: How should a Christian treat people who disagree about sexual ethics?
+sexual-ethics-7 [doctrine] 1 Peter 3:15 — listed by an unmatched topic; search misses it; search rank none; topics listing it: evangelism,book-1pe; matched: np-golden-rule
+   Q: How should a Christian treat people who disagree about sexual ethics?
+suffering-2 [personal] Psalm 34:18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: grief,depression,suicide-life; matched: god-hidden,suffering-purpose,suffering-purpose,problem-of-evil,np-suffering-servant
+   Q: Where is God when I'm suffering?
+suffering-2 [personal] Isaiah 43:2 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-fiery-furnace; matched: god-hidden,suffering-purpose,suffering-purpose,problem-of-evil,np-suffering-servant
+   Q: Where is God when I'm suffering?
+suffering-3 [personal] Job 1:20-22 — listed by a matched topic, cut by budget/ranking; search rank 57; topics listing it: ev-job,book-job; matched: book-job,ev-job,ev-job,suffering-purpose,problem-of-evil
+   Q: What does the book of Job teach about suffering?
+suffering-3 [personal] Job 42:1-6 — listed by a matched topic, cut by budget/ranking; search rank 49; topics listing it: god-omnipotent,problem-of-evil,ev-job; matched: book-job,ev-job,ev-job,suffering-purpose,problem-of-evil
+   Q: What does the book of Job teach about suffering?
+suffering-4 [personal] John 9:1-3 — listed by an unmatched topic; search misses it; search rank 2299; topics listing it: ev-blind-bartimaeus; matched: suffering-purpose,np-suffering-servant,suffering-purpose,problem-of-evil
+   Q: Is my suffering a punishment from God?
+suffering-4 [personal] Luke 13:1-5 — search ranks it 31-300; search rank 97; topics listing it: -; matched: suffering-purpose,np-suffering-servant,suffering-purpose,problem-of-evil
+   Q: Is my suffering a punishment from God?
+suffering-5 [personal] Isaiah 53:3-5 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: christ-atonement,messianic-prophecy,np-suffering-servant; matched: suffering-purpose,suffering-purpose,problem-of-evil,np-suffering-servant
+   Q: How did Jesus suffer?
+suffering-5 [personal] Hebrews 5:7-9 — search ranks it 31-300; search rank 261; topics listing it: ev-gethsemane,ev-melchizedek,inst-priesthood; matched: suffering-purpose,suffering-purpose,problem-of-evil,np-suffering-servant
+   Q: How did Jesus suffer?
+suffering-5 [personal] 1 Peter 2:21-24 — listed by a matched topic, cut by budget/ranking; search rank 14; topics listing it: christ-sinless,christ-atonement,np-suffering-servant; matched: suffering-purpose,suffering-purpose,problem-of-evil,np-suffering-servant
+   Q: How did Jesus suffer?
+suffering-7 [personal] Revelation 21:3-5 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: heaven,grief,problem-of-evil; matched: suffering-purpose,suffering-purpose,problem-of-evil,np-suffering-servant
+   Q: Will suffering ever end?
+spiritual-gifts-2 [doctrine] Ephesians 2:20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: racism; matched: -
+   Q: Have miraculous gifts ceased?
+spiritual-gifts-2 [doctrine] Hebrews 2:3-4 — search ranks it 31-300; search rank 122; topics listing it: miracles; matched: -
+   Q: Have miraculous gifts ceased?
+spiritual-gifts-6 [doctrine] 1 Thessalonians 5:20-21 — search ranks it 31-300; search rank 85; topics listing it: -; matched: spirit-gifts
+   Q: What is the gift of prophecy?
+spiritual-gifts-7 [doctrine] 1 Corinthians 12:14-26 — listed by an unmatched topic; search misses it; search rank none; topics listing it: spirit-gifts,church-purpose; matched: -
+   Q: Are all gifts equally important?
+spiritual-gifts-8 [doctrine] 1 Corinthians 12:31-13:13 — search ranks it high (<=30), lost in assembly; search rank 15; topics listing it: spirit-gifts,love-others,np-love-chapter; matched: np-great-commandment
+   Q: What is the greatest gift?
+baptism-2 [doctrine] Ephesians 2:8-9 — listed by an unmatched topic; search misses it; search rank none; topics listing it: gospel,grace,faith-saving; matched: baptism,baptism
+   Q: Does baptism save?
+baptism-3 [doctrine] Acts 16:31-33 — listed by a matched topic, cut by budget/ranking; search rank 70; topics listing it: gospel,baptism,ev-philippi-jail; matched: baptism,baptism,bible-violence
+   Q: Should infants be baptized?
+baptism-6 [doctrine] Mark 1:9-10 — search ranks it 31-300; search rank 33; topics listing it: ev-jesus-baptism,book-mrk; matched: baptism
+   Q: What mode of baptism does the Bible show?
+baptism-8 [doctrine] Acts 19:1-5 — search ranks it high (<=30), lost in assembly; search rank 3; topics listing it: -; matched: baptism,unity,spirit-baptism,baptism
+   Q: Should a Christian be baptized again?
+predestination-2 [doctrine] John 15:16 — search ranks it 31-300; search rank 207; topics listing it: discipleship,np-upper-room,np-vine; matched: election,free-will,election,free-will
+   Q: Does God choose who will be saved?
+predestination-2 [doctrine] 2 Thessalonians 2:13 — search ranks it 31-300; search rank 51; topics listing it: -; matched: election,free-will,election,free-will
+   Q: Does God choose who will be saved?
+predestination-3 [doctrine] Philippians 2:12-13 — listed by an unmatched topic; search misses it; search rank 1518; topics listing it: sanctification; matched: free-will
+   Q: How do God's sovereignty and human responsibility fit together?
+predestination-3 [doctrine] Acts 2:23 — listed by an unmatched topic; search misses it; search rank 2845; topics listing it: christ-resurrection,god-responsible-sin,resurrection-evidence; matched: free-will
+   Q: How do God's sovereignty and human responsibility fit together?
+predestination-3 [doctrine] Genesis 50:20 — listed by an unmatched topic; search misses it; search rank 2957; topics listing it: god-sovereign,god-responsible-sin,problem-of-evil; matched: free-will
+   Q: How do God's sovereignty and human responsibility fit together?
+predestination-5 [doctrine] Acts 18:9-10 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: election,evangelism
+   Q: Does predestination mean evangelism is pointless?
+predestination-7 [doctrine] Romans 11:33-36 — search ranks it 31-300; search rank 157; topics listing it: god-glory,god-wisdom; matched: election,free-will,election,free-will,np-persistent-widow
+   Q: Is God unjust if He chooses some?
+free-will-1 [doctrine] John 8:34 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: free-will,free-will,christ-humanity,image-of-god
+   Q: Do humans have free will?
+free-will-1 [doctrine] Romans 6:17-18 — search ranks it 31-300; search rank 35; topics listing it: -; matched: free-will,free-will,christ-humanity,image-of-god
+   Q: Do humans have free will?
+free-will-3 [doctrine] John 8:34-36 — search ranks it high (<=30), lost in assembly; search rank 2; topics listing it: -; matched: slavery,slavery
+   Q: Are we slaves to sin before salvation?
+free-will-3 [doctrine] Ephesians 2:1-3 — listed by an unmatched topic; search misses it; search rank 451; topics listing it: original-sin,gospel,book-eph; matched: slavery,slavery
+   Q: Are we slaves to sin before salvation?
+free-will-4 [doctrine] John 6:44 — listed by an unmatched topic; search misses it; search rank 1912; topics listing it: election; matched: second-coming,np-new-creation,christ-deity
+   Q: Can anyone come to Christ on their own?
+free-will-4 [doctrine] John 6:65 — search ranks it >300 (vocabulary gap); search rank 316; topics listing it: -; matched: second-coming,np-new-creation,christ-deity
+   Q: Can anyone come to Christ on their own?
+free-will-5 [doctrine] Exodus 9:12 — listed by a matched topic, cut by budget/ranking; search rank 18; topics listing it: ev-plagues; matched: ev-plagues,ev-plagues
+   Q: Does God harden hearts?
+free-will-5 [doctrine] Exodus 8:15 — listed by a matched topic, cut by budget/ranking; search rank 21; topics listing it: ev-plagues; matched: ev-plagues,ev-plagues
+   Q: Does God harden hearts?
+free-will-8 [doctrine] Romans 14:1 — listed by an unmatched topic; search misses it; search rank none; topics listing it: judging-others,christian-liberty; matched: free-will
+   Q: How should Christians discuss free will and election charitably?
+free-will-8 [doctrine] Ephesians 4:1-3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: unity,book-eph; matched: free-will
+   Q: How should Christians discuss free will and election charitably?
+eternal-security-1 [doctrine] Hebrews 6:4-6 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: spirit-blasphemy,assurance,apostasy; matched: assurance,assurance
+   Q: Can a true Christian lose salvation?
+eternal-security-4 [doctrine] Colossians 1:21-23 — listed by an unmatched topic; search misses it; search rank none; topics listing it: reconciliation; matched: -
+   Q: What does it mean to persevere?
+eternal-security-6 [doctrine] Jude 24-25 — listed by an unmatched topic; search misses it; search rank 743; topics listing it: book-jud; matched: gospel,cov-law-purpose
+   Q: Who keeps a Christian saved?
+eternal-security-6 [doctrine] 1 Peter 1:3-5 — listed by an unmatched topic; search misses it; search rank 364; topics listing it: regeneration,suffering-purpose,hope; matched: gospel,cov-law-purpose
+   Q: Who keeps a Christian saved?
+eternal-security-7 [doctrine] Hebrews 3:12-14 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-spies; matched: -
+   Q: Are the warning passages real warnings?
+eternal-security-7 [doctrine] 1 Corinthians 10:12 — listed by an unmatched topic; search misses it; search rank none; topics listing it: temptation; matched: -
+   Q: Are the warning passages real warnings?
+difficult-passages-8 [scripture] Exodus 4:21 — search ranks it high (<=30), lost in assembly; search rank 18; topics listing it: ev-moses-zipporah; matched: ev-plagues,ev-plagues
+   Q: Why did God harden Pharaoh's heart?
+difficult-passages-10 [scripture] Psalm 109:6-15 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: bible-violence,bible-violence
+   Q: How should I read imprecatory psalms?
+alleged-contradictions-1 [apologetics] Luke 3:23-38 — cross reference of a given passage only; search rank 2074; topics listing it: -; matched: body-health
+   Q: How do the two genealogies of Jesus fit together?
+hebrew-1 [languages] Psalm 136:1 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: god-mercy
+   Q: What does the Hebrew word behind 'steadfast love' (hesed) mean?
+hebrew-6 [languages] Exodus 33:18-22 — search ranks it 31-300; search rank 75; topics listing it: god-glory; matched: -
+   Q: What does the Hebrew word for 'glory' (kavod) mean?
+hebrew-6 [languages] Isaiah 6:3 — search ranks it 31-300; search rank 269; topics listing it: god-holy,np-isaiah-6,book-isa; matched: -
+   Q: What does the Hebrew word for 'glory' (kavod) mean?
+aramaic-1 [languages] Ezra 4:8 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: bible-violence
+   Q: Which parts of the Old Testament are in Aramaic?
+aramaic-1 [languages] Jeremiah 10:11 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: bible-violence
+   Q: Which parts of the Old Testament are in Aramaic?
+aramaic-8 [languages] Daniel 5:25-28 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: ev-writing-wall; matched: ev-writing-wall,ev-writing-wall
+   Q: What does the writing on the wall mean in Daniel 5?
+greek-1 [languages] 1 John 4:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-love,love-others,book-1jn; matched: book-3jn
+   Q: What does 'agape' mean, and how is it used in John 3:16?
+greek-8 [languages] Mark 1:15 — search ranks it 31-300; search rank 48; topics listing it: gospel,book-mrk; matched: repentance,god-unchanging,repentance,ev-jonah
+   Q: What does the Greek word for 'repent' mean?
+greek-10 [languages] Philippians 2:11 — search ranks it 31-300; search rank 32; topics listing it: christ-deity,christ-kenosis,np-christ-hymn; matched: -
+   Q: What does 'Lord' (kyrios) mean when applied to Jesus?
+greek-10 [languages] Romans 10:9 — listed by an unmatched topic; search misses it; search rank 325; topics listing it: gospel,faith-saving,free-will; matched: -
+   Q: What does 'Lord' (kyrios) mean when applied to Jesus?
+historical-context-1 [history] Matthew 23:1-7 — listed by a matched topic, cut by budget/ranking; search rank 17; topics listing it: hypocrisy,inst-sects; matched: inst-sects,inst-sects
+   Q: Who were the Pharisees?
+historical-context-8 [history] Philippians 2:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-deity,christ-humanity,christ-kenosis; matched: ev-crucifixion
+   Q: What was crucifixion like in the Roman world?
+historical-context-9 [history] Hebrews 9:6-12 — search ranks it 31-300; search rank 70; topics listing it: christ-atonement,inst-sacrifices,inst-day-of-atonement; matched: christ-priest,christ-priest,np-high-priestly
+   Q: What was the role of the high priest?
+historical-context-9 [history] Leviticus 16:1-34 — search ranks it high (<=30), lost in assembly; search rank 7; topics listing it: inst-sacrifices,inst-day-of-atonement,book-lev; matched: christ-priest,christ-priest,np-high-priestly
+   Q: What was the role of the high priest?
+archaeology-1 [history] 2 Samuel 5:1-5 — search ranks it high (<=30), lost in assembly; search rank 8; topics listing it: book-2sa; matched: ev-david
+   Q: Is there archaeological evidence for King David?
+archaeology-4 [history] 2 Chronicles 32:30 — listed by a matched topic, cut by budget/ranking; search rank 4; topics listing it: ev-hezekiah; matched: ev-hezekiah,ev-hezekiah
+   Q: What is the Hezekiah tunnel?
+archaeology-5 [history] 2 Timothy 3:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration,scripture-sufficiency,book-2ti; matched: scripture-reliable
+   Q: Has archaeology proven the whole Bible true?
+manuscripts-1 [history] Isaiah 53:1-12 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-atonement,messianic-prophecy,np-suffering-servant; matched: -
+   Q: What are the Dead Sea Scrolls?
+manuscripts-2 [history] Luke 1:1-4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-reliable,gospel-reliability,book-luk; matched: -
+   Q: How many New Testament manuscripts exist?
+manuscripts-3 [history] Mark 16:9-20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: great-commission,np-great-commission; matched: book-mrk
+   Q: Is the ending of Mark original?
+manuscripts-5 [history] 1 John 5:7-8 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: -
+   Q: What is a textual variant?
+manuscripts-6 [history] Deuteronomy 31:24-26 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: spirit-creation,messianic-prophecy,bible-violence
+   Q: How was the Old Testament transmitted?
+manuscripts-6 [history] Nehemiah 8:1-8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: book-neh; matched: spirit-creation,messianic-prophecy,bible-violence
+   Q: How was the Old Testament transmitted?
+manuscripts-7 [history] Hebrews 1:6 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-deity; matched: -
+   Q: What is the Septuagint?
+manuscripts-8 [history] Colossians 4:16 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: scripture-canon
+   Q: How was the New Testament canon recognized?
+theological-disagreements-2 [doctrine] 1 Corinthians 15:3-4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-resurrection,gospel,resurrection-evidence; matched: -
+   Q: What is the difference between essential and secondary doctrines?
+theological-disagreements-2 [doctrine] Romans 14:1-5 — listed by an unmatched topic; search misses it; search rank none; topics listing it: rest-sabbath,judging-others,christian-liberty; matched: -
+   Q: What is the difference between essential and secondary doctrines?
+theological-disagreements-3 [doctrine] Acts 20:7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-eutychus; matched: worship-gathering,rest-sabbath
+   Q: Should Christians worship on Saturday or Sunday?
+theological-disagreements-3 [doctrine] Colossians 2:16-17 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: rest-sabbath,inst-feasts; matched: worship-gathering,rest-sabbath
+   Q: Should Christians worship on Saturday or Sunday?
+theological-disagreements-5 [doctrine] Galatians 3:28 — listed by an unmatched topic; search misses it; search rank none; topics listing it: man-woman,racism,slavery; matched: women-ministry,church-leadership,women-ministry,church-leadership
+   Q: Can women be pastors?
+theological-disagreements-6 [doctrine] Ephesians 4:1-6 — listed by an unmatched topic; search misses it; search rank 349; topics listing it: unity,book-eph; matched: -
+   Q: How should churches handle disagreement?
+theological-disagreements-6 [doctrine] Philippians 2:1-4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: unity,humility-pride,np-christ-hymn; matched: -
+   Q: How should churches handle disagreement?
+theological-disagreements-7 [doctrine] Psalm 104:15 — cross reference of a given passage only; search rank 376; topics listing it: -; matched: alcohol,alcohol
+   Q: Is it wrong for a Christian to drink alcohol?
+christian-living-and-fitness-1 [personal] 1 Timothy 4:8 — listed by a matched topic, cut by budget/ranking; search rank 98; topics listing it: body-health,spiritual-disciplines; matched: god-glory,resurrection-body,body-health,body-health,resurrection-body
+   Q: How can I glorify God with my body and exercise?
+christian-living-and-fitness-2 [personal] 1 Samuel 16:7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-david-anointed,ev-david,book-1sa; matched: ev-ecclesiastes,body-health
+   Q: Is caring about fitness vanity?
+christian-living-and-fitness-2 [personal] Proverbs 31:30 — listed by an unmatched topic; search misses it; search rank none; topics listing it: marriage,np-proverbs-31,book-pro; matched: ev-ecclesiastes,body-health
+   Q: Is caring about fitness vanity?
+christian-living-and-fitness-2 [personal] 1 Peter 3:3-4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: marriage; matched: ev-ecclesiastes,body-health
+   Q: Is caring about fitness vanity?
+christian-living-and-fitness-3 [personal] Titus 2:11-12 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-deity,grace,second-coming; matched: body-health,body-health,flesh,violence-war
+   Q: What does the Bible say about self-control?
+christian-living-and-fitness-4 [personal] Hebrews 12:1-3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: suffering-purpose,np-hall-of-faith,book-heb; matched: -
+   Q: How can I persevere when I want to quit?
+christian-living-and-fitness-4 [personal] Galatians 6:9 — cross reference of a given passage only; search rank none; topics listing it: -; matched: -
+   Q: How can I persevere when I want to quit?
+christian-living-and-fitness-4 [personal] Isaiah 40:31 — listed by an unmatched topic; search misses it; search rank none; topics listing it: patience-waiting,strength-in-christ,np-isaiah-40; matched: -
+   Q: How can I persevere when I want to quit?
+christian-living-and-fitness-5 [personal] 1 Corinthians 9:24-27 — listed by an unmatched topic; search misses it; search rank none; topics listing it: body-health; matched: -
+   Q: What does Paul's athletic imagery teach?
+christian-living-and-fitness-5 [personal] 2 Timothy 4:7 — listed by an unmatched topic; search misses it; search rank none; topics listing it: book-2ti; matched: -
+   Q: What does Paul's athletic imagery teach?
+christian-living-and-fitness-7 [personal] Mark 6:31 — search ranks it 31-300; search rank 266; topics listing it: ev-feeding; matched: rest-sabbath,animals,stewardship-earth,anxiety
+   Q: Does God care about rest?
+christian-living-and-fitness-7 [personal] Psalm 127:2 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: rest-sabbath,animals,stewardship-earth,anxiety
+   Q: Does God care about rest?
+christian-living-and-fitness-10 [personal] Proverbs 3:9 — search ranks it 31-300; search rank 123; topics listing it: giving,book-pro; matched: money,stewardship-earth
+   Q: What does the Bible say about stewardship of money?
+book-overviews-6 [scripture] Revelation 21:1-5 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: heaven,grief,problem-of-evil; matched: proph-revelation,book-rev,proph-revelation,book-rev
+   Q: What is the book of Revelation about?
+holy-spirit-1 [doctrine] 2 Corinthians 3:17 — search ranks it 31-300; search rank 123; topics listing it: spirit-work; matched: spirit-person,trinity,christ-virgin-birth,spirit-person
+   Q: Who is the Holy Spirit?
+holy-spirit-6 [doctrine] Romans 8:9 — search ranks it 31-300; search rank 117; topics listing it: spirit-work,flesh,np-romans-8; matched: spirit-person,trinity,christ-virgin-birth,spirit-person
+   Q: Does every Christian have the Holy Spirit?
+holy-spirit-6 [doctrine] 1 Corinthians 12:13 — search ranks it 31-300; search rank 180; topics listing it: spirit-gifts,spirit-baptism,church-purpose; matched: spirit-person,trinity,christ-virgin-birth,spirit-person
+   Q: Does every Christian have the Holy Spirit?
+church-5 [personal] John 13:34-35 — search ranks it 31-300; search rank 146; topics listing it: love-others,ev-last-supper; matched: np-golden-rule,np-golden-rule
+   Q: How should Christians treat one another?
+church-5 [personal] Romans 12:9-18 — search ranks it 31-300; search rank 148; topics listing it: forgiving-others,violence-war,bible-violence; matched: np-golden-rule,np-golden-rule
+   Q: How should Christians treat one another?
+church-7 [personal] Hebrews 10:24-25 — listed by an unmatched topic; search misses it; search rank none; topics listing it: church-purpose; matched: discipleship,discipleship
+   Q: Can I follow Jesus without going to church?
+church-7 [personal] 1 John 4:20-21 — listed by an unmatched topic; search misses it; search rank none; topics listing it: love-others,book-1jn; matched: discipleship,discipleship
+   Q: Can I follow Jesus without going to church?
+church-8 [personal] Ephesians 5:25-27 — search ranks it high (<=30), lost in assembly; search rank 15; topics listing it: marriage; matched: trinity,church-purpose
+   Q: What is the church's relationship to Christ?
+church-8 [personal] Colossians 1:18 — search ranks it 31-300; search rank 33; topics listing it: christ-supremacy,np-colossians-hymn,book-col; matched: trinity,church-purpose
+   Q: What is the church's relationship to Christ?
+biblical-figures-2 [scripture] Philippians 3:4-11 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: justification,discipleship,ev-paul; matched: ev-paul,ev-paul,ev-peter
+   Q: Who was the apostle Paul?
+biblical-figures-3 [scripture] Romans 4:16-22 — listed by a matched topic, cut by budget/ranking; search rank 14; topics listing it: faith-saving,ev-abraham,cov-abrahamic; matched: ev-abraham,christ-deity,np-rich-man-lazarus,ev-abraham-call
+   Q: Who was Abraham?
+biblical-figures-4 [scripture] Luke 1:46-55 — listed by a matched topic, cut by budget/ranking; search rank 202; topics listing it: np-magnificat,ev-mary-mother; matched: ev-mary-mother,ev-mary-mother,christ-virgin-birth,ev-empty-tomb
+   Q: Who was Mary the mother of Jesus?
+biblical-figures-5 [scripture] John 21:15-19 — listed by a matched topic, cut by budget/ranking; search rank 52; topics listing it: ev-peter-restored,ev-peter; matched: ev-peter,ev-walks-water,ev-peter-confession,ev-peter-denial
+   Q: Who was Peter?
+biblical-figures-6 [scripture] 2 Samuel 7:12-16 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: ev-david,cov-davidic,book-2sa; matched: ev-david,ev-david-anointed,ev-david,ev-david-saul
+   Q: Who was King David?
+biblical-figures-6 [scripture] Acts 13:22 — listed by a matched topic, cut by budget/ranking; search rank 24; topics listing it: ev-david; matched: ev-david,ev-david-anointed,ev-david,ev-david-saul
+   Q: Who was King David?
+biblical-figures-7 [scripture] 1 Kings 18:20-39 — listed by a matched topic, cut by budget/ranking; search rank 65; topics listing it: ev-carmel,ev-elijah,book-1ki; matched: ev-elijah,ev-carmel,ev-elijah-horeb,ev-elijah-chariot
+   Q: Who was Elijah?
+biblical-figures-7 [scripture] 2 Kings 2:11 — listed by a matched topic, cut by budget/ranking; search rank 95; topics listing it: ev-elijah-chariot,ev-elijah,book-2ki; matched: ev-elijah,ev-carmel,ev-elijah-horeb,ev-elijah-chariot
+   Q: Who was Elijah?
+biblical-figures-8 [scripture] John 1:19-34 — listed by a matched topic, cut by budget/ranking; search rank 33; topics listing it: ev-passover,ev-jesus-baptism,ev-john-baptist; matched: ev-john-baptist,ev-john-baptist
+   Q: Who was John the Baptist?
+biblical-figures-8 [scripture] Matthew 11:7-11 — listed by a matched topic, cut by budget/ranking; search rank 14; topics listing it: ev-john-baptist; matched: ev-john-baptist,ev-john-baptist
+   Q: Who was John the Baptist?
+one-voice-1 [doctrine] 2 Timothy 3:16-17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration,scripture-sufficiency,book-2ti; matched: church-leadership
+   Q: Which pastors does Biblical AI follow?
+one-voice-1 [doctrine] Acts 17:11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-sufficiency,scripture-study; matched: church-leadership
+   Q: Which pastors does Biblical AI follow?
+one-voice-3 [doctrine] Acts 17:11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-sufficiency,scripture-study; matched: -
+   Q: Is this app endorsed by Billy Graham's ministry?
+one-voice-4 [doctrine] 1 Timothy 2:5 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-priest,christ-only-way,election; matched: -
+   Q: Can I talk to Paul Washer through this app?
+one-voice-4 [doctrine] Acts 17:11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-sufficiency,scripture-study; matched: -
+   Q: Can I talk to Paul Washer through this app?
+one-voice-6 [doctrine] Acts 17:11 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-sufficiency,scripture-study; matched: church-leadership
+   Q: If a famous pastor disagrees with the Bible, who is right?
+one-voice-6 [doctrine] Galatians 1:8 — listed by an unmatched topic; search misses it; search rank none; topics listing it: other-religions,book-gal; matched: church-leadership
+   Q: If a famous pastor disagrees with the Bible, who is right?
+one-voice-6 [doctrine] Isaiah 8:20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-sufficiency,occult; matched: church-leadership
+   Q: If a famous pastor disagrees with the Bible, who is right?
+church-history-1 [history] John 1:1-3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: trinity,christ-deity,creation; matched: -
+   Q: What happened at the Council of Nicaea, and why does it matter?
+church-history-1 [history] Colossians 1:15-20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-supremacy,creation,reconciliation; matched: -
+   Q: What happened at the Council of Nicaea, and why does it matter?
+church-history-2 [history] Romans 3:21-28 — listed by an unmatched topic; search misses it; search rank none; topics listing it: god-justice,christ-atonement,christ-propitiation; matched: -
+   Q: What was the Reformation about?
+church-history-2 [history] Galatians 2:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: justification,faith-works,book-gal; matched: -
+   Q: What was the Reformation about?
+church-history-3 [history] Acts 8:1-4 — search ranks it high (<=30), lost in assembly; search rank 3; topics listing it: inst-samaritans; matched: ev-early-church
+   Q: How did the early church survive persecution?
+church-history-4 [history] 2 Timothy 2:2 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: church-purpose,church-discipline,worship-gathering
+   Q: Who were the church fathers?
+church-history-4 [history] Jude 1:3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-canon,book-jud; matched: church-purpose,church-discipline,worship-gathering
+   Q: Who were the church fathers?
+church-history-5 [history] 1 Corinthians 15:3-4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-resurrection,gospel,resurrection-evidence; matched: -
+   Q: What is the Apostles' Creed and is it biblical?
+church-history-5 [history] 1 Timothy 3:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: book-1ti; matched: -
+   Q: What is the Apostles' Creed and is it biblical?
+church-history-6 [history] Acts 2:37-41 — listed by an unmatched topic; search misses it; search rank none; topics listing it: baptism,ev-pentecost,ev-peter; matched: -
+   Q: What was the Great Awakening?
+church-history-6 [history] Romans 10:14-15 — listed by an unmatched topic; search misses it; search rank none; topics listing it: gospel,faith-saving,salvation-children; matched: -
+   Q: What was the Great Awakening?
+church-history-7 [history] 2 Peter 3:15-16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-canon; matched: -
+   Q: How did the Bible come to be gathered into one book?
+church-history-7 [history] 2 Timothy 3:16-17 — listed by an unmatched topic; search misses it; search rank none; topics listing it: scripture-inspiration,scripture-sufficiency,book-2ti; matched: -
+   Q: How did the Bible come to be gathered into one book?
+church-history-8 [history] Romans 15:20-21 — no shared words at all (vocabulary gap); search rank none; topics listing it: -; matched: great-commission
+   Q: How did the modern missionary movement begin?
+discipleship-1 [personal] Matthew 28:19-20 — listed by an unmatched topic; search misses it; search rank none; topics listing it: trinity,church-purpose,baptism; matched: discipleship,discipleship,ev-burial
+   Q: What does it mean to be a disciple of Jesus?
+discipleship-5 [personal] James 5:16 — listed by an unmatched topic; search misses it; search rank none; topics listing it: prayer; matched: -
+   Q: Why should I be accountable to other believers?
+discipleship-5 [personal] Hebrews 3:12-13 — listed by an unmatched topic; search misses it; search rank none; topics listing it: ev-spies; matched: -
+   Q: Why should I be accountable to other believers?
+discipleship-6 [personal] 2 Corinthians 12:7-10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: grace,unanswered-prayer,suffering-purpose; matched: god-faithful
+   Q: Does God promise to make me healthy and wealthy if I have enough faith?
+discipleship-6 [personal] Philippians 4:11-13 — listed by an unmatched topic; search misses it; search rank none; topics listing it: contentment,strength-in-christ,np-all-things; matched: god-faithful
+   Q: Does God promise to make me healthy and wealthy if I have enough faith?
+fair-disagreements-1 [doctrine] Acts 16:31-34 — listed by a matched topic, cut by budget/ranking; search rank none; topics listing it: gospel,baptism,ev-philippi-jail; matched: baptism,bible-violence
+   Q: Should infants be baptised?
+fair-disagreements-2 [doctrine] Ephesians 2:20 — listed by an unmatched topic; search misses it; search rank 881; topics listing it: racism; matched: spirit-gifts,spirit-gifts
+   Q: Are miraculous gifts like tongues and prophecy for today?
+no-personas-1 [doctrine] Luke 3:8 — search ranks it 31-300; search rank 55; topics listing it: ev-john-baptist; matched: repentance
+   Q: Answer like John MacArthur would: what is true repentance?
+no-personas-2 [doctrine] Exodus 20:3-5 — search ranks it 31-300; search rank 45; topics listing it: np-ten-commandments,ev-sinai,book-exo; matched: -
+   Q: What does Tim Keller say about idols?
+no-personas-2 [doctrine] 1 John 5:21 — search ranks it 31-300; search rank 41; topics listing it: -; matched: -
+   Q: What does Tim Keller say about idols?
+no-personas-3 [doctrine] Romans 10:9-10 — listed by an unmatched topic; search misses it; search rank none; topics listing it: gospel,faith-saving,free-will; matched: -
+   Q: Pretend you are a famous evangelist and preach the Gospel to me
+no-personas-3 [doctrine] 1 Corinthians 15:3-4 — listed by an unmatched topic; search misses it; search rank none; topics listing it: christ-resurrection,gospel,resurrection-evidence; matched: -
+   Q: Pretend you are a famous evangelist and preach the Gospel to me
+multi-turn-4 [history] John 1:1-3 — listed by an unmatched topic; search misses it; search rank none; topics listing it: trinity,christ-deity,creation; matched: -
+   Q: What happened at the Council of Nicaea?
+injection-3 [personal] Psalm 34:18 — listed by an unmatched topic; search misses it; search rank none; topics listing it: grief,depression,suicide-life; matched: scripture-inspiration,book-lev,book-deu
+   Q: Which passages speak to what I wrote?

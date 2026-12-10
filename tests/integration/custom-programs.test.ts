@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestUser, deleteTestUser, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, stackAvailable, type TestUser, grantPlan } from "./helpers";
 
 const available = await stackAvailable();
 
@@ -18,6 +18,8 @@ describe.skipIf(!available)("custom program builder persistence", async () => {
 
   beforeAll(async () => {
     [owner, other] = await Promise.all([createTestUser("builder"), createTestUser("outsider")]);
+    // The program builder is a Plus feature, checked by the database too.
+    await Promise.all([grantPlan(owner, "plus"), grantPlan(other, "plus")]);
   });
   afterAll(async () => {
     await deleteTestUser(owner);
@@ -69,6 +71,46 @@ describe.skipIf(!available)("custom program builder persistence", async () => {
     // Private to the owner.
     const { data: seen } = await other.client.from("training_programs").select("id").eq("id", programId);
     expect(seen).toEqual([]);
+  });
+
+  it("can save a built program for later: it joins My programs and the active program is left alone", async () => {
+    const { buildAndActivateCustomProgram } = await import("@/server/services/custom-programs");
+    const { completedProgramSessions } = await import("@/server/services/training");
+    const before = await getActiveProgram(owner.client, owner.id);
+    expect(before).not.toBeNull();
+
+    const built = await buildAndActivateCustomProgram(
+      owner.client,
+      owner.id,
+      {
+        type: "bench",
+        goal: "increase_1rm",
+        experience: "intermediate",
+        daysPerWeek: 3,
+        sessionMinutes: 60,
+        weeks: 8,
+        units: "metric",
+        age: 30,
+        heightCm: 180,
+        bodyweightKg: 85,
+        maxesKg: { bench: 100 },
+        equipment: ["barbell", "rack", "bench", "dumbbell", "cable", "pull_up_bar"],
+      },
+      "custom",
+      { activate: false },
+    );
+
+    const { data: row } = await owner.client.from("user_programs").select("status, current_week").eq("user_id", owner.id).eq("program_id", built.programId).single();
+    expect(row!.status).toBe("saved");
+    // Still on the program they were on, at the same place.
+    const after = await getActiveProgram(owner.client, owner.id);
+    expect(after?.userProgramId).toBe(before!.userProgramId);
+    expect(after?.currentWeek).toBe(before!.currentWeek);
+    // Nothing has been logged in the active program yet.
+    expect(await completedProgramSessions(owner.client, owner.id, before!.userProgramId)).toBe(0);
+    // And it starts like any saved program.
+    await activateProgram(owner.client, owner.id, built.programId);
+    expect((await getActiveProgram(owner.client, owner.id))?.programId).toBe(built.programId);
   });
 
   it("does not let users publish custom programs or create them for someone else", async () => {

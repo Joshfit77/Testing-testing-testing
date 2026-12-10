@@ -1,0 +1,2374 @@
+{
+ "note": "Measurements behind docs/animation/PERFORMANCE.md. Chromium, no graphics chip. Two cloud machines were used; nothing is compared across them. The key afterTheFramingCorrection holds a later sitting (3 December) on the second machine: the commit before the framing correction and the commit with it, measured one after the other.",
+ "secondMachine": {
+  "perFrame": {
+   "phase2": {
+    "framesPerExercise": 24,
+    "rounds": 2,
+    "exercises": 217,
+    "engineBundle": {
+     "minifiedBytes": 384843,
+     "gzipBytes": 121182
+    },
+    "summary": {
+     "dpr3": {
+      "megapixels": 1.64,
+      "poseMeanMs": {
+       "median": 0.03,
+       "p90": 0.05,
+       "worst": 0.07,
+       "mean": 0.03
+      },
+      "paintMeanMs": {
+       "median": 0.3,
+       "p90": 0.44,
+       "worst": 1.18,
+       "mean": 0.34
+      },
+      "shownMeanMs": {
+       "median": 10.87,
+       "p90": 12.66,
+       "worst": 15.53,
+       "mean": 11.07
+      },
+      "shownP95Ms": {
+       "median": 11.3,
+       "p90": 13.5,
+       "worst": 17,
+       "mean": 11.66
+      },
+      "exercisesOver16msMean": 0,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "thoracic-open-book 15.53 ms",
+       "chest-supported-row 14.11 ms",
+       "incline-hammer-curl 13.86 ms",
+       "incline-dumbbell-curl 13.76 ms",
+       "air-bike-sprint 13.69 ms"
+      ]
+     },
+     "dpr2": {
+      "megapixels": 0.73,
+      "poseMeanMs": {
+       "median": 0.02,
+       "p90": 0.05,
+       "worst": 0.09,
+       "mean": 0.03
+      },
+      "paintMeanMs": {
+       "median": 0.32,
+       "p90": 0.41,
+       "worst": 0.92,
+       "mean": 0.34
+      },
+      "shownMeanMs": {
+       "median": 6.23,
+       "p90": 7.52,
+       "worst": 8.83,
+       "mean": 6.41
+      },
+      "shownP95Ms": {
+       "median": 6.6,
+       "p90": 8,
+       "worst": 10.6,
+       "mean": 6.84
+      },
+      "exercisesOver16msMean": 0,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "thoracic-open-book 8.83 ms",
+       "decline-bench-press 8.43 ms",
+       "air-bike-sprint 8.22 ms",
+       "chest-supported-row 8.21 ms",
+       "incline-y-raise 8.2 ms"
+      ]
+     },
+     "listThumbnail": {
+      "median": 2.3,
+      "p90": 3.1,
+      "worst": 4.2,
+      "mean": 2.41,
+      "allOfThemMs": 522.3,
+      "scriptTimeOnly": {
+       "median": 1.3,
+       "p90": 2,
+       "worst": 2.7,
+       "mean": 1.4
+      },
+      "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+     }
+    }
+   },
+   "phase3AsFirstBuilt_1d90223d": {
+    "framesPerExercise": 24,
+    "rounds": 2,
+    "exercises": 217,
+    "engineBundle": {
+     "minifiedBytes": 404495,
+     "gzipBytes": 128367
+    },
+    "summary": {
+     "dpr3": {
+      "megapixels": 1.64,
+      "poseMeanMs": {
+       "median": 0.03,
+       "p90": 0.06,
+       "worst": 0.11,
+       "mean": 0.04
+      },
+      "paintMeanMs": {
+       "median": 0.62,
+       "p90": 0.8,
+       "worst": 1.6,
+       "mean": 0.66
+      },
+      "shownMeanMs": {
+       "median": 18.32,
+       "p90": 21.96,
+       "worst": 30.81,
+       "mean": 18.67
+      },
+      "shownP95Ms": {
+       "median": 19.1,
+       "p90": 23.5,
+       "worst": 32.1,
+       "mean": 19.71
+      },
+      "exercisesOver16msMean": 166,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "dumbbell-kickback 30.81 ms",
+       "dumbbell-lying-triceps-extension 29.4 ms",
+       "yoke-carry 29.4 ms",
+       "ez-bar-skull-crusher 28.29 ms",
+       "chest-supported-row 27.95 ms"
+      ]
+     },
+     "dpr2": {
+      "megapixels": 0.73,
+      "poseMeanMs": {
+       "median": 0.03,
+       "p90": 0.05,
+       "worst": 0.1,
+       "mean": 0.03
+      },
+      "paintMeanMs": {
+       "median": 0.6,
+       "p90": 0.78,
+       "worst": 1.37,
+       "mean": 0.63
+      },
+      "shownMeanMs": {
+       "median": 11.56,
+       "p90": 14.17,
+       "worst": 18.02,
+       "mean": 11.62
+      },
+      "shownP95Ms": {
+       "median": 12.2,
+       "p90": 15.4,
+       "worst": 19.5,
+       "mean": 12.39
+      },
+      "exercisesOver16msMean": 3,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "dumbbell-lying-triceps-extension 18.02 ms",
+       "ez-bar-skull-crusher 17.38 ms",
+       "straight-arm-pulldown 17.29 ms",
+       "dumbbell-kickback 16.68 ms",
+       "zone-2-run 15.88 ms"
+      ]
+     },
+     "listThumbnail": {
+      "median": 3.9,
+      "p90": 5.2,
+      "worst": 8,
+      "mean": 4.12,
+      "allOfThemMs": 894.6,
+      "scriptTimeOnly": {
+       "median": 1.8,
+       "p90": 2.8,
+       "worst": 4.9,
+       "mean": 1.95
+      },
+      "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+     }
+    }
+   },
+   "phase3Now": {
+    "framesPerExercise": 24,
+    "rounds": 2,
+    "exercises": 217,
+    "engineBundle": {
+     "minifiedBytes": 405283,
+     "gzipBytes": 128684
+    },
+    "summary": {
+     "dpr3": {
+      "megapixels": 1.64,
+      "poseMeanMs": {
+       "median": 0.03,
+       "p90": 0.06,
+       "worst": 0.1,
+       "mean": 0.04
+      },
+      "paintMeanMs": {
+       "median": 0.63,
+       "p90": 0.85,
+       "worst": 1.52,
+       "mean": 0.67
+      },
+      "shownMeanMs": {
+       "median": 12.96,
+       "p90": 17.12,
+       "worst": 23.92,
+       "mean": 13.44
+      },
+      "shownP95Ms": {
+       "median": 13.9,
+       "p90": 18.7,
+       "worst": 27.3,
+       "mean": 14.64
+      },
+      "exercisesOver16msMean": 24,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "thoracic-open-book 23.92 ms",
+       "yoke-carry 23.74 ms",
+       "couch-stretch 21.33 ms",
+       "barbell-row 21.05 ms",
+       "bench-dip 20.28 ms"
+      ]
+     },
+     "dpr2": {
+      "megapixels": 0.73,
+      "poseMeanMs": {
+       "median": 0.03,
+       "p90": 0.06,
+       "worst": 0.09,
+       "mean": 0.04
+      },
+      "paintMeanMs": {
+       "median": 0.63,
+       "p90": 0.83,
+       "worst": 1.4,
+       "mean": 0.66
+      },
+      "shownMeanMs": {
+       "median": 9.03,
+       "p90": 11.34,
+       "worst": 15.08,
+       "mean": 9.23
+      },
+      "shownP95Ms": {
+       "median": 9.7,
+       "p90": 13.3,
+       "worst": 17.7,
+       "mean": 10.04
+      },
+      "exercisesOver16msMean": 0,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "couch-stretch 15.08 ms",
+       "yoke-carry 15.02 ms",
+       "standing-quad-stretch 13.8 ms",
+       "romanian-deadlift 13.76 ms",
+       "seated-single-arm-dumbbell-shoulder-press 13.46 ms"
+      ]
+     },
+     "listThumbnail": {
+      "median": 4,
+      "p90": 5.3,
+      "worst": 7.2,
+      "mean": 4.17,
+      "allOfThemMs": 905.6,
+      "scriptTimeOnly": {
+       "median": 1.9,
+       "p90": 2.8,
+       "worst": 4.5,
+       "mean": 1.98
+      },
+      "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+     }
+    }
+   }
+  },
+  "stagePaintedAfresh": {
+   "framesPerExercise": 12,
+   "rounds": 2,
+   "exercises": 217,
+   "engineBundle": {
+    "minifiedBytes": 405283,
+    "gzipBytes": 128684
+   },
+   "summary": {
+    "dpr3": {
+     "megapixels": 1.64,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.06,
+      "worst": 0.08,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.6,
+      "p90": 0.75,
+      "worst": 1.65,
+      "mean": 0.63
+     },
+     "shownMeanMs": {
+      "median": 17.48,
+      "p90": 19.9,
+      "worst": 25.14,
+      "mean": 17.6
+     },
+     "shownP95Ms": {
+      "median": 18.2,
+      "p90": 21.3,
+      "worst": 25.7,
+      "mean": 18.39
+     },
+     "exercisesOver16msMean": 148,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "deep-squat-hold 25.14 ms",
+      "chest-supported-row 23.63 ms",
+      "incline-hammer-curl 23.61 ms",
+      "leg-extension 22.33 ms",
+      "reverse-grip-barbell-row 22.2 ms"
+     ]
+    },
+    "dpr2": {
+     "megapixels": 0.73,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.06,
+      "worst": 0.08,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.59,
+      "p90": 0.73,
+      "worst": 1.3,
+      "mean": 0.62
+     },
+     "shownMeanMs": {
+      "median": 10.93,
+      "p90": 12.76,
+      "worst": 15.51,
+      "mean": 10.95
+     },
+     "shownP95Ms": {
+      "median": 11.4,
+      "p90": 13.7,
+      "worst": 18.1,
+      "mean": 11.61
+     },
+     "exercisesOver16msMean": 0,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "deep-squat-hold 15.51 ms",
+      "chest-supported-row 14.8 ms",
+      "incline-dumbbell-curl 14.63 ms",
+      "incline-hammer-curl 14.43 ms",
+      "seated-leg-curl 13.94 ms"
+     ]
+    },
+    "listThumbnail": {
+     "median": 3.6,
+     "p90": 4.5,
+     "worst": 8.8,
+     "mean": 3.74,
+     "allOfThemMs": 811.1,
+     "scriptTimeOnly": {
+      "median": 1.6,
+      "p90": 2.4,
+      "worst": 6.1,
+      "mean": 1.74
+     },
+     "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+    }
+   }
+  },
+  "stageKept": {
+   "framesPerExercise": 12,
+   "rounds": 2,
+   "exercises": 217,
+   "engineBundle": {
+    "minifiedBytes": 405283,
+    "gzipBytes": 128684
+   },
+   "summary": {
+    "dpr3": {
+     "megapixels": 1.64,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.07,
+      "worst": 0.1,
+      "mean": 0.04
+     },
+     "paintMeanMs": {
+      "median": 0.64,
+      "p90": 0.81,
+      "worst": 1.8,
+      "mean": 0.67
+     },
+     "shownMeanMs": {
+      "median": 12.78,
+      "p90": 15.61,
+      "worst": 20.7,
+      "mean": 12.98
+     },
+     "shownP95Ms": {
+      "median": 13.3,
+      "p90": 16.7,
+      "worst": 22.5,
+      "mean": 13.59
+     },
+     "exercisesOver16msMean": 15,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "deep-squat-hold 20.7 ms",
+      "cable-woodchop 20.45 ms",
+      "chest-supported-row 19.67 ms",
+      "tempo-squat 19.44 ms",
+      "battle-rope-waves 19.26 ms"
+     ]
+    },
+    "dpr2": {
+     "megapixels": 0.73,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.06,
+      "worst": 0.11,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.6,
+      "p90": 0.73,
+      "worst": 1.39,
+      "mean": 0.62
+     },
+     "shownMeanMs": {
+      "median": 8.79,
+      "p90": 10.77,
+      "worst": 14.08,
+      "mean": 8.77
+     },
+     "shownP95Ms": {
+      "median": 9.2,
+      "p90": 12,
+      "worst": 17.1,
+      "mean": 9.32
+     },
+     "exercisesOver16msMean": 0,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "rear-delt-fly 14.08 ms",
+      "deep-squat-hold 12.91 ms",
+      "bench-dip 12.44 ms",
+      "chest-supported-row 12.26 ms",
+      "incline-dumbbell-curl 12.25 ms"
+     ]
+    },
+    "listThumbnail": {
+     "median": 3.8,
+     "p90": 4.8,
+     "worst": 7.6,
+     "mean": 3.94,
+     "allOfThemMs": 855.3,
+     "scriptTimeOnly": {
+      "median": 1.7,
+      "p90": 2.6,
+      "worst": 4.7,
+      "mean": 1.88
+     },
+     "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+    }
+   }
+  },
+  "thumbnailParts": {
+   "exercises": 23,
+   "medianMs": {
+    "firstGet": 1.3,
+    "getCached": 0,
+    "compile": 0,
+    "bounds": 0.87,
+    "pose": 0.02,
+    "drawCalls": 0.84,
+    "drawShown": 3.14,
+    "paintOnly": 2.22,
+    "shownNoFloor": 3.19,
+    "classicShown": 0.52
+   }
+  },
+  "inTheApp": {
+   "measuredAt": "2026-12-03T01:49:17.099Z",
+   "device": "Chromium, 390 x 844 CSS px at 3x pixel density (iPhone-sized), canvases drawn on the processor: no graphics chip in this machine",
+   "engineFile": [
+    {
+     "file": "5833.b45850d4bcb3ffc1.js",
+     "kilobytes": 232,
+     "gzipKilobytes": 74.2
+    }
+   ],
+   "engineDownloadedOnHome": false,
+   "player": {
+    "back-squat": {
+     "readyMs": 473,
+     "playing": {
+      "fps": 56.4,
+      "slowFramesPct": 1.2,
+      "p95GapMs": 33.3,
+      "worstGapMs": 33.4
+     },
+     "playingProcessorSlowed4x": {
+      "fps": 22,
+      "slowFramesPct": 63.2,
+      "p95GapMs": 66.7,
+      "worstGapMs": 83.4
+     },
+     "canvas": {
+      "backing": "1068 x 1110",
+      "megabytes": 4.5,
+      "quality": "full"
+     },
+     "quality": {
+      "afterSettling": "full",
+      "after10sPlaying": "full",
+      "afterOneLongPause": "full",
+      "afterProcessorSlowed4x": "reduced"
+     },
+     "jsHeapMb": {
+      "after12sPlaying": 6.76,
+      "after43sPlaying": 6.73,
+      "growth": -0.03
+     }
+    },
+    "dumbbell-curl": {
+     "readyMs": 419,
+     "playing": {
+      "fps": 60,
+      "slowFramesPct": 0,
+      "p95GapMs": 16.7,
+      "worstGapMs": 16.8
+     },
+     "playingProcessorSlowed4x": {
+      "fps": 28.6,
+      "slowFramesPct": 30.4,
+      "p95GapMs": 50,
+      "worstGapMs": 66.7
+     },
+     "canvas": {
+      "backing": "1068 x 954",
+      "megabytes": 3.9,
+      "quality": "full"
+     },
+     "quality": {
+      "afterSettling": "full",
+      "after10sPlaying": "full",
+      "afterOneLongPause": "full",
+      "afterProcessorSlowed4x": "reduced"
+     },
+     "jsHeapMb": {
+      "after12sPlaying": 6.68,
+      "after43sPlaying": 6.67,
+      "growth": -0.01
+     }
+    },
+    "pro-agility-shuttle": {
+     "readyMs": 432,
+     "playing": {
+      "fps": 60,
+      "slowFramesPct": 0,
+      "p95GapMs": 16.7,
+      "worstGapMs": 16.8
+     },
+     "playingProcessorSlowed4x": {
+      "fps": 29.1,
+      "slowFramesPct": 32.9,
+      "p95GapMs": 50,
+      "worstGapMs": 66.7
+     },
+     "canvas": {
+      "backing": "1068 x 1110",
+      "megabytes": 4.5,
+      "quality": "full"
+     },
+     "quality": {
+      "afterSettling": "full",
+      "after10sPlaying": "full",
+      "afterOneLongPause": "full",
+      "afterProcessorSlowed4x": "reduced"
+     },
+     "jsHeapMb": {
+      "after12sPlaying": 7.05,
+      "after43sPlaying": 7.06,
+      "growth": 0.01
+     }
+    },
+    "kettlebell-swing": {
+     "readyMs": 322,
+     "playing": {
+      "fps": 59.9,
+      "slowFramesPct": 0.2,
+      "p95GapMs": 16.8,
+      "worstGapMs": 33.4
+     },
+     "playingProcessorSlowed4x": {
+      "fps": 20.6,
+      "slowFramesPct": 63.8,
+      "p95GapMs": 83.3,
+      "worstGapMs": 100
+     },
+     "canvas": {
+      "backing": "1068 x 1110",
+      "megabytes": 4.5,
+      "quality": "full"
+     },
+     "quality": {
+      "afterSettling": "full",
+      "after10sPlaying": "full",
+      "afterOneLongPause": "full",
+      "afterProcessorSlowed4x": "reduced"
+     },
+     "jsHeapMb": {
+      "after12sPlaying": 6.84,
+      "after43sPlaying": 6.84,
+      "growth": 0
+     }
+    }
+   },
+   "openingExercisesInARow": {
+    "opened": 72,
+    "jsHeapMb": {
+     "start": 6.41,
+     "every12Pages": [
+      7.86,
+      8,
+      8.42,
+      8.29,
+      8.73,
+      8.58
+     ],
+     "end": 8.48,
+     "growth": 2.07,
+     "perExercise": 0.029
+    },
+    "thenTheSameTwoPagesAgain": {
+     "visits": 72,
+     "jsHeapMb": {
+      "start": 8.48,
+      "every8Visits": [
+       7.88,
+       7.99,
+       7.99,
+       7.99,
+       7.99,
+       7.98,
+       7.98,
+       7.98,
+       7.98
+      ],
+      "end": 7.98,
+      "growth": -0.5,
+      "perVisit": -0.007
+     },
+     "elementsStillAlive": {
+      "before": {
+       "elements": 218,
+       "offPage": 2,
+       "offPageCanvases": 2,
+       "mostCommonOffPage": [
+        "canvas x2"
+       ]
+      },
+      "after": {
+       "elements": 214,
+       "offPage": 1,
+       "offPageCanvases": 1,
+       "mostCommonOffPage": [
+        "canvas x1"
+       ]
+      }
+     }
+    },
+    "controlTwoPagesWithNoExercise": {
+     "pages": [
+      "/nutrition",
+      "/profile"
+     ],
+     "visits": 72,
+     "jsHeapMb": {
+      "start": 9.86,
+      "every8Visits": [
+       10.04,
+       10.15,
+       10.17,
+       10.21,
+       10.21,
+       10.22,
+       10.24,
+       10.27,
+       10.26
+      ],
+      "end": 10.26,
+      "growth": 0.4,
+      "perVisit": 0.006
+     },
+     "elementsStillAlive": {
+      "before": {
+       "elements": 739,
+       "offPage": 2,
+       "offPageCanvases": 1,
+       "mostCommonOffPage": [
+        "input x1",
+        "canvas x1"
+       ]
+      },
+      "after": {
+       "elements": 739,
+       "offPage": 2,
+       "offPageCanvases": 1,
+       "mostCommonOffPage": [
+        "canvas x1",
+        "input x1"
+       ]
+      }
+     }
+    },
+    "playersOnTheLastExercisePage": 1,
+    "canvasesOnTheLastExercisePage": 1
+   },
+   "drawingCallsIn2Seconds": {
+    "playingOnScreen": 39627,
+    "scrolledOffScreen": 0,
+    "backOnScreen": 40293,
+    "tabHidden": 0,
+    "paused": 0
+   },
+   "canvasPixelsHeldByThePlayer": {
+    "whilePlaying": {
+     "canvases": 3,
+     "megabytes": 9.3,
+     "sizes": [
+      "1068 x 1110",
+      "1068 x 1110",
+      "300 x 206"
+     ]
+    },
+    "afterPause": {
+     "canvases": 2,
+     "megabytes": 4.8,
+     "sizes": [
+      "1068 x 1110",
+      "300 x 206"
+     ]
+    }
+   },
+   "exerciseList": {
+    "rows": 229,
+    "engineDownloaded": true,
+    "thumbnailsAtLoad": {
+     "drawnCanvases": 7,
+     "megabytes": 0.5,
+     "allCanvases": 229,
+     "holdingPixels": {
+      "canvases": 8,
+      "megabytes": 0.7,
+      "sizes": [
+       "300 x 150",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126"
+      ]
+     }
+    },
+    "scrolling": {
+     "screensScrolled": 22,
+     "seconds": 12.7,
+     "fps": 46.3,
+     "slowFramesPct": 4.5,
+     "p95GapMs": 33.4,
+     "worstGapMs": 183.3
+    },
+    "thumbnailsAtTheBottomAfterScrollingWholeList": {
+     "drawnCanvases": 229,
+     "megabytes": 2.9,
+     "allCanvases": 229,
+     "holdingPixels": {
+      "canvases": 38,
+      "megabytes": 3.1,
+      "sizes": [
+       "300 x 150",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126"
+      ]
+     }
+    },
+    "thumbnailsBackAtTheTop": {
+     "drawnCanvases": 229,
+     "megabytes": 2.5,
+     "allCanvases": 229,
+     "holdingPixels": {
+      "canvases": 33,
+      "megabytes": 2.7,
+      "sizes": [
+       "300 x 150",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126",
+       "162 x 126"
+      ]
+     },
+     "blankThumbnailsOnScreen": 0
+    },
+    "jsHeapMb": {
+     "atLoad": 7.31,
+     "afterScroll": 11.42,
+     "growth": 4.11
+    },
+    "drawingCallsIn2SecondsAtRest": 0
+   }
+  },
+  "stepDownInSharpness": {
+   "firstRule": [
+    {
+     "back-squat": {
+      "readyMs": 400,
+      "playing": {
+       "fps": 59.4,
+       "slowFramesPct": 0.2,
+       "p95GapMs": 16.8,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 20,
+       "slowFramesPct": 83.6,
+       "p95GapMs": 66.7,
+       "worstGapMs": 83.4
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.62,
+       "after43sPlaying": 6.73,
+       "growth": 0.11
+      }
+     },
+     "dumbbell-curl": {
+      "readyMs": 432,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.8,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 28,
+       "slowFramesPct": 28.8,
+       "p95GapMs": 50.1,
+       "worstGapMs": 83.3
+      },
+      "canvas": {
+       "backing": "1068 x 954",
+       "megabytes": 3.9,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.63,
+       "after43sPlaying": 6.67,
+       "growth": 0.04
+      }
+     },
+     "pro-agility-shuttle": {
+      "readyMs": 350,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.7,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 30,
+       "slowFramesPct": 27.7,
+       "p95GapMs": 50,
+       "worstGapMs": 66.7
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.84,
+       "after43sPlaying": 7.03,
+       "growth": 0.19
+      }
+     },
+     "kettlebell-swing": {
+      "readyMs": 323,
+      "playing": {
+       "fps": 59.6,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.8,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 25.2,
+       "slowFramesPct": 49,
+       "p95GapMs": 50.1,
+       "worstGapMs": 66.8
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.85,
+       "after43sPlaying": 6.86,
+       "growth": 0.01
+      }
+     }
+    },
+    {
+     "back-squat": {
+      "readyMs": 534,
+      "playing": {
+       "fps": 58.3,
+       "slowFramesPct": 0.7,
+       "p95GapMs": 16.8,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 20.7,
+       "slowFramesPct": 82.2,
+       "p95GapMs": 66.7,
+       "worstGapMs": 83.4
+      },
+      "canvas": {
+       "backing": "712 x 740",
+       "megabytes": 2,
+       "quality": "reduced"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "reduced",
+       "afterOneLongPause": "reduced",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.97,
+       "after43sPlaying": 6.72,
+       "growth": -0.25
+      }
+     },
+     "dumbbell-curl": {
+      "readyMs": 489,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.7,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 26.7,
+       "slowFramesPct": 35.1,
+       "p95GapMs": 66.6,
+       "worstGapMs": 83.4
+      },
+      "canvas": {
+       "backing": "1068 x 954",
+       "megabytes": 3.9,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.68,
+       "after43sPlaying": 6.66,
+       "growth": -0.02
+      }
+     },
+     "pro-agility-shuttle": {
+      "readyMs": 351,
+      "playing": {
+       "fps": 59.9,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.8,
+       "worstGapMs": 33.3
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 31.7,
+       "slowFramesPct": 22.6,
+       "p95GapMs": 50,
+       "worstGapMs": 66.7
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 7.03,
+       "after43sPlaying": 7.02,
+       "growth": -0.01
+      }
+     },
+     "kettlebell-swing": {
+      "readyMs": 336,
+      "playing": {
+       "fps": 59.5,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.8,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 23.3,
+       "slowFramesPct": 54.7,
+       "p95GapMs": 66.7,
+       "worstGapMs": 83.4
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.83,
+       "after43sPlaying": 6.84,
+       "growth": 0.01
+      }
+     }
+    }
+   ],
+   "ruleNow": [
+    {
+     "back-squat": {
+      "readyMs": 473,
+      "playing": {
+       "fps": 56.4,
+       "slowFramesPct": 1.2,
+       "p95GapMs": 33.3,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 22,
+       "slowFramesPct": 63.2,
+       "p95GapMs": 66.7,
+       "worstGapMs": 83.4
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.76,
+       "after43sPlaying": 6.73,
+       "growth": -0.03
+      }
+     },
+     "dumbbell-curl": {
+      "readyMs": 419,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.7,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 28.6,
+       "slowFramesPct": 30.4,
+       "p95GapMs": 50,
+       "worstGapMs": 66.7
+      },
+      "canvas": {
+       "backing": "1068 x 954",
+       "megabytes": 3.9,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.68,
+       "after43sPlaying": 6.67,
+       "growth": -0.01
+      }
+     },
+     "pro-agility-shuttle": {
+      "readyMs": 432,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.7,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 29.1,
+       "slowFramesPct": 32.9,
+       "p95GapMs": 50,
+       "worstGapMs": 66.7
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 7.05,
+       "after43sPlaying": 7.06,
+       "growth": 0.01
+      }
+     },
+     "kettlebell-swing": {
+      "readyMs": 322,
+      "playing": {
+       "fps": 59.9,
+       "slowFramesPct": 0.2,
+       "p95GapMs": 16.8,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 20.6,
+       "slowFramesPct": 63.8,
+       "p95GapMs": 83.3,
+       "worstGapMs": 100
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.84,
+       "after43sPlaying": 6.84,
+       "growth": 0
+      }
+     }
+    },
+    {
+     "back-squat": {
+      "readyMs": 446,
+      "playing": {
+       "fps": 53.7,
+       "slowFramesPct": 2.6,
+       "p95GapMs": 33.3,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 19.6,
+       "slowFramesPct": 79.7,
+       "p95GapMs": 83.3,
+       "worstGapMs": 116.7
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.79,
+       "after43sPlaying": 6.72,
+       "growth": -0.07
+      }
+     },
+     "dumbbell-curl": {
+      "readyMs": 332,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.8,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 27.9,
+       "slowFramesPct": 32.9,
+       "p95GapMs": 50.1,
+       "worstGapMs": 83.4
+      },
+      "canvas": {
+       "backing": "1068 x 954",
+       "megabytes": 3.9,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.68,
+       "after43sPlaying": 6.61,
+       "growth": -0.07
+      }
+     },
+     "pro-agility-shuttle": {
+      "readyMs": 403,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.8,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 28.8,
+       "slowFramesPct": 33.8,
+       "p95GapMs": 50,
+       "worstGapMs": 66.7
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.9,
+       "after43sPlaying": 7.04,
+       "growth": 0.14
+      }
+     },
+     "kettlebell-swing": {
+      "readyMs": 355,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.7,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 23.7,
+       "slowFramesPct": 59.1,
+       "p95GapMs": 66.7,
+       "worstGapMs": 83.4
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.84,
+       "after43sPlaying": 6.82,
+       "growth": -0.02
+      }
+     }
+    },
+    {
+     "back-squat": {
+      "readyMs": 451,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.7,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 18.7,
+       "slowFramesPct": 86.2,
+       "p95GapMs": 83.4,
+       "worstGapMs": 133.3
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.7,
+       "after43sPlaying": 6.61,
+       "growth": -0.09
+      }
+     },
+     "dumbbell-curl": {
+      "readyMs": 361,
+      "playing": {
+       "fps": 58.1,
+       "slowFramesPct": 0.7,
+       "p95GapMs": 16.8,
+       "worstGapMs": 33.4
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 26,
+       "slowFramesPct": 42.5,
+       "p95GapMs": 50.1,
+       "worstGapMs": 66.7
+      },
+      "canvas": {
+       "backing": "1068 x 954",
+       "megabytes": 3.9,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.7,
+       "after43sPlaying": 6.68,
+       "growth": -0.02
+      }
+     },
+     "pro-agility-shuttle": {
+      "readyMs": 482,
+      "playing": {
+       "fps": 60,
+       "slowFramesPct": 0,
+       "p95GapMs": 16.7,
+       "worstGapMs": 16.8
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 26.5,
+       "slowFramesPct": 43.6,
+       "p95GapMs": 50.1,
+       "worstGapMs": 83.3
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 7.04,
+       "after43sPlaying": 6.96,
+       "growth": -0.08
+      }
+     },
+     "kettlebell-swing": {
+      "readyMs": 355,
+      "playing": {
+       "fps": 59.6,
+       "slowFramesPct": 0.2,
+       "p95GapMs": 16.7,
+       "worstGapMs": 50
+      },
+      "playingProcessorSlowed4x": {
+       "fps": 21.8,
+       "slowFramesPct": 72.6,
+       "p95GapMs": 66.7,
+       "worstGapMs": 83.3
+      },
+      "canvas": {
+       "backing": "1068 x 1110",
+       "megabytes": 4.5,
+       "quality": "full"
+      },
+      "quality": {
+       "afterSettling": "full",
+       "after10sPlaying": "full",
+       "afterOneLongPause": "full",
+       "afterProcessorSlowed4x": "reduced"
+      },
+      "jsHeapMb": {
+       "after12sPlaying": 6.83,
+       "after43sPlaying": 6.86,
+       "growth": 0.03
+      }
+     }
+    }
+   ]
+  }
+ },
+ "firstMachine": {
+  "perFrame": {
+   "phase3Now": {
+    "framesPerExercise": 24,
+    "rounds": 2,
+    "exercises": 217,
+    "engineBundle": {
+     "minifiedBytes": 405283,
+     "gzipBytes": 128684
+    },
+    "summary": {
+     "dpr3": {
+      "megapixels": 1.64,
+      "poseMeanMs": {
+       "median": 0.05,
+       "p90": 0.08,
+       "worst": 0.13,
+       "mean": 0.05
+      },
+      "paintMeanMs": {
+       "median": 0.81,
+       "p90": 0.98,
+       "worst": 2.18,
+       "mean": 0.85
+      },
+      "shownMeanMs": {
+       "median": 17.4,
+       "p90": 20.99,
+       "worst": 27.03,
+       "mean": 17.36
+      },
+      "shownP95Ms": {
+       "median": 18.1,
+       "p90": 22.5,
+       "worst": 30.2,
+       "mean": 18.34
+      },
+      "exercisesOver16msMean": 129,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "deep-squat-hold 27.03 ms",
+       "chest-supported-row 25.43 ms",
+       "incline-hammer-curl 24.55 ms",
+       "incline-dumbbell-curl 23.92 ms",
+       "thoracic-open-book 23.91 ms"
+      ]
+     },
+     "dpr2": {
+      "megapixels": 0.73,
+      "poseMeanMs": {
+       "median": 0.04,
+       "p90": 0.07,
+       "worst": 0.13,
+       "mean": 0.04
+      },
+      "paintMeanMs": {
+       "median": 0.76,
+       "p90": 0.91,
+       "worst": 1.54,
+       "mean": 0.8
+      },
+      "shownMeanMs": {
+       "median": 11.8,
+       "p90": 14.19,
+       "worst": 17.77,
+       "mean": 11.71
+      },
+      "shownP95Ms": {
+       "median": 12.3,
+       "p90": 14.9,
+       "worst": 22.2,
+       "mean": 12.3
+      },
+      "exercisesOver16msMean": 4,
+      "exercisesOver33msMean": 0,
+      "slowest": [
+       "yoke-carry 17.77 ms",
+       "deep-squat-hold 17.68 ms",
+       "chest-supported-row 17.14 ms",
+       "dumbbell-bent-over-row 16.98 ms",
+       "incline-hammer-curl 16.41 ms"
+      ]
+     },
+     "listThumbnail": {
+      "median": 4.8,
+      "p90": 6.3,
+      "worst": 11.2,
+      "mean": 5,
+      "allOfThemMs": 1084.9,
+      "scriptTimeOnly": {
+       "median": 2.2,
+       "p90": 3.5,
+       "worst": 7.2,
+       "mean": 2.37
+      },
+      "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+     }
+    }
+   }
+  },
+  "listScrolling": {
+   "No thumbnails drawn at all (control)": [
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.7,
+      "fps": 52.3,
+      "slowFramesPct": 2.8,
+      "p95GapMs": 16.8,
+      "worstGapMs": 183.4
+     },
+     "atTheBottom": {
+      "drawnCanvases": 0,
+      "megabytes": 0,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 0,
+       "megabytes": 0
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 0,
+      "megabytes": 0,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 0,
+       "megabytes": 0
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.6,
+      "fps": 52,
+      "slowFramesPct": 2.9,
+      "p95GapMs": 16.8,
+      "worstGapMs": 183.4
+     },
+     "atTheBottom": {
+      "drawnCanvases": 0,
+      "megabytes": 0,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 0,
+       "megabytes": 0
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 0,
+      "megabytes": 0,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 0,
+       "megabytes": 0
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.6,
+      "fps": 53.2,
+      "slowFramesPct": 2.8,
+      "p95GapMs": 16.8,
+      "worstGapMs": 133.3
+     },
+     "atTheBottom": {
+      "drawnCanvases": 0,
+      "megabytes": 0,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 0,
+       "megabytes": 0
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 0,
+      "megabytes": 0,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 0,
+       "megabytes": 0
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    }
+   ],
+   "Phase 3 as first built: drawn on arrival, never released": [
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 13.2,
+      "fps": 44,
+      "slowFramesPct": 7.4,
+      "p95GapMs": 50,
+      "worstGapMs": 250
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 17.8,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 230,
+       "megabytes": 18
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 17.8,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 230,
+       "megabytes": 18
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.9,
+      "fps": 47.8,
+      "slowFramesPct": 3.7,
+      "p95GapMs": 33.3,
+      "worstGapMs": 200
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 17.8,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 230,
+       "megabytes": 18
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 17.8,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 230,
+       "megabytes": 18
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 13.4,
+      "fps": 43.1,
+      "slowFramesPct": 4.8,
+      "p95GapMs": 33.4,
+      "worstGapMs": 216.6
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 17.8,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 230,
+       "megabytes": 18
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 17.8,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 230,
+       "megabytes": 18
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    }
+   ],
+   "Drawn on arrival, far-away pictures released (kept)": [
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.8,
+      "fps": 45.2,
+      "slowFramesPct": 5.3,
+      "p95GapMs": 33.4,
+      "worstGapMs": 216.7
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.3,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 31,
+       "megabytes": 2.5
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.7,
+      "fps": 46.3,
+      "slowFramesPct": 3.8,
+      "p95GapMs": 33.4,
+      "worstGapMs": 283.4
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.4,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 32,
+       "megabytes": 2.6
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.9,
+      "fps": 45.7,
+      "slowFramesPct": 4.5,
+      "p95GapMs": 33.4,
+      "worstGapMs": 200
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.4,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 32,
+       "megabytes": 2.6
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 13.1,
+      "fps": 46.3,
+      "slowFramesPct": 3.8,
+      "p95GapMs": 33.4,
+      "worstGapMs": 166.6
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.5,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 33,
+       "megabytes": 2.7
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.8,
+      "fps": 46.9,
+      "slowFramesPct": 5.1,
+      "p95GapMs": 50,
+      "worstGapMs": 166.7
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.5,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 33,
+       "megabytes": 2.7
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.9,
+      "fps": 47.5,
+      "slowFramesPct": 5,
+      "p95GapMs": 33.4,
+      "worstGapMs": 166.6
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.3,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 31,
+       "megabytes": 2.5
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    }
+   ],
+   "Spread over frames, 6 ms of script a frame (removed)": [
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.9,
+      "fps": 39.5,
+      "slowFramesPct": 11.3,
+      "p95GapMs": 66.7,
+      "worstGapMs": 216.7
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.5,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 33,
+       "megabytes": 2.7
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.8,
+      "fps": 47.5,
+      "slowFramesPct": 7.5,
+      "p95GapMs": 33.4,
+      "worstGapMs": 199.9
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.5,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 33,
+       "megabytes": 2.7
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.6,
+      "fps": 45.4,
+      "slowFramesPct": 6.5,
+      "p95GapMs": 33.4,
+      "worstGapMs": 250.1
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.5,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 33,
+       "megabytes": 2.7
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    }
+   ],
+   "Spread over frames, 3 ms a frame, only rows still on screen (removed)": [
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 12.9,
+      "fps": 45.2,
+      "slowFramesPct": 7.2,
+      "p95GapMs": 50,
+      "worstGapMs": 216.7
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.2,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 29,
+       "megabytes": 2.4
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 13,
+      "fps": 43.4,
+      "slowFramesPct": 8.9,
+      "p95GapMs": 33.5,
+      "worstGapMs": 250
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.3,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 31,
+       "megabytes": 2.5
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    },
+    {
+     "scrolling": {
+      "screensScrolled": 22,
+      "seconds": 13.2,
+      "fps": 41.3,
+      "slowFramesPct": 10.8,
+      "p95GapMs": 50,
+      "worstGapMs": 249.9
+     },
+     "atTheBottom": {
+      "drawnCanvases": 229,
+      "megabytes": 2.9,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 38,
+       "megabytes": 3.1
+      }
+     },
+     "backAtTheTop": {
+      "drawnCanvases": 229,
+      "megabytes": 2.3,
+      "allCanvases": 229,
+      "holdingPixels": {
+       "canvases": 30,
+       "megabytes": 2.4
+      },
+      "blankThumbnailsOnScreen": 0
+     }
+    }
+   ]
+  }
+ },
+ "samePixels": {
+  "keptStageAgainstPaintedAfresh": {
+   "exercises": 217,
+   "framesCompared": 20832,
+   "exercisesWithAnyDifference": 0
+  },
+  "thisCodeAgainst_1d90223d": {
+   "exercises": 217,
+   "framesCompared": 20832,
+   "exercisesWithAnyDifference": 0
+  }
+ },
+ "afterTheFramingCorrection": {
+  "note": "One sitting, both commits measured back to back with scripts/exercise-review/measure-draw-cost.mjs (--frames=24 --rounds=2, 390x468). 'before' is the same code as secondMachine.perFrame.phase3Now, measured some hours later: the difference between those two is how much this machine varies between sittings. The pixel comparison is each exercise's main view at 48 moments and two sharpness levels.",
+  "before_35b4f349": {
+   "engineBundle": {
+    "minifiedBytes": 405353,
+    "gzipBytes": 128716
+   },
+   "framesPerExercise": 24,
+   "rounds": 2,
+   "exercises": 217,
+   "summary": {
+    "dpr3": {
+     "megapixels": 1.64,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.08,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.58,
+      "p90": 0.7,
+      "worst": 1.52,
+      "mean": 0.61
+     },
+     "shownMeanMs": {
+      "median": 12.39,
+      "p90": 14.82,
+      "worst": 20.05,
+      "mean": 12.44
+     },
+     "shownP95Ms": {
+      "median": 12.8,
+      "p90": 15.8,
+      "worst": 24.5,
+      "mean": 13.01
+     },
+     "exercisesOver16msMean": 9,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "deep-squat-hold 20.05 ms",
+      "chest-supported-row 19.06 ms",
+      "thoracic-open-book 17.65 ms",
+      "seated-leg-curl 17.48 ms",
+      "couch-stretch 17.26 ms"
+     ]
+    },
+    "dpr2": {
+     "megapixels": 0.73,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.07,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.59,
+      "p90": 0.7,
+      "worst": 1.26,
+      "mean": 0.61
+     },
+     "shownMeanMs": {
+      "median": 8.66,
+      "p90": 10.44,
+      "worst": 14.37,
+      "mean": 8.59
+     },
+     "shownP95Ms": {
+      "median": 9,
+      "p90": 10.9,
+      "worst": 14.9,
+      "mean": 8.98
+     },
+     "exercisesOver16msMean": 0,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "trap-bar-jump 14.37 ms",
+      "deep-squat-hold 13.07 ms",
+      "chest-supported-row 12.27 ms",
+      "incline-dumbbell-curl 11.82 ms",
+      "incline-hammer-curl 11.62 ms"
+     ]
+    },
+    "listThumbnail": {
+     "median": 3.8,
+     "p90": 5.2,
+     "worst": 8.8,
+     "mean": 4,
+     "allOfThemMs": 868.7,
+     "scriptTimeOnly": {
+      "median": 1.8,
+      "p90": 2.7,
+      "worst": 5.2,
+      "mean": 1.94
+     },
+     "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+    }
+   },
+   "reframedAgainstOthers": {
+    "dpr3": {
+     "reframedMeanMs": 13.58,
+     "reframedCount": 16,
+     "otherMeanMs": 12.35,
+     "otherCount": 201
+    },
+    "dpr2": {
+     "reframedMeanMs": 9.27,
+     "reframedCount": 16,
+     "otherMeanMs": 8.53,
+     "otherCount": 201
+    }
+   }
+  },
+  "after_253c99a8": {
+   "engineBundle": {
+    "minifiedBytes": 406602,
+    "gzipBytes": 129275
+   },
+   "framesPerExercise": 24,
+   "rounds": 2,
+   "exercises": 217,
+   "summary": {
+    "dpr3": {
+     "megapixels": 1.64,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.1,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.59,
+      "p90": 0.75,
+      "worst": 1.54,
+      "mean": 0.63
+     },
+     "shownMeanMs": {
+      "median": 12.42,
+      "p90": 15.26,
+      "worst": 21.35,
+      "mean": 12.55
+     },
+     "shownP95Ms": {
+      "median": 12.9,
+      "p90": 16.3,
+      "worst": 22.6,
+      "mean": 13.2
+     },
+     "exercisesOver16msMean": 11,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "yoke-carry 21.35 ms",
+      "deep-squat-hold 20.22 ms",
+      "chest-supported-row 18.54 ms",
+      "atlas-stone-load 18.02 ms",
+      "incline-hammer-curl 17.89 ms"
+     ]
+    },
+    "dpr2": {
+     "megapixels": 0.73,
+     "poseMeanMs": {
+      "median": 0.03,
+      "p90": 0.05,
+      "worst": 0.11,
+      "mean": 0.03
+     },
+     "paintMeanMs": {
+      "median": 0.6,
+      "p90": 0.81,
+      "worst": 1.32,
+      "mean": 0.63
+     },
+     "shownMeanMs": {
+      "median": 8.66,
+      "p90": 10.77,
+      "worst": 15.07,
+      "mean": 8.72
+     },
+     "shownP95Ms": {
+      "median": 9,
+      "p90": 11.4,
+      "worst": 18,
+      "mean": 9.17
+     },
+     "exercisesOver16msMean": 0,
+     "exercisesOver33msMean": 0,
+     "slowest": [
+      "yoke-carry 15.07 ms",
+      "acceleration-sprint 14.37 ms",
+      "deep-squat-hold 13.95 ms",
+      "incline-plank 13.55 ms",
+      "flying-sprint 13.53 ms"
+     ]
+    },
+    "listThumbnail": {
+     "median": 4,
+     "p90": 5.6,
+     "worst": 10.8,
+     "mean": 4.28,
+     "allOfThemMs": 928.9,
+     "scriptTimeOnly": {
+      "median": 2,
+      "p90": 3.3,
+      "worst": 8,
+      "mean": 2.23
+     },
+     "note": "one row's still at 56 x 44 CSS px and 3x density, best of three; scriptTimeOnly is the drawing calls without the painting that follows them"
+    }
+   },
+   "reframedAgainstOthers": {
+    "dpr3": {
+     "reframedMeanMs": 13.09,
+     "reframedCount": 16,
+     "otherMeanMs": 12.51,
+     "otherCount": 201
+    },
+    "dpr2": {
+     "reframedMeanMs": 9.01,
+     "reframedCount": 16,
+     "otherMeanMs": 8.7,
+     "otherCount": 201
+    }
+   }
+  },
+  "samePixels_253c99a8_against_1d90223d": {
+   "exercises": 217,
+   "framesCompared": 20832,
+   "exercisesWithAnyDifference": 16,
+   "different": [
+    "back-squat",
+    "bench-press",
+    "cable-chest-fly",
+    "cable-crunch",
+    "cable-lateral-raise",
+    "cable-woodchop",
+    "close-grip-bench-press",
+    "decline-bench-press",
+    "face-pull",
+    "incline-barbell-bench-press",
+    "paused-bench-press",
+    "pin-press",
+    "standing-cable-row",
+    "straight-arm-pulldown",
+    "tempo-bench-press",
+    "thoracic-open-book"
+   ],
+   "note": "The 16 are the exercises the framing correction re-frames at this size; the other 201 are identical in every frame."
+  }
+ }
+}

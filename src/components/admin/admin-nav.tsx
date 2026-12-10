@@ -7,6 +7,11 @@ const LINKS = [
   ["/admin/categories", "Categories"],
   ["/admin/content", "Content"],
   ["/admin/subscriptions", "Subscriptions"],
+  ["/admin/ai-costs", "AI costs"],
+  ["/admin/ai-budget", "AI budget"],
+  ["/admin/ai-live", "Live AI"],
+  ["/admin/biblical-ai", "Biblical AI"],
+  ["/admin/reports", "Reports"],
   ["/admin/flags", "Feature flags"],
 ] as const;
 

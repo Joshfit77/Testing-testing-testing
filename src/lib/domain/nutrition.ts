@@ -37,12 +37,42 @@ export function caloriesFromMacros(m: Pick<Macros, "protein_g" | "carbs_g" | "fa
   return Math.round(m.protein_g * 4 + m.carbs_g * 4 + m.fat_g * 9);
 }
 
-export type Sex = "male" | "female" | "unspecified";
+/** What a member can choose: Male or Female (Phase 2). */
+export const BIOLOGICAL_SEXES = ["male", "female"] as const;
+export type BiologicalSex = (typeof BIOLOGICAL_SEXES)[number];
+/**
+ * What an account can hold. "unspecified" was an onboarding answer ("Prefer not to say") until Phase 2. Accounts that
+ * gave it, or never answered, keep what they have: it can no longer be chosen, and nothing assigns Male or Female for
+ * them. Where a calculation depends on it, the member is asked (sexForEstimates, calorieBudget's `basis`).
+ */
+export type Sex = BiologicalSex | "unspecified";
 
-/** Resting energy (kcal/day) by the Mifflin-St Jeor equation. "unspecified" uses the midpoint. */
-export function mifflinStJeor(weightKg: number, heightCm: number, age: number, sex: Sex): number {
+export function isBiologicalSex(v: unknown): v is BiologicalSex {
+  return v === "male" || v === "female";
+}
+
+/** Male or Female when the account has one; null for an older account without it. Never a guess. */
+export function sexForEstimates(v: unknown): BiologicalSex | null {
+  return isBiologicalSex(v) ? v : null;
+}
+
+/** Why the app asks, in the member's words: shown wherever the question is. */
+export const BIOLOGICAL_SEX_PURPOSE =
+  "Used for physiological estimates only: your resting energy and calorie budget, the lowest daily calories we suggest, and the strength standards your lifts start out compared with.";
+
+/** The Mifflin-St Jeor constants: +5 for men, −161 for women. */
+const MIFFLIN_MALE = 5;
+const MIFFLIN_FEMALE = -161;
+/** How far apart the male and female resting estimates are for the same weight, height and age (kcal/day). */
+export const MIFFLIN_SEX_GAP = MIFFLIN_MALE - MIFFLIN_FEMALE;
+
+/**
+ * Resting energy (kcal/day) by the Mifflin-St Jeor equation. Without Male or Female (an older account) it returns the
+ * midpoint of the two, which is neither person's estimate: callers say so and show the range (calorieBudget).
+ */
+export function mifflinStJeor(weightKg: number, heightCm: number, age: number, sex: Sex | null | undefined): number {
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
-  return base + (sex === "male" ? 5 : sex === "female" ? -161 : -78);
+  return base + (sex === "male" ? MIFFLIN_MALE : sex === "female" ? MIFFLIN_FEMALE : (MIFFLIN_MALE + MIFFLIN_FEMALE) / 2);
 }
 
 /** Activity multiplier from weekly training days. */
@@ -97,4 +127,34 @@ function clamp(n: number, min: number, max: number) {
 }
 function round1(n: number) {
   return Math.round(n * 10) / 10;
+}
+
+export interface NutrientTotal {
+  total: number;
+  /** Items that reported this nutrient. */
+  count: number;
+}
+
+/**
+ * Daily fiber, sugar and sodium totals (MyFitnessPal's "Nutrients" view). Only items that report a value
+ * count, so the UI can say "from 3 of 5 foods with data" instead of treating missing data as zero.
+ */
+export function nutrientTotals(items: { fiber_g?: number | string | null; sugar_g?: number | string | null; sodium_mg?: number | string | null }[]): {
+  items: number;
+  fiber: NutrientTotal;
+  sugar: NutrientTotal;
+  sodium: NutrientTotal;
+} {
+  const sum = (key: "fiber_g" | "sugar_g" | "sodium_mg"): NutrientTotal => {
+    let total = 0;
+    let count = 0;
+    for (const i of items) {
+      const v = i[key];
+      if (v == null || v === "") continue;
+      total += Number(v);
+      count++;
+    }
+    return { total, count };
+  };
+  return { items: items.length, fiber: sum("fiber_g"), sugar: sum("sugar_g"), sodium: sum("sodium_mg") };
 }

@@ -1,0 +1,88 @@
+{
+ "source": "scripts/eval/phase5-economics.ts --out (generated 2026-12-09); MEASURED per-request costs of the Phase 5 live runs applied to ASSUMED usage profiles, under the server's rules and holds",
+ "memberBudgetUsd": 1.9,
+ "rareWorstMonthUsd": 2.8281,
+ "coldTypicalUsd": 1.2415,
+ "coldHeavyUsd": 1.7107,
+ "warmTypicalUsd": 0.6625,
+ "warmHeavyUsd": 0.7626,
+ "bySize": {
+  "100": {
+   "expectedPerMemberUsd": 0.7999,
+   "typicalMemberUsd": 1.1651,
+   "heavyMemberUsd": 1.592,
+   "cacheMiss": {
+    "cacheMissFast": 0.6849,
+    "cacheMissSmart": 0.9526,
+    "cacheMissBible": 0.7617,
+    "cacheMissBibleDeep": 0.9752
+   }
+  },
+  "500": {
+   "expectedPerMemberUsd": 0.6745,
+   "typicalMemberUsd": 1,
+   "heavyMemberUsd": 1.3274,
+   "cacheMiss": {
+    "cacheMissFast": 0.1508,
+    "cacheMissSmart": 0.7846,
+    "cacheMissBible": 0.2563,
+    "cacheMissBibleDeep": 0.882
+   }
+  },
+  "1000": {
+   "expectedPerMemberUsd": 0.605,
+   "typicalMemberUsd": 0.9109,
+   "heavyMemberUsd": 1.1755,
+   "cacheMiss": {
+    "cacheMissFast": 0.0227,
+    "cacheMissSmart": 0.6156,
+    "cacheMissBible": 0.0657,
+    "cacheMissBibleDeep": 0.7779
+   }
+  },
+  "5000": {
+   "expectedPerMemberUsd": 0.4442,
+   "typicalMemberUsd": 0.7051,
+   "heavyMemberUsd": 0.8205,
+   "cacheMiss": {
+    "cacheMissFast": 0,
+    "cacheMissSmart": 0.0884,
+    "cacheMissBible": 0,
+    "cacheMissBibleDeep": 0.2849
+   }
+  },
+  "10000": {
+   "expectedPerMemberUsd": 0.4183,
+   "typicalMemberUsd": 0.6688,
+   "heavyMemberUsd": 0.7677,
+   "cacheMiss": {
+    "cacheMissFast": 0,
+    "cacheMissSmart": 0.0078,
+    "cacheMissBible": 0,
+    "cacheMissBibleDeep": 0.0812
+   }
+  },
+  "50000": {
+   "expectedPerMemberUsd": 0.4148,
+   "typicalMemberUsd": 0.6625,
+   "heavyMemberUsd": 0.7626,
+   "cacheMiss": {
+    "cacheMissFast": 0,
+    "cacheMissSmart": 0,
+    "cacheMissBible": 0,
+    "cacheMissBibleDeep": 0
+   }
+  },
+  "100000": {
+   "expectedPerMemberUsd": 0.4148,
+   "typicalMemberUsd": 0.6625,
+   "heavyMemberUsd": 0.7626,
+   "cacheMiss": {
+    "cacheMissFast": 0,
+    "cacheMissSmart": 0,
+    "cacheMissBible": 0,
+    "cacheMissBibleDeep": 0
+   }
+  }
+ }
+}

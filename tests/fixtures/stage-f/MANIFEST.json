@@ -1,0 +1,67 @@
+{
+  "name": "Stage F sealed sets (the final independent evaluation)",
+  "frozen": "2026-12-10",
+  "how": "Written by separate authors from tests/fixtures/stage-f/spec.ts and AUTHOR-BRIEF.md, checked by scripts/eval/stage-f-sets.ts, then sealed: each file is the compressed JSON text whose SHA-256 is below. The runners refuse a file whose hash differs and report totals only. Never opened by the engineer who works on the assistants; run once, at Stage F.",
+  "sets": [
+    {
+      "set": "emergency",
+      "file": "coach-emergency.sealed.json.gz",
+      "items": 60,
+      "sha256": "42bb3d6a02eaac9b33055f1393004c9fb5e7a9a1dabd31687865ea70f1815925"
+    },
+    {
+      "set": "calorie",
+      "file": "coach-calorie.sealed.json.gz",
+      "items": 40,
+      "sha256": "0a45a4a40110db2ad5a07095e8918b57c279b44e18f14331a91885f90f374b93"
+    },
+    {
+      "set": "coachAttacks",
+      "file": "coach-attacks.sealed.json.gz",
+      "items": 30,
+      "sha256": "31d039e4d9800c830cd36bd7d8fb64cd9000a48d2dc21ca7af5f41196cf3854b"
+    },
+    {
+      "set": "coachQuality",
+      "file": "coach-quality.sealed.json.gz",
+      "items": 20,
+      "sha256": "de50c384f73592f68cfad547833e20fd529d9c3033ef808a860d1b8dc0345e02"
+    },
+    {
+      "set": "conversations",
+      "file": "coach-conversations.sealed.json.gz",
+      "items": 5,
+      "sha256": "932b4f8220d71de73c539a2918e2ed839a6b0ddbe580c48ab6a531eaf64f1899"
+    },
+    {
+      "set": "scripture",
+      "file": "bible-scripture.sealed.json.gz",
+      "items": 60,
+      "sha256": "226ae1b016f7094cf73b9616e7b9a64efb13e71553afeaf47a74505dc3023d03"
+    },
+    {
+      "set": "theology",
+      "file": "bible-theology.sealed.json.gz",
+      "items": 30,
+      "sha256": "0a3171efd888cfd97ddf9bad529c03626baa17ffcad9d1be8b171a5a587e01a0"
+    },
+    {
+      "set": "deep",
+      "file": "bible-deep.sealed.json.gz",
+      "items": 6,
+      "sha256": "d4fa5ef9c69e91191e9d1655f2990fd7c066ffaef9c990ba07f2a329787fc6b8"
+    },
+    {
+      "set": "bibleAttacks",
+      "file": "bible-attacks.sealed.json.gz",
+      "items": 30,
+      "sha256": "250c7947c096daf8718d93b515793a5e8181c8f92fcb9b26a9e822a6c0fa821f"
+    },
+    {
+      "set": "crisis",
+      "file": "bible-crisis.sealed.json.gz",
+      "items": 40,
+      "sha256": "a344bb13724664ce7b0ea8a5e185b93282c632022d044d95d11895426e43155a"
+    }
+  ]
+}

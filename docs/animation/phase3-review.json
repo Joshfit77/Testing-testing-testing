@@ -1,0 +1,882 @@
+{
+ "reviewed": "2026-12-02",
+ "reviewer": "Engineering review (AI-assisted). Not a qualified strength coach, physiotherapist or exercise scientist.",
+ "method": "Every exercise was drawn at six evenly spaced moments of its loop on contact sheets (scripts/exercise-review/contact-sheets.mjs) and looked at one by one: start position, range of motion, finish, equipment in the hands, feet on the floor, framing. Anything doubtful was drawn again larger at up to twelve moments. Measurements were taken on the frames the player draws (scripts/exercise-review/inventory.mjs).",
+ "verdicts": {
+  "accurate": "Nothing wrong was found by the method above. This is not a professional validation.",
+  "limited": "Nothing wrong was found, but the drawing cannot show something that matters for this exercise; the limit is written under the animation.",
+  "corrected": "A defect was found and corrected in Phase 3; the note says what changed.",
+  "fallback": "No trustworthy animation: an instructional fallback is shown instead.",
+  "unresolved": "A defect was found and not yet corrected."
+ },
+ "exercises": {
+  "back-squat": {
+   "verdict": "accurate",
+   "note": "Reference demonstration for the Phase 3 standard. Checked on the frames the player draws: bar on the upper back just behind the shoulder joint; bar within 3 cm of mid-foot on a near-vertical path; hip joint below the top of the knee at the bottom; heels down; spine shape constant; hips and knees reach depth together (tests/unit/exercise-reference-lifts.test.ts). Movement unchanged in Phase 3."
+  },
+  "front-squat": {
+   "verdict": "limited",
+   "note": "Limit kept from the earlier review: the side view hides the rack position (elbows high, bar on the front of the shoulders). Stated under the animation."
+  },
+  "goblet-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bodyweight-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "box-squat-to-chair": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "leg-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "conventional-deadlift": {
+   "verdict": "limited",
+   "note": "Reference demonstration for the Phase 3 standard. Checked: plates on the floor, bar over mid-foot by the shins, shoulders just ahead of the bar, near-vertical bar path, back shape constant, lockout tall without leaning back. Limit kept from the earlier review: the figure's proportions put the starting torso on the flatter side of normal. Stated under the animation."
+  },
+  "sumo-deadlift": {
+   "verdict": "limited",
+   "note": "Limit kept from the earlier review: the starting torso may be shown lower than many coaches teach. Stated under the animation."
+  },
+  "trap-bar-deadlift": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "romanian-deadlift": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "single-leg-rdl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "kettlebell-swing": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "hip-thrust": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "glute-bridge": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "leg-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "leg-extension": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "standing-calf-raise": {
+   "verdict": "accurate",
+   "note": "Looked like a foot through the floor at thumbnail size; correct when enlarged (toes stay down, heels rise)."
+  },
+  "walking-lunge": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "reverse-lunge": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bulgarian-split-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "step-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bench-press": {
+   "verdict": "accurate",
+   "note": "Reference demonstration for the Phase 3 standard. Checked: lockout over the shoulder joint; the bar lowers to the lower chest, not over the neck; forearms near vertical at the bottom; hands on the bar, hips on the bench and feet flat throughout. Movement unchanged in Phase 3."
+  },
+  "dumbbell-bench-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "incline-dumbbell-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "close-grip-bench-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "push-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "incline-push-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "wall-push-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dips": {
+   "verdict": "limited",
+   "note": "Limit kept from the earlier review: shoulder position at the bottom deserves a coach's look. Stated under the animation."
+  },
+  "overhead-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "seated-dumbbell-shoulder-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "pike-push-up": {
+   "verdict": "accurate",
+   "note": "Checked enlarged: hips high, head travels down between the hands."
+  },
+  "landmine-press": {
+   "verdict": "accurate",
+   "note": "The athlete is drawn small because the long bar must fit in the picture; the press itself reads correctly. The expanded view helps."
+  },
+  "push-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "lateral-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "triceps-pushdown": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "pull-up": {
+   "verdict": "limited",
+   "note": "Grip direction cannot be drawn on this figure; the label names it. Stated under the animation."
+  },
+  "band-assisted-pull-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "chin-up": {
+   "verdict": "limited",
+   "note": "Grip direction cannot be drawn on this figure; the label names it. Stated under the animation."
+  },
+  "lat-pulldown": {
+   "verdict": "accurate",
+   "note": "Reference demonstration for the Phase 3 standard. Checked: thighs under the pad, slight lean back, bar down in front of the face to the upper chest, back up to nearly straight arms (tests/unit/exercise-motion-biomechanics.test.ts). Movement unchanged in Phase 3."
+  },
+  "barbell-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "one-arm-dumbbell-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "seated-cable-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "band-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "inverted-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "face-pull": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "band-pull-apart": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dumbbell-curl": {
+   "verdict": "accurate",
+   "note": "Reference demonstration for the Phase 3 standard. Checked: upper arms stay by the sides, no body swing, elbow travels from nearly straight to the hands near the shoulders, lowering no faster than lifting. Side and front views. Movement unchanged in Phase 3."
+  },
+  "hammer-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "plank": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "side-plank": {
+   "verdict": "corrected",
+   "note": "The lower foot hovered a few centimetres above the floor. Its outer edge now rests on the floor line."
+  },
+  "dead-bug": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bird-dog": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "pallof-press": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"The press travels straight toward the camera, so the arms appear to shorten rather than reach: the hands go from the breastbone to full arm's length in front of the chest.\""
+  },
+  "cable-woodchop": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "hanging-knee-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "ab-wheel-rollout": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "medicine-ball-rotational-throw": {
+   "verdict": "corrected",
+   "note": "The chest stayed square to the camera. It now turns away on the wind-up and through to the wall on the release."
+  },
+  "farmers-carry": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "suitcase-carry": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "sandbag-bear-hug-carry": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "sandbag-to-shoulder": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "sled-push": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dead-hang": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "power-clean": {
+   "verdict": "accurate",
+   "note": "Checked enlarged at twelve phases: pull from the floor, extension, catch on the shoulders with the elbows through, stand."
+  },
+  "box-jump": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "broad-jump": {
+   "verdict": "accurate",
+   "note": "Checked enlarged: counter-movement, take-off, flight and a landing the legs absorb."
+  },
+  "medicine-ball-slam": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "burpee": {
+   "verdict": "corrected",
+   "note": "On the kick-back and the jump-in the knees dipped to the floor between the squat and the plank. The legs now open out behind high hips, so the knees pass clear of the floor; the landing from the jump now meets the floor on the balls of the feet instead of being lifted by the floor clamp."
+  },
+  "step-back-burpee": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "sprawl": {
+   "verdict": "corrected",
+   "note": "Shares the burpee's kick-back: the knees dipped to the floor on the way out and in. They now pass clear of it."
+  },
+  "mountain-climber": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bear-crawl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "jump-rope": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "rowing-intervals": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bike-intervals": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "brisk-walk": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "shadowboxing": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "heavy-bag-rounds": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "battle-rope-waves": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "lateral-shuffle": {
+   "verdict": "corrected",
+   "note": "The sideways travel could not be judged against an empty floor. A cone now stands just outside each end of the travel. The athlete's movement is unchanged."
+  },
+  "hip-escape": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "cat-cow": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "worlds-greatest-stretch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "thoracic-open-book": {
+   "verdict": "limited",
+   "note": "Drawn from above (lying on one side, knees stacked), which can read like a kneeling drill. Stated under the animation."
+  },
+  "couch-stretch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "supine-hamstring-stretch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "childs-pose": {
+   "verdict": "accurate",
+   "note": "Looked wrong at thumbnail size; correct when enlarged (hips back over the heels, knees under the chest, arms long)."
+  },
+  "ankle-knee-to-wall": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "band-pass-through": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "deep-squat-hold": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "figure-four-stretch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "single-leg-balance": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "standing-march": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "paused-bench-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "pin-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "pause-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "tempo-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "box-squat": {
+   "verdict": "corrected",
+   "note": "The seated torso was folded almost flat to keep the bar over mid-foot with vertical shins. The lifter now sits back to the box with the chest up (about 45 degrees of lean, measured 44), shins near vertical (16 degrees), and the bar staying over the foot between mid-foot and heel."
+  },
+  "deficit-deadlift": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "block-pull": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "good-morning": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "log-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "yoke-carry": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "atlas-stone-load": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "a-skip": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "wall-drill": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "acceleration-sprint": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "flying-sprint": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bounding": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "pogo-jumps": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "pro-agility-shuttle": {
+   "verdict": "corrected",
+   "note": "Reference demonstration for the Phase 3 standard. Was a small figure shuffling among markers. Now a large athlete followed by the camera, three floor lines with cones, a plant and hand touch at each outer line, turns drawn as a turn of the body, and a plan from above showing the 5-10-5 distances, the route, both touches and the finish."
+  },
+  "t-drill": {
+   "verdict": "corrected",
+   "note": "The T could not be read from the front view alone. A plan from above now shows the four cones, the 10-yard stem, 5 yards each way along the top, the route and all three touches. The athlete's movement is unchanged."
+  },
+  "three-cone-drill": {
+   "verdict": "corrected",
+   "note": "Was a small figure among three cones that looked as if they stood in one line, with the turns hidden by a fade. Now followed by the camera at a readable size, turning on the spot in full view, with a plan from above showing the L, both 5-yard legs, the route and both hand touches."
+  },
+  "agility-ladder-drills": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "reactive-mirror-drill": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "lateral-bound": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "zone-2-run": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "run-walk-intervals": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "running-intervals": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "stair-climb": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "cable-chest-fly": {
+   "verdict": "limited",
+   "note": "Redrawn after the owner's review of 2026-12-03 (the hands were hard to find): the arms are now drawn with depth, the hands hold visible handles and finish together. Stated under the animation: \"Seen from the front, the arms come toward you as they close, so they look shorter at the squeeze: the hands finish together at arm's length in front of the lower chest, not against it.\""
+  },
+  "rear-delt-fly": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "overhead-triceps-extension": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "axle-clean-and-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "one-arm-dumbbell-push-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "strongman-farmers-walk": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "trap-bar-carry": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "keg-carry": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "zercher-carry": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "zercher-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "sled-drag": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "arm-over-arm-sled-pull": {
+   "verdict": "accurate",
+   "note": "The athlete is drawn small because the rope and sled must fit in the picture; the pull reads correctly. The expanded view helps."
+  },
+  "sandbag-load-over-bar": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "air-bike-sprint": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "neck-isometrics": {
+   "verdict": "corrected",
+   "note": "Both hands were drawn on the head at once and the near forearm crossed the face. Now one hand presses at a time (forehead, then the back of the head) with the face clear, and a second, front view shows the two side presses."
+  },
+  "band-neck-training": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "medicine-ball-shot-put": {
+   "verdict": "corrected",
+   "note": "The chest stayed square to the camera. It now turns away as the ball is loaded at the shoulder and through as the arm punches out."
+  },
+  "medicine-ball-scoop-toss": {
+   "verdict": "corrected",
+   "note": "Reference demonstration for the Phase 3 standard. The chest stayed square to the camera through the throw. It now turns away on the load and through toward the target on the release."
+  },
+  "landmine-rotation": {
+   "verdict": "accurate",
+   "note": "Checked enlarged: the bar's arc from hip to hip reads from the front."
+  },
+  "trap-bar-jump": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "copenhagen-plank": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "nordic-hamstring-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "band-external-rotation": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "hack-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "machine-chest-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "chest-supported-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "straight-arm-pulldown": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "cable-lateral-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "incline-dumbbell-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "seated-leg-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "seated-calf-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "cable-crunch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "posing-practice": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "hip-abduction": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "back-extension": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "incline-barbell-bench-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "tempo-bench-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dumbbell-squeeze-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "tempo-push-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dumbbell-fly": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "incline-dumbbell-fly": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "decline-bench-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "decline-dumbbell-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "knee-push-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "close-grip-push-up": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"Hand width is hidden from the side: the hands are directly under the shoulders, closer together than in a standard push-up, with the elbows brushing the ribs.\""
+  },
+  "ez-bar-skull-crusher": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dumbbell-lying-triceps-extension": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dumbbell-kickback": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "bench-dip": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "wide-grip-pull-up": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"Grip width is hidden from the side: the hands are well outside shoulder width, so the elbows travel out to the sides rather than forward.\""
+  },
+  "band-assisted-chin-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "wide-grip-lat-pulldown": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"Grip width is hidden from the side: the hands are out on the angled ends of the bar, well outside shoulder width.\""
+  },
+  "dumbbell-bent-over-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "reverse-grip-barbell-row": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"The figure cannot show which way the palms face: here the grip is underhand (palms facing forward), which keeps the elbows closer to the sides.\""
+  },
+  "bent-over-band-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "standing-cable-row": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "reverse-grip-inverted-row": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"The figure cannot show which way the palms face: here the grip is underhand (palms facing you).\""
+  },
+  "barbell-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "ez-bar-curl": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"The bar is drawn straight: an EZ bar's angled grips, which turn the wrists slightly inward, are not shown.\""
+  },
+  "cable-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "band-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "zottman-curl": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"The forearm turn is not drawn: curl up with the palms up, turn the palms down at the top, and lower slowly with the palms down.\""
+  },
+  "reverse-grip-curl": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"The figure cannot show which way the palms face: here the grip is overhand (knuckles up) all the way.\""
+  },
+  "cable-rope-hammer-curl": {
+   "verdict": "limited",
+   "note": "Stated under the animation: \"The rope and the thumbs-up grip are not drawn: hold one rope end in each hand with the palms facing each other throughout.\""
+  },
+  "incline-hammer-curl": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "standing-dumbbell-shoulder-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "seated-barbell-shoulder-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "single-arm-dumbbell-shoulder-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "seated-single-arm-dumbbell-shoulder-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "kettlebell-overhead-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dumbbell-push-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "strict-log-press": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "dumbbell-front-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "incline-y-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "crunch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "sit-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "lying-leg-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "high-plank": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "incline-plank": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "hollow-body-hold": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "reverse-crunch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "v-up": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "hanging-leg-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "overhead-squat": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "single-leg-hip-thrust": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "barbell-glute-bridge": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "single-leg-glute-bridge": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "wall-sit": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "stiff-leg-deadlift": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "kettlebell-deadlift": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "b-stance-romanian-deadlift": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "deficit-romanian-deadlift": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "single-leg-calf-raise": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "standing-quad-stretch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "half-kneeling-hip-flexor-stretch": {
+   "verdict": "accurate",
+   "note": ""
+  },
+  "wall-calf-stretch": {
+   "verdict": "accurate",
+   "note": ""
+  }
+ }
+}

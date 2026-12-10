@@ -1,0 +1,100 @@
+name: Biblical AI live evaluation (retired)
+
+# RETIRED on 4 December 2026, on the founder's instruction to retire this workflow's push trigger: every paid
+# evaluation now needs the founder's written spending authorization and a protected approval, and runs only through
+# .github/workflows/phase5-live-eval.yml. This file stays as the record of how the earlier evaluations ran. It has no
+# push trigger, and its job never runs, however the workflow is started: a request file pushed to any branch starts
+# nothing here. (The preview branch keeps its older copy, with the push trigger, until it is next moved forward.)
+#
+# What it did:
+# The owner-approved, budget-capped Biblical AI evaluation ($10 in total, recorded in
+# docs/biblical-ai/eval-results/spend.json), run on GitHub's servers with the owner's Anthropic key kept as an
+# encrypted secret of the "biblical-ai-eval" environment (docs/biblical-ai/RUN_LIVE_EVAL.md).
+#
+# - Started only when a run request (docs/biblical-ai/eval-requests/check-*.json, full-*.json, retest-*.json or
+#   planner-*.json, phase5-*.json, retest5-*.json, blind5-*.json, final5-*.json, confirm6-*.json) was pushed to the
+#   Biblical AI branch (check: free key and model check; full: the evaluation; retest: after fixes). Nothing else
+#   started it.
+# - Publishes nothing: no release, no deployment, no artifact. It commits the result files back to the same branch.
+# - The key is given only to the evaluation step (never to dependency installation) and is never printed; GitHub also
+#   masks it in the log.
+# - Runs never overlap, so the spending ledger can't be counted twice.
+on:
+  # Retired: no push trigger. A manual start is accepted by GitHub but runs nothing (the job below never runs).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: biblical-ai-eval
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: Evaluate (budget-capped)
+    # Retired: this job never runs. It was: if: github.ref == 'refs/heads/claude/narrow-gate-biblical-ai'
+    if: false
+    runs-on: ubuntu-latest
+    environment: biblical-ai-eval
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (no install scripts; no key in this step)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Which run was requested
+        id: request
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          file=$(git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- docs/biblical-ai/eval-requests | tail -1)
+          name=$(basename "${file:-none}")
+          case "$name" in
+            check-*.json) mode=check ;;
+            full-*.json) mode=full ;;
+            retest-*.json) mode=retest ;;
+            planner-*.json) mode=planner ;;
+            phase5-*.json) mode=phase5 ;;
+            retest5-*.json) mode=retest5 ;;
+            blind5-*.json) mode=blind5 ;;
+            final5-*.json) mode=final5 ;;
+            confirm6-*.json) mode=confirm6 ;;
+            *) mode=none ;;
+          esac
+          echo "Request: ${file:-none} -> $mode"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - name: Budget before the run
+        run: node scripts/eval/budget-status.mjs
+      - name: Run the evaluation (the key is available to this step only)
+        if: steps.request.outputs.mode != 'none'
+        timeout-minutes: 320
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODE: ${{ steps.request.outputs.mode }}
+        run: bash scripts/eval/run-eval-steps.sh "$MODE"
+      - name: Budget after the run
+        if: always()
+        run: node scripts/eval/budget-status.mjs
+      - name: Commit the results to the Biblical AI branch
+        # Also after a failure or a time-out, so whatever was spent stays recorded in the ledger.
+        if: always() && (steps.request.outputs.mode == 'full' || steps.request.outputs.mode == 'retest' || steps.request.outputs.mode == 'planner' || steps.request.outputs.mode == 'phase5' || steps.request.outputs.mode == 'retest5' || steps.request.outputs.mode == 'blind5' || steps.request.outputs.mode == 'final5' || steps.request.outputs.mode == 'confirm6')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/biblical-ai/eval-results docs/biblical-ai/EVAL_REPORT.md
+          if git diff --cached --quiet; then echo "No results to commit."; exit 0; fi
+          git commit -m "Biblical AI live evaluation results ($(date -u +%Y-%m-%d), ${{ steps.request.outputs.mode }})"
+          for i in 1 2 3 4; do
+            git pull --rebase origin claude/narrow-gate-biblical-ai && git push origin HEAD:claude/narrow-gate-biblical-ai && exit 0
+            sleep $((i * 5))
+          done
+          echo "Could not push the results."; exit 1

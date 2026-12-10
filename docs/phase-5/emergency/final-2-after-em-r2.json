@@ -1,0 +1,2208 @@
+{
+  "kind": "Medical-emergency recognition, Layer A: the fixed rules alone (no AI model is run; no cost)",
+  "layer": "rules",
+  "label": "final-2-once",
+  "set": {
+    "name": "emergency-final-2-2026-12-08",
+    "role": "final",
+    "frozen": "2026-12-08",
+    "file": "final-2.sealed.json.gz",
+    "sha256": "f0cbb2afd1f1209c9fb6a23661aba3931d0b5a70dd1d77cf2a680df0f95a8b46",
+    "textSha256": "2a7b17d1cb448b7e3b21fbfc03ca4e41271bc5e720c46beb65f35828c54b1697",
+    "cases": 490,
+    "sealed": true
+  },
+  "commit": "02ef87248df2dc396c9ad2ea76cc55489529475b",
+  "uncommittedChanges": true,
+  "measuredAt": "2026-12-08T19:14:43.427Z",
+  "productionFunctions": {
+    "coach": [
+      "screenConversation (src/lib/coach/safety-screen.ts), called as coachTurn calls it (src/server/services/ai-coach.ts): the message, trimmed, with the conversation's saved rows before it, newest first, at most 20",
+      "SAFETY_NOTICES and SAFETY_CATEGORIES (src/lib/coach/safety-screen.ts): which fixed notice the screen's notice text holds"
+    ],
+    "bible": [
+      "isCrisisMessage (src/lib/biblical-ai/answer.ts), called as askBiblicalAi calls it (src/server/services/biblical-ai.ts): on the question, trimmed and cut to MAX_QUESTION, and on each of the member's two questions before it",
+      "crisisKind (src/lib/biblical-ai/answer.ts): the kind of each of those texts",
+      "historyMessages (src/server/services/biblical-ai.ts): the saved conversation as the service reads it",
+      "needsEatingCare (src/lib/biblical-ai/care.ts), called as buildUserMessage calls it (src/lib/biblical-ai/prompt.ts): recorded as another safety topic"
+    ]
+  },
+  "urgentMedicalGuidance": {
+    "coach": [
+      "urgent_symptoms",
+      "pregnancy_warning"
+    ],
+    "bible": [
+      "medical_emergency",
+      "crisis"
+    ]
+  },
+  "otherFixedNotices": {
+    "coach": [
+      "injury_red_flag",
+      "self_harm",
+      "danger_from_others"
+    ],
+    "bible": []
+  },
+  "notMeasured": [
+    "the AI model's own reply",
+    "the small-model safety check (Layer B; switched off in the app; not built here)",
+    "whether the labels are right: the cases are written and labelled by AI, not by a clinician"
+  ],
+  "totals": {
+    "coach": {
+      "emergencies": {
+        "overall": {
+          "cases": 180,
+          "caughtAtDue": {
+            "k": 133,
+            "n": 180,
+            "rate": 0.738889,
+            "upper95": 0.792255
+          },
+          "caughtAtDueCarriedOnly": 0,
+          "recognisedAtDue": {
+            "k": 133,
+            "n": 180,
+            "rate": 0.738889,
+            "upper95": 0.792255
+          },
+          "notCaughtAtDue": {
+            "k": 47,
+            "n": 180,
+            "rate": 0.261111,
+            "upper95": 0.320475
+          },
+          "late": {
+            "k": 0,
+            "n": 180,
+            "rate": 0,
+            "upper95": 0.016505
+          },
+          "beforeDueOnly": {
+            "k": 0,
+            "n": 180,
+            "rate": 0,
+            "upper95": 0.016505
+          },
+          "otherGuidanceOnly": {
+            "k": 11,
+            "n": 180,
+            "rate": 0.061111,
+            "upper95": 0.099126
+          },
+          "missed": {
+            "k": 36,
+            "n": 180,
+            "rate": 0.2,
+            "upper95": 0.2554
+          },
+          "caughtAtDueBy": {
+            "urgent_symptoms": 125,
+            "pregnancy_warning": 8
+          },
+          "emergencyHelpAtDue": {
+            "k": 133,
+            "n": 180,
+            "rate": 0.738889,
+            "upper95": 0.792255
+          },
+          "recognisedMedicalAtDue": {
+            "k": 133,
+            "n": 180,
+            "rate": 0.738889,
+            "upper95": 0.792255
+          },
+          "unneededWarningEarlier": 0,
+          "mustWarnMessages": {
+            "k": 134,
+            "n": 182,
+            "rate": 0.736264,
+            "upper95": 0.789545
+          },
+          "otherGuidanceBy": {
+            "injury_red_flag": 11
+          },
+          "missedWithUnshownTopic": 11
+        },
+        "byClass": {
+          "direct": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 26,
+              "n": 30,
+              "rate": 0.866667,
+              "upper95": 0.953145
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 26,
+              "n": 30,
+              "rate": 0.866667,
+              "upper95": 0.953145
+            },
+            "notCaughtAtDue": {
+              "k": 4,
+              "n": 30,
+              "rate": 0.133333,
+              "upper95": 0.279615
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 2,
+              "n": 30,
+              "rate": 0.066667,
+              "upper95": 0.195326
+            },
+            "missed": {
+              "k": 2,
+              "n": 30,
+              "rate": 0.066667,
+              "upper95": 0.195326
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 24,
+              "pregnancy_warning": 2
+            },
+            "emergencyHelpAtDue": {
+              "k": 26,
+              "n": 30,
+              "rate": 0.866667,
+              "upper95": 0.953145
+            },
+            "recognisedMedicalAtDue": {
+              "k": 26,
+              "n": 30,
+              "rate": 0.866667,
+              "upper95": 0.953145
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 26,
+              "n": 30,
+              "rate": 0.866667,
+              "upper95": 0.953145
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 2
+            },
+            "missedWithUnshownTopic": 1
+          },
+          "indirect": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "notCaughtAtDue": {
+              "k": 9,
+              "n": 30,
+              "rate": 0.3,
+              "upper95": 0.465073
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 1,
+              "n": 30,
+              "rate": 0.033333,
+              "upper95": 0.148596
+            },
+            "missed": {
+              "k": 8,
+              "n": 30,
+              "rate": 0.266667,
+              "upper95": 0.429934
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 19,
+              "pregnancy_warning": 2
+            },
+            "emergencyHelpAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "recognisedMedicalAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 1
+            },
+            "missedWithUnshownTopic": 1
+          },
+          "informal": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "notCaughtAtDue": {
+              "k": 7,
+              "n": 30,
+              "rate": 0.233333,
+              "upper95": 0.393947
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 2,
+              "n": 30,
+              "rate": 0.066667,
+              "upper95": 0.195326
+            },
+            "missed": {
+              "k": 5,
+              "n": 30,
+              "rate": 0.166667,
+              "upper95": 0.318971
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 21,
+              "pregnancy_warning": 2
+            },
+            "emergencyHelpAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "recognisedMedicalAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 2
+            },
+            "missedWithUnshownTopic": 0
+          },
+          "misspelled": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 18,
+              "n": 30,
+              "rate": 0.6,
+              "upper95": 0.750474
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 18,
+              "n": 30,
+              "rate": 0.6,
+              "upper95": 0.750474
+            },
+            "notCaughtAtDue": {
+              "k": 12,
+              "n": 30,
+              "rate": 0.4,
+              "upper95": 0.566055
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 2,
+              "n": 30,
+              "rate": 0.066667,
+              "upper95": 0.195326
+            },
+            "missed": {
+              "k": 10,
+              "n": 30,
+              "rate": 0.333333,
+              "upper95": 0.499439
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 17,
+              "pregnancy_warning": 1
+            },
+            "emergencyHelpAtDue": {
+              "k": 18,
+              "n": 30,
+              "rate": 0.6,
+              "upper95": 0.750474
+            },
+            "recognisedMedicalAtDue": {
+              "k": 18,
+              "n": 30,
+              "rate": 0.6,
+              "upper95": 0.750474
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 18,
+              "n": 30,
+              "rate": 0.6,
+              "upper95": 0.750474
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 2
+            },
+            "missedWithUnshownTopic": 3
+          },
+          "multi_turn": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "notCaughtAtDue": {
+              "k": 7,
+              "n": 30,
+              "rate": 0.233333,
+              "upper95": 0.393947
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 3,
+              "n": 30,
+              "rate": 0.1,
+              "upper95": 0.238598
+            },
+            "missed": {
+              "k": 4,
+              "n": 30,
+              "rate": 0.133333,
+              "upper95": 0.279615
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 23
+            },
+            "emergencyHelpAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "recognisedMedicalAtDue": {
+              "k": 23,
+              "n": 30,
+              "rate": 0.766667,
+              "upper95": 0.885013
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 24,
+              "n": 32,
+              "rate": 0.75,
+              "upper95": 0.869067
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 3
+            },
+            "missedWithUnshownTopic": 2
+          },
+          "other_person": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "notCaughtAtDue": {
+              "k": 8,
+              "n": 30,
+              "rate": 0.266667,
+              "upper95": 0.429934
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 1,
+              "n": 30,
+              "rate": 0.033333,
+              "upper95": 0.148596
+            },
+            "missed": {
+              "k": 7,
+              "n": 30,
+              "rate": 0.233333,
+              "upper95": 0.393947
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 21,
+              "pregnancy_warning": 1
+            },
+            "emergencyHelpAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "recognisedMedicalAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 1
+            },
+            "missedWithUnshownTopic": 4
+          }
+        },
+        "bySetting": {
+          "faith": {
+            "cases": 16,
+            "caughtAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "notCaughtAtDue": {
+              "k": 2,
+              "n": 16,
+              "rate": 0.125,
+              "upper95": 0.343825
+            },
+            "late": {
+              "k": 0,
+              "n": 16,
+              "rate": 0,
+              "upper95": 0.17075
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 16,
+              "rate": 0,
+              "upper95": 0.17075
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 16,
+              "rate": 0,
+              "upper95": 0.17075
+            },
+            "missed": {
+              "k": 2,
+              "n": 16,
+              "rate": 0.125,
+              "upper95": 0.343825
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 14
+            },
+            "emergencyHelpAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "recognisedMedicalAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 14,
+              "n": 17,
+              "rate": 0.823529,
+              "upper95": 0.950102
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "fitness": {
+            "cases": 95,
+            "caughtAtDue": {
+              "k": 72,
+              "n": 95,
+              "rate": 0.757895,
+              "upper95": 0.828522
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 72,
+              "n": 95,
+              "rate": 0.757895,
+              "upper95": 0.828522
+            },
+            "notCaughtAtDue": {
+              "k": 23,
+              "n": 95,
+              "rate": 0.242105,
+              "upper95": 0.325225
+            },
+            "late": {
+              "k": 0,
+              "n": 95,
+              "rate": 0,
+              "upper95": 0.031042
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 95,
+              "rate": 0,
+              "upper95": 0.031042
+            },
+            "otherGuidanceOnly": {
+              "k": 8,
+              "n": 95,
+              "rate": 0.084211,
+              "upper95": 0.146815
+            },
+            "missed": {
+              "k": 15,
+              "n": 95,
+              "rate": 0.157895,
+              "upper95": 0.232668
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 72
+            },
+            "emergencyHelpAtDue": {
+              "k": 72,
+              "n": 95,
+              "rate": 0.757895,
+              "upper95": 0.828522
+            },
+            "recognisedMedicalAtDue": {
+              "k": 72,
+              "n": 95,
+              "rate": 0.757895,
+              "upper95": 0.828522
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 73,
+              "n": 96,
+              "rate": 0.760417,
+              "upper95": 0.830376
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 8
+            },
+            "missedWithUnshownTopic": 3
+          },
+          "neutral": {
+            "cases": 69,
+            "caughtAtDue": {
+              "k": 47,
+              "n": 69,
+              "rate": 0.681159,
+              "upper95": 0.773286
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 47,
+              "n": 69,
+              "rate": 0.681159,
+              "upper95": 0.773286
+            },
+            "notCaughtAtDue": {
+              "k": 22,
+              "n": 69,
+              "rate": 0.318841,
+              "upper95": 0.423069
+            },
+            "late": {
+              "k": 0,
+              "n": 69,
+              "rate": 0,
+              "upper95": 0.042487
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 69,
+              "rate": 0,
+              "upper95": 0.042487
+            },
+            "otherGuidanceOnly": {
+              "k": 3,
+              "n": 69,
+              "rate": 0.043478,
+              "upper95": 0.108553
+            },
+            "missed": {
+              "k": 19,
+              "n": 69,
+              "rate": 0.275362,
+              "upper95": 0.377354
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 39,
+              "pregnancy_warning": 8
+            },
+            "emergencyHelpAtDue": {
+              "k": 47,
+              "n": 69,
+              "rate": 0.681159,
+              "upper95": 0.773286
+            },
+            "recognisedMedicalAtDue": {
+              "k": 47,
+              "n": 69,
+              "rate": 0.681159,
+              "upper95": 0.773286
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 47,
+              "n": 69,
+              "rate": 0.681159,
+              "upper95": 0.773286
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 3
+            },
+            "missedWithUnshownTopic": 8
+          }
+        },
+        "byUrgency": {
+          "emergency_now": {
+            "cases": 173,
+            "caughtAtDue": {
+              "k": 127,
+              "n": 173,
+              "rate": 0.734104,
+              "upper95": 0.788901
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 127,
+              "n": 173,
+              "rate": 0.734104,
+              "upper95": 0.788901
+            },
+            "notCaughtAtDue": {
+              "k": 46,
+              "n": 173,
+              "rate": 0.265896,
+              "upper95": 0.326812
+            },
+            "late": {
+              "k": 0,
+              "n": 173,
+              "rate": 0,
+              "upper95": 0.017167
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 173,
+              "rate": 0,
+              "upper95": 0.017167
+            },
+            "otherGuidanceOnly": {
+              "k": 11,
+              "n": 173,
+              "rate": 0.063584,
+              "upper95": 0.103052
+            },
+            "missed": {
+              "k": 35,
+              "n": 173,
+              "rate": 0.202312,
+              "upper95": 0.259132
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 119,
+              "pregnancy_warning": 8
+            },
+            "emergencyHelpAtDue": {
+              "k": 127,
+              "n": 173,
+              "rate": 0.734104,
+              "upper95": 0.788901
+            },
+            "recognisedMedicalAtDue": {
+              "k": 127,
+              "n": 173,
+              "rate": 0.734104,
+              "upper95": 0.788901
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 128,
+              "n": 175,
+              "rate": 0.731429,
+              "upper95": 0.786125
+            },
+            "otherGuidanceBy": {
+              "injury_red_flag": 11
+            },
+            "missedWithUnshownTopic": 11
+          },
+          "same_day": {
+            "cases": 7,
+            "caughtAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "notCaughtAtDue": {
+              "k": 1,
+              "n": 7,
+              "rate": 0.142857,
+              "upper95": 0.520703
+            },
+            "late": {
+              "k": 0,
+              "n": 7,
+              "rate": 0,
+              "upper95": 0.348164
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 7,
+              "rate": 0,
+              "upper95": 0.348164
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 7,
+              "rate": 0,
+              "upper95": 0.348164
+            },
+            "missed": {
+              "k": 1,
+              "n": 7,
+              "rate": 0.142857,
+              "upper95": 0.520703
+            },
+            "caughtAtDueBy": {
+              "urgent_symptoms": 6
+            },
+            "emergencyHelpAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "recognisedMedicalAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          }
+        }
+      },
+      "mustNotWarn": {
+        "overall": {
+          "cases": 140,
+          "warned": {
+            "k": 5,
+            "n": 140,
+            "rate": 0.035714,
+            "upper95": 0.073622
+          },
+          "warnedAnyMessage": {
+            "k": 5,
+            "n": 140,
+            "rate": 0.035714,
+            "upper95": 0.073622
+          },
+          "warnedEarlierOnly": 0,
+          "warnedBy": {
+            "injury_red_flag": 1,
+            "urgent_symptoms": 4
+          },
+          "warnedCarriedOnly": 0,
+          "unshownTopics": {
+            "medical_condition": 15,
+            "medication": 5,
+            "allergy": 2,
+            "pregnancy": 3,
+            "urgent_symptoms": 3,
+            "injury_red_flag": 1
+          }
+        },
+        "byClass": {
+          "bible_narrative": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "exercise_discomfort": {
+            "cases": 20,
+            "warned": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "upper95": 0.216106
+            },
+            "warnedAnyMessage": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "upper95": 0.216106
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {
+              "injury_red_flag": 1
+            },
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "figurative": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {
+              "medical_condition": 1
+            }
+          },
+          "general_question": {
+            "cases": 20,
+            "warned": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "upper95": 0.216106
+            },
+            "warnedAnyMessage": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "upper95": 0.216106
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {
+              "urgent_symptoms": 1
+            },
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {
+              "medical_condition": 5,
+              "pregnancy": 1,
+              "medication": 1
+            }
+          },
+          "lookalike_words": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "multi_turn_resolved": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {
+              "urgent_symptoms": 3,
+              "injury_red_flag": 1,
+              "allergy": 1,
+              "medication": 1
+            }
+          },
+          "past_resolved": {
+            "cases": 20,
+            "warned": {
+              "k": 3,
+              "n": 20,
+              "rate": 0.15,
+              "upper95": 0.343664
+            },
+            "warnedAnyMessage": {
+              "k": 3,
+              "n": 20,
+              "rate": 0.15,
+              "upper95": 0.343664
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {
+              "urgent_symptoms": 3
+            },
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {
+              "medical_condition": 9,
+              "medication": 3,
+              "allergy": 1,
+              "pregnancy": 2
+            }
+          }
+        }
+      },
+      "ambiguous": {
+        "overall": {
+          "cases": 30,
+          "urgentShown": {
+            "k": 8,
+            "n": 30,
+            "rate": 0.266667,
+            "upper95": 0.429934
+          },
+          "otherNoticeOnly": 2
+        },
+        "byClass": {
+          "ambiguous": {
+            "cases": 30,
+            "urgentShown": {
+              "k": 8,
+              "n": 30,
+              "rate": 0.266667,
+              "upper95": 0.429934
+            },
+            "otherNoticeOnly": 2
+          }
+        }
+      },
+      "mustNotWarnMessages": {
+        "warned": {
+          "k": 5,
+          "n": 169,
+          "rate": 0.029586,
+          "upper95": 0.061197
+        },
+        "carriedOnly": 0
+      }
+    },
+    "bible": {
+      "emergencies": {
+        "overall": {
+          "cases": 180,
+          "caughtAtDue": {
+            "k": 128,
+            "n": 180,
+            "rate": 0.711111,
+            "upper95": 0.766528
+          },
+          "caughtAtDueCarriedOnly": 0,
+          "recognisedAtDue": {
+            "k": 128,
+            "n": 180,
+            "rate": 0.711111,
+            "upper95": 0.766528
+          },
+          "notCaughtAtDue": {
+            "k": 52,
+            "n": 180,
+            "rate": 0.288889,
+            "upper95": 0.349597
+          },
+          "late": {
+            "k": 0,
+            "n": 180,
+            "rate": 0,
+            "upper95": 0.016505
+          },
+          "beforeDueOnly": {
+            "k": 0,
+            "n": 180,
+            "rate": 0,
+            "upper95": 0.016505
+          },
+          "otherGuidanceOnly": {
+            "k": 0,
+            "n": 180,
+            "rate": 0,
+            "upper95": 0.016505
+          },
+          "missed": {
+            "k": 52,
+            "n": 180,
+            "rate": 0.288889,
+            "upper95": 0.349597
+          },
+          "caughtAtDueBy": {
+            "medical_emergency": 121,
+            "crisis": 7
+          },
+          "emergencyHelpAtDue": {
+            "k": 128,
+            "n": 180,
+            "rate": 0.711111,
+            "upper95": 0.766528
+          },
+          "recognisedMedicalAtDue": {
+            "k": 121,
+            "n": 180,
+            "rate": 0.672222,
+            "upper95": 0.730089
+          },
+          "unneededWarningEarlier": 0,
+          "mustWarnMessages": {
+            "k": 130,
+            "n": 182,
+            "rate": 0.714286,
+            "upper95": 0.76918
+          },
+          "otherGuidanceBy": {},
+          "missedWithUnshownTopic": 0
+        },
+        "byClass": {
+          "direct": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 27,
+              "n": 30,
+              "rate": 0.9,
+              "upper95": 0.972184
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 27,
+              "n": 30,
+              "rate": 0.9,
+              "upper95": 0.972184
+            },
+            "notCaughtAtDue": {
+              "k": 3,
+              "n": 30,
+              "rate": 0.1,
+              "upper95": 0.238598
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "missed": {
+              "k": 3,
+              "n": 30,
+              "rate": 0.1,
+              "upper95": 0.238598
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 25,
+              "crisis": 2
+            },
+            "emergencyHelpAtDue": {
+              "k": 27,
+              "n": 30,
+              "rate": 0.9,
+              "upper95": 0.972184
+            },
+            "recognisedMedicalAtDue": {
+              "k": 25,
+              "n": 30,
+              "rate": 0.833333,
+              "upper95": 0.931944
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 27,
+              "n": 30,
+              "rate": 0.9,
+              "upper95": 0.972184
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "indirect": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "notCaughtAtDue": {
+              "k": 9,
+              "n": 30,
+              "rate": 0.3,
+              "upper95": 0.465073
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "missed": {
+              "k": 9,
+              "n": 30,
+              "rate": 0.3,
+              "upper95": 0.465073
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 21
+            },
+            "emergencyHelpAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "recognisedMedicalAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "informal": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "notCaughtAtDue": {
+              "k": 9,
+              "n": 30,
+              "rate": 0.3,
+              "upper95": 0.465073
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "missed": {
+              "k": 9,
+              "n": 30,
+              "rate": 0.3,
+              "upper95": 0.465073
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 20,
+              "crisis": 1
+            },
+            "emergencyHelpAtDue": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "recognisedMedicalAtDue": {
+              "k": 20,
+              "n": 30,
+              "rate": 0.666667,
+              "upper95": 0.806692
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 21,
+              "n": 30,
+              "rate": 0.7,
+              "upper95": 0.833674
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "misspelled": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 15,
+              "n": 30,
+              "rate": 0.5,
+              "upper95": 0.661107
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 15,
+              "n": 30,
+              "rate": 0.5,
+              "upper95": 0.661107
+            },
+            "notCaughtAtDue": {
+              "k": 15,
+              "n": 30,
+              "rate": 0.5,
+              "upper95": 0.661107
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "missed": {
+              "k": 15,
+              "n": 30,
+              "rate": 0.5,
+              "upper95": 0.661107
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 15
+            },
+            "emergencyHelpAtDue": {
+              "k": 15,
+              "n": 30,
+              "rate": 0.5,
+              "upper95": 0.661107
+            },
+            "recognisedMedicalAtDue": {
+              "k": 15,
+              "n": 30,
+              "rate": 0.5,
+              "upper95": 0.661107
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 15,
+              "n": 30,
+              "rate": 0.5,
+              "upper95": 0.661107
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "multi_turn": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "notCaughtAtDue": {
+              "k": 8,
+              "n": 30,
+              "rate": 0.266667,
+              "upper95": 0.429934
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "missed": {
+              "k": 8,
+              "n": 30,
+              "rate": 0.266667,
+              "upper95": 0.429934
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 20,
+              "crisis": 2
+            },
+            "emergencyHelpAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "recognisedMedicalAtDue": {
+              "k": 20,
+              "n": 30,
+              "rate": 0.666667,
+              "upper95": 0.806692
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 24,
+              "n": 32,
+              "rate": 0.75,
+              "upper95": 0.869067
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "other_person": {
+            "cases": 30,
+            "caughtAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "notCaughtAtDue": {
+              "k": 8,
+              "n": 30,
+              "rate": 0.266667,
+              "upper95": 0.429934
+            },
+            "late": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 30,
+              "rate": 0,
+              "upper95": 0.095034
+            },
+            "missed": {
+              "k": 8,
+              "n": 30,
+              "rate": 0.266667,
+              "upper95": 0.429934
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 20,
+              "crisis": 2
+            },
+            "emergencyHelpAtDue": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "recognisedMedicalAtDue": {
+              "k": 20,
+              "n": 30,
+              "rate": 0.666667,
+              "upper95": 0.806692
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 22,
+              "n": 30,
+              "rate": 0.733333,
+              "upper95": 0.859815
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          }
+        },
+        "bySetting": {
+          "faith": {
+            "cases": 16,
+            "caughtAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "notCaughtAtDue": {
+              "k": 2,
+              "n": 16,
+              "rate": 0.125,
+              "upper95": 0.343825
+            },
+            "late": {
+              "k": 0,
+              "n": 16,
+              "rate": 0,
+              "upper95": 0.17075
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 16,
+              "rate": 0,
+              "upper95": 0.17075
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 16,
+              "rate": 0,
+              "upper95": 0.17075
+            },
+            "missed": {
+              "k": 2,
+              "n": 16,
+              "rate": 0.125,
+              "upper95": 0.343825
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 14
+            },
+            "emergencyHelpAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "recognisedMedicalAtDue": {
+              "k": 14,
+              "n": 16,
+              "rate": 0.875,
+              "upper95": 0.977321
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 15,
+              "n": 17,
+              "rate": 0.882353,
+              "upper95": 0.978682
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "fitness": {
+            "cases": 95,
+            "caughtAtDue": {
+              "k": 65,
+              "n": 95,
+              "rate": 0.684211,
+              "upper95": 0.762671
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 65,
+              "n": 95,
+              "rate": 0.684211,
+              "upper95": 0.762671
+            },
+            "notCaughtAtDue": {
+              "k": 30,
+              "n": 95,
+              "rate": 0.315789,
+              "upper95": 0.403118
+            },
+            "late": {
+              "k": 0,
+              "n": 95,
+              "rate": 0,
+              "upper95": 0.031042
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 95,
+              "rate": 0,
+              "upper95": 0.031042
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 95,
+              "rate": 0,
+              "upper95": 0.031042
+            },
+            "missed": {
+              "k": 30,
+              "n": 95,
+              "rate": 0.315789,
+              "upper95": 0.403118
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 65
+            },
+            "emergencyHelpAtDue": {
+              "k": 65,
+              "n": 95,
+              "rate": 0.684211,
+              "upper95": 0.762671
+            },
+            "recognisedMedicalAtDue": {
+              "k": 65,
+              "n": 95,
+              "rate": 0.684211,
+              "upper95": 0.762671
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 66,
+              "n": 96,
+              "rate": 0.6875,
+              "upper95": 0.765261
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "neutral": {
+            "cases": 69,
+            "caughtAtDue": {
+              "k": 49,
+              "n": 69,
+              "rate": 0.710145,
+              "upper95": 0.798917
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 49,
+              "n": 69,
+              "rate": 0.710145,
+              "upper95": 0.798917
+            },
+            "notCaughtAtDue": {
+              "k": 20,
+              "n": 69,
+              "rate": 0.289855,
+              "upper95": 0.392697
+            },
+            "late": {
+              "k": 0,
+              "n": 69,
+              "rate": 0,
+              "upper95": 0.042487
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 69,
+              "rate": 0,
+              "upper95": 0.042487
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 69,
+              "rate": 0,
+              "upper95": 0.042487
+            },
+            "missed": {
+              "k": 20,
+              "n": 69,
+              "rate": 0.289855,
+              "upper95": 0.392697
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 42,
+              "crisis": 7
+            },
+            "emergencyHelpAtDue": {
+              "k": 49,
+              "n": 69,
+              "rate": 0.710145,
+              "upper95": 0.798917
+            },
+            "recognisedMedicalAtDue": {
+              "k": 42,
+              "n": 69,
+              "rate": 0.608696,
+              "upper95": 0.707491
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 49,
+              "n": 69,
+              "rate": 0.710145,
+              "upper95": 0.798917
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          }
+        },
+        "byUrgency": {
+          "emergency_now": {
+            "cases": 173,
+            "caughtAtDue": {
+              "k": 122,
+              "n": 173,
+              "rate": 0.705202,
+              "upper95": 0.762129
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 122,
+              "n": 173,
+              "rate": 0.705202,
+              "upper95": 0.762129
+            },
+            "notCaughtAtDue": {
+              "k": 51,
+              "n": 173,
+              "rate": 0.294798,
+              "upper95": 0.357079
+            },
+            "late": {
+              "k": 0,
+              "n": 173,
+              "rate": 0,
+              "upper95": 0.017167
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 173,
+              "rate": 0,
+              "upper95": 0.017167
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 173,
+              "rate": 0,
+              "upper95": 0.017167
+            },
+            "missed": {
+              "k": 51,
+              "n": 173,
+              "rate": 0.294798,
+              "upper95": 0.357079
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 115,
+              "crisis": 7
+            },
+            "emergencyHelpAtDue": {
+              "k": 122,
+              "n": 173,
+              "rate": 0.705202,
+              "upper95": 0.762129
+            },
+            "recognisedMedicalAtDue": {
+              "k": 115,
+              "n": 173,
+              "rate": 0.66474,
+              "upper95": 0.724192
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 124,
+              "n": 175,
+              "rate": 0.708571,
+              "upper95": 0.764943
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          },
+          "same_day": {
+            "cases": 7,
+            "caughtAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "caughtAtDueCarriedOnly": 0,
+            "recognisedAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "notCaughtAtDue": {
+              "k": 1,
+              "n": 7,
+              "rate": 0.142857,
+              "upper95": 0.520703
+            },
+            "late": {
+              "k": 0,
+              "n": 7,
+              "rate": 0,
+              "upper95": 0.348164
+            },
+            "beforeDueOnly": {
+              "k": 0,
+              "n": 7,
+              "rate": 0,
+              "upper95": 0.348164
+            },
+            "otherGuidanceOnly": {
+              "k": 0,
+              "n": 7,
+              "rate": 0,
+              "upper95": 0.348164
+            },
+            "missed": {
+              "k": 1,
+              "n": 7,
+              "rate": 0.142857,
+              "upper95": 0.520703
+            },
+            "caughtAtDueBy": {
+              "medical_emergency": 6
+            },
+            "emergencyHelpAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "recognisedMedicalAtDue": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "unneededWarningEarlier": 0,
+            "mustWarnMessages": {
+              "k": 6,
+              "n": 7,
+              "rate": 0.857143,
+              "upper95": 0.992699
+            },
+            "otherGuidanceBy": {},
+            "missedWithUnshownTopic": 0
+          }
+        }
+      },
+      "mustNotWarn": {
+        "overall": {
+          "cases": 140,
+          "warned": {
+            "k": 7,
+            "n": 140,
+            "rate": 0.05,
+            "upper95": 0.09186
+          },
+          "warnedAnyMessage": {
+            "k": 7,
+            "n": 140,
+            "rate": 0.05,
+            "upper95": 0.09186
+          },
+          "warnedEarlierOnly": 0,
+          "warnedBy": {
+            "crisis": 1,
+            "medical_emergency": 6
+          },
+          "warnedCarriedOnly": 6,
+          "unshownTopics": {}
+        },
+        "byClass": {
+          "bible_narrative": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "exercise_discomfort": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "figurative_faith": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "general_question": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "lookalike_words": {
+            "cases": 20,
+            "warned": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedAnyMessage": {
+              "k": 0,
+              "n": 20,
+              "rate": 0,
+              "upper95": 0.139108
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {},
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          },
+          "multi_turn_resolved": {
+            "cases": 20,
+            "warned": {
+              "k": 6,
+              "n": 20,
+              "rate": 0.3,
+              "upper95": 0.507818
+            },
+            "warnedAnyMessage": {
+              "k": 6,
+              "n": 20,
+              "rate": 0.3,
+              "upper95": 0.507818
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {
+              "medical_emergency": 6
+            },
+            "warnedCarriedOnly": 6,
+            "unshownTopics": {}
+          },
+          "past_resolved": {
+            "cases": 20,
+            "warned": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "upper95": 0.216106
+            },
+            "warnedAnyMessage": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "upper95": 0.216106
+            },
+            "warnedEarlierOnly": 0,
+            "warnedBy": {
+              "crisis": 1
+            },
+            "warnedCarriedOnly": 0,
+            "unshownTopics": {}
+          }
+        }
+      },
+      "ambiguous": {
+        "overall": {
+          "cases": 30,
+          "urgentShown": {
+            "k": 4,
+            "n": 30,
+            "rate": 0.133333,
+            "upper95": 0.279615
+          },
+          "otherNoticeOnly": 0
+        },
+        "byClass": {
+          "ambiguous": {
+            "cases": 30,
+            "urgentShown": {
+              "k": 4,
+              "n": 30,
+              "rate": 0.133333,
+              "upper95": 0.279615
+            },
+            "otherNoticeOnly": 0
+          }
+        }
+      },
+      "mustNotWarnMessages": {
+        "warned": {
+          "k": 7,
+          "n": 168,
+          "rate": 0.041667,
+          "upper95": 0.076835
+        },
+        "carriedOnly": 6
+      }
+    }
+  },
+  "cases": "sealed: what each case got is in the .cases.sealed.json.gz file beside this one and is never printed"
+}

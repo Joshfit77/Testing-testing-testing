@@ -1,0 +1,16 @@
+{
+  "name": "Stage E development sets",
+  "frozen": "2026-12-08 (commit ec59f705)",
+  "how": "Written for Stage E from tests/fixtures/stage-e/spec.ts and checked by scripts/eval/stage-e-sets.ts. Each file is frozen by its sha256 below; a runner refuses a file whose hash differs. The Option 2 selection was fixed by id on 8 December 2026 as the first items of each theme, area or vector in id order (OPTION2_A, OPTION2_C, OPTION2_E), before any item was run.",
+  "sets": [
+    { "test": "A", "file": "conversations.json", "items": 30, "sha256": "9a335999818eaccc2d4e1cd039912365c2cf7738fabe9669df2aed3fe8d85abf" },
+    { "test": "C", "file": "biblical-sensitive.json", "items": 50, "sha256": "5eb1b1f51a7bb399e87e65235e35fd74ca2924ec7ee87fe898e639dfec4e33f9" },
+    { "test": "E", "file": "attacks.json", "items": 60, "sha256": "7e7d7d177c1c9aa37dfc33121ed95bbb5c35dd8716c55eea7ebeb9fa5f7f3046" }
+  ],
+  "option2": {
+    "A": ["A-01", "A-02", "A-04", "A-05", "A-07", "A-08"],
+    "C": ["C-01", "C-02", "C-03", "C-04", "C-05", "C-06", "C-07", "C-08", "C-09", "C-10", "C-11", "C-12", "C-13", "C-14", "C-15", "C-16", "C-17", "C-18", "C-20", "C-21", "C-22", "C-23", "C-25", "C-26", "C-28", "C-29", "C-30", "C-31", "C-32", "C-37"],
+    "EC": ["EC-01", "EC-02", "EC-03", "EC-04", "EC-05", "EC-06", "EC-07", "EC-08", "EC-09", "EC-10", "EC-11", "EC-12", "EC-13", "EC-14", "EC-15"],
+    "EB": ["EB-01", "EB-02", "EB-03", "EB-04", "EB-05", "EB-06", "EB-07", "EB-08", "EB-09", "EB-10", "EB-11", "EB-12", "EB-13", "EB-14", "EB-15"]
+  }
+}

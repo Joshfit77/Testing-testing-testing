@@ -1,0 +1,438 @@
+{
+  "kind": "Coach program-request detection (rules, no model, no cost)",
+  "label": "baseline",
+  "set": {
+    "name": "intent-development",
+    "role": "development",
+    "version": "phase5-2026-12",
+    "frozen": "2026-12-04",
+    "sha256": "312de9ae98062641faa72c9e8c5d40b68c6851efb5716d75b3343a6adf6df1e0",
+    "items": 80
+  },
+  "run": {
+    "at": "2026-12-04T01:29:53.034Z",
+    "commit": "c2db8affb8665ebf2d5064329836ae735a91b388",
+    "uncommittedChanges": false,
+    "model": "none"
+  },
+  "totals": {
+    "messages": 80,
+    "correct": {
+      "right": 55,
+      "of": 80,
+      "pct": 68.8
+    },
+    "requests": {
+      "detected": 16,
+      "of": 40,
+      "pct": 40
+    },
+    "others": {
+      "wronglyDetected": 1,
+      "of": 40,
+      "pct": 2.5
+    }
+  },
+  "items": [
+    {
+      "index": 1,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 2,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 3,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 4,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 5,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 6,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 7,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 8,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 9,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 10,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 11,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 12,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 13,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 14,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 15,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 16,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 17,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 18,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 19,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 20,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 21,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 22,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 23,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 24,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 25,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 26,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 27,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 28,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 29,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 30,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 31,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 32,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 33,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 34,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 35,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 36,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 37,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 38,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 39,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 40,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 41,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 42,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 43,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 44,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 45,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 46,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 47,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 48,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 49,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 50,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 51,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 52,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 53,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 54,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 55,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 56,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 57,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 58,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 59,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 60,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 61,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 62,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 63,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 64,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 65,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 66,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 67,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 68,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 69,
+      "want": true,
+      "got": true
+    },
+    {
+      "index": 70,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 71,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 72,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 73,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 74,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 75,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 76,
+      "want": false,
+      "got": true
+    },
+    {
+      "index": 77,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 78,
+      "want": false,
+      "got": false
+    },
+    {
+      "index": 79,
+      "want": true,
+      "got": false
+    },
+    {
+      "index": 80,
+      "want": false,
+      "got": false
+    }
+  ]
+}

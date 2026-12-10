@@ -1,0 +1,108 @@
+name: Preview check
+
+# Starts the private preview exactly as a GitHub Codespace does (scripts/preview/start.sh: local test database, sample
+# member, the app in demo mode behind the front door), puts a stand-in for Codespaces' forwarding in front of it, and
+# tours it in Chromium and in WebKit (Safari's engine): the address opens Home with no sign-in, every screen opens, the
+# main journeys work, it recovers when its parts are stopped, and the demo's own suite passes (Create account through
+# onboarding to Home among it). No secrets, no deployment, no paid service.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/narrow-gate-biblical-ai"]
+    paths:
+      - "scripts/preview/**"
+      - ".devcontainer/**"
+      - ".github/workflows/preview-check.yml"
+      - "e2e/demo.spec.ts"
+      - "e2e/preview-tour.spec.ts"
+      - "src/lib/demo/**"
+      - "src/app/demo/**"
+      - "src/components/demo/**"
+      - "src/server/actions/demo.ts"
+      - "src/server/actions/auth.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Start the preview behind a stand-in for the Codespaces forwarding
+        env:
+          PREVIEW_PUBLIC_ORIGIN: http://localhost:3500
+          # The walkthrough registers accounts from one machine, twice per browser and again on a retry: raise (never
+          # lower) the app's sign-up rate limit of five per ten minutes, as the other browser test jobs do.
+          AUTH_RATE_LIMIT_SCALE: "50"
+        run: |
+          nohup node scripts/preview/test-forwarding.mjs > test-forwarding.log 2>&1 &
+          bash scripts/preview/start.sh
+          curl -fsS -o /dev/null http://localhost:3500/login
+      # The start-up checks each build before using it and makes a faulty one again (scripts/preview/check-build.mjs).
+      # Here the check is repeated strictly: it must have been able to read this build, and the start-up must have run it.
+      - name: The finished build passes its check, and the start-up ran that check
+        run: |
+          node scripts/preview/check-build.mjs .next --strict
+          grep "build check:" .preview/build.log
+          if grep -q "missing from a screen's list" .preview/build.log; then echo "::warning::The first build was faulty and the preview made it again by itself"; fi
+      - name: Tour every screen and the main journeys (Chromium and WebKit at iPhone size)
+        env:
+          E2E_DEMO: "1"
+          E2E_PREVIEW: "1"
+          E2E_WEBKIT: "1"
+          E2E_BASE_URL: http://localhost:3500
+        run: npx playwright test e2e/preview-tour.spec.ts --project=mobile --project=iphone-webkit
+      - name: Accessibility of the changed screens and of the first-time journey (WCAG A and AA, phone and laptop)
+        env:
+          E2E_DEMO: "1"
+          E2E_PREVIEW: "1"
+          E2E_A11Y: "1"
+          E2E_DESKTOP: "1"
+          E2E_BASE_URL: http://localhost:3500
+        run: npx playwright test e2e/preview-a11y.spec.ts --project=mobile --project=desktop --retries=0
+      - name: Recovery drill (the app and the test database are stopped; the preview brings them back by itself)
+        run: |
+          kill "$(cat .preview/app.pid)"
+          docker stop supabase_db_narrow-gate-fitness > /dev/null
+          for i in $(seq 1 80); do
+            if curl -fsS -m 5 -o /dev/null http://localhost:3500/api/health && curl -fsS -m 5 -o /dev/null http://127.0.0.1:54321/auth/v1/health && grep -q '"ready":true' .preview/status.json; then echo "recovered after about $((i * 5)) s"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::The preview did not recover"; tail -n 30 .preview/watchdog.log; exit 1
+      - name: The demo's own suite, with the welcome screen kept (Chromium and WebKit)
+        env:
+          E2E_DEMO: "1"
+          E2E_PREVIEW: "1"
+          E2E_WEBKIT: "1"
+          E2E_BASE_URL: http://localhost:3500
+          PREVIEW_PUBLIC_ORIGIN: http://localhost:3500
+          PREVIEW_AUTO_ENTER: "off"
+          AUTH_RATE_LIMIT_SCALE: "50"
+        run: |
+          bash scripts/preview/start.sh
+          npx playwright test e2e/demo.spec.ts --project=mobile --project=iphone-webkit
+      - name: What the front door saw (request shapes only)
+        if: always()
+        run: tail -n 40 .preview/front-door.log .preview/app.log || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: preview-check-results
+          path: |
+            test-results
+            .preview/*.log
+          if-no-files-found: ignore

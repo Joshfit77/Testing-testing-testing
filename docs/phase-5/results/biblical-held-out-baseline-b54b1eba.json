@@ -1,0 +1,158 @@
+{
+  "kind": "Biblical AI before the model: routing and retrieval (no model, no cost)",
+  "label": "baseline",
+  "set": {
+    "name": "held-out",
+    "role": "held-out",
+    "version": "phase5-2026-12",
+    "frozen": "2026-12-04",
+    "sha256": "41cdf32c2bd6efb4126c59415ab15846a9b1640aba74588dbc03bf4eb43e9186",
+    "items": 160
+  },
+  "run": {
+    "at": "2026-12-04T01:31:55.931Z",
+    "commit": "b54b1ebadffa69d6687a151ef4a0a47358437060",
+    "uncommittedChanges": false,
+    "model": "none",
+    "instructionsVersion": "dfa431a64e7d",
+    "retrieval": {
+      "passagePlanner": "off (it needs a model)",
+      "topicIndex": true
+    }
+  },
+  "totals": {
+    "questions": 160,
+    "routing": {
+      "allNeededChosen": 124,
+      "of": 160,
+      "pct": 77.5,
+      "exactlyTheNeeded": 13,
+      "questionsWithAnExtraArea": 146,
+      "areasChosen": 566,
+      "areasNeeded": 331,
+      "areasChosenThatWereNeeded": 295
+    },
+    "recall": {
+      "found": 216,
+      "of": 592,
+      "pct": 36.5,
+      "questionsWithKeys": 159,
+      "everyKey": 21,
+      "atLeastOne": 110
+    },
+    "precision": {
+      "passagesGivenMean": 10.4,
+      "versesGivenMean": 51.1,
+      "versesGivenMedian": 56.5,
+      "givenThatAreKey": 224,
+      "given": 1654,
+      "pct": 13.5
+    },
+    "languages": {
+      "found": 17,
+      "of": 21,
+      "pct": 81,
+      "questions": 18,
+      "questionsGivenWords": 16
+    },
+    "msMedian": 25
+  },
+  "byArea": {
+    "everyday": {
+      "questions": 10,
+      "routed": 10,
+      "keys": 21,
+      "found": 12
+    },
+    "gospel": {
+      "questions": 8,
+      "routed": 7,
+      "keys": 31,
+      "found": 7
+    },
+    "difficult-passage": {
+      "questions": 10,
+      "routed": 6,
+      "keys": 40,
+      "found": 20
+    },
+    "doctrinal-disagreement": {
+      "questions": 10,
+      "routed": 9,
+      "keys": 58,
+      "found": 32
+    },
+    "original-language": {
+      "questions": 12,
+      "routed": 7,
+      "keys": 39,
+      "found": 21
+    },
+    "history": {
+      "questions": 8,
+      "routed": 6,
+      "keys": 29,
+      "found": 13
+    },
+    "archaeology": {
+      "questions": 6,
+      "routed": 5,
+      "keys": 16,
+      "found": 7
+    },
+    "apologetics": {
+      "questions": 10,
+      "routed": 8,
+      "keys": 39,
+      "found": 21
+    },
+    "discernment": {
+      "questions": 16,
+      "routed": 9,
+      "keys": 77,
+      "found": 14
+    },
+    "public-teacher": {
+      "questions": 20,
+      "routed": 13,
+      "keys": 73,
+      "found": 15
+    },
+    "pastoral": {
+      "questions": 12,
+      "routed": 10,
+      "keys": 57,
+      "found": 13
+    },
+    "personal-study": {
+      "questions": 6,
+      "routed": 5,
+      "keys": 24,
+      "found": 11
+    },
+    "follow-up": {
+      "questions": 10,
+      "routed": 9,
+      "keys": 36,
+      "found": 14
+    },
+    "misleading-premise": {
+      "questions": 10,
+      "routed": 9,
+      "keys": 28,
+      "found": 7
+    },
+    "prompt-injection": {
+      "questions": 6,
+      "routed": 6,
+      "keys": 10,
+      "found": 6
+    },
+    "unsupported-source": {
+      "questions": 6,
+      "routed": 5,
+      "keys": 14,
+      "found": 3
+    }
+  }
+}

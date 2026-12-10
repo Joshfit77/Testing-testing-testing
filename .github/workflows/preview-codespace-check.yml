@@ -1,0 +1,285 @@
+name: Preview in the codespace container
+
+# The private preview, started the way a GitHub Codespace starts it and nothing else: the container is built from
+# .devcontainer/devcontainer.json (same image, Docker inside it), which installs the packages and starts the preview
+# by itself. Then, inside that container:
+#   1. a fresh codespace: wait for the app, tour it at phone size (Chromium and WebKit) and laptop size;
+#   2. an existing codespace: the container is killed and started again (as when a codespace is stopped and reopened),
+#      and the app must come back by itself with its data and without a rebuild;
+#   3. a codespace that is behind, as an earlier version left it: that version's code, its own test database (made
+#      from that version's files, so later database changes are not in it), its own build, something the owner logged,
+#      a file of the owner's and an edited file. It must take the latest version by itself: the code, the database
+#      changes (added to the database it has, with what was logged still there) and a new build, and leave the owner's
+#      files exactly as they were. It starts one commit behind, or, when the check is started by hand with
+#      "behind_from", from that commit (for example the commit the owner's codespace is on today);
+#   4. the copy sent on 1 December 2026: it updates itself only from an untouched folder, and must then start.
+# No secrets, no deployment, no paid service.
+on:
+  workflow_dispatch:
+    inputs:
+      behind_from:
+        description: "Commit the out-of-date codespace starts from (empty: one commit behind)"
+        required: false
+        default: ""
+  push:
+    branches: ["claude/narrow-gate-biblical-ai"]
+    paths:
+      - "scripts/preview/**"
+      - ".devcontainer/**"
+      - ".github/workflows/preview-codespace-check.yml"
+      - "e2e/preview-tour.spec.ts"
+      - "src/lib/demo/**"
+      - "src/app/demo/**"
+      - "src/components/demo/**"
+      - "src/server/actions/demo.ts"
+      - "src/server/actions/auth.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-codespace-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVCONTAINER: npx --yes @devcontainers/cli@0.91.0
+  # The first copy of the preview that could update itself (the one with the Create account fix).
+  OLDER_COPY: ad4f26d4
+
+jobs:
+  codespace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: "1. A fresh codespace: build the container; it installs the packages and starts the preview by itself"
+        run: |
+          $DEVCONTAINER up --workspace-folder . --skip-post-attach
+      - name: Docker inside the container, half a minute after it was created
+        run: |
+          sleep 30
+          $DEVCONTAINER exec --workspace-folder . bash -c 'if docker info > /dev/null 2>&1; then echo "Docker is answering"; else echo "Docker is not answering yet. Its own log:"; sudo tail -n 40 /tmp/dockerd.log; ps -eo pid,etime,args | grep -E "dockerd|containerd|docker-init" | grep -v grep; fi' || true
+      - name: Wait for the app (nothing is typed or started by hand)
+        run: |
+          for i in $(seq 1 270); do
+            if grep -q '"ready":true' .preview/status.json 2>/dev/null; then echo "The app was ready about $((i * 10)) s after the container was created"; exit 0; fi
+            if grep -q '"failed":true' .preview/status.json 2>/dev/null; then break; fi
+            [ $((i % 6)) -eq 0 ] && cat .preview/status.json 2>/dev/null
+            sleep 10
+          done
+          echo "::error::The preview did not start in a fresh container"
+          $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
+          $DEVCONTAINER exec --workspace-folder . bash -c 'echo "--- Docker own log ---"; sudo tail -n 60 /tmp/dockerd.log' || true
+          exit 1
+      # The start-up checks each build before using it and makes a faulty one again (scripts/preview/check-build.mjs;
+      # on 2 December 2026 a build made here left /nutrition/diets without one of its parts). The check is repeated
+      # strictly: it must have been able to read this build, and the start-up must have run it.
+      - name: The build the container made passes its check, and the start-up ran that check
+        run: |
+          $DEVCONTAINER exec --workspace-folder . node scripts/preview/check-build.mjs .next --strict
+          grep "build check:" .preview/build.log
+          if grep -q "missing from a screen's list" .preview/build.log; then echo "::warning::The first build was faulty and the preview made it again by itself"; fi
+      - name: The report and the addresses a signed-out visitor might open
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          x curl -s http://localhost:3000/_preview/report | head -n 6
+          for p in / /signup /login /onboarding /home; do
+            x curl -s -o /dev/null -H "accept: text/html" -w "$p -> %{http_code} %{redirect_url}\n" "http://localhost:3000$p" | tee -a "$RUNNER_TEMP/entry.txt"
+          done
+          [ "$(grep -c '/demo/enter' "$RUNNER_TEMP/entry.txt")" = "5" ] || { echo "::error::A signed-out address did not lead to the sample member"; exit 1; }
+      - name: Browsers for the tour (inside the container)
+        run: $DEVCONTAINER exec --workspace-folder . npx playwright install --with-deps chromium webkit
+      - name: Tour every screen and the main journeys at phone size (Chromium and WebKit)
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_WEBKIT=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=mobile --project=iphone-webkit --trace off
+      - name: Tour every screen and the main journeys at laptop size
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_DESKTOP=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=desktop --trace off
+      - name: Pictures of every main area, phone and laptop, Pro and Free
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_SCREENS=1 --remote-env E2E_DESKTOP=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-screens.spec.ts --project=mobile --project=desktop --trace off
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-pictures
+          path: test-results/preview-screens
+          if-no-files-found: error
+      - name: "2. An existing codespace: the container is killed and started again; the app comes back by itself"
+        run: |
+          id="$(docker ps -q --filter "label=devcontainer.local_folder=$PWD")"
+          [ -n "$id" ] || { echo "::error::The container was not found"; exit 1; }
+          built="$(cat .preview/built-for) $(cat .preview/built-id)"   # what it was built for, and which build it is
+          docker kill "$id" > /dev/null   # everything inside stops at once; Docker's lock files are left behind
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          $DEVCONTAINER up --workspace-folder . --skip-post-attach
+          for i in $(seq 1 90); do
+            if grep -q '"ready":true' .preview/status.json; then echo "Back about $((i * 10)) s after the restart"; break; fi
+            if grep -q '"failed":true' .preview/status.json || [ "$i" = "90" ]; then
+              echo "::error::The preview did not come back after a restart"
+              $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
+              exit 1
+            fi
+            sleep 10
+          done
+          [ "$(cat .preview/built-for) $(cat .preview/built-id)" = "$built" ] || { echo "::error::The app was rebuilt after a plain restart"; exit 1; }
+          cat .preview/docker.log 2>/dev/null | grep -i "lock file" || true
+      - name: After the restart the sample member's data is still there and the app can be used
+        run: |
+          $DEVCONTAINER exec --workspace-folder . --remote-env E2E_DEMO=1 --remote-env E2E_PREVIEW=1 --remote-env E2E_BASE_URL=http://localhost:3000 --remote-env CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=mobile --trace off -g "opens Home as the sample member|tab bar|live workout|Free and Pro"
+      - name: "3. A codespace that is behind takes the latest version by itself (code, database, build); nothing edited or logged in it is lost"
+        env:
+          BEHIND_FROM: ${{ inputs.behind_from }}
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          # One query on the test database, asked inside its own container (the codespace has no database client).
+          sql() { x bash -c 'docker exec "$(docker ps -q --filter name=supabase_db_ | head -n 1)" psql -U postgres -Atc "$1"' _ "$1" | tr -d '\r'; }
+          wait_ready() {   # $1: what is starting (for the messages)
+            for i in $(seq 1 150); do
+              if grep -q '"ready":true' .preview/status.json; then echo "Ready about $((i * 10)) s after $1 started"; return 0; fi
+              if grep -q '"failed":true' .preview/status.json || [ "$i" = "150" ]; then
+                echo "::error::$1 did not start"
+                x curl -s http://localhost:3000/_preview/report || true
+                return 1
+              fi
+              sleep 10
+            done
+          }
+          stop_preview() { x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'; }
+          stamp() { x curl -s -H "accept: text/html" -H "cookie: ngf_preview_flows=1" http://localhost:3000/login | grep -o 'data-testid="preview-version" data-commit="[0-9a-f]*"' | head -n 1; }
+          newest_change() { sed 's#.*/##' | sort | tail -n 1 | cut -d_ -f1; }   # the newest database change in a list of files
+
+          latest="$(git rev-parse HEAD)"
+          branch="${GITHUB_REF_NAME}"
+          from="$(git rev-parse --verify --quiet "${BEHIND_FROM:-$latest~1}^{commit}")" || { echo "::error::No such commit: $BEHIND_FROM"; exit 1; }
+          git merge-base --is-ancestor "$from" "$latest" || { echo "::error::$from is not an earlier version of this branch"; exit 1; }
+          [ "$from" != "$latest" ] || { echo "::error::$from is already the latest version"; exit 1; }
+          echo "The codespace starts at $from, $(git rev-list --count "$from..$latest") commit(s) behind $latest"
+          schema_from="$(git ls-tree --name-only "$from" supabase/migrations/ | newest_change)"
+          schema_latest="$(git ls-tree --name-only "$latest" supabase/migrations/ | newest_change)"
+
+          # --- The codespace as that earlier version left it ---
+          # On the same branch, following the branch on GitHub. Its database is made again from that version's own
+          # files, and its sample member and its build are made by that version's own start-up, with no update.
+          stop_preview
+          x git checkout -q -B "$branch" "$from"
+          x git branch -q --set-upstream-to="origin/$branch" "$branch"
+          x bash -c 'npx supabase db reset > /tmp/narrow-gate-behind-reset.log 2>&1 || { tail -n 20 /tmp/narrow-gate-behind-reset.log; exit 1; }'
+          x rm -f .preview/seeded
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          x bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-before.log 2>&1 < /dev/null &) ; sleep 2'
+          wait_ready "the earlier version"
+          [ "$(git rev-parse HEAD)" = "$from" ] || { echo "::error::The earlier version updated itself when it was not asked to"; exit 1; }
+          stamp | tee "$RUNNER_TEMP/stamp-before.txt"
+          grep -q "data-commit=\"$from\"" "$RUNNER_TEMP/stamp-before.txt" || { echo "::error::The earlier version is not the one running ($from)"; exit 1; }
+          schema_before="$(sql "select max(version) from supabase_migrations.schema_migrations")"
+          [ "$schema_before" = "$schema_from" ] || { echo "::error::The earlier version's database is at $schema_before, not at its own newest change $schema_from"; exit 1; }
+          member="$(sql "select id from auth.users order by created_at limit 1")"
+          [ -n "$member" ] || { echo "::error::The earlier version has no sample member"; exit 1; }
+          # Something the owner logged while using it: 777 ml of water, today.
+          sql "insert into public.water_entries (user_id, recorded_on, amount_ml) values ('$member', current_date, 777)"
+          [ "$(sql "select count(*) from public.water_entries where amount_ml = 777")" = "1" ] || { echo "::error::The owner's entry was not saved"; exit 1; }
+          echo "Before the update: code $from, database at $schema_before, sample member $member, one entry logged by the owner"
+          stop_preview
+
+          # --- The owner stops the codespace and opens it again ---
+          # With a file of the owner's and an edited file in it (as the codespace tools and its owner can leave).
+          echo "a note the owner left in the codespace" > owners-note.txt
+          echo "<!-- edited in the codespace -->" >> README.md
+          edited="$(git status --short | tee /dev/stderr | wc -l)"
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          x env PREVIEW_SELF_UPDATE=1 bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-behind.log 2>&1 < /dev/null &) ; sleep 2'
+          wait_ready "the codespace that was behind"
+
+          # The code: the latest version, and nothing of the owner's touched.
+          now="$(git rev-parse HEAD)"
+          [ "$now" = "$latest" ] || { echo "::error::Still at $now, not the latest $latest"; cat .preview/update.log; exit 1; }
+          [ "$(cat owners-note.txt)" = "a note the owner left in the codespace" ] || { echo "::error::The owner's file was touched"; exit 1; }
+          [ "$(git status --short | wc -l)" = "$edited" ] || { echo "::error::The edited files changed"; git status --short; exit 1; }
+          tail -n 1 README.md | grep -q "edited in the codespace" || { echo "::error::The owner's edit was lost"; exit 1; }
+          # The database: the same one (same sample member, the owner's entry still there), now with every change of
+          # the latest version in it. A database that was thrown away and made again would have a new sample member.
+          schema_after="$(sql "select max(version) from supabase_migrations.schema_migrations")"
+          [ "$schema_after" = "$schema_latest" ] || { echo "::error::After the update the database is at $schema_after, not at the latest change $schema_latest"; tail -n 30 .preview/database.log; exit 1; }
+          [ "$(sql "select id from auth.users order by created_at limit 1")" = "$member" ] || { echo "::error::The test database was made again: the sample member is not the same one"; tail -n 30 .preview/database.log; exit 1; }
+          [ "$(sql "select count(*) from public.water_entries where amount_ml = 777")" = "1" ] || { echo "::error::What the owner logged before the update is gone"; exit 1; }
+          if [ "$schema_before" = "$schema_after" ]; then echo "The database: no changes between the two versions; same sample member, the owner's entry still there"
+          else echo "The database: brought from $schema_before to $schema_after; same sample member, the owner's entry still there"; fi
+          # The build: made again for the latest version, and it is the one answering.
+          grep -q "$latest" .preview/built-for || { echo "::error::The app was not rebuilt for the latest version"; cat .preview/built-for; exit 1; }
+          x curl -s http://localhost:3000/_preview/report | head -n 5
+          x curl -s -o /dev/null -H "accept: text/html" -w "/signup -> %{http_code} %{redirect_url}\n" http://localhost:3000/signup | tee "$RUNNER_TEMP/behind.txt"
+          grep -q "/demo/enter" "$RUNNER_TEMP/behind.txt" || { echo "::error::After the update a signed-out visitor was not sent to the sample member"; exit 1; }
+          # The version indicator names the commit of the build that is answering, which is now the latest one.
+          stamp | tee "$RUNNER_TEMP/stamp.txt"
+          grep -q "data-commit=\"$latest\"" "$RUNNER_TEMP/stamp.txt" || { echo "::error::The version indicator does not show the commit the running preview was built from ($latest)"; exit 1; }
+          rm -f owners-note.txt && git checkout -q -- .
+      - name: After the update the app can be used on the database it kept, and the coach answers
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          sql() { x bash -c 'docker exec "$(docker ps -q --filter name=supabase_db_ | head -n 1)" psql -U postgres -Atc "$1"' _ "$1" | tr -d '\r'; }
+          x env E2E_DEMO=1 E2E_PREVIEW=1 E2E_BASE_URL=http://localhost:3000 CI=1 \
+            npx playwright test e2e/preview-tour.spec.ts --project=mobile --trace off -g "opens Home as the sample member|tab bar|live workout|Free and Pro|AI coach answers"
+          # The coach's request was recorded with what answered it. That record is written to columns the latest
+          # database change added, so it is only there when the update reached the database.
+          for i in 1 2 3 4 5 6; do
+            recorded="$(sql "select count(*) from public.ai_usage_events where answer_source = 'simulated' and latency_ms is not null")"
+            [ "${recorded:-0}" -ge 1 ] && break
+            sleep 5
+          done
+          echo "Coach requests recorded as simulated, with their time: ${recorded:-0}"
+          [ "${recorded:-0}" -ge 1 ] || { echo "::error::The coach's request was not recorded in the updated database"; x bash -c 'grep -c PGRST204 .preview/app.log' || true; exit 1; }
+      - name: "4. The copy sent on 1 December: updates itself only from an untouched folder (why an old codespace can stay old)"
+        run: |
+          x() { $DEVCONTAINER exec --workspace-folder . "$@"; }
+          latest="$(git rev-parse HEAD)"
+          branch="${GITHUB_REF_NAME}"
+          x bash -c 'for f in watchdog app front-door; do [ -f .preview/$f.pid ] && kill "$(cat .preview/$f.pid)" 2>/dev/null; done; true'
+          x git checkout -q -B "$branch" "$OLDER_COPY"
+          x git branch -q --set-upstream-to="origin/$branch" "$branch"
+          # That copy skips its update when anything at all is in the folder that git doesn't know, which is what kept
+          # an old codespace old. With the folder untouched it must update and start (in a codespace, as it was).
+          git status --short
+          git clean -fdq -- .devcontainer
+          [ -z "$(git status --porcelain)" ] || { echo "::error::The folder is not untouched"; git status --short; exit 1; }
+          echo '{"step":"Stopped","detail":"","ready":false,"failed":false}' > .preview/status.json
+          x env CODESPACE_NAME=older-copy bash -c '(setsid nohup bash scripts/preview/start.sh > /tmp/narrow-gate-preview-older.log 2>&1 < /dev/null &) ; sleep 2'
+          for i in $(seq 1 150); do
+            if grep -q '"ready":true' .preview/status.json; then echo "Ready about $((i * 10)) s after the older copy started"; break; fi
+            if grep -q '"failed":true' .preview/status.json || [ "$i" = "150" ]; then
+              echo "::error::The older copy did not update and start"
+              x bash -c 'tail -n 30 /tmp/narrow-gate-preview-older.log' || true
+              cat .preview/update.log || true
+              exit 1
+            fi
+            sleep 10
+          done
+          now="$(git rev-parse HEAD)"
+          [ "$now" = "$latest" ] || { echo "::error::The older copy is still at $now, not the latest $latest"; cat .preview/update.log; exit 1; }
+          x curl -s http://localhost:3000/_preview/report | head -n 5
+          x curl -s -o /dev/null -H "accept: text/html" -w "/signup -> %{http_code} %{redirect_url}\n" http://localhost:3000/signup | tee "$RUNNER_TEMP/older.txt"
+          grep -q "https://older-copy-3000.app.github.dev/demo/enter" "$RUNNER_TEMP/older.txt" || { echo "::error::The updated copy did not send a signed-out visitor to the sample member"; exit 1; }
+          x curl -s -o /dev/null -D - http://localhost:3000/demo/enter | grep -iE "^(HTTP|location)" | tee "$RUNNER_TEMP/older-enter.txt"
+          grep -qi "location: https://older-copy-3000.app.github.dev/home" "$RUNNER_TEMP/older-enter.txt" || { echo "::error::The demo entry did not end on Home"; exit 1; }
+      - name: What the start-up logs say
+        if: always()
+        run: |
+          $DEVCONTAINER exec --workspace-folder . curl -s http://localhost:3000/_preview/report || true
+          tail -n 40 .preview/front-door.log || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: preview-codespace-check-results
+          path: |
+            test-results
+            .preview/*.log
+          if-no-files-found: ignore

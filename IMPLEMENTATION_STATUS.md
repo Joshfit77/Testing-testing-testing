@@ -1,71 +1,80 @@
 # Implementation status
 
-_Last updated: 2026-10-16._
+_Last updated: 10 December 2026, for the consolidation of `main` before the outside engineering review. The previous
+version of this file (last updated 21 October 2026) is kept unchanged as
+[`docs/history/IMPLEMENTATION_STATUS-2026-10-21.md`](docs/history/IMPLEMENTATION_STATUS-2026-10-21.md); its counts and
+"next steps" are out of date._
 
-This file separates what was **verified in this environment** from what **needs external credentials or accounts** and what is **not done yet**.
+This file separates what is **built and verified here**, what is **built but switched off or unverified on a device or
+against live services**, and what is **not done**. Area-by-area detail lives in the reports it links to.
 
-## How it was verified
+## Verification (10 December 2026, local, no paid services)
 
-Verification ran against a full local Supabase stack (Postgres 17, GoTrue auth, PostgREST, Storage, Mailpit) started with `npx supabase start`:
+Run against a full local Supabase stack (Postgres 17, Auth, PostgREST, Storage, Mailpit). Results of the run for this
+consolidation are recorded in `docs/production-consolidation/MAIN_CONSOLIDATION_2026-12-10.md` (section "Test results").
 
-- `npm run typecheck`: clean (strict TypeScript, `noUncheckedIndexedAccess`)
-- `npm run lint`: clean
-- `npm run build`: production build succeeds
-- `npm run test:unit`: 151 tests for domain logic, catalog integrity, the program generator, badges, barcode parsing, devotional content, reminders and the program-builder UI
-- `npm run test:integration`: 44 tests against the real database (including progress-photo, challenge, custom-program and barcode-food privacy rules). They cover RLS isolation, role escalation, entitlement tampering, admin privacy, consent enforcement, cascade on account deletion, workout drafts, idempotent finish, PR detection and recalculation, program advancement, Stripe webhook signature, idempotency and subscription lifecycle, and AI gating and quotas.
-- `npm run test:e2e`: Playwright (mobile viewport) against `next start`. Covers sign-up, email confirmation via Mailpit, onboarding, the dashboard, starting a program session, logging sets, reload-restore, pause/resume, finishing with PRs, history, sign-out and sign-in, password-reset email, the under-18 block, free-plan gating (premium program, nutrition, AI, billing page), bodyweight and goals, the consent-gated recovery check-in, the faith opt-in and journal, logging a built-in food, the 40-day challenge check-in, and building a custom program.
+- `npm run typecheck` (strict TypeScript) and `npm run lint`
+- `npm run test:unit`: about 470 files and 8,900 tests (domain logic, catalog and Scripture integrity, AI safety
+  screens, prompt assembly, evaluation tooling)
+- `npm run test:integration`: about 140 files against the real database (RLS isolation, billing and entitlements,
+  AI allowances, budgets and concurrency, consent, deletion, conversation history and isolation)
+- Secrets scan of the whole history with gitleaks (`.gitleaks.toml`, `.gitleaksignore`)
+- Playwright e2e journeys exist in `e2e/` and are not part of CI (`ci.yml` runs typecheck, lint, unit, build,
+  integration, gitleaks and `npm audit`)
 
-## Feature checklist
+## Status by area
 
-| Area | Status | Notes |
+| Area | Status | Notes and where to read more |
 | --- | --- | --- |
-| Design system & shell (black/gold, sidebar, bottom nav + More, skeletons, empty/error states) | ✅ Done | Verified visually with screenshots. A gold progress bar shows during navigation. |
-| Auth: sign-up, confirm, login/logout, reset, sessions, profile edit | ✅ Done & e2e-tested | Uses Supabase PKCE `/auth/callback` and token-hash `/auth/confirm`. |
-| Data export & account deletion | ✅ Done | Deletion cascade is tested at the DB level. The deletion UI flow needs the service-role key. |
-| Onboarding (adult-only, consent-gated limitations) + starter program | ✅ Done & e2e-tested | |
-| Exercise library (95) & programs (18 across 16 categories) | ✅ Done | Integrity unit tests cover the catalog. |
-| MMA / athletic templates, mobility & recovery | ✅ Done | Two session-library programs and a recovery page. |
-| Workout logger (all listed features) + restore | ✅ Done & tested | Unit, integration and e2e. |
-| History edit/delete, PRs, volume, frequency | ✅ Done & integration-tested | |
-| Dashboard | ✅ Done | |
-| Progress analytics (7d/30d/90d/1y) | ✅ Done | Advanced charts are gated server-side to Plus and Pro. |
-| Food log (nutrition) | ✅ Done & e2e-tested | A main "Food" tab. Search works out of the box on 94 built-in common foods (typical values, labeled as estimates); logging a serving is e2e-tested. **USDA search additionally needs `USDA_FDC_API_KEY`** and wasn't exercised live here. |
-| AI coach (chat, plan generation, approval, metering, rate limits, fallback) | ✅ Implemented; gating/quotas integration-tested | **Live model calls need `ANTHROPIC_API_KEY`**. No real completions were made in this environment. Prompt quality should be evaluated with real usage. |
-| Optional Faith & Discipline | ✅ Done & e2e-tested | |
-| Pricing: Plus $9.99/mo, Pro $30/mo, All Access Yearly $200/yr (grants Pro) | ✅ Done; yearly price → Pro mapping integration-tested | Needs `STRIPE_PRICE_PRO_YEARLY`; without it the yearly card says it isn't configured. |
-| Stripe checkout, portal, webhooks, entitlements | ✅ Implemented; webhook & entitlement logic integration-tested with signed synthetic events | **Checkout and the Billing Portal need real Stripe keys and prices.** They weren't run end to end against Stripe here. |
-| Admin (catalog, media, categories, content, flags, subscriptions, metrics, audit) | ✅ Done | Admin RLS and privacy are integration-tested. The admin UI was verified by typecheck and build only. |
-| Installable PWA | ✅ Done | Manifest, icons, service worker and offline page. |
-| iOS & Android shells (Capacitor 8) | ✅ Projects generated and synced, icons/splash generated | **Not compiled here**: Android SDK downloads are blocked in this environment, and iOS needs macOS/Xcode. Build steps are in SETUP.md. |
-| API boundary for native clients | ✅ `/api/v1/me`, `/programs`, `/workouts`, `/api/ai/chat` with Bearer auth | |
-| Welcome page, sex in onboarding, 13 diet styles | ✅ Done & e2e-tested | Calorie targets use Mifflin-St Jeor when sex, age and height are known. Diet guidance is general education with safety notes. |
-| Build my program (12 types) | ✅ Done & e2e-tested | Generated plans are unit-tested for every type and experience level. Coaching content is general guidance; show prep defers nutrition and peak week to a qualified coach. |
-| Progress photos | ✅ Done & integration-tested (privacy) | Photo upload has not been tested on a real phone camera. |
-| Badges | ✅ Done | 24 badges computed from existing data. |
-| 40-day devotional challenge | ✅ Done & e2e-tested | **Every KJV verse needs a word-for-word check against an authoritative text before launch.** |
-| Workout reminders | ✅ Built, unit-tested | **Not tested on a device.** Works only in the iPhone/Android app. |
-| Barcode scanner | ✅ Built, unit-tested | **Not tested with a real camera.** Open Food Facts couldn't be reached from this environment; parsing follows its documented format. |
-| Exercise video tools | ✅ Built | Admin upload, prompt sheet (`docs/exercise-video-prompts.md`) and bulk import (`npm run videos:import`). Not run against a hosted Supabase project. |
-| Legal pages | ⚠️ Placeholders | Clearly marked **for legal review**. |
+| Shell, navigation, design system | Built, tested | Tabs Home · Train · Nutrition · Faith · You (`src/components/shell/nav-config.ts`); `docs/design/` |
+| Auth, sessions, admin MFA, export, deletion | Built, tested | `docs/security/`, `docs/launch-readiness/` |
+| Onboarding (18+, 8 steps) and starter program | Built, tested | `src/lib/domain/onboarding.ts`; sex is Male or Female for new answers (migration `20261202000103`) |
+| Training: 217 exercises, 64 listed programs, builder, logger, drafts | Built, tested | Programs are Plus or Pro; not reviewed by a qualified coach. `docs/PROGRAM_RESEARCH.md`, `docs/programs/` |
+| 2D exercise animations | Built, tested | `docs/animation/`; 2D only, permanently |
+| Running and GPS, native run journal | Built, browser-tested | Background recording needs device verification: `docs/GPS_BACKGROUND_IPHONE.md` |
+| Progress, Body Map, Body Scan, weekly reports, achievements | Built, tested | `docs/premium-ux/` |
+| Sleep and recovery, Health import | Built, tested | Health import needs device verification |
+| Nutrition, food diary, USDA database, barcode, Food IQ, recipes, planner | Built, tested | `docs/FOOD_IQ_METHOD.md`; barcode not tested with a real camera |
+| Meal photo | Built, **off** (`meal_photo`) | Pending IP review: `docs/premium-ux/` |
+| Faith: Bible reader, journeys, prayer journal, practices, reminders, 40-day challenge | Built, tested | BSB text verified by `tests/unit/scripture.test.ts`; `docs/SCRIPTURE.md`, `docs/faith/` |
+| AI Fitness Coach | Built; **live only for accounts on the admin live-AI tester list** (`ai_coach_public` off) | Phase 5 evaluation in progress: `docs/phase-5/` |
+| Narrow Gate Biblical AI | Built, **off** (`biblical_ai`) | Off for members until theological review and answer-quality targets are met: `docs/biblical-ai/READINESS.md` |
+| AI cost controls (allowances, app-wide budget, kill switches, emergency stop) | Built, integration-tested | `docs/phase-5/ECONOMICS-UPDATE-2026-12-09.md` |
+| Friends, challenges, accountability partners | Built, **off** | `docs/friends/` |
+| Subscriptions: Stripe (web), RevenueCat (stores) | Built, webhook and entitlement logic tested with signed synthetic events | **Not run against live Stripe or the stores.** Live payments are not activated. `docs/production-consolidation/PAYMENT_VERIFICATION.md` |
+| Admin (catalog, flags, subscriptions, AI budget, live testers, audit log) | Built, RLS tested | UI verified by typecheck and build |
+| PWA, iOS and Android shells | Built | iOS and Android CI workflows exist; device checklists in `docs/device-testing/` |
+| Private preview (Codespaces, demo mode, simulated AI labelled as simulated) | Built, tested | `docs/PREVIEW.md` |
+| Legal pages | Drafts | Awaiting counsel: `docs/legal/` |
 
 ## Known limitations & decisions
 
-1. **Store billing.** Apple and Google generally require in-app purchase for digital subscriptions bought in-app. The native shells hide Stripe checkout (they're detected via the user-agent token `NarrowGateApp`). **Next step:** integrate RevenueCat (or StoreKit 2 and Play Billing directly). Add a server webhook that writes `subscriptions` and `user_entitlements` with a `source` of `apple` or `google`. Extend the `user_entitlements.source` check constraint accordingly.
-2. **Loading boundaries.** Next 15.5 aborted same-route re-renders after server actions when a route-level `loading.tsx` Suspense boundary was present (reproduced: about 40–90% failure). Skeleton `loading.tsx` files are therefore only on read-only routes. Mutation-heavy routes rely on the global navigation progress bar. One-click mutations use `ActionButton` (action + `router.refresh()`).
-3. **Burst rate limiting** for AI and food search is in-memory per server instance. Monthly AI quotas are durable (database). For multi-instance production, consider a shared store (e.g. Upstash Redis) for burst limits.
-4. **Scripture text** is KJV (public domain outside the UK) and was entered from a well-known text. Verify every verse against an authoritative KJV source before publication.
-5. **Exercise videos.** No videos are bundled (we don't own any). Every exercise page has a "Watch form videos" button that opens a YouTube search, and admins can attach a YouTube, Vimeo or direct video link per exercise, which plays inside the app (privacy-enhanced YouTube embed). A license/permission confirmation is required.
-6. **Nutrition estimates** are deliberately simple (bodyweight-based) and always labeled as estimates. There is no sex/age-based BMR, by design (minimal data collection).
-7. **Offline.** An in-progress workout keeps working offline once the logger page is open, and it syncs when you reconnect. Other pages need a connection (offline page shown).
-8. **Admin program editing** covers metadata, publishing, tier and per-exercise prescriptions. Adding or removing weeks, days or exercises in curated programs is done through `src/data/programs.ts` plus `npm run seed:generate`.
-9. **Conversation history in the AI coach** shows as a sidebar on large screens. On mobile, users start new chats or reopen one from a link; a mobile history drawer is a small follow-up.
+1. **Not launched.** No production deployment; live payments, public AI, the Biblical AI, meal photo and Friends are
+   off. The Phase 5 AI evaluation is not complete (`docs/phase-5/HANDOFF-2026-12-12.md`).
+2. **No streamed sections (no `loading.tsx`, no server `<Suspense>`).** On Next 15.5, when a screen has a route-level
+   `loading.tsx` or a `<Suspense>` around a server component whose data arrives after the page frame, a later in-place
+   update of that screen is never applied (`router.refresh()`, a server action calling `revalidatePath`, the Home date
+   roll-over, pull-to-refresh). A minimal project reproduces it 12 times out of 12; the same project on Next 16 does
+   not. Every `loading.tsx` and the Home reminders `<Suspense>` were removed (2026-12-01); navigation shows the global
+   progress bar. `tests/unit/no-streamed-sections.test.ts` keeps them out; `PageSkeleton` is kept for Next 16. One-click
+   mutations use `ActionButton` (action + `router.refresh()`), and actions call `router.refresh()` from the client
+   instead of `revalidatePath`.
+3. **Burst rate limits** use a shared limiter in the database; a per-instance in-memory limiter is only the fallback
+   when the shared one can't be reached (`src/server/rate-limit.ts`). Monthly AI allowances are reserved in the database.
+4. **Scripture** is the Berean Standard Bible (public domain), checked verse by verse against the official text.
+5. **Exercise media.** No filmed videos are bundled; every exercise has an in-app 2D animated demonstration. Admins can
+   attach licensed video links.
+6. **Nutrition estimates** (Mifflin-St Jeor with activity and pace, with calorie floors) are always labelled estimates.
+7. **Offline.** An in-progress workout and the run journal keep working offline and sync later; other pages need a
+   connection (offline page shown). The Bible has an offline page. Details: `docs/DATA.md`.
+8. **Product decision open:** the Biblical AI's built-in limits give Free members 3 questions a day
+   (`src/lib/biblical-ai/config.ts`), while the plan definitions say Free has no generative AI
+   (`src/lib/domain/plans.ts`). Both are inactive while `biblical_ai` is off; the founder decides before it is enabled.
+9. **No program is free.** All 64 listed programs are Plus or Pro; Free members get their personal starter program
+   and saved workouts.
 
-## Next steps (in priority order)
+## Where to start
 
-1. Add real credentials in a staging environment. Run Stripe test-mode checkout, portal and cancellation end to end, plus a live AI chat and plan generation, then review AI output quality and safety.
-2. Integrate store billing (RevenueCat) for the iOS and Android apps. Then enable in-app upgrades in the native shells.
-3. Build and run the native apps on devices. Verify local notifications, haptics and the splash screen. Add push notifications (workout reminders) and optionally HealthKit / Health Connect to strengthen App Store review (Guideline 4.2).
-4. Have counsel complete the privacy policy and terms. Fill in the App Store privacy labels and the Play Data safety form.
-5. Add Universal Links / App Links so email confirmation and reset links open the app.
-6. Add a shared rate-limit store and production error monitoring (e.g. Sentry with PII scrubbing).
-7. Add a mobile conversation-history drawer to the AI coach, and expand admin program structure editing.
+`README.md` (overview, quick start), `CLAUDE.md` (rules for automated contributors), `docs/phase-5/HANDOFF-2026-12-12.md`
+(engineering handoff for the AI work), `docs/MASTER-ENGINEERING-ROADMAP.md` (the whole app),
+`docs/production-consolidation/EXTERNAL_DEVELOPER_SCOPE.md` (work suited to an outside engineer).

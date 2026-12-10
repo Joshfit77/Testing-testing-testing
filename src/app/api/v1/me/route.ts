@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getPlans } from "@/lib/domain/plans";
-import type { Plan } from "@/lib/domain/types";
-import { authenticateRequest } from "@/server/api-auth";
+import { getAiAllowance } from "@/server/services/ai-coach";
+import { authenticateRequest, planForAuth } from "@/server/api-auth";
 import { apiError, apiOk } from "@/server/api-response";
 
 export const dynamic = "force-dynamic";
@@ -10,12 +10,12 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request);
   if ("error" in auth) return apiError(401, auth.error);
-  const [{ data: profile }, { data: ent }] = await Promise.all([
-    auth.supabase.from("profiles").select("display_name, unit_system, timezone, faith_enabled, onboarding_completed_at").eq("id", auth.user.id).single(),
-    auth.supabase.from("user_entitlements").select("plan, valid_until").eq("user_id", auth.user.id).maybeSingle(),
+  const [{ data: profile }, plan] = await Promise.all([
+    auth.supabase.from("profiles").select("display_name, unit_system, timezone, onboarding_completed_at").eq("id", auth.user.id).single(),
+    planForAuth(auth),
   ]);
-  const expired = ent?.valid_until ? new Date(ent.valid_until as string).getTime() < Date.now() : false;
-  const plan: Plan = !ent || expired ? "free" : ((ent.plan as Plan) ?? "free");
   const config = getPlans()[plan];
-  return apiOk({ id: auth.user.id, email: auth.user.email, profile, plan, features: config.features, aiMonthlyLimit: config.aiMonthlyLimit });
+  const ai = await getAiAllowance(auth.user.id, plan);
+  // faith_enabled was a member setting until Phase 2; it is kept in the response, always true, for clients that read it.
+  return apiOk({ id: auth.user.id, email: auth.user.email, profile: profile ? { ...profile, faith_enabled: true } : profile, plan, features: config.features, aiMonthlyLimit: ai.chatLimit });
 }
