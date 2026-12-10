@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { rawAnswerSchema, normalizeRawAnswer, validateAnswer } from "@/lib/biblical-ai/answer";
 import { buildUserMessage, BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM } from "@/lib/biblical-ai/prompt";
 import { rawPlanSchema, validatePlan } from "@/lib/biblical-ai/study-plan";
@@ -20,6 +20,13 @@ const message = (question: string, depth: "quick" | "standard" | "deep") => {
 };
 
 describe("simulated Biblical AI answers (demo mode only)", () => {
+  // The first retrieval in a process builds the Bible search index: about 3 s on a 4-core machine and more on a busy CI
+  // runner, against tens of milliseconds for every later one. Build it here, under its own time limit, so the tests below
+  // are timed on their own work with the default 5 s limit. They assert nothing about this call.
+  beforeAll(() => {
+    retrieveScripture("Who was Barnabas?", { depth: "quick", areas: ["scripture"], passage: null });
+  }, 60_000);
+
   it("builds a labelled sample answer over the retrieved passages that passes every check, at each depth", () => {
     for (const depth of ["quick", "standard", "deep"] as const) {
       const { text, s } = message("What does it mean that God so loved the world in John 3:16?", depth);
