@@ -490,6 +490,54 @@
    "capUsd": 2.86,
    "status": "done",
    "stoppedBy": null
+  },
+  {
+   "at": "2026-12-10T01:47:24.050Z",
+   "stage": "N",
+   "script": "phase5-planner-sets",
+   "label": "stage-n-default",
+   "set": "dev+independent+blind2+independent2+blind3+k",
+   "questions": 1522,
+   "usd": 0.2068,
+   "capUsd": 0.23,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-10T01:53:34.870Z",
+   "stage": "N",
+   "script": "phase5-biblical-answers",
+   "label": "stage-n-planner-on",
+   "set": "development",
+   "questions": 18,
+   "usd": 0.5002,
+   "capUsd": 0.55,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-10T01:59:14.918Z",
+   "stage": "N",
+   "script": "phase5-biblical-answers",
+   "label": "stage-n-planner-off",
+   "set": "development",
+   "questions": 18,
+   "usd": 0.4772,
+   "capUsd": 0.54,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-10T02:04:34.826Z",
+   "stage": "N",
+   "script": "phase5-planner-sets",
+   "label": "stage-n-tight",
+   "set": "dev+k",
+   "questions": 512,
+   "usd": 0.0722,
+   "capUsd": 0.08,
+   "status": "done",
+   "stoppedBy": null
   }
  ]
 }

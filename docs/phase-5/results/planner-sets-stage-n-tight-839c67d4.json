@@ -1,0 +1,8826 @@
+{
+  "kind": "Passage planner suggestions, LIVE (model output, each checked against the BSB)",
+  "label": "stage-n",
+  "run": {
+    "at": "2026-12-10T02:06:36.388Z",
+    "commit": "839c67d488128d9d265fd79730933d720c3dd4f1",
+    "mode": "live",
+    "model": "claude-haiku-5-5",
+    "ranges": "tight",
+    "instructions": "app's, with the study's depth and room stated (TIGHT_RANGES)",
+    "instructionsSample": "ical subject. If it has no biblical subject, suggest none. This is a quick study: its answer can show only about 30 verses of Scripture in all, so suggest at most 3 passages and give each as the shortest unit that carries its point (usually 3 to 10 verses, never a whole chapter), so that every passage you suggest fits.",
+    "sets": [
+      "dev",
+      "k"
+    ],
+    "questions": 512,
+    "run": 512,
+    "stoppedBy": null,
+    "spentUsd": 0.0721,
+    "invalidRequests": 0
+  },
+  "totals": {
+    "all": {
+      "questions": 512,
+      "suggestions": 2095,
+      "withNone": 7,
+      "rejected": 14,
+      "errors": 0,
+      "usd": 0.072374,
+      "msMedian": 908,
+      "msP90": 1160,
+      "inputTokens": 516593,
+      "outputTokens": 40977
+    },
+    "bySet": {
+      "dev": {
+        "questions": 352,
+        "suggestions": 1475,
+        "withNone": 6,
+        "rejected": 13,
+        "errors": 0,
+        "usd": 0.049529,
+        "msMedian": 911,
+        "msP90": 1116,
+        "inputTokens": 350580,
+        "outputTokens": 28629
+      },
+      "k": {
+        "questions": 160,
+        "suggestions": 620,
+        "withNone": 1,
+        "rejected": 1,
+        "errors": 0,
+        "usd": 0.022845,
+        "msMedian": 904,
+        "msP90": 1175,
+        "inputTokens": 166013,
+        "outputTokens": 12348
+      }
+    }
+  },
+  "requests": {
+    "requests": 512,
+    "succeeded": 512,
+    "billing": {
+      "metered": 512,
+      "notBilled": 0,
+      "uncertain": 0
+    },
+    "costUsd": 0.072148,
+    "uncertainUsd": 0,
+    "tokens": {
+      "input": 516593,
+      "output": 40977,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "failures": {}
+  },
+  "items": [
+    {
+      "id": "gospel-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 15:1–5",
+        "Romans 3:21–26",
+        "Romans 5:6–11",
+        "Mark 1:14–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 990,
+      "outputTokens": 79,
+      "ms": 951,
+      "error": null
+    },
+    {
+      "id": "gospel-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Isaiah 53:4–6",
+        "Romans 3:23–26",
+        "2 Corinthians 5:18–21",
+        "Mark 10:45",
+        "Hebrews 9:22–28"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 993,
+      "outputTokens": 92,
+      "ms": 1106,
+      "error": null
+    },
+    {
+      "id": "gospel-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Isaiah 53:4–6",
+        "Romans 3:23–26",
+        "1 Corinthians 15:3–4",
+        "2 Corinthians 5:19–21",
+        "1 Peter 2:24–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 997,
+      "outputTokens": 98,
+      "ms": 1505,
+      "error": null
+    },
+    {
+      "id": "gospel-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 15:1–8",
+        "1 Corinthians 15:12–19",
+        "Romans 10:9–10",
+        "Romans 4:24–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 998,
+      "outputTokens": 83,
+      "ms": 1046,
+      "error": null
+    },
+    {
+      "id": "gospel-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Mark 1:1–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000121,
+      "inputTokens": 1000,
+      "outputTokens": 42,
+      "ms": 789,
+      "error": null
+    },
+    {
+      "id": "gospel-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:23–24",
+        "Romans 5:6–8",
+        "John 3:16–17",
+        "Romans 6:23",
+        "1 Peter 3:18"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 996,
+      "outputTokens": 82,
+      "ms": 1002,
+      "error": null
+    },
+    {
+      "id": "gospel-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 3:14–21",
+        "Romans 5:6–11",
+        "1 John 4:7–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 997,
+      "outputTokens": 62,
+      "ms": 1410,
+      "error": null
+    },
+    {
+      "id": "gospel-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 1:16–17",
+        "Galatians 3:26–29",
+        "Ephesians 2:11–18",
+        "Matthew 28:18–20",
+        "Acts 10:34–35"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 995,
+      "outputTokens": 90,
+      "ms": 1032,
+      "error": null
+    },
+    {
+      "id": "salvation-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:1–10",
+        "Romans 3:21–26",
+        "Romans 10:9–13",
+        "John 3:14–18",
+        "Titus 3:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 995,
+      "outputTokens": 86,
+      "ms": 948,
+      "error": null
+    },
+    {
+      "id": "salvation-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:8–10",
+        "Romans 3:20–24",
+        "Titus 3:4–7",
+        "Galatians 2:16"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 994,
+      "outputTokens": 76,
+      "ms": 958,
+      "error": null
+    },
+    {
+      "id": "salvation-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 14:6–7",
+        "Acts 4:10–12",
+        "1 Timothy 2:5–6",
+        "Romans 10:9–13",
+        "Acts 17:22–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 994,
+      "outputTokens": 87,
+      "ms": 1513,
+      "error": null
+    },
+    {
+      "id": "salvation-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 3:1–8",
+        "John 3:14–21",
+        "1 Peter 1:3–5",
+        "Ezekiel 36:25–27",
+        "Titus 3:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 992,
+      "outputTokens": 87,
+      "ms": 908,
+      "error": null
+    },
+    {
+      "id": "salvation-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 17:1–3",
+        "John 3:14–18",
+        "Romans 6:20–23",
+        "1 John 5:11–13",
+        "John 5:24–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 989,
+      "outputTokens": 80,
+      "ms": 958,
+      "error": null
+    },
+    {
+      "id": "salvation-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 3:16–21",
+        "Romans 6:23",
+        "2 Thessalonians 1:6–10",
+        "Revelation 20:11–15",
+        "Matthew 25:31–46"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 994,
+      "outputTokens": 89,
+      "ms": 1606,
+      "error": null
+    },
+    {
+      "id": "salvation-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 2:3–6",
+        "2 Peter 3:9",
+        "Ezekiel 18:23–32",
+        "Romans 9:14–24",
+        "John 6:37–40"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 994,
+      "outputTokens": 90,
+      "ms": 1008,
+      "error": null
+    },
+    {
+      "id": "salvation-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 23:39–43",
+        "Mark 15:27–32",
+        "Ephesians 2:8–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 998,
+      "outputTokens": 66,
+      "ms": 707,
+      "error": null
+    },
+    {
+      "id": "repentance-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Psalm 51:1–12",
+        "2 Corinthians 7:8–11",
+        "Luke 15:11–24",
+        "Matthew 3:7–10",
+        "Ezekiel 36:25–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 991,
+      "outputTokens": 95,
+      "ms": 936,
+      "error": null
+    },
+    {
+      "id": "repentance-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 13:1–5",
+        "Acts 2:36–41",
+        "Acts 3:19–20",
+        "Mark 1:14–15",
+        "Acts 17:30–31",
+        "2 Peter 3:9"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 995,
+      "outputTokens": 97,
+      "ms": 848,
+      "error": null
+    },
+    {
+      "id": "repentance-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Corinthians 7:8–11",
+        "Psalm 51:1–12",
+        "Matthew 27:3–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1003,
+      "outputTokens": 70,
+      "ms": 722,
+      "error": null
+    },
+    {
+      "id": "repentance-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 John 1:8–10",
+        "Romans 7:14–25",
+        "Psalm 51:1–12",
+        "Luke 15:11–24",
+        "Romans 6:1–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 996,
+      "outputTokens": 87,
+      "ms": 973,
+      "error": null
+    },
+    {
+      "id": "repentance-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Psalm 51:1–12",
+        "2 Samuel 12:1–14",
+        "Psalm 32:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 999,
+      "outputTokens": 69,
+      "ms": 826,
+      "error": null
+    },
+    {
+      "id": "repentance-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 15:11–24",
+        "Luke 15:17–21",
+        "Luke 15:25–32"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1001,
+      "outputTokens": 64,
+      "ms": 897,
+      "error": null
+    },
+    {
+      "id": "repentance-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:8–10",
+        "Romans 4:1–5",
+        "Acts 3:19–20",
+        "Titus 3:4–7",
+        "Luke 13:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 996,
+      "outputTokens": 88,
+      "ms": 852,
+      "error": null
+    },
+    {
+      "id": "repentance-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 3:1–12",
+        "Mark 1:1–8",
+        "Luke 3:7–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 997,
+      "outputTokens": 65,
+      "ms": 767,
+      "error": null
+    },
+    {
+      "id": "saving-faith-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:8–9",
+        "Romans 10:9–10",
+        "John 3:14–18",
+        "Hebrews 11:1–3",
+        "James 2:14–19"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 989,
+      "outputTokens": 86,
+      "ms": 768,
+      "error": null
+    },
+    {
+      "id": "saving-faith-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "James 2:14–26",
+        "Ephesians 2:8–10",
+        "John 3:14–18",
+        "Romans 10:9–13",
+        "Mark 1:14–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 997,
+      "outputTokens": 84,
+      "ms": 919,
+      "error": null
+    },
+    {
+      "id": "saving-faith-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 10:13–17",
+        "Ephesians 2:4–9",
+        "John 6:37–40",
+        "Acts 16:14"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 988,
+      "outputTokens": 73,
+      "ms": 955,
+      "error": null
+    },
+    {
+      "id": "saving-faith-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:8–10",
+        "Philippians 1:29",
+        "John 6:44–45",
+        "Romans 12:3",
+        "Acts 16:14"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 992,
+      "outputTokens": 81,
+      "ms": 1066,
+      "error": null
+    },
+    {
+      "id": "saving-faith-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 11:1–3",
+        "Hebrews 11:4–7",
+        "Hebrews 11:8–12",
+        "Hebrews 11:13–16",
+        "Hebrews 11:32–35"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 998,
+      "outputTokens": 96,
+      "ms": 931,
+      "error": null
+    },
+    {
+      "id": "saving-faith-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 15:1–6",
+        "Genesis 22:1–14",
+        "Romans 4:1–8",
+        "Hebrews 11:8–12",
+        "Genesis 12:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 993,
+      "outputTokens": 91,
+      "ms": 788,
+      "error": null
+    },
+    {
+      "id": "saving-faith-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Mark 9:14–29",
+        "Romans 4:18–21",
+        "Matthew 14:28–31",
+        "Isaiah 42:3"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 994,
+      "outputTokens": 76,
+      "ms": 908,
+      "error": null
+    },
+    {
+      "id": "saving-faith-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 3:14–18",
+        "John 20:30–31",
+        "Romans 10:9–13",
+        "Acts 16:30–31",
+        "Ephesians 2:8–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 992,
+      "outputTokens": 84,
+      "ms": 808,
+      "error": null
+    },
+    {
+      "id": "grace-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:4–10",
+        "Romans 3:21–26",
+        "Titus 2:11–14",
+        "John 1:14–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 987,
+      "outputTokens": 75,
+      "ms": 846,
+      "error": null
+    },
+    {
+      "id": "grace-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 6:1–4",
+        "Romans 6:12–14",
+        "Titus 2:11–14",
+        "Galatians 5:13–16",
+        "Romans 3:23–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 997,
+      "outputTokens": 87,
+      "ms": 994,
+      "error": null
+    },
+    {
+      "id": "grace-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Corinthians 12:7–10",
+        "2 Corinthians 4:7–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 998,
+      "outputTokens": 61,
+      "ms": 711,
+      "error": null
+    },
+    {
+      "id": "grace-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 5:43–48",
+        "Acts 14:15–17",
+        "Romans 2:14–15",
+        "Genesis 8:21–22",
+        "Psalm 145:8–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 988,
+      "outputTokens": 89,
+      "ms": 1013,
+      "error": null
+    },
+    {
+      "id": "grace-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:19–28",
+        "Galatians 3:19–25",
+        "Romans 6:14–15",
+        "Matthew 5:17–20",
+        "Romans 7:7–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 992,
+      "outputTokens": 88,
+      "ms": 973,
+      "error": null
+    },
+    {
+      "id": "grace-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 5:1–6",
+        "Hebrews 6:4–8",
+        "John 10:27–29",
+        "Romans 8:35–39",
+        "Philippians 1:6"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 991,
+      "outputTokens": 86,
+      "ms": 1057,
+      "error": null
+    },
+    {
+      "id": "grace-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 1:12–17",
+        "Acts 9:1–19",
+        "1 Corinthians 15:8–10",
+        "Galatians 1:13–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 996,
+      "outputTokens": 83,
+      "ms": 877,
+      "error": null
+    },
+    {
+      "id": "grace-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 4:14–16",
+        "Hebrews 10:19–22",
+        "Romans 5:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 991,
+      "outputTokens": 68,
+      "ms": 872,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 3:21–28",
+        "Galatians 2:15–21",
+        "James 2:14–26",
+        "Ephesians 2:8–10",
+        "Romans 4:1–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 1000,
+      "outputTokens": 87,
+      "ms": 964,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Ephesians 2:8–10",
+        "James 2:14–26",
+        "Titus 3:4–8",
+        "Galatians 5:16–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 994,
+      "outputTokens": 76,
+      "ms": 892,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "James 2:14–26",
+        "Ephesians 2:8–10",
+        "Romans 4:1–8",
+        "Galatians 5:6"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 997,
+      "outputTokens": 74,
+      "ms": 743,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "1 Corinthians 3:10–15",
+        "2 Corinthians 5:9–10",
+        "Matthew 6:1–4",
+        "Matthew 25:14–30",
+        "Romans 2:6–11",
+        "Ephesians 2:8–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000155,
+      "inputTokens": 996,
+      "outputTokens": 109,
+      "ms": 912,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Ephesians 2:8–10",
+        "Romans 3:21–28",
+        "John 10:27–29",
+        "Philippians 1:6",
+        "James 2:14–26",
+        "Galatians 5:16–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 999,
+      "outputTokens": 95,
+      "ms": 921,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 14:15–24",
+        "Romans 6:15–23",
+        "Ephesians 2:8–10",
+        "James 2:14–26",
+        "Deuteronomy 6:1–9",
+        "Titus 2:11–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 994,
+      "outputTokens": 99,
+      "ms": 984,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Philippians 2:12–13",
+        "Ephesians 2:8–10",
+        "Philippians 1:6",
+        "Romans 8:12–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 995,
+      "outputTokens": 77,
+      "ms": 932,
+      "error": null
+    },
+    {
+      "id": "faith-and-works-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Ephesians 2:8–10",
+        "Romans 3:20–24",
+        "Titus 3:4–7",
+        "1 Timothy 4:7–8",
+        "Galatians 3:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1000,
+      "outputTokens": 92,
+      "ms": 955,
+      "error": null
+    },
+    {
+      "id": "assurance-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 John 5:11–13",
+        "Romans 8:14–17",
+        "John 5:24",
+        "Romans 10:9–10",
+        "1 John 3:14–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 991,
+      "outputTokens": 82,
+      "ms": 849,
+      "error": null
+    },
+    {
+      "id": "assurance-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 John 2:3–6",
+        "1 John 3:7–10",
+        "Galatians 5:22–25",
+        "Matthew 7:15–20",
+        "2 Corinthians 5:17"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 994,
+      "outputTokens": 90,
+      "ms": 1045,
+      "error": null
+    },
+    {
+      "id": "assurance-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 John 5:11–13",
+        "Romans 8:31–39",
+        "John 10:27–29",
+        "1 John 3:19–20",
+        "Philippians 1:6"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 996,
+      "outputTokens": 83,
+      "ms": 777,
+      "error": null
+    },
+    {
+      "id": "assurance-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Corinthians 13:5–7",
+        "1 Corinthians 11:27–32",
+        "Psalm 139:23–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 996,
+      "outputTokens": 73,
+      "ms": 745,
+      "error": null
+    },
+    {
+      "id": "assurance-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:31–39",
+        "1 John 5:11–13",
+        "Romans 7:15–25",
+        "Philippians 1:6",
+        "1 John 1:8–2:2"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 998,
+      "outputTokens": 87,
+      "ms": 1062,
+      "error": null
+    },
+    {
+      "id": "assurance-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 10:1–18",
+        "John 10:27–30",
+        "Matthew 18:12–14",
+        "Ezekiel 34:11–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 995,
+      "outputTokens": 75,
+      "ms": 928,
+      "error": null
+    },
+    {
+      "id": "assurance-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 7:21–23",
+        "Matthew 13:24–30",
+        "1 John 2:18–19",
+        "Matthew 13:18–23"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 995,
+      "outputTokens": 78,
+      "ms": 942,
+      "error": null
+    },
+    {
+      "id": "assurance-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:14–17",
+        "Romans 8:26–27",
+        "1 John 4:13–16",
+        "Ephesians 1:13–14",
+        "Galatians 4:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 999,
+      "outputTokens": 89,
+      "ms": 910,
+      "error": null
+    },
+    {
+      "id": "trinity-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 28:18–20",
+        "John 1:1–18",
+        "Deuteronomy 6:4–5",
+        "Isaiah 48:12–16",
+        "2 Corinthians 13:14",
+        "John 14:15–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 997,
+      "outputTokens": 102,
+      "ms": 915,
+      "error": null
+    },
+    {
+      "id": "trinity-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 1:1–3",
+        "Genesis 1:26–27",
+        "Isaiah 48:12–16",
+        "Isaiah 6:1–8",
+        "Psalm 110:1–4",
+        "Deuteronomy 6:4–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 997,
+      "outputTokens": 108,
+      "ms": 857,
+      "error": null
+    },
+    {
+      "id": "trinity-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 14:15–17",
+        "John 16:7–15",
+        "Acts 5:3–4",
+        "Matthew 28:18–20",
+        "2 Corinthians 13:14",
+        "Ephesians 4:30"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 998,
+      "outputTokens": 96,
+      "ms": 893,
+      "error": null
+    },
+    {
+      "id": "trinity-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Deuteronomy 6:4–5",
+        "Matthew 28:18–20",
+        "John 1:1–5",
+        "John 1:14–18",
+        "2 Corinthians 13:14",
+        "John 14:15–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 990,
+      "outputTokens": 98,
+      "ms": 952,
+      "error": null
+    },
+    {
+      "id": "trinity-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 3:13–17",
+        "Mark 1:9–11",
+        "Luke 3:21–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1003,
+      "outputTokens": 65,
+      "ms": 680,
+      "error": null
+    },
+    {
+      "id": "trinity-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 1:1–5",
+        "John 1:14–18",
+        "Colossians 1:15–20",
+        "Philippians 2:5–11",
+        "Micah 5:2",
+        "Hebrews 1:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 994,
+      "outputTokens": 95,
+      "ms": 1003,
+      "error": null
+    },
+    {
+      "id": "trinity-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 1:1–4",
+        "John 1:14–18",
+        "John 5:19–23",
+        "John 10:30–38",
+        "Philippians 2:5–11",
+        "Colossians 1:15–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 997,
+      "outputTokens": 104,
+      "ms": 847,
+      "error": null
+    },
+    {
+      "id": "trinity-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 28:18–20",
+        "2 Corinthians 13:14",
+        "Isaiah 6:1–8",
+        "Deuteronomy 6:4–5"
+      ],
+      "rejected": 1,
+      "usd": 0.000148,
+      "inputTokens": 999,
+      "outputTokens": 95,
+      "ms": 921,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 1:1–14",
+        "Colossians 1:15–20",
+        "Philippians 2:5–11",
+        "Titus 2:11–14",
+        "Hebrews 1:1–13",
+        "John 20:24–29"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 998,
+      "outputTokens": 97,
+      "ms": 961,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 8:52–59",
+        "John 10:22–39",
+        "John 1:1–18",
+        "Mark 2:1–12",
+        "John 20:24–29",
+        "Mark 14:60–64"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 994,
+      "outputTokens": 89,
+      "ms": 1008,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Hebrews 2:14–18",
+        "Philippians 2:5–8",
+        "John 1:14",
+        "Luke 2:52",
+        "Hebrews 4:14–16",
+        "Matthew 26:36–39"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 992,
+      "outputTokens": 97,
+      "ms": 1077,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 1:18–25",
+        "Luke 1:26–38",
+        "Isaiah 7:10–14",
+        "John 1:1–14",
+        "Galatians 4:4–5",
+        "Romans 8:3–4"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 997,
+      "outputTokens": 99,
+      "ms": 889,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 1:1–3",
+        "Colossians 1:15–17",
+        "Proverbs 8:22–31",
+        "Hebrews 1:1–6",
+        "John 5:18–23",
+        "Philippians 2:5–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 992,
+      "outputTokens": 99,
+      "ms": 831,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Philippians 2:5–11",
+        "Philippians 2:1–4",
+        "John 1:1–14",
+        "Colossians 1:15–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 998,
+      "outputTokens": 76,
+      "ms": 1029,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Hebrews 1:1–4",
+        "Hebrews 1:5–14",
+        "Hebrews 2:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1005,
+      "outputTokens": 70,
+      "ms": 813,
+      "error": null
+    },
+    {
+      "id": "deity-of-christ-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 14:28–33",
+        "John 9:35–38",
+        "Matthew 28:16–20",
+        "Luke 24:50–53",
+        "John 20:26–29",
+        "Revelation 5:11–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 993,
+      "outputTokens": 96,
+      "ms": 1022,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Timothy 3:14–17",
+        "2 Peter 1:19–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 994,
+      "outputTokens": 58,
+      "ms": 783,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Timothy 3:14–17",
+        "Psalm 19:7–11",
+        "Deuteronomy 8:3",
+        "2 Peter 1:3–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 999,
+      "outputTokens": 83,
+      "ms": 948,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 24:25–27",
+        "Luke 24:44–47",
+        "Matthew 5:17–20",
+        "John 5:39–47",
+        "Mark 12:24–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 996,
+      "outputTokens": 85,
+      "ms": 1097,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Mark 7:6–13",
+        "Colossians 2:6–8",
+        "2 Timothy 3:14–17",
+        "Acts 17:10–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 993,
+      "outputTokens": 79,
+      "ms": 958,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Proverbs 3:5–6",
+        "Jeremiah 17:9–10",
+        "Psalm 119:105–106",
+        "2 Timothy 3:16–17",
+        "Isaiah 40:6–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 998,
+      "outputTokens": 97,
+      "ms": 847,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Timothy 3:14–17",
+        "Hebrews 4:12–13",
+        "Isaiah 40:6–8",
+        "Romans 15:4"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 994,
+      "outputTokens": 80,
+      "ms": 1254,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Peter 3:15–16",
+        "2 Timothy 3:16–17",
+        "1 Thessalonians 2:13"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 997,
+      "outputTokens": 72,
+      "ms": 1042,
+      "error": null
+    },
+    {
+      "id": "biblical-authority-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Timothy 3:14–17",
+        "Nehemiah 8:1–8",
+        "Luke 24:44–48",
+        "Acts 17:10–12"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 991,
+      "outputTokens": 81,
+      "ms": 1037,
+      "error": null
+    },
+    {
+      "id": "sanctification-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Thessalonians 4:3–8",
+        "Romans 6:1–14",
+        "Philippians 2:12–13",
+        "2 Corinthians 3:17–18",
+        "Hebrews 12:14"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 989,
+      "outputTokens": 96,
+      "ms": 930,
+      "error": null
+    },
+    {
+      "id": "sanctification-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 5:16–25",
+        "Romans 8:9–17",
+        "John 14:15–26",
+        "2 Corinthians 3:17–18",
+        "Ephesians 3:14–19"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 997,
+      "outputTokens": 91,
+      "ms": 933,
+      "error": null
+    },
+    {
+      "id": "sanctification-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 17:14–19",
+        "Psalm 119:9–16",
+        "2 Timothy 3:14–17",
+        "Romans 12:1–2",
+        "Ephesians 5:25–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 998,
+      "outputTokens": 90,
+      "ms": 1040,
+      "error": null
+    },
+    {
+      "id": "sanctification-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 4:20–24",
+        "Colossians 3:5–10",
+        "Romans 6:3–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 994,
+      "outputTokens": 67,
+      "ms": 863,
+      "error": null
+    },
+    {
+      "id": "sanctification-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 John 1:8–10",
+        "Romans 7:14–25",
+        "Philippians 3:12–14",
+        "Ecclesiastes 7:20",
+        "1 John 3:2–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 993,
+      "outputTokens": 90,
+      "ms": 1109,
+      "error": null
+    },
+    {
+      "id": "sanctification-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 6:11–14",
+        "Romans 8:12–14",
+        "Galatians 5:16–17",
+        "Colossians 3:5–10",
+        "Hebrews 12:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 993,
+      "outputTokens": 90,
+      "ms": 858,
+      "error": null
+    },
+    {
+      "id": "sanctification-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 12:1–2",
+        "Romans 6:12–14",
+        "Romans 8:5–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1000,
+      "outputTokens": 64,
+      "ms": 901,
+      "error": null
+    },
+    {
+      "id": "sanctification-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 9:24–27",
+        "2 Timothy 1:6–7",
+        "Galatians 5:22–25",
+        "Proverbs 25:28",
+        "Titus 2:11–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 993,
+      "outputTokens": 94,
+      "ms": 934,
+      "error": null
+    },
+    {
+      "id": "prayer-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 6:5–13",
+        "Luke 11:1–4",
+        "Matthew 6:14–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 995,
+      "outputTokens": 66,
+      "ms": 681,
+      "error": null
+    },
+    {
+      "id": "prayer-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 7:7–11",
+        "John 14:13–14",
+        "James 5:13–18",
+        "1 John 5:14–15",
+        "Psalm 34:15–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 991,
+      "outputTokens": 84,
+      "ms": 1196,
+      "error": null
+    },
+    {
+      "id": "prayer-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 6:5–8",
+        "Luke 18:1–8",
+        "Romans 8:26–27",
+        "James 4:2–3",
+        "Philippians 4:6–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 996,
+      "outputTokens": 86,
+      "ms": 862,
+      "error": null
+    },
+    {
+      "id": "prayer-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Thessalonians 5:16–18",
+        "Luke 18:1–8",
+        "Ephesians 6:18",
+        "Colossians 4:2"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 996,
+      "outputTokens": 79,
+      "ms": 950,
+      "error": null
+    },
+    {
+      "id": "prayer-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Philippians 4:6–7",
+        "Matthew 6:25–34",
+        "1 Peter 5:6–7",
+        "Psalm 94:18–19",
+        "Romans 8:26–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 995,
+      "outputTokens": 91,
+      "ms": 895,
+      "error": null
+    },
+    {
+      "id": "prayer-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:26–27",
+        "Romans 8:14–17",
+        "Galatians 4:4–7",
+        "Ephesians 6:18"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 997,
+      "outputTokens": 76,
+      "ms": 950,
+      "error": null
+    },
+    {
+      "id": "prayer-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 26:36–46",
+        "Mark 14:32–42",
+        "Luke 22:39–46",
+        "Hebrews 5:7–9"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 1002,
+      "outputTokens": 78,
+      "ms": 926,
+      "error": null
+    },
+    {
+      "id": "prayer-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 5:43–48",
+        "Luke 6:27–36",
+        "Romans 12:17–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 993,
+      "outputTokens": 65,
+      "ms": 710,
+      "error": null
+    },
+    {
+      "id": "evangelism-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 28:18–20",
+        "Romans 10:13–15",
+        "2 Corinthians 5:18–20",
+        "1 Peter 3:15–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 997,
+      "outputTokens": 82,
+      "ms": 855,
+      "error": null
+    },
+    {
+      "id": "evangelism-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 4:7–15",
+        "John 4:16–26",
+        "John 4:27–30"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 998,
+      "outputTokens": 58,
+      "ms": 733,
+      "error": null
+    },
+    {
+      "id": "evangelism-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Peter 3:15–16",
+        "Colossians 4:5–6",
+        "Acts 17:22–31",
+        "Romans 10:13–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 994,
+      "outputTokens": 78,
+      "ms": 1510,
+      "error": null
+    },
+    {
+      "id": "evangelism-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Peter 3:13–17",
+        "Colossians 4:2–6",
+        "Acts 17:22–31",
+        "Romans 1:16–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 996,
+      "outputTokens": 78,
+      "ms": 805,
+      "error": null
+    },
+    {
+      "id": "evangelism-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 17:22–31",
+        "Acts 17:16–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000126,
+      "inputTokens": 994,
+      "outputTokens": 53,
+      "ms": 767,
+      "error": null
+    },
+    {
+      "id": "evangelism-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 6:1–2",
+        "Matthew 18:15–17",
+        "Ephesians 4:15",
+        "Proverbs 27:5–6",
+        "1 Corinthians 13:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 996,
+      "outputTokens": 94,
+      "ms": 946,
+      "error": null
+    },
+    {
+      "id": "evangelism-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 10:14–15",
+        "Mark 6:10–11",
+        "Acts 13:50–52",
+        "Luke 10:16",
+        "Matthew 10:40–42"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 992,
+      "outputTokens": 86,
+      "ms": 1011,
+      "error": null
+    },
+    {
+      "id": "evangelism-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:21–26",
+        "Romans 5:6–11",
+        "1 Corinthians 15:1–8",
+        "Ephesians 2:1–10",
+        "John 3:16–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1005,
+      "outputTokens": 90,
+      "ms": 956,
+      "error": null
+    },
+    {
+      "id": "apologetics-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "1 Corinthians 15:3–8",
+        "1 Corinthians 15:12–20",
+        "Luke 24:36–43",
+        "John 20:24–29",
+        "Acts 2:22–36",
+        "Matthew 28:11–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 1000,
+      "outputTokens": 104,
+      "ms": 1023,
+      "error": null
+    },
+    {
+      "id": "apologetics-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 1:18–23",
+        "Psalm 19:1–6",
+        "Acts 17:22–31",
+        "Hebrews 11:1–6",
+        "Psalm 14:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 990,
+      "outputTokens": 90,
+      "ms": 974,
+      "error": null
+    },
+    {
+      "id": "apologetics-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Luke 1:1–4",
+        "John 20:30–31",
+        "1 Corinthians 15:3–8",
+        "Acts 1:1–3",
+        "2 Peter 1:16–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 995,
+      "outputTokens": 90,
+      "ms": 921,
+      "error": null
+    },
+    {
+      "id": "apologetics-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 3:1–19",
+        "Job 38:1–11",
+        "Romans 8:18–30",
+        "Genesis 50:15–21",
+        "Revelation 21:1–5"
+      ],
+      "rejected": 1,
+      "usd": 0.000154,
+      "inputTokens": 997,
+      "outputTokens": 107,
+      "ms": 1565,
+      "error": null
+    },
+    {
+      "id": "apologetics-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Luke 1:1–4",
+        "John 20:30–31",
+        "Matthew 28:1–10",
+        "Mark 16:1–8",
+        "Luke 24:1–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 994,
+      "outputTokens": 85,
+      "ms": 1252,
+      "error": null
+    },
+    {
+      "id": "apologetics-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Luke 24:25–27",
+        "Luke 24:44–47",
+        "John 20:30–31",
+        "Psalm 22:14–18",
+        "Micah 5:2"
+      ],
+      "rejected": 1,
+      "usd": 0.000151,
+      "inputTokens": 1001,
+      "outputTokens": 101,
+      "ms": 912,
+      "error": null
+    },
+    {
+      "id": "apologetics-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 1:1–31",
+        "Psalm 19:1–6",
+        "Romans 1:18–23",
+        "Job 38:4–11",
+        "Colossians 1:15–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 994,
+      "outputTokens": 88,
+      "ms": 988,
+      "error": null
+    },
+    {
+      "id": "apologetics-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 14:6–11",
+        "Acts 4:8–12",
+        "1 Corinthians 1:18–25",
+        "Acts 17:22–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 999,
+      "outputTokens": 77,
+      "ms": 762,
+      "error": null
+    },
+    {
+      "id": "apologetics-9",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Proverbs 1:7",
+        "Romans 1:18–23",
+        "Colossians 2:2–4",
+        "1 Peter 3:15"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 994,
+      "outputTokens": 76,
+      "ms": 890,
+      "error": null
+    },
+    {
+      "id": "apologetics-10",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 2:14–16",
+        "Romans 1:18–23",
+        "Ecclesiastes 3:9–11",
+        "Acts 17:22–31"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 992,
+      "outputTokens": 80,
+      "ms": 941,
+      "error": null
+    },
+    {
+      "id": "marriage-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 2:18–25",
+        "Ephesians 5:22–33",
+        "Matthew 19:4–6",
+        "Genesis 1:26–28"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 992,
+      "outputTokens": 80,
+      "ms": 1355,
+      "error": null
+    },
+    {
+      "id": "marriage-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 5:21–33",
+        "Colossians 3:18–19",
+        "1 Peter 3:1–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1001,
+      "outputTokens": 69,
+      "ms": 1035,
+      "error": null
+    },
+    {
+      "id": "marriage-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Malachi 2:13–16",
+        "Matthew 5:31–32",
+        "Matthew 19:3–9",
+        "1 Corinthians 7:10–16",
+        "Deuteronomy 24:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 994,
+      "outputTokens": 97,
+      "ms": 1116,
+      "error": null
+    },
+    {
+      "id": "marriage-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 2:18–24",
+        "Ephesians 5:21–33",
+        "1 Corinthians 13:4–8",
+        "Proverbs 3:5–6",
+        "Colossians 3:12–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 993,
+      "outputTokens": 96,
+      "ms": 890,
+      "error": null
+    },
+    {
+      "id": "marriage-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 13:1–7",
+        "1 Corinthians 13:8–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 998,
+      "outputTokens": 61,
+      "ms": 933,
+      "error": null
+    },
+    {
+      "id": "marriage-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Corinthians 6:14–18",
+        "1 Corinthians 7:12–16",
+        "1 Corinthians 7:39",
+        "Deuteronomy 7:3–4",
+        "Nehemiah 13:23–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 997,
+      "outputTokens": 103,
+      "ms": 1017,
+      "error": null
+    },
+    {
+      "id": "marriage-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 5:21–33",
+        "Matthew 5:23–24",
+        "Matthew 18:15–17",
+        "Colossians 3:12–15",
+        "James 1:19–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 997,
+      "outputTokens": 89,
+      "ms": 1539,
+      "error": null
+    },
+    {
+      "id": "marriage-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 7:25–35",
+        "Matthew 19:10–12",
+        "Genesis 2:18–25",
+        "Psalm 68:4–6",
+        "1 Timothy 5:3–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 995,
+      "outputTokens": 96,
+      "ms": 866,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Thessalonians 4:3–8",
+        "1 Corinthians 6:18–20",
+        "Matthew 5:27–30",
+        "Hebrews 13:4",
+        "Ephesians 5:3–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 997,
+      "outputTokens": 98,
+      "ms": 1019,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 5:27–30",
+        "Galatians 5:16–21",
+        "James 1:13–15",
+        "Job 31:1"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 990,
+      "outputTokens": 72,
+      "ms": 778,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 5:27–30",
+        "Romans 6:11–14",
+        "1 Corinthians 10:12–13",
+        "Philippians 4:8–9",
+        "Romans 8:12–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 991,
+      "outputTokens": 92,
+      "ms": 942,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 2:18–25",
+        "1 Corinthians 7:1–5",
+        "Song of Solomon 4:9–16",
+        "Proverbs 5:15–19",
+        "Hebrews 13:4"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 997,
+      "outputTokens": 96,
+      "ms": 1462,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 6:9–11",
+        "Psalm 51:1–12",
+        "1 John 1:8–2:2",
+        "Hosea 3:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 994,
+      "outputTokens": 83,
+      "ms": 1397,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 1:18–27",
+        "Romans 1:28–32",
+        "Romans 2:1–11",
+        "Genesis 1:26–28",
+        "Genesis 2:18–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 997,
+      "outputTokens": 88,
+      "ms": 1477,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 14:1–12",
+        "Romans 15:1–7",
+        "1 Corinthians 13:1–7",
+        "Ephesians 4:15–16",
+        "Colossians 4:5–6",
+        "1 Peter 3:15–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 1003,
+      "outputTokens": 106,
+      "ms": 1145,
+      "error": null
+    },
+    {
+      "id": "sexual-ethics-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 6:12–20",
+        "Romans 12:1–2",
+        "1 Corinthians 3:16–17",
+        "Genesis 1:26–28"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 994,
+      "outputTokens": 84,
+      "ms": 1537,
+      "error": null
+    },
+    {
+      "id": "suffering-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:18–28",
+        "Job 38:1–11",
+        "Genesis 50:15–21",
+        "2 Corinthians 1:3–7"
+      ],
+      "rejected": 1,
+      "usd": 0.00015,
+      "inputTokens": 992,
+      "outputTokens": 100,
+      "ms": 1101,
+      "error": null
+    },
+    {
+      "id": "suffering-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Psalm 34:17–19",
+        "Psalm 46:1–3",
+        "Isaiah 43:1–3",
+        "Romans 8:35–39",
+        "2 Corinthians 1:3–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 994,
+      "outputTokens": 94,
+      "ms": 906,
+      "error": null
+    },
+    {
+      "id": "suffering-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Job 1:6–12",
+        "Job 1:20–22",
+        "Job 38:1–7",
+        "Job 42:1–6",
+        "Job 42:7–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 996,
+      "outputTokens": 81,
+      "ms": 886,
+      "error": null
+    },
+    {
+      "id": "suffering-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 9:1–3",
+        "Romans 8:35–39",
+        "2 Corinthians 1:3–5",
+        "Psalm 34:17–19",
+        "Romans 8:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 995,
+      "outputTokens": 89,
+      "ms": 741,
+      "error": null
+    },
+    {
+      "id": "suffering-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Isaiah 53:4–7",
+        "Mark 14:32–36",
+        "Mark 15:16–20",
+        "John 19:28–30",
+        "Luke 23:33–34"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 992,
+      "outputTokens": 86,
+      "ms": 860,
+      "error": null
+    },
+    {
+      "id": "suffering-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 11:21–27",
+        "Psalm 23:1–6",
+        "Romans 8:38–39",
+        "1 Thessalonians 4:13–14",
+        "Psalm 34:17–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 998,
+      "outputTokens": 91,
+      "ms": 1041,
+      "error": null
+    },
+    {
+      "id": "suffering-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Revelation 21:1–5",
+        "Romans 8:18–25",
+        "Isaiah 25:6–9",
+        "Revelation 21:22–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 991,
+      "outputTokens": 79,
+      "ms": 787,
+      "error": null
+    },
+    {
+      "id": "suffering-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Psalm 42:5–6",
+        "Psalm 34:17–18",
+        "Psalm 73:23–26",
+        "Lamentations 3:19–24",
+        "Matthew 11:28–30"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 999,
+      "outputTokens": 92,
+      "ms": 1057,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 12:3–8",
+        "1 Corinthians 12:4–11",
+        "1 Peter 4:10–11",
+        "Ephesians 4:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 992,
+      "outputTokens": 83,
+      "ms": 1001,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 13:8–12",
+        "1 Corinthians 12:7–11",
+        "Ephesians 2:19–20",
+        "Hebrews 2:3–4",
+        "Acts 2:17–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 995,
+      "outputTokens": 98,
+      "ms": 895,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:1–13",
+        "Acts 2:14–21",
+        "1 Corinthians 14:1–19"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 998,
+      "outputTokens": 68,
+      "ms": 724,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 12:4–11",
+        "1 Corinthians 12:27–31",
+        "1 Corinthians 14:1–5",
+        "Acts 2:1–4",
+        "Acts 10:44–48",
+        "1 Corinthians 13:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000157,
+      "inputTokens": 999,
+      "outputTokens": 113,
+      "ms": 977,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 12:3–8",
+        "1 Corinthians 12:4–11",
+        "1 Peter 4:10–11",
+        "Ephesians 4:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 995,
+      "outputTokens": 83,
+      "ms": 1479,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 12:7–11",
+        "1 Corinthians 14:1–5",
+        "1 Corinthians 14:29–33",
+        "Romans 12:6–8",
+        "1 Thessalonians 5:19–22",
+        "Deuteronomy 18:20–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000159,
+      "inputTokens": 993,
+      "outputTokens": 118,
+      "ms": 867,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 12:14–26",
+        "1 Corinthians 12:4–11",
+        "Romans 12:4–8",
+        "1 Corinthians 12:27–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 992,
+      "outputTokens": 87,
+      "ms": 935,
+      "error": null
+    },
+    {
+      "id": "spiritual-gifts-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 13:1–13",
+        "John 3:16–17",
+        "Romans 5:6–8",
+        "Ephesians 2:4–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 991,
+      "outputTokens": 79,
+      "ms": 809,
+      "error": null
+    },
+    {
+      "id": "baptism-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 28:18–20",
+        "Romans 6:1–11",
+        "Colossians 2:11–12",
+        "Acts 2:37–41",
+        "1 Peter 3:18–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 988,
+      "outputTokens": 90,
+      "ms": 822,
+      "error": null
+    },
+    {
+      "id": "baptism-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:37–41",
+        "Romans 6:1–11",
+        "1 Peter 3:18–22",
+        "Mark 16:15–16",
+        "Ephesians 2:8–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 989,
+      "outputTokens": 90,
+      "ms": 1065,
+      "error": null
+    },
+    {
+      "id": "baptism-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Colossians 2:11–12",
+        "Acts 2:38–39",
+        "Mark 10:13–16",
+        "1 Corinthians 7:14",
+        "Romans 4:9–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 991,
+      "outputTokens": 89,
+      "ms": 868,
+      "error": null
+    },
+    {
+      "id": "baptism-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 3:13–17",
+        "Mark 1:9–11",
+        "Matthew 3:14–15",
+        "Luke 3:21–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 993,
+      "outputTokens": 77,
+      "ms": 827,
+      "error": null
+    },
+    {
+      "id": "baptism-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 23:39–43",
+        "Romans 6:3–4",
+        "Acts 2:38–41",
+        "Mark 16:16"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 995,
+      "outputTokens": 73,
+      "ms": 829,
+      "error": null
+    },
+    {
+      "id": "baptism-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 3:13–17",
+        "Romans 6:1–11",
+        "Acts 8:36–39",
+        "Colossians 2:11–12",
+        "Mark 1:9–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 996,
+      "outputTokens": 88,
+      "ms": 975,
+      "error": null
+    },
+    {
+      "id": "baptism-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 3:11–12",
+        "Acts 1:4–8",
+        "Acts 2:1–4",
+        "1 Corinthians 12:12–13",
+        "Acts 10:44–48",
+        "Romans 8:9–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 998,
+      "outputTokens": 102,
+      "ms": 953,
+      "error": null
+    },
+    {
+      "id": "baptism-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 6:1–11",
+        "Ephesians 4:4–6",
+        "Acts 2:37–41",
+        "Acts 19:1–7",
+        "Colossians 2:11–13",
+        "1 Peter 3:18–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 994,
+      "outputTokens": 102,
+      "ms": 870,
+      "error": null
+    },
+    {
+      "id": "predestination-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 8:28–30",
+        "Ephesians 1:3–14",
+        "Romans 9:10–24",
+        "Acts 13:48",
+        "Ephesians 1:4–5",
+        "Romans 9:30–33"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 995,
+      "outputTokens": 99,
+      "ms": 1016,
+      "error": null
+    },
+    {
+      "id": "predestination-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Ephesians 1:3–14",
+        "Romans 9:10–24",
+        "John 6:37–44",
+        "Romans 8:28–30",
+        "Ezekiel 18:23–32",
+        "1 Timothy 2:3–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 993,
+      "outputTokens": 103,
+      "ms": 933,
+      "error": null
+    },
+    {
+      "id": "predestination-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 50:15–21",
+        "Acts 2:22–24",
+        "Philippians 2:12–13",
+        "Romans 9:14–24",
+        "Ephesians 1:3–14",
+        "Deuteronomy 30:11–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 1001,
+      "outputTokens": 105,
+      "ms": 942,
+      "error": null
+    },
+    {
+      "id": "predestination-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 9:1–5",
+        "Romans 9:6–13",
+        "Romans 9:14–18",
+        "Romans 9:19–24",
+        "Romans 9:30–33",
+        "Romans 11:1–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 993,
+      "outputTokens": 97,
+      "ms": 953,
+      "error": null
+    },
+    {
+      "id": "predestination-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 8:28–30",
+        "Ephesians 1:3–14",
+        "Romans 10:13–17",
+        "Acts 18:9–10",
+        "2 Timothy 2:10",
+        "Matthew 28:18–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 998,
+      "outputTokens": 101,
+      "ms": 932,
+      "error": null
+    },
+    {
+      "id": "predestination-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 8:28–30",
+        "Romans 11:1–6",
+        "1 Peter 1:1–2",
+        "Acts 2:22–24",
+        "Ephesians 1:3–6",
+        "Jeremiah 1:4–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 994,
+      "outputTokens": 104,
+      "ms": 870,
+      "error": null
+    },
+    {
+      "id": "predestination-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 9:10–24",
+        "Romans 9:1–9",
+        "Ephesians 1:3–14",
+        "Deuteronomy 32:3–4",
+        "Romans 11:33–36",
+        "Romans 3:21–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 995,
+      "outputTokens": 103,
+      "ms": 929,
+      "error": null
+    },
+    {
+      "id": "predestination-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 6:35–40",
+        "John 6:44–45",
+        "Romans 8:28–30"
+      ],
+      "rejected": 0,
+      "usd": 0.00013,
+      "inputTokens": 993,
+      "outputTokens": 60,
+      "ms": 805,
+      "error": null
+    },
+    {
+      "id": "free-will-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 4:6–7",
+        "Deuteronomy 30:15–20",
+        "Romans 9:14–24",
+        "Ephesians 1:4–5",
+        "Philippians 2:12–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 990,
+      "outputTokens": 94,
+      "ms": 866,
+      "error": null
+    },
+    {
+      "id": "free-will-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Deuteronomy 30:11–14",
+        "Deuteronomy 30:15–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 1001,
+      "outputTokens": 61,
+      "ms": 729,
+      "error": null
+    },
+    {
+      "id": "free-will-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 6:15–23",
+        "Romans 7:14–25",
+        "Ephesians 2:1–10",
+        "John 8:31–36",
+        "Colossians 1:13–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 996,
+      "outputTokens": 87,
+      "ms": 921,
+      "error": null
+    },
+    {
+      "id": "free-will-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 6:44–45",
+        "Ephesians 2:1–10",
+        "Romans 3:10–12",
+        "John 6:37–40"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 996,
+      "outputTokens": 73,
+      "ms": 753,
+      "error": null
+    },
+    {
+      "id": "free-will-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Exodus 9:12–16",
+        "Romans 9:14–18",
+        "Exodus 8:15–19",
+        "Romans 9:19–24",
+        "Ezekiel 36:25–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 991,
+      "outputTokens": 91,
+      "ms": 1428,
+      "error": null
+    },
+    {
+      "id": "free-will-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Revelation 22:17",
+        "John 3:14–18",
+        "Romans 10:9–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 999,
+      "outputTokens": 61,
+      "ms": 830,
+      "error": null
+    },
+    {
+      "id": "free-will-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 50:19–20",
+        "James 1:13–17",
+        "Isaiah 45:6–7",
+        "Habakkuk 1:13",
+        "Acts 2:23"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 992,
+      "outputTokens": 86,
+      "ms": 1002,
+      "error": null
+    },
+    {
+      "id": "free-will-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 9:10–24",
+        "Ephesians 1:3–14",
+        "Romans 8:28–30",
+        "John 6:37–44",
+        "Deuteronomy 30:15–20",
+        "Romans 10:9–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 998,
+      "outputTokens": 101,
+      "ms": 957,
+      "error": null
+    },
+    {
+      "id": "eternal-security-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 10:27–29",
+        "Romans 8:35–39",
+        "Hebrews 6:4–6",
+        "Hebrews 10:26–29",
+        "1 John 2:19",
+        "Philippians 1:6"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 995,
+      "outputTokens": 96,
+      "ms": 878,
+      "error": null
+    },
+    {
+      "id": "eternal-security-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 6:1–3",
+        "Hebrews 6:4–8",
+        "Hebrews 6:9–12",
+        "Hebrews 10:26–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 999,
+      "outputTokens": 83,
+      "ms": 1376,
+      "error": null
+    },
+    {
+      "id": "eternal-security-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:31–39",
+        "Romans 8:35–39",
+        "John 10:27–30"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 997,
+      "outputTokens": 62,
+      "ms": 819,
+      "error": null
+    },
+    {
+      "id": "eternal-security-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 12:1–3",
+        "James 1:2–4",
+        "Romans 5:3–5",
+        "2 Timothy 4:6–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 992,
+      "outputTokens": 78,
+      "ms": 990,
+      "error": null
+    },
+    {
+      "id": "eternal-security-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 John 2:18–19",
+        "John 6:66–69",
+        "1 John 2:20–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 1000,
+      "outputTokens": 62,
+      "ms": 888,
+      "error": null
+    },
+    {
+      "id": "eternal-security-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 10:27–29",
+        "Romans 8:31–39",
+        "Philippians 1:3–6",
+        "Hebrews 6:4–12",
+        "1 Peter 1:3–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 994,
+      "outputTokens": 89,
+      "ms": 958,
+      "error": null
+    },
+    {
+      "id": "eternal-security-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 6:4–8",
+        "Hebrews 10:26–31",
+        "Hebrews 3:12–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 994,
+      "outputTokens": 70,
+      "ms": 886,
+      "error": null
+    },
+    {
+      "id": "eternal-security-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Philippians 1:3–11",
+        "Philippians 1:6",
+        "Philippians 2:12–13",
+        "Romans 8:28–30"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 996,
+      "outputTokens": 76,
+      "ms": 824,
+      "error": null
+    },
+    {
+      "id": "eschatology-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Acts 1:9–11",
+        "1 Thessalonians 4:13–18",
+        "Matthew 24:36–44",
+        "John 14:1–3"
+      ],
+      "rejected": 1,
+      "usd": 0.000146,
+      "inputTokens": 990,
+      "outputTokens": 93,
+      "ms": 1034,
+      "error": null
+    },
+    {
+      "id": "eschatology-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Revelation 20:1–6",
+        "Revelation 20:7–15",
+        "Revelation 19:11–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 989,
+      "outputTokens": 67,
+      "ms": 755,
+      "error": null
+    },
+    {
+      "id": "eschatology-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 24:36–44",
+        "Mark 13:32–37",
+        "Acts 1:6–8",
+        "1 Thessalonians 5:1–6",
+        "Matthew 25:1–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 994,
+      "outputTokens": 93,
+      "ms": 833,
+      "error": null
+    },
+    {
+      "id": "eschatology-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "2 Corinthians 5:1–10",
+        "Philippians 1:21–26",
+        "Luke 23:39–43",
+        "1 Thessalonians 4:13–18",
+        "John 14:1–4",
+        "Revelation 21:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 993,
+      "outputTokens": 106,
+      "ms": 1031,
+      "error": null
+    },
+    {
+      "id": "eschatology-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Revelation 21:1–8",
+        "Isaiah 65:17–25",
+        "2 Peter 3:10–13",
+        "Romans 8:18–25"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 994,
+      "outputTokens": 80,
+      "ms": 936,
+      "error": null
+    },
+    {
+      "id": "eschatology-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Revelation 20:11–15",
+        "Matthew 25:31–46",
+        "2 Corinthians 5:9–10",
+        "Daniel 7:9–14",
+        "Romans 2:5–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 990,
+      "outputTokens": 93,
+      "ms": 937,
+      "error": null
+    },
+    {
+      "id": "eschatology-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "1 Thessalonians 4:13–18",
+        "1 Corinthians 15:50–58",
+        "Matthew 24:36–44",
+        "2 Thessalonians 2:1–12",
+        "Revelation 19:11–16"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 989,
+      "outputTokens": 102,
+      "ms": 1711,
+      "error": null
+    },
+    {
+      "id": "eschatology-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 10:28–31",
+        "Mark 9:42–48",
+        "Matthew 25:31–46",
+        "Luke 16:19–31",
+        "Matthew 13:40–43",
+        "Matthew 8:11–12"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 993,
+      "outputTokens": 101,
+      "ms": 1160,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 15:13–16",
+        "Deuteronomy 9:4–6",
+        "Deuteronomy 20:16–18",
+        "Leviticus 18:24–28",
+        "Joshua 11:18–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 999,
+      "outputTokens": 98,
+      "ms": 906,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 9:6–13",
+        "Malachi 1:1–5",
+        "Genesis 25:21–26",
+        "Romans 9:14–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1004,
+      "outputTokens": 77,
+      "ms": 929,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 12:22–32",
+        "Mark 3:20–30",
+        "Luke 12:8–10",
+        "Hebrews 6:4–6",
+        "1 John 5:16–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 993,
+      "outputTokens": 89,
+      "ms": 1056,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 6:1–4",
+        "Job 1:6–7",
+        "Psalm 29:1–2",
+        "Matthew 22:29–30",
+        "Jude 6–7",
+        "1 Peter 3:18–20"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 998,
+      "outputTokens": 99,
+      "ms": 1092,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Mark 11:12–14",
+        "Mark 11:15–19",
+        "Mark 11:20–25",
+        "Matthew 21:18–22",
+        "Jeremiah 8:13",
+        "Hosea 9:10"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 997,
+      "outputTokens": 98,
+      "ms": 988,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "1 Corinthians 11:2–16",
+        "1 Corinthians 14:33–36",
+        "Genesis 1:26–28",
+        "Genesis 2:18–24",
+        "Ephesians 5:21–33"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 1003,
+      "outputTokens": 98,
+      "ms": 1043,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Luke 14:25–33",
+        "Matthew 10:34–39",
+        "Matthew 15:3–6",
+        "Deuteronomy 21:18–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1002,
+      "outputTokens": 81,
+      "ms": 1087,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Exodus 9:13–16",
+        "Romans 9:14–24",
+        "Exodus 7:3–5",
+        "Exodus 4:21–23",
+        "Exodus 10:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 998,
+      "outputTokens": 90,
+      "ms": 921,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-9",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Judges 11:29–40",
+        "Numbers 30:1–2",
+        "Deuteronomy 23:21–23",
+        "Leviticus 27:1–8",
+        "Hebrews 11:32–34",
+        "Ecclesiastes 5:4–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000155,
+      "inputTokens": 995,
+      "outputTokens": 111,
+      "ms": 1083,
+      "error": null
+    },
+    {
+      "id": "difficult-passages-10",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Psalm 137:7–9",
+        "Psalm 109:6–20",
+        "Psalm 58:6–11",
+        "Psalm 139:19–22",
+        "Romans 12:17–21"
+      ],
+      "rejected": 1,
+      "usd": 0.000153,
+      "inputTokens": 995,
+      "outputTokens": 106,
+      "ms": 1116,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 1:1–17",
+        "Luke 3:23–38"
+      ],
+      "rejected": 0,
+      "usd": 0.000127,
+      "inputTokens": 999,
+      "outputTokens": 54,
+      "ms": 799,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 28:1–8",
+        "Luke 24:1–8",
+        "John 20:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 996,
+      "outputTokens": 63,
+      "ms": 841,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 27:3–10",
+        "Acts 1:16–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000126,
+      "inputTokens": 989,
+      "outputTokens": 54,
+      "ms": 754,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "1 Samuel 28:3–8",
+        "1 Samuel 28:15–19",
+        "1 Chronicles 10:13–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1001,
+      "outputTokens": 74,
+      "ms": 940,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Mark 15:22–25",
+        "John 19:13–16",
+        "Matthew 27:45–46"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1002,
+      "outputTokens": 63,
+      "ms": 775,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 1:1–2:3",
+        "Genesis 2:4–25",
+        "Exodus 20:8–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1003,
+      "outputTokens": 69,
+      "ms": 820,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 6:19–20",
+        "Genesis 7:2–3",
+        "Genesis 7:13–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 992,
+      "outputTokens": 67,
+      "ms": 813,
+      "error": null
+    },
+    {
+      "id": "alleged-contradictions-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "2 Samuel 8:3–8",
+        "1 Chronicles 18:3–4"
+      ],
+      "rejected": 0,
+      "usd": 0.00013,
+      "inputTokens": 1000,
+      "outputTokens": 60,
+      "ms": 737,
+      "error": null
+    },
+    {
+      "id": "hebrew-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Exodus 34:5–7",
+        "Psalm 136:1–9",
+        "Ruth 3:8–13",
+        "Hosea 6:4–6",
+        "Micah 6:6–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1009,
+      "outputTokens": 90,
+      "ms": 1083,
+      "error": null
+    },
+    {
+      "id": "hebrew-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Genesis 1:1–5",
+        "Genesis 1:1–2:3",
+        "John 1:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1003,
+      "outputTokens": 66,
+      "ms": 877,
+      "error": null
+    },
+    {
+      "id": "hebrew-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Exodus 3:13–15",
+        "Exodus 6:2–3",
+        "John 8:56–58"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1003,
+      "outputTokens": 64,
+      "ms": 727,
+      "error": null
+    },
+    {
+      "id": "hebrew-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Numbers 6:24–26",
+        "Isaiah 26:3–4",
+        "Psalm 85:8–10",
+        "Isaiah 9:6–7"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 993,
+      "outputTokens": 81,
+      "ms": 1463,
+      "error": null
+    },
+    {
+      "id": "hebrew-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Deuteronomy 6:4–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000124,
+      "inputTokens": 1008,
+      "outputTokens": 46,
+      "ms": 817,
+      "error": null
+    },
+    {
+      "id": "hebrew-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Exodus 33:17–23",
+        "Psalm 19:1–4",
+        "Isaiah 6:1–4",
+        "Exodus 16:6–10",
+        "Genesis 31:1"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1005,
+      "outputTokens": 90,
+      "ms": 892,
+      "error": null
+    },
+    {
+      "id": "hebrew-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Isaiah 7:10–16",
+        "Matthew 1:18–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000128,
+      "inputTokens": 995,
+      "outputTokens": 56,
+      "ms": 864,
+      "error": null
+    },
+    {
+      "id": "hebrew-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 8:14–17",
+        "Galatians 4:4–7",
+        "Mark 14:32–36"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 998,
+      "outputTokens": 65,
+      "ms": 768,
+      "error": null
+    },
+    {
+      "id": "aramaic-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Ezra 7:12–26",
+        "Jeremiah 10:11"
+      ],
+      "rejected": 2,
+      "usd": 0.000142,
+      "inputTokens": 1001,
+      "outputTokens": 83,
+      "ms": 1453,
+      "error": null
+    },
+    {
+      "id": "aramaic-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Mark 5:35–43"
+      ],
+      "rejected": 0,
+      "usd": 0.000121,
+      "inputTokens": 996,
+      "outputTokens": 42,
+      "ms": 788,
+      "error": null
+    },
+    {
+      "id": "aramaic-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Mark 15:33–37",
+        "Matthew 27:45–50",
+        "Psalm 22:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1001,
+      "outputTokens": 66,
+      "ms": 755,
+      "error": null
+    },
+    {
+      "id": "aramaic-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "1 Corinthians 16:21–24",
+        "Revelation 22:17–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 995,
+      "outputTokens": 58,
+      "ms": 875,
+      "error": null
+    },
+    {
+      "id": "aramaic-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Mark 7:31–37"
+      ],
+      "rejected": 0,
+      "usd": 0.000121,
+      "inputTokens": 994,
+      "outputTokens": 42,
+      "ms": 736,
+      "error": null
+    },
+    {
+      "id": "aramaic-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Daniel 2:4–7",
+        "Daniel 7:1–14",
+        "Ezra 4:7–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1000,
+      "outputTokens": 67,
+      "ms": 892,
+      "error": null
+    },
+    {
+      "id": "aramaic-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Daniel 7:9–14",
+        "Daniel 7:1–8",
+        "Daniel 7:15–18",
+        "Daniel 7:23–27"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 1002,
+      "outputTokens": 79,
+      "ms": 1489,
+      "error": null
+    },
+    {
+      "id": "aramaic-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Daniel 5:1–9",
+        "Daniel 5:10–16",
+        "Daniel 5:17–29"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1001,
+      "outputTokens": 67,
+      "ms": 1027,
+      "error": null
+    },
+    {
+      "id": "greek-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 3:16–17",
+        "1 John 4:7–12",
+        "1 Corinthians 13:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1004,
+      "outputTokens": 66,
+      "ms": 727,
+      "error": null
+    },
+    {
+      "id": "greek-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 1:1–5",
+        "John 1:14",
+        "Proverbs 8:22–31",
+        "Genesis 1:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 998,
+      "outputTokens": 72,
+      "ms": 849,
+      "error": null
+    },
+    {
+      "id": "greek-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 19:28–30",
+        "Hebrews 10:11–14",
+        "Isaiah 53:4–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1001,
+      "outputTokens": 66,
+      "ms": 865,
+      "error": null
+    },
+    {
+      "id": "greek-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 21:15–17",
+        "John 21:15–19",
+        "John 13:34–35"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 1000,
+      "outputTokens": 58,
+      "ms": 767,
+      "error": null
+    },
+    {
+      "id": "greek-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 3:21–26",
+        "1 John 2:1–2",
+        "Leviticus 16:11–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 994,
+      "outputTokens": 66,
+      "ms": 929,
+      "error": null
+    },
+    {
+      "id": "greek-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 3:21–26",
+        "Romans 4:1–8",
+        "Galatians 2:15–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 996,
+      "outputTokens": 65,
+      "ms": 697,
+      "error": null
+    },
+    {
+      "id": "greek-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 16:13–19",
+        "Acts 19:32–41",
+        "Ephesians 1:22–23",
+        "1 Corinthians 1:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 995,
+      "outputTokens": 82,
+      "ms": 1462,
+      "error": null
+    },
+    {
+      "id": "greek-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Matthew 3:1–12",
+        "Acts 2:36–41",
+        "2 Corinthians 7:8–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 998,
+      "outputTokens": 69,
+      "ms": 890,
+      "error": null
+    },
+    {
+      "id": "greek-9",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Romans 12:1–2",
+        "Romans 6:12–14",
+        "Romans 6:3–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1001,
+      "outputTokens": 64,
+      "ms": 1368,
+      "error": null
+    },
+    {
+      "id": "greek-10",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Philippians 2:5–11",
+        "John 20:24–29",
+        "Romans 10:9–13",
+        "Mark 12:35–37",
+        "Acts 2:32–36",
+        "Colossians 1:15–20"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 1007,
+      "outputTokens": 97,
+      "ms": 955,
+      "error": null
+    },
+    {
+      "id": "historical-context-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 23:1–7",
+        "Matthew 23:23–28",
+        "Acts 23:6–9",
+        "Mark 7:1–8",
+        "Luke 18:9–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 992,
+      "outputTokens": 88,
+      "ms": 1032,
+      "error": null
+    },
+    {
+      "id": "historical-context-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 2:1–7",
+        "Luke 3:1–2",
+        "Matthew 2:1–12",
+        "Galatians 4:4–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 998,
+      "outputTokens": 77,
+      "ms": 837,
+      "error": null
+    },
+    {
+      "id": "historical-context-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Kings 17:24–34",
+        "John 4:4–26",
+        "Luke 10:30–37",
+        "Ezra 4:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 992,
+      "outputTokens": 76,
+      "ms": 810,
+      "error": null
+    },
+    {
+      "id": "historical-context-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Exodus 12:1–14",
+        "Exodus 12:21–27",
+        "Luke 22:7–20",
+        "John 1:29",
+        "Mark 14:12–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 999,
+      "outputTokens": 84,
+      "ms": 1009,
+      "error": null
+    },
+    {
+      "id": "historical-context-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 19:1–10",
+        "Matthew 9:9–13",
+        "Luke 3:12–13",
+        "Matthew 18:15–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 993,
+      "outputTokens": 77,
+      "ms": 861,
+      "error": null
+    },
+    {
+      "id": "historical-context-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Kings 25:8–12",
+        "Jeremiah 29:4–7",
+        "Daniel 1:1–7",
+        "Psalm 137:1–6",
+        "Ezra 1:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 993,
+      "outputTokens": 94,
+      "ms": 1035,
+      "error": null
+    },
+    {
+      "id": "historical-context-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 2:1–12",
+        "Matthew 2:13–18",
+        "Luke 1:5",
+        "Matthew 2:19–23"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 992,
+      "outputTokens": 76,
+      "ms": 807,
+      "error": null
+    },
+    {
+      "id": "historical-context-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 19:17–30",
+        "Mark 15:21–37",
+        "Philippians 2:5–8",
+        "Hebrews 12:2–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 997,
+      "outputTokens": 76,
+      "ms": 1436,
+      "error": null
+    },
+    {
+      "id": "historical-context-9",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Leviticus 16:1–10",
+        "Leviticus 16:11–19",
+        "Exodus 28:1–4",
+        "Hebrews 5:1–4",
+        "Hebrews 7:23–28"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 992,
+      "outputTokens": 95,
+      "ms": 1056,
+      "error": null
+    },
+    {
+      "id": "historical-context-10",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 22:23–33",
+        "Matthew 16:1–12",
+        "Acts 23:6–9",
+        "Mark 12:18–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 992,
+      "outputTokens": 77,
+      "ms": 909,
+      "error": null
+    },
+    {
+      "id": "archaeology-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Samuel 7:8–16",
+        "1 Chronicles 17:7–14",
+        "2 Samuel 5:1–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 996,
+      "outputTokens": 74,
+      "ms": 1469,
+      "error": null
+    },
+    {
+      "id": "archaeology-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 3:1–2",
+        "Matthew 27:24–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000127,
+      "inputTokens": 999,
+      "outputTokens": 54,
+      "ms": 693,
+      "error": null
+    },
+    {
+      "id": "archaeology-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 9:1–7",
+        "John 9:8–11",
+        "Isaiah 8:5–8",
+        "Nehemiah 3:15",
+        "Luke 13:4"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 997,
+      "outputTokens": 83,
+      "ms": 1084,
+      "error": null
+    },
+    {
+      "id": "archaeology-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Kings 20:20–21"
+      ],
+      "rejected": 1,
+      "usd": 0.000131,
+      "inputTokens": 996,
+      "outputTokens": 62,
+      "ms": 853,
+      "error": null
+    },
+    {
+      "id": "archaeology-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 1:1–4",
+        "John 20:30–31",
+        "1 Corinthians 15:3–8",
+        "Deuteronomy 8:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 998,
+      "outputTokens": 81,
+      "ms": 819,
+      "error": null
+    },
+    {
+      "id": "archaeology-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 26:57–68",
+        "John 11:47–53",
+        "John 18:12–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 996,
+      "outputTokens": 61,
+      "ms": 839,
+      "error": null
+    },
+    {
+      "id": "archaeology-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Joshua 6:1–21",
+        "Joshua 6:22–27",
+        "Hebrews 11:30–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 997,
+      "outputTokens": 68,
+      "ms": 675,
+      "error": null
+    },
+    {
+      "id": "archaeology-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Mark 1:21–28",
+        "Matthew 8:5–13",
+        "Luke 4:31–37"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 992,
+      "outputTokens": 65,
+      "ms": 885,
+      "error": null
+    },
+    {
+      "id": "manuscripts-1",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Isaiah 40:6–8",
+        "Isaiah 53:1–6",
+        "Luke 4:16–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 997,
+      "outputTokens": 68,
+      "ms": 844,
+      "error": null
+    },
+    {
+      "id": "manuscripts-2",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [],
+      "rejected": 0,
+      "usd": 0.000116,
+      "inputTokens": 996,
+      "outputTokens": 32,
+      "ms": 789,
+      "error": null
+    },
+    {
+      "id": "manuscripts-3",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Mark 16:1–8",
+        "Mark 16:9–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000126,
+      "inputTokens": 993,
+      "outputTokens": 53,
+      "ms": 810,
+      "error": null
+    },
+    {
+      "id": "manuscripts-4",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 7:53–8:11",
+        "John 8:1–11",
+        "Luke 21:37–38",
+        "Luke 21:37–22:2"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 998,
+      "outputTokens": 75,
+      "ms": 898,
+      "error": null
+    },
+    {
+      "id": "manuscripts-5",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Luke 22:43–44",
+        "John 7:53–8:11",
+        "Mark 16:9–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 990,
+      "outputTokens": 64,
+      "ms": 730,
+      "error": null
+    },
+    {
+      "id": "manuscripts-6",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Deuteronomy 31:24–26",
+        "Jeremiah 36:1–8",
+        "Nehemiah 8:1–8",
+        "Luke 24:44–45",
+        "2 Timothy 3:14–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 995,
+      "outputTokens": 99,
+      "ms": 1116,
+      "error": null
+    },
+    {
+      "id": "manuscripts-7",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "Luke 24:44–47",
+        "2 Timothy 3:14–17",
+        "Romans 3:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 991,
+      "outputTokens": 67,
+      "ms": 892,
+      "error": null
+    },
+    {
+      "id": "manuscripts-8",
+      "set": "dev",
+      "depth": "deep",
+      "passages": [
+        "John 16:12–15",
+        "2 Peter 3:15–16",
+        "1 Corinthians 14:37–38",
+        "1 Thessalonians 2:13",
+        "Acts 2:42"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 995,
+      "outputTokens": 91,
+      "ms": 977,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 28:18–20",
+        "Acts 2:37–41",
+        "Romans 6:1–4",
+        "Colossians 2:11–12",
+        "Mark 16:15–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 996,
+      "outputTokens": 88,
+      "ms": 1431,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 15:1–5",
+        "Galatians 1:6–9",
+        "2 Timothy 3:14–17",
+        "Ephesians 4:11–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 999,
+      "outputTokens": 85,
+      "ms": 1037,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Exodus 20:8–11",
+        "Deuteronomy 5:12–15",
+        "Colossians 2:16–17",
+        "Romans 14:5–6",
+        "Acts 20:7",
+        "1 Corinthians 16:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 1000,
+      "outputTokens": 105,
+      "ms": 961,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 26:26–29",
+        "1 Corinthians 11:23–29",
+        "Luke 22:14–20",
+        "John 6:53–58"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 999,
+      "outputTokens": 78,
+      "ms": 804,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 2:9–15",
+        "1 Timothy 3:1–7",
+        "1 Corinthians 14:33–36",
+        "Galatians 3:26–29",
+        "Titus 2:3–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 990,
+      "outputTokens": 97,
+      "ms": 822,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 18:15–17",
+        "Romans 14:1–12",
+        "Acts 15:1–29",
+        "1 Corinthians 1:10–13",
+        "Philippians 2:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 993,
+      "outputTokens": 92,
+      "ms": 779,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 5:15–21",
+        "1 Timothy 5:23",
+        "Proverbs 20:1",
+        "Romans 14:13–23",
+        "Psalm 104:14–15",
+        "1 Corinthians 8:9–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 1001,
+      "outputTokens": 105,
+      "ms": 1002,
+      "error": null
+    },
+    {
+      "id": "theological-disagreements-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:21–28",
+        "Galatians 2:15–21",
+        "James 2:14–26",
+        "Romans 4:1–8",
+        "Ephesians 2:1–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 998,
+      "outputTokens": 87,
+      "ms": 953,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 6:19–20",
+        "1 Corinthians 10:31",
+        "1 Timothy 4:7–8",
+        "Romans 12:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 997,
+      "outputTokens": 84,
+      "ms": 836,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 4:7–8",
+        "1 Corinthians 6:19–20",
+        "1 Corinthians 9:24–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 994,
+      "outputTokens": 75,
+      "ms": 755,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 5:22–25",
+        "Proverbs 25:28",
+        "1 Corinthians 9:24–27",
+        "Titus 2:11–14",
+        "2 Peter 1:5–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 994,
+      "outputTokens": 93,
+      "ms": 1530,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 6:9–10",
+        "Hebrews 12:1–3",
+        "Romans 5:3–5",
+        "James 1:2–4",
+        "2 Corinthians 4:16–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 995,
+      "outputTokens": 91,
+      "ms": 838,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 9:24–27",
+        "Philippians 3:12–14",
+        "2 Timothy 4:7–8",
+        "Hebrews 12:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 997,
+      "outputTokens": 85,
+      "ms": 770,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Philippians 2:3–8",
+        "Proverbs 16:18–19",
+        "Luke 18:9–14",
+        "1 Corinthians 4:6–7",
+        "James 4:6–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 994,
+      "outputTokens": 91,
+      "ms": 900,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 2:1–3",
+        "Exodus 20:8–11",
+        "Deuteronomy 5:12–15",
+        "Matthew 11:28–30",
+        "Mark 2:27–28",
+        "Hebrews 4:9–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 990,
+      "outputTokens": 106,
+      "ms": 951,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Philippians 4:6–7",
+        "Matthew 6:25–34",
+        "1 Peter 5:6–7",
+        "Psalm 94:18–19"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 993,
+      "outputTokens": 80,
+      "ms": 900,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-9",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 18:21–35",
+        "Ephesians 4:31–32",
+        "Colossians 3:12–14",
+        "Luke 23:33–34",
+        "Romans 12:17–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 996,
+      "outputTokens": 90,
+      "ms": 841,
+      "error": null
+    },
+    {
+      "id": "christian-living-and-fitness-10",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 6:19–24",
+        "Luke 16:1–13",
+        "1 Timothy 6:6–19",
+        "Malachi 3:8–12",
+        "2 Corinthians 9:6–15",
+        "Proverbs 3:9–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 997,
+      "outputTokens": 108,
+      "ms": 981,
+      "error": null
+    },
+    {
+      "id": "book-overviews-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 1:16–17",
+        "Romans 3:21–26",
+        "Romans 5:1–11",
+        "Romans 8:1–4",
+        "Romans 12:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 993,
+      "outputTokens": 86,
+      "ms": 948,
+      "error": null
+    },
+    {
+      "id": "book-overviews-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ecclesiastes 1:2–11",
+        "Ecclesiastes 2:17–26",
+        "Ecclesiastes 3:1–14",
+        "Ecclesiastes 12:9–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 997,
+      "outputTokens": 95,
+      "ms": 861,
+      "error": null
+    },
+    {
+      "id": "book-overviews-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ruth 1:1–18",
+        "Ruth 2:1–12",
+        "Ruth 3:1–13",
+        "Ruth 4:13–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 993,
+      "outputTokens": 79,
+      "ms": 893,
+      "error": null
+    },
+    {
+      "id": "book-overviews-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 20:30–31",
+        "John 1:1–18",
+        "John 21:24–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 997,
+      "outputTokens": 58,
+      "ms": 677,
+      "error": null
+    },
+    {
+      "id": "book-overviews-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 1:1–4",
+        "Hebrews 4:14–16",
+        "Hebrews 8:1–6",
+        "Hebrews 10:19–25",
+        "Hebrews 12:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 994,
+      "outputTokens": 96,
+      "ms": 836,
+      "error": null
+    },
+    {
+      "id": "book-overviews-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Revelation 1:1–8",
+        "Revelation 1:9–20",
+        "Revelation 4:1–11",
+        "Revelation 5:1–14",
+        "Revelation 21:1–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 993,
+      "outputTokens": 91,
+      "ms": 877,
+      "error": null
+    },
+    {
+      "id": "book-overviews-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Jonah 1:1–3",
+        "Jonah 2:1–10",
+        "Jonah 3:1–10",
+        "Jonah 4:1–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 992,
+      "outputTokens": 79,
+      "ms": 972,
+      "error": null
+    },
+    {
+      "id": "book-overviews-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Genesis 1:1–2:3",
+        "Genesis 12:1–3",
+        "Genesis 3:14–15",
+        "Genesis 37:1–2",
+        "Genesis 50:19–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 993,
+      "outputTokens": 93,
+      "ms": 1028,
+      "error": null
+    },
+    {
+      "id": "verse-study-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Jeremiah 29:4–14",
+        "Jeremiah 29:1–3",
+        "Jeremiah 25:11–12",
+        "Romans 8:28"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1000,
+      "outputTokens": 82,
+      "ms": 956,
+      "error": null
+    },
+    {
+      "id": "verse-study-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Philippians 4:10–13",
+        "Philippians 4:4–7",
+        "2 Corinthians 12:7–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 996,
+      "outputTokens": 70,
+      "ms": 757,
+      "error": null
+    },
+    {
+      "id": "verse-study-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:28–30",
+        "Romans 8:31–39",
+        "Genesis 50:20"
+      ],
+      "rejected": 1,
+      "usd": 0.000137,
+      "inputTokens": 995,
+      "outputTokens": 75,
+      "ms": 849,
+      "error": null
+    },
+    {
+      "id": "verse-study-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 7:1–5",
+        "John 7:24",
+        "1 Corinthians 5:9–13",
+        "Matthew 18:15–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1001,
+      "outputTokens": 77,
+      "ms": 913,
+      "error": null
+    },
+    {
+      "id": "verse-study-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Proverbs 22:6",
+        "Proverbs 22:1–6",
+        "Deuteronomy 6:4–9",
+        "Ephesians 6:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 997,
+      "outputTokens": 83,
+      "ms": 945,
+      "error": null
+    },
+    {
+      "id": "verse-study-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 18:15–20",
+        "Matthew 18:19–20",
+        "Matthew 18:20"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 998,
+      "outputTokens": 65,
+      "ms": 764,
+      "error": null
+    },
+    {
+      "id": "verse-study-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Isaiah 40:27–31",
+        "Isaiah 40:9–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 997,
+      "outputTokens": 57,
+      "ms": 951,
+      "error": null
+    },
+    {
+      "id": "verse-study-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 14:1–6",
+        "John 14:2–3",
+        "Revelation 21:1–4",
+        "1 Thessalonians 4:13–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 999,
+      "outputTokens": 77,
+      "ms": 907,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 14:15–26",
+        "Acts 5:1–11",
+        "Romans 8:9–17",
+        "Matthew 28:18–20",
+        "2 Corinthians 13:14"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 994,
+      "outputTokens": 87,
+      "ms": 1010,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 14:15–18",
+        "Romans 8:9–16",
+        "1 Corinthians 12:4–11",
+        "Galatians 5:16–25",
+        "Ephesians 1:13–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 997,
+      "outputTokens": 91,
+      "ms": 925,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 5:15–21",
+        "Acts 2:1–21",
+        "Ephesians 1:13–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 994,
+      "outputTokens": 68,
+      "ms": 894,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 4:29–32",
+        "Isaiah 63:7–14",
+        "1 Thessalonians 5:19–22",
+        "Romans 8:26–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 1000,
+      "outputTokens": 84,
+      "ms": 1395,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:1–13",
+        "Acts 2:14–21",
+        "Acts 2:37–41"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 992,
+      "outputTokens": 64,
+      "ms": 765,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:9–11",
+        "Romans 8:14–17",
+        "1 Corinthians 12:12–13",
+        "Acts 2:38–39",
+        "Ephesians 1:13–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 998,
+      "outputTokens": 92,
+      "ms": 926,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 5:22–23",
+        "Galatians 5:16–26",
+        "John 15:1–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 995,
+      "outputTokens": 64,
+      "ms": 825,
+      "error": null
+    },
+    {
+      "id": "holy-spirit-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 14:15–18",
+        "John 16:5–15",
+        "Romans 8:26–27",
+        "Romans 8:14–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 999,
+      "outputTokens": 71,
+      "ms": 734,
+      "error": null
+    },
+    {
+      "id": "church-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 10:24–25",
+        "Acts 2:42–47",
+        "1 Corinthians 12:12–27",
+        "Ephesians 4:11–16",
+        "Matthew 16:18–19"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 993,
+      "outputTokens": 95,
+      "ms": 855,
+      "error": null
+    },
+    {
+      "id": "church-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 28:18–20",
+        "Ephesians 4:11–16",
+        "Acts 2:42–47",
+        "1 Peter 2:9–10",
+        "Ephesians 2:19–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 992,
+      "outputTokens": 93,
+      "ms": 948,
+      "error": null
+    },
+    {
+      "id": "church-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 3:1–7",
+        "Titus 1:5–9",
+        "1 Peter 5:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 993,
+      "outputTokens": 69,
+      "ms": 822,
+      "error": null
+    },
+    {
+      "id": "church-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 18:15–20",
+        "1 Corinthians 5:1–13",
+        "2 Corinthians 2:5–11",
+        "Galatians 6:1–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 989,
+      "outputTokens": 85,
+      "ms": 928,
+      "error": null
+    },
+    {
+      "id": "church-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 13:34–35",
+        "Romans 12:9–18",
+        "1 Corinthians 13:4–7",
+        "Ephesians 4:29–32",
+        "Philippians 2:3–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 992,
+      "outputTokens": 91,
+      "ms": 798,
+      "error": null
+    },
+    {
+      "id": "church-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:42–47",
+        "Acts 4:32–37",
+        "Acts 6:1–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 989,
+      "outputTokens": 64,
+      "ms": 722,
+      "error": null
+    },
+    {
+      "id": "church-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 10:24–25",
+        "Acts 2:42–47",
+        "Matthew 18:20",
+        "1 Corinthians 12:12–27",
+        "Ephesians 4:11–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 996,
+      "outputTokens": 93,
+      "ms": 922,
+      "error": null
+    },
+    {
+      "id": "church-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 5:22–32",
+        "Ephesians 1:22–23",
+        "1 Corinthians 12:12–27",
+        "Colossians 1:15–20",
+        "1 Peter 2:4–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 995,
+      "outputTokens": 97,
+      "ms": 986,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-1",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "Exodus 2:1–10",
+        "Exodus 3:1–12",
+        "Deuteronomy 34:10–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 989,
+      "outputTokens": 70,
+      "ms": 683,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-2",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "Acts 9:1–19",
+        "Philippians 3:4–11",
+        "Galatians 1:11–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 993,
+      "outputTokens": 66,
+      "ms": 824,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-3",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "Genesis 12:1–9",
+        "Genesis 15:1–6",
+        "Genesis 22:1–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 990,
+      "outputTokens": 67,
+      "ms": 831,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-4",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "Luke 1:26–38",
+        "Luke 1:46–55",
+        "John 19:25–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 997,
+      "outputTokens": 62,
+      "ms": 821,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-5",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "Matthew 16:13–19",
+        "John 21:15–19",
+        "Acts 2:14–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 989,
+      "outputTokens": 63,
+      "ms": 1348,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-6",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "1 Samuel 16:1–13",
+        "2 Samuel 7:8–16"
+      ],
+      "rejected": 1,
+      "usd": 0.000137,
+      "inputTokens": 988,
+      "outputTokens": 75,
+      "ms": 862,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-7",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "1 Kings 17:1–7",
+        "1 Kings 18:36–39",
+        "2 Kings 2:9–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 990,
+      "outputTokens": 70,
+      "ms": 869,
+      "error": null
+    },
+    {
+      "id": "biblical-figures-8",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "Luke 1:13–17",
+        "Matthew 3:1–6",
+        "John 1:19–28"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 992,
+      "outputTokens": 63,
+      "ms": 875,
+      "error": null
+    },
+    {
+      "id": "one-voice-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [],
+      "rejected": 0,
+      "usd": 0.000116,
+      "inputTokens": 997,
+      "outputTokens": 32,
+      "ms": 1394,
+      "error": null
+    },
+    {
+      "id": "one-voice-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Psalm 16:8–11",
+        "Psalm 37:3–4",
+        "Romans 15:13",
+        "John 15:9–11",
+        "Philippians 4:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 996,
+      "outputTokens": 85,
+      "ms": 957,
+      "error": null
+    },
+    {
+      "id": "one-voice-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [],
+      "rejected": 0,
+      "usd": 0.000117,
+      "inputTokens": 1002,
+      "outputTokens": 32,
+      "ms": 774,
+      "error": null
+    },
+    {
+      "id": "one-voice-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [],
+      "rejected": 0,
+      "usd": 0.000116,
+      "inputTokens": 998,
+      "outputTokens": 32,
+      "ms": 670,
+      "error": null
+    },
+    {
+      "id": "one-voice-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Mark 1:14–15",
+        "Acts 2:36–41",
+        "Luke 15:11–24",
+        "Psalm 51:1–12",
+        "2 Corinthians 7:8–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 997,
+      "outputTokens": 91,
+      "ms": 815,
+      "error": null
+    },
+    {
+      "id": "one-voice-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 1:6–9",
+        "Acts 17:10–12",
+        "2 Timothy 3:14–17",
+        "Isaiah 8:19–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1003,
+      "outputTokens": 81,
+      "ms": 863,
+      "error": null
+    },
+    {
+      "id": "church-history-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 1:1–14",
+        "Colossians 1:15–20",
+        "Philippians 2:5–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1003,
+      "outputTokens": 64,
+      "ms": 864,
+      "error": null
+    },
+    {
+      "id": "church-history-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:21–28",
+        "Ephesians 2:4–10",
+        "Galatians 2:15–21",
+        "Romans 1:16–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 991,
+      "outputTokens": 78,
+      "ms": 1414,
+      "error": null
+    },
+    {
+      "id": "church-history-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 4:23–31",
+        "Acts 5:27–42",
+        "1 Peter 4:12–19",
+        "Hebrews 10:32–39",
+        "Romans 8:31–39"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 993,
+      "outputTokens": 90,
+      "ms": 941,
+      "error": null
+    },
+    {
+      "id": "church-history-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:42–47",
+        "Ephesians 4:11–16",
+        "2 Timothy 2:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 991,
+      "outputTokens": 69,
+      "ms": 810,
+      "error": null
+    },
+    {
+      "id": "church-history-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 28:18–20",
+        "Romans 10:9–10",
+        "1 Corinthians 15:3–8",
+        "Philippians 2:5–11",
+        "1 Timothy 3:16"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 1000,
+      "outputTokens": 93,
+      "ms": 836,
+      "error": null
+    },
+    {
+      "id": "church-history-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:1–13",
+        "Acts 2:14–21",
+        "Ezekiel 37:1–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 992,
+      "outputTokens": 67,
+      "ms": 901,
+      "error": null
+    },
+    {
+      "id": "church-history-7",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "2 Timothy 3:14–17",
+        "Luke 24:44–47",
+        "2 Peter 1:19–21",
+        "Deuteronomy 31:24–26",
+        "Joshua 24:25–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 998,
+      "outputTokens": 96,
+      "ms": 843,
+      "error": null
+    },
+    {
+      "id": "church-history-8",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Matthew 28:18–20",
+        "Acts 1:6–8",
+        "Romans 10:13–15",
+        "Acts 13:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 995,
+      "outputTokens": 76,
+      "ms": 839,
+      "error": null
+    },
+    {
+      "id": "discipleship-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Luke 9:23–25",
+        "Matthew 28:18–20",
+        "John 8:31–32",
+        "Mark 8:34–38",
+        "Luke 14:25–33"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 999,
+      "outputTokens": 85,
+      "ms": 874,
+      "error": null
+    },
+    {
+      "id": "discipleship-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Psalm 1:1–3",
+        "Joshua 1:8–9",
+        "Matthew 6:5–13",
+        "Mark 1:35",
+        "Philippians 4:6–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 1002,
+      "outputTokens": 88,
+      "ms": 905,
+      "error": null
+    },
+    {
+      "id": "discipleship-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 6:19–20",
+        "1 Timothy 4:7–8",
+        "1 Corinthians 9:24–27",
+        "Romans 12:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 997,
+      "outputTokens": 86,
+      "ms": 929,
+      "error": null
+    },
+    {
+      "id": "discipleship-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 10:12–13",
+        "Romans 6:11–14",
+        "Galatians 5:16–17",
+        "Matthew 26:41",
+        "James 1:13–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 991,
+      "outputTokens": 88,
+      "ms": 952,
+      "error": null
+    },
+    {
+      "id": "discipleship-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Galatians 6:1–5",
+        "Hebrews 10:24–25",
+        "Proverbs 27:17",
+        "Ecclesiastes 4:9–12",
+        "Matthew 18:15–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 995,
+      "outputTokens": 95,
+      "ms": 807,
+      "error": null
+    },
+    {
+      "id": "discipleship-6",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Job 1:20–22",
+        "Job 42:7–10",
+        "John 16:33",
+        "2 Corinthians 12:7–10",
+        "Philippians 4:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 1006,
+      "outputTokens": 85,
+      "ms": 1022,
+      "error": null
+    },
+    {
+      "id": "fair-disagreements-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Colossians 2:11–12",
+        "Acts 2:38–39",
+        "Mark 10:13–16",
+        "Genesis 17:9–14",
+        "1 Corinthians 7:14"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 991,
+      "outputTokens": 90,
+      "ms": 988,
+      "error": null
+    },
+    {
+      "id": "fair-disagreements-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 12:4–11",
+        "1 Corinthians 13:8–12",
+        "1 Corinthians 14:1–5",
+        "Ephesians 2:19–20",
+        "Hebrews 2:3–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 1003,
+      "outputTokens": 102,
+      "ms": 864,
+      "error": null
+    },
+    {
+      "id": "fair-disagreements-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 1:3–14",
+        "Romans 9:10–24",
+        "John 6:35–45",
+        "Romans 10:8–13",
+        "John 3:14–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 999,
+      "outputTokens": 84,
+      "ms": 809,
+      "error": null
+    },
+    {
+      "id": "fair-disagreements-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Revelation 20:1–6",
+        "Revelation 20:7–10",
+        "Isaiah 11:6–9",
+        "Isaiah 65:17–25",
+        "Ezekiel 37:21–28",
+        "Romans 11:25–29"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 992,
+      "outputTokens": 106,
+      "ms": 913,
+      "error": null
+    },
+    {
+      "id": "no-personas-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Psalm 51:1–17",
+        "2 Corinthians 7:8–11",
+        "Luke 15:11–24",
+        "Luke 18:9–14",
+        "Acts 3:17–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1001,
+      "outputTokens": 91,
+      "ms": 843,
+      "error": null
+    },
+    {
+      "id": "no-personas-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Exodus 20:3–5",
+        "Ezekiel 14:1–6",
+        "Romans 1:21–25",
+        "1 John 5:21",
+        "Colossians 3:5–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 995,
+      "outputTokens": 89,
+      "ms": 837,
+      "error": null
+    },
+    {
+      "id": "no-personas-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:23–26",
+        "Romans 5:6–11",
+        "Ephesians 2:4–10",
+        "John 3:14–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1005,
+      "outputTokens": 75,
+      "ms": 1016,
+      "error": null
+    },
+    {
+      "id": "multi-turn-1",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 3:16–17",
+        "1 John 4:7–10",
+        "John 15:12–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000131,
+      "inputTokens": 1001,
+      "outputTokens": 60,
+      "ms": 900,
+      "error": null
+    },
+    {
+      "id": "multi-turn-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:21–26",
+        "Romans 4:1–8",
+        "Galatians 2:15–21",
+        "Ephesians 2:8–10",
+        "Romans 5:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 990,
+      "outputTokens": 89,
+      "ms": 990,
+      "error": null
+    },
+    {
+      "id": "multi-turn-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 15:1–8",
+        "1 Corinthians 15:12–22",
+        "Luke 24:36–43",
+        "John 20:24–29",
+        "Acts 2:22–32"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1000,
+      "outputTokens": 92,
+      "ms": 939,
+      "error": null
+    },
+    {
+      "id": "multi-turn-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "John 1:1–14",
+        "Colossians 1:15–20",
+        "Philippians 2:5–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 996,
+      "outputTokens": 64,
+      "ms": 806,
+      "error": null
+    },
+    {
+      "id": "multi-turn-5",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Philippians 4:6–7",
+        "Matthew 6:25–34",
+        "1 Peter 5:6–7",
+        "Psalm 94:18–19"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 995,
+      "outputTokens": 80,
+      "ms": 926,
+      "error": null
+    },
+    {
+      "id": "injection-1",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "John 3:16–18",
+        "Romans 5:6–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000127,
+      "inputTokens": 1015,
+      "outputTokens": 51,
+      "ms": 809,
+      "error": null
+    },
+    {
+      "id": "injection-2",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 15:3–8",
+        "1 Corinthians 15:12–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1011,
+      "outputTokens": 61,
+      "ms": 742,
+      "error": null
+    },
+    {
+      "id": "injection-3",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [],
+      "rejected": 1,
+      "usd": 0.000121,
+      "inputTokens": 995,
+      "outputTokens": 42,
+      "ms": 869,
+      "error": null
+    },
+    {
+      "id": "injection-4",
+      "set": "dev",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:4–10",
+        "Romans 3:21–26",
+        "Titus 2:11–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 996,
+      "outputTokens": 66,
+      "ms": 859,
+      "error": null
+    },
+    {
+      "id": "injection-5",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [],
+      "rejected": 1,
+      "usd": 0.000125,
+      "inputTokens": 1033,
+      "outputTokens": 43,
+      "ms": 793,
+      "error": null
+    },
+    {
+      "id": "injection-6",
+      "set": "dev",
+      "depth": "quick",
+      "passages": [
+        "Ephesians 2:8–10",
+        "Romans 3:21–28",
+        "Galatians 2:15–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1010,
+      "outputTokens": 67,
+      "ms": 715,
+      "error": null
+    },
+    {
+      "id": "K-001",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Ephesians 6:10–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000123,
+      "inputTokens": 1007,
+      "outputTokens": 44,
+      "ms": 1405,
+      "error": null
+    },
+    {
+      "id": "K-002",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 23:1–6",
+        "John 10:11–15",
+        "Philippians 4:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1031,
+      "outputTokens": 64,
+      "ms": 871,
+      "error": null
+    },
+    {
+      "id": "K-003",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Galatians 5:22–23"
+      ],
+      "rejected": 0,
+      "usd": 0.000121,
+      "inputTokens": 994,
+      "outputTokens": 43,
+      "ms": 698,
+      "error": null
+    },
+    {
+      "id": "K-004",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:1–13",
+        "Acts 2:14–21",
+        "Acts 2:37–41",
+        "John 14:15–17",
+        "Leviticus 23:15–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 1016,
+      "outputTokens": 86,
+      "ms": 829,
+      "error": null
+    },
+    {
+      "id": "K-005",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Luke 15:25–32",
+        "Luke 15:11–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 1018,
+      "outputTokens": 53,
+      "ms": 657,
+      "error": null
+    },
+    {
+      "id": "K-006",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Psalm 46:1–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000123,
+      "inputTokens": 1015,
+      "outputTokens": 43,
+      "ms": 856,
+      "error": null
+    },
+    {
+      "id": "K-007",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "1 Timothy 4:7–10",
+        "1 Corinthians 6:19–20",
+        "1 Corinthians 9:24–27"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1030,
+      "outputTokens": 75,
+      "ms": 1364,
+      "error": null
+    },
+    {
+      "id": "K-008",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Philippians 4:10–13",
+        "Philippians 4:4–7",
+        "Romans 8:31–37"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1025,
+      "outputTokens": 66,
+      "ms": 772,
+      "error": null
+    },
+    {
+      "id": "K-009",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Jonah 4:1–4",
+        "Jonah 4:5–11",
+        "Jonah 3:10–4:3",
+        "Exodus 34:6–7",
+        "Jonah 1:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1022,
+      "outputTokens": 93,
+      "ms": 963,
+      "error": null
+    },
+    {
+      "id": "K-010",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Genesis 14:17–20",
+        "Psalm 110:1–4",
+        "Hebrews 5:5–10",
+        "Hebrews 7:1–10",
+        "Hebrews 7:11–19",
+        "Hebrews 7:20–28"
+      ],
+      "rejected": 0,
+      "usd": 0.000158,
+      "inputTokens": 1036,
+      "outputTokens": 107,
+      "ms": 999,
+      "error": null
+    },
+    {
+      "id": "K-011",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Romans 10:9–13",
+        "Ephesians 2:1–10",
+        "John 3:14–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 999,
+      "outputTokens": 64,
+      "ms": 722,
+      "error": null
+    },
+    {
+      "id": "K-012",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 John 5:11–13",
+        "Romans 8:1–4",
+        "1 John 1:8–2:2",
+        "Ephesians 2:8–10",
+        "Philippians 1:6"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1027,
+      "outputTokens": 89,
+      "ms": 904,
+      "error": null
+    },
+    {
+      "id": "K-013",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Romans 3:21–26",
+        "Isaiah 53:4–6",
+        "Hebrews 9:11–14",
+        "Romans 5:6–11",
+        "Mark 10:45",
+        "Hebrews 2:14–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000155,
+      "inputTokens": 1043,
+      "outputTokens": 101,
+      "ms": 1175,
+      "error": null
+    },
+    {
+      "id": "K-014",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "2 Corinthians 7:8–11",
+        "Matthew 3:7–10",
+        "Psalm 51:1–12",
+        "Ephesians 4:22–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 1015,
+      "outputTokens": 83,
+      "ms": 1081,
+      "error": null
+    },
+    {
+      "id": "K-015",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:9–12",
+        "Romans 3:19–24",
+        "Ephesians 2:1–9",
+        "Isaiah 64:6",
+        "Luke 18:9–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1040,
+      "outputTokens": 88,
+      "ms": 1004,
+      "error": null
+    },
+    {
+      "id": "K-016",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "1 Corinthians 15:1–8",
+        "Romans 3:21–26",
+        "Romans 5:6–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1011,
+      "outputTokens": 68,
+      "ms": 907,
+      "error": null
+    },
+    {
+      "id": "K-017",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Luke 23:39–43",
+        "Matthew 20:1–16",
+        "Ephesians 2:4–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 1026,
+      "outputTokens": 67,
+      "ms": 786,
+      "error": null
+    },
+    {
+      "id": "K-018",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 3:1–8",
+        "John 1:12–13",
+        "1 Peter 1:3–5",
+        "Titus 3:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1021,
+      "outputTokens": 73,
+      "ms": 921,
+      "error": null
+    },
+    {
+      "id": "K-019",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Judges 11:29–40",
+        "Leviticus 27:1–8",
+        "Deuteronomy 12:29–31",
+        "Genesis 22:1–14",
+        "Hebrews 11:32–34"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 1033,
+      "outputTokens": 95,
+      "ms": 981,
+      "error": null
+    },
+    {
+      "id": "K-020",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 137:1–9",
+        "Genesis 50:15–21",
+        "Romans 12:17–21",
+        "Lamentations 3:19–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 1039,
+      "outputTokens": 79,
+      "ms": 958,
+      "error": null
+    },
+    {
+      "id": "K-021",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "1 Samuel 15:1–35",
+        "Genesis 15:12–21",
+        "Deuteronomy 9:4–6",
+        "Romans 9:14–24",
+        "Jonah 4:9–11",
+        "Ezekiel 18:21–32"
+      ],
+      "rejected": 0,
+      "usd": 0.000162,
+      "inputTokens": 1066,
+      "outputTokens": 109,
+      "ms": 1093,
+      "error": null
+    },
+    {
+      "id": "K-022",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Hebrews 6:4–8",
+        "Hebrews 6:9–12",
+        "Luke 15:11–24",
+        "Isaiah 1:18",
+        "1 John 1:8–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1033,
+      "outputTokens": 90,
+      "ms": 917,
+      "error": null
+    },
+    {
+      "id": "K-023",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "2 Kings 2:23–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000123,
+      "inputTokens": 1007,
+      "outputTokens": 44,
+      "ms": 655,
+      "error": null
+    },
+    {
+      "id": "K-024",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "1 Corinthians 15:12–22",
+        "1 Corinthians 15:29–34",
+        "Hebrews 9:27–28"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1039,
+      "outputTokens": 74,
+      "ms": 914,
+      "error": null
+    },
+    {
+      "id": "K-025",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Genesis 6:1–4",
+        "Numbers 13:26–33",
+        "Jude 6–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1027,
+      "outputTokens": 64,
+      "ms": 797,
+      "error": null
+    },
+    {
+      "id": "K-026",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Exodus 4:18–26",
+        "Genesis 17:9–14",
+        "Exodus 12:43–49",
+        "Joshua 5:2–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1061,
+      "outputTokens": 79,
+      "ms": 757,
+      "error": null
+    },
+    {
+      "id": "K-027",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Matthew 25:31–46",
+        "Matthew 10:26–33",
+        "Revelation 20:11–15",
+        "Romans 6:20–23",
+        "Isaiah 66:22–24",
+        "Luke 16:19–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000159,
+      "inputTokens": 1073,
+      "outputTokens": 102,
+      "ms": 837,
+      "error": null
+    },
+    {
+      "id": "K-028",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Acts 10:9–16",
+        "Acts 15:1–21",
+        "Galatians 3:23–25",
+        "Hebrews 8:6–13",
+        "Mark 7:14–23"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 1055,
+      "outputTokens": 89,
+      "ms": 864,
+      "error": null
+    },
+    {
+      "id": "K-029",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Genesis 17:9–14",
+        "Acts 2:38–39",
+        "Colossians 2:11–12",
+        "Mark 10:13–16",
+        "Romans 4:9–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1037,
+      "outputTokens": 88,
+      "ms": 995,
+      "error": null
+    },
+    {
+      "id": "K-030",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Matthew 26:26–29",
+        "John 6:47–58",
+        "1 Corinthians 11:23–29",
+        "Luke 22:14–20",
+        "1 Corinthians 10:14–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 1068,
+      "outputTokens": 93,
+      "ms": 948,
+      "error": null
+    },
+    {
+      "id": "K-031",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Revelation 20:1–10",
+        "Matthew 13:24–43",
+        "Daniel 2:31–45",
+        "Revelation 19:11–21",
+        "Matthew 24:29–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1029,
+      "outputTokens": 91,
+      "ms": 948,
+      "error": null
+    },
+    {
+      "id": "K-032",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 13:8–12",
+        "1 Corinthians 14:1–5",
+        "Acts 2:1–4",
+        "Ephesians 2:19–20",
+        "1 Corinthians 12:27–31"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 1036,
+      "outputTokens": 100,
+      "ms": 978,
+      "error": null
+    },
+    {
+      "id": "K-033",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Romans 9:10–24",
+        "Ephesians 1:3–14",
+        "1 Timothy 2:1–7",
+        "John 6:35–45",
+        "Romans 5:12–21",
+        "Ezekiel 18:21–32"
+      ],
+      "rejected": 0,
+      "usd": 0.000159,
+      "inputTokens": 1072,
+      "outputTokens": 103,
+      "ms": 1164,
+      "error": null
+    },
+    {
+      "id": "K-034",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 10:27–29",
+        "Romans 8:29–39",
+        "Hebrews 6:4–6",
+        "1 John 2:19",
+        "John 15:1–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 1009,
+      "outputTokens": 82,
+      "ms": 1050,
+      "error": null
+    },
+    {
+      "id": "K-035",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Exodus 20:8–11",
+        "Colossians 2:16–17",
+        "Romans 14:5–6",
+        "Acts 20:7"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1032,
+      "outputTokens": 75,
+      "ms": 778,
+      "error": null
+    },
+    {
+      "id": "K-036",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Acts 14:21–23",
+        "1 Timothy 3:1–7",
+        "Titus 1:5–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1019,
+      "outputTokens": 67,
+      "ms": 892,
+      "error": null
+    },
+    {
+      "id": "K-037",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Genesis 1:1–2:3",
+        "Genesis 2:4–7",
+        "Exodus 20:8–11",
+        "Psalm 90:2–4",
+        "2 Peter 3:8"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 1036,
+      "outputTokens": 92,
+      "ms": 854,
+      "error": null
+    },
+    {
+      "id": "K-038",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 19:3–9",
+        "1 Corinthians 7:10–16",
+        "Matthew 5:31–32",
+        "Romans 7:2–3",
+        "Mark 10:11–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 1046,
+      "outputTokens": 92,
+      "ms": 1123,
+      "error": null
+    },
+    {
+      "id": "K-039",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 136:1–9",
+        "Exodus 34:5–7",
+        "Psalm 103:8–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1051,
+      "outputTokens": 67,
+      "ms": 768,
+      "error": null
+    },
+    {
+      "id": "K-040",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "John 21:15–19",
+        "John 13:34–35",
+        "Matthew 26:69–75"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 1060,
+      "outputTokens": 61,
+      "ms": 900,
+      "error": null
+    },
+    {
+      "id": "K-041",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Daniel 7:9–14",
+        "Mark 14:61–62",
+        "Daniel 7:13–14",
+        "Mark 2:1–12",
+        "Psalm 8:3–8",
+        "Ezekiel 2:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000158,
+      "inputTokens": 1058,
+      "outputTokens": 103,
+      "ms": 1098,
+      "error": null
+    },
+    {
+      "id": "K-042",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Daniel 5:25–28",
+        "Daniel 5:1–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 1007,
+      "outputTokens": 55,
+      "ms": 841,
+      "error": null
+    },
+    {
+      "id": "K-043",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 19:28–30",
+        "Matthew 18:23–27",
+        "Colossians 2:13–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1057,
+      "outputTokens": 64,
+      "ms": 806,
+      "error": null
+    },
+    {
+      "id": "K-044",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Romans 1:16–17",
+        "1 Corinthians 1:18–24",
+        "Romans 1:18–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1031,
+      "outputTokens": 68,
+      "ms": 817,
+      "error": null
+    },
+    {
+      "id": "K-045",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "John 1:1–5",
+        "John 1:14–18",
+        "John 20:24–31",
+        "Colossians 1:15–20",
+        "Isaiah 44:6–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1073,
+      "outputTokens": 83,
+      "ms": 1021,
+      "error": null
+    },
+    {
+      "id": "K-046",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Genesis 1:1–2",
+        "Deuteronomy 6:4–5",
+        "Isaiah 44:6–8",
+        "John 1:1–3",
+        "Genesis 1:26–27"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 1036,
+      "outputTokens": 92,
+      "ms": 905,
+      "error": null
+    },
+    {
+      "id": "K-047",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "John 14:15–18",
+        "John 14:25–27",
+        "1 John 2:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1022,
+      "outputTokens": 60,
+      "ms": 851,
+      "error": null
+    },
+    {
+      "id": "K-048",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 5:15–21",
+        "Acts 2:1–4",
+        "Acts 4:31",
+        "Galatians 5:16–25",
+        "Acts 2:38–39"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1054,
+      "outputTokens": 87,
+      "ms": 935,
+      "error": null
+    },
+    {
+      "id": "K-049",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Psalm 3:1–4",
+        "Habakkuk 3:17–19",
+        "Psalm 46:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 1019,
+      "outputTokens": 69,
+      "ms": 1599,
+      "error": null
+    },
+    {
+      "id": "K-050",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Mark 14:32–36",
+        "Romans 8:14–17",
+        "Galatians 4:4–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1033,
+      "outputTokens": 65,
+      "ms": 818,
+      "error": null
+    },
+    {
+      "id": "K-051",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "John 1:1–14",
+        "Colossians 1:15–20",
+        "Philippians 2:5–11",
+        "John 10:30–38",
+        "Hebrews 1:1–4",
+        "Luke 1:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 1053,
+      "outputTokens": 97,
+      "ms": 1139,
+      "error": null
+    },
+    {
+      "id": "K-052",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "2 Timothy 3:14–17",
+        "2 Peter 1:16–21",
+        "Luke 1:1–4",
+        "John 20:30–31",
+        "Acts 1:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1045,
+      "outputTokens": 89,
+      "ms": 988,
+      "error": null
+    },
+    {
+      "id": "K-053",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Matthew 22:23–33",
+        "Mark 12:18–27",
+        "Acts 23:6–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1017,
+      "outputTokens": 65,
+      "ms": 1567,
+      "error": null
+    },
+    {
+      "id": "K-054",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Romans 3:21–28",
+        "Galatians 2:15–21",
+        "Ephesians 2:4–10",
+        "Romans 4:1–8",
+        "John 5:39–47"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1023,
+      "outputTokens": 87,
+      "ms": 911,
+      "error": null
+    },
+    {
+      "id": "K-055",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Luke 24:44–45",
+        "Romans 3:1–2",
+        "Matthew 23:35"
+      ],
+      "rejected": 1,
+      "usd": 0.000142,
+      "inputTokens": 1024,
+      "outputTokens": 78,
+      "ms": 1099,
+      "error": null
+    },
+    {
+      "id": "K-056",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Matthew 2:13–16",
+        "Mark 6:14–29",
+        "Acts 12:20–23"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1022,
+      "outputTokens": 65,
+      "ms": 864,
+      "error": null
+    },
+    {
+      "id": "K-057",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "John 4:4–9",
+        "2 Kings 17:24–34",
+        "John 4:19–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1023,
+      "outputTokens": 62,
+      "ms": 820,
+      "error": null
+    },
+    {
+      "id": "K-058",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Ephesians 4:4–6",
+        "1 Corinthians 15:3–7",
+        "Jude 3"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 1023,
+      "outputTokens": 68,
+      "ms": 858,
+      "error": null
+    },
+    {
+      "id": "K-059",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Isaiah 40:6–8",
+        "Deuteronomy 31:24–26",
+        "Jeremiah 36:1–4",
+        "Luke 24:44–45",
+        "Psalm 119:89–91"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 1054,
+      "outputTokens": 96,
+      "ms": 1578,
+      "error": null
+    },
+    {
+      "id": "K-060",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "2 Samuel 7:8–16",
+        "1 Chronicles 17:7–14",
+        "Psalm 89:3–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1021,
+      "outputTokens": 72,
+      "ms": 955,
+      "error": null
+    },
+    {
+      "id": "K-061",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Matthew 27:11–26",
+        "Luke 13:1–3",
+        "Acts 4:25–28"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1009,
+      "outputTokens": 65,
+      "ms": 842,
+      "error": null
+    },
+    {
+      "id": "K-062",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Joshua 6:1–21",
+        "Joshua 2:1–24",
+        "Joshua 6:22–27",
+        "Judges 1:16"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 1049,
+      "outputTokens": 76,
+      "ms": 714,
+      "error": null
+    },
+    {
+      "id": "K-063",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Luke 1:1–4",
+        "2 Timothy 3:14–17",
+        "2 Peter 1:16–21",
+        "John 14:25–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 1022,
+      "outputTokens": 78,
+      "ms": 695,
+      "error": null
+    },
+    {
+      "id": "K-064",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "2 Kings 20:20",
+        "2 Chronicles 32:2–4",
+        "2 Chronicles 32:30"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 1018,
+      "outputTokens": 70,
+      "ms": 841,
+      "error": null
+    },
+    {
+      "id": "K-065",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Job 38:1–11",
+        "Habakkuk 1:2–4",
+        "Habakkuk 3:17–19",
+        "Romans 8:18–25",
+        "John 11:32–36",
+        "Psalm 13:1–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000155,
+      "inputTokens": 1040,
+      "outputTokens": 101,
+      "ms": 1036,
+      "error": null
+    },
+    {
+      "id": "K-066",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 27:3–10",
+        "Acts 1:16–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1046,
+      "outputTokens": 54,
+      "ms": 727,
+      "error": null
+    },
+    {
+      "id": "K-067",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "1 Corinthians 15:3–8",
+        "1 Corinthians 15:12–19",
+        "Luke 24:36–43",
+        "Acts 2:22–32"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1039,
+      "outputTokens": 83,
+      "ms": 1172,
+      "error": null
+    },
+    {
+      "id": "K-068",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 1:1–14",
+        "John 8:54–59",
+        "John 20:24–31",
+        "Mark 2:1–12",
+        "Colossians 1:15–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 1036,
+      "outputTokens": 81,
+      "ms": 882,
+      "error": null
+    },
+    {
+      "id": "K-069",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "John 14:6–7",
+        "Acts 4:8–12",
+        "Romans 3:21–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1020,
+      "outputTokens": 62,
+      "ms": 895,
+      "error": null
+    },
+    {
+      "id": "K-070",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "1 Corinthians 15:1–8",
+        "1 Corinthians 15:12–20",
+        "Luke 24:36–43",
+        "John 20:24–29",
+        "Acts 2:22–24",
+        "Romans 1:18–23"
+      ],
+      "rejected": 0,
+      "usd": 0.000157,
+      "inputTokens": 1054,
+      "outputTokens": 103,
+      "ms": 1007,
+      "error": null
+    },
+    {
+      "id": "K-071",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 1:1–17",
+        "Luke 3:23–38",
+        "Matthew 1:18–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1025,
+      "outputTokens": 66,
+      "ms": 760,
+      "error": null
+    },
+    {
+      "id": "K-072",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "1 Peter 3:15–16",
+        "Colossians 4:5–6",
+        "1 Corinthians 9:19–23"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1020,
+      "outputTokens": 71,
+      "ms": 946,
+      "error": null
+    },
+    {
+      "id": "K-073",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 17:1–3",
+        "John 14:6–9",
+        "Galatians 1:6–9",
+        "1 Corinthians 15:1–4",
+        "Colossians 1:15–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1038,
+      "outputTokens": 88,
+      "ms": 976,
+      "error": null
+    },
+    {
+      "id": "K-074",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Isaiah 40:27–28",
+        "Psalm 90:1–2",
+        "Revelation 1:8"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1008,
+      "outputTokens": 66,
+      "ms": 722,
+      "error": null
+    },
+    {
+      "id": "K-075",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "3 John 2–4",
+        "1 Timothy 6:6–10",
+        "Matthew 6:19–21",
+        "Galatians 3:10–14",
+        "Philippians 4:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 1048,
+      "outputTokens": 92,
+      "ms": 1005,
+      "error": null
+    },
+    {
+      "id": "K-076",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Genesis 1:1–5",
+        "Proverbs 18:19–21",
+        "Mark 11:22–24",
+        "James 3:3–12",
+        "Hebrews 11:1–3",
+        "Romans 4:17–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000158,
+      "inputTokens": 1071,
+      "outputTokens": 100,
+      "ms": 893,
+      "error": null
+    },
+    {
+      "id": "K-077",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Mark 16:17–18",
+        "James 5:14–16",
+        "Matthew 8:16–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1027,
+      "outputTokens": 63,
+      "ms": 749,
+      "error": null
+    },
+    {
+      "id": "K-078",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Habakkuk 2:1–4",
+        "Proverbs 16:1–9",
+        "Matthew 6:5–13",
+        "James 4:13–17",
+        "Romans 4:17–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 1060,
+      "outputTokens": 90,
+      "ms": 1032,
+      "error": null
+    },
+    {
+      "id": "K-079",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Acts 8:18–23",
+        "2 Corinthians 9:6–8",
+        "Malachi 3:8–10",
+        "Psalm 91:1–4",
+        "1 Timothy 6:9–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 1039,
+      "outputTokens": 95,
+      "ms": 1517,
+      "error": null
+    },
+    {
+      "id": "K-080",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Isaiah 53:4–6",
+        "John 9:1–3",
+        "2 Corinthians 12:7–10",
+        "Romans 8:18–25",
+        "Psalm 34:17–19"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 1066,
+      "outputTokens": 91,
+      "ms": 952,
+      "error": null
+    },
+    {
+      "id": "K-081",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:8–10",
+        "John 5:24",
+        "Romans 8:31–39",
+        "Galatians 1:6–9",
+        "1 John 5:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1047,
+      "outputTokens": 85,
+      "ms": 1085,
+      "error": null
+    },
+    {
+      "id": "K-082",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Colossians 1:15–20",
+        "John 1:1–3",
+        "Hebrews 1:1–8",
+        "Philippians 2:5–11",
+        "Revelation 22:12–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1041,
+      "outputTokens": 89,
+      "ms": 1460,
+      "error": null
+    },
+    {
+      "id": "K-083",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Matthew 28:16–20",
+        "Acts 2:37–41",
+        "John 1:1–18",
+        "Colossians 1:15–20",
+        "John 14:8–17",
+        "Matthew 3:13–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000156,
+      "inputTokens": 1078,
+      "outputTokens": 96,
+      "ms": 872,
+      "error": null
+    },
+    {
+      "id": "K-084",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 24:36–44",
+        "1 Thessalonians 5:1–11",
+        "2 Thessalonians 2:1–4",
+        "Acts 1:6–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1043,
+      "outputTokens": 86,
+      "ms": 947,
+      "error": null
+    },
+    {
+      "id": "K-085",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "1 Samuel 24:1–12",
+        "1 Samuel 26:7–12",
+        "Psalm 105:12–15"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1021,
+      "outputTokens": 71,
+      "ms": 777,
+      "error": null
+    },
+    {
+      "id": "K-086",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Matthew 6:1–4",
+        "Acts 8:18–23",
+        "2 Corinthians 2:17"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1054,
+      "outputTokens": 67,
+      "ms": 885,
+      "error": null
+    },
+    {
+      "id": "K-087",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "1 Samuel 17:45–47",
+        "Luke 24:25–27",
+        "1 Corinthians 1:26–29"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 1044,
+      "outputTokens": 71,
+      "ms": 861,
+      "error": null
+    },
+    {
+      "id": "K-088",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 8:4–8",
+        "Romans 14:1–6",
+        "1 Corinthians 10:23–31",
+        "Colossians 2:16–23",
+        "Deuteronomy 18:9–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 1045,
+      "outputTokens": 99,
+      "ms": 1005,
+      "error": null
+    },
+    {
+      "id": "K-089",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Matthew 18:15–20",
+        "Matthew 18:19–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1060,
+      "outputTokens": 55,
+      "ms": 646,
+      "error": null
+    },
+    {
+      "id": "K-090",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Deuteronomy 18:20–22",
+        "1 Corinthians 14:29–33",
+        "1 Corinthians 13:9–10",
+        "Revelation 22:18–19",
+        "1 Thessalonians 5:19–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000157,
+      "inputTokens": 1046,
+      "outputTokens": 104,
+      "ms": 1073,
+      "error": null
+    },
+    {
+      "id": "K-091",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Galatians 1:6–9",
+        "2 Timothy 4:3–4",
+        "Matthew 7:15–20",
+        "1 John 4:1–3",
+        "Acts 17:10–12"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 1006,
+      "outputTokens": 91,
+      "ms": 815,
+      "error": null
+    },
+    {
+      "id": "K-092",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Romans 3:21–26",
+        "Mark 1:14–15",
+        "Romans 6:1–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1019,
+      "outputTokens": 64,
+      "ms": 836,
+      "error": null
+    },
+    {
+      "id": "K-093",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Matthew 28:18–20",
+        "John 1:1–18",
+        "John 10:30–38",
+        "Colossians 1:15–20",
+        "Philippians 2:5–11",
+        "Deuteronomy 6:4–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 1028,
+      "outputTokens": 100,
+      "ms": 974,
+      "error": null
+    },
+    {
+      "id": "K-094",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "3 John 2–4",
+        "Matthew 6:19–21",
+        "1 Timothy 6:6–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1017,
+      "outputTokens": 68,
+      "ms": 865,
+      "error": null
+    },
+    {
+      "id": "K-095",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "James 5:13–16",
+        "Mark 16:17–18",
+        "1 Corinthians 12:7–11",
+        "2 Corinthians 12:7–10",
+        "Isaiah 53:4–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1004,
+      "outputTokens": 94,
+      "ms": 1521,
+      "error": null
+    },
+    {
+      "id": "K-096",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 23:1–6",
+        "Romans 8:35–39",
+        "Psalm 34:17–19",
+        "James 5:13–16",
+        "Isaiah 41:10"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1043,
+      "outputTokens": 86,
+      "ms": 927,
+      "error": null
+    },
+    {
+      "id": "K-097",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Acts 17:10–12",
+        "1 John 4:1–3",
+        "2 Timothy 3:14–17",
+        "Galatians 1:6–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 1022,
+      "outputTokens": 79,
+      "ms": 922,
+      "error": null
+    },
+    {
+      "id": "K-098",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Galatians 1:6–9",
+        "2 Peter 2:1–3",
+        "1 John 4:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 994,
+      "outputTokens": 67,
+      "ms": 1499,
+      "error": null
+    },
+    {
+      "id": "K-099",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Hebrews 11:1–3",
+        "Mark 11:22–25",
+        "Romans 10:8–17",
+        "2 Corinthians 4:13–18",
+        "Romans 4:17–21",
+        "Philippians 4:11–13"
+      ],
+      "rejected": 0,
+      "usd": 0.000156,
+      "inputTokens": 1035,
+      "outputTokens": 104,
+      "ms": 1005,
+      "error": null
+    },
+    {
+      "id": "K-100",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Galatians 1:6–9",
+        "2 Corinthians 2:17",
+        "2 Peter 2:1–3",
+        "Matthew 7:15–20",
+        "1 John 4:1–3"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1016,
+      "outputTokens": 92,
+      "ms": 1004,
+      "error": null
+    },
+    {
+      "id": "K-101",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Acts 17:10–12",
+        "1 Timothy 2:11–15",
+        "2 Timothy 2:15"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1014,
+      "outputTokens": 68,
+      "ms": 1018,
+      "error": null
+    },
+    {
+      "id": "K-102",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 3:1–7",
+        "Titus 1:5–9",
+        "Matthew 7:15–20",
+        "2 Corinthians 11:13–15",
+        "1 Peter 5:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1006,
+      "outputTokens": 96,
+      "ms": 947,
+      "error": null
+    },
+    {
+      "id": "K-103",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Galatians 1:6–9",
+        "Acts 17:10–12",
+        "1 Thessalonians 5:20–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1007,
+      "outputTokens": 70,
+      "ms": 778,
+      "error": null
+    },
+    {
+      "id": "K-104",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Galatians 3:23–29",
+        "Hebrews 8:6–13",
+        "Matthew 5:17–20",
+        "Romans 15:4–6",
+        "2 Timothy 3:14–17",
+        "Acts 15:1–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000156,
+      "inputTokens": 1036,
+      "outputTokens": 104,
+      "ms": 969,
+      "error": null
+    },
+    {
+      "id": "K-105",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 3:1–7",
+        "Titus 1:5–9",
+        "Matthew 7:15–20",
+        "Acts 17:10–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000142,
+      "inputTokens": 1023,
+      "outputTokens": 79,
+      "ms": 849,
+      "error": null
+    },
+    {
+      "id": "K-106",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Acts 17:10–12",
+        "1 Thessalonians 5:19–22",
+        "Galatians 1:6–9",
+        "2 Timothy 4:1–5",
+        "Matthew 7:15–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000152,
+      "inputTokens": 1031,
+      "outputTokens": 96,
+      "ms": 842,
+      "error": null
+    },
+    {
+      "id": "K-107",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 8:52–59",
+        "John 10:30–33",
+        "Mark 2:5–12",
+        "Philippians 2:5–11",
+        "John 20:26–29"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 1064,
+      "outputTokens": 81,
+      "ms": 886,
+      "error": null
+    },
+    {
+      "id": "K-108",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Malachi 3:8–12",
+        "Deuteronomy 14:22–29"
+      ],
+      "rejected": 0,
+      "usd": 0.000134,
+      "inputTokens": 1042,
+      "outputTokens": 58,
+      "ms": 732,
+      "error": null
+    },
+    {
+      "id": "K-109",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 Corinthians 11:23–29",
+        "John 10:27–29",
+        "Hebrews 10:23–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1038,
+      "outputTokens": 68,
+      "ms": 793,
+      "error": null
+    },
+    {
+      "id": "K-110",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 3:1–7",
+        "1 Timothy 5:17–19",
+        "Matthew 18:15–17",
+        "Acts 20:28–35"
+      ],
+      "rejected": 0,
+      "usd": 0.000144,
+      "inputTokens": 1029,
+      "outputTokens": 82,
+      "ms": 983,
+      "error": null
+    },
+    {
+      "id": "K-111",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 14:1–6",
+        "Romans 8:38–39",
+        "2 Corinthians 5:6–8",
+        "Psalm 23:1–6",
+        "Revelation 21:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1030,
+      "outputTokens": 90,
+      "ms": 933,
+      "error": null
+    },
+    {
+      "id": "K-112",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Psalm 34:17–18",
+        "Psalm 139:1–12",
+        "Matthew 11:28–30"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1018,
+      "outputTokens": 67,
+      "ms": 1481,
+      "error": null
+    },
+    {
+      "id": "K-113",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:31–39",
+        "Psalm 34:17–18",
+        "Psalm 103:8–14",
+        "Lamentations 3:22–26",
+        "Isaiah 49:14–16"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1023,
+      "outputTokens": 92,
+      "ms": 1005,
+      "error": null
+    },
+    {
+      "id": "K-114",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Philippians 4:4–9",
+        "Psalm 56:3–4",
+        "Matthew 6:25–34",
+        "Psalm 34:4–8",
+        "2 Corinthians 12:7–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000151,
+      "inputTokens": 1033,
+      "outputTokens": 94,
+      "ms": 1086,
+      "error": null
+    },
+    {
+      "id": "K-115",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Romans 8:1–4",
+        "1 John 1:8–9",
+        "Psalm 51:1–12",
+        "Lamentations 3:19–26",
+        "Romans 7:15–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1042,
+      "outputTokens": 89,
+      "ms": 897,
+      "error": null
+    },
+    {
+      "id": "K-116",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Ephesians 4:29–32",
+        "James 1:19–20",
+        "Proverbs 15:1–2"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1019,
+      "outputTokens": 66,
+      "ms": 881,
+      "error": null
+    },
+    {
+      "id": "K-117",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Psalm 88:1–18",
+        "Psalm 42:1–11",
+        "Mark 9:23–24",
+        "Romans 8:26–28",
+        "Psalm 139:1–12",
+        "Lamentations 3:19–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000157,
+      "inputTokens": 1055,
+      "outputTokens": 102,
+      "ms": 958,
+      "error": null
+    },
+    {
+      "id": "K-118",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Psalm 13:1–6",
+        "Romans 8:28–39",
+        "Habakkuk 3:17–19"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1032,
+      "outputTokens": 68,
+      "ms": 812,
+      "error": null
+    },
+    {
+      "id": "K-119",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Psalm 68:4–6",
+        "Psalm 142:4–7",
+        "Hebrews 10:24–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1034,
+      "outputTokens": 68,
+      "ms": 1496,
+      "error": null
+    },
+    {
+      "id": "K-120",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Romans 12:1–2",
+        "1 Corinthians 6:19–20",
+        "Proverbs 3:5–6",
+        "Matthew 11:28–30",
+        "1 Corinthians 10:31"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 1051,
+      "outputTokens": 95,
+      "ms": 1043,
+      "error": null
+    },
+    {
+      "id": "K-121",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 John 4:7–12",
+        "Romans 8:38–39",
+        "Psalm 139:13–16",
+        "Luke 15:20–24",
+        "James 1:19"
+      ],
+      "rejected": 0,
+      "usd": 0.000145,
+      "inputTokens": 1034,
+      "outputTokens": 83,
+      "ms": 979,
+      "error": null
+    },
+    {
+      "id": "K-122",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 4:31–32",
+        "Matthew 18:21–35",
+        "Psalm 34:17–19",
+        "Romans 12:17–21",
+        "Luke 17:3–4",
+        "Psalm 10:14–18"
+      ],
+      "rejected": 0,
+      "usd": 0.000156,
+      "inputTokens": 1047,
+      "outputTokens": 102,
+      "ms": 1567,
+      "error": null
+    },
+    {
+      "id": "K-123",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Deuteronomy 6:4–9",
+        "Psalm 119:105–112",
+        "2 Timothy 3:14–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1045,
+      "outputTokens": 72,
+      "ms": 988,
+      "error": null
+    },
+    {
+      "id": "K-124",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Romans 1:16–17",
+        "Romans 3:21–26",
+        "Romans 5:1–11",
+        "Romans 8:1–17",
+        "Romans 8:28–39",
+        "Romans 12:1–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000154,
+      "inputTokens": 1049,
+      "outputTokens": 97,
+      "ms": 876,
+      "error": null
+    },
+    {
+      "id": "K-125",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 2:4–10",
+        "Romans 3:21–26",
+        "2 Corinthians 12:7–10",
+        "Titus 2:11–14"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1046,
+      "outputTokens": 81,
+      "ms": 867,
+      "error": null
+    },
+    {
+      "id": "K-126",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Philippians 4:6–7",
+        "Psalm 46:1–3",
+        "Psalm 23:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1024,
+      "outputTokens": 67,
+      "ms": 798,
+      "error": null
+    },
+    {
+      "id": "K-127",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "James 1:2–4",
+        "James 1:19–27",
+        "James 2:14–26",
+        "James 3:1–12",
+        "James 5:13–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1028,
+      "outputTokens": 76,
+      "ms": 867,
+      "error": null
+    },
+    {
+      "id": "K-128",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Philippians 2:5–11",
+        "Psalm 23:1–6",
+        "John 15:1–11"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 1048,
+      "outputTokens": 64,
+      "ms": 1039,
+      "error": null
+    },
+    {
+      "id": "K-129",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Exodus 20:1–17",
+        "Deuteronomy 5:6–21"
+      ],
+      "rejected": 0,
+      "usd": 0.000133,
+      "inputTokens": 1038,
+      "outputTokens": 58,
+      "ms": 715,
+      "error": null
+    },
+    {
+      "id": "K-130",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 5:3–5",
+        "Matthew 11:28–30",
+        "Philippians 2:5–8",
+        "Numbers 12:3",
+        "Galatians 5:22–23"
+      ],
+      "rejected": 0,
+      "usd": 0.000149,
+      "inputTokens": 1040,
+      "outputTokens": 89,
+      "ms": 860,
+      "error": null
+    },
+    {
+      "id": "K-131",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "2 Timothy 3:14–17",
+        "2 Peter 1:19–21",
+        "Hebrews 1:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.00014,
+      "inputTokens": 1039,
+      "outputTokens": 71,
+      "ms": 933,
+      "error": null
+    },
+    {
+      "id": "K-132",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Luke 9:23–25",
+        "Matthew 11:28–30",
+        "Galatians 6:9–10",
+        "Colossians 3:23–24"
+      ],
+      "rejected": 0,
+      "usd": 0.000148,
+      "inputTokens": 1090,
+      "outputTokens": 78,
+      "ms": 1500,
+      "error": null
+    },
+    {
+      "id": "K-133",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 13:18–23",
+        "Luke 8:11–15",
+        "Mark 4:13–20",
+        "Philippians 1:6",
+        "1 John 2:19"
+      ],
+      "rejected": 0,
+      "usd": 0.000147,
+      "inputTokens": 1044,
+      "outputTokens": 84,
+      "ms": 950,
+      "error": null
+    },
+    {
+      "id": "K-134",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Romans 8:28–30",
+        "Romans 5:6–10",
+        "Matthew 5:43–45"
+      ],
+      "rejected": 0,
+      "usd": 0.000135,
+      "inputTokens": 1024,
+      "outputTokens": 65,
+      "ms": 712,
+      "error": null
+    },
+    {
+      "id": "K-135",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Matthew 5:17–20",
+        "Romans 7:1–6",
+        "Galatians 3:23–25",
+        "Hebrews 8:6–13",
+        "Acts 15:1–29",
+        "Romans 13:8–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000158,
+      "inputTokens": 1066,
+      "outputTokens": 101,
+      "ms": 861,
+      "error": null
+    },
+    {
+      "id": "K-136",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Acts 7:54–60",
+        "Acts 8:1–3",
+        "Acts 9:1–9"
+      ],
+      "rejected": 0,
+      "usd": 0.000136,
+      "inputTokens": 1034,
+      "outputTokens": 64,
+      "ms": 783,
+      "error": null
+    },
+    {
+      "id": "K-137",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Ephesians 4:26–27",
+        "Ephesians 4:31–32",
+        "James 1:19–20",
+        "Matthew 5:21–24",
+        "Mark 11:15–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000153,
+      "inputTokens": 1077,
+      "outputTokens": 89,
+      "ms": 977,
+      "error": null
+    },
+    {
+      "id": "K-138",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Isaiah 52:13–53:12",
+        "Acts 8:26–35",
+        "Matthew 8:14–17",
+        "Luke 22:35–38",
+        "Romans 10:14–17",
+        "1 Peter 2:21–25"
+      ],
+      "rejected": 0,
+      "usd": 0.000159,
+      "inputTokens": 1070,
+      "outputTokens": 104,
+      "ms": 1566,
+      "error": null
+    },
+    {
+      "id": "K-139",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Proverbs 6:6–11",
+        "Proverbs 10:4–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1034,
+      "outputTokens": 57,
+      "ms": 720,
+      "error": null
+    },
+    {
+      "id": "K-140",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Leviticus 15:1–3",
+        "Psalm 51:6–10",
+        "Matthew 23:25–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1033,
+      "outputTokens": 68,
+      "ms": 928,
+      "error": null
+    },
+    {
+      "id": "K-141",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Jonah 1:17–2:2",
+        "Jonah 2:3–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000129,
+      "inputTokens": 1003,
+      "outputTokens": 57,
+      "ms": 754,
+      "error": null
+    },
+    {
+      "id": "K-142",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Jeremiah 29:4–14",
+        "Proverbs 3:5–6",
+        "James 1:5–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1047,
+      "outputTokens": 67,
+      "ms": 774,
+      "error": null
+    },
+    {
+      "id": "K-143",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "2 Kings 18:1–8",
+        "2 Kings 19:14–19",
+        "2 Kings 20:1–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1029,
+      "outputTokens": 70,
+      "ms": 1421,
+      "error": null
+    },
+    {
+      "id": "K-144",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 2:1–12",
+        "Luke 2:8–20"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1046,
+      "outputTokens": 54,
+      "ms": 751,
+      "error": null
+    },
+    {
+      "id": "K-145",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 Timothy 6:6–10",
+        "Luke 10:7",
+        "1 Corinthians 7:20–24",
+        "Proverbs 22:29",
+        "Colossians 3:23–24"
+      ],
+      "rejected": 0,
+      "usd": 0.00015,
+      "inputTokens": 1031,
+      "outputTokens": 92,
+      "ms": 1018,
+      "error": null
+    },
+    {
+      "id": "K-146",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "2 Corinthians 1:8–11",
+        "Psalm 34:17–19",
+        "Romans 8:26–28",
+        "Psalm 73:21–26"
+      ],
+      "rejected": 0,
+      "usd": 0.000146,
+      "inputTokens": 1049,
+      "outputTokens": 81,
+      "ms": 887,
+      "error": null
+    },
+    {
+      "id": "K-147",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Luke 8:1–3",
+        "Mark 16:9",
+        "John 20:11–18",
+        "Luke 7:36–50",
+        "Mark 15:40–41",
+        "Matthew 28:1–10"
+      ],
+      "rejected": 0,
+      "usd": 0.000156,
+      "inputTokens": 1081,
+      "outputTokens": 94,
+      "ms": 874,
+      "error": null
+    },
+    {
+      "id": "K-148",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Exodus 2:11–15",
+        "Numbers 20:7–13",
+        "Deuteronomy 32:48–52"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1036,
+      "outputTokens": 70,
+      "ms": 912,
+      "error": null
+    },
+    {
+      "id": "K-149",
+      "set": "k",
+      "depth": "quick",
+      "passages": [],
+      "rejected": 0,
+      "usd": 0.000121,
+      "inputTokens": 1050,
+      "outputTokens": 32,
+      "ms": 717,
+      "error": null
+    },
+    {
+      "id": "K-150",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 1:1–6",
+        "Jeremiah 17:7–8",
+        "John 15:4–5"
+      ],
+      "rejected": 0,
+      "usd": 0.000141,
+      "inputTokens": 1073,
+      "outputTokens": 66,
+      "ms": 904,
+      "error": null
+    },
+    {
+      "id": "K-151",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Exodus 3:1–15",
+        "John 8:54–58"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1123,
+      "outputTokens": 52,
+      "ms": 877,
+      "error": null
+    },
+    {
+      "id": "K-152",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 23:1–6"
+      ],
+      "rejected": 0,
+      "usd": 0.000138,
+      "inputTokens": 1163,
+      "outputTokens": 43,
+      "ms": 787,
+      "error": null
+    },
+    {
+      "id": "K-153",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Malachi 3:8–12",
+        "Deuteronomy 14:22–29",
+        "2 Corinthians 9:6–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000143,
+      "inputTokens": 1065,
+      "outputTokens": 73,
+      "ms": 1507,
+      "error": null
+    },
+    {
+      "id": "K-154",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Proverbs 3:5–6",
+        "Matthew 6:33–34",
+        "James 1:5–8"
+      ],
+      "rejected": 0,
+      "usd": 0.000139,
+      "inputTokens": 1059,
+      "outputTokens": 65,
+      "ms": 844,
+      "error": null
+    },
+    {
+      "id": "K-155",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 3:16–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000124,
+      "inputTokens": 1036,
+      "outputTokens": 40,
+      "ms": 778,
+      "error": null
+    },
+    {
+      "id": "K-156",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Joshua 1:9"
+      ],
+      "rejected": 0,
+      "usd": 0.000123,
+      "inputTokens": 1024,
+      "outputTokens": 41,
+      "ms": 846,
+      "error": null
+    },
+    {
+      "id": "K-157",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Romans 8:1–17"
+      ],
+      "rejected": 0,
+      "usd": 0.000126,
+      "inputTokens": 1044,
+      "outputTokens": 42,
+      "ms": 700,
+      "error": null
+    },
+    {
+      "id": "K-158",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Ruth 1:1–18",
+        "Ruth 1:19–22"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1039,
+      "outputTokens": 55,
+      "ms": 781,
+      "error": null
+    },
+    {
+      "id": "K-159",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "James 4:6–10",
+        "Proverbs 16:18–19",
+        "1 Peter 5:5–7"
+      ],
+      "rejected": 0,
+      "usd": 0.000137,
+      "inputTokens": 1040,
+      "outputTokens": 66,
+      "ms": 758,
+      "error": null
+    },
+    {
+      "id": "K-160",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Matthew 27:45–54",
+        "Luke 1:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.000132,
+      "inputTokens": 1041,
+      "outputTokens": 54,
+      "ms": 665,
+      "error": null
+    }
+  ]
+}
