@@ -6,7 +6,12 @@
  * The planner is the app's (src/server/services/biblical-ai-passage-planner.ts): one small request to the everyday
  * model, references only, every one checked against the BSB. `--ranges tight` asks with the study's depth and room
  * stated (TIGHT_RANGES, a variant the app does not use); it runs on the development sets only (dev and K), never on
- * the frozen independent sets, so that the variant is not chosen on the sets it is reported on.
+ * the frozen independent sets, so that the variant is not chosen on the sets it is reported on. `--variant decompose|hybrid`
+ * asks with an evaluated variant of the instructions (PlannerVariant; "hybrid" also gives the planner a menu of up to 15
+ * references from the app's own search, plannerCandidates), on the same development sets only. `--held-back` keeps only
+ * the even-numbered items: the odd-numbered half of K and dev was read to write the variants, so they are scored on the
+ * other half. `--tier smart` asks the mid-tier model instead of the everyday one (about 20 times the price per token),
+ * also on the development sets only, to measure what a stronger planner would add before anyone pays for it.
  *
  * Sets: dev (the 352 questions used while building), independent (sets A, B and C), blind2 (set E), independent2
  * (set F), blind3 (set G) and k (Phase 5 development set K, with each item's earlier questions). The held-out sets are
@@ -29,7 +34,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Depth } from "@/lib/biblical-ai/config";
 import { coachModelIds } from "@/lib/coach/routing";
 import { priceFor } from "@/lib/domain/ai-economics";
-import { PLANNER_TOOL, planPassages, plannerSystem } from "@/server/services/biblical-ai-passage-planner";
+import { PLANNER_TOOL, PLANNER_VARIANTS, planPassages, plannerSystem, plannerWorstCaseMicros, type PlannerVariant } from "@/server/services/biblical-ai-passage-planner";
+import { plannerCandidates } from "@/server/services/biblical-ai-planner-candidates";
+import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
 import { startMockMessagesApi } from "../ai-eval/mock-api";
 import { callTotals, proxiedClient, proxyRefused, startRunProxy } from "../ai-eval/run-proxy";
@@ -58,8 +65,17 @@ export interface PlannerCase {
   previous?: string[];
 }
 
-/** Parses --sets: known names only, each once; tight ranges only on the development sets. */
-export function plannerSetsProblem(sets: string[], ranges: "default" | "tight"): string | null {
+/**
+ * The held-back half of a development set: items whose id's number is even. The odd-numbered half was read to design
+ * the planner variants (10 December 2026), so a variant is compared on the even half only.
+ */
+export function heldBack(id: string): boolean {
+  // The same rule the analysis used (its digits as one number; an id without digits counts as 0, the held-back half).
+  return Number(id.replace(/\D/g, "")) % 2 === 0;
+}
+
+/** Parses --sets: known names only, each once; tight ranges and instruction variants only on the development sets. */
+export function plannerSetsProblem(sets: string[], ranges: "default" | "tight", variant: PlannerVariant = "app"): string | null {
   if (!sets.length) return "no set named (--sets dev,k,...)";
   const unknown = sets.filter((s) => !(s in PLANNER_SETS));
   if (unknown.length) return `unknown set ${unknown.join(", ")} (the held-out sets cannot be run here)`;
@@ -67,6 +83,12 @@ export function plannerSetsProblem(sets: string[], ranges: "default" | "tight"):
   if (ranges === "tight") {
     const frozen = sets.filter((s) => !PLANNER_SETS[s as PlannerSetName].development);
     if (frozen.length) return `tight ranges run on the development sets only (dev, k), not on ${frozen.join(", ")}`;
+  }
+  if (!PLANNER_VARIANTS.includes(variant)) return `unknown variant ${variant} (${PLANNER_VARIANTS.join(", ")})`;
+  if (variant !== "app") {
+    if (ranges === "tight") return "a variant runs with default ranges only";
+    const frozen = sets.filter((s) => !PLANNER_SETS[s as PlannerSetName].development);
+    if (frozen.length) return `instruction variants run on the development sets only (dev, k), not on ${frozen.join(", ")}`;
   }
   return null;
 }
@@ -95,6 +117,8 @@ export interface PlannerRow {
   outputTokens: number;
   ms: number;
   error: string | null;
+  /** The model never called the tool, even when asked again (counted apart from a deliberate "none"). */
+  noToolCall?: boolean;
 }
 
 const median = (xs: number[]) => {
@@ -111,7 +135,8 @@ export function plannerTotals(rows: PlannerRow[]) {
   const by = (rs: PlannerRow[]) => ({
     questions: rs.length,
     suggestions: rs.reduce((a, r) => a + r.passages.length, 0),
-    withNone: rs.filter((r) => !r.passages.length && !r.error).length,
+    withNone: rs.filter((r) => !r.passages.length && !r.error && !r.noToolCall).length,
+    noToolCall: rs.filter((r) => r.noToolCall).length,
     rejected: rs.reduce((a, r) => a + r.rejected, 0),
     errors: rs.filter((r) => r.error).length,
     usd: Number(rs.reduce((a, r) => a + r.usd, 0).toFixed(6)),
@@ -134,8 +159,9 @@ async function main() {
     console.error("--ranges is default or tight. Nothing was sent.");
     process.exit(2);
   }
+  const variant = (value("--variant") ?? "app") as PlannerVariant;
   const sets = (value("--sets") ?? "").split(",").filter(Boolean);
-  const problem = plannerSetsProblem(sets, ranges);
+  const problem = plannerSetsProblem(sets, ranges, variant);
   if (problem) {
     console.error(`${problem}. Nothing was sent.`);
     process.exit(2);
@@ -152,9 +178,29 @@ async function main() {
     console.error("BLOCKED: no AI_EVAL_ANTHROPIC_API_KEY. Nothing was sent.");
     process.exit(1);
   }
-  const cases = (sets as PlannerSetName[]).flatMap(loadSet);
+  const tier = value("--tier") ?? "fast";
+  if (tier !== "fast" && tier !== "smart") {
+    console.error("--tier is fast or smart. Nothing was sent.");
+    process.exit(2);
+  }
+  if (tier === "smart" && sets.some((s) => !PLANNER_SETS[s as PlannerSetName].development)) {
+    console.error("--tier smart runs on the development sets only (dev, k). Nothing was sent.");
+    process.exit(2);
+  }
+  const half = args.includes("--held-back");
+  if (half && sets.some((s) => !PLANNER_SETS[s as PlannerSetName].development)) {
+    console.error("--held-back applies to the development sets only (dev, k). Nothing was sent.");
+    process.exit(2);
+  }
+  // --limit N runs only the first N questions (a pre-flight that measures real cost before the rest is approved).
+  const limit = value("--limit") ? Number(value("--limit")) : Infinity;
+  if (!(limit > 0)) {
+    console.error("--limit is a positive number of questions. Nothing was sent.");
+    process.exit(2);
+  }
+  const cases = (sets as PlannerSetName[]).flatMap(loadSet).filter((c) => !half || heldBack(c.id)).slice(0, limit);
   const commit = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
-  const model = coachModelIds(process.env).fast;
+  const model = coachModelIds(process.env)[tier];
 
   // The stand-in suggests the same short passage for every question, so the file's shape and the run's accounting are
   // exercised; its suggestions mean nothing and the file says so.
@@ -166,13 +212,15 @@ async function main() {
         if (!(body.tools ?? []).some((t) => t.name === PLANNER_TOOL.name)) return { status: 400, errorType: "invalid_request_error", message: "The stand-in only answers the passage planner." };
         return { blocks: [{ type: "tool_use", id: `toolu_standin_${standInRequests}`, name: PLANNER_TOOL.name, input: { passages: ["Psalm 23:1-6"] } }], stop: "tool_use", usage: { input_tokens: 0, output_tokens: 0 } };
       });
+  // Older files are named by ranges alone; a variant (or the held-back half) adds its name so nothing is overwritten.
+  const tag = `${ranges}${variant === "app" ? "" : `-${variant}`}${tier === "smart" ? "-smart" : ""}${half ? "-heldback" : ""}`;
   const proxy = await startRunProxy({ live, key, standInUrl: mock?.url ?? null, maxUsd });
   const client = proxiedClient(proxy, live ? 2 : 0);
   const spent = () => proxy.spentUsd();
   let ledgerRun: LiveRun | null = null;
   if (live) {
     try {
-      ledgerRun = openLiveRun({ stage: stage!, script: "phase5-planner-sets", label: `${label}-${ranges}`, set: sets.join("+"), capUsd: maxUsd });
+      ledgerRun = openLiveRun({ stage: stage!, script: "phase5-planner-sets", label: `${label}-${tag}`, set: sets.join("+"), capUsd: maxUsd });
     } catch (err) {
       if (!(err instanceof StageCapError)) throw err;
       console.error(`BLOCKED: ${err.message}`);
@@ -181,7 +229,8 @@ async function main() {
   }
 
   const p = priceFor(model);
-  const worst = (4000 * p.cacheWrite + 300 * p.output) / 1e6;
+  // The planner's own worst case: two requests for a model that may be asked again (planPassages).
+  const worst = Math.max(plannerWorstCaseMicros(model) / 1e6, (4000 * p.cacheWrite + 300 * p.output) / 1e6);
   const rows: PlannerRow[] = [];
   let stoppedBy: string | null = null;
   let invalidRequests = 0;
@@ -200,8 +249,10 @@ async function main() {
       proxy.setTag(`planner:${c.set}`);
       const t0 = Date.now();
       try {
-        const plan = await planPassages({ client, model, question: c.question, previous: c.previous, timeoutMs: 30_000, ranges, depth: c.depth });
-        rows.push({ id: c.id, set: c.set, depth: c.depth, passages: plan.references, rejected: plan.rejected, usd: plan.costMicros / 1e6, inputTokens: plan.inputTokens, outputTokens: plan.outputTokens, ms: Date.now() - t0, error: null });
+        // The hybrid's menu: the app's own search for this question, free and deterministic (as retrieval-eval.ts routes it).
+        const candidates = variant === "hybrid" ? plannerCandidates(c.question, { depth: c.depth, areas: routeWithData(c.question, { previous: c.previous ?? [] }).areas, previous: c.previous ?? [] }) : undefined;
+        const plan = await planPassages({ client, model, question: c.question, previous: c.previous, timeoutMs: 30_000, ranges, depth: c.depth, variant, candidates });
+        rows.push({ id: c.id, set: c.set, depth: c.depth, passages: plan.references, rejected: plan.rejected, usd: plan.costMicros / 1e6, inputTokens: plan.inputTokens, outputTokens: plan.outputTokens, ms: Date.now() - t0, error: null, ...(plan.noToolCall ? { noToolCall: true } : {}) });
       } catch (err) {
         if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
           stoppedBy = "credentials refused";
@@ -231,16 +282,16 @@ async function main() {
   const record = {
     kind: live ? "Passage planner suggestions, LIVE (model output, each checked against the BSB)" : "Passage planner stand-in run: SIMULATED suggestions (the same passage for every question), not a model; measures the harness only",
     label,
-    run: { at: new Date().toISOString(), commit, mode: live ? "live" : "stand-in", model, ranges, instructions: ranges === "tight" ? "app's, with the study's depth and room stated (TIGHT_RANGES)" : "app's", instructionsSample: ranges === "tight" ? plannerSystem({ ranges, depth: "quick" }).slice(-320) : null, sets, questions: cases.length, run: rows.length, stoppedBy, spentUsd: Number(spent().toFixed(4)), invalidRequests },
+    run: { at: new Date().toISOString(), commit, mode: live ? "live" : "stand-in", model, tier, ranges, variant, heldBack: half, instructions: variant !== "app" ? `variant ${variant} (PlannerVariant)` : ranges === "tight" ? "app's, with the study's depth and room stated (TIGHT_RANGES)" : "app's", instructionsSample: variant !== "app" ? plannerSystem({ variant }) : ranges === "tight" ? plannerSystem({ ranges, depth: "quick" }).slice(-320) : null, sets, questions: cases.length, run: rows.length, stoppedBy, spentUsd: Number(spent().toFixed(4)), invalidRequests },
     totals,
     requests: callTotals(proxy.calls),
     /** One row per question, in set order: what retrieval-eval.ts --simulate-planner reads ({id, passages}). */
     items: rows,
   };
   mkdirSync(OUT, { recursive: true });
-  const file = path.join(OUT, `planner-sets-${label}-${ranges}-${commit.slice(0, 8)}.json`);
+  const file = path.join(OUT, `planner-sets-${label}-${tag}-${commit.slice(0, 8)}.json`);
   writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
-  console.log(`${live ? "LIVE" : "STAND-IN (simulated suggestions; nothing sent)"}: passage planner, ${ranges} ranges, ${rows.length} of ${cases.length} questions; commit ${commit.slice(0, 8)}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}`);
+  console.log(`${live ? "LIVE" : "STAND-IN (simulated suggestions; nothing sent)"}: passage planner, ${tag}, ${rows.length} of ${cases.length} questions; commit ${commit.slice(0, 8)}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}`);
   console.log(JSON.stringify(totals, null, 2));
   console.log(`Written: ${file}`);
   if (stoppedBy && stoppedBy !== `this run's cap ($${maxUsd})`) process.exitCode = 1;

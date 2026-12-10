@@ -70,7 +70,7 @@ Two model tiers, configured by environment (`COACH_MODEL_FAST`, `COACH_MODEL_SMA
 | Biblical: deep study (Pro only) | larger | if the larger-model share and budget allow; otherwise smaller with a note to the member (`deepStudyDowngradeNote`, `biblical-ai.ts:261`) |
 | Biblical: complex crisis (Pro only): a crisis plus a deep study, ≥2 earlier questions, more than one crisis kind, or a doctrinal question | larger | founder decision 4 of 9 December (`model-route.ts` header) |
 | Small-model safety check (both assistants) | smaller | on unless `AI_SAFETY_MODEL_CHECK=off` (`src/lib/safety/model-check.ts`) |
-| Biblical passage planner | smaller | off unless `BIBLICAL_AI_PASSAGE_PLANNER=on` (on in the private preview only; `STAGE-N-RESULTS.md`) |
+| Biblical passage planner | smaller | off in production builds unless `BIBLICAL_AI_PASSAGE_PLANNER=on`; on in the private preview, and by default in local development and evaluation runs since 10 December 2026 (`STAGE-N-RESULTS.md`) |
 | Biblical fallback when the main model gives nothing usable | smaller | `runAnswerLoop` `fallbackModel` (`biblical-ai.ts`, around line 640) |
 
 The larger-model monthly share is one count across both assistants: `getAiUsage` counts every `ai_usage_events` row

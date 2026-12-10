@@ -84,6 +84,11 @@ export interface RetrieveOptions {
    * crisis (death-wishes, futility, judgment after death) are held back unless the member names them.
    */
   crisis?: boolean;
+  /**
+   * Measurement and the planner's search candidates only (biblical-ai-planner-candidates.ts): the room for verses and
+   * passages multiplied by this, so a longer ranked list comes back. The app never sets it (1).
+   */
+  roomScale?: number;
 }
 
 /** The words of a topic's first key passages, so topic ranking can match a question's wording to their content. */
@@ -537,7 +542,9 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   // in the Bible: the name is left out of topic matching and search (person-names.ts).
   // Nor are the words a member asks not to be told ('Please don't just say "God has a plan"') what they are asking for.
   const question = withoutDeclined(withoutPersonNames(correctSpelling(asked)));
-  const lim = RETRIEVAL_LIMITS[opts.depth];
+  const base = RETRIEVAL_LIMITS[opts.depth];
+  const scale = opts.roomScale && opts.roomScale > 1 ? Math.floor(opts.roomScale) : 1;
+  const lim = scale === 1 ? base : { ...base, verses: base.verses * scale, passages: base.passages * scale };
   const languages = opts.areas.includes("languages") || LANGUAGE_CUE.test(question);
   const previous = (opts.previous ?? []).filter(Boolean).map((p) => withoutPersonNames(correctSpelling(p)));
   const lastPrevious = previous.at(-1) ?? null;

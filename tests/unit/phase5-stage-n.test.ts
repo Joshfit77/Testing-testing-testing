@@ -73,7 +73,10 @@ describe("Phase 5 Stage N, the passage planner evaluation ($1.40 out of Stage E'
     expect(only(off.cmd)).toBe(only(on.cmd));
     expect(on.cmd).toContain("--planner");
     expect(off.cmd).not.toContain("--planner");
-    const strip = (cmd: string[]) => cmd.filter((a) => a !== "--planner").map((a) => a.replace(/-planner-(on|off)$/, ""));
+    // The runner asks the planner by default since 10 December 2026, so the planner-off step says so explicitly.
+    expect(off.cmd).toContain("--no-planner");
+    expect(on.cmd).not.toContain("--no-planner");
+    const strip = (cmd: string[]) => cmd.filter((a) => a !== "--planner" && a !== "--no-planner").map((a) => a.replace(/-planner-(on|off)$/, ""));
     expect(strip(on.cmd)).toEqual(strip(off.cmd));
     expect(on.cmd).not.toContain("--retrieval-only");
   });

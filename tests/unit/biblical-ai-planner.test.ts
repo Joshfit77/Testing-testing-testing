@@ -1,19 +1,34 @@
 // @vitest-environment node
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
-import { checkSuggestions, MAX_SUGGESTED, planPassages, plannerEnabled, PLANNER_TOOL } from "@/server/services/biblical-ai-passage-planner";
+import { checkSuggestions, evalPlannerOn, MAX_SUGGESTED, planPassages, plannerEnabled, PLANNER_TOOL } from "@/server/services/biblical-ai-passage-planner";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 
 /**
- * The passage planner (off by default): the everyday model suggests references; only real BSB passages are kept, and
+ * The passage planner (off for members and hosted builds; on by default in local development and evaluation runs): the everyday model suggests references; only real BSB passages are kept, and
  * their text always comes from the BSB. Built after a simulation (2026-11-30) showed suggestions of this kind raising
  * key-passage recall from 61.5% to 92.5% on 118 development questions; not yet tested on the live model.
  */
 describe("passage planner", () => {
-  it("is off unless switched on", () => {
+  it("is off for production builds and tests unless switched on; on by default only in local development", () => {
     expect(plannerEnabled({})).toBe(false);
     expect(plannerEnabled({ BIBLICAL_AI_PASSAGE_PLANNER: "on" })).toBe(true);
     expect(plannerEnabled({ BIBLICAL_AI_PASSAGE_PLANNER: "true" })).toBe(false);
+    // Hosted deployments run production builds: never on by default there (members included).
+    expect(plannerEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(plannerEnabled({ NODE_ENV: "production", BIBLICAL_AI_PASSAGE_PLANNER: "" })).toBe(false);
+    expect(plannerEnabled({ NODE_ENV: "production", BIBLICAL_AI_PASSAGE_PLANNER: "on" })).toBe(true);
+    expect(plannerEnabled({ NODE_ENV: "test" })).toBe(false);
+    // Local development (next dev): on by default, and "off" still turns it off.
+    expect(plannerEnabled({ NODE_ENV: "development" })).toBe(true);
+    expect(plannerEnabled({ NODE_ENV: "development", BIBLICAL_AI_PASSAGE_PLANNER: "off" })).toBe(false);
+  });
+
+  it("is on by default in evaluation runs; --no-planner leaves it out; --planner is still accepted", () => {
+    expect(evalPlannerOn([])).toBe(true);
+    expect(evalPlannerOn(["--set", "development", "--planner"])).toBe(true);
+    expect(evalPlannerOn(["--set", "development", "--no-planner"])).toBe(false);
+    expect(() => evalPlannerOn(["--planner", "--no-planner"])).toThrow(/choose one/);
   });
 
   it("keeps only real BSB passages, formatted, without duplicates, within the cap", () => {

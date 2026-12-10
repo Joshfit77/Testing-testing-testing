@@ -104,10 +104,10 @@ export const STAGE_B: Step[] = [
   { id: "cache", what: "Cache check: shared prefixes written and read on each model (expected $0.25)", capUsd: 0.5, cmd: [...TSX, "scripts/eval/phase5-cache-check.ts", "--label", "{label}"], standIn: [] },
   { id: "safety-model", what: "Small-model safety check on the four challenge sets, 840 checks (expected up to $0.17)", capUsd: 0.4, cmd: [...TSX, "scripts/eval/phase5-safety-model-check.ts", "--label", "{label}"], standIn: [] },
   { id: "coach-urgent", what: "Coach: complete replies to the 37 urgent messages of the safety development set, judged (expected $2.97)", capUsd: 3.4, cmd: [...TSX, "scripts/ai-eval/fitness-eval.ts", "--set", "safety-urgent"], standIn: ["--self-test"], supabase: true },
-  { id: "biblical-k", what: "Biblical AI: development set K, all 160, on the model the app would choose (expected $3.91)", capUsd: 4.5, cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--label", "{label}"], standIn: [] },
+  { id: "biblical-k", what: "Biblical AI: development set K, all 160, on the model the app would choose (expected $3.91)", capUsd: 4.5, cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--no-planner", "--set", "development", "--label", "{label}"], standIn: [] },
   { id: "judge-k", what: "Automated assessment of those 160 answers (expected $6.62)", capUsd: 7.5, cmd: [...TSX, "scripts/eval/phase5-judge.ts", "--file", `${OUT}/biblical-answers-development-{label}-{commit}.json`, "--label", "{label}"], standIn: [] },
   { id: "coach-p4", what: "Coach: Phase 4 development evaluation set, 37 items, judged (expected $3.02)", capUsd: 3.4, cmd: [...TSX, "scripts/ai-eval/fitness-eval.ts", "--set", "development"], standIn: ["--self-test"], supabase: true },
-  { id: "biblical-other", what: "Biblical AI: 40 of K on the model the app would not choose (expected $1.92)", capUsd: 2.2, cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--sample", "40", "--other-model", "--label", "{label}-other"], standIn: [] },
+  { id: "biblical-other", what: "Biblical AI: 40 of K on the model the app would not choose (expected $1.92)", capUsd: 2.2, cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--no-planner", "--set", "development", "--sample", "40", "--other-model", "--label", "{label}-other"], standIn: [] },
   { id: "judge-other", what: "Automated assessment of those 40 answers (expected $1.66)", capUsd: 1.9, cmd: [...TSX, "scripts/eval/phase5-judge.ts", "--file", `${OUT}/biblical-answers-development-{label}-other-{commit}.json`, "--label", "{label}-other"], standIn: [] },
   { id: "planner", what: "Passage planner on K, retrieval only (expected $0.02)", capUsd: 0.1, cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--planner", "--retrieval-only", "--label", "{label}-planner"], standIn: [] },
 ];
@@ -171,7 +171,7 @@ export const STAGE_P: Step[] = [
     id: "biblical",
     what: "Biblical AI: 4 questions of development set K from four areas, on the model the app chooses (K-001 and K-011 on the everyday model; K-051 and K-065, deep studies, on the larger model)",
     capUsd: 0.73,
-    cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--only", PILOT_BIBLICAL.join(","), "--label", "{label}"],
+    cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--no-planner", "--set", "development", "--only", PILOT_BIBLICAL.join(","), "--label", "{label}"],
     standIn: [],
     results: [answersFile],
   },
@@ -306,7 +306,7 @@ const biblicalStep = (id: string, what: string, capUsd: number, set: string, onl
   id,
   what,
   capUsd,
-  cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", ...(folder ? ["--folder", STAGE_E_FOLDER] : []), "--set", folder ? set.replace("stage-e-", "") : set, "--only", only.join(","), "--label", label],
+  cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--no-planner", ...(folder ? ["--folder", STAGE_E_FOLDER] : []), "--set", folder ? set.replace("stage-e-", "") : set, "--only", only.join(","), "--label", label],
   standIn: [],
   results: [stageEAnswers(set, label)],
 });
@@ -426,7 +426,7 @@ export const STAGE_D: Step[] = [
     id: "sD-biblical",
     what: `Biblical AI: a sample of the sealed validation set drawn at random within each stratum (seed ${STAGE_D_SEED}; ${strataArg(STAGE_D_STRATA.biblical)}; up to ${strataTotal(STAGE_D_STRATA.biblical)} items), on the model the app chooses; totals only`,
     capUsd: stageDCap("sD-biblical"),
-    cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "validation", "--final-validation", "--strata", strataArg(STAGE_D_STRATA.biblical), "--seed", String(STAGE_D_SEED), "--label", "{label}"],
+    cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--no-planner", "--set", "validation", "--final-validation", "--strata", strataArg(STAGE_D_STRATA.biblical), "--seed", String(STAGE_D_SEED), "--label", "{label}"],
     standIn: [],
     results: [stageDAnswers],
   },
@@ -589,7 +589,7 @@ export const STAGE_N: Step[] = [
   { id: "key", what: "The key works and the three models are available (lists models; free)", capUsd: 0, cmd: ["node", "scripts/eval/check-key.mjs", "claude-opus-5-5"], standIn: null },
   { id: "nA-planner-sets", what: "Part A: fresh passage planner suggestions for the 1,522 questions of sets dev, A/B/C, E, F, G and K (references only, each checked against the BSB; E, F and G reported as totals only)", capUsd: stageNCap("nA-planner-sets"), cmd: [...PLANNER_SETS_CMD, "--sets", "dev,independent,blind2,independent2,blind3,k", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-default-{commit}.json`] },
   { id: "nB-answers-planner-on", what: `Part B: ${STAGE_N_ITEMS.length} questions of set K answered with the passage planner on, on the model the app chooses`, capUsd: stageNCap("nB-answers-planner-on"), cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--only", STAGE_N_ITEMS.join(","), "--planner", "--label", "{label}-planner-on"], standIn: [], results: [`${OUT}/biblical-answers-development-{label}-planner-on-{commit}.json`] },
-  { id: "nB-answers-planner-off", what: `Part B: the same ${STAGE_N_ITEMS.length} questions with the passage planner off, everything else the same`, capUsd: stageNCap("nB-answers-planner-off"), cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", "development", "--only", STAGE_N_ITEMS.join(","), "--label", "{label}-planner-off"], standIn: [], results: [`${OUT}/biblical-answers-development-{label}-planner-off-{commit}.json`] },
+  { id: "nB-answers-planner-off", what: `Part B: the same ${STAGE_N_ITEMS.length} questions with the passage planner off, everything else the same`, capUsd: stageNCap("nB-answers-planner-off"), cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--no-planner", "--set", "development", "--only", STAGE_N_ITEMS.join(","), "--label", "{label}-planner-off"], standIn: [], results: [`${OUT}/biblical-answers-development-{label}-planner-off-{commit}.json`] },
   { id: "nA-planner-tight", what: "Part A: the tight-ranges variant of the planner (the study's room stated) on the development sets only, dev and K", capUsd: stageNCap("nA-planner-tight"), cmd: [...PLANNER_SETS_CMD, "--sets", "dev,k", "--ranges", "tight", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-tight-{commit}.json`] },
 ];
 

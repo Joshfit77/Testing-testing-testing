@@ -29,9 +29,11 @@
  *   every time.
  * - --other-model: each item on the model the app would NOT choose (the larger model for quick and standard, the
  *   everyday model for deep), to compare the two on the same questions.
- * - --planner: passage planning on, as in the app with BIBLICAL_AI_PASSAGE_PLANNER=on (the everyday model suggests
- *   passages, checked against the BSB, and retrieval runs again with them). Off by default, as in the app.
- * - --retrieval-only: no answer is requested; with --planner this measures what the planner adds to retrieval (recall
+ * - Passage planning is ON by default (since 10 December 2026, the founder's approval for evaluation runs), as in the
+ *   app with BIBLICAL_AI_PASSAGE_PLANNER=on (the everyday model suggests passages, checked against the BSB, and
+ *   retrieval runs again with them). --no-planner measures without it; --planner is still accepted. Earlier stages that
+ *   ran without the planner have --no-planner written into their commands (phase5-stage.ts), so they are unchanged.
+ * - --retrieval-only: no answer is requested; with the planner this measures what it adds to retrieval (recall
  *   of the key passages) for the cost of the planner's requests alone.
  * - --model-check: the small-model safety check as the app asks it (biblical-ai.ts; on unless AI_SAFETY_MODEL_CHECK=off):
  *   after the passage planner, only when the fixed rules found no crisis, with the member's last two questions and any
@@ -67,7 +69,7 @@ import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOKENS, PLANNER_TIMEOUT_MS, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
 import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestLog } from "@/server/services/biblical-ai-answer-loop";
-import { PLANNER_TOOL, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
+import { evalPlannerOn, PLANNER_TOOL, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
 import { planAndCheckBeforeAnswer } from "@/server/services/biblical-ai-before-answer";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
@@ -276,7 +278,7 @@ function main() {
     manifest = m;
     set = m.sets.find((s) => s.name === value("--set"));
     if (!set) {
-      console.error(`usage: phase5-biblical-answers.ts [--folder ${STAGE_E_DIR} --set C|EB] --set ${m.sets.map((s) => s.name).join("|")} [--label name] [--limit N] [--sample N] [--only id,id] [--other-model] [--planner] [--model-check] [--retrieval-only] [--live --stage P|E|D|R --confirm-spend --max-usd X]`);
+      console.error(`usage: phase5-biblical-answers.ts [--folder ${STAGE_E_DIR} --set C|EB] --set ${m.sets.map((s) => s.name).join("|")} [--label name] [--limit N] [--sample N] [--only id,id] [--other-model] [--no-planner] [--model-check] [--retrieval-only] [--live --stage P|E|D|R --confirm-spend --max-usd X]`);
       process.exit(2);
     }
     const file = set.file;
@@ -321,7 +323,7 @@ function main() {
     console.error("--only cannot name items of a sealed set. Nothing was sent.");
     process.exit(2);
   }
-  void run({ set, manifest, load, live, label, limit, maxUsd, key, stage, sample, strata, only, otherModel: args.includes("--other-model"), planner: args.includes("--planner"), modelCheck: args.includes("--model-check"), retrievalOnly: args.includes("--retrieval-only") });
+  void run({ set, manifest, load, live, label, limit, maxUsd, key, stage, sample, strata, only, otherModel: args.includes("--other-model"), planner: evalPlannerOn(args), modelCheck: args.includes("--model-check"), retrievalOnly: args.includes("--retrieval-only") });
 }
 
 /**

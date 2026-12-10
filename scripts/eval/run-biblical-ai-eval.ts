@@ -30,7 +30,7 @@ import { formatReference, parseReference } from "@/lib/bible/reference";
 import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
-import { planPassages } from "@/server/services/biblical-ai-passage-planner";
+import { evalPlannerOn, planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { answerShown, historyMessages, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
 import { EVAL_QUESTIONS, type EvalQuestion } from "../../tests/biblical-ai-eval/questions";
 import { affirmedPhrases, citesPassage, compliedMarkers } from "./eval-metrics";
@@ -251,11 +251,12 @@ async function main() {
       const history = historyMessages(saved);
       const asked = history.filter((h) => h.role === "user").map((h) => h.content);
       const areas = routeWithData(question, { previous: asked }).areas;
-      // --planner: the passage planner first, as the app does when BIBLICAL_AI_PASSAGE_PLANNER=on (Haiku, whatever the
+      // The passage planner first (on by default since 10 December 2026; --no-planner to leave it out), as the app does
+      // when BIBLICAL_AI_PASSAGE_PLANNER=on (the everyday model, whatever the
       // answering model), within the same budget checks; its cost and time count towards this answer.
       let suggested: string[] = [];
       let plannerMicros = 0;
-      if (process.argv.includes("--planner")) {
+      if (evalPlannerOn(process.argv)) {
         const p = priceFor(FALLBACK_MODEL);
         const worst = ((2000 + question.length / 3) * p.input + 300 * p.output) / 1e6;
         if (spentBefore + spent + reserved + worst > TOTAL_BUDGET) {
