@@ -39,8 +39,15 @@ async function open(page: Page) {
 }
 
 async function setPlan(page: Page, plan: "free" | "pro") {
-  await page.getByTestId(`demo-plan-${plan}`).click();
-  await expect(page.getByTestId(`demo-plan-${plan}`)).toHaveAttribute("aria-pressed", "true");
+  const button = page.getByTestId(`demo-plan-${plan}`);
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
+  await button.click();
+  await saved;
+  // The switch then refreshes the screen. When the plan was already the one chosen, aria-pressed is true at once, and
+  // a navigation started before that refresh settles is interrupted in WebKit (seen 10 December 2026), so wait for the
+  // switch to finish (aria-busy clears once the change and its refresh are done).
+  await expect(page.getByRole("group", { name: "Demo membership" })).toHaveAttribute("aria-busy", "false");
+  await expect(button).toHaveAttribute("aria-pressed", "true");
 }
 
 test("the preview's address opens Home as the sample member, with no sign-in", async ({ page }) => {
