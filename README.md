@@ -17,8 +17,12 @@ One codebase ships three ways:
 
 ## For reviewers: where things stand (10 December 2026)
 
-- **Latest code:** `main` is brought up to date from the development branch (`claude/narrow-gate-biblical-ai`, mirrored by
-  `claude/sharp-cray-8y0uuv`). The audit behind that is `docs/production-consolidation/MAIN_CONSOLIDATION_2026-12-10.md`.
+- **Engineering handoff (start here):** [docs/engineering-handoff/](./docs/engineering-handoff/README.md): executive
+  summary, architecture, feature inventory, security audit, AI systems, testing, production readiness, known issues,
+  technical debt, developer setup and the consultation agenda.
+- **Latest code:** `main` was brought up to date from the development branch (`claude/narrow-gate-biblical-ai`, mirrored
+  by `claude/sharp-cray-8y0uuv`) on 10 December 2026 by merge commit `d22dd87e`. The audit behind that is
+  `docs/production-consolidation/MAIN_CONSOLIDATION_2026-12-10.md`.
 - **Not launched.** No production deployment, live payments are not activated, and public AI is off.
 - **Switched off by feature flags until the owner approves** (seeded `false` in the migrations): `ai_coach_public` (live
   AI for members; until it is on only accounts on the admin "live AI tester" list get real AI answers), `biblical_ai`,

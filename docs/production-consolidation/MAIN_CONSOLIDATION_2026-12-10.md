@@ -1,6 +1,10 @@
 # Bringing `main` up to date: consolidation audit (10 December 2026)
 
-**Status: proposed, not merged.** Nothing here has been merged into `main`. The merge waits for the founder's approval.
+**Status: merged on 10 December 2026 with the founder's approval.** Pull request 14 was merged with a merge commit,
+`d22dd87ee7db3a1426777d4159ca3a2e2d86b93e`. Its parents are the old `main` (`aad49a15`) and the approved source
+(`2fa01260`). After the merge `main` has the same tree as the source, all 1,137 commits are in its history, and no
+branch was deleted or rewritten. Nothing was deployed and no flag changed. The sections below are the audit as it was
+written before the merge.
 
 ## 1. Summary
 
@@ -87,7 +91,7 @@ Run in a fresh checkout of the source with local Supabase; no paid AI service wa
 
 ## 7. Proposed merge strategy (for approval)
 
-1. Open a pull request from `claude/sharp-cray-8y0uuv` into `main` (done; not merged). CI (`ci.yml`) runs on it.
+1. Open a pull request from `claude/sharp-cray-8y0uuv` into `main` (done: pull request 14, merged 10 December as `d22dd87e`). CI (`ci.yml`) runs on it.
 2. After the founder approves: merge with **"Create a merge commit"**, or fast-forward `main` to the source. Do **not** squash or rebase: both would rewrite 1,135 commits into new ones and lose the history.
 3. Delete no branch, including the source branch; leave the preview branch where it is.
 4. After the merge: confirm `main` equals (or has as its first parent) the source commit, CI is green on `main`, and the README renders on the repository page.
