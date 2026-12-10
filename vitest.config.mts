@@ -21,6 +21,10 @@ export default defineConfig({
           environment: "jsdom",
           include: ["tests/unit/**/*.test.ts", "tests/unit/**/*.test.tsx"],
           setupFiles: ["tests/setup.ts"],
+          // KI-30: several checks take 2-5 s here and about 1.6x that on GitHub's slower runners, so the 5 s default
+          // failed at random (native-splash, program-ranking, Bible retrieval). 15 s still catches a hung test; tests
+          // that need longer keep their own measured limit.
+          testTimeout: 15_000,
         },
       },
       {

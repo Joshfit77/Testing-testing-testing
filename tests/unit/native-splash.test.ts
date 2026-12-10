@@ -26,12 +26,10 @@ describe("native launch screen: no second gate", () => {
   it("every iOS and Android splash image is plain #090909 (no arch, no logo)", async () => {
     expect(iosSplashes.length).toBeGreaterThanOrEqual(6);
     expect(androidSplashes.length).toBeGreaterThanOrEqual(20);
-    const notPlain: string[] = [];
-    for (const file of [...iosSplashes, ...androidSplashes]) {
-      const { channels } = await sharp(file).removeAlpha().stats();
-      const plain = channels.every((c) => c.min === 9 && c.max === 9);
-      if (!plain) notPlain.push(file.slice(root.length + 1));
-    }
+    // Decoded together (KI-30: one after another took about 2.2 s, together about 0.8 s); the check itself is unchanged.
+    const files = [...iosSplashes, ...androidSplashes];
+    const plain = await Promise.all(files.map(async (file) => (await sharp(file).removeAlpha().stats()).channels.every((c) => c.min === 9 && c.max === 9)));
+    const notPlain = files.filter((_, i) => !plain[i]).map((file) => file.slice(root.length + 1));
     expect(notPlain).toEqual([]);
   });
 

@@ -58,4 +58,16 @@ describe(".env.example", () => {
       expect(documented.has(name), name).toBe(true);
     }
   });
+
+  it("gives the same AI limits and member budget as the code defaults (KI-23)", async () => {
+    const text = readFileSync(join(ROOT, ".env.example"), "utf8");
+    const value = (name: string) => text.match(new RegExp(`^#?\\s*${name}=([0-9.]+)`, "m"))?.[1];
+    const { sustainableAiBudget } = await import("@/lib/domain/ai-economics");
+    const { getPlans } = await import("@/lib/domain/plans");
+    const pro = getPlans().pro;
+    expect(Number(value("PLAN_PRO_AI_MONTHLY_LIMIT"))).toBe(pro.aiMonthlyLimit);
+    expect(Number(value("PLAN_PRO_AI_SMART_MONTHLY_LIMIT"))).toBe(pro.aiSmartMonthlyLimit);
+    expect(Number(value("PLAN_PRO_AI_PLAN_MONTHLY_LIMIT"))).toBe(pro.aiPlanMonthlyLimit);
+    expect(Number(value("AI_MEMBER_MONTHLY_BUDGET_USD")) * 1e6).toBe(sustainableAiBudget().perMemberMonthlyMicros);
+  });
 });
