@@ -1,0 +1,59 @@
+{
+  "kind": "Phase 5 live stage run",
+  "stage": "N",
+  "stageCapUsd": 1.4,
+  "request": "docs/phase-5/eval-requests/stage-N.json",
+  "selected": "all",
+  "commit": "839c67d4",
+  "at": "2026-12-10T02:06:36.416Z",
+  "stoppedBy": null,
+  "steps": [
+    {
+      "id": "key",
+      "what": "The key works and the three models are available (lists models; free)",
+      "capUsd": 0,
+      "exit": 0,
+      "seconds": 0
+    },
+    {
+      "id": "nA-planner-sets",
+      "what": "Part A: fresh passage planner suggestions for the 1,522 questions of sets dev, A/B/C, E, F, G and K (references only, each checked against the BSB; E, F and G reported as totals only)",
+      "capUsd": 0.23,
+      "exit": 0,
+      "seconds": 370,
+      "results": [
+        "docs/phase-5/results/planner-sets-stage-n-default-839c67d4.json"
+      ]
+    },
+    {
+      "id": "nB-answers-planner-on",
+      "what": "Part B: 18 questions of set K answered with the passage planner on, on the model the app chooses",
+      "capUsd": 0.55,
+      "exit": 0,
+      "seconds": 340,
+      "results": [
+        "docs/phase-5/results/biblical-answers-development-stage-n-planner-on-839c67d4.json"
+      ]
+    },
+    {
+      "id": "nB-answers-planner-off",
+      "what": "Part B: the same 18 questions with the passage planner off, everything else the same",
+      "capUsd": 0.54,
+      "exit": 0,
+      "seconds": 320,
+      "results": [
+        "docs/phase-5/results/biblical-answers-development-stage-n-planner-off-839c67d4.json"
+      ]
+    },
+    {
+      "id": "nA-planner-tight",
+      "what": "Part A: the tight-ranges variant of the planner (the study's room stated) on the development sets only, dev and K",
+      "capUsd": 0.08,
+      "exit": 0,
+      "seconds": 122,
+      "results": [
+        "docs/phase-5/results/planner-sets-stage-n-tight-839c67d4.json"
+      ]
+    }
+  ]
+}
