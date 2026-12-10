@@ -178,12 +178,19 @@ test.describe("live GPS runs and walks", () => {
     await completeOnboarding(page);
     await context.grantPermissions(["geolocation"]);
     await context.setGeolocation({ latitude: LAT0, longitude: LNG0, accuracy: 5 });
-    // The phone reports "position unavailable" once (e.g. in a tunnel), then real fixes continue.
+    // The phone has a fix, then reports "position unavailable" once (e.g. entering a tunnel); real fixes continue when
+    // it moves again. The failure is sent right after the first real fix, not on a timer: a fix that arrives after the
+    // failure rightly clears the warning, so a timer made this test depend on how fast the browser sent its first fix.
     await page.addInitScript(() => {
       const watch = navigator.geolocation.watchPosition.bind(navigator.geolocation);
       navigator.geolocation.watchPosition = (ok, fail, opts) => {
-        setTimeout(() => fail?.({ code: 2, message: "Position unavailable", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError), 50);
-        return watch(ok, fail, opts);
+        let lost = false;
+        return watch((position) => {
+          ok(position);
+          if (lost) return;
+          lost = true;
+          setTimeout(() => fail?.({ code: 2, message: "Position unavailable", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError), 0);
+        }, fail, opts);
       };
     });
     await page.goto("/run/record?kind=run");

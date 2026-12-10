@@ -34,8 +34,8 @@ npm run setup            # one-time: Node 22 check, npm ci, local Supabase, all 
 npm run dev              # http://localhost:3000
 npm run verify           # typecheck, lint, unit, integration (needs local Supabase), production build
 npm run verify -- --browser   # ...plus the browser suite with mocks
-npm run test:unit        # ~4,900 tests, jsdom, seconds per file
-npm run test:integration # ~650 tests in ~100 files against the real local database (REQUIRE_TEST_STACK=1 makes a missing stack fail)
+npm run test:unit        # ~8,900 tests in ~470 files, jsdom, seconds per file
+npm run test:integration # ~930 tests in ~140 files against the real local database (REQUIRE_TEST_STACK=1 makes a missing stack fail)
 npm run test:e2e:mocked  # Playwright at phone size against `next start` with the AI and food mocks (build first)
 npm run db:verify        # read-only database checks (RLS, quota triggers, policy helpers, billing tables)
 bash scripts/bundle-sql.sh   # regenerate supabase/setup-all.sql after adding a migration
@@ -54,7 +54,7 @@ go through `npm run test:e2e:mocked`; plain `npx playwright test` fails AI tests
 | `src/lib/domain` | Pure domain logic (plans, GPS track, calorie budget, sleep alarm, ...): unit-test here first |
 | `src/lib/native*`, `src/lib/native/` | Capacitor bridges (location, notifications, alarm, back button, app links). Safe no-ops in a browser |
 | `src/lib/ai`, `src/lib/coach`, `src/server/coach` | AI prompts, tools, budgets; `src/lib/ai/bible-ai.ts` + `src/server/actions/bible-ai.ts` is the Bible study helper |
-| `supabase/migrations` | Ordered SQL migrations, `YYYYMMDD000NNN_name.sql` (NNN = the next number after the highest, 099 so far) |
+| `supabase/migrations` | Ordered SQL migrations, `YYYYMMDD000NNN_name.sql` (NNN = the next number after the highest, 112 so far) |
 | `tests/unit`, `tests/integration`, `e2e` | Vitest unit (jsdom), Vitest integration (real DB), Playwright |
 | `ios/`, `android/`, `native-shell/` | Native projects and the offline shell (offline page, bundled Bible) |
 | `.claude/agents/` | Specialist agents: native-mobile, security, backend, database, payments, qa-testing |
