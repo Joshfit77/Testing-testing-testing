@@ -2,7 +2,7 @@ import "server-only";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, isoDateInTz, isValidTimeZone } from "@/lib/domain/dates";
-import { hasFeature, planFromEntitlement } from "@/lib/domain/plans";
+import { hasFeature, PLAN_ORDER, planFromEntitlement } from "@/lib/domain/plans";
 import { DEFAULT_SLEEP_GOAL_MINUTES, summarizeNights } from "@/lib/domain/sleep";
 import { scheduleStats } from "@/lib/domain/sleep-stats";
 import type { Plan } from "@/lib/domain/types";
@@ -228,33 +228,62 @@ export async function getWeeklyReport(supabase: SupabaseClient, userId: string, 
   return (data as unknown as WeeklyReportRow | null) ?? null;
 }
 
+/** Plans that include the weekly report (filtered in the query, so free members' rows are never read). */
+const REPORT_PLANS = PLAN_ORDER.filter((p) => hasFeature(p, "weekly_reports"));
+/** Stop starting new members after this long, well inside the route's 300-second limit; the next hourly run continues. */
+export const WEEKLY_JOB_DEADLINE_MS = 240_000;
+const PAGE = 200;
+
 /**
  * Scheduled job: create the due report for every Pro member whose local time has reached Sunday 18:00 (or later in
  * the week) and who doesn't have it yet. Safe to run every hour and to re-run after a failure. Returns counts only.
+ *
+ * Members who already have this week's report are skipped before they count toward `maxMembers`, so a run never stalls
+ * on members it has already served (KI-08); existence is checked once per page, not once per member. `checked` is the
+ * number of members scanned and `attempted` the number that needed a report.
  */
-export async function runWeeklyReportJob(now = new Date(), maxMembers = 500): Promise<{ checked: number; created: number; failed: number }> {
+export async function runWeeklyReportJob(
+  now = new Date(),
+  maxMembers = 500,
+  deadlineMs = WEEKLY_JOB_DEADLINE_MS,
+): Promise<{ checked: number; attempted: number; created: number; failed: number; stoppedEarly: boolean }> {
   const service = getServiceSupabase();
+  const startedAt = Date.now();
   let checked = 0;
+  let attempted = 0;
   let created = 0;
   let failed = 0;
-  for (let from = 0; checked < maxMembers; from += 200) {
-    const { data, error } = await service.from("user_entitlements").select("user_id, plan, valid_until").order("user_id").range(from, from + 199);
+  let stoppedEarly = false;
+  const out = () => !(attempted < maxMembers && Date.now() - startedAt < deadlineMs);
+  for (let from = 0; !out(); from += PAGE) {
+    const { data, error } = await service.from("user_entitlements").select("user_id, plan, valid_until").in("plan", REPORT_PLANS).order("user_id").range(from, from + PAGE - 1);
     if (error) throw error;
     const rows = data ?? [];
-    const eligible = rows.filter((r) => hasFeature(planFromEntitlement(r as { plan: string; valid_until: string | null }), "weekly_reports"));
-    if (eligible.length) {
-      const { data: profiles, error: pErr } = await service.from("profiles").select("id, timezone, sleep_goal_minutes").in("id", eligible.map((r) => r.user_id as string));
+    // valid_until is still checked here (an expired plan counts as Free).
+    const eligible = new Map(rows.filter((r) => hasFeature(planFromEntitlement(r as { plan: string; valid_until: string | null }, now), "weekly_reports")).map((r) => [r.user_id as string, r]));
+    if (eligible.size) {
+      const { data: profiles, error: pErr } = await service.from("profiles").select("id, timezone, sleep_goal_minutes").in("id", [...eligible.keys()]);
       if (pErr) throw pErr;
-      for (const p of profiles ?? []) {
-        if (checked >= maxMembers) break;
-        checked += 1;
+      const due = (profiles ?? []).map((p) => {
         const tz = isValidTimeZone(p.timezone as string) ? (p.timezone as string) : "UTC";
-        const period = latestDuePeriod(now, tz);
+        return { p, tz, period: latestDuePeriod(now, tz) };
+      });
+      checked += due.length;
+      // One query for the whole page: which of these members already have their due report?
+      const weeks = [...new Set(due.map((d) => d.period.weekStart))];
+      const { data: have, error: hErr } = await service.from("weekly_reports").select("user_id, week_start").in("user_id", due.map((d) => d.p.id as string)).in("week_start", weeks);
+      if (hErr) throw hErr;
+      const done = new Set((have ?? []).map((h) => `${h.user_id}|${h.week_start}`));
+      for (const { p, tz, period } of due) {
+        if (done.has(`${p.id}|${period.weekStart}`)) continue;
+        if (out()) {
+          stoppedEarly = true;
+          break;
+        }
+        attempted += 1;
         try {
-          const { data: has } = await service.from("weekly_reports").select("id").eq("user_id", p.id).eq("week_start", period.weekStart).maybeSingle();
-          if (has) continue;
-          const ent = eligible.find((r) => r.user_id === p.id)!;
-          await ensureWeeklyReport(service, p.id as string, planFromEntitlement(ent as { plan: string; valid_until: string | null }), period, tz, (p.sleep_goal_minutes as number | null) ?? DEFAULT_SLEEP_GOAL_MINUTES);
+          const ent = eligible.get(p.id as string)!;
+          await ensureWeeklyReport(service, p.id as string, planFromEntitlement(ent as { plan: string; valid_until: string | null }, now), period, tz, (p.sleep_goal_minutes as number | null) ?? DEFAULT_SLEEP_GOAL_MINUTES);
           created += 1;
         } catch (err) {
           failed += 1;
@@ -262,9 +291,10 @@ export async function runWeeklyReportJob(now = new Date(), maxMembers = 500): Pr
         }
       }
     }
-    if (rows.length < 200) break;
+    if (stoppedEarly || rows.length < PAGE) break;
   }
-  logInfo("weekly_report.job", { checked, created, failed });
-  return { checked, created, failed };
+  if (!stoppedEarly && out()) stoppedEarly = true;
+  logInfo("weekly_report.job", { checked, attempted, created, failed, stoppedEarly });
+  return { checked, attempted, created, failed, stoppedEarly };
 }
 

@@ -17,13 +17,18 @@ export interface UserTable {
   column: string;
   /** A second user column (e.g. the other member of a partnership): rows matching either column are the user's. */
   orColumn?: string;
+  /**
+   * The table's primary-key columns, for tables without an `id` column (default ["id"]). The export reads in pages of
+   * 1,000 and must order by a unique key, or a member with more than 1,000 rows could get rows twice or not at all.
+   */
+  order?: string[];
 }
 
 export const USER_TABLES: UserTable[] = [
   { table: "profiles", column: "id" },
-  { table: "onboarding_answers", column: "user_id" },
+  { table: "onboarding_answers", column: "user_id", order: ["user_id"] },
   // Awards the member has earned, recorded once (Phase 2, migration 105).
-  { table: "member_awards", column: "user_id" },
+  { table: "member_awards", column: "user_id", order: ["user_id", "award_id"] },
   { table: "fitness_goals", column: "user_id" },
   { table: "user_programs", column: "user_id" },
   { table: "training_programs", column: "owner_id" },
@@ -37,32 +42,32 @@ export const USER_TABLES: UserTable[] = [
   { table: "foods", column: "owner_id" },
   { table: "meals", column: "user_id" },
   { table: "meal_items", column: "user_id" },
-  { table: "nutrition_goals", column: "user_id" },
+  { table: "nutrition_goals", column: "user_id", order: ["user_id"] },
   { table: "water_entries", column: "user_id" },
   { table: "ai_conversations", column: "user_id" },
   { table: "ai_messages", column: "user_id" },
   { table: "ai_message_feedback", column: "user_id" },
   { table: "activation_events", column: "user_id" },
-  { table: "bible_reading_state", column: "user_id" },
+  { table: "bible_reading_state", column: "user_id", order: ["user_id"] },
   { table: "bible_reading_history", column: "user_id" },
-  { table: "bible_highlights", column: "user_id" },
+  { table: "bible_highlights", column: "user_id", order: ["user_id", "book_id", "chapter", "verse"] },
   { table: "bible_bookmarks", column: "user_id" },
   { table: "bible_notes", column: "user_id" },
   { table: "scripture_memory", column: "user_id" },
-  { table: "bible_study_progress", column: "user_id" },
+  { table: "bible_study_progress", column: "user_id", order: ["user_id", "study_slug", "lesson_slug"] },
   { table: "bible_ai_messages", column: "user_id" },
   { table: "bible_ai_usage", column: "user_id" },
   { table: "biblical_ai_feedback", column: "user_id" },
   { table: "biblical_ai_saved_studies", column: "user_id" },
   { table: "biblical_ai_messages", column: "user_id" },
   { table: "biblical_ai_conversations", column: "user_id" },
-  { table: "faith_daily_goals", column: "user_id" },
+  { table: "faith_daily_goals", column: "user_id", order: ["user_id", "goal_date", "kind"] },
   { table: "faith_journeys", column: "user_id" },
   { table: "faith_journey_attempts", column: "user_id" },
-  { table: "faith_journey_checkins", column: "user_id" },
-  { table: "faith_reminder_prefs", column: "user_id" },
-  { table: "notification_reminders", column: "user_id" },
-  { table: "notification_prefs", column: "user_id" },
+  { table: "faith_journey_checkins", column: "user_id", order: ["journey_id", "check_date"] },
+  { table: "faith_reminder_prefs", column: "user_id", order: ["user_id"] },
+  { table: "notification_reminders", column: "user_id", order: ["user_id", "kind"] },
+  { table: "notification_prefs", column: "user_id", order: ["user_id"] },
   { table: "notification_devices", column: "user_id" },
   { table: "ai_usage_events", column: "user_id" },
   { table: "coach_memories", column: "user_id" },
@@ -73,56 +78,56 @@ export const USER_TABLES: UserTable[] = [
   // encouragements I sent or received (fixed messages). Never the partner's share switches or anything they shared.
   { table: "accountability_invites", column: "inviter_id" },
   { table: "accountability_partnerships", column: "user_a", orColumn: "user_b" },
-  { table: "accountability_shares", column: "user_id" },
+  { table: "accountability_shares", column: "user_id", order: ["partnership_id", "user_id"] },
   { table: "accountability_nudges", column: "sender_id", orColumn: "recipient_id" },
   // Friends (migration 091): my username and privacy switches, requests I sent or received, my friendships, members
   // I blocked, reports I sent and my invite links. Never who blocked or reported me.
-  { table: "social_profiles", column: "user_id" },
+  { table: "social_profiles", column: "user_id", order: ["user_id"] },
   { table: "friend_requests", column: "sender_id", orColumn: "recipient_id" },
-  { table: "friendships", column: "user_a", orColumn: "user_b" },
-  { table: "user_blocks", column: "blocker_id" },
+  { table: "friendships", column: "user_a", orColumn: "user_b", order: ["user_a", "user_b"] },
+  { table: "user_blocks", column: "blocker_id", order: ["blocker_id", "blocked_id"] },
   { table: "user_reports", column: "reporter_id" },
   { table: "friend_invites", column: "inviter_id" },
   { table: "exercise_targets", column: "user_id" },
   { table: "training_adjustments", column: "user_id" },
-  { table: "training_recommendation_decisions", column: "user_id" },
-  { table: "meal_plan_drafts", column: "user_id" },
+  { table: "training_recommendation_decisions", column: "user_id", order: ["user_id", "recommendation_key"] },
+  { table: "meal_plan_drafts", column: "user_id", order: ["user_id"] },
   { table: "running_goals", column: "user_id" },
   { table: "legal_acceptances", column: "user_id" },
   { table: "faith_journal_entries", column: "user_id" },
   { table: "discipline_goals", column: "user_id" },
-  { table: "discipline_checkins", column: "user_id" },
+  { table: "discipline_checkins", column: "user_id", order: ["goal_id", "checked_on"] },
   { table: "progress_photos", column: "user_id" },
   { table: "body_scans", column: "user_id" },
   { table: "body_scan_photos", column: "user_id" },
   { table: "sleep_sessions", column: "user_id" },
   { table: "sleep_stages", column: "user_id" },
-  { table: "sleep_checkins", column: "user_id" },
+  { table: "sleep_checkins", column: "user_id", order: ["user_id", "day"] },
   { table: "sleep_import_runs", column: "user_id" },
   { table: "challenge_enrollments", column: "user_id" },
   { table: "challenge_checkins", column: "user_id" },
   { table: "activities", column: "user_id" },
-  { table: "supplement_stack", column: "user_id" },
-  { table: "supplement_logs", column: "user_id" },
-  { table: "daily_steps", column: "user_id" },
+  { table: "supplement_stack", column: "user_id", order: ["user_id", "supplement_id"] },
+  { table: "supplement_logs", column: "user_id", order: ["user_id", "supplement_id", "taken_on"] },
+  { table: "daily_steps", column: "user_id", order: ["user_id", "day"] },
   { table: "food_favorites", column: "user_id" },
   { table: "recipes", column: "user_id" },
   { table: "recipe_ingredients", column: "user_id" },
-  { table: "meal_plan_settings", column: "user_id" },
+  { table: "meal_plan_settings", column: "user_id", order: ["user_id"] },
   { table: "meal_plans", column: "user_id" },
   { table: "meal_plan_entries", column: "user_id" },
-  { table: "grocery_lists", column: "user_id" },
+  { table: "grocery_lists", column: "user_id", order: ["user_id"] },
   { table: "grocery_items", column: "user_id" },
-  { table: "nutrition_day_marks", column: "user_id" },
-  { table: "faith_reminders", column: "user_id" },
+  { table: "nutrition_day_marks", column: "user_id", order: ["user_id", "day"] },
+  { table: "faith_reminders", column: "user_id", order: ["user_id", "kind"] },
   { table: "planned_session_overrides", column: "user_id" },
   { table: "workout_templates", column: "user_id" },
   { table: "workout_template_exercises", column: "user_id" },
   { table: "subscriptions", column: "user_id" },
-  { table: "user_entitlements", column: "user_id" },
-  { table: "legacy_plan_terms", column: "user_id" },
+  { table: "user_entitlements", column: "user_id", order: ["user_id"] },
+  { table: "legacy_plan_terms", column: "user_id", order: ["stripe_subscription_id"] },
   { table: "store_subscriptions", column: "user_id" },
-  { table: "billing_customers", column: "user_id" },
+  { table: "billing_customers", column: "user_id", order: ["user_id"] },
 ];
 
 /**
@@ -160,12 +165,14 @@ export async function exportUserData(supabase: SupabaseClient, userId: string, e
     format: "narrow-gate-fitness/export@1",
     account: { id: userId, email },
   };
-  for (const { table, column, orColumn } of USER_TABLES) {
+  for (const { table, column, orColumn, order } of USER_TABLES) {
     const rows: unknown[] = [];
-    // Page through large tables.
+    // Page through large tables, in primary-key order so pages neither overlap nor skip rows.
     for (let from = 0; ; from += 1000) {
       const query = supabase.from(table).select("*");
-      const { data, error } = await (orColumn ? query.or(`${column}.eq.${userId},${orColumn}.eq.${userId}`) : query.eq(column, userId)).range(from, from + 999);
+      let filtered = orColumn ? query.or(`${column}.eq.${userId},${orColumn}.eq.${userId}`) : query.eq(column, userId);
+      for (const c of order ?? ["id"]) filtered = filtered.order(c);
+      const { data, error } = await filtered.range(from, from + 999);
       if (error) throw error;
       rows.push(...(data ?? []));
       if (!data || data.length < 1000) break;

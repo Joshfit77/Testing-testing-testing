@@ -67,6 +67,20 @@ describe("account export and deletion coverage", () => {
     }
   });
 
+  it("the export reads each table in primary-key order, so pages of 1,000 neither overlap nor skip rows (N-4)", () => {
+    const tableRe = /create table (?:if not exists )?public\.(\w+)\s*\(([\s\S]*?)\n\);/g;
+    const keys = new Map<string, string[]>();
+    for (const m of sql.matchAll(tableRe)) {
+      const [, table, body] = m;
+      const composite = body!.match(/primary key\s*\(([^)]*)\)/i);
+      const inline = body!.split("\n").map((l) => l.match(/^\s*(\w+)\s+[^,]*\bprimary key\b/i)).find(Boolean);
+      keys.set(table!, composite ? composite[1]!.split(",").map((c) => c.trim()) : inline ? [inline[1]!] : []);
+    }
+    // No migration changes a primary key after the table is created (the check above reads only create statements).
+    expect(sql).not.toMatch(/add (?:constraint \w+ )?primary key|drop constraint \w*pkey/i);
+    for (const t of USER_TABLES) expect(t.order ?? ["id"], t.table).toEqual(keys.get(t.table));
+  });
+
   it("has no stale entries", () => {
     const linked = new Set(links.map((l) => l.table));
     for (const t of USER_TABLES) expect(linked, t.table).toContain(t.table);

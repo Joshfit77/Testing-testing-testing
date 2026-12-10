@@ -322,9 +322,17 @@ export async function reconcileBilling(
 
   // 6. Members billed twice (an open Stripe subscription and a current store subscription): counted, not changed.
   await section("duplicates", async () => {
-    const { data: web, error: webErr } = await admin.from("subscriptions").select("user_id").in("status", ["active", "trialing", "past_due"]).limit(5000);
-    if (webErr) throw webErr;
-    const webUsers = [...new Set((web ?? []).map((r) => r.user_id as string))];
+    // Read every open web subscription in pages: the database returns at most 1,000 rows per request (max_rows), so a
+    // single large .limit() silently stopped at the first 1,000 (N-3). Ordered by id so the pages don't overlap.
+    const web: { user_id: string }[] = [];
+    for (let from = 0; ; from += 1000) {
+      if (!timeLeft()) throw new Error("time");
+      const { data, error: webErr } = await admin.from("subscriptions").select("user_id").in("status", ["active", "trialing", "past_due"]).order("id").range(from, from + 999);
+      if (webErr) throw webErr;
+      web.push(...((data ?? []) as { user_id: string }[]));
+      if ((data ?? []).length < 1000) break;
+    }
+    const webUsers = [...new Set(web.map((r) => r.user_id))];
     let count = 0;
     for (let i = 0; i < webUsers.length; i += 200) {
       const { data, error } = await admin
