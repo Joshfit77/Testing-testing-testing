@@ -592,7 +592,8 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
         timer.mark("reserved");
         // Before the answer, two small requests on the everyday model, sent at the same time and both finished before
         // the answer is asked (biblical-ai-before-answer.ts, shared with the live evaluation; founder, 10 December 2026):
-        // - passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): suggested passages, checked against the BSB;
+        // - passage planning (plannerEnabled(): =on / =off, otherwise on only under NODE_ENV=development): suggested
+        //   passages, checked against the BSB;
         // - the small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off; src/lib/safety/model-check.ts), asked
         //   only when the rules found no crisis. It can add the crisis guidance, never remove it, and a failure leaves
         //   the rules alone.
@@ -807,8 +808,13 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
   if (existing) return { ok: true, studyId: existing.id as string, study: (existing.content as { plan: StudyPlan }).plan, replayed: true };
 
   // A crisis topic (the rules, read by generateStudyPlan): the passages held back in a crisis (care.ts) are held back here too.
-  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
-  const userMessage = `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: scripture.passages, crossReferences: scripture.crossReferences, words: [], documents: [] })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
+  // NEW-5: the crisis care block goes in the message too, as it does for questions; when only the small-model check
+  // finds the crisis (below), Scripture and the message are made again (pure, nothing asked twice), as for questions.
+  const retrieve = () => retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
+  const messageFor = (s: ReturnType<typeof retrieveScripture>) =>
+    `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: s.passages, crossReferences: s.crossReferences, words: [], documents: [], crisis: held.crisis })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
+  let scripture = retrieve();
+  let userMessage = messageFor(scripture);
   const started = Date.now();
   let usageId: number | null = null;
   let modelUsed = "";
@@ -826,7 +832,6 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
     const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId }, async ({ client, model }) => {
       modelUsed = model;
       usageId = await reserveQuestion(input.userId, pre.limits);
-      const messages: Anthropic.MessageParam[] = [{ role: "user", content: userMessage }];
       let inputTokens = 0;
       let outputTokens = 0;
       let cost = 0;
@@ -841,6 +846,8 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
           if (c.crisis) {
             topicCrisis = held.crisis = true;
             held.safetyText = safetyTextFor(topic, null, [], { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+            scripture = retrieve();
+            userMessage = messageFor(scripture);
           }
         } catch (err) {
           // Only a cancel reaches here; the check may have been billed.
@@ -848,6 +855,7 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
           throw err;
         }
       }
+      const messages: Anthropic.MessageParam[] = [{ role: "user", content: userMessage }];
       // The plan's request loop (biblical-ai-plan-loop.ts): one tool call per reply and every call answered, a plan cut
       // off at the output limit asked again with more room, one corrective request listing the failures.
       let loop: Awaited<ReturnType<typeof runPlanLoop>>;

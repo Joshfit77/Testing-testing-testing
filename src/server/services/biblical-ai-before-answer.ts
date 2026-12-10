@@ -1,5 +1,7 @@
 import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
+import { providerErrorSummary } from "@/lib/ai/provider-error";
+import { logError } from "@/server/log";
 import type { TurnTimer } from "@/server/services/ai-timing";
 import { planPassages, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult } from "@/server/services/safety-model-check";
@@ -10,7 +12,8 @@ import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult
  * generation and no safeguards are weakened"). Used by the app (biblical-ai.ts) and by the live evaluation
  * (scripts/eval/phase5-biblical-answers.ts), so the evaluation runs this same code.
  *
- * - Passage planning (BIBLICAL_AI_PASSAGE_PLANNER=on): the everyday model suggests passages, checked against the BSB.
+ * - Passage planning (plannerEnabled(): on for BIBLICAL_AI_PASSAGE_PLANNER=on, off for =off, otherwise on only under
+ *   NODE_ENV=development): the everyday model suggests passages, checked against the BSB.
  * - The small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off): asked only when the rules found no crisis.
  *
  * Why it is safe to run them together: neither reads the other. The check sees the member's message, their last two
@@ -58,7 +61,7 @@ export interface BeforeAnswerOptions {
   previous: readonly string[];
   /** Text the member shared with the question (a journal entry), if any. */
   shared: string | null;
-  /** Ask the planner (BIBLICAL_AI_PASSAGE_PLANNER=on). */
+  /** Ask the planner (plannerEnabled()). */
   planner: boolean;
   /** Ask the safety check (on, and the rules found no crisis). */
   check: boolean;
@@ -114,6 +117,9 @@ export async function planAndCheckBeforeAnswer(o: BeforeAnswerOptions): Promise<
   // but a refusal by the provider (an error status) was not billed.
   if (planned.status === "rejected" && mayHaveBeenBilled(planned.reason)) count(plannerWorstCaseMicros(o.model));
   if (checked.status === "rejected") count(safetyCheckWorstCaseMicros(o.model));
+  // NEW-2: a planner that failed or timed out is logged (the answer goes ahead with retrieval alone), so a planner that
+  // fails on every request is seen. A cancel by the member is not a failure.
+  if (planned.status === "rejected" && !o.signal?.aborted) logError("biblical_ai.planner", planned.reason, providerErrorSummary(planned.reason));
 
   if (o.signal?.aborted) {
     const cancelled = [planned, checked].find((r): r is PromiseRejectedResult => r.status === "rejected");

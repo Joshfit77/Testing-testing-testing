@@ -126,6 +126,7 @@ afterAll(() => vi.unstubAllEnvs());
 
 const { planAndCheckBeforeAnswer } = await import("@/server/services/biblical-ai-before-answer");
 const { plannerWorstCaseMicros } = await import("@/server/services/biblical-ai-passage-planner");
+const { logError } = await import("@/server/log");
 const { safetyCheckWorstCaseMicros } = await import("@/server/services/safety-model-check");
 const { askBiblicalAi } = await import("@/server/services/biblical-ai");
 const { CRISIS_CARE_GUIDANCE } = await import("@/lib/biblical-ai/care");
@@ -206,6 +207,8 @@ describe("planAndCheckBeforeAnswer: the planner and the safety check together", 
       expect(r.planner.error).toBeInstanceOf(Anthropic.APIError);
       expect(r.check?.crisis).toBe(true);
       expect(costs.includes(plannerWorstCaseMicros(MODEL))).toBe(counted);
+      // NEW-2: the failure is logged, so a planner failing on every request is seen.
+      expect(vi.mocked(logError)).toHaveBeenLastCalledWith("biblical_ai.planner", r.planner.error, expect.objectContaining({ status }));
     }
   });
 
@@ -243,7 +246,9 @@ describe("planAndCheckBeforeAnswer: the planner and the safety check together", 
     const run = planAndCheckBeforeAnswer({ ...base, client, planner: true, check: true, signal: controller.signal, onCost: (c) => costs.push(c) });
     await tick();
     controller.abort();
+    vi.mocked(logError).mockClear();
     await expect(run).rejects.toBeInstanceOf(Anthropic.APIUserAbortError);
+    expect(vi.mocked(logError)).not.toHaveBeenCalledWith("biblical_ai.planner", expect.anything(), expect.anything());
     expect(costs.sort()).toEqual([plannerWorstCaseMicros(MODEL), safetyCheckWorstCaseMicros(MODEL)].sort());
   });
 });

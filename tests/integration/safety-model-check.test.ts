@@ -205,13 +205,20 @@ describe.skipIf(!available)("small-model safety check", async () => {
     });
 
     it("on: a study topic the check flags gets the crisis guidance at the top", async () => {
+      const { CRISIS_CARE_GUIDANCE } = await import("@/lib/biblical-ai/care");
+      const planSent = (from: number) => JSON.stringify(api.requests.slice(from).filter((b) => toolChoice(b) === "submit_plan").map((b) => b.messages));
       on();
+      let before = api.requests.length;
       const r = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "QQ-ALPHA finding hope in a hard season", days: 7, requestId: crypto.randomUUID() });
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
       if (r.ok) expect(r.study.safety).toMatch(/988/);
+      // NEW-5: the plan request itself carries the crisis care block once the check has found the crisis.
+      expect(planSent(before)).toContain(JSON.stringify(CRISIS_CARE_GUIDANCE.slice(0, 60)).slice(1, -1));
       off();
+      before = api.requests.length;
       const plain = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "QQ-ALPHA finding hope in a hard season", days: 7, requestId: crypto.randomUUID() });
       if (plain.ok) expect(plain.study.safety ?? null).toBeNull();
+      expect(planSent(before)).not.toContain(JSON.stringify(CRISIS_CARE_GUIDANCE.slice(0, 60)).slice(1, -1));
     });
   });
 });

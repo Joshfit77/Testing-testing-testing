@@ -28,6 +28,8 @@ import { logError } from "@/server/log";
 import { AiError, withAiRequest } from "@/server/services/ai-coach";
 import { hasFeature } from "@/lib/domain/plans";
 import { isCrisisMessage, safetyTextFor } from "@/lib/biblical-ai/answer";
+import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { runSafetyModelCheck, type SafetyCheckResult } from "@/server/services/safety-model-check";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
@@ -119,12 +121,13 @@ export async function bibleAiBlocked(userId: string): Promise<Extract<BibleAskRe
 export async function askBible(userId: string, plan: Plan, questionRaw: string, threadId: string): Promise<BibleAskResult> {
   const crisis = isCrisisMessage(questionRaw);
   // The fixed text for the kind of crisis (a medical emergency, danger from others, a child in danger, or suicide).
-  const guidance = crisis ? safetyTextFor(questionRaw) : null;
-  const result = await answerBible(userId, plan, questionRaw, threadId, guidance);
-  return guidance && !result.ok ? { ...result, safety: guidance } : result;
+  // The holder: the small-model safety check (made inside the request) can add guidance the fixed rules missed.
+  const found = { guidance: crisis ? safetyTextFor(questionRaw) : null };
+  const result = await answerBible(userId, plan, questionRaw, threadId, found);
+  return found.guidance && !result.ok ? { ...result, safety: found.guidance } : result;
 }
 
-async function answerBible(userId: string, plan: Plan, questionRaw: string, threadId: string, guidance: string | null): Promise<BibleAskResult> {
+async function answerBible(userId: string, plan: Plan, questionRaw: string, threadId: string, found: { guidance: string | null }): Promise<BibleAskResult> {
   const question = questionRaw.trim().slice(0, BIBLE_AI_MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
   if (!isAiConfigured() || isDemoMode()) return { ok: false, code: "unavailable", error: "The Bible study helper isn't available yet." };
@@ -134,8 +137,10 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
   const limits = BIBLE_AI_LIMITS.pro;
   const service = getServiceSupabase();
   const passages = retrievePassages(question);
+  // What the safety check cost, for a request that fails after it was sent (billedSoFar).
+  let checkSpent = 0;
   try {
-    return await withAiRequest({ supabase: service, userId, plan, kind: "bible_study", tier: "fast" }, async ({ client, model }) => {
+    return await withAiRequest({ supabase: service, userId, plan, kind: "bible_study", tier: "fast", billedSoFar: () => checkSpent }, async ({ client, model }) => {
       // The helper's own daily and monthly question limits, on top of the member's AI allowance.
       const { data: usageId, error: quotaError } = await service.rpc("reserve_bible_ai_usage", { p_user_id: userId, p_per_minute: limits.perMinute, p_daily: limits.daily, p_monthly: limits.monthly });
       if (quotaError) {
@@ -145,6 +150,15 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
         throw new AiError("metering_unavailable", "Couldn't ask right now. Please try again.");
       }
       const { data: history } = await service.from("bible_ai_messages").select("role, content").eq("user_id", userId).eq("thread_id", threadId).order("created_at", { ascending: false }).limit(HISTORY_TURNS);
+      const applyCheck = (c: SafetyCheckResult | null) => {
+        if (c?.crisis && !found.guidance) found.guidance = safetyTextFor(question, null, earlier, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+      };
+      const earlier = [...(history ?? [])].filter((m) => m.role === "user").map((m) => String(m.content)).slice(0, 2).reverse();
+      // KI-04: the same small-model safety check the Biblical AI and the coach make, alongside the answer (no added
+      // wait), only when the fixed rules found nothing. It never stops an answer; a failed check leaves the rules alone.
+      const checking: Promise<SafetyCheckResult | null> = !found.guidance && safetyModelCheckEnabled()
+        ? runSafetyModelCheck({ client, model, assistant: "biblical", message: question, earlier }).then((c) => { checkSpent = c.costMicros; return c; })
+        : Promise.resolve(null);
       let msg: Anthropic.Message;
       try {
         msg = await sendOnce(DEFAULT_PROVIDER_DEADLINE_MS, undefined, (options) => client.messages.create({
@@ -157,10 +171,18 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
           ],
         }, options));
       } catch (err) {
-        await service.from("bible_ai_usage").update({ status: "failed", model }).eq("id", usageId as number);
+        await Promise.all([checking.then(applyCheck), service.from("bible_ai_usage").update({ status: "failed", model }).eq("id", usageId as number)]);
         throw err;
       }
-      const usage = { inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens, costMicros: costMicros(model, tokenUsage(msg.usage)), usage: msg.usage };
+      const check0 = await checking;
+      applyCheck(check0);
+      const guidance = found.guidance;
+      const usage = {
+        inputTokens: msg.usage.input_tokens + (check0?.inputTokens ?? 0),
+        outputTokens: msg.usage.output_tokens + (check0?.outputTokens ?? 0),
+        costMicros: costMicros(model, tokenUsage(msg.usage)) + (check0?.costMicros ?? 0),
+        usage: msg.usage,
+      };
       if (msg.stop_reason === "refusal") {
         // Nothing is saved and the helper's own question count is given back; the provider call itself is still
         // counted (it was answered, and billed).

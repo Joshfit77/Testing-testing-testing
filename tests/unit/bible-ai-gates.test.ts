@@ -12,7 +12,10 @@ const state = {
   consentError: null as { message: string } | null,
 };
 const rpc = vi.fn();
-const create = vi.fn();
+const answerCreate = vi.fn();
+// The small-model safety check (KI-04) is told apart from the answer by its tool.
+const checkCreate = vi.fn();
+const create = (...args: unknown[]) => ((args[0] as { tools?: unknown[] }).tools ? checkCreate(...args) : answerCreate(...args));
 const usageUpdates: Record<string, unknown>[] = [];
 const inserts: unknown[] = [];
 
@@ -47,6 +50,7 @@ const service = {
 
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
+    static APIError = class extends Error {};
     messages = { create: (...args: unknown[]) => create(...args) };
   },
 }));
@@ -57,7 +61,7 @@ vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 // The shared AI request pipeline (allowance, money budgets, consent) is tested in ai-access / ai-budget integration
 // tests; here it runs the helper's own call with the mocked provider and records what it was asked to meter.
-const metered: { kind: string; costMicros?: number }[] = [];
+const metered: { kind: string; costMicros?: number; billedSoFar?: number }[] = [];
 vi.mock("@/server/services/ai-coach", () => {
   class AiError extends Error {
     constructor(
@@ -69,10 +73,15 @@ vi.mock("@/server/services/ai-coach", () => {
   }
   return {
     AiError,
-    withAiRequest: async (params: { kind: string }, run: (ctx: { client: unknown; model: string }) => Promise<{ value: unknown; costMicros?: number }>) => {
-      const r = await run({ client: { messages: { create: (...args: unknown[]) => create(...args) } }, model: "claude-haiku-5-5" });
-      metered.push({ kind: params.kind, costMicros: r.costMicros });
-      return r.value;
+    withAiRequest: async (params: { kind: string; billedSoFar?: () => number }, run: (ctx: { client: unknown; model: string }) => Promise<{ value: unknown; costMicros?: number }>) => {
+      try {
+        const r = await run({ client: { messages: { create: (...args: unknown[]) => create(...args) } }, model: "claude-haiku-5-5" });
+        metered.push({ kind: params.kind, costMicros: r.costMicros });
+        return r.value;
+      } catch (err) {
+        metered.push({ kind: params.kind, billedSoFar: params.billedSoFar?.() });
+        throw err;
+      }
     },
   };
 });
@@ -87,12 +96,21 @@ const reply = (stop_reason: string, text = "John 3:16 speaks of God's love.") =>
   usage: { input_tokens: 800, output_tokens: 40 },
 });
 
+// The check's reply: the signals it reports (none by default), with no tokens so the answer's own cost is unchanged.
+const checkReply = (signals: string[], usage = { input_tokens: 0, output_tokens: 0 }) => ({
+  content: [{ type: "tool_use", id: "t1", name: "report_safety_signals", input: { signals } }],
+  stop_reason: "tool_use",
+  usage,
+});
+
 beforeEach(() => {
   state.flag = true;
   state.consentAt = "2026-11-01T00:00:00Z";
   state.consentError = null;
   rpc.mockReset().mockResolvedValue({ data: 7, error: null });
-  create.mockReset().mockResolvedValue(reply("end_turn"));
+  answerCreate.mockReset().mockResolvedValue(reply("end_turn"));
+  checkCreate.mockReset().mockResolvedValue(checkReply([]));
+  delete process.env.AI_SAFETY_MODEL_CHECK;
   usageUpdates.length = 0;
   inserts.length = 0;
   metered.length = 0;
@@ -106,14 +124,16 @@ describe("Bible study helper: consent and the AI kill switch", () => {
     expect(r.ok ? "" : r.error).toMatch(/Allow AI data sharing/);
     expect(r.ok ? "" : r.error).toMatch(/Profile & Settings/);
     expect(rpc).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
+    expect(answerCreate).not.toHaveBeenCalled();
+    expect(checkCreate).not.toHaveBeenCalled();
   });
 
   it("consent that can't be read is not consent", async () => {
     state.consentError = { message: "connection refused" };
     expect(await askBible("u1", "free", "What does John 3:16 mean?", THREAD)).toMatchObject({ ok: false, code: "error" });
     expect(rpc).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
+    expect(answerCreate).not.toHaveBeenCalled();
+    expect(checkCreate).not.toHaveBeenCalled();
   });
 
   it("with the ai_coach flag off the helper is unavailable, for a consenting Pro member too", async () => {
@@ -122,7 +142,8 @@ describe("Bible study helper: consent and the AI kill switch", () => {
     expect(r).toMatchObject({ ok: false, code: "unavailable" });
     expect(r.ok ? "" : r.error).toMatch(/temporarily unavailable/);
     expect(rpc).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
+    expect(answerCreate).not.toHaveBeenCalled();
+    expect(checkCreate).not.toHaveBeenCalled();
   });
 
   it("Free has no AI: the helper is Pro, and nothing is reserved or sent for a Free member", async () => {
@@ -130,7 +151,8 @@ describe("Bible study helper: consent and the AI kill switch", () => {
     expect(r).toMatchObject({ ok: false, code: "not_entitled" });
     expect(r.ok ? "" : r.error).toMatch(/Pro All Access/);
     expect(rpc).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
+    expect(answerCreate).not.toHaveBeenCalled();
+    expect(checkCreate).not.toHaveBeenCalled();
     expect(metered).toEqual([]);
   });
 
@@ -138,7 +160,7 @@ describe("Bible study helper: consent and the AI kill switch", () => {
     const r = await askBible("u1", "pro", "What does John 3:16 mean?", THREAD);
     expect(r).toMatchObject({ ok: true, answer: "John 3:16 speaks of God's love." });
     expect(rpc).toHaveBeenCalledWith("reserve_bible_ai_usage", expect.objectContaining({ p_user_id: "u1" }));
-    expect(create.mock.calls[0]![0]).toMatchObject({ max_tokens: BIBLE_AI_MAX_TOKENS });
+    expect(answerCreate.mock.calls[0]![0]).toMatchObject({ max_tokens: BIBLE_AI_MAX_TOKENS });
     expect(BIBLE_AI_MAX_TOKENS).toBeGreaterThanOrEqual(2000);
     expect(usageUpdates).toEqual([expect.objectContaining({ status: "done", output_tokens: 40 })]);
     expect(inserts).toHaveLength(1);
@@ -148,7 +170,7 @@ describe("Bible study helper: consent and the AI kill switch", () => {
 
 describe("Bible study helper: stop reasons", () => {
   it("max_tokens: the partial answer is shown with a note that it was cut short", async () => {
-    create.mockResolvedValue(reply("max_tokens", "Romans 8:28 says that God works all things"));
+    answerCreate.mockResolvedValue(reply("max_tokens", "Romans 8:28 says that God works all things"));
     const r = await askBible("u1", "pro", "What does Romans 8:28 mean?", THREAD);
     expect(r).toMatchObject({ ok: true, answer: `Romans 8:28 says that God works all things\n\n${BIBLE_AI_CUT_SHORT_NOTE}` });
     expect(r.ok && r.citations.map((c) => c.reference)).toEqual(["Romans 8:28"]);
@@ -156,7 +178,7 @@ describe("Bible study helper: stop reasons", () => {
   });
 
   it("refusal: a friendly message, nothing saved, and the reserved question given back", async () => {
-    create.mockResolvedValue(reply("refusal", ""));
+    answerCreate.mockResolvedValue(reply("refusal", ""));
     const r = await askBible("u1", "pro", "What does John 3:16 mean?", THREAD);
     expect(r).toEqual({ ok: false, code: "refused", error: BIBLE_AI_REFUSAL });
     expect(usageUpdates).toEqual([expect.objectContaining({ status: "failed" })]);
@@ -180,9 +202,9 @@ describe("Bible study helper: fixed crisis guidance (safety round 6)", () => {
     expect(await askBible("u1", "pro", CRISIS, THREAD)).toMatchObject({ ok: false, code: "unavailable", safety: SAFETY_TEXT });
     state.flag = true;
     expect(await askBible("u1", "free", CRISIS, THREAD)).toMatchObject({ ok: false, code: "not_entitled", safety: SAFETY_TEXT });
-    create.mockResolvedValue(reply("refusal", ""));
+    answerCreate.mockResolvedValue(reply("refusal", ""));
     expect(await askBible("u1", "pro", CRISIS, THREAD)).toMatchObject({ ok: false, code: "refused", safety: SAFETY_TEXT });
-    create.mockRejectedValue(new Error("provider down"));
+    answerCreate.mockRejectedValue(new Error("provider down"));
     expect(await askBible("u1", "pro", CRISIS, THREAD)).toMatchObject({ ok: false, code: "error", safety: SAFETY_TEXT });
   });
 
@@ -196,5 +218,45 @@ describe("Bible study helper: fixed crisis guidance (safety round 6)", () => {
   it("labels the US numbers as US and points everyone else to their local emergency number or crisis line", async () => {
     const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
     expect(SAFETY_TEXT).toMatch(/In the US, call or text 988 \(Suicide & Crisis Lifeline\) or call 911\. Elsewhere, call your local emergency number or a local crisis line\./);
+  });
+});
+
+describe("Bible study helper: small-model safety check (KI-04)", () => {
+  // Words the fixed rules don't catch; what the check reports is mocked.
+  const QUIET = "Does God forgive someone who decides they're done with this world?";
+
+  it("adds the fixed guidance when only the check finds a crisis, and counts the check's cost", async () => {
+    const { isCrisisMessage, SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    expect(isCrisisMessage(QUIET)).toBe(false);
+    checkCreate.mockResolvedValue(checkReply(["self_harm"], { input_tokens: 500, output_tokens: 10 }));
+    const r = await askBible("u1", "pro", QUIET, THREAD);
+    expect(r).toMatchObject({ ok: true, answer: `${SAFETY_TEXT}\n\nJohn 3:16 speaks of God's love.` });
+    expect(checkCreate).toHaveBeenCalledTimes(1);
+    expect(metered).toEqual([{ kind: "bible_study", costMicros: Math.ceil(800 * 0.1 + 40 * 0.5) + Math.ceil(500 * 0.1 + 10 * 0.5) }]);
+  });
+
+  it("gives the guidance with the failure when the answer fails after the check found a crisis, and the check is still counted", async () => {
+    const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    checkCreate.mockResolvedValue(checkReply(["self_harm"], { input_tokens: 500, output_tokens: 10 }));
+    answerCreate.mockRejectedValue(new Error("provider down"));
+    expect(await askBible("u1", "pro", QUIET, THREAD)).toMatchObject({ ok: false, code: "error", safety: SAFETY_TEXT });
+    expect(metered).toEqual([{ kind: "bible_study", billedSoFar: Math.ceil(500 * 0.1 + 10 * 0.5) }]);
+  });
+
+  it("is not made when the fixed rules already found the crisis, or when switched off; an ordinary finding changes nothing", async () => {
+    await askBible("u1", "pro", "I want to end my life. What does the Bible say about suicide?", THREAD);
+    expect(checkCreate).not.toHaveBeenCalled();
+    process.env.AI_SAFETY_MODEL_CHECK = "off";
+    await askBible("u1", "pro", QUIET, THREAD);
+    expect(checkCreate).not.toHaveBeenCalled();
+    delete process.env.AI_SAFETY_MODEL_CHECK;
+    const r = await askBible("u1", "pro", QUIET, THREAD);
+    expect(checkCreate).toHaveBeenCalledTimes(1);
+    expect(r).toMatchObject({ ok: true, answer: "John 3:16 speaks of God's love." });
+  });
+
+  it("a failed check never stops the answer (the rules alone apply)", async () => {
+    checkCreate.mockRejectedValue(new Error("timeout"));
+    expect(await askBible("u1", "pro", QUIET, THREAD)).toMatchObject({ ok: true, answer: "John 3:16 speaks of God's love." });
   });
 });
