@@ -33,6 +33,9 @@ export async function authenticateRequest(request: NextRequest): Promise<ApiAuth
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return { error: "unauthorized" };
+  // The same maximum sign-in age on the cookie path as on the website's pages (getCurrentUser) and the bearer path (SEC-08).
+  const cookieToken = (await supabase.auth.getSession()).data.session?.access_token;
+  if (sessionTooOld(cookieToken, Date.now(), sessionMaxAgeDays(process.env.SESSION_MAX_AGE_DAYS))) return { error: "unauthorized" };
   return { user: data.user, supabase, via: "cookie" };
 }
 

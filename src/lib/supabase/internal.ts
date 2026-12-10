@@ -8,7 +8,22 @@ import { publicEnv } from "@/lib/env";
  * SUPABASE_INTERNAL_URL. Every Supabase client keeps the one public address, so session cookies and signed file links
  * are the same on both sides. Unset everywhere else, where this does nothing.
  */
-const internalUrl = (process.env.SUPABASE_INTERNAL_URL ?? "").replace(/\/$/, "");
+const internalUrl = loopbackOnly((process.env.SUPABASE_INTERNAL_URL ?? "").replace(/\/$/, ""));
+
+/**
+ * The address only counts when it is on this machine (http or https to localhost, 127.0.0.1 or ::1), like the other
+ * test stand-ins: a mistaken or planted value can't send every server request, service key included, elsewhere (SEC-17).
+ */
+export function loopbackOnly(url: string): string {
+  if (!url) return "";
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^\[|\]$/g, "");
+    return (u.protocol === "http:" || u.protocol === "https:") && ["localhost", "127.0.0.1", "::1"].includes(host) ? url : "";
+  } catch {
+    return "";
+  }
+}
 
 /** `fetch` for server-side Supabase clients: the public address swapped for the internal one when a preview sets it. */
 export const serverSupabaseFetch: typeof fetch | undefined =

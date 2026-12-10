@@ -3,6 +3,7 @@ import { z } from "zod";
 import { MAX_QUESTION } from "@/lib/biblical-ai/config";
 import { authenticateRequest, planForAuth } from "@/server/api-auth";
 import { logError } from "@/server/log";
+import { readCapped } from "@/server/read-capped";
 import { BIBLICAL_AI_TIMEOUT_MS, askBiblicalAi, type AskResult } from "@/server/services/biblical-ai";
 
 export const dynamic = "force-dynamic";
@@ -21,25 +22,6 @@ const bodySchema = z.object({
   passage: z.string().max(60).nullish(),
   memberShared: z.string().max(2000).nullish(),
 });
-
-/** The body as text, or null once it passes `max` bytes (read in chunks, so a chunked body without a length can't be large). */
-async function readCapped(request: Request, max: number): Promise<string | null> {
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
 
 const STATUS: Record<string, number> = { unavailable: 503, consent_required: 403, not_entitled: 403, rate_limited: 429, quota: 429, invalid: 400, refused: 422, not_found: 404, cancelled: 499, timeout: 504, error: 500 };
 

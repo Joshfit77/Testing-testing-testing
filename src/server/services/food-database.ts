@@ -90,14 +90,21 @@ export function normalizeFdcFood(f: {
   };
 }
 
+/**
+ * The key travels in the X-Api-Key header (documented by api.data.gov, which fronts FoodData Central), never in the URL,
+ * so it can't end up in proxy, CDN or error logs that record addresses (SEC-18).
+ */
+function fdcHeaders(): HeadersInit {
+  return { Accept: "application/json", "X-Api-Key": serverEnv.usdaApiKey ?? "" };
+}
+
 export async function searchFoods(query: string): Promise<ExternalFood[]> {
   if (!serverEnv.usdaApiKey) throw new Error("Food search is not configured");
   const url = new URL(`${BASE}/foods/search`);
-  url.searchParams.set("api_key", serverEnv.usdaApiKey);
   url.searchParams.set("query", query);
   url.searchParams.set("pageSize", "20");
   url.searchParams.set("dataType", "Foundation,SR Legacy,Branded,Survey (FNDDS)");
-  const res = await fetch(url, { headers: { Accept: "application/json" }, next: { revalidate: 3600 } });
+  const res = await fetch(url, { headers: fdcHeaders(), next: { revalidate: 3600 } });
   if (!res.ok) throw new Error(`FoodData Central error ${res.status}`);
   const json = (await res.json()) as { foods?: Parameters<typeof normalizeFdcFood>[0][] };
   return (json.foods ?? []).map(normalizeFdcFood).filter((f): f is ExternalFood => f !== null);
@@ -106,8 +113,8 @@ export async function searchFoods(query: string): Promise<ExternalFood[]> {
 export async function getFood(fdcId: string): Promise<ExternalFood | null> {
   if (!serverEnv.usdaApiKey) throw new Error("Food search is not configured");
   if (!/^\d{1,10}$/.test(fdcId)) return null;
-  const res = await fetch(`${BASE}/food/${fdcId}?api_key=${encodeURIComponent(serverEnv.usdaApiKey)}&format=abridged`, {
-    headers: { Accept: "application/json" },
+  const res = await fetch(`${BASE}/food/${fdcId}?format=abridged`, {
+    headers: fdcHeaders(),
     next: { revalidate: 86400 },
   });
   if (!res.ok) return null;

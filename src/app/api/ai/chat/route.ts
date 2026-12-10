@@ -3,10 +3,17 @@ import { aiChatRequestSchema } from "@/lib/validation/schemas";
 import { authenticateRequest, planForAuth } from "@/server/api-auth";
 import { AI_ERROR_STATUS, AiError, coachTurn, type CoachEvent, type CoachTurnResult } from "@/server/services/ai-coach";
 import { logError } from "@/server/log";
+import { readCapped } from "@/server/read-capped";
 import { COACH_TURN_DEADLINE_MS } from "@/lib/coach/prompt";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
+
+/**
+ * Requests larger than this are refused before they are read (SEC-19). A 4,000-character message can reach about
+ * 24 KB as JSON (\u escapes), plus the other fields.
+ */
+const MAX_BODY_BYTES = 32_000;
 
 function errorBody(err: unknown): { status: number; body: { error: string; message: string }; retryAfter?: number } {
   if (err instanceof AiError) return { status: AI_ERROR_STATUS[err.code], body: { error: err.code, message: err.message }, retryAfter: err.retryAfterSeconds };
@@ -25,9 +32,12 @@ function errorBody(err: unknown): { status: number; body: { error: string; messa
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.error === "unauthorized" ? 401 : 403 });
+  if (Number(request.headers.get("content-length") ?? "0") > MAX_BODY_BYTES) return NextResponse.json({ error: "too_large" }, { status: 413 });
   let body: unknown;
   try {
-    body = await request.json();
+    const raw = await readCapped(request, MAX_BODY_BYTES);
+    if (raw === null) return NextResponse.json({ error: "too_large" }, { status: 413 });
+    body = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
