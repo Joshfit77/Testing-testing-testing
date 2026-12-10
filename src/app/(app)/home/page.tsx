@@ -65,7 +65,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const todayIso = isoDateInTz(new Date(), profile.timezone);
   // Read here only for the modules the member keeps on Home (each is a compact summary; none blocks the page on error).
   const shown = new Set(homeLayout({ goal: null, experience: null, daysPerWeek: null, sessionMinutes: null }, parseLayoutPrefs(profile.layout_prefs)));
-  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, readinessRes, journey, memberAwards, practices] = await Promise.all([
+  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, journey, memberAwards, practices, latestReport, lastNight] = await Promise.all([
     getUserPlan(user.id),
     getDashboardData(supabase, user.id, profile.timezone),
     getActiveProgram(supabase, user.id),
@@ -79,7 +79,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     supabase.from("water_entries").select("amount_ml").eq("user_id", user.id).eq("recorded_on", todayIso),
     supabase.from("nutrition_goals").select("water_ml").eq("user_id", user.id).maybeSingle(),
     loadReadingState(supabase, user.id).catch(() => null),
-    supabase.from("recovery_checkins").select("readiness_score, checked_on").eq("user_id", user.id).order("checked_on", { ascending: false }).limit(1).maybeSingle(),
     loadActiveJourney(supabase, user.id, profile.timezone).catch((err: unknown) => {
       logError("home.journey", err);
       return null;
@@ -96,37 +95,39 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           return null;
         })
       : null,
+    // Latest weekly report (for the card below) and last night's sleep: read with everything else, not after it.
+    supabase
+      .from("weekly_reports")
+      .select("week_start, read_at")
+      .eq("user_id", user.id)
+      .order("week_start", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then((r) => (r.data as { week_start: string; read_at: string | null } | null) ?? null, () => null),
+    // Last night's sleep: only after wellness consent, and never blocking the page.
+    profile.wellness_consent_at
+      ? listSleepSessions(supabase, user.id, { fromNight: addDays(todayIso, -1), toNight: todayIso })
+          .then((rows) => summarizeNights(rows)[0] ?? null)
+          .catch((err: unknown) => {
+            logError("home.sleep", err);
+            return null;
+          })
+      : null,
   ]);
   // Weekly report card: Pro sees the latest due report (built on open of the reports page); after Pro ends, past
   // reports stay readable, so the card stays while there are any. Nobody else sees an advert here.
   const reportsPro = hasFeature(plan, "weekly_reports");
-  const latestReport = await supabase
-    .from("weekly_reports")
-    .select("week_start, read_at")
-    .eq("user_id", user.id)
-    .order("week_start", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-    .then((r) => (r.data as { week_start: string; read_at: string | null } | null) ?? null, () => null);
   const duePeriod = latestDuePeriod(new Date(), profile.timezone);
   // One answer to "what should I read now?", shared with the Faith tab: today's journey passage, else the last chapter.
   const read = todayReadingLink(journey, reading);
-  // Last night's sleep: only after wellness consent, and never blocking the page.
-  const lastNight = profile.wellness_consent_at
-    ? await listSleepSessions(supabase, user.id, { fromNight: addDays(todayIso, -1), toNight: todayIso })
-        .then((rows) => summarizeNights(rows)[0] ?? null)
-        .catch((err: unknown) => {
-          logError("home.sleep", err);
-          return null;
-        })
-    : null;
   const answers = answersRes.data as { primary_goal: PrimaryGoal; experience: ExperienceLevel; days_per_week: number; session_minutes: number } | null;
   const name = profile.display_name ?? "Athlete";
   const firstName = name.trim().split(/\s+/)[0] || name;
   // The greeting follows the member's clock, like the reference screens ("Good morning, …").
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: profile.timezone }).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const readiness = readinessRes.data ? { score: readinessRes.data.readiness_score as number, on: readinessRes.data.checked_on as string } : null;
+  // The latest check-in, already read by getDashboardData (one query, not two).
+  const readiness = data.readiness ? { score: data.readiness.score, on: data.readiness.checkedOn } : null;
   const readinessToday = readiness?.on === todayIso || readiness?.on === isoDateInTz(new Date(Date.now() - 86400000), profile.timezone);
   const readinessLabel = !readiness || !readinessToday ? "Check in" : readinessBand(readiness.score) === "high" ? "Ready" : readinessBand(readiness.score) === "moderate" ? "Go easy" : "Rest";
   const verse = scriptureForDate(data.today);
