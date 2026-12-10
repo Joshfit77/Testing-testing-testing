@@ -37,3 +37,33 @@ The calculator shows Stage R as $0.17 because it rounds each row to the cent; th
 - Stage D's $13 is preserved. Stage E's cap is $23 (approved 8 December 2026 for Option 2).
 - No API credit is bought automatically. If the open row turns out to have spent more than the credit allows for, the
   ledger's own credit check refuses any run whose cap would pass it.
+
+## Addendum, 10 December 2026: the open row and today's ledger
+
+**Today's ledger** (`phase5-stage.ts --budget-check`, nothing sent): committed $20.8272 (P $0.8902, E $8.8480,
+D $8.0521, R $0.1657, V $1.6148, N $1.2564). Left of the $41 authorization: **$20.1728**. Left of the credit:
+$41.20 − $0.50 (the open row) − $20.8272 = **$19.8728**. The tables above are as of 8 December and are kept as written.
+
+**The open $0.50 row is still open.** It is not settled here and has not been moved, lowered or removed. What the
+evidence in this repository shows, for the founder's decision:
+
+- The run's log (Stage B, attempt 3, 5 December): the cache-check step started at 03:48:40 UTC and failed at 03:48:41
+  with `400 invalid_request_error`: "Too many strict tools (25). The maximum number of strict tools supported is 20"
+  (request id `req_011Chhtu6evgeoRhDFaMCtGk`). The next step is the $0.0573 done row.
+- At that commit the cache check sent its request straight through the Anthropic SDK (no budget proxy). The SDK does
+  not retry a 400, so exactly one request was sent, and it was rejected while the request was being validated, before
+  any model ran.
+- A request refused as invalid carries no usage; the project's own budget proxy counts every 4xx as not billed for the
+  same reason.
+
+So the evidence points to **$0 spent** by the open row. It is still evidence from logs, not from the provider's billing
+page, which is what this document asked for. The founder can close it either way:
+
+1. **Confirm on the usage page** (Anthropic Console, the evaluation key, 5 December 2026 about 03:45 to 03:55 UTC): the
+   window should show about $0.0573 and nothing more. Then the row is settled at $0 with that note.
+2. **Approve settling it at $0 on the log evidence above.**
+
+Either way settling it is a reviewed change: `LEDGER_FLOOR` refuses a hand change that lowers Stage B, so it is done
+in code with the founder's approval recorded in the commit, never by editing the results. Until then it holds $0.50,
+and the independent evaluation is priced inside the credit that remains with it held (see
+`EVALUATION-PROPOSAL-2026-12.md`).

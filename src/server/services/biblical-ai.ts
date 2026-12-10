@@ -37,7 +37,8 @@ import { bibleAiBlocked } from "@/server/services/bible-ai";
 import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
-import { planPassages, plannerEnabled } from "@/server/services/biblical-ai-passage-planner";
+import { plannerEnabled } from "@/server/services/biblical-ai-passage-planner";
+import { planAndCheckBeforeAnswer } from "@/server/services/biblical-ai-before-answer";
 
 /*
  * Narrow Gate Biblical AI (behind the strict flag `biblical_ai`). One question:
@@ -589,52 +590,43 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
         deepDowngrade = downgradeReason;
         usageId = await reserveQuestion(input.userId, limits);
         timer.mark("reserved");
-        // Passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): the everyday model suggests passages, checked
-        // against the BSB, and retrieval runs again with them. Its cost counts in this request's budget.
-        let planned = { costMicros: 0, inputTokens: 0, outputTokens: 0 };
-        if (plannerEnabled()) {
-          try {
-            const timedPlanner = timer.request("planner");
-            const p = await planPassages({ client, model: coachModelIds(process.env).fast, question, previous, signal: input.signal, timeoutMs: PLANNER_TIMEOUT_MS });
-            timedPlanner.done({ input: p.inputTokens, output: p.outputTokens, cacheRead: 0, cacheWrite: 0 });
-            planned = p;
-            spent += p.costMicros;
-            if (p.references.length) {
-              suggested = p.references;
-              scripture = retrieve();
-              userMessage = messageFor(scripture);
-            }
-          } catch (err) {
-            // Planning is an aid: if it fails, the answer goes ahead with retrieval alone (never on a cancel).
-            if (input.signal?.aborted) throw err;
-          }
-        }
-        // The small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off; src/lib/safety/model-check.ts): asked only
-        // when the rules found no crisis, inside this request (its cost counts here). It can add the crisis guidance,
-        // never remove it, and a failure leaves the rules alone.
-        let safetyChecked = { costMicros: 0, inputTokens: 0, outputTokens: 0 };
-        if (!crisis && safetyModelCheckEnabled()) {
-          const checkModel = coachModelIds(process.env).fast;
-          try {
-            const timedCheck = timer.request("safety_check");
-            const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: question, earlier: previous.slice(-2), shared: input.memberShared ?? null, signal: input.signal });
-            timedCheck.done({ input: c.inputTokens, output: c.outputTokens, cacheRead: 0, cacheWrite: 0 });
-            safetyChecked = c;
-            spent += c.costMicros;
-            if (c.crisis) {
-              crisis = held.crisis = true;
-              // The text for what the check found (self-harm, danger from others) as well as what the rules found.
-              safetyText = held.safetyText = safetyTextFor(question, input.memberShared, previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
-              sendCrisis();
-              // The passages and the message as for a crisis found by the rules (pure, nothing asked again).
-              scripture = retrieve();
-              userMessage = messageFor(scripture);
-            }
-          } catch (err) {
-            // Only a cancel reaches here; the check may have been billed.
-            spent += safetyCheckWorstCaseMicros(checkModel);
-            throw err;
-          }
+        // Before the answer, two small requests on the everyday model, sent at the same time and both finished before
+        // the answer is asked (biblical-ai-before-answer.ts, shared with the live evaluation; founder, 10 December 2026):
+        // - passage planning (off unless BIBLICAL_AI_PASSAGE_PLANNER=on): suggested passages, checked against the BSB;
+        // - the small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off; src/lib/safety/model-check.ts), asked
+        //   only when the rules found no crisis. It can add the crisis guidance, never remove it, and a failure leaves
+        //   the rules alone.
+        // Their costs count in this request's budget as each finishes; a cancel is passed on once both have settled.
+        const before = await planAndCheckBeforeAnswer({
+          client,
+          model: coachModelIds(process.env).fast,
+          question,
+          previous,
+          shared: input.memberShared ?? null,
+          planner: plannerEnabled(),
+          check: !crisis && safetyModelCheckEnabled(),
+          plannerTimeoutMs: PLANNER_TIMEOUT_MS,
+          signal: input.signal,
+          timer,
+          onCost: (c) => {
+            spent += c;
+          },
+          onCheckCrisis: (c) => {
+            crisis = held.crisis = true;
+            // The text for what the check found (self-harm, danger from others) as well as what the rules found.
+            safetyText = held.safetyText = safetyTextFor(question, input.memberShared, previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+            // Sent the moment the check answers, without waiting for the planner.
+            sendCrisis();
+          },
+        });
+        const planned = before.planner;
+        const safetyChecked = before.check ?? { costMicros: 0, inputTokens: 0, outputTokens: 0 };
+        if (planned.references.length) suggested = planned.references;
+        // Scripture and the message once, with the planner's passages and the crisis state together (pure, nothing
+        // asked again): what running the two one after the other ended with.
+        if (planned.references.length || before.check?.crisis) {
+          scripture = retrieve();
+          userMessage = messageFor(scripture);
         }
         input.onStatus?.("answering");
         const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content: userMessage }];

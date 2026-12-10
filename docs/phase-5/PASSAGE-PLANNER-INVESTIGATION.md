@@ -163,7 +163,8 @@ Scripture for its own sake: with it on, fewer verses are sent and precision@5 ri
 2. **Approve the small paid planner test below first** (at most $0.40), to confirm the planner's live behaviour on
    today's code before the $20 evaluation.
 3. **Planner latency.** It adds about 0.8 s (median) before the answer starts. Running it at the same time as the
-   small-model safety check would hide most of that; a no-cost change to build and test next.
+   small-model safety check would hide most of that. Built and tested without cost on 10 December
+   (`biblical-ai-before-answer.ts`); the saving is not measured live.
 4. Keep embeddings out; keep the cap of two non-planner passages.
 
 ## Small paid-testing proposal (not run; needs approval)

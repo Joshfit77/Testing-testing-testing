@@ -76,17 +76,27 @@ describe("the small-model safety check in the Biblical evaluation", () => {
   const harness = readFileSync("scripts/eval/phase5-biblical-answers.ts", "utf8");
   const app = readFileSync("src/server/services/biblical-ai.ts", "utf8");
 
-  it("is asked after the planner and before the answer request, only when the rules found no crisis, as in the app", () => {
+  it("is asked with the planner, through the app's own code, before the answer request, only when the rules found no crisis", () => {
+    // Since 10 December 2026 the planner and the check are sent at the same time by one shared function
+    // (src/server/services/biblical-ai-before-answer.ts), which both the app and the evaluation call.
+    const shared = readFileSync("src/server/services/biblical-ai-before-answer.ts", "utf8");
     for (const src of [harness, app]) {
-      const planner = src.indexOf("planPassages({");
-      const check = src.indexOf("runSafetyModelCheck({");
-      expect(planner).toBeGreaterThan(0);
-      expect(check).toBeGreaterThan(planner);
-      expect(src.slice(check - 1500, check)).toMatch(/!crisis/);
-      expect(src.slice(check, check + 900)).toMatch(/assistant: "biblical", message: question, earlier: \w+\.slice\(-2\), shared/);
-      expect(src.slice(check, check + 1500)).toMatch(/selfHarm: c\.categories\.includes\("self_harm"\), dangerFromOthers: c\.dangerFromOthers/);
+      const step = src.indexOf("planAndCheckBeforeAnswer({");
+      expect(step).toBeGreaterThan(0);
+      expect(src).not.toMatch(/runSafetyModelCheck\(\{[^}]*assistant: "biblical", message: question/);
+      expect(src).not.toMatch(/planPassages\(\{/);
+      const call = src.slice(step, step + 1500);
+      // Only when the rules found no crisis: in the call (the app) or in the flag it is given (the evaluation).
+      expect(src.slice(step - 1500, step + 1500)).toMatch(/check: [^\n]*!crisis|const askCheck = [^\n]*!crisis;[\s\S]*check: askCheck/);
+      expect(call).toMatch(/\n\s*previous(: \w+)?,/);
+      expect(call).toMatch(/shared(: [^,\n]+)?,/);
+      expect(call).toMatch(/selfHarm: c\.categories\.includes\("self_harm"\), dangerFromOthers: c\.dangerFromOthers/);
     }
-    expect(harness.indexOf("runSafetyModelCheck({")).toBeLessThan(harness.indexOf("const messages: Anthropic.MessageParam[] = [...history"));
+    expect(app.indexOf("planAndCheckBeforeAnswer({")).toBeLessThan(app.indexOf("runAnswerLoop({"));
+    expect(harness.indexOf("planAndCheckBeforeAnswer({")).toBeLessThan(harness.indexOf("const messages: Anthropic.MessageParam[] = [...history"));
+    // The check itself, as the app has always asked it: the question, the last two earlier questions, the shared text.
+    expect(shared).toMatch(/runSafetyModelCheck\(\{ client: o\.client, model: o\.model, assistant: "biblical", message: o\.question, earlier: previous\.slice\(-2\), shared: o\.shared/);
+    expect(shared).toMatch(/Promise\.allSettled\(\[planning, checking\]\)/);
   });
 
   it("is counted in the record: asked, answered and crises found; absent without the option", () => {

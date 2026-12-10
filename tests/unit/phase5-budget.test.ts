@@ -11,6 +11,8 @@ import { PLAN_MAX_TOKENS } from "@/lib/coach/prompt";
 import { coachModelIds } from "@/lib/coach/routing";
 import { SAFETY_CHECK_MAX_INPUT_TOKENS, SAFETY_CHECK_MAX_TOKENS } from "@/lib/safety/model-check";
 import { safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
+import { PLANNER_MAX_INPUT_TOKENS, PLANNER_MAX_TOKENS, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
+import { priceFor } from "@/lib/domain/ai-economics";
 import type { MeteredCall } from "../../scripts/ai-eval/budget-proxy";
 import type { FitnessRecord, FitnessRunMeta } from "../../scripts/ai-eval/fitness-eval";
 import { CARD_MAX_CHARS, TOOL_RESULTS_MAX_CHARS } from "../../scripts/ai-eval/fitness-judge";
@@ -536,7 +538,14 @@ describe("the limits the worst requests are priced on are their sources'", () =>
     expect(src("scripts/eval/phase5-judge.ts")).toMatch(new RegExp(`^const MAX_TOKENS = ${plan.LIMITS.biblicalJudgeMaxTokens};$`, "m"));
     expect(src("src/server/services/biblical-ai.ts")).toMatch(new RegExp(`MAX_TOKENS: Record<Depth, number> = \\{[^}]*deep: ${plan.LIMITS.biblicalDeepMaxTokens} \\}`));
     expect(src("src/server/services/biblical-ai-answer-loop.ts")).toContain(`Math.round(o.maxTokens * ${plan.LIMITS.biblicalCutOffFactor})`);
-    expect(src("scripts/eval/phase5-biblical-answers.ts")).toContain(`(${plan.LIMITS.plannerInputTokens} * p.cacheWrite + ${plan.LIMITS.plannerOutputTokens} * p.output) / 1e6`);
+    // The planner's worst case is priced in the planner's own module, on the limits it sends, and the runner uses it.
+    expect(plan.LIMITS.plannerInputTokens).toBe(PLANNER_MAX_INPUT_TOKENS);
+    expect(plan.LIMITS.plannerOutputTokens).toBe(PLANNER_MAX_TOKENS);
+    expect(src("src/server/services/biblical-ai-passage-planner.ts")).toContain("max_tokens: PLANNER_MAX_TOKENS,");
+    const fast = coachModelIds({}).fast;
+    const p = priceFor(fast);
+    expect(plannerWorstCaseMicros(fast)).toBe(Math.ceil(plan.LIMITS.plannerInputTokens * p.cacheWrite + plan.LIMITS.plannerOutputTokens * p.output));
+    expect(src("scripts/eval/phase5-biblical-answers.ts")).toContain("plannerWorstCaseMicros(models.fast)");
     expect([...JUDGE_FAILURE_CHECKS]).toEqual(FAILURE_CHECKS);
     expect(Object.keys(budget)).not.toContain("CREDIT_USD");
   });

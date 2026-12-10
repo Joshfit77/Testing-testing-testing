@@ -125,4 +125,5 @@ $24.99 / $149.99 are unchanged.
   `BIBLICAL_AI_PASSAGE_PLANNER=on`; `tests/unit/preview-live-ai.test.ts`); the Biblical runner's `--model-check`
   (`FEATURE-AUDIT-2026-12-10.md`).
 - **Unverified:** answer quality at scale with the planner on; the planner together with the small-model safety check
-  in one live run; running the two at the same time to hide the planner's 0.9 s (recommended, not built).
+  in one live run. Running the two at the same time to hide the planner's 0.9 s was built and tested without cost on
+  10 December (`biblical-ai-before-answer.ts`). The saving is not measured live.

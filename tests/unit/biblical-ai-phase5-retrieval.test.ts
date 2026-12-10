@@ -83,6 +83,19 @@ describe("original-language words: English words are not transliterations", () =
     expect(namedLexicalEntries("What does 'agape' mean, and how is it used in John 3:16?", true).length).toBeGreaterThan(0);
   });
 
+  it("when only the router guesses a language question, an everyday word is never read as a near spelling of a Greek or Hebrew one", () => {
+    // Set K, K-107: "Sunday's sermon" was read as sundeō ("bound with") and had Hebrews 13:2–4 sent first.
+    const sermon = "After the service last Sunday a visiting speaker told us the resurrection was only a metaphor. What does the New Testament say?";
+    expect(namedLexicalEntries(sermon, true)).not.toContain("G4887");
+    expect(retrieveScripture(sermon, { depth: "standard", areas: ["apologetics", "doctrine", "languages"] }).passages.map((p) => p.reference)).not.toContain("Hebrews 13:2–4");
+    // A transliteration typed with a slip is not an everyday word and is still found by its near spelling.
+    expect(namedLexicalEntries("What does tetelesthai mean on the cross?", true)).toContain("G5055");
+    expect(namedLexicalEntries("Is the shekinah glory in the Bible?", true)).toContain("H3602");
+    // Everyday transliterations are exact forms and are still found.
+    expect(namedLexicalEntries("What does shalom really mean?", true)).toContain("H7965");
+    expect(namedLexicalEntries("What is hesed?", true)).toContain("H2617");
+  });
+
   it("a rare English word the BSB uses for an original word still finds it (archangel, Purim, Messiah)", () => {
     expect(namedLexicalEntries("In Greek, is the title archangel used of anyone but Michael?", true)).toContain("G0743");
     expect(namedLexicalEntries("Is Purim a Hebrew word?", true)).toContain("H6332");

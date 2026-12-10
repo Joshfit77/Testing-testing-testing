@@ -110,3 +110,98 @@ check will allow. A $20.00 cap no longer fits. Two choices for the founder:
 
 Unchanged: the $1.90 monthly member budget, the $0.30 advanced-study hold, prices of $24.99 and $149.99, and scalable
 live budgets off.
+
+## Readiness check before approval (10 December 2026)
+
+Still **not started**. Nothing has been spent since Stage N, and the run needs the founder's separate written approval.
+
+### Does it test the app as members would get it?
+
+**Coach steps: yes.** They call the app's own `coachTurn`, which includes the rules check, the small-model safety check,
+enforcement, verification and metering.
+
+**Biblical steps: yes, for one question at a time.** This is now shown by a test, not just stated:
+
+- The runner and the app now call one shared function for the step before the answer:
+  `planAndCheckBeforeAnswer` (`src/server/services/biblical-ai-before-answer.ts`). It runs the passage planner and the
+  small-model safety check.
+- After that step, the runner uses the app's own code for the rest: retrieval, the message builder, the answer loop,
+  quotation checking and repair, validation and the fallback.
+- `tests/unit/biblical-ai-eval-parity.test.ts` runs five set K questions two ways:
+  - through `askBiblicalAi`, with the database and member checks replaced by test stand-ins;
+  - through the runner in stand-in mode.
+- The test then compares the request bodies sent to the provider. The planner request, the check request and the first
+  answer request are identical.
+- The test fails if they drift apart. A one-line change to the runner's depth made it fail.
+
+**What the evaluation does not exercise.** These parts are covered by their own unit and integration tests instead:
+
+- The member-account layer: allowance, kill switches, the app-wide budget, consent, and saving the conversation.
+- Earlier turns in a conversation. The app reads these from the database; the runner passes them in. The parity test
+  covers single questions only.
+- Approved knowledge documents. None are approved today, so both the app and the runner send none.
+
+### Planner and safety check now run at the same time (built and tested; the time saved is not yet measured live)
+
+Before this change, the app asked the planner first and then the check. Both now start together, and **the answer
+request is not sent until both have finished**.
+
+**What does not change:**
+
+- The rules check still runs first. When the rules already found a crisis, the model check is still skipped.
+- A crisis the check finds still sends the crisis guidance straight away. It does not wait for the planner.
+- The retrieval and the answer still use both results.
+- A failed or timed-out check still adds no crisis and does not block the answer, as before.
+- Every request is still metered.
+- One small change in counting: a planner request that is cut off mid-way is now counted at its worst-case cost.
+  Before, it was not counted.
+
+**Tests:** `tests/unit/biblical-ai-before-answer.test.ts` has 12 tests:
+
+- Both requests are sent before either answers.
+- A crisis found by the check is acted on before the planner finishes.
+- Failures and timeouts are handled as listed above.
+- Cancelling the request counts both requests at their worst case.
+- Through the real `askBiblicalAi`, the answer is sent only after both finish.
+
+With the old sequential code put back, the overlap test fails and the other 11 still pass. So the outcomes are the
+same and only the timing changed.
+
+**Expected saving: about 1 second per question.** That is roughly the shorter of the two requests (the check's median
+is about 0.95 s and the planner's about 0.9 s). This figure is not measured live; the evaluation's timings would
+measure it.
+
+**Cost:** unchanged, because the same two requests are sent. Before sending, the runner now sets aside both requests'
+worst-case cost.
+
+### Still to do before it can run (all no cost)
+
+1. **Not done:** separate agents write the fresh sets, which are then sealed.
+2. **Not done:**
+   - the coach stored-record seeding step;
+   - the code graders for canary words and crisis text.
+3. **Not done:** a stand-in rehearsal of every step, then the founder's written approval.
+
+### Final cost
+
+| | Expected | Strict maximum |
+| --- | --- | --- |
+| With Stage B's $0.50 row still open | **$17.90** | **$19.80** |
+| If the founder settles that row at $0 | $17.90 | $20.00 (crisis cap $1.20, Biblical injection cap $2.40) |
+
+**Where the maximum comes from.** It is the sum of the per-step caps in the table above, and each cap is enforced in
+code. Before each step starts, the ledger checks that the step's cap fits in what is left.
+
+**Room left:**
+
+- Today $19.8728 of the credit is left, so a $19.80 maximum leaves about $0.07 and no room for a targeted re-test.
+- With the row settled at $0, $20.3728 would be left, so a $20.00 maximum would leave about $0.37.
+
+Neither concurrency nor today's retrieval fix (K-107, below) changes any figure.
+
+**Unchanged:**
+
+- the $1.90 monthly member budget;
+- the $0.30 advanced-study hold;
+- prices of $24.99 and $149.99;
+- scalable live budgets, which stay off.

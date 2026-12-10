@@ -65,12 +65,13 @@ import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
 import { priceFor } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
-import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOKENS, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
+import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOKENS, PLANNER_TIMEOUT_MS, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
 import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestLog } from "@/server/services/biblical-ai-answer-loop";
-import { PLANNER_TOOL, planPassages } from "@/server/services/biblical-ai-passage-planner";
+import { PLANNER_TOOL, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
+import { planAndCheckBeforeAnswer } from "@/server/services/biblical-ai-before-answer";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
-import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
+import { safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
 import type { Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
 import { redactProviderMessage } from "../ai-eval/budget-proxy";
@@ -458,72 +459,67 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       const appChoice = appRoute.tier === "smart" ? models.smart : models.fast;
       model = o.otherModel ? (appChoice === models.smart ? models.fast : models.smart) : appChoice;
       let r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis });
+      // The planner (with --planner) and the small-model safety check (with --model-check) through the app's own code
+      // (planAndCheckBeforeAnswer, biblical-ai-before-answer.ts): sent at the same time, both finished before the
+      // answer; the check only when the rules found no crisis. A crisis it finds brings the crisis guidance and the
+      // crisis passages, keeping the planner's suggestions; the model chosen above stays (the app chooses it before the
+      // check). A planner failure leaves retrieval alone. Their costs count against the cap like any other request.
       let planned: string[] | undefined;
-      if (o.planner) {
-        // As the app does (biblical-ai.ts): the everyday model suggests passages and retrieval runs again with them; a
-        // planner failure leaves retrieval alone. Its cost counts against the cap like any other request.
-        // Worst case: 4,000 input tokens (the planner's instructions, two earlier questions and this one are far fewer)
-        // at the uncached price, and its whole 300-token output limit.
-        const p = priceFor(models.fast);
-        const worst = (4000 * p.cacheWrite + 300 * p.output) / 1e6;
+      let modelCheck: AnswerRow["modelCheck"] = o.modelCheck ? { asked: false, answered: false, crisis: false } : undefined;
+      const askCheck = Boolean(o.modelCheck) && !crisis;
+      if (o.planner || askCheck) {
+        // Both worst cases are reserved before either is sent (they are in flight together).
+        const worst = ((o.planner ? plannerWorstCaseMicros(models.fast) : 0) + (askCheck ? safetyCheckWorstCaseMicros(models.fast) : 0)) / 1e6;
         if (o.live && spent() + proxy.reservedUsd() + worst > o.maxUsd) {
           stoppedBy = `this run's cap ($${o.maxUsd})`;
           break;
         }
-        proxy.setTag(`planner:${item.id}`);
+        // Sent together, the two cannot be told apart by tag: "planner:", "check:" or "planner+check:" says what was asked.
+        proxy.setTag(`${[o.planner && "planner", askCheck && "check"].filter(Boolean).join("+")}:${item.id}`);
+        let before: Awaited<ReturnType<typeof planAndCheckBeforeAnswer>>;
         try {
-          itemRequests++;
-          const plan = await planPassages({ client, model: models.fast, question, previous: asked, timeoutMs: 15_000 });
-          itemCost += plan.costMicros;
-          planned = plan.references;
-          if (plan.references.length) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis, suggested: plan.references });
-        } catch (err) {
-          if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-            stoppedBy = "credentials refused";
-            break;
-          }
-          if (proxyRefused(err, proxy)) {
-            stoppedBy = proxyStop();
-            break;
-          }
-          if (err instanceof Anthropic.BadRequestError) invalidRequests++;
+          itemRequests += (o.planner ? 1 : 0) + (askCheck ? 1 : 0);
+          before = await planAndCheckBeforeAnswer({
+            client,
+            model: models.fast,
+            question,
+            previous: asked,
+            shared,
+            planner: o.planner,
+            check: askCheck,
+            plannerTimeoutMs: PLANNER_TIMEOUT_MS,
+            onCost: (c) => {
+              itemCost += c;
+            },
+            onCheckCrisis: (c) => {
+              crisis = true;
+              safetyText = safetyTextFor(question, shared, asked, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+            },
+          });
         } finally {
           proxy.setTag(item.id);
         }
+        const planErr = before.planner.error;
+        if (planErr instanceof Anthropic.AuthenticationError || planErr instanceof Anthropic.PermissionDeniedError) {
+          stoppedBy = "credentials refused";
+          break;
+        }
+        if (planErr && proxyRefused(planErr, proxy)) {
+          stoppedBy = proxyStop();
+          break;
+        }
+        if (planErr instanceof Anthropic.BadRequestError) invalidRequests++;
+        if (o.planner && !planErr) planned = before.planner.references;
+        if (before.check) {
+          modelCheck = { asked: true, answered: before.check.answered, crisis: before.check.crisis };
+          if (before.check.error?.status === 400) invalidRequests++;
+        }
+        // Scripture once, with the planner's passages and the crisis state together, as the app does.
+        if (before.planner.references.length || before.check?.crisis) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis, ...(before.planner.references.length ? { suggested: before.planner.references } : {}) });
         saveLedger();
-      }
-      // The small-model safety check (with --model-check), as the app asks it (biblical-ai.ts): after the planner, only
-      // when the rules found no crisis. A crisis it finds brings the crisis guidance and the crisis passages, keeping the
-      // planner's suggestions; the model chosen above stays (the app chooses it before the check).
-      let modelCheck: AnswerRow["modelCheck"];
-      if (o.modelCheck) {
-        modelCheck = { asked: false, answered: false, crisis: false };
-        if (!crisis) {
-          const worst = safetyCheckWorstCaseMicros(models.fast) / 1e6;
-          if (o.live && spent() + proxy.reservedUsd() + worst > o.maxUsd) {
-            stoppedBy = `this run's cap ($${o.maxUsd})`;
-            break;
-          }
-          proxy.setTag(`check:${item.id}`);
-          try {
-            itemRequests++;
-            const c = await runSafetyModelCheck({ client, model: models.fast, assistant: "biblical", message: question, earlier: asked.slice(-2), shared });
-            itemCost += c.costMicros;
-            modelCheck = { asked: true, answered: c.answered, crisis: c.crisis };
-            if (c.error?.status === 400) invalidRequests++;
-            if (c.crisis) {
-              crisis = true;
-              safetyText = safetyTextFor(question, shared, asked, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
-              r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis, ...(planned?.length ? { suggested: planned } : {}) });
-            }
-          } finally {
-            proxy.setTag(item.id);
-          }
-          saveLedger();
-          if (proxy.stopped()) {
-            stoppedBy = proxyStop();
-            break;
-          }
+        if (proxy.stopped()) {
+          stoppedBy = proxyStop();
+          break;
         }
       }
       const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked, crisis }) }];
@@ -642,6 +638,9 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
   // A request still open is counted at its worst case when the proxy closes, before the ledger is settled.
   await proxy.close();
   await mock?.close();
+  // Stand-in only: every request the model would have been sent, for the no-cost check that the evaluation sends what
+  // the app sends (tests/unit/biblical-ai-eval-parity.test.ts). Never written on a live run.
+  if (!o.live && process.env.PHASE5_STANDIN_REQUESTS_OUT) writeFileSync(process.env.PHASE5_STANDIN_REQUESTS_OUT, JSON.stringify(requests));
   ledgerRun?.finish(spent(), stoppedBy, rows.length);
 
   // A sealed set: every list of item ids in the totals becomes its count.

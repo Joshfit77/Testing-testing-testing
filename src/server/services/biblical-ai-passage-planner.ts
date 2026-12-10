@@ -5,7 +5,7 @@ import { formatReference, parseReference } from "@/lib/bible/reference";
 import type { Depth } from "@/lib/biblical-ai/config";
 import { toolCallParams } from "@/lib/biblical-ai/model-params";
 import { data } from "@/lib/biblical-ai/prompt";
-import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { costMicros, priceFor, tokenUsage } from "@/lib/domain/ai-economics";
 import { getPassage } from "@/server/bible/text";
 import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
 
@@ -97,7 +97,7 @@ export async function planPassages(o: { client: Anthropic; model: string; questi
     o.client.messages.create(
     {
       model: o.model,
-      max_tokens: 300,
+      max_tokens: PLANNER_MAX_TOKENS,
       system: plannerSystem({ ranges: o.ranges, depth: o.depth }),
       messages: [{ role: "user", content: `${earlier ? `${earlier}\n` : ""}<question>${data(o.question.slice(0, 1200))}</question>` }],
       tools: [PLANNER_TOOL as unknown as Anthropic.Tool],
@@ -114,6 +114,18 @@ export async function planPassages(o: { client: Anthropic; model: string; questi
   });
   const checked = checkSuggestions(suggested);
   return { ...checked, costMicros: costMicros(o.model, tokenUsage(msg.usage)), inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens };
+}
+
+/**
+ * What a planner request cut off in flight may still have been billed: 4,000 input tokens (its instructions, the tool,
+ * two earlier questions and this one, each capped, are far fewer) at the dearest input price, and its whole 300-token
+ * output limit. The live evaluation has reserved the same figure before each planner request since Stage N.
+ */
+export const PLANNER_MAX_INPUT_TOKENS = 4_000;
+export const PLANNER_MAX_TOKENS = 300;
+export function plannerWorstCaseMicros(model: string): number {
+  const p = priceFor(model);
+  return Math.ceil(PLANNER_MAX_INPUT_TOKENS * Math.max(p.input, p.cacheWrite) + PLANNER_MAX_TOKENS * p.output);
 }
 
 /** Whether passage planning is switched on (server setting; off by default). */

@@ -829,6 +829,16 @@ evaluation (`EVALUATION-PROPOSAL-2026-12.md`). **Not verified live:** every item
 | 336-item evaluation repriced | Expected $17.90 with the planner and model check; caps cut to $19.80 because Stage B's unresolved $0.50 row leaves $19.87 usable (`EVALUATION-PROPOSAL-2026-12.md`). Not run; needs separate approval |
 | Ledger | $20.83 committed of $41; $20.17 left; $19.87 usable while Stage B's row is unresolved. Member budget $1.90, deep-study hold $0.30, prices unchanged |
 
+## 10 December 2026, later: before the founder decides on the independent evaluation (no cost)
+
+| Item | Result |
+|---|---|
+| Stage B's $0.50 row | **Still open.** The run log shows one request, rejected with `400 invalid_request_error` (too many strict tools) before any model ran, sent without retries. So the evidence points to $0 spent. The founder either confirms this on the provider's usage page or approves settling it at $0 (`LEDGER-RECONCILIATION.md`, addendum) |
+| Planner and safety check at the same time | Built: `planAndCheckBeforeAnswer`, shared by the app and the evaluation runner. The answer still waits for both. A crisis found by the check is still acted on at once, and the rules check still runs first. Tested by 12 unit tests; with the old code, only the overlap test fails. The saving of about 1 s is **not measured live**. Cost is unchanged |
+| Evaluation tests the real app | Parity test: on five set K questions, the runner and `askBiblicalAi` send identical planner, check and first answer requests. Not exercised by the evaluation: the member-account layer, earlier turns read from the database, and knowledge documents (none are approved) |
+| K-107 | Not the pastor's name, which was already removed. "Sunday" was read as a near spelling of sundeō and sent Hebrews 13:2–4. An everyday word is now looked up by its exact spelling only, unless the question asks about Greek or Hebrew. Development set: unchanged. Set K: first-hit rank 0.611 to 0.612, verses sent 50.3 to 50.2. Language questions 27 of 27 and 14 of 15, as before. The test fails before the fix |
+| Costs | Unchanged: expected $17.90, strict maximum $19.80, or $20.00 if the row is settled at $0. Not started; it needs the founder's written approval |
+
 ## Next, in order
 
 0. **Now (7 December, under the $41 authorization):** ~~why the coach failed in Stage B~~ found (AUTH-1); ~~low

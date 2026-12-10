@@ -15,10 +15,10 @@ import { matchTopics, rankTopics, subjectText, withinWordings } from "@/lib/bibl
 import { centrality, spread } from "@/server/bible/cross-reference-graph";
 import { annotatedPassages } from "@/server/bible/annotated-passages";
 import { withoutPersonNames } from "@/server/bible/person-names";
-import { correctSpelling } from "@/server/bible/spelling";
+import { correctSpelling, isCommonWord } from "@/server/bible/spelling";
 import { getPassage, passageText } from "@/server/bible/text";
 import { aramaicEntries, crossReferences, isPersonOrPlaceName, occurrencesOfBase, originalVerse, wordFamily } from "@/server/bible/original-languages";
-import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, foldTransliteration, glossNames, isLoanword, isOwnSpelling, isOwnSpellingOf, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
+import { entriesForEnglish, entriesForGloss, entriesForWord, equivalentsAcrossLanguages, exactEntriesForWord, foldTransliteration, glossNames, isLoanword, isOwnSpelling, isOwnSpellingOf, keptInEnglish, shareMeaning } from "@/server/bible/original-terms";
 import { questionDistinctiveness, termWeight } from "@/server/bible/question-vocabulary";
 import { weighsTeacherOfToday } from "./biblical-ai-routing";
 import { bestPassages, chapterLength, documentFrequency, refOf, scoreVerses, verseIds, verseIndex, versesEchoed, versesQuoted } from "@/server/bible/verse-index";
@@ -275,7 +275,11 @@ export function namedLexicalEntries(question: string, languages: boolean, depth:
     if (english && !explicit) continue;
     const rendered = english ? entriesForEnglish(lower).slice(0, 3) : [];
     // Names of people and places ("Jushab-hesed") only when the question asks about a name.
-    const entries = entriesForWord(w).filter((e) => (asksName || !isPersonOrPlaceName(e.strong)) && (!english || isOwnSpellingOf(lower, e.strong) || glossNames(e.strong, lower) || rendered.includes(e.strong)));
+    // Where only the router guessed a language question, an everyday word is looked up by its exact spelling alone, never
+    // as a near spelling: "Sunday's sermon" is not sundeō, "bound with", and had Hebrews 13:2–4 sent first (Phase 5 set
+    // K, K-107). The transliterations members type ("agape", "shalom", "hesed") are exact forms and are kept.
+    const near = explicit || !isCommonWord(lower);
+    const entries = (near ? entriesForWord(w) : exactEntriesForWord(w)).filter((e) => (asksName || !isPersonOrPlaceName(e.strong)) && (!english || isOwnSpellingOf(lower, e.strong) || glossNames(e.strong, lower) || rendered.includes(e.strong)));
     for (const e of entries.slice(0, 2)) if (!found.includes(e.strong)) found.push(e.strong);
   }
   // "the Greek word for repentance", "repentance in Greek", "what Hebrew word is translated 'helper'".
