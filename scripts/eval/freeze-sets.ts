@@ -22,7 +22,8 @@ export interface FrozenSet {
   name: string;
   file: string;
   kind: SetKind;
-  role: "development" | "held-out" | "validation";
+  /** "stage-f": a Stage F sealed set (scripts/eval/stage-f-sets.ts), run once with --final-stage-f. */
+  role: "development" | "held-out" | "validation" | "stage-f";
   sealed: boolean;
   items: number;
   sha256: string;
@@ -57,7 +58,7 @@ interface Plan {
   authors: string;
   criteria: string;
   notes: string[];
-  sets: { name: string; kind: SetKind; role: FrozenSet["role"]; source: string }[];
+  sets: { name: string; kind: SetKind; role: Exclude<FrozenSet["role"], "stage-f">; source: string }[];
   /** Earlier sets in the same area: now regression or development sets. Paths are relative to `dir`. */
   earlier: { file: string; role: string; exposure: string }[];
   /** Earlier sets whose messages a new set must not repeat, as parsed rows. */

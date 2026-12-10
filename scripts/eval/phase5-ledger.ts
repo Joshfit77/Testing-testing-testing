@@ -40,9 +40,12 @@ const REPOSITORY_LEDGER = path.resolve(__dirname, "../..", LEDGER_PATH);
  * $4 of Stage E's unspent allocation (SUB_ALLOCATIONS), so Stages E and V together stay within Stage E's $23.
  * N (the passage planner evaluation, Parts A and B): the founder's approval of 9 December 2026, $1.40 in all, also out
  * of Stage E's unspent allocation, so Stages E, V and N together stay within Stage E's $23.
+ * F (the final independent evaluation, tests/fixtures/stage-f): proposed on 10 December 2026 at $19.80, paid out of what
+ * the authorization of 7 December has left (POOLED_ALLOCATIONS). Until the founder approves it and the approval is
+ * recorded there, Stage F is closed: no run of it can open (capProblem).
  * Stages never roll over.
  */
-export const STAGE_CAPS_USD = { B: 24, P: 3, E: 23, D: 13, R: 2, V: 4, N: 1.4 } as const;
+export const STAGE_CAPS_USD = { B: 24, P: 3, E: 23, D: 13, R: 2, V: 4, N: 1.4, F: 19.8 } as const;
 export type Stage = keyof typeof STAGE_CAPS_USD;
 export const STAGES = Object.keys(STAGE_CAPS_USD) as Stage[];
 
@@ -89,10 +92,23 @@ export const SUB_ALLOCATIONS: Partial<Record<Stage, { of: Stage; approvedOn: str
   },
 };
 
-/** The stages an authorization covers: its own, then every stage paid out of one of them (SUB_ALLOCATIONS). */
-export function coveredStages(auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER, subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS): Stage[] {
+/**
+ * Stages paid out of whatever the authorization has left, across its stages (not out of one stage's allocation, as
+ * SUB_ALLOCATIONS are), each approved by the founder in writing. Such a stage belongs to the authorization: its runs
+ * count against its own cap, the $41 and the credit with every other stage of it, so the allocations still total $41.
+ * Empty until an approval is recorded: Stage F (STAGE_CAPS_USD) is proposed, not approved, and is closed until its
+ * entry is added here with the founder's words, in a reviewed change.
+ */
+export const POOLED_ALLOCATIONS: Partial<Record<Stage, { approvedOn: string; quote: string }>> = {};
+
+/** The proposed Stage F allocation, for the budget check's "if it were approved" arithmetic only. It approves nothing. */
+export const PROPOSED_POOLED: Partial<Record<Stage, { approvedOn: string; quote: string }>> = { F: { approvedOn: "(not approved)", quote: "(proposed 10 December 2026; awaiting the founder's written approval)" } };
+
+/** The stages an authorization covers: its own, every stage paid out of one of them (SUB_ALLOCATIONS), then every stage paid out of what it has left (POOLED_ALLOCATIONS). */
+export function coveredStages(auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER, subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS, pools: Partial<Record<Stage, unknown>> = POOLED_ALLOCATIONS): Stage[] {
   const within = (Object.entries(subs) as [Stage, { of: Stage }][]).filter(([, v]) => auth.stages.includes(v.of)).map(([k]) => k);
-  return [...auth.stages, ...within.filter((st) => !auth.stages.includes(st))];
+  const pooled = Object.keys(pools) as Stage[];
+  return [...new Set([...auth.stages, ...within, ...pooled])];
 }
 
 /**
@@ -220,16 +236,16 @@ export function stageCommitted(ledger: Ledger, stage: Stage): number {
  * What the founder's authorization of 7 December has committed: stages P, E, D and R together, with every stage paid
  * out of one of them (Stage V, out of E: coveredStages), counted as stageCommitted.
  */
-export function authorizationCommitted(ledger: Ledger, auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER, subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS): number {
-  return coveredStages(auth, subs).reduce((sum, stage) => sum + stageCommitted(ledger, stage), 0);
+export function authorizationCommitted(ledger: Ledger, auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER, subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS, pools: Partial<Record<Stage, unknown>> = POOLED_ALLOCATIONS): number {
+  return coveredStages(auth, subs, pools).reduce((sum, stage) => sum + stageCommitted(ledger, stage), 0);
 }
 
 /**
  * What runs outside the authorization (Stage B) may still take from the founder's credit: each run still marked running,
  * at its cap less what it recorded. The credit of 7 December ($41.20) was read with that possibly not yet charged.
  */
-export function unsettledOutside(ledger: Ledger, auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER, subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS): number {
-  const covered = coveredStages(auth, subs);
+export function unsettledOutside(ledger: Ledger, auth: { stages: readonly Stage[] } = AUTHORIZATION_7_DECEMBER, subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS, pools: Partial<Record<Stage, unknown>> = POOLED_ALLOCATIONS): number {
+  const covered = coveredStages(auth, subs, pools);
   return ledger.runs.filter((r) => r.status === "running" && !(r.stage && covered.includes(r.stage))).reduce((sum, r) => sum + Math.max(0, r.capUsd - r.usd), 0);
 }
 
@@ -246,11 +262,12 @@ export function capProblem(
   capUsd: number,
   auth: { totalUsd: number; stages: readonly Stage[]; creditUsd?: number } = AUTHORIZATION_7_DECEMBER,
   subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS,
+  pools: Partial<Record<Stage, unknown>> = POOLED_ALLOCATIONS,
 ): string | null {
   if (!(capUsd > 0)) return "A live run needs a cap above zero.";
   const stageCap: number | undefined = (STAGE_CAPS_USD as Record<string, number>)[stage];
   if (stageCap === undefined) return `Stage ${stage} has no cap, so it cannot run.`;
-  const covered = coveredStages(auth, subs);
+  const covered = coveredStages(auth, subs, pools);
   if (!covered.includes(stage)) return `Stage ${stage} is closed: only stages ${auth.stages.join(", ")} of the founder's authorization of 7 December can run.`;
   const stageBefore = stageCommitted(ledger, stage);
   if (stageBefore + capUsd > stageCap + 1e-9) {
@@ -266,12 +283,12 @@ export function capProblem(
       return `Stage ${parent}'s $${parentCap} is shared with Stage ${sharing.join(" and ")} (paid out of it): together they have $${sharedBefore.toFixed(4)} committed, and this run's cap of $${capUsd} could pass it.`;
     }
   }
-  const authBefore = authorizationCommitted(ledger, auth, subs);
+  const authBefore = authorizationCommitted(ledger, auth, subs, pools);
   if (authBefore + capUsd > auth.totalUsd + 1e-9) {
     return `Stages ${covered.join(", ")} have $${authBefore.toFixed(4)} committed of the $${auth.totalUsd} the founder authorized on 7 December; this run's cap of $${capUsd} could pass it.`;
   }
   if (auth.creditUsd !== undefined) {
-    const outside = unsettledOutside(ledger, auth, subs);
+    const outside = unsettledOutside(ledger, auth, subs, pools);
     if (authBefore + capUsd > auth.creditUsd - outside + 1e-9) {
       return `Stages ${covered.join(", ")} have $${authBefore.toFixed(4)} committed; the founder's credit of 7 December ($${auth.creditUsd}) less $${outside.toFixed(4)} that Stage B's unsettled runs may still take leaves $${(auth.creditUsd - outside).toFixed(4)}, and this run's cap of $${capUsd} could pass it. Settle those runs from the provider's usage page first.`;
     }
@@ -308,12 +325,13 @@ export function plannedRunsCheck(
   planned: readonly { stage: Stage; id: string; capUsd: number }[],
   auth: { totalUsd: number; stages: readonly Stage[]; creditUsd?: number } = AUTHORIZATION_7_DECEMBER,
   subs: Partial<Record<Stage, { of: Stage }>> = SUB_ALLOCATIONS,
+  pools: Partial<Record<Stage, unknown>> = POOLED_ALLOCATIONS,
 ): PlannedRunsCheck {
   const usd = (x: number) => `$${x.toFixed(4)}`;
-  const covered = coveredStages(auth, subs);
+  const covered = coveredStages(auth, subs, pools);
   const committedByStage = Object.fromEntries(covered.map((st) => [st, stageCommitted(ledger, st)])) as Partial<Record<Stage, number>>;
-  const committedUsd = authorizationCommitted(ledger, auth, subs);
-  const unsettledOutsideUsd = unsettledOutside(ledger, auth, subs);
+  const committedUsd = authorizationCommitted(ledger, auth, subs, pools);
+  const unsettledOutsideUsd = unsettledOutside(ledger, auth, subs, pools);
   const credit = auth.creditUsd ?? Infinity;
   const remainingTotalUsd = auth.totalUsd - committedUsd;
   const remainingCreditUsd = credit - unsettledOutsideUsd - committedUsd;
@@ -323,7 +341,7 @@ export function plannedRunsCheck(
   let refused: string | null = null;
   const sim: Ledger = { runs: [...ledger.runs] };
   for (const p of planned) {
-    const problem = capProblem(sim, p.stage, p.capUsd, auth, subs);
+    const problem = capProblem(sim, p.stage, p.capUsd, auth, subs, pools);
     if (problem) {
       refused = `Stage ${p.stage}, step ${p.id} (cap $${p.capUsd}): ${problem}`;
       break;

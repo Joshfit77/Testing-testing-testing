@@ -242,7 +242,7 @@ describe("Phase 5 stage request", () => {
     expect(requestProblems({ ...good, stage: "E", capUsd: 23, approvedOn, approval: "Essential Live Evaluations — Indicative Allocation $23" }, "E")).toEqual(["stage E needs the founder's approval of 2026-12-08 or later, not of 2026-12-07"]);
     expect(STAGES.E).toBe(STAGE_E);
     // B (closed, for its record), P, R, E, D, V (the re-check of 9 December 2026) and N (the passage planner evaluation of 9 December 2026) have steps.
-    expect(Object.keys(STAGES).sort()).toEqual(["B", "D", "E", "N", "P", "R", "V"]);
+    expect(Object.keys(STAGES).sort()).toEqual(["B", "D", "E", "F", "N", "P", "R", "V"]);
   });
 
   it("accepts the founder's request for stage R, and refuses the same text for another stage, another cap or another amount", () => {

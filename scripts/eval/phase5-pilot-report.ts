@@ -110,6 +110,13 @@ export function stepRequests(file: string, o: { standIn: boolean }): { calls: Me
   const mode = meta?.mode ?? run?.mode ?? (rec.mode as string | undefined);
   if (!o.standIn && mode !== "live") throw new BudgetInputError(`${file} is not a live result (its mode is ${JSON.stringify(mode ?? null)}). Give --stand-in to read a rehearsal.`);
   const set = rec.set as { role?: string; name?: string } | undefined;
+  if (set?.role === "stage-f") {
+    // A Stage F sealed set: its step files keep request totals only (cost, tokens, failures; no item, answer or verdict).
+    // Anything that carries per-item records or calls is refused, so the money report can never read a sealed item.
+    if (Array.isArray(rec.records) || Array.isArray(rec.calls) || Array.isArray(rec.items)) throw new BudgetInputError(`${file} holds per-item results for the sealed ${String(set.name)} set. The report reads its request totals only.`);
+    if (rec.requests && typeof rec.requests === "object") return { totals: rec.requests as CallTotals };
+    throw new BudgetInputError(`${file} holds results for the sealed ${String(set.name)} set without request totals.`);
+  }
   if (set?.role && set.role !== "development") throw new BudgetInputError(`${file} holds results for the ${String(set.name)} set (${set.role}). The report reads development results only.`);
   if (Array.isArray(rec.records)) return { calls: (rec.records as { calls?: MeteredCall[] }[]).flatMap((r) => r.calls ?? []) };
   if (Array.isArray(rec.calls)) return { calls: rec.calls as MeteredCall[] };

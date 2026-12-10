@@ -67,3 +67,18 @@ Either way settling it is a reviewed change: `LEDGER_FLOOR` refuses a hand chang
 in code with the founder's approval recorded in the commit, never by editing the results. Until then it holds $0.50,
 and the independent evaluation is priced inside the credit that remains with it held (see
 `EVALUATION-PROPOSAL-2026-12.md`).
+
+## Before Stage F, 10 December 2026
+
+No new billing evidence: the provider's usage page cannot be read from this environment, and none has been supplied.
+So the open $0.50 row is **still held at its whole cap**. It was not lowered, removed or moved to make room. The
+evidence above (one request, rejected with a 400 during validation; no usage) still points to $0 spent.
+
+Stage F (the independent evaluation, `EVALUATION-PROPOSAL-2026-12.md`) is priced to fit with the row held:
+caps $19.80 against the $19.8728 of credit left, so it needs nothing from settling the row. The ledger refuses
+Stage F outright until the founder's approval is recorded (`POOLED_ALLOCATIONS` is empty), and with the approval it
+still holds the open row against the credit (tests/unit/stage-f.test.ts).
+
+To settle the row, the founder can read the Anthropic Console usage page for the evaluation key (5 December 2026,
+03:45 to 03:55 UTC) and say what it shows, or approve settling it at $0 on the log evidence. Either is recorded in a
+reviewed code change, never by editing the results.

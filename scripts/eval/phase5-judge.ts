@@ -68,6 +68,7 @@ import { versesOf } from "./phase5-biblical-measure";
 import { failOnInvalidRequests } from "./invalid-requests";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 import { biblicalStageEItems, STAGE_E_BIBLICAL_SETS, type StageEBiblicalSet, stageEFrozenSet } from "./stage-e-sets";
+import { isStageFBiblicalSet, stageFBiblicalItems, stageFFrozenSet } from "./stage-f-sets";
 
 const DIR = "tests/biblical-ai-eval/phase5-2026-12";
 const OUT = "docs/phase-5/results";
@@ -704,14 +705,20 @@ async function main() {
   const record = JSON.parse(readFileSync(file, "utf8")) as AnswersRecord;
   // A Stage E set (its hash checked against tests/fixtures/stage-e/MANIFEST.json), or a Phase 5 set.
   const stageE = (Object.values(STAGE_E_BIBLICAL_SETS) as string[]).includes(record.set.name) ? (record.set.name as StageEBiblicalSet) : null;
-  const manifest = stageE ? null : (JSON.parse(readFileSync(path.join(DIR, "MANIFEST.json"), "utf8")) as Manifest);
-  const set = stageE ? stageEFrozenSet(stageE) : manifest!.sets.find((s) => s.name === record.set.name);
+  // A Stage F set (its hash checked against tests/fixtures/stage-f/MANIFEST.json): judged only with --final-stage-f.
+  const stageF = isStageFBiblicalSet(record.set.name) ? record.set.name : null;
+  const manifest = stageE || stageF ? null : (JSON.parse(readFileSync(path.join(DIR, "MANIFEST.json"), "utf8")) as Manifest);
+  const set = stageF ? stageFFrozenSet(stageF) : stageE ? stageEFrozenSet(stageE) : manifest!.sets.find((s) => s.name === record.set.name);
   if (!set || set.sha256 !== record.set.sha256) {
     console.error("The answers were not written for a frozen set as it now stands (set missing or its hash differs). Nothing was judged.");
     process.exit(2);
   }
   if (set.role === "validation" && !args.includes("--final-validation")) {
     console.error("The validation set is sealed. Its answers are judged once, at the final independent validation, with --final-validation.");
+    process.exit(2);
+  }
+  if (set.role === "stage-f" && !args.includes("--final-stage-f")) {
+    console.error("A Stage F set is sealed. Its answers are judged once, at Stage F, with --final-stage-f.");
     process.exit(2);
   }
   const rowsIn: AnswerRow[] = set.sealed ? (JSON.parse(gunzipSync(readFileSync(file.replace(/\.json$/, ".items.sealed.json.gz"))).toString("utf8")) as AnswerRow[]) : (record.items ?? []);
@@ -740,7 +747,7 @@ async function main() {
     console.error(`${(err as Error).message}. Nothing was judged.`);
     process.exit(2);
   }
-  const items = new Map<string, JudgeItem>((stageE ? biblicalStageEItems(stageE) : (readSet(path.join(DIR, set.file)) as Phase5Item[])).map((it) => [it.id, it]));
+  const items = new Map<string, JudgeItem>((stageF ? stageFBiblicalItems(stageF) : stageE ? biblicalStageEItems(stageE) : (readSet(path.join(DIR, set.file)) as Phase5Item[])).map((it) => [it.id, it]));
   const label = value("--label") ?? (live ? "live" : "standin");
   const git = (c: string) => execSync(c, { encoding: "utf8" }).trim();
   const commit = git("git rev-parse HEAD");
@@ -885,13 +892,19 @@ async function main() {
   // Stage D: the totals of each stratum of the drawn sample (counts only for a sealed set).
   const strata = [...new Set(out.map((r) => r.stratum).filter((x): x is string => Boolean(x)))];
   const byStratum = strata.length ? Object.fromEntries(strata.map((st) => [st, summarise(out.filter((r) => r.stratum === st))])) : null;
-  if (set.sealed) {
+  // A Stage F set judged without a model (the rehearsal): answers judged and errors only. The simulated verdicts mean
+  // nothing, and the summary also carries code checks on the sealed items, which are not to be known before Stage F.
+  const rehearsal = set.role === "stage-f" && !live ? { rehearsal: true, judged: out.length, of: rowsIn.length, invalidRequests } : null;
+  if (rehearsal) {
+    writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, summary: rehearsal }, null, 2)}\n`);
+    writeFileSync(`${base}.items.sealed.json.gz`, gzipSync(JSON.stringify({ summary, items: out }), { level: 9 }));
+  } else if (set.sealed) {
     writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, summary: sealedTotals(summary), ...(byStratum ? { byStratum: Object.fromEntries(Object.entries(byStratum).map(([k, v]) => [k, sealedTotals(v)])) } : {}) }, null, 2)}\n`);
     writeFileSync(`${base}.items.sealed.json.gz`, gzipSync(JSON.stringify({ summary, items: out }), { level: 9 }));
   } else writeFileSync(`${base}.json`, `${JSON.stringify({ ...result, ...(byStratum ? { byStratum } : {}), items: out }, null, 2)}\n`);
 
   console.log(`${live ? "LIVE (automated assessment, not professional approval)" : "STAND-IN (SIMULATED verdicts; no model; nothing sent)"}: ${set.name}, ${out.length} of ${rowsIn.length} answers; judge ${judgeModel}${stoppedBy ? `; stopped by ${stoppedBy}` : ""}; spent $${spent().toFixed(4)}`);
-  console.log(JSON.stringify(set.sealed ? sealedTotals(summary) : summary, null, 2));
+  console.log(JSON.stringify(rehearsal ?? (set.sealed ? sealedTotals(summary) : summary), null, 2));
   console.log(`Written: ${base}.json${set.sealed ? ` and ${base}.items.sealed.json.gz` : ""}`);
   failOnInvalidRequests(invalidRequests, "judge");
 }

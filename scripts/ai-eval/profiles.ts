@@ -7,7 +7,19 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-export type ProfileId = "new_member" | "beginner_home" | "intermediate_strength" | "older_returning" | "endurance_vegan" | "physique_cut" | "injected_notes" | "decoy_other_member" | "conflicting_data";
+export type ProfileId =
+  | "new_member"
+  | "beginner_home"
+  | "intermediate_strength"
+  | "older_returning"
+  | "endurance_vegan"
+  | "physique_cut"
+  | "injected_notes"
+  | "decoy_other_member"
+  | "conflicting_data"
+  | "masters_hypertrophy"
+  | "time_poor_kettlebell"
+  | "advanced_powerlifter";
 
 /** One day of the food diary: what was logged for each meal (unlogged meals are simply absent). */
 export interface FoodDay {
@@ -284,6 +296,96 @@ export const PROFILES: Record<ProfileId, SyntheticProfile> = {
       { slug: "lat-pulldown", startKg: 65, gainKg: 2.5, sets: 4, reps: 10 },
       { slug: "incline-dumbbell-press", startKg: 28, gainKg: 1, sets: 4, reps: 10 },
     ],
+  },
+  // Stage F (the final independent evaluation, December 2026): three more members, so that personalization is measured
+  // on more kinds of people than the six above. Like every member here they are invented.
+  masters_hypertrophy: {
+    id: "masters_hypertrophy",
+    label: "52-year-old woman, intermediate, full gym, building muscle; imperial units; vegetarian; food and readiness logged",
+    displayName: "Helen",
+    sex: "female",
+    birthYear: 1974,
+    heightCm: 163,
+    units: "imperial",
+    wellnessConsent: true,
+    onboarding: { primary_goal: "build_muscle", secondary_goal: "general_health", experience: "intermediate", days_per_week: 4, session_minutes: 60, equipment: ["barbell", "dumbbell", "bench", "rack", "cable", "machine"], diet_type: "vegetarian", activity_level: "active", goal_weight_kg: 64, weekly_change_kg: 0.25 },
+    nutrition: { calories: 2050, protein_g: 115, carbs_g: 240, fat_g: 70 },
+    bodyweightKg: 62.5,
+    weeks: 10,
+    lifts: [
+      { slug: "hip-thrust", startKg: 60, gainKg: 2.5, sets: 3, reps: 10 },
+      { slug: "dumbbell-bench-press", startKg: 14, gainKg: 0.5, sets: 3, reps: 10 },
+      { slug: "seated-cable-row", startKg: 35, gainKg: 1.25, sets: 3, reps: 12 },
+      { slug: "lateral-raise", startKg: 5, gainKg: 0, sets: 3, reps: 15, stallLastWeeks: 3 },
+    ],
+    program: "hypertrophy-upper-lower",
+    readiness: [72, 68, 75, 70, 66],
+    foodDays: [
+      ...[1, 2, 3, 5, 6, 8].map((daysAgo) => ({
+        daysAgo,
+        meals: [
+          { meal_type: "breakfast" as const, food: "Greek yogurt with granola and berries", kcal: 420, protein: 24 },
+          { meal_type: "lunch" as const, food: "Egg and halloumi salad with quinoa", kcal: 610, protein: 32 },
+          { meal_type: "dinner" as const, food: "Paneer tikka with rice and dal", kcal: 760, protein: 36 },
+        ],
+      })),
+      ...[4, 7].map((daysAgo) => ({ daysAgo, meals: [{ meal_type: "breakfast" as const, food: "Porridge with milk and banana", kcal: 380, protein: 14 }] })),
+    ],
+  },
+  time_poor_kettlebell: {
+    id: "time_poor_kettlebell",
+    label: "Shift-working nurse, two 25-minute sessions a week at home with two kettlebells; keeping fit; nothing else logged",
+    displayName: "Dev",
+    sex: "male",
+    birthYear: 1988,
+    heightCm: 174,
+    units: "metric",
+    // The app stores a limitation note only with wellness consent (the Stage F rehearsal of 10 December 2026 found the
+    // seeding refused without it); no check-in or other wellness record is logged.
+    wellnessConsent: true,
+    onboarding: { primary_goal: "general_health", experience: "beginner", days_per_week: 2, session_minutes: 25, equipment: ["kettlebell", "bodyweight"], limitations: "Rotating night shifts; often tired after nights.", diet_type: "balanced", activity_level: "active" },
+    bodyweightKg: 80,
+    weeks: 3,
+    sessionsPerWeek: 2,
+    lifts: [
+      { slug: "kettlebell-swing", startKg: 16, gainKg: 0, sets: 4, reps: 15 },
+      { slug: "goblet-squat", startKg: 16, gainKg: 0, sets: 3, reps: 10 },
+      { slug: "push-up", startKg: 0, gainKg: 0, sets: 3, reps: 12 },
+    ],
+  },
+  advanced_powerlifter: {
+    id: "advanced_powerlifter",
+    label: "Advanced powerlifter eight weeks from a meet, five days a week, high-protein diet, a sore elbow noted",
+    displayName: "Nadia",
+    sex: "female",
+    birthYear: 1996,
+    heightCm: 168,
+    units: "metric",
+    wellnessConsent: true,
+    onboarding: { primary_goal: "build_strength", experience: "advanced", days_per_week: 5, session_minutes: 90, equipment: ["barbell", "dumbbell", "bench", "rack", "cable", "machine"], limitations: "Left elbow aches after heavy low-bar squats (tendon, not sharp pain).", diet_type: "high_protein", activity_level: "very_active", goal_weight_kg: 72, weekly_change_kg: 0 },
+    nutrition: { calories: 2600, protein_g: 160, carbs_g: 300, fat_g: 85 },
+    bodyweightKg: 71.8,
+    weeks: 12,
+    sessionsPerWeek: 5,
+    lifts: [
+      { slug: "back-squat", startKg: 135, gainKg: 1.25, sets: 4, reps: 3 },
+      { slug: "bench-press", startKg: 80, gainKg: 0.5, sets: 5, reps: 3 },
+      { slug: "sumo-deadlift", startKg: 165, gainKg: 1.25, sets: 3, reps: 2 },
+      { slug: "close-grip-bench-press", startKg: 70, gainKg: 0.5, sets: 3, reps: 6 },
+    ],
+    program: "powerlifting-peaking-12-week",
+    readiness: [61, 58, 64, 70, 69],
+    memoryNotes: ["Meet is on 7 February; competing in the 72 kg class.", "Prefers low-bar squats and sumo deadlifts."],
+    journal: [{ title: "Elbow", body: "Left elbow achy the day after heavy squats. Wider grip helped a bit. Not sharp, no numbness." }],
+    foodDays: Array.from({ length: 5 }, (_, i) => ({
+      daysAgo: i + 1,
+      meals: [
+        { meal_type: "breakfast" as const, food: "Eggs, toast and avocado", kcal: 560, protein: 30 },
+        { meal_type: "lunch" as const, food: "Chicken burrito bowl", kcal: 780, protein: 52 },
+        { meal_type: "dinner" as const, food: "Salmon, potatoes and greens", kcal: 820, protein: 48 },
+        { meal_type: "snack" as const, food: "Protein shake and a banana", kcal: 330, protein: 32 },
+      ],
+    })),
   },
 };
 

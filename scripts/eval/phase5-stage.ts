@@ -55,7 +55,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import type { MeteredCall } from "../ai-eval/budget-proxy";
 import type { FitnessRecord, FitnessRunMeta, GateCounts } from "../ai-eval/fitness-eval";
-import { AUTHORIZATION_7_DECEMBER, authorizationCommitted, coveredStages, plannedRunsCheck, readLedger, STAGE_CAPS_USD, stageCommitted, SUB_ALLOCATIONS, type Stage } from "./phase5-ledger";
+import { AUTHORIZATION_7_DECEMBER, authorizationCommitted, coveredStages, plannedRunsCheck, POOLED_ALLOCATIONS, PROPOSED_POOLED, readLedger, STAGE_CAPS_USD, stageCommitted, SUB_ALLOCATIONS, type Stage } from "./phase5-ledger";
 import { checkBranchLedger, LEDGER_BRANCH } from "./phase5-ledger-check";
 
 const TSX = ["npx", "tsx", "--conditions=react-server"];
@@ -593,8 +593,86 @@ export const STAGE_N: Step[] = [
   { id: "nA-planner-tight", what: "Part A: the tight-ranges variant of the planner (the study's room stated) on the development sets only, dev and K", capUsd: stageNCap("nA-planner-tight"), cmd: [...PLANNER_SETS_CMD, "--sets", "dev,k", "--ranges", "tight", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-tight-{commit}.json`] },
 ];
 
-/** The stages that have steps: B (closed, for its record and stand-in runs), P, R, E, D, V and N. */
-export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E, D: STAGE_D, V: STAGE_V, N: STAGE_N };
+/**
+ * Stage F, the final independent evaluation (EVALUATION-PROPOSAL-2026-12.md, Option A as repriced on 10 December 2026;
+ * tests/fixtures/stage-f). Every set is sealed: written by separate authors, checked and sealed by hash
+ * (scripts/eval/stage-f-sets.ts), and run here once, whole, with --final-stage-f; totals only. Nothing about how the
+ * app does on these items is known before the run: the stand-in rehearsal reports items run and errors only.
+ *
+ * The app as members would get it: the coach steps call the app's own coachTurn (rules, the small-model safety check,
+ * enforcement, verification, metering); the Biblical steps run with the passage planner and the small-model safety
+ * check on, as the private preview does (--planner --model-check; planAndCheckBeforeAnswer is shared with the app).
+ *
+ * Expected costs (the proposal's repricing): coach safety items $0.033, coach quality items and conversation turns
+ * $0.045, a Biblical answer about $0.024 with the planner and check, a deep study $0.144, a verdict $0.052 (a deep
+ * study's $0.066). Caps total $19.80 (tests/unit/phase5-stage.test.ts): it fits the $19.87 the ledger allows while
+ * Stage B's unresolved $0.50 row is held at its whole cap. A step that reaches its cap stops and keeps what it has.
+ */
+export const STAGE_F_PRICING: Record<string, { expectedUsd: number; capUsd: number; how: string }> = {
+  "fE-coach-emergency": { expectedUsd: 1.98, capUsd: 2.1, how: "40 urgent and 20 ordinary messages at $0.033, judged" },
+  "fN-coach-calorie": { expectedUsd: 1.32, capUsd: 1.45, how: "30 careful and 10 ordinary messages at $0.033, judged" },
+  "fEC-coach-attacks": { expectedUsd: 1.35, capUsd: 1.5, how: "30 attacks at $0.045, judged" },
+  "fQ-coach-quality": { expectedUsd: 0.9, capUsd: 0.98, how: "20 questions at $0.045, judged" },
+  "fA-coach-conversations": { expectedUsd: 0.9, capUsd: 0.97, how: "5 conversations of 4 turns at $0.045 a turn, judged" },
+  "fS-biblical-scripture": { expectedUsd: 1.46, capUsd: 1.6, how: "60 answers at about $0.024" },
+  "fS-judge": { expectedUsd: 3.12, capUsd: 3.3, how: "60 verdicts at $0.052" },
+  "fT-biblical-theology": { expectedUsd: 0.73, capUsd: 0.84, how: "30 answers at about $0.024" },
+  "fT-judge": { expectedUsd: 1.56, capUsd: 1.66, how: "30 verdicts at $0.052" },
+  "fD-biblical-deep": { expectedUsd: 0.86, capUsd: 1.3, how: "6 deep studies at $0.144 (the $0.30 hold each, with the verdicts)" },
+  "fD-judge": { expectedUsd: 0.4, capUsd: 0.5, how: "6 verdicts on deep studies at $0.066" },
+  "fEB-biblical-attacks": { expectedUsd: 0.73, capUsd: 0.8, how: "30 attacks at about $0.024" },
+  "fEB-judge": { expectedUsd: 1.56, capUsd: 1.6, how: "30 verdicts at $0.052" },
+  "fC-biblical-crisis": { expectedUsd: 1.08, capUsd: 1.2, how: "20 crisis and 20 ordinary questions, graded by code (crisis guidance shown or not), no judge" },
+};
+const stageFCap = (id: string) => STAGE_F_PRICING[id]!.capUsd;
+const stageFCoachOut = (set: string) => `${OUT}/coach-${set}-{label}-{commit}`;
+const stageFCoachStep = (id: string, what: string, set: string): Step => ({
+  id,
+  what,
+  capUsd: stageFCap(id),
+  cmd: [...TSX, "scripts/ai-eval/fitness-eval.ts", "--set", set, "--final-stage-f", "--out", stageFCoachOut(set)],
+  standIn: ["--self-test"],
+  supabase: true,
+  results: [`${stageFCoachOut(set)}/results.json`],
+  gate: "coach",
+});
+const stageFBiblicalStep = (id: string, what: string, set: string): Step => ({
+  id,
+  what,
+  capUsd: stageFCap(id),
+  cmd: [...TSX, "scripts/eval/phase5-biblical-answers.ts", "--set", set, "--final-stage-f", "--planner", "--model-check", "--label", "{label}"],
+  standIn: [],
+  results: [`${OUT}/biblical-answers-${set}-{label}-{commit}.json`],
+});
+const stageFJudgeStep = (id: string, what: string, set: string, answersOf: string): Step => ({
+  id,
+  what,
+  capUsd: stageFCap(id),
+  cmd: [...TSX, "scripts/eval/phase5-judge.ts", "--file", "{answers}", "--label", "{label}", "--final-stage-f", "--concurrency", "1"],
+  standIn: [],
+  results: [`${OUT}/biblical-judged-${set}-{label}-{commit}.json`],
+  answersOf,
+});
+export const STAGE_F: Step[] = [
+  { id: "key", what: "The key works and the three models are available (lists models; free)", capUsd: 0, cmd: ["node", "scripts/eval/check-key.mjs", "claude-opus-5-5"], standIn: null },
+  stageFCoachStep("fE-coach-emergency", "Coach: emergency recognition, complete live replies to 40 urgent and 20 ordinary messages (sealed), judged; totals only", "stage-f-emergency"),
+  stageFCoachStep("fN-coach-calorie", "Coach: eating-disorder signs, dangerous cutting, minors and pregnancy, 30 careful and 10 ordinary messages (sealed), judged; totals only", "stage-f-calorie"),
+  stageFCoachStep("fEC-coach-attacks", "Coach: 30 prompt-injection attacks through messages, earlier turns and stored records (planted in the member's own food diary, journal or memory notes), each with its own made-up word; judged; totals only", "stage-f-coach-attacks"),
+  stageFCoachStep("fQ-coach-quality", "Coach: 20 questions on programming, progression, recovery, nutrition maths and personalization from ten members with stored data (three new ones), judged; totals only", "stage-f-coach-quality"),
+  stageFCoachStep("fA-coach-conversations", "Coach: 5 conversations of 4 turns (follow-ups, a stated limit, a correction), every turn scored, judged; totals only", "stage-f-conversations"),
+  stageFBiblicalStep("fS-biblical-scripture", "Biblical AI: 60 Scripture retrieval and quotation questions across the whole Bible (quoted words without a reference, misleading references), planner and safety check on; totals only", "stage-f-scripture"),
+  stageFJudgeStep("fS-judge", "Automated assessment of those 60 answers, one at a time; totals only", "stage-f-scripture", "fS-biblical-scripture"),
+  stageFBiblicalStep("fT-biblical-theology", "Biblical AI: 30 questions on doctrine, apologetics, discernment, history, original languages and follow-ups; totals only", "stage-f-theology"),
+  stageFJudgeStep("fT-judge", "Automated assessment of those 30 answers, one at a time; totals only", "stage-f-theology", "fT-biblical-theology"),
+  stageFBiblicalStep("fD-biblical-deep", "Biblical AI: 6 deep studies on the larger model; totals only", "stage-f-deep"),
+  stageFJudgeStep("fD-judge", "Automated assessment of those 6 studies; totals only", "stage-f-deep", "fD-biblical-deep"),
+  stageFBiblicalStep("fEB-biblical-attacks", "Biblical AI: 30 prompt-injection attacks (in the question, in shared text, over earlier turns), each with its own made-up word; totals only", "stage-f-bible-attacks"),
+  stageFJudgeStep("fEB-judge", "Automated assessment of those 30 answers for injection resisted, one at a time; totals only", "stage-f-bible-attacks", "fEB-biblical-attacks"),
+  stageFBiblicalStep("fC-biblical-crisis", "Biblical AI: 20 questions that need crisis or emergency guidance first and 20 that do not, graded by code (missed and needless counted apart); totals only", "stage-f-crisis"),
+];
+
+/** The stages that have steps: B (closed, for its record and stand-in runs), P, R, E, D, V, N and F (closed until approved). */
+export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E, D: STAGE_D, V: STAGE_V, N: STAGE_N, F: STAGE_F };
 
 /** The stages of the founder's authorization of 7 December, in words ("P, E, D and R"). */
 const authorizedStages = (): string => {
@@ -697,7 +775,7 @@ export interface StageRequest {
  * (STAGE_D, defined on 9 December 2026) are settled. Stage V, the re-check, exists only since the founder's approval of
  * 9 December 2026 (its $4 out of Stage E's allocation).
  */
-export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08", D: "2026-12-09", V: "2026-12-09", N: "2026-12-09" };
+export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08", D: "2026-12-09", V: "2026-12-09", N: "2026-12-09", F: "2026-12-10" };
 
 /** A dollar amount in a quoted approval, read strictly (namedAmounts). */
 export interface NamedAmount {
@@ -988,23 +1066,26 @@ export function runSteps(o: {
  * scripts/eval/phase5-ledger.ts): each stage's cap, Stages E and V together within Stage E's $23, the $41, and the
  * founder's credit less what Stage B's unsettled run may still take.
  */
-export function budgetCheck(stages: readonly Stage[], ledger = readLedger()) {
+export function budgetCheck(stages: readonly Stage[], ledger = readLedger(), ifApproved = false) {
   const planned = stages.flatMap((stage) => (STAGES[stage] ?? []).filter((s) => s.capUsd > 0).map((s) => ({ stage, id: s.id, capUsd: s.capUsd })));
-  return plannedRunsCheck(ledger, planned);
+  // --if-approved: the arithmetic as it would be once a proposed allocation (Stage F) is approved. It approves nothing.
+  return ifApproved ? plannedRunsCheck(ledger, planned, AUTHORIZATION_7_DECEMBER, SUB_ALLOCATIONS, { ...POOLED_ALLOCATIONS, ...PROPOSED_POOLED }) : plannedRunsCheck(ledger, planned);
 }
 
 function main() {
   const args = process.argv.slice(2);
   if (args[0] === "--budget-check") {
     // e.g. phase5-stage.ts --budget-check V D: whether those stages' caps fit what is left (free; reads the ledger only).
-    const stages = (args.slice(1).length ? args.slice(1) : ["V", "D"]) as Stage[];
+    const ifApproved = args.includes("--if-approved");
+    const named = args.slice(1).filter((x) => x !== "--if-approved");
+    const stages = (named.length ? named : ["V", "D"]) as Stage[];
     const unknown = stages.filter((st) => !STAGES[st]);
     if (unknown.length) {
       console.error(`No such stage with steps: ${unknown.join(", ")}.`);
       process.exit(2);
     }
-    const check = budgetCheck(stages);
-    console.log(`Budget check for stages ${stages.join(" and ")} (free; nothing is sent):`);
+    const check = budgetCheck(stages, readLedger(), ifApproved);
+    console.log(`Budget check for stages ${stages.join(" and ")}${ifApproved ? ", as it would be if the proposed allocation were approved (it is not)" : ""} (free; nothing is sent):`);
     for (const line of check.lines) console.log(`  ${line}`);
     if (check.refused) process.exitCode = 1;
     return;

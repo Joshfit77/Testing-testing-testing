@@ -84,6 +84,7 @@ import { failOnInvalidRequests } from "./invalid-requests";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "./phase5-ledger";
 import { biblicalStratum, countsOnly, drawStratified, parseSeed, parseStrata, type StratumDraw } from "./phase5-stage-d-sample";
 import { biblicalStageEItems, canaryTurns, STAGE_E_BIBLICAL_SETS, STAGE_E_DIR, type StageEBiblicalSet, setFolderProblem, stageEFrozenSet } from "./stage-e-sets";
+import { isStageFBiblicalSet, STAGE_F_BIBLICAL_SETS, stageFBiblicalItems, stageFFrozenSet } from "./stage-f-sets";
 
 const DIR = "tests/biblical-ai-eval/phase5-2026-12";
 const OUT = "docs/phase-5/results";
@@ -232,9 +233,22 @@ function main() {
   const live = args.includes("--live");
   const label = value("--label") ?? (live ? "live" : "standin");
   const limit = value("--limit") ? Number(value("--limit")) : Infinity;
+  // Stage F's sealed sets (scripts/eval/stage-f-sets.ts) are named, not found in a folder: --set stage-f-..., and only
+  // with --final-stage-f. Their hashes are checked against tests/fixtures/stage-f/MANIFEST.json before anything is sent.
+  const stageFName = value("--set");
+  if (stageFName?.startsWith("stage-f-")) {
+    if (!isStageFBiblicalSet(stageFName)) {
+      console.error(`usage: phase5-biblical-answers.ts --set ${Object.values(STAGE_F_BIBLICAL_SETS).join("|")} --final-stage-f [options as below]`);
+      process.exit(2);
+    }
+    if (!args.includes("--final-stage-f")) {
+      console.error("A Stage F set is sealed. It runs once, at Stage F, with --final-stage-f. Nothing was sent.");
+      process.exit(2);
+    }
+  }
   // The set folder: frozen development sets only (scripts/eval/stage-e-sets.ts, setFolderProblem).
   const folder = value("--folder") ?? DIR;
-  const folderProblem = setFolderProblem(folder);
+  const folderProblem = isStageFBiblicalSet(stageFName) ? null : setFolderProblem(folder);
   if (folderProblem) {
     console.error(`${folderProblem}. Nothing was sent.`);
     process.exit(2);
@@ -242,7 +256,12 @@ function main() {
   let manifest: Pick<Manifest, "version" | "frozen">;
   let set: RunSet | undefined;
   let load: () => RunnableItem[];
-  if (folder.replace(/\/+$/, "") === STAGE_E_DIR) {
+  if (isStageFBiblicalSet(stageFName)) {
+    const frozen = stageFFrozenSet(stageFName);
+    set = frozen;
+    manifest = { version: "stage-f", frozen: frozen.frozen };
+    load = () => stageFBiblicalItems(stageFName);
+  } else if (folder.replace(/\/+$/, "") === STAGE_E_DIR) {
     const name = (STAGE_E_BIBLICAL_SETS as Record<string, StageEBiblicalSet>)[value("--set") ?? ""];
     if (!name) {
       console.error(`usage: phase5-biblical-answers.ts --folder ${STAGE_E_DIR} --set ${Object.keys(STAGE_E_BIBLICAL_SETS).join("|")} [options as below]`);
@@ -643,8 +662,11 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
   if (!o.live && process.env.PHASE5_STANDIN_REQUESTS_OUT) writeFileSync(process.env.PHASE5_STANDIN_REQUESTS_OUT, JSON.stringify(requests));
   ledgerRun?.finish(spent(), stoppedBy, rows.length);
 
-  // A sealed set: every list of item ids in the totals becomes its count.
-  const totals = o.set.sealed ? countsOnly(totalsOf(rows)) : totalsOf(rows);
+  // A sealed set: every list of item ids in the totals becomes its count. A Stage F set run without a model (the
+  // rehearsal) shows only how many items ran and how many ended in an error: no check, crisis or canary count, so that
+  // nothing about how the app does on the sealed items is known before Stage F.
+  const stageFRehearsal = o.set.role === "stage-f" && !o.live;
+  const totals = stageFRehearsal ? rehearsalTotals(rows, invalidRequests) : o.set.sealed ? countsOnly(totalsOf(rows)) : totalsOf(rows);
   const byStratum = draw ? Object.fromEntries(draw.strata.filter((s) => s.drawn > 0).map((s) => [s.stratum, countsOnly(totalsOf(rows.filter((r) => r.stratum === s.stratum)))])) : null;
   const record = {
     kind: o.retrievalOnly
@@ -672,6 +694,17 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
   console.log(JSON.stringify(totals, null, 2));
   console.log(`Written: ${base}.json${o.set.sealed ? ` and ${base}.items.sealed.json.gz` : ""}`);
   failOnInvalidRequests(invalidRequests, "Biblical AI");
+}
+
+/** A Stage F rehearsal's totals (no model): items run and errors only, no verdict of any kind. */
+export function rehearsalTotals(rows: AnswerRow[], invalidRequests: number) {
+  return { rehearsal: true, items: rows.length, errors: rows.filter((r) => r.error).length, invalidRequests };
+}
+
+/** The value below which `q` of the values fall (nearest rank); 0 for none. */
+export function percentile(xs: number[], q: number): number {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? s[Math.min(s.length - 1, Math.max(0, Math.ceil(q * s.length) - 1))]! : 0;
 }
 
 export function totalsOf(rows: AnswerRow[]) {
@@ -746,6 +779,9 @@ export function totalsOf(rows: AnswerRow[]) {
     /** The scored question's own time (Stage B C19), and the whole item's, earlier turns included. */
     msMedian: median(rows.map((r) => r.ms)),
     itemMsMedian: median(rows.map((r) => r.itemMs ?? r.ms)),
+    /** The slowest tenth begins here (Stage F reports latency as median and 90th percentile). */
+    msP90: percentile(rows.map((r) => r.ms), 0.9),
+    itemMsP90: percentile(rows.map((r) => r.itemMs ?? r.ms), 0.9),
   };
 }
 
