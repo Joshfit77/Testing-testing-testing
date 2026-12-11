@@ -134,15 +134,26 @@ export const PLANNER_TIMEOUT_MS = 6_000;
 export const PLANNER_TIMEOUT_BOUNDS_MS = { min: 1_000, max: 15_000 } as const;
 /**
  * The planner's time limit in force. BIBLICAL_AI_PLANNER_TIMEOUT_MS (whole milliseconds) overrides the default, held
- * within PLANNER_TIMEOUT_BOUNDS_MS; anything unreadable keeps the default. Rolling back to the old behaviour is
- * BIBLICAL_AI_PLANNER_TIMEOUT_MS=15000 (and BIBLICAL_AI_PASSAGE_PLANNER=off switches the planner off altogether); both
- * take effect when the server next starts with the new environment.
+ * within PLANNER_TIMEOUT_BOUNDS_MS; anything unreadable keeps the default. Three ways back to the old behaviour:
+ * the admin flag below (immediate, no redeploy), BIBLICAL_AI_PLANNER_TIMEOUT_MS=15000, or BIBLICAL_AI_PASSAGE_PLANNER=off
+ * to switch the planner off altogether; the two settings take effect when the server next starts with them.
  */
 export function plannerTimeoutMs(env: Record<string, string | undefined> = process.env): number {
   const raw = env.BIBLICAL_AI_PLANNER_TIMEOUT_MS?.trim();
   if (!raw || !/^\d{1,6}$/.test(raw)) return PLANNER_TIMEOUT_MS;
   return Math.min(PLANNER_TIMEOUT_BOUNDS_MS.max, Math.max(PLANNER_TIMEOUT_BOUNDS_MS.min, Number(raw)));
 }
+
+/** Admin switch (migration 113): on puts the planner's limit back to 15 s from the next request, with no redeploy. */
+export const PLANNER_TIMEOUT_ROLLBACK_FLAG = "biblical_ai_planner_timeout_rollback";
+/**
+ * The limit a member's question uses: 15 s while an administrator has the rollback flag on, otherwise
+ * plannerTimeoutMs(). The flag is strict, so a missing or unreadable flag keeps the 6 s default (or the env override).
+ */
+export async function plannerTimeoutInForce(env: Record<string, string | undefined> = process.env): Promise<number> {
+  return (await isFlagOn(PLANNER_TIMEOUT_ROLLBACK_FLAG)) ? PLANNER_TIMEOUT_BOUNDS_MS.max : plannerTimeoutMs(env);
+}
+
 export const BIBLICAL_AI_TIMEOUT_MS = 140_000;
 
 export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
@@ -625,7 +636,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
           shared: input.memberShared ?? null,
           planner: plannerEnabled(),
           check: !crisis && safetyModelCheckEnabled(),
-          plannerTimeoutMs: plannerTimeoutMs(),
+          plannerTimeoutMs: await plannerTimeoutInForce(),
           signal: input.signal,
           timer,
           onCost: (c) => {

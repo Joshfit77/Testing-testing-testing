@@ -359,11 +359,37 @@ describe("the planner's time limit (6 s since 11 December 2026) and its rollback
     for (const bad of ["", "abc", "6s", "-1", "6000.5", "1e4"]) expect(at(bad)).toBe(6_000);
   });
 
+  it("the admin rollback flag puts 15 s back from the next request; off, missing or unreadable keeps the setting", async () => {
+    const { isFlagOn } = await import("@/server/flags");
+    const { plannerTimeoutInForce, PLANNER_TIMEOUT_ROLLBACK_FLAG } = await import("@/server/services/biblical-ai");
+    const flag = vi.mocked(isFlagOn);
+    flag.mockClear();
+    flag.mockResolvedValueOnce(true);
+    expect(await plannerTimeoutInForce({})).toBe(15_000);
+    expect(flag).toHaveBeenLastCalledWith(PLANNER_TIMEOUT_ROLLBACK_FLAG);
+    // isFlagOn is strict: a missing row or an unreadable table reads as false.
+    flag.mockResolvedValueOnce(false);
+    expect(await plannerTimeoutInForce({})).toBe(6_000);
+    flag.mockResolvedValueOnce(false);
+    expect(await plannerTimeoutInForce({ BIBLICAL_AI_PLANNER_TIMEOUT_MS: "8000" })).toBe(8_000);
+    flag.mockResolvedValueOnce(true);
+    expect(await plannerTimeoutInForce({ BIBLICAL_AI_PLANNER_TIMEOUT_MS: "2000" })).toBe(15_000);
+  });
+
+  it("migration 113 adds the rollback flag switched off, under the same key the code reads", async () => {
+    const fs = await import("node:fs");
+    const { PLANNER_TIMEOUT_ROLLBACK_FLAG } = await import("@/server/services/biblical-ai");
+    const sql = fs.readFileSync("supabase/migrations/20261211000113_biblical_ai_planner_timeout_rollback.sql", "utf8");
+    expect(sql).toContain(`'${PLANNER_TIMEOUT_ROLLBACK_FLAG}',\n  false,`);
+    expect(sql).toContain("on conflict (key) do nothing");
+  });
+
   it("the app and the evaluation harness both use the limit in force, not a fixed number", async () => {
     const fs = await import("node:fs");
     const app = fs.readFileSync("src/server/services/biblical-ai.ts", "utf8");
     const harness = fs.readFileSync("scripts/eval/phase5-biblical-answers.ts", "utf8");
-    expect(app).toContain("plannerTimeoutMs: plannerTimeoutMs(),");
+    // The app also honours the admin rollback flag; the evaluation harness has no flag table and follows the setting.
+    expect(app).toContain("plannerTimeoutMs: await plannerTimeoutInForce(),");
     expect(harness).toContain("plannerTimeoutMs: plannerTimeoutMs(),");
     expect(app).not.toContain("plannerTimeoutMs: PLANNER_TIMEOUT_MS");
   });

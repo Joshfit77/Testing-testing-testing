@@ -94,7 +94,7 @@ changes charges):
 - Approve 10, a different number, or no limit.
 - Approve charging rather than refusing past it.
 
-## 3. Planner time limit: 6 s against 15 s (benchmark; production unchanged)
+## 3. Planner time limit: 6 s against 15 s (benchmark; 6 s implemented 11 December 2026 on your approval)
 
 The planner and the safety check run at the same time before the answer, and the answer waits for both. The check is
 already limited to 6 s (`SAFETY_CHECK_TIMEOUT_MS`). The planner is limited to 15 s (`PLANNER_TIMEOUT_MS`), so a slow
@@ -123,7 +123,22 @@ so recall falls back to the planner-off level for that question.
   handoff report.
 
 **Recommendation (your decision):** align the planner with the check at 6 s. It changes nothing measured and caps the
-worst pre-answer wait at about 6 s instead of 15 s. Not changed in production.
+worst pre-answer wait at about 6 s instead of 15 s.
+
+**Implemented (approved 11 December 2026; not deployed).**
+
+- Limit: `PLANNER_TIMEOUT_MS = 6_000` in `src/server/services/biblical-ai.ts`, used by both the app and the evaluation
+  harness.
+- Fallback: a planner that runs out of time adds no suggested passages. The answer goes ahead on retrieval alone, as
+  with any planner failure. Its worst-case cost still counts in the request's budget.
+- Monitoring: every planner failure writes one error line, `biblical_ai.planner`, with `timedOut`, `elapsedMs` and
+  `limitMs`. A log-drain alert on `timedOut: true` shows how often the limit is reached.
+- Immediate rollback, with no redeploy: an administrator turns on the `biblical_ai_planner_timeout_rollback` flag on
+  the admin Feature flags page (migration 113). The next question uses 15 s. A missing or unreadable flag keeps 6 s.
+- Rollback by setting, on restart: `BIBLICAL_AI_PLANNER_TIMEOUT_MS=15000`. The setting accepts 1000 to 15000.
+  `BIBLICAL_AI_PASSAGE_PLANNER=off` switches the planner off entirely.
+- Tests: `tests/unit/biblical-ai-before-answer.test.ts`. They cover the timeout's fallback and log, the default,
+  setting bounds, the flag, the migration, and the app and harness parity.
 
 ## 4. Billing reconciliation at scale (test time limit fixed)
 
