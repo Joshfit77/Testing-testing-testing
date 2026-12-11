@@ -179,7 +179,9 @@ describe("Stage F steps and caps", () => {
 describe("Stage F in the ledger: closed until the founder's approval is recorded", () => {
   const ledger: Ledger = { runs: [{ at: "x", stage: "E", script: "t", label: "t", set: "t", questions: 1, usd: 20, capUsd: 20, status: "done" }] };
   it("no run of Stage F can open while its allocation is not recorded", () => {
-    expect(POOLED_ALLOCATIONS).toEqual({});
+    // Only Stage Q's $0.90 (approved 11 December) is recorded; Stage F's is not.
+    expect(Object.keys(POOLED_ALLOCATIONS)).toEqual(["Q"]);
+    expect(POOLED_ALLOCATIONS).not.toHaveProperty("F");
     expect(coveredStages()).not.toContain("F");
     expect(capProblem(ledger, "F", 1)).toMatch(/Stage F is closed/);
   });
