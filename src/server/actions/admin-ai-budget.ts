@@ -68,9 +68,10 @@ export async function setAiEmergencyStopAction(_prev: ActionState, formData: For
 }
 
 /**
- * Declare a provider incident (migration 114): for the hours given, no failed AI request counts against any member,
- * toward the 10 free failures a day, the per-minute or photo limits, or the slow-down. 0 ends it. Checked here and again
- * in admin_set_ai_failure_incident, which writes the audit record in the same transaction.
+ * Declare a provider incident (migration 114): for the hours given, no failed AI request is charged to a member, and
+ * none counts toward the 10 free failures a day, the 20-photos limit or the daily slow-down (declaring one also lifts a
+ * daily pause already in force). The per-minute limit and the hourly slow-down still count them. 0 ends it. Checked here
+ * and again in admin_set_ai_failure_incident, which writes the audit record in the same transaction.
  */
 export async function setAiFailureIncidentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();

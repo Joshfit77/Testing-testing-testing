@@ -23,7 +23,9 @@ import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult
  *
  * What does not change:
  * - This resolves only when both have finished (answered, failed or timed out): the answer is never asked before the
- *   check has had its say. Each keeps its own time limit (the check 6 s, the planner 15 s), so the wait is the longer
+ *   check has had its say. Each keeps its own time limit (the check 6 s; the planner the caller's
+ *   plannerTimeoutMs: 6 s by default, BIBLICAL_AI_PLANNER_TIMEOUT_MS to override, 15 s while the admin flag
+ *   biblical_ai_planner_timeout_rollback is on), so the wait is the longer
  *   of the two instead of their sum.
  * - The check can only add the crisis guidance (onCheckCrisis, called as soon as it answers, which is now earlier than
  *   before); a failed or timed-out check leaves the rules' reading alone, as before.

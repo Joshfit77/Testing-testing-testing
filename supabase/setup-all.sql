@@ -11765,6 +11765,9 @@ on conflict (key) do nothing;
 --     limit), cancelled (stopped by the member). Given back, as before, for the first 10 in any 24 hours (the setting
 --     free_failed_requests_per_day); from the 11th each one counts as an ordinary request (never refused).
 --   - rerouted: a coach draft answered in chat because of a safety topic. Not a failure; never counted.
+--   - provider_busy: the provider was overloaded, rate-limited or unreachable for the answer after only the app's own
+--     small safety check had been billed. Recorded so the check's cost is kept, but never counted and never part of
+--     the slow-down: an outage must not pause a member.
 -- During a provider incident declared by an administrator (admin_set_ai_failure_incident, audited), failures the
 -- member's request can cause are given back too and don't count toward the 10, the 20-photos limit, or the daily
 -- slow-down counts below. The per-minute limit and the hourly slow-down still count them: a declared incident lifts
@@ -11774,12 +11777,15 @@ on conflict (key) do nothing;
 -- changes nothing by itself, since a few accounts working together could otherwise switch the bounds off.
 -- Abuse through the system's kind of failure (requests built to fail) is bounded instead by a slow-down that pauses
 -- that member's new requests (error ai_failures_slow_down; the server logs it for an operator), with nothing counted
--- against them: 10 in the last hour (any, incident or not), or, outside a declared incident, 30 in a day or $1.00 of
+-- against them: 10 in the last hour (any, incident or not), or, while no incident is declared, 30 in a day or $1.00 of
 -- given-back charges in a day (the costly kinds, such as larger-model plan drafts, reach the money bound first).
+-- Declaring an incident lifts the two daily bounds at once, including a pause already in force (an administrator's
+-- lever for a real outage); the hourly bound stays. The automatic weekly report is never paused by the slow-down.
 -- An automatic weekly report that the model declines or cuts off is the app's failure, never the member's.
 -- Rows recorded before this migration (refusals, cut-off answers and cancels given back under migration 108) are
 -- marked 'legacy' and count toward none of the new limits; they expire within 25 hours.
--- Failures the provider never billed (unreachable, overloaded, an error before any charge) are still not recorded.
+-- Failures the provider never billed (unreachable, overloaded, an error before any charge) are still not recorded;
+-- once the small safety check was billed, an overloaded, rate-limited or unreachable provider is provider_busy.
 --
 -- Roll back (restores migration 108's behaviour):
 --   drop function if exists public.release_ai_usage(uuid, bigint, text);
@@ -11798,14 +11804,14 @@ on conflict (key) do nothing;
 -- counted by none of the new limits. New rows always say what went wrong ('unknown' only if a caller doesn't).
 alter table public.ai_returned_requests
   add column if not exists failure_kind text not null default 'legacy'
-    check (failure_kind in ('timeout', 'unreadable', 'invalid_output', 'provider_error', 'server_died', 'unknown', 'refused', 'truncated', 'cancelled', 'rerouted', 'legacy')),
+    check (failure_kind in ('timeout', 'unreadable', 'invalid_output', 'provider_error', 'server_died', 'unknown', 'refused', 'truncated', 'cancelled', 'rerouted', 'provider_busy', 'legacy')),
   add column if not exists during_incident boolean not null default false;
 alter table public.ai_returned_requests alter column failure_kind set default 'unknown';
 alter table public.ai_returned_requests
   add column if not exists failure_class text generated always as (
-    case when failure_kind in ('refused', 'truncated', 'cancelled') then 'member' when failure_kind in ('rerouted', 'legacy') then 'none' else 'system' end
+    case when failure_kind in ('refused', 'truncated', 'cancelled') then 'member' when failure_kind in ('rerouted', 'provider_busy', 'legacy') then 'none' else 'system' end
   ) stored;
-comment on column public.ai_returned_requests.failure_kind is 'What went wrong (migration 114). refused/truncated/cancelled: the member''s request can cause it (class member); rerouted: not a failure, legacy: given back before migration 114 (class none); the rest: the system''s (class system).';
+comment on column public.ai_returned_requests.failure_kind is 'What went wrong (migration 114). refused/truncated/cancelled: the member''s request can cause it (class member); rerouted: not a failure, provider_busy: the provider was overloaded, rate-limited or unreachable after only the app''s small safety check was billed, legacy: given back before migration 114 (class none); the rest: the system''s (class system).';
 comment on column public.ai_returned_requests.during_incident is 'Recorded during a provider incident declared by an administrator (migration 114): not counted toward the free failures, the 20 photos or the daily slow-down counts (still counted by the per-minute limit and the hourly slow-down).';
 
 -- A failed request counted against the member (past the 10 a day) keeps its kind on its usage row.
@@ -11819,7 +11825,7 @@ alter table public.ai_budget_settings
   add column if not exists failure_incident_until timestamptz,
   add column if not exists free_failed_requests_per_day integer not null default 10
     check (free_failed_requests_per_day between 0 and 1000);
-comment on column public.ai_budget_settings.failure_incident_until is 'A provider incident declared by an administrator lasts until this time (migration 114): no failure counts. Null: none declared.';
+comment on column public.ai_budget_settings.failure_incident_until is 'A provider incident declared by an administrator lasts until this time (migration 114): failures are not charged to members and not counted toward the free failures, the 20 photos or the daily slow-down (the per-minute limit and the hourly slow-down still count them). Null: none declared.';
 comment on column public.ai_budget_settings.free_failed_requests_per_day is 'Failures a member''s own request can cause (refused, truncated, cancelled) given back free in any 24 hours before each further one counts as an ordinary request (migration 114). Default 10.';
 
 alter table public.ai_budget_settings_audit drop constraint if exists ai_budget_settings_audit_action_check;
@@ -11930,7 +11936,7 @@ declare
   v_free integer;
   v_outcome text := 'given_back';
 begin
-  if v_failure not in ('timeout', 'unreadable', 'invalid_output', 'provider_error', 'server_died', 'unknown', 'refused', 'truncated', 'cancelled', 'rerouted') then
+  if v_failure not in ('timeout', 'unreadable', 'invalid_output', 'provider_error', 'server_died', 'unknown', 'refused', 'truncated', 'cancelled', 'rerouted', 'provider_busy') then
     raise exception 'release_ai_usage: unknown failure kind %', v_failure using errcode = '22023';
   end if;
   select e.user_id, e.kind into v_user, v_kind from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null;
@@ -12036,6 +12042,7 @@ declare
   v_sys_hour integer;
   v_sys_day integer;
   v_sys_day_micros bigint;
+  v_declared boolean;
 begin
   perform pg_advisory_xact_lock(hashtextextended('ai_usage:' || p_user_id::text, 0));
 
@@ -12080,14 +12087,18 @@ begin
   -- requests for a while (never counted against the allowance). Either an app defect that only this member's requests
   -- reach (an operator should look: logged by the server as ai.failures_slow_down), or requests built to fail. The
   -- hourly count includes a declared incident's failures (retrying during an outage doesn't help, and a pause costs the
-  -- member nothing); the daily ones don't. No incident, declared or detected, switches the slow-down off.
+  -- member nothing); the daily ones don't, and a declared incident lifts the daily bounds. The automatic weekly report is
+  -- never paused (its own failures are the app's, bounded by the weekly job). A detected incident changes nothing.
   select count(*) filter (where r.created_at >= now() - interval '1 hour'),
          count(*) filter (where not r.during_incident),
          coalesce(sum(r.charge_micros) filter (where not r.during_incident), 0)
     into v_sys_hour, v_sys_day, v_sys_day_micros
     from public.ai_returned_requests r
     where r.user_id = p_user_id and r.created_at >= now() - interval '24 hours' and r.failure_class = 'system';
-  if v_sys_hour >= 10 or v_sys_day >= 30 or v_sys_day_micros >= 1000000 then
+  -- A declared incident lifts the daily bounds, including a pause already in force; the hourly one stays.
+  v_declared := exists (select 1 from public.ai_budget_settings s where s.id and s.failure_incident_until > now());
+  if p_kind <> 'weekly_report'
+     and (v_sys_hour >= 10 or (not v_declared and (v_sys_day >= 30 or v_sys_day_micros >= 1000000))) then
     raise exception 'ai_failures_slow_down' using errcode = 'P0001';
   end if;
 

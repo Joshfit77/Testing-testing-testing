@@ -58,10 +58,15 @@ guide is `FAILED-REQUEST-PROTECTION.md`.
   don't count either. An automatic signal (20+ system failures, at most 2 per member, 20%+ of requests in 15 minutes) is
   shown on that page but changes nothing by itself: the review on 11 December found that a few accounts could
   otherwise trigger it and switch the per-member bounds off.
-- Abuse through system failures is bounded by a slow-down that charges nothing: 10 an hour (incident or not), or 30 or
-  $1.00 a day, pauses that member's new requests. The per-minute limit counts every request given back.
-- Tests: `tests/integration/ai-failed-request-protection.test.ts` (15) plus five updated integration files and the
-  admin form's unit test. Details and the review's findings: `FAILED-REQUEST-PROTECTION.md`.
+- Abuse through system failures is bounded by a slow-down that charges nothing: 10 an hour (incident or not), or, while
+  no incident is declared, 30 or $1.00 a day, pauses that member's new requests. Declaring an incident lifts the daily
+  bounds, including a pause already in force. The automatic weekly report is never paused. The per-minute limit counts
+  every request given back.
+- A provider that is overloaded, rate-limited or unreachable is `provider_busy`: never counted, never part of the
+  slow-down, so a provider outage never pauses or charges a member (regression review, 11 December, COACH-1).
+- Tests: `tests/integration/ai-failed-request-protection.test.ts` (18), new tests in `coach-provider-limits`,
+  `bible-ai-helper` and `weekly-report-job`, five updated integration files and the admin form's unit test. Details
+  and both reviews' findings: `FAILED-REQUEST-PROTECTION.md`.
 
 The original design, as approved:
 

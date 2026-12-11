@@ -220,6 +220,42 @@ describe.skipIf(!available)("failed AI requests: system failures, provider incid
     expect((await reserve(member.id)).error?.message).toContain("ai_failures_slow_down");
   });
 
+  it("an overloaded, rate-limited or unreachable provider (provider_busy) never counts and never pauses the member", async () => {
+    // The coach's small safety check was billed before the answer model was busy: recorded for the spend, nothing more.
+    for (let i = 0; i < 12; i++) expect(await fail("provider_busy", 300, "chat")).toBe("given_back");
+    expect((await returned()).every((r) => r.failure_kind === "provider_busy" && r.failure_class === "none")).toBe(true);
+    const next = await reserve(member.id);
+    expect(next.error).toBeNull();
+    await release(usageId(next), 0, null);
+    // Nor do they use up any of the member's 10 free failures.
+    for (let i = 0; i < 10; i++) expect(await fail("refused", 1_000)).toBe("given_back");
+    expect(await fail("refused", 1_000)).toBe("counted");
+  });
+
+  it("the slow-down never stops the automatic weekly report", async () => {
+    for (let i = 0; i < 10; i++) expect(await fail("timeout", 1_000)).toBe("given_back");
+    expect((await reserve(member.id)).error?.message).toContain("ai_failures_slow_down");
+    const report = await reserve(member.id, "weekly_report");
+    expect(report.error).toBeNull();
+    await release(usageId(report), 0, null);
+  });
+
+  it("declaring an incident lifts a daily pause already in force; the hourly bound stays", async () => {
+    // 30 of the system's failures earlier today (none in the last hour): paused by the daily count.
+    const earlier = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const rows = Array.from({ length: 30 }, () => ({ user_id: member.id, kind: "chat", charge_micros: 1_000, failure_kind: "timeout", created_at: earlier }));
+    expect((await svc.from("ai_returned_requests").insert(rows)).error).toBeNull();
+    expect((await reserve(member.id)).error?.message).toContain("ai_failures_slow_down");
+    await setIncidentUntil(new Date(Date.now() + 3_600_000).toISOString());
+    const during = await reserve(member.id);
+    expect(during.error).toBeNull();
+    await release(usageId(during), 0, null);
+    // The hourly bound still applies during the incident.
+    for (let i = 0; i < 10; i++) expect(await fail("timeout", 1_000)).toBe("given_back");
+    expect((await reserve(member.id)).error?.message).toContain("ai_failures_slow_down");
+    await setIncidentUntil(null);
+  });
+
   it("the automatic weekly report's refusals and cut-offs are the system's, never one of the member's free failures", async () => {
     expect(await fail("truncated", 1_000, "weekly_report")).toBe("given_back");
     expect(await fail("refused", 1_000, "weekly_report")).toBe("given_back");

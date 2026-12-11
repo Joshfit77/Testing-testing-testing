@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Call = { table: string; ops: [string, unknown[]][] };
 const calls: Call[] = [];
-let world: { pro: string[]; free: string[]; haveReport: Set<string> } = { pro: [], free: [], haveReport: new Set() };
+let world: { pro: string[]; free: string[]; haveReport: Set<string>; pageCheckFails?: boolean } = { pro: [], free: [], haveReport: new Set() };
 
 function builder(table: string) {
   const call: Call = { table, ops: [] };
@@ -28,6 +28,7 @@ function builder(table: string) {
     if (table === "weekly_reports") {
       const ins = call.ops.filter(([n]) => n === "in");
       if (ins.length) {
+        if (world.pageCheckFails) return { data: null, error: new Error("statement timeout") };
         const ids = ins.find(([, a]) => a[0] === "user_id")![1][1] as string[];
         const weeks = ins.find(([, a]) => a[0] === "week_start")![1][1] as string[];
         return { data: ids.flatMap((id) => weeks.filter(() => world.haveReport.has(id)).map((w) => ({ user_id: id, week_start: w }))), error: null };
@@ -84,6 +85,24 @@ describe("weekly report job (KI-08)", () => {
     const r = await runWeeklyReportJob(NOW, 10);
     expect(r.attempted).toBe(10);
     expect(r.stoppedEarly).toBe(true);
+  });
+
+  it("a run that serves every due member exactly at its allowance did not stop early", async () => {
+    world = { pro: ids("p", 10), free: [], haveReport: new Set() };
+    const r = await runWeeklyReportJob(NOW, 10);
+    expect(r).toMatchObject({ attempted: 10, created: 10, stoppedEarly: false });
+  });
+
+  it("a failed existence check for a page doesn't stop the run: each member is checked on its own instead", async () => {
+    world = { pro: ids("p", 5), free: [], haveReport: new Set(), pageCheckFails: true };
+    const r = await runWeeklyReportJob(NOW, 500);
+    expect(r).toMatchObject({ checked: 5, attempted: 5, created: 5, failed: 0, stoppedEarly: false });
+  });
+
+  it("the deadline leaves room for one member's whole provider time limit inside the route's 300 s", async () => {
+    const { WEEKLY_JOB_DEADLINE_MS } = await import("@/server/services/weekly-reports");
+    const { DEFAULT_PROVIDER_DEADLINE_MS } = await import("@/server/services/provider-deadline");
+    expect(WEEKLY_JOB_DEADLINE_MS + DEFAULT_PROVIDER_DEADLINE_MS).toBeLessThan(300_000);
   });
 
   it("stops starting new members once the deadline has passed", async () => {

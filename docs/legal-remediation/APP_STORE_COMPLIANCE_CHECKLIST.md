@@ -49,7 +49,7 @@ policy pages could not be reached from this environment, so every G row except G
 
 | Task | Row |
 |---|---|
-| Create the subscription products ($17.99 monthly, $119.99 yearly) and the subscription group | A7, G1 |
+| Create the subscription products ($24.99 monthly, $149.99 yearly) and the subscription group | A7, G1 |
 | Paid apps agreement, tax and banking | A7 |
 | App privacy "nutrition label" (health, fitness, location, photos, contact info, user content, usage data) | A29 |
 | Google Play Data safety form | G5 |

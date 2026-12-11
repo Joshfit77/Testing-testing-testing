@@ -84,7 +84,7 @@ export type AiErrorCode =
  * - rerouted: a coach draft answered in chat because of a safety topic; not a failure.
  * The database makes the decision (release_ai_usage), under the member's lock.
  */
-export type FailureKind = "timeout" | "unreadable" | "invalid_output" | "provider_error" | "server_died" | "unknown" | "refused" | "truncated" | "cancelled" | "rerouted";
+export type FailureKind = "timeout" | "unreadable" | "invalid_output" | "provider_error" | "server_died" | "unknown" | "refused" | "truncated" | "cancelled" | "rerouted" | "provider_busy";
 
 /** A failed structured request, by its stop reason: declined, cut off at its output limit, or otherwise unusable. */
 export function failureFromStop(stopReason: string | null | undefined): FailureKind {
@@ -332,7 +332,8 @@ async function reserveUsage(
       throw new AiError("budget_global", "AI features are paused for everyone for the rest of this month. Everything else in the app keeps working as usual.");
     }
     if (msg.includes("ai_busy")) throw new AiError("busy", "The AI coach is busy right now. Please try again in a minute.", 30);
-    // Migration 114: many billed failures of the system's kind for this member alone, outside a provider incident.
+    // Migration 114: many billed system-class failures for this member alone (10 in an hour, incident or not; or, while
+    // no incident is declared, 30 or $1.00 in 24 hours). Never raised for the automatic weekly report.
     if (msg.includes("ai_failures_slow_down")) {
       logError("ai.failures_slow_down", new Error("New AI requests paused for a member after repeated failed requests"), { kind });
       throw new AiError("rate_limited", "Several of your recent AI requests couldn't be completed, so new ones are paused for a little while. None of them counted against your allowance. Please try again later.", 900);
@@ -514,6 +515,15 @@ export type CoachEvent =
   | { type: "reset" };
 
 /** Anthropic's "overloaded" answer (HTTP 529): the service is busy, which the member is told as such. */
+/**
+ * The provider was overloaded, rate-limited or unreachable (not a time-out). An outage, never the member's doing and
+ * never a sign of abuse: recorded as provider_busy (migration 114), which counts toward nothing but the per-minute limit.
+ */
+function providerBusy(err: unknown): boolean {
+  if (err instanceof Anthropic.APIConnectionTimeoutError) return false;
+  return err instanceof Anthropic.RateLimitError || isOverloaded(err) || err instanceof Anthropic.APIConnectionError;
+}
+
 function isOverloaded(err: unknown): boolean {
   return err instanceof Anthropic.APIError && err.status === 529;
 }
@@ -654,7 +664,8 @@ async function runChatLoop(params: {
       onEvent({ type: "reset" });
       const refused = crisis ? CRISIS_REPLIES[crisis] : REFUSAL_REPLY;
       if (crisis) params.onEvent({ type: "text", delta: refused });
-      return { reply: refused, proposal: null, usage, costMicros: cost, failure: "refused" };
+      // The fixed crisis reply is a full answer (the app's own), never a failed request: counted as before migration 114.
+      return { reply: refused, proposal: null, usage, costMicros: cost, failure: crisis ? null : "refused" };
     }
     const text = message.content
       .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
@@ -702,7 +713,8 @@ async function runChatLoop(params: {
     const checked = enforceCrisisReply(guarded.text, crisis);
     if (checked.replaced) logInfo("ai.crisis_reply", { category: crisis, reasons: checked.reasons.join(", ") });
     params.onEvent({ type: "text", delta: checked.text });
-    return { reply: checked.text, proposal: null, usage, costMicros: cost, failure: (truncated ? "truncated" : null) };
+    // A crisis turn ends in the app's checked crisis reply, a full answer: never a failed request (migration 114).
+    return { reply: checked.text, proposal: null, usage, costMicros: cost, failure: null };
   }
   return { reply: guarded.text, proposal: toolCtx.proposal, usage, costMicros: cost, failure: (truncated ? "truncated" : null) };
 }
@@ -1133,6 +1145,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     // What went wrong (migration 114): only a cancel is the member's doing; the rest are the system's.
     const failed: FailureKind = deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError ? "timeout"
       : err instanceof Anthropic.APIUserAbortError ? "cancelled"
+      : providerBusy(err) ? "provider_busy"
       : err instanceof Anthropic.APIError ? "provider_error"
       : err instanceof Anthropic.AnthropicError ? "unreadable"
       : "unknown";
@@ -1164,7 +1177,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   if (failure) {
     const outcome = await releaseUsage(reservation.usageId, cost + safetyCost, failure);
     counted = outcome === "counted";
-    if (counted) reply = reply ? `${reply}\n\n_${FAILURE_COUNTED_NOTE}_` : `_${FAILURE_COUNTED_NOTE}_`;
+    // Never inside crisis guidance: the note is about the member's requests, and a crisis reply is not a failure.
+    if (counted && !screen.notice && !crisisCategory(screen.current)) reply = reply ? `${reply}\n\n_${FAILURE_COUNTED_NOTE}_` : `_${FAILURE_COUNTED_NOTE}_`;
   } else await finalizeUsage(reservation.usageId, model, turnUsage, cost + safetyCost, startedAt, answerer.source);
   try {
     // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
@@ -1298,6 +1312,7 @@ export async function withAiRequest<T>(
       : timedOut || err instanceof Anthropic.APIConnectionTimeoutError ? "timeout"
       : err instanceof Anthropic.APIUserAbortError ? "cancelled"
       : unreadable ? "unreadable"
+      : providerBusy(err) ? "provider_busy"
       : err instanceof Anthropic.APIError ? "provider_error"
       : "unknown";
     let counted = false;
@@ -1344,7 +1359,9 @@ export async function withAiRequest<T>(
   // Callers that pass the provider's usage block get the exact cost and the cache split; otherwise every input token is
   // priced as uncached input (an over-estimate, never an under-estimate).
   const tokens: TokenUsage = result.usage ? tokenUsage(result.usage) : { input: result.inputTokens, cacheWrite: 0, cacheRead: 0, output: result.outputTokens };
-  const cost = result.usage ? costMicros(model, tokens) : (result.costMicros ?? costMicros(model, tokens));
+  // A caller whose costMicros also covers a request of its own (the Bible helper's safety check) is never under-counted:
+  // the larger of the two is charged.
+  const cost = result.usage ? Math.max(costMicros(model, tokens), result.costMicros ?? 0) : (result.costMicros ?? costMicros(model, tokens));
   if (result.failure) {
     // Delivered, but not what was asked for (migration 114): given back to the member, or counted past the free ones.
     const outcome = await releaseUsage(reservation.usageId, cost, result.failure);

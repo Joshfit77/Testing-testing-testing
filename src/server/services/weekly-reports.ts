@@ -230,8 +230,14 @@ export async function getWeeklyReport(supabase: SupabaseClient, userId: string, 
 
 /** Plans that include the weekly report (filtered in the query, so free members' rows are never read). */
 const REPORT_PLANS = PLAN_ORDER.filter((p) => hasFeature(p, "weekly_reports"));
-/** Stop starting new members after this long, well inside the route's 300-second limit; the next hourly run continues. */
-export const WEEKLY_JOB_DEADLINE_MS = 240_000;
+/** The route's limit (src/app/api/reports/weekly/route.ts maxDuration). */
+const WEEKLY_ROUTE_LIMIT_MS = 300_000;
+/**
+ * Stop starting new members after this long; the next hourly run continues. Only the start of a member is gated, so a
+ * member started just before it may still take the provider's whole time limit (DEFAULT_PROVIDER_DEADLINE_MS), plus a
+ * margin for the data reads and the save: 300 - 120 - 30 = 150 s, so the route is never cut off part-way through one.
+ */
+export const WEEKLY_JOB_DEADLINE_MS = WEEKLY_ROUTE_LIMIT_MS - DEFAULT_PROVIDER_DEADLINE_MS - 30_000;
 const PAGE = 200;
 
 /**
@@ -254,6 +260,8 @@ export async function runWeeklyReportJob(
   let created = 0;
   let failed = 0;
   let stoppedEarly = false;
+  // Whether members may remain beyond what this run read (unknown until a page comes back short).
+  let more = true;
   const out = () => !(attempted < maxMembers && Date.now() - startedAt < deadlineMs);
   for (let from = 0; !out(); from += PAGE) {
     const { data, error } = await service.from("user_entitlements").select("user_id, plan, valid_until").in("plan", REPORT_PLANS).order("user_id").range(from, from + PAGE - 1);
@@ -272,8 +280,9 @@ export async function runWeeklyReportJob(
       // One query for the whole page: which of these members already have their due report?
       const weeks = [...new Set(due.map((d) => d.period.weekStart))];
       const { data: have, error: hErr } = await service.from("weekly_reports").select("user_id, week_start").in("user_id", due.map((d) => d.p.id as string)).in("week_start", weeks);
-      if (hErr) throw hErr;
-      const done = new Set((have ?? []).map((h) => `${h.user_id}|${h.week_start}`));
+      // A failed check only loses the shortcut: ensureWeeklyReport checks again and never writes a second report.
+      if (hErr) logError("weekly_report.job_exists", hErr);
+      const done = new Set(hErr ? [] : (have ?? []).map((h) => `${h.user_id}|${h.week_start}`));
       for (const { p, tz, period } of due) {
         if (done.has(`${p.id}|${period.weekStart}`)) continue;
         if (out()) {
@@ -291,9 +300,11 @@ export async function runWeeklyReportJob(
         }
       }
     }
-    if (stoppedEarly || rows.length < PAGE) break;
+    more = rows.length === PAGE;
+    if (stoppedEarly || !more) break;
   }
-  if (!stoppedEarly && out()) stoppedEarly = true;
+  // Out of allowance or time with members possibly left (a run that served everyone due did not stop early).
+  if (!stoppedEarly && out() && more) stoppedEarly = true;
   logInfo("weekly_report.job", { checked, attempted, created, failed, stoppedEarly });
   return { checked, attempted, created, failed, stoppedEarly };
 }

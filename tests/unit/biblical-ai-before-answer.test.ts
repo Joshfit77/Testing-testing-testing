@@ -389,7 +389,8 @@ describe("the planner's time limit (6 s since 11 December 2026) and its rollback
     const app = fs.readFileSync("src/server/services/biblical-ai.ts", "utf8");
     const harness = fs.readFileSync("scripts/eval/phase5-biblical-answers.ts", "utf8");
     // The app also honours the admin rollback flag; the evaluation harness has no flag table and follows the setting.
-    expect(app).toContain("plannerTimeoutMs: await plannerTimeoutInForce(),");
+    // The flag is read only when the planner runs (regression review BIB-2): with the planner off the limit is unused.
+    expect(app).toContain("plannerTimeoutMs: plannerOn ? await plannerTimeoutInForce() : PLANNER_TIMEOUT_MS,");
     expect(harness).toContain("plannerTimeoutMs: plannerTimeoutMs(),");
     expect(app).not.toContain("plannerTimeoutMs: PLANNER_TIMEOUT_MS");
   });

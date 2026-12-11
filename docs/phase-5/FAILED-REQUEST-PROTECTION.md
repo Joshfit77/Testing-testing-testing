@@ -21,10 +21,17 @@ Every billed AI request that does not give the member a usable answer is recorde
 |---|---|---|
 | **System**: the app or the provider failed | `timeout`, `unreadable`, `invalid_output`, `provider_error`, `server_died`, `unknown` | **Never.** |
 | **Member**: the member's own request can cause it | `refused` (the model declined), `truncated` (cut off at the output limit), `cancelled` (stopped by the member) | Free for the first **10 in any 24 hours**. From the 11th, each counts as one ordinary request. The member is never refused because of it. |
-| **None** | `rerouted` (a coach draft answered in chat because of a safety topic); `legacy` (rows given back before migration 114) | Never. Neither is a new failure. |
+| **None** | `rerouted` (a coach draft answered in chat because of a safety topic); `provider_busy` (the provider was overloaded, rate-limited or unreachable for the answer, after only the app's own small safety check was billed); `legacy` (rows given back before migration 114) | Never. None of them is the member's failure, and none counts toward the slow-down below. |
 
 Failures the provider never billed (unreachable, overloaded, an error before any charge) are not recorded at all and
-never count, as before.
+never count, as before. When the small safety check was already billed and the answer then hits an overloaded (529),
+rate-limited (429) or unreachable provider, the request is recorded as `provider_busy` so that the check's cost goes
+into the app's spend, and nothing else happens: a provider outage never pauses a member (added after the review of
+11 December, finding COACH-1).
+
+A crisis message the provider declines gets the app's own fixed crisis reply. That is a full answer, counted as an
+ordinary request as before migration 114, never a `refused` failure, and never followed by the note about failed
+requests (finding COACH-3).
 
 Exception kept from before: a Biblical AI question the member cancels after it was sent is charged, as it was. That
 path (`chargeMember`) was not changed.
@@ -52,8 +59,9 @@ of the 10 free failures. Those rows are flagged `during_incident`, and afterward
 20-photos-a-day limit and the daily slow-down counts.
 
 **The per-member bounds stay on during an incident:** the per-minute limit counts every request given back, and the
-hourly slow-down (below) counts incident failures too. A declared incident lifts what members are charged, never the
-bounds that stop one account from spending the app's budget.
+hourly slow-down (below) counts incident failures too. A declared incident lifts what members are charged and the two
+daily slow-down bounds, never the per-minute limit or the hourly bound that stop one account from spending the app's
+budget.
 
 **Declaring one.** On `/admin/ai-budget`, the "Provider incident (failed requests)" section: 1 to 72 hours (0 ends
 it), a reason, and a ticked confirmation. An administrator signed in with their authenticator is required. The
@@ -77,11 +85,14 @@ Requests built to fail in the system's way (for example, coach plan drafts that 
 inputs crafted to produce unreadable output) would otherwise be free without limit. So one member with any of:
 
 - **10 system-class failures in the last hour** (incident or not),
-- **30 in 24 hours**, outside a declared incident,
-- **$1.00 of given-back system-class charges in 24 hours**, outside a declared incident (the costly kinds, such as
+- **30 in 24 hours**, while no incident is declared,
+- **$1.00 of given-back system-class charges in 24 hours**, while no incident is declared (the costly kinds, such as
   larger-model plan drafts at about $0.10 each, reach this before the count does),
 
-has their new AI requests paused (`ai_failures_slow_down`). No incident, declared or detected, switches this off.
+has their new AI requests paused (`ai_failures_slow_down`). The hourly bound applies in every incident. **Declaring an
+incident lifts the two daily bounds at once**, including a pause already in force because of them: an operator who
+sees members paused by a provider outage can release them (finding BAD-2). The automatic incident signal does not do
+this. **The automatic weekly report is never paused by the slow-down** (finding BAD-3).
 Nothing is charged. The member sees: "Several of your recent AI requests couldn't be completed, so new ones are paused
 for a little while. None of them counted against your allowance. Please try again later." The server logs
 `ai.failures_slow_down` for an operator.
@@ -128,7 +139,7 @@ riskier than one.
 
 All of this was run on the local Supabase stack. It is not production evidence.
 
-- `tests/integration/ai-failed-request-protection.test.ts`, 15 tests:
+- `tests/integration/ai-failed-request-protection.test.ts`, 18 tests:
   - system kinds given back;
   - 10 free member failures, then counted;
   - mixed failures;
@@ -143,7 +154,19 @@ All of this was run on the local Supabase stack. It is not production evidence.
   - a dead server given back;
   - concurrent releases at the limit (exactly one counted);
   - `rerouted` and an unknown kind rejected;
-  - members cannot call the functions.
+  - members cannot call the functions;
+  - `provider_busy` rows: class none, never counted, never part of the slow-down, never using the 10 free failures;
+  - the slow-down never stops the automatic weekly report;
+  - declaring an incident lifts a daily pause already in force, while the hourly bound stays.
+  Against the migration as it was before the review fixes, the last three fail (checked).
+- `tests/integration/coach-provider-limits.test.ts`: an overloaded (529) and a rate-limited (429) provider after the
+  safety check are recorded as `provider_busy` and not counted; a declined crisis message gets the fixed crisis reply,
+  counted as an answer, never as `refused`. Against the coach code before the review fixes, all three fail (checked).
+- `tests/integration/bible-ai-helper.test.ts`: a question's recorded cost includes its safety check. Against the code
+  before the review fix it records 100 micro-dollars instead of 175 (checked).
+- `tests/unit/weekly-report-job.test.ts`: the weekly job's deadline plus one provider deadline stays inside the route's
+  300 s; a failed page check no longer stops the run; a run that ends exactly at the allowance is not reported as
+  stopped early. Against the code before the review fixes, these three fail (checked).
 - `tests/integration/biblical-ai.test.ts`: a study stopped by its deadline is recorded as `timeout` and not counted,
   even with the day's 10 free failures used. Removing the fix makes this test fail (checked).
 - `tests/integration/bible-ai-helper.test.ts`: a declined question counted past the free ones says so. Removing the fix
@@ -172,6 +195,27 @@ An adversarial review (three code and database reviewers, each finding checked b
 | Plan drafts blocked by the app's checks are free and outside the plan quota | Not confirmed as a defect (matches the approved design), but the cost exposure was real | Added the $1.00-a-day slow-down |
 | Old server code would treat the new outcome row as a budget alert during a deploy | Not a defect in the change (code and database ship together) | Deploy note below |
 
+### Second review, 11 December 2026 (regression review of this round)
+
+An adversarial regression review of this round's changes (coach, Biblical AI, Bible helper, weekly report) found:
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| COACH-1: an overloaded, rate-limited or unreachable provider after the safety check was recorded as `provider_error` (system), so a provider outage could pause members for up to an hour | Confirmed (major) | New kind `provider_busy` (class none) |
+| COACH-2: the $1.00-a-day bound counts estimated charges for time-outs, and a pause could not be lifted | Plausible | A declared incident now lifts the daily bounds. Whether time-out estimates should count is an open decision (item 5 below) |
+| COACH-3: a declined crisis message was recorded as a member `refused` failure, and could carry the counted note | Confirmed | Counted as an answer; no note in crisis replies |
+| COACH-4: a cut-off forced by the per-request cost ceiling is classed as the member's | Not confirmed | The ceiling only shortens very long answers the member asked for; left as designed |
+| COACH-5: a stale comment on the slow-down | Confirmed | Corrected |
+| BIB-1: the Bible helper dropped its safety check's cost | Confirmed | The larger of the two figures is recorded |
+| BIB-2: the planner flag was read on every question | Confirmed | Read once per question |
+| BIB-3: a stale timeout comment | Confirmed | Corrected |
+| NWG-1: the weekly job's 240 s deadline plus one provider request could pass the route's 300 s limit | Confirmed | 150 s, derived from the route limit |
+| NWG-2: a failed page check stopped the whole weekly run | Confirmed | Logged; the run continues |
+| NWG-3: a run that ended exactly at the allowance was reported as stopped early | Confirmed | Fixed |
+| BAD-2: declaring an incident did not lift a pause already in force | Plausible | Fixed (daily bounds) |
+| BAD-3: the slow-down could stop the automatic weekly report | Confirmed | The weekly report is exempt |
+| BAD-4: refused or cut-off coach turns lose operator token counts | Not confirmed | No change |
+
 Deploy note: deploy the server code and migration 114 together. Old code against the new database sends spurious
 budget alerts; new code against the old database fails on the new argument.
 
@@ -186,3 +230,8 @@ budget alerts; new code against the old database fails on the new argument.
    together with the size of the app-wide daily budget, which several coordinated accounts can still use up.
 4. **Independent review.** This changes charges. A professional should review `release_ai_usage` and the
    `reserve_ai_usage` slow-down before launch. Estimate: about 2 hours, as part of the billing review.
+5. **Founder decision (COACH-2): time-out estimates in the $1.00-a-day bound.** A request cut off by a time-out is
+   recorded at its expected cost, because the provider may have billed it. Those estimates count toward the $1.00.
+   Excluding them would make the bound fairer during a slow provider, but would let crafted time-outs cost the app
+   money unbounded by the daily figure (the hourly count of 10 would still apply). Recommendation: keep them, and lift
+   a pause by declaring an incident when a provider is slow.

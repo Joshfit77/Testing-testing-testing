@@ -12,6 +12,8 @@ let mock: Server;
 const requests: { system: string; messages: { role: string; content: string }[] }[] = [];
 /** The stand-in's next stop reason (a refusal, for the counted-failure test); then back to a full answer. */
 let nextStop: string | null = null;
+/** What the stand-in bills for the small safety check (only sent while the check is switched on). */
+const CHECK_USAGE = { input_tokens: 600, output_tokens: 30 };
 
 describe.skipIf(!available)("Bible study helper (server path)", () => {
   let user: TestUser;
@@ -21,9 +23,15 @@ describe.skipIf(!available)("Bible study helper (server path)", () => {
       let body = "";
       req.on("data", (c) => (body += c));
       req.on("end", () => {
-        requests.push(JSON.parse(body));
-        const stop = nextStop ?? "end_turn";
+        const parsed = JSON.parse(body);
+        requests.push(parsed);
         res.setHeader("content-type", "application/json");
+        // The small safety check (the only request with a tool): a finding with nothing in it.
+        if (parsed.tools?.length) {
+          res.end(JSON.stringify({ id: "msg_check", type: "message", role: "assistant", model: parsed.model, content: [{ type: "tool_use", id: "toolu_check", name: parsed.tools[0].name, input: { categories: [] } }], stop_reason: "tool_use", stop_sequence: null, usage: CHECK_USAGE }));
+          return;
+        }
+        const stop = nextStop ?? "end_turn";
         res.end(
           JSON.stringify({
             id: "msg_it",
@@ -113,6 +121,32 @@ describe.skipIf(!available)("Bible study helper (server path)", () => {
     } finally {
       nextStop = null;
       await svc.from("ai_returned_requests").delete().eq("user_id", other.id);
+      await deleteTestUser(other);
+    }
+  });
+
+  // Migration 114 review (BIB-1): the safety check's cost is part of the question's cost. It was dropped whenever the
+  // answer's own token counts were passed on, so the member's request and the app's spend were under-counted.
+  it("a question's recorded cost includes the small safety check made alongside it", async () => {
+    const { costMicros } = await import("@/lib/domain/ai-economics");
+    const other = await createTestUser("bible-ai-check-cost");
+    const check = process.env.AI_SAFETY_MODEL_CHECK;
+    process.env.AI_SAFETY_MODEL_CHECK = "on";
+    try {
+      await grantPlan(other, "pro");
+      await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", other.id);
+      const before = requests.length;
+      const r = await askBible(other.id, "pro", "What does Psalm 23 teach about God's care?", crypto.randomUUID());
+      expect(r.ok).toBe(true);
+      expect(requests.slice(before).filter((q) => (q as { tools?: unknown[] }).tools?.length).length).toBe(1);
+      const { data } = await svc.from("ai_usage_events").select("model, cost_micros").eq("user_id", other.id).single();
+      const model = data!.model as string;
+      const answer = costMicros(model, { input: 800, cacheRead: 0, cacheWrite: 0, output: 40 });
+      const checked = costMicros(model, { input: CHECK_USAGE.input_tokens, cacheRead: 0, cacheWrite: 0, output: CHECK_USAGE.output_tokens });
+      expect(Number(data!.cost_micros)).toBe(answer + checked);
+    } finally {
+      if (check === undefined) delete process.env.AI_SAFETY_MODEL_CHECK;
+      else process.env.AI_SAFETY_MODEL_CHECK = check;
       await deleteTestUser(other);
     }
   });

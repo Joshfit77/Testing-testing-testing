@@ -644,15 +644,17 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
         //   only when the rules found no crisis. It can add the crisis guidance, never remove it, and a failure leaves
         //   the rules alone.
         // Their costs count in this request's budget as each finishes; a cancel is passed on once both have settled.
+        const plannerOn = plannerEnabled();
         const before = await planAndCheckBeforeAnswer({
           client,
           model: coachModelIds(process.env).fast,
           question,
           previous,
           shared: input.memberShared ?? null,
-          planner: plannerEnabled(),
+          planner: plannerOn,
           check: !crisis && safetyModelCheckEnabled(),
-          plannerTimeoutMs: await plannerTimeoutInForce(),
+          // The flag is read only when the planner runs (members' default is off: no database read per question).
+          plannerTimeoutMs: plannerOn ? await plannerTimeoutInForce() : PLANNER_TIMEOUT_MS,
           signal: input.signal,
           timer,
           onCost: (c) => {
