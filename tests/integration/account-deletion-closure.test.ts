@@ -73,6 +73,7 @@ const PUBLIC_TABLES_WITHOUT_MEMBER_FK: Record<string, string> = {
   exercise_media: "exercise catalog media",
   exercises: "exercise catalog",
   feature_flags: "service switches",
+  job_runs: "scheduled job run records (job name, time, counts; no member data)",
   legal_document_versions: "published legal document versions",
   program_categories: "program catalog",
   program_days: "program structure (owned programs reach their owner through training_programs, which cascades)",

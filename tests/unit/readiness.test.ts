@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * token gate, and that neither the public nor the detailed answer carries an error message, a stack or member data.
  * The database is mocked here; tests/integration/readiness.test.ts runs the real function (migration 116).
  */
-const state = { configured: true, rateOk: true, rpc: vi.fn() };
+const state = { configured: true, rateOk: true, rpc: vi.fn(), jobs: vi.fn() };
 const logError = vi.fn();
 
 vi.mock("@/server/env", () => ({ isServiceRoleConfigured: () => state.configured, serverEnv: {} }));
@@ -17,7 +17,7 @@ vi.mock("@/server/rate-limit", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({
   getServiceSupabase: () => ({
-    rpc: (name: string, args: unknown) => ({ abortSignal: (signal: AbortSignal) => state.rpc(name, args, signal) }),
+    rpc: (name: string, args: unknown) => ({ abortSignal: (signal: AbortSignal) => (name === "job_freshness" ? state.jobs : state.rpc)(name, args, signal) }),
   }),
 }));
 
@@ -55,6 +55,7 @@ beforeEach(() => {
   state.configured = true;
   state.rateOk = true;
   state.rpc = vi.fn(async () => ({ data: healthy(), error: null }));
+  state.jobs = vi.fn(async () => ({ data: { "expire-old-sessions": { runs: 3, latest_ok: true, last_ok_age_seconds: 3600 } }, error: null }));
   logError.mockReset();
   vi.mocked(rateLimit).mockClear();
   resetReadinessCache();
@@ -68,7 +69,7 @@ describe("readiness checks", () => {
   it("passes every check on a healthy database, asking only for markers, the job and the AI switches", async () => {
     const r = await checkReadiness();
     expect(r.ok).toBe(true);
-    expect(r.checks).toEqual({ database: "pass", schema: "pass", scheduled_job: "pass", ai_switches: "pass" });
+    expect(r.checks).toEqual({ database: "pass", schema: "pass", scheduled_job: "pass", jobs: "pass", ai_switches: "pass" });
     const [name, args] = state.rpc.mock.calls[0]!;
     expect(name).toBe("readiness_check");
     expect(args).toEqual({
@@ -260,7 +261,7 @@ describe("GET /api/health/ready", () => {
   it("returns per-check details only for the right token", async () => {
     vi.stubEnv("READINESS_TOKEN", TOKEN);
     const right = await (await GET(request({ [READINESS_TOKEN_HEADER]: TOKEN }))).json();
-    expect(right.checks).toEqual({ database: "pass", schema: "pass", scheduled_job: "pass", ai_switches: "pass" });
+    expect(right.checks).toEqual({ database: "pass", schema: "pass", scheduled_job: "pass", jobs: "pass", ai_switches: "pass" });
     expect(right.details).toMatchObject({ missingFunctions: 0, missingColumns: 0, cronLastRunAgeSeconds: 120, memberAiExpected: "off" });
 
     const wrong = await (await GET(request({ [READINESS_TOKEN_HEADER]: `${TOKEN}-wrong` }))).json();

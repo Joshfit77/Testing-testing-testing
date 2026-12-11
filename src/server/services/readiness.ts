@@ -16,6 +16,11 @@ import { logError } from "@/server/log";
  *                  been up less than CRON_MAX_AGE_SECONDS); "skipped" where pg_cron isn't installed (the migration
  *                  allows that). Advisory: it does not change `ok`, because journeys still settle on page load and
  *                  members are not blocked. A failure is logged as `readiness.degraded` (alert J1), not paged as not ready.
+ *   jobs           scheduled jobs recorded in job_runs (migration 118): the database's own daily session expiry
+ *                  wherever pg_cron is installed, plus any host-scheduled job named in READINESS_JOBS (for example
+ *                  "weekly-report:2h,billing-reconcile:90m,ai-retention:26h"). Fails when a job's latest run failed,
+ *                  or its last success is older than its limit (no run at all is allowed only while the database
+ *                  server has been up less than that limit). Advisory, like scheduled_job; a second short call.
  *   ai_switches    the member-facing AI switches match READINESS_MEMBER_AI ("off", the default, while both assistants stay
  *                  off for members; "on" once the owner opens them; "any" to not check)
  *
@@ -26,7 +31,7 @@ import { logError } from "@/server/log";
  */
 
 export type CheckStatus = "pass" | "fail" | "timeout" | "skipped";
-export type CheckName = "database" | "schema" | "scheduled_job" | "ai_switches";
+export type CheckName = "database" | "schema" | "scheduled_job" | "jobs" | "ai_switches";
 /** Checks that make the deployment not ready (503). The rest are advisory: reported in details and logged. */
 export const BLOCKING_CHECKS: readonly CheckName[] = [
   "database",
@@ -50,6 +55,8 @@ export interface ReadinessDetails {
   cronLastRunAgeSeconds: number | null;
   /** How long the database server has been up (the grace period for a job with no recorded run). */
   cronServerUptimeSeconds: number | null;
+  /** Scheduled jobs that failed or are overdue (names only); null when the jobs check didn't run. */
+  jobsStale: string[] | null;
   memberAiExpected: MemberAiExpectation;
   /** The member-facing switches as stored (absent row: null). */
   memberAiFlags: Record<string, boolean | null>;
@@ -72,8 +79,11 @@ export interface ReadinessResult {
  * without it the call fails and schema reads "fail".
  */
 export const SCHEMA_MARKERS = {
-  migration: "20261212000116",
+  migration: "20261212000118",
   functions: [
+    // Migration 118: scheduled-job run records (the routes record their runs; readiness reads them).
+    "public.record_job_run(text,boolean,jsonb)",
+    "public.job_freshness(text[])",
     "public.readiness_check(text[],text[],text,text[])",
     // Migration 115: lifting a member's failed-request pause from the admin page.
     "public.admin_lift_ai_failure_pause(uuid,text)",
@@ -93,6 +103,54 @@ export const SCHEMA_MARKERS = {
 } as const;
 
 export const CRON_JOB = "faith-journeys-settle";
+
+/** A scheduled job readiness expects to have run, and how old its last success may be. */
+export interface JobExpectation {
+  job: string;
+  maxAgeSeconds: number;
+}
+/** Jobs the database schedules itself where pg_cron is installed (migration 118): daily, with two hours' slack. */
+export const DB_SCHEDULED_JOBS: readonly JobExpectation[] = [{ job: "expire-old-sessions", maxAgeSeconds: 26 * 3600 }];
+
+/** READINESS_JOBS: "name:limit" pairs, comma-separated; limit in m, h or d (e.g. "weekly-report:2h"). Bad entries are ignored. */
+export function parseJobExpectations(raw: string | undefined): JobExpectation[] {
+  const out: JobExpectation[] = [];
+  for (const part of (raw ?? "").split(",")) {
+    const m = /^\s*([a-z0-9-]{1,40})\s*:\s*(\d{1,4})\s*([mhd])\s*$/.exec(part);
+    if (!m) continue;
+    const n = Number(m[2]);
+    const seconds = n * (m[3] === "m" ? 60 : m[3] === "h" ? 3600 : 86400);
+    const job = m[1]!;
+    if (seconds >= 60 && !out.some((e) => e.job === job)) out.push({ job, maxAgeSeconds: seconds });
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+/** What job_freshness returns for one job (migration 118). */
+export interface JobFreshness {
+  runs?: number;
+  latest_ok?: boolean | null;
+  last_ok_age_seconds?: number | null;
+}
+
+/** Pure: the jobs that failed or are overdue. */
+export function staleJobs(expected: readonly JobExpectation[], data: Record<string, JobFreshness> | null, serverUptimeSeconds: number | null): string[] {
+  return expected
+    .filter(({ job, maxAgeSeconds }) => {
+      const f = data?.[job];
+      if (!f || !Number(f.runs ?? 0)) return !(serverUptimeSeconds != null && serverUptimeSeconds <= maxAgeSeconds);
+      if (f.latest_ok === false) return true;
+      return f.last_ok_age_seconds == null || Number(f.last_ok_age_seconds) > maxAgeSeconds;
+    })
+    .map((e) => e.job);
+}
+
+export type JobsRpc = (jobs: string[], signal: AbortSignal) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+const defaultJobsRpc: JobsRpc = async (jobs, signal) => {
+  const { data, error } = await getServiceSupabase().rpc("job_freshness", { p_jobs: jobs }).abortSignal(signal);
+  return { data, error };
+};
 /** Three missed 15-minute runs. A reasoned default, not a measured one. */
 export const CRON_MAX_AGE_SECONDS = 45 * 60;
 /** The database call's limit; the route answers well inside a typical uptime monitor's 10-second timeout. */
@@ -182,6 +240,7 @@ function emptyDetails(expected: MemberAiExpectation): ReadinessDetails {
     cronLastStatus: null,
     cronLastRunAgeSeconds: null,
     cronServerUptimeSeconds: null,
+    jobsStale: null,
     memberAiExpected: expected,
     memberAiFlags: {},
   };
@@ -192,7 +251,7 @@ export function evaluateRow(
   row: ReadinessRow,
   expected: MemberAiExpectation
 ): {
-  checks: Omit<Record<CheckName, CheckStatus>, "database">;
+  checks: Omit<Record<CheckName, CheckStatus>, "database" | "jobs">;
   details: Partial<ReadinessDetails>;
 } {
   const missingFunctions = Number(row.missing_functions ?? NaN);
@@ -271,6 +330,10 @@ export function evaluateRow(
 
 export interface CheckOptions {
   rpc?: ReadinessRpc;
+  /** The job_freshness call. Defaults to the real one only when `rpc` is also the real one (tests pass both or neither). */
+  jobsRpc?: JobsRpc;
+  /** READINESS_JOBS. */
+  jobs?: string;
   serviceRoleConfigured?: boolean;
   memberAi?: string;
   timeoutMs?: number;
@@ -291,6 +354,7 @@ export async function checkReadiness(
     database: "skipped",
     schema: "skipped",
     scheduled_job: "skipped",
+    jobs: "skipped",
     ai_switches: "skipped",
   };
   const finish = (): ReadinessResult => {
@@ -367,6 +431,21 @@ export async function checkReadiness(
     const evaluated = evaluateRow(row, expected);
     Object.assign(checks, evaluated.checks);
     Object.assign(details, evaluated.details);
+
+    const jobsRpc = opts.jobsRpc ?? (opts.rpc ? null : defaultJobsRpc);
+    const expectations = [...(row.cron?.available ? DB_SCHEDULED_JOBS : []), ...parseJobExpectations(opts.jobs ?? process.env.READINESS_JOBS)];
+    if (jobsRpc && expectations.length) {
+      const jobs = await Promise.race([jobsRpc(expectations.map((e) => e.job), controller.signal), timedOut]);
+      if (jobs === "timeout") checks.jobs = "timeout";
+      else if (jobs.error) {
+        checks.jobs = "fail";
+        logError("readiness.jobs", { name: "JobFreshnessError", code: jobs.error.code, message: jobs.error.message });
+      } else {
+        const stale = staleJobs(expectations, (jobs.data ?? null) as Record<string, JobFreshness> | null, details.cronServerUptimeSeconds);
+        details.jobsStale = stale;
+        checks.jobs = stale.length ? "fail" : "pass";
+      }
+    }
     return finish();
   } catch (err) {
     checks.database = controller.signal.aborted ? "timeout" : "fail";

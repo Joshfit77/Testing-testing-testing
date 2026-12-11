@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isServiceRoleConfigured } from "@/server/env";
 import { logError } from "@/server/log";
+import { recordJobRun } from "@/server/services/job-runs";
 import { cronAuthorized } from "@/server/services/billing-reconcile";
 import { runWeeklyReportJob } from "@/server/services/weekly-reports";
 
@@ -15,9 +16,12 @@ async function run(request: NextRequest) {
   if (!isServiceRoleConfigured()) return NextResponse.json({ error: "Not configured" }, { status: 503 });
   if (!cronAuthorized(request.headers.get("authorization"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    return NextResponse.json(await runWeeklyReportJob());
+    const result = await runWeeklyReportJob();
+    await recordJobRun("weekly-report", true, result as unknown as Record<string, unknown>);
+    return NextResponse.json(result);
   } catch (err) {
     logError("weekly_report.job", err);
+    await recordJobRun("weekly-report", false);
     return NextResponse.json({ error: "Weekly report job failed" }, { status: 500 });
   }
 }

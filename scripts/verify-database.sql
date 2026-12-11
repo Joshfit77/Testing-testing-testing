@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 106 as passed,
-         (select count(*)::text || ' applied; expected at least 106 (through 117)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 107 as passed,
+         (select count(*)::text || ' applied; expected at least 107 (through 118)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -485,16 +485,32 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 117 | execute         | public.is_admin() | anon,authenticated
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- ------------------------------------------------------------------------------- Migration 118: scheduled jobs (E-06)
+-- job_runs is service-role only; the session job runs from pg_cron (its cron line is in the pg_cron block below).
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+118 | migration       | 20261212000118
+118 | table           | public.job_runs
+118 | rls             | public.job_runs
+118 | no_grant        | public.job_runs | anon: SELECT,INSERT,UPDATE,DELETE
+118 | no_grant        | public.job_runs | authenticated: SELECT,INSERT,UPDATE,DELETE
+118 | no_execute      | public.record_job_run(text,boolean,jsonb) | public,anon,authenticated
+118 | execute         | public.record_job_run(text,boolean,jsonb) | service_role
+118 | no_execute      | public.run_expire_old_sessions(integer) | public,anon,authenticated
+118 | no_execute      | public.job_freshness(text[]) | public,anon,authenticated
+118 | execute         | public.job_freshness(text[]) | service_role
+118 | body            | public.run_expire_old_sessions(integer) | public.expire_old_sessions(p_max_age_days) && 'expire-old-sessions', false && 'expire-old-sessions', true
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 118 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 119 (and later) go here, one block each, in the same form:
 --
 --   -- ------------------------------------------------------------------------- Migration 117: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   118 | migration       | 2026MMDD000118
---   118 | column          | public.<table>.<column> | <type> not null
---   118 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   118 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   118 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   119 | migration       | 2026MMDD000119
+--   119 | column          | public.<table>.<column> | <type> not null
+--   119 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   119 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   119 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.
@@ -502,7 +518,8 @@ $spec$, false) is not null as ok \gset verify_spec_
 
 -- =====================================================================================================================
 -- pg_cron: the scheduled database jobs. Expectation: "<schedule> && <text the command contains> && <function it calls,
--- by signature> [&& <oldest acceptable last run, default 45 minutes>]".
+-- by signature> [&& <oldest acceptable last run, default 45 minutes> [&& no run yet is fine]]". The last option is for a
+-- daily job: on a database younger than its schedule, no run recorded is not a warning (a failed or old run still is).
 -- Not installed: a WARNING, never a pass: the job is NOT verified (migration 053 tolerates a database without pg_cron;
 -- journeys then settle on page load and check-in only). Installed: the job must exist, be active, run in this
 -- database on this schedule and call this function, or it FAILS. A failed or stale last run, or no run recorded at
@@ -511,6 +528,7 @@ $spec$, false) is not null as ok \gset verify_spec_
 -- =====================================================================================================================
 select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
 pg_cron | cron_job | faith-journeys-settle | */15 * * * * && select public.faith_journeys_settle_due() && public.faith_journeys_settle_due(timestamp with time zone) && 45 minutes
+pg_cron | cron_job | expire-old-sessions | 17 3 * * * && select public.run_expire_old_sessions(30) && public.run_expire_old_sessions(integer) && 26 hours && no run yet is fine
 $spec$, false) is not null as ok \gset verify_spec_
 
 -- =====================================================================================================================
@@ -799,6 +817,8 @@ begin
               v_status := 'WARNING'; v_why := format('last run failed (%s)', v_last);
             elsif v_last is not null and v_last < now() - coalesce(v_needles[4], '45 minutes')::interval then
               v_status := 'WARNING'; v_why := format('last run was %s ago', date_trunc('second', now() - v_last));
+            elsif v_last is null and coalesce(v_needles[5], '') = 'no run yet is fine' then
+              null;  -- a daily job on a database younger than a day: nothing to show yet (job_runs and readiness watch it)
             elsif v_last is null then
               v_status := 'WARNING'; v_why := 'no run recorded yet: the job exists, but it is NOT shown to run';
             end if;

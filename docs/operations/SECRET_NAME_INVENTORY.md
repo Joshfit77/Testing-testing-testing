@@ -101,6 +101,7 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 | `READINESS_MEMBER_AI` | `src/server/services/readiness.ts` | unset | unset (off) | unset (off) until AI is approved for members | Setting | Owner decision | — |
 | `NGF_DEPLOYMENT` | `src/lib/deployment.ts` (demo mode, test stand-ins, sign-in rate limits, store sandbox) | unset | `staging` | `production` (required on any host other than Vercel) | Setting | Owner / hosting setup | — |
 | `PUBLIC_API_V1` | `src/server/api-response.ts` (all `/api/v1` routes) | unset (off) | unset (off) | unset (off) until the owner opens the API | Setting | Owner decision | — |
+| `READINESS_JOBS` | `src/server/services/readiness.ts` (advisory `jobs` check) | unset | unset | job names and ages for each host-scheduled job once it runs (e.g. `weekly-report:8d`) | Setting | Ops owner | — |
 | `LOG_ID_SALT` | `src/server/log.ts` | unset | opt | opt | Setting (log pseudonymisation salt; not a credential) | Owner-generated | Changing it only breaks matching of old and new log lines |
 | `ERROR_REPORTING`, `NEXT_PUBLIC_ERROR_REPORTING` | `src/app/api/client-errors`, `src/lib/error-report.ts` | unset | opt | after the Privacy Policy update | Setting / Public | Owner decision | — |
 | `NGF_BUILD_SHA` | `src/app/api/health`, `src/app/api/health/ready` | unset | only off Vercel | only off Vercel | Setting | The deploy process (the deployed commit) | Set on every deploy |

@@ -59,12 +59,12 @@ describe("verify-database.sql: the script itself", () => {
     expect(writes).toEqual([]);
   });
 
-  it("has a block for each migration from 106 to 117, and a marked place for the next ones", () => {
-    for (const n of [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117]) {
+  it("has a block for each migration from 106 to 118, and a marked place for the next ones", () => {
+    for (const n of [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118]) {
       expect(scriptText).toMatch(new RegExp(`^-- -+ Migration ${n}:`, "m"));
       expect(scriptText).toMatch(new RegExp(`^${n} \\| migration\\s+\\| 2026\\d{4}000${n}$`, "m"));
     }
-    expect(scriptText).toContain("PLACEHOLDER: migration 118 (and later)");
+    expect(scriptText).toContain("PLACEHOLDER: migration 119 (and later)");
   });
 
   it("the base check's minimum migration count matches the migration files in the repository and its message", () => {
@@ -85,7 +85,7 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
     const r = runScript();
     expect(r.stderr).not.toMatch(/ERROR/);
     expect(r.status, r.stderr).toBe(0);
-    const blocks = ["base (001-105)", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "117", "member AI"];
+    const blocks = ["base (001-105)", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "117", "118", "member AI"];
     if (cronRunVerified()) {
       // Nothing unverified, so the PASS line carries no "NOT verified" count.
       expect(r.stdout).toMatch(/PASS: \d+ checks ok\. Read only: nothing was changed\./);
@@ -94,7 +94,7 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
     } else {
       // The job exists but has not run yet (a new database): exactly that one check is a warning, and nothing else.
       expect(r.stdout).toMatch(/PASS: \d+ checks ok, 1 check\(s\) NOT verified \(see the WARNING notes above; -v strict=1 fails them\)\. Read only: nothing was changed\./);
-      expect(r.stdout).toMatch(/^ pg_cron\s+\|\s+1 \| NOT VERIFIED \(1\)$/m);
+      expect(r.stdout).toMatch(/^ pg_cron\s+\|\s+2 \| NOT VERIFIED \(1\)$/m);
       expect(r.stdout).toMatch(/pg_cron\s+\|\s+WARNING\s+\|\s+cron_job faith-journeys-settle .*\|\s+(no run recorded yet|last run)/);
     }
     for (const block of blocks) {
@@ -156,13 +156,13 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
   });
 
   it("a check that cannot be verified is a warning: the block reads NOT VERIFIED and the PASS line counts it", () => {
-    // Labelled as the pg_cron block, so the summary row of that block is what is read back.
+    // Labelled as the pg_cron block (with its two jobs, migrations 053 and 118), so that block's summary row is read back.
     // Plus the job's own run check when it has not run yet on this database (see cronRunVerified).
     const unverified = cronRunVerified() ? 1 : 2;
     const r = runScript({ verify_inject: "pg_cron | migration | 29991231000999" });
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toMatch(/pg_cron\s+\|\s+WARNING\s+\|\s+migration 29991231000999\s+\|\s+not recorded in the migration history/);
-    expect(r.stdout).toMatch(new RegExp(`^ pg_cron\\s+\\|\\s+2 \\| NOT VERIFIED \\(${unverified}\\)$`, "m"));
+    expect(r.stdout).toMatch(new RegExp(`^ pg_cron\\s+\\|\\s+3 \\| NOT VERIFIED \\(${unverified}\\)$`, "m"));
     expect(r.stdout).not.toMatch(/^ pg_cron\s+\|\s+\d+ \| ok/m);
     expect(r.stdout).toMatch(new RegExp(`PASS: \\d+ checks ok, ${unverified} check\\(s\\) NOT verified \\(see the WARNING notes above; -v strict=1 fails them\\)\\. Read only: nothing was changed\\.`));
 
