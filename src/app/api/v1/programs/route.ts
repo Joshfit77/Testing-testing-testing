@@ -3,12 +3,13 @@ import { isListedProgram } from "@/data/program-retirements";
 import { canAccessTier, planFromEntitlement } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
 import { authenticateRequest } from "@/server/api-auth";
-import { apiError, apiOk } from "@/server/api-response";
+import { apiError, apiOk, apiV1Enabled, apiV1Off } from "@/server/api-response";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/v1/programs — library programs with a `locked` flag for the caller's plan. */
 export async function GET(request: NextRequest) {
+  if (!apiV1Enabled()) return apiV1Off();
   const auth = await authenticateRequest(request);
   if ("error" in auth) return apiError(401, auth.error);
   const [{ data: programs, error }, { data: ent }] = await Promise.all([

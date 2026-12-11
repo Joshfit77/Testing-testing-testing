@@ -385,7 +385,7 @@ describe("screens that read the switches", () => {
     );
     const home = source("src/app/(app)/home/page.tsx");
     expect(home).toContain(
-      '...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach" }] : []),'
+      '...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach", tint: "text-gold" }] : []),'
     );
     expect(home.match(/href: "\/coach"/g)?.length).toBe(1);
     expect(home).toContain("memberAiRelease(user.id)");

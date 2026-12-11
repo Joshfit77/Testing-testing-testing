@@ -19,19 +19,18 @@ import { anonClient, anonKey, createTestUser, deleteTestUser, serviceClient, sta
 const available = await stackAvailable();
 
 /** Callable without signing in: pure helpers and the checks the public catalog's policies use (they say nothing about anyone else). */
+// Migration 117 (DD-S16) took has_plan, can_edit_program and is_own_coach_reply away from visitors: no policy a visitor
+// passes through calls them. They stay callable by members (MEMBER_CALLABLE).
 const ANON_CALLABLE = [
   "activation_clamp_start",
   "activation_has_completed_set",
   "bible_chapter_count",
-  "can_edit_program",
   "can_use_program",
   "can_view_program",
   "faith_offline_grace",
   "faith_safe_tz",
-  "has_plan",
   "is_admin",
   "is_bible_chapter",
-  "is_own_coach_reply",
   "plan_rank",
   "program_of_day",
   "program_of_week",
@@ -40,6 +39,9 @@ const ANON_CALLABLE = [
 /** Also callable once signed in. Each acts on, or answers about, auth.uid() only (admin_* refuse non-admins inside). */
 const MEMBER_CALLABLE = [
   ...ANON_CALLABLE,
+  "can_edit_program",
+  "has_plan",
+  "is_own_coach_reply",
   "accept_accountability_invite",
   "accept_friend_invite",
   "accountability_can_invite",

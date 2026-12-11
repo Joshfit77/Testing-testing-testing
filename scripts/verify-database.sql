@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 105 as passed,
-         (select count(*)::text || ' applied; expected at least 105 (through 116)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 106 as passed,
+         (select count(*)::text || ' applied; expected at least 106 (through 117)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -463,16 +463,38 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 116 | body            | public.readiness_check(text[],text[],text,text[]) | 'too many readiness markers' && pg_catalog.to_regprocedure(v_name) && pg_catalog.pg_attribute && supabase_migrations.schema_migrations && from cron.job where jobname && from cron.job_run_details && 'server_uptime_seconds' && from public.feature_flags f && 'missing_functions' && 'missing_columns' && 'cron' && 'flags'
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- ------------------------------------------------------------------------------- Migration 117: visitor privileges (DD-S16, DD-S17, SEC-14)
+-- Visitors (anon) hold no writes on member tables and cannot read feature flags; trigger functions are not callable by
+-- any API role; has_plan, can_edit_program and is_own_coach_reply are member-only. Representative tables are listed;
+-- tests/integration/visitor-privileges.test.ts checks the same through the API.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+117 | migration       | 20261212000117
+117 | no_grant        | public.feature_flags | anon: SELECT,INSERT,UPDATE,DELETE
+117 | grant           | public.feature_flags | authenticated: SELECT
+117 | no_grant        | public.profiles | anon: INSERT,UPDATE,DELETE
+117 | no_grant        | public.workout_sessions | anon: INSERT,UPDATE,DELETE
+117 | no_grant        | public.workout_sets | anon: INSERT,UPDATE,DELETE
+117 | no_grant        | public.faith_journal_entries | anon: INSERT,UPDATE,DELETE
+117 | no_execute      | public.handle_new_user() | public,anon,authenticated
+117 | no_execute      | public.enforce_wellness_consent() | public,anon,authenticated
+117 | no_execute      | public.enforce_coach_memory_limit() | public,anon,authenticated
+117 | no_execute      | public.has_plan(text) | public,anon
+117 | execute         | public.has_plan(text) | authenticated
+117 | no_execute      | public.can_edit_program(uuid) | public,anon
+117 | no_execute      | public.is_own_coach_reply(uuid) | public,anon
+117 | execute         | public.is_admin() | anon,authenticated
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 117 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 118 (and later) go here, one block each, in the same form:
 --
 --   -- ------------------------------------------------------------------------- Migration 117: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   117 | migration       | 2026MMDD000117
---   117 | column          | public.<table>.<column> | <type> not null
---   117 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   117 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   117 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   118 | migration       | 2026MMDD000118
+--   118 | column          | public.<table>.<column> | <type> not null
+--   118 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   118 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   118 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.

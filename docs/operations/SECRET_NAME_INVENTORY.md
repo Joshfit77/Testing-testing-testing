@@ -99,6 +99,8 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 | `CRON_SECRET` | `src/server/env.ts` (billing reconcile, weekly reports, maintenance jobs) | opt | req | req | **Secret** | Owner-generated (16+ characters) | Change on the host **and** in the GitHub `billing` environment at the same time; the half-hourly job fails in between |
 | `READINESS_TOKEN` | `src/app/api/health/ready` | unset | opt | opt | **Secret** (unlocks readiness details) | Owner-generated (16+ characters) | Change on the host and in the GitHub deploy environment together |
 | `READINESS_MEMBER_AI` | `src/server/services/readiness.ts` | unset | unset (off) | unset (off) until AI is approved for members | Setting | Owner decision | — |
+| `PUBLIC_API_V1` | `src/server/api-response.ts` (all `/api/v1` routes) | unset (off) | unset (off) | unset (off) until the owner opens the API | Setting | Owner decision | — |
+| `LOG_ID_SALT` | `src/server/log.ts` | unset | opt | opt | Setting (log pseudonymisation salt; not a credential) | Owner-generated | Changing it only breaks matching of old and new log lines |
 | `ERROR_REPORTING`, `NEXT_PUBLIC_ERROR_REPORTING` | `src/app/api/client-errors`, `src/lib/error-report.ts` | unset | opt | after the Privacy Policy update | Setting / Public | Owner decision | — |
 | `NGF_BUILD_SHA` | `src/app/api/health`, `src/app/api/health/ready` | unset | only off Vercel | only off Vercel | Setting | The deploy process (the deployed commit) | Set on every deploy |
 

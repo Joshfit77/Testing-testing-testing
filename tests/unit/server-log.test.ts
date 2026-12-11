@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logError } from "@/server/log";
+import { hashMemberId, logError, logInfo } from "@/server/log";
 
 /** Server logs keep the kind of error, never who it was about: messages are scrubbed before they are written. */
 describe("logError", () => {
@@ -28,5 +28,37 @@ describe("logError", () => {
 
   it("keeps the context it is given", () => {
     expect(logged(new Error("boom"), { status: 502 }).entry).toMatchObject({ message: "boom", status: 502, name: "Error" });
+  });
+
+  it("hashes member ids in the context, the same way each time, so lines can be grouped without naming the member", () => {
+    const id = "3f2b8c1e-9a4d-4e2b-8f6a-1c2d3e4f5a6b";
+    const { line, entry } = logged(new Error("boom"), { userId: id });
+    expect(line).not.toContain(id);
+    expect(entry.userId).toBe(hashMemberId(id));
+    expect(hashMemberId(id)).toMatch(/^m_[0-9a-f]{16}$/);
+    expect(hashMemberId(id)).toBe(hashMemberId(id));
+    expect(hashMemberId(id)).not.toBe(hashMemberId("another-member"));
+  });
+
+  it("never writes health flags, whatever the caller passes", () => {
+    const { entry } = logged(new Error("boom"), { eatingDisorder: true, crisisCategory: "self_harm", status: 500 });
+    expect(entry).not.toHaveProperty("eatingDisorder");
+    expect(entry).not.toHaveProperty("crisisCategory");
+    expect(entry.status).toBe(500);
+  });
+
+  it("scrubs free-text context values", () => {
+    expect(logged(new Error("boom"), { detail: "sent to someone@example.org" }).line).not.toContain("someone@example.org");
+  });
+});
+
+describe("logInfo", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("applies the same rules as logError", () => {
+    const spy = vi.spyOn(console, "info").mockImplementation(() => {});
+    logInfo("ai.calorie_guard", { sentences: 2, eatingDisorder: true, memberId: "abc" });
+    const entry = JSON.parse(spy.mock.calls[0]![0] as string) as Record<string, unknown>;
+    expect(entry).toMatchObject({ level: "info", scope: "ai.calorie_guard", sentences: 2, memberId: hashMemberId("abc") });
+    expect(entry).not.toHaveProperty("eatingDisorder");
   });
 });

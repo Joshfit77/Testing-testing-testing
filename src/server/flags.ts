@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
+import { serverEnv } from "@/server/env";
 import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 
 export interface FlagState {
@@ -17,20 +18,23 @@ export function flagStateFrom(result: { data: { key: unknown; enabled: unknown }
 }
 
 /**
- * Flags are global (no per-member rows) and readable by anyone (policy feature_flags_read), so they are read without a
- * session: the same answer in a page, an API route, a server action, a scheduled job (the weekly report) or a test.
- * A cookie-bound client would throw outside a request, which must not read as "AI switched off" (or, before, "on").
+ * Flags are global (no per-member rows), so they are read without a session: the same answer in a page, an API route,
+ * a server action, a scheduled job (the weekly report) or a test. A cookie-bound client would throw outside a request,
+ * which must not read as "AI switched off" (or, before, "on"). Visitors can no longer read the table (migration 117,
+ * DD-S17), so the server reads it with the service role; without that key it falls back to the public key, which then
+ * fails and counts as unreadable (fail-closed AI switches stay off, strict flags stay off).
  */
 export const getFlagState = cache(async (): Promise<FlagState> => {
   try {
-    const supabase = createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, { global: serverSupabaseGlobal(), auth: { persistSession: false, autoRefreshToken: false } });
+    const key = serverEnv.supabaseServiceRoleKey || publicEnv.supabaseAnonKey;
+    const supabase = createClient(publicEnv.supabaseUrl, key, { global: serverSupabaseGlobal(), auth: { persistSession: false, autoRefreshToken: false } });
     return flagStateFrom(await supabase.from("feature_flags").select("key, enabled"));
   } catch {
     return { flags: {}, readable: false };
   }
 });
 
-/** Feature flags are publicly readable; missing flags default to enabled so a fresh DB still works. */
+/** Feature flags as read by the server; missing flags default to enabled so a fresh DB still works. */
 export const getFlags = cache(async (): Promise<Record<string, boolean>> => (await getFlagState()).flags);
 
 /**

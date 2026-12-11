@@ -713,10 +713,10 @@ async function runChatLoop(params: {
   }
 
   const guarded = guardCalories(redactMemberCodes(texts.join("\n\n").trim(), memberCodes(memberMessageTexts(params.messages))), params.calories);
-  if (guarded.changed) logInfo("ai.calorie_guard", { sentences: guarded.changed, eatingDisorder: params.calories.eatingDisorder });
+  if (guarded.changed) logInfo("ai.calorie_guard", { sentences: guarded.changed });
   if (crisis) {
     const checked = enforceCrisisReply(guarded.text, crisis);
-    if (checked.replaced) logInfo("ai.crisis_reply", { category: crisis, reasons: checked.reasons.join(", ") });
+    if (checked.replaced) logInfo("ai.crisis_reply", { reasons: checked.reasons.join(", ") });
     params.onEvent({ type: "text", delta: checked.text });
     // A crisis turn ends in the app's checked crisis reply, a full answer: never a failed request (migration 114).
     return { reply: checked.text, proposal: null, usage, costMicros: cost, failure: null };

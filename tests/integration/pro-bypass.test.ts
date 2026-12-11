@@ -135,10 +135,13 @@ describe.skipIf(!available)("Pro access can't be obtained without a valid server
   });
 
   it("the API reports each member's own plan from the server, whatever the request says", async () => {
+    // The API is off by default (PUBLIC_API_V1, DD-S18); switched on here to check what it would answer.
+    vi.stubEnv("PUBLIC_API_V1", "on");
     const { GET } = await import("@/app/api/v1/me/route");
     const res = await GET(new NextRequest(`http://localhost:3000/api/v1/me?plan=pro&user_id=${pro.id}`, { headers: { authorization: `Bearer ${await token(free)}`, "x-plan": "pro" } }));
     const body = await res.json();
     expect(JSON.stringify(body)).not.toContain(pro.id);
     expect(JSON.stringify(body)).toContain('"plan":"free"');
+    vi.unstubAllEnvs();
   });
 });

@@ -420,8 +420,8 @@ describe.skipIf(!available)("friends", () => {
     for (const table of ["friend_invites", "accountability_invites"]) {
       expect((await anon.from(table).delete().eq("id", crypto.randomUUID())).error?.code, table).toBe("42501");
     }
-    // A visitor still reads the feature flags (the app needs them) but can't write one.
-    expect((await anon.from("feature_flags").select("key").eq("key", FLAG)).data).toEqual([{ key: FLAG }]);
+    // Since migration 117 a visitor can't read the feature flags either (the server reads them), and can't write one.
+    expect((await anon.from("feature_flags").select("key").eq("key", FLAG)).error?.code).toBe("42501");
     expect((await anon.from("feature_flags").update({ enabled: true }).eq("key", FLAG)).error?.code).toBe("42501");
     expect((await anon.from("feature_flags").insert({ key: `visitor_${tag}`, enabled: true })).error?.code).toBe("42501");
   });

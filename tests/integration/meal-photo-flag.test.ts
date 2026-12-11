@@ -64,10 +64,10 @@ describe.skipIf(!available)("meal photo behind the meal_photo flag", () => {
   });
 
   it("the flag exists after the migrations, and only an administrator can change it", async () => {
-    const { data } = await anonClient().from("feature_flags").select("key, enabled, description").eq("key", "meal_photo").single();
+    const { data } = await svc.from("feature_flags").select("key, enabled, description").eq("key", "meal_photo").single();
     expect(data).toMatchObject({ key: "meal_photo", enabled: false });
     expect(data!.description).toContain("intellectual-property review");
-    // A member (even Pro) and a signed-out visitor can read it but not switch it on.
+    // A member (even Pro) can read it but not switch it on; a signed-out visitor can do neither (migration 117).
     await pro.client.from("feature_flags").update({ enabled: true }).eq("key", "meal_photo");
     await anonClient().from("feature_flags").update({ enabled: true }).eq("key", "meal_photo");
     expect((await pro.client.from("feature_flags").insert({ key: "meal_photo_2", enabled: true, description: "x" })).error).not.toBeNull();

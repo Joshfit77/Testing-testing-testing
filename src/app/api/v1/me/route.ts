@@ -2,12 +2,13 @@ import type { NextRequest } from "next/server";
 import { getPlans } from "@/lib/domain/plans";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { authenticateRequest, planForAuth } from "@/server/api-auth";
-import { apiError, apiOk } from "@/server/api-response";
+import { apiError, apiOk, apiV1Enabled, apiV1Off } from "@/server/api-response";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/v1/me — profile, plan and feature entitlements for the authenticated user. */
 export async function GET(request: NextRequest) {
+  if (!apiV1Enabled()) return apiV1Off();
   const auth = await authenticateRequest(request);
   if ("error" in auth) return apiError(401, auth.error);
   const [{ data: profile }, plan] = await Promise.all([
