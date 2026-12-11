@@ -1529,7 +1529,7 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
     // Stage V then recorded $1.6148 (run 48236487367), and D was checked on that ledger before it started. Stage D has
     // since run (48315880497), and Stage N after it (48430781819): their rows are left out here to repeat the check as
     // it stood, and the ledger after each is checked below.
-    const ledger: Ledger = { runs: readLedger().runs.filter((r) => r.stage !== "D" && r.stage !== "N") };
+    const ledger: Ledger = { runs: readLedger().runs.filter((r) => r.stage !== "D" && r.stage !== "N" && r.stage !== "Q") };
     const check = budgetCheck(["D"], ledger);
     expect(check.refused).toBeNull();
     expect(check.plannedByStage).toEqual({ D: 12.99 });
@@ -1551,8 +1551,9 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
   });
 
   it("after Stage D ran: the ledger holds what it spent, and Stage D cannot be run in full a second time", () => {
-    // As it stood after Stage D and before Stage N (10 December), which is checked in the next test.
-    const after = budgetCheck(["D"], { runs: readLedger().runs.filter((r) => r.stage !== "N") });
+    // As it stood after Stage D and before Stage N (10 December), which is checked in the next test. Stage Q's rows
+    // (11 December) are left out too.
+    const after = budgetCheck(["D"], { runs: readLedger().runs.filter((r) => r.stage !== "N" && r.stage !== "Q") });
     expect(after.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: expect.closeTo(8.0521, 4), R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4), N: 0, Q: 0 });
     expect(after.committedUsd).toBeCloseTo(19.5708, 4);
     expect(after.unsettledOutsideUsd).toBeCloseTo(0.5, 9);
@@ -1562,7 +1563,8 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
   });
 
   it("after Stage N ran (10 December): the ledger holds its $1.2564, and Stage N cannot be run in full a second time", () => {
-    const now = budgetCheck(["N"], readLedger());
+    // As it stood after Stage N and before Stage Q (11 December), which is checked in the next test.
+    const now = budgetCheck(["N"], { runs: readLedger().runs.filter((r) => r.stage !== "Q") });
     expect(now.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: expect.closeTo(8.0521, 4), R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4), N: expect.closeTo(1.2564, 4), Q: 0 });
     expect(now.committedUsd).toBeCloseTo(20.8272, 4);
     // Stage B's cache check is still unresolved and counts in full: $19.87 of the credit is usable.
@@ -1570,6 +1572,18 @@ describe("the founder's condition of 9 December 2026: the re-check and the enlar
     expect(now.remainingTotalUsd).toBeCloseTo(41 - 20.8272, 4);
     expect(now.remainingCreditUsd).toBeCloseTo(41.2 - 0.5 - 20.8272, 4);
     expect(now.refused).toMatch(/Stage N, step nA-planner-sets \(cap \$0\.23\): Stage N has \$1\.2564 committed of its \$1\.4 cap/);
+  });
+
+  it("after Stage Q ran (11 December): the ledger holds its $0.3584, and Stage Q cannot be run in full a second time", () => {
+    const q = budgetCheck(["Q"], readLedger());
+    expect(q.committedByStage).toEqual({ P: expect.closeTo(0.8902, 4), E: expect.closeTo(8.848, 4), D: expect.closeTo(8.0521, 4), R: expect.closeTo(0.1657, 4), V: expect.closeTo(1.6148, 4), N: expect.closeTo(1.2564, 4), Q: expect.closeTo(0.3584, 4) });
+    expect(q.committedUsd).toBeCloseTo(21.1856, 4);
+    expect(q.unsettledOutsideUsd).toBeCloseTo(0.5, 9);
+    expect(q.remainingTotalUsd).toBeCloseTo(41 - 21.1856, 4);
+    expect(q.remainingCreditUsd).toBeCloseTo(41.2 - 0.5 - 21.1856, 4);
+    // A second full run is refused: the $0.3584 spent plus the caps of the steps before it leave $0.8784 of the $0.90
+    // cap committed, and the next step's $0.19 cap could pass it.
+    expect(q.refused).toMatch(/Stage Q, step qB-frozen-decompose \(cap \$0\.19\): Stage Q has \$0\.8784 committed of its \$0\.9 cap/);
   });
 
   it("refuses when what is left does not cover them: a larger committed amount, Stage E's share used up, or the credit", () => {

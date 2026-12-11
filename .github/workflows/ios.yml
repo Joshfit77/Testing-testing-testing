@@ -62,6 +62,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # The production build's type check needs more than Node's default heap on the hosted Mac runners: on 11 December
+  # 2026 the Simulator job ran out of memory at about 2 GB during "checking validity of types" (run 48809689956).
+  NODE_OPTIONS: --max-old-space-size=4096
+
 jobs:
   native-tests:
     name: Native unit tests (Swift run journal)
