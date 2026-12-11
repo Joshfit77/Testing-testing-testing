@@ -10,7 +10,9 @@ by hand (Actions > CI > Run workflow). The workflow's triggers did not change.
 2. Starts a throwaway local Supabase (`npx supabase start`, which applies every migration), the same way the
    `integration` job and the iOS workflow's WebKit job do.
 3. Writes `.env.local` pointing the app at that local stack. The local stack's keys are masked in the log; they are
-   the Supabase CLI's local development keys, not secrets.
+   the Supabase CLI's local development keys, not secrets. It also generates a random, masked
+   `MEMORY_ENCRYPTION_KEY` for the run (`openssl rand -base64 32`): a production build refuses to store coaching
+   memories without one, so without it the coaching-memory test fails by design. The key lives only on the runner.
 4. Builds the production app (`npm run build`, with `NODE_OPTIONS=--max-old-space-size=4096` for the type check).
 5. Installs Chromium only (`npx playwright install --with-deps chromium`).
 6. Runs `bash scripts/e2e-mocked.sh`: `next start` on the production build, with the AI provider and Open Food Facts

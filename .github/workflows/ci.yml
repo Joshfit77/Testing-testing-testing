@@ -71,13 +71,18 @@ jobs:
       - name: Point the app at it
         run: |
           eval "$(npx supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          # A production build refuses to store coaching memories without a sealing key (memoryEncryptionReady), so
+          # the run makes its own: random, used only on this runner for this throwaway database, never stored.
+          MEMORY_KEY="$(openssl rand -base64 32)"
           echo "::add-mask::$ANON_KEY"
           echo "::add-mask::$SERVICE_ROLE_KEY"
+          echo "::add-mask::$MEMORY_KEY"
           {
             echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "MEMORY_ENCRYPTION_KEY=$MEMORY_KEY"
             # The suite signs up many accounts from this one machine: raise (never lower) the app's auth rate limits.
             echo "AUTH_RATE_LIMIT_SCALE=50"
           } > .env.local
