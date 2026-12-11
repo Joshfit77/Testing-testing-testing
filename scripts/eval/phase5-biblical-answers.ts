@@ -67,7 +67,7 @@ import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
 import { priceFor, REQUEST_CEILING_MICROS } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
-import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOKENS, PLANNER_TIMEOUT_MS, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
+import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOKENS, plannerTimeoutMs, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
 import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestLog } from "@/server/services/biblical-ai-answer-loop";
 import { evalPlannerOn, PLANNER_TOOL, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
 import { planAndCheckBeforeAnswer } from "@/server/services/biblical-ai-before-answer";
@@ -510,7 +510,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
             shared,
             planner: o.planner,
             check: askCheck,
-            plannerTimeoutMs: PLANNER_TIMEOUT_MS,
+            plannerTimeoutMs: plannerTimeoutMs(),
             onCost: (c) => {
               itemCost += c;
               preAnswerMicros += c;

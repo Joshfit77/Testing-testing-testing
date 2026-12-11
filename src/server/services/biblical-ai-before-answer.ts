@@ -1,5 +1,5 @@
 import "server-only";
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { providerErrorSummary } from "@/lib/ai/provider-error";
 import { logError } from "@/server/log";
 import type { TurnTimer } from "@/server/services/ai-timing";
@@ -86,10 +86,12 @@ export async function planAndCheckBeforeAnswer(o: BeforeAnswerOptions): Promise<
     o.onCost?.(micros);
   };
   const previous = [...o.previous];
+  let plannerStarted = 0;
 
   const planning: Promise<BeforeAnswerPlanner> = o.planner
     ? (async () => {
         const timed = o.timer?.request("planner");
+        plannerStarted = Date.now();
         const p = await planPassages({ client: o.client, model: o.model, question: o.question, previous, signal: o.signal, timeoutMs: o.plannerTimeoutMs });
         timed?.done({ input: p.inputTokens, output: p.outputTokens, cacheRead: 0, cacheWrite: 0 });
         count(p.costMicros);
@@ -119,7 +121,16 @@ export async function planAndCheckBeforeAnswer(o: BeforeAnswerOptions): Promise<
   if (checked.status === "rejected") count(safetyCheckWorstCaseMicros(o.model));
   // NEW-2: a planner that failed or timed out is logged (the answer goes ahead with retrieval alone), so a planner that
   // fails on every request is seen. A cancel by the member is not a failure.
-  if (planned.status === "rejected" && !o.signal?.aborted) logError("biblical_ai.planner", planned.reason, providerErrorSummary(planned.reason));
+  // Monitoring for the 6 s limit (11 December 2026): whether it was the time limit, how long the planner had run and the
+  // limit in force, so a rise in planner time-outs is visible in the logs. Counts and codes only, never the question.
+  if (planned.status === "rejected" && !o.signal?.aborted) {
+    logError("biblical_ai.planner", planned.reason, {
+      ...providerErrorSummary(planned.reason),
+      timedOut: planned.reason instanceof Anthropic.APIConnectionTimeoutError,
+      elapsedMs: plannerStarted ? Date.now() - plannerStarted : null,
+      limitMs: o.plannerTimeoutMs,
+    });
+  }
 
   if (o.signal?.aborted) {
     const cancelled = [planned, checked].find((r): r is PromiseRejectedResult => r.status === "rejected");

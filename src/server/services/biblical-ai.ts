@@ -122,8 +122,27 @@ export function savedAnswerText(answer: ValidatedAnswer): string {
  * timer (170 s, it shows Try again). A question that runs out of time is given back and can be retried.
  */
 export const PROVIDER_ATTEMPT_TIMEOUT_MS = 90_000;
-/** The passage planner is a short request (about 300 output tokens); if it is slow, the answer goes ahead without it. */
-export const PLANNER_TIMEOUT_MS = 15_000;
+/**
+ * The passage planner is a short request (about 300 output tokens); if it is slow, the answer goes ahead without it
+ * (retrieval alone, as with the planner off). 6 s since 11 December 2026 (founder decision; it was 15 s), the same as the
+ * safety check that runs beside it, so the planner never holds the answer back longer than the check can. Measured over
+ * 2,034 recorded planner requests: slowest 4.49 s, 99.9th percentile 2.32 s, no outcome different from 15 s
+ * (docs/phase-5/LIMITS-TIMEOUT-BILLING-2026-12-11.md section 3).
+ */
+export const PLANNER_TIMEOUT_MS = 6_000;
+/** The range an operator may set with BIBLICAL_AI_PLANNER_TIMEOUT_MS; 15 s, the old limit, is the top. */
+export const PLANNER_TIMEOUT_BOUNDS_MS = { min: 1_000, max: 15_000 } as const;
+/**
+ * The planner's time limit in force. BIBLICAL_AI_PLANNER_TIMEOUT_MS (whole milliseconds) overrides the default, held
+ * within PLANNER_TIMEOUT_BOUNDS_MS; anything unreadable keeps the default. Rolling back to the old behaviour is
+ * BIBLICAL_AI_PLANNER_TIMEOUT_MS=15000 (and BIBLICAL_AI_PASSAGE_PLANNER=off switches the planner off altogether); both
+ * take effect when the server next starts with the new environment.
+ */
+export function plannerTimeoutMs(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.BIBLICAL_AI_PLANNER_TIMEOUT_MS?.trim();
+  if (!raw || !/^\d{1,6}$/.test(raw)) return PLANNER_TIMEOUT_MS;
+  return Math.min(PLANNER_TIMEOUT_BOUNDS_MS.max, Math.max(PLANNER_TIMEOUT_BOUNDS_MS.min, Number(raw)));
+}
 export const BIBLICAL_AI_TIMEOUT_MS = 140_000;
 
 export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
@@ -606,7 +625,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
           shared: input.memberShared ?? null,
           planner: plannerEnabled(),
           check: !crisis && safetyModelCheckEnabled(),
-          plannerTimeoutMs: PLANNER_TIMEOUT_MS,
+          plannerTimeoutMs: plannerTimeoutMs(),
           signal: input.signal,
           timer,
           onCost: (c) => {

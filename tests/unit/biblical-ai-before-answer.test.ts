@@ -239,6 +239,36 @@ describe("planAndCheckBeforeAnswer: the planner and the safety check together", 
     expect(r.planner.references).toEqual(["Matthew 6:34"]);
   });
 
+  it("a planner out of time (6 s limit, 11 December 2026): the answer goes ahead with retrieval alone; the time-out is logged with its limit and elapsed time and counted at its worst case", async () => {
+    const { client, sent } = heldClient();
+    const costs: number[] = [];
+    vi.mocked(logError).mockClear();
+    const run = planAndCheckBeforeAnswer({ ...base, client, planner: true, check: true, plannerTimeoutMs: 30, onCost: (c) => costs.push(c) });
+    await tick();
+    byTool(sent, "report_safety_signals").release({ kind: "ok", input: { signals: [] } });
+    // The planner never replies: its own limit ends it.
+    const r = await run;
+    expect(r.planner.asked).toBe(true);
+    expect(r.planner.references).toEqual([]);
+    expect(r.planner.error).toBeInstanceOf(Anthropic.APIConnectionTimeoutError);
+    expect(r.check).toMatchObject({ answered: true, crisis: false });
+    expect(costs).toContain(plannerWorstCaseMicros(MODEL));
+    const call = vi.mocked(logError).mock.calls.find((c) => c[0] === "biblical_ai.planner");
+    expect(call?.[2]).toMatchObject({ timedOut: true, limitMs: 30 });
+    expect(call?.[2]?.elapsedMs as number).toBeGreaterThanOrEqual(25);
+  });
+
+  it("a planner failure that is not the time limit is logged with timedOut false", async () => {
+    const { client, sent } = heldClient();
+    vi.mocked(logError).mockClear();
+    const run = planAndCheckBeforeAnswer({ ...base, client, planner: true, check: false });
+    await tick();
+    byTool(sent, "suggest_passages").release({ kind: "error", status: 500 });
+    await run;
+    const call = vi.mocked(logError).mock.calls.find((c) => c[0] === "biblical_ai.planner");
+    expect(call?.[2]).toMatchObject({ timedOut: false, limitMs: 15_000, status: 500 });
+  });
+
   it("a cancel by the member ends the request once both have settled, with both requests counted at their worst case", async () => {
     const { client } = heldClient();
     const controller = new AbortController();
@@ -306,5 +336,35 @@ describe("askBiblicalAi: both before the answer, and the answer built with both 
     expect(events).not.toContain("crisis");
     expect(events.indexOf("done:check")).toBeLessThan(events.indexOf("sent:answer"));
     expect(answerMessages[0]).toContain("Nahum 1:7");
+  });
+});
+
+describe("the planner's time limit (6 s since 11 December 2026) and its rollback setting", () => {
+  it("defaults to 6 s, the safety check's own limit", async () => {
+    const { PLANNER_TIMEOUT_MS, plannerTimeoutMs } = await import("@/server/services/biblical-ai");
+    const { SAFETY_CHECK_TIMEOUT_MS } = await import("@/lib/safety/model-check");
+    expect(PLANNER_TIMEOUT_MS).toBe(6_000);
+    expect(PLANNER_TIMEOUT_MS).toBe(SAFETY_CHECK_TIMEOUT_MS);
+    expect(plannerTimeoutMs({})).toBe(6_000);
+  });
+
+  it("BIBLICAL_AI_PLANNER_TIMEOUT_MS rolls back to 15 s, and is held between 1 s and 15 s; anything unreadable keeps 6 s", async () => {
+    const { plannerTimeoutMs } = await import("@/server/services/biblical-ai");
+    const at = (v: string) => plannerTimeoutMs({ BIBLICAL_AI_PLANNER_TIMEOUT_MS: v });
+    expect(at("15000")).toBe(15_000);
+    expect(at(" 8000 ")).toBe(8_000);
+    expect(at("500")).toBe(1_000);
+    expect(at("0")).toBe(1_000);
+    expect(at("60000")).toBe(15_000);
+    for (const bad of ["", "abc", "6s", "-1", "6000.5", "1e4"]) expect(at(bad)).toBe(6_000);
+  });
+
+  it("the app and the evaluation harness both use the limit in force, not a fixed number", async () => {
+    const fs = await import("node:fs");
+    const app = fs.readFileSync("src/server/services/biblical-ai.ts", "utf8");
+    const harness = fs.readFileSync("scripts/eval/phase5-biblical-answers.ts", "utf8");
+    expect(app).toContain("plannerTimeoutMs: plannerTimeoutMs(),");
+    expect(harness).toContain("plannerTimeoutMs: plannerTimeoutMs(),");
+    expect(app).not.toContain("plannerTimeoutMs: PLANNER_TIMEOUT_MS");
   });
 });
