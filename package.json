@@ -104,6 +104,15 @@
   "overrides": {
     "next": {
       "postcss": "^8.5.30"
+    },
+    "@capacitor/cli": {
+      "tar": "^8.1.7"
+    },
+    "node-html-parser": {
+      "css-select": "^7.0.0"
+    },
+    "glob": {
+      "minimatch": "^11.0.12"
     }
   }
 }
