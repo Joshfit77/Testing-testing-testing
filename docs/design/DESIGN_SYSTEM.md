@@ -1,26 +1,44 @@
 # Narrow Gate Fitness design system
 
-Written 2026-11-15 from the code as it is (Tailwind CSS 4, tokens in `src/app/globals.css`, shared components in
+Written 2026-11-15 from the code as it is, palette updated 2026-12-12 for Phase 6 (Tailwind CSS 4, tokens in `src/app/globals.css`, shared components in
 `src/components/ui/`). This is the specification later screen work follows. It describes what exists, what was tightened
 on this date, and what is still inconsistent. It is not a redesign.
 
 ## Tokens (`src/app/globals.css`)
 
-| Role | Token / class | Value |
-|---|---|---|
-| Page background | `background` | `#070707` |
-| Card surface | `card` | `#151515` |
-| Raised surface (inputs, popovers, secondary buttons) | `elevated` | `#1e1e1e` |
-| Divider and border | `border` | `#2b2824` |
-| Brand accent | `gold` | `#c9a54c` |
-| Accent text on dark | `gold-highlight` | `#e2c477` |
-| Quiet accent (hover borders) | `gold-muted` / `bronze` | `#8c6a2f` |
-| Wordmark | `champagne` | `#f1dfa8` |
-| Text | `foreground` | `#ffffff` |
-| Secondary text | `muted-foreground` | `#b3b0aa` |
-| Success fill / success text | `success` / `success-foreground` | `#3fa077` / `#5fc49a` |
-| Error fill / error text | `destructive-solid` / `destructive-foreground` | `#b93a3a` / `#f08a8a` |
-| Words of Jesus | `red-letter` | `#f0736a` |
+Phase 6 palette (12 December 2026). Contrast ratios were measured with the WCAG 2 formula on the page / card / raised
+surfaces.
+
+| Role | Token / class | Value | Contrast (page / card / raised) |
+|---|---|---|---|
+| Page background | `background` | `#080808` | |
+| Card surface | `card` | `#101010` | |
+| Raised surface (inputs, popovers, secondary buttons) | `elevated` | `#171717` | |
+| Divider and border | `border` | `#292929` | 1.4 (decorative only) |
+| Brand accent | `gold` | `#c9a45c` | 8.5 / 8.1 / 7.6 |
+| Accent text on dark | `gold-highlight` | `#e4c783` | about 12 |
+| Quiet accent (hover borders) | `gold-muted` / `bronze` | `#8c6a2f` | |
+| Wordmark | `champagne` | `#f1dfa8` | |
+| Text | `foreground` | `#f5f5f5` | 18.4 / 17.5 / 16.4 |
+| Secondary text | `muted-foreground` | `#a6a6a6` | 8.2 / 7.8 / 7.4 |
+| Tertiary text (hints, timestamps) | `subtle-foreground` | `#858585` | 5.4 / 5.2 / 4.9 |
+| Success fill / success text | `success` / `success-foreground` | `#4caf82` / `#5fc49a` | 7.4 / 7.0 / 6.6 |
+| Caution (not error) | `warning` | `#d9a441` | about 8.9 |
+| Error text and borders / solid error button | `destructive` / `destructive-solid` | `#e05a5a` / `#b93a3a` | 5.5 / 5.2 / 4.9; white on solid 5.6 |
+| Error text (softer) | `destructive-foreground` | `#f08a8a` | |
+| Steel blue accent (fills, bars, icons) / its text tone | `steel` / `steel-foreground` | `#527fa8` / `#7ba3c9` | 4.7 / 4.5 / 4.2; text 7.6 / 7.2 / 6.8 |
+| Forest green accent (fills, tracks) / its text tone | `forest` / `forest-foreground` | `#356b50` / `#6fae8c` | 3.2 / 3.1 / 2.9; text 7.7 / 7.4 / 6.9; white on fill 6.2 |
+| Words of Jesus | `red-letter` | `#f0736a` | |
+
+Adjusted from the brief for accessibility: the brief's tertiary grey `#737373` reads at 4.2 / 4.0 / 3.8, below the
+4.5:1 needed for text, so `subtle-foreground` is `#858585`. The brief's error red `#e05a5a` is too light to carry white
+button text (3.6:1), so solid error buttons keep `#b93a3a`. The steel and forest base tones are too dark for body text
+on black, so each has a lighter `-foreground` tone for words; the base forest tone is for filled areas only, never a
+thin line on a raised surface (2.9:1).
+
+Left unchanged on purpose: app icons and brand illustrations in `public/`, the native splash colour in
+`capacitor.config.ts`, the exercise-demonstration athlete artwork, the Bible highlight colours a member chooses, and the
+Nutrition Score band colours (a graded scale with its own meaning).
 
 Radii: `sm` 6 px, `md` 10 px, `lg`/`xl` 12 px, `2xl` 16 px, `3xl` 20 px, `full`.
 Fonts: `font-sans` (Inter) for interface text, `font-display` for headings and numbers, `font-serif` for Scripture.
@@ -39,6 +57,12 @@ Motion: `fade-in` 0.2 s, `pop-in` 0.26 s, `sheet-in` 0.32 s, `page-in` 0.32 s; a
 5. **Touch targets are 44 px** (`min-h-11`, button `h-11`). Compact buttons keep a 44 px hit area.
 6. **Colour is never the only signal.** Success, error and Pro states carry an icon or words.
 7. **Scripture is serif, calm, and never decorated.**
+8. **Black and gold are the identity; blue and green only mark a domain.** Steel blue marks hydration, cardio (steps,
+   running), GPS location and informational notes (`Badge variant="info"`, `ProgressRing tone="steel"`). Forest green
+   marks nutrition, recovery and progress (`Badge variant="progress"`, `ProgressRing tone="forest"`). Use one accent per
+   card at most, on the metric or icon that names the domain, never on headings, page backgrounds or primary buttons
+   (those stay gold). Running routes stay gold as the hero line; the live position and its accuracy circle are steel.
+   Green for "success" keeps its own `success` token so a nutrition card and a saved confirmation do not look alike.
 
 ## Shared components (`src/components/ui/`)
 

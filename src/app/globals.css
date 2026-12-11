@@ -3,31 +3,46 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Narrow Gate Fitness design tokens — premium black & gold.
+ * Narrow Gate Fitness design tokens — premium black & gold (Phase 6 palette, 12 December 2026).
  * The app is dark-first; all tokens are defined for the dark surface.
  */
 :root {
   /* Surfaces: black page, charcoal cards with a subtle 1px border. */
-  --background: #070707;
-  --card: #151515;
-  --elevated: #1e1e1e;
-  --border: #2b2824;
+  --background: #080808;
+  --card: #101010;
+  --elevated: #171717;
+  --border: #292929;
   /* Metallic gold: champagne highlight → gold → bronze shadow. Never bright yellow. */
   --champagne: #f1dfa8;
-  --gold: #c9a54c;
-  --gold-highlight: #e2c477;
+  --gold: #c9a45c;
+  --gold-highlight: #e4c783;
   --bronze: #8c6a2f;
   --gold-muted: #8c6a2f;
   --bronze-shadow: 0 10px 24px -14px rgba(140, 106, 47, 0.9);
-  --foreground: #ffffff;
-  --muted-foreground: #b3b0aa;
-  --success: #3fa077;
+  --foreground: #f5f5f5;
+  --muted-foreground: #a6a6a6;
+  /* Tertiary text (hints, timestamps). The brief's #737373 reads below 4.5:1 on every surface; #858585 is the
+     nearest grey that passes on the page (5.4:1), cards (5.2:1) and raised surfaces (4.9:1). */
+  --subtle-foreground: #858585;
+  --success: #4caf82;
   /* Success text on dark surfaces (AA on the card and elevated tones). */
   --success-foreground: #5fc49a;
-  --destructive: #d45c5c;
+  --destructive: #e05a5a;
+  /* Caution (not error): streak at risk, limits nearly reached. 8:1 or better on every surface. */
+  --warning: #d9a441;
   --destructive-foreground: #f08a8a;
   /* Solid red button fill: white text on it reads at 5.6:1 (the lighter --destructive is for text and borders on black). */
   --destructive-solid: #b93a3a;
+  /* Secondary accents (Phase 6). Black and gold stay the identity; these mark a domain, never decorate.
+     Steel blue: hydration, cardio, GPS/running and informational notes. Forest green: nutrition, recovery and
+     progress. The base tones are for fills, rings, bars and icons; the -foreground tones are for text.
+     Measured on page / card / raised: steel 4.7 / 4.5 / 4.2 (non-text, 3:1 needed); steel text 7.6 / 7.2 / 6.8;
+     forest 3.2 / 3.1 / 2.9 (fills only, never a thin line on raised surfaces); forest text 7.7 / 7.4 / 6.9.
+     White text on a forest fill reads at 6.2:1. */
+  --steel: #527fa8;
+  --steel-foreground: #7ba3c9;
+  --forest: #356b50;
+  --forest-foreground: #6fae8c;
   /* Words of Jesus in Scripture ("red letter"). At least 4.5:1 on the page, cards and every highlight colour. */
   --red-letter: #f0736a;
   /* Radii: 12px cards, 10px inputs, full pills. */
@@ -68,6 +83,12 @@
   --color-destructive-solid: var(--destructive-solid);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-steel: var(--steel);
+  --color-steel-foreground: var(--steel-foreground);
+  --color-forest: var(--forest);
+  --color-forest-foreground: var(--forest-foreground);
   --color-red-letter: var(--red-letter);
   --color-border: var(--border);
   --color-input: var(--border);
@@ -355,14 +376,14 @@ html[data-text-size="xlarge"] {
     border: 1.5px solid transparent;
     background:
       linear-gradient(180deg, #1a160e 0%, #121009 100%) padding-box,
-      linear-gradient(135deg, #f1dfa8 0%, #c9a54c 45%, #8c6a2f 100%) border-box;
+      linear-gradient(135deg, #f1dfa8 0%, #C9A45C 45%, #8c6a2f 100%) border-box;
     box-shadow: 0 14px 40px -24px rgba(201, 165, 76, 0.7);
   }
   .card-gold-strong {
     border: 2px solid transparent;
     background:
       linear-gradient(180deg, #221a0c 0%, #15110a 100%) padding-box,
-      linear-gradient(135deg, #f5d27e 0%, #c9a54c 50%, #a3802f 100%) border-box;
+      linear-gradient(135deg, #f5d27e 0%, #C9A45C 50%, #a3802f 100%) border-box;
     box-shadow: 0 0 36px -10px rgba(230, 199, 110, 0.55);
   }
   /* A round gold play / action button. */
@@ -1162,7 +1183,7 @@ html[data-intro="entering"] .ngo-scrim { animation: ngo-fade 0.8s ease 1.5s both
   -webkit-backdrop-filter: blur(6px);
   animation: ngo-fade 0.5s ease 0.3s both;
 }
-.ngo-skip:hover { border-color: #c9a54c; color: #f7e7b4; }
+.ngo-skip:hover { border-color: #C9A45C; color: #f7e7b4; }
 .ngo-skip:focus-visible,
 .ngo-enter:focus-visible { outline: 2px solid #f7e7b4; outline-offset: 3px; }
 .ngo-brand {
@@ -1183,7 +1204,7 @@ html[data-intro="entering"] .ngo-scrim { animation: ngo-fade 0.8s ease 1.5s both
   letter-spacing: 0.22em;
   padding-left: 0.22em;
   text-transform: uppercase;
-  background: linear-gradient(100deg, #f4e4b4, #c9a54c 55%, #a07a35);
+  background: linear-gradient(100deg, #f4e4b4, #C9A45C 55%, #a07a35);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1209,7 +1230,7 @@ html[data-intro="entering"] .ngo-scrim { animation: ngo-fade 0.8s ease 1.5s both
   text-wrap: pretty;
   text-shadow: 0 1px 14px rgba(0, 0, 0, 0.65);
 }
-.ngo-verse figcaption { margin-top: 10px; font: 700 0.72rem/1 var(--font-inter), system-ui, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #c9a54c; }
+.ngo-verse figcaption { margin-top: 10px; font: 700 0.72rem/1 var(--font-inter), system-ui, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #C9A45C; }
 .ngo-enter {
   display: inline-flex;
   min-height: 48px;

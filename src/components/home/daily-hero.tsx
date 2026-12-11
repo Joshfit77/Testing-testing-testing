@@ -112,7 +112,7 @@ export function DailyHero({ today, children, className, minHeight = "min-h-[21re
             )}
           />
         )}
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-[#070707]" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-[#080808]" />
         {/* The greeting and the verse sit on the left two thirds: darkest there, clear over the subject on the right. */}
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,0,0,0.62)_0%,rgba(0,0,0,0.5)_45%,rgba(0,0,0,0.24)_68%,transparent_88%)]" />
         <div className="relative">{children}</div>

@@ -696,6 +696,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         </h2>
         <div className="flex items-center gap-4">
           <ProgressRing
+            tone="forest"
             size={132}
             stroke={11}
             ariaLabel="Calories eaten of daily goal"

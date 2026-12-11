@@ -179,7 +179,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           {aiRelease.coach && " The AI Bible study helper is part of Pro."}
         </p>
         {cancelling && periodEnd && (
-          <p className="mt-3 text-sm text-[#e2c477]">Your membership is set to cancel. You keep {plans[plan].name} until {dateFmt(periodEnd)} and won&apos;t be charged again.</p>
+          <p className="mt-3 text-sm text-[#E4C783]">Your membership is set to cancel. You keep {plans[plan].name} until {dateFmt(periodEnd)} and won&apos;t be charged again.</p>
         )}
       </section>
 

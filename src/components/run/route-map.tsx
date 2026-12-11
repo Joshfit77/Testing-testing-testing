@@ -158,7 +158,7 @@ export function RouteMap({
         </g>
       )}
       {grid && (
-        <g clipPath={`url(#${id}-clip)`} stroke="#C9A54C" strokeOpacity="0.09" strokeWidth="1" data-testid="route-grid" aria-hidden>
+        <g clipPath={`url(#${id}-clip)`} stroke="#C9A45C" strokeOpacity="0.09" strokeWidth="1" data-testid="route-grid" aria-hidden>
           {Array.from({ length: Math.ceil(W / barPx) + 2 }, (_, i) => grid.x + i * barPx).map((x) => (
             <line key={`gx${x}`} x1={x} y1="0" x2={x} y2={H} />
           ))}
@@ -174,7 +174,7 @@ export function RouteMap({
         </line>
       ))}
       {lines.map((l, i) => (
-        <polyline key={i} points={l.map((p) => pt(p).join(",")).join(" ")} fill="none" stroke="#C9A54C" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <polyline key={i} points={l.map((p) => pt(p).join(",")).join(" ")} fill="none" stroke="#C9A45C" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       ))}
       {markers
         .filter((m) => m.n % every === 0)
@@ -182,7 +182,7 @@ export function RouteMap({
           const [x, y] = pt(m.at);
           return (
             <g key={`m${m.n}`} data-testid="route-marker">
-              <circle cx={x} cy={y} r="7" fill="#100f0d" stroke="#C9A54C" strokeWidth="1.5" />
+              <circle cx={x} cy={y} r="7" fill="#100f0d" stroke="#C9A45C" strokeWidth="1.5" />
               <text x={x} y={y + 3} textAnchor="middle" fontSize="8" fontWeight="700" fill="#f4f1ea">
                 {m.n}
               </text>
@@ -202,8 +202,8 @@ export function RouteMap({
       )}
       {here && current && (
         <g data-testid="route-current">
-          <circle cx={here[0]} cy={here[1]} r={Math.max(6, current.accuracy * scale)} fill="#6aa6ff" fillOpacity="0.15" stroke="#6aa6ff" strokeOpacity="0.5" />
-          <circle cx={here[0]} cy={here[1]} r="4.5" fill="#6aa6ff" stroke="#0b0a07" strokeWidth="2" />
+          <circle cx={here[0]} cy={here[1]} r={Math.max(6, current.accuracy * scale)} fill="#7ba3c9" fillOpacity="0.15" stroke="#7ba3c9" strokeOpacity="0.5" />
+          <circle cx={here[0]} cy={here[1]} r="4.5" fill="#7ba3c9" stroke="#0b0a07" strokeWidth="2" />
           <title>{`You are here (±${Math.round(current.accuracy)} m)`}</title>
         </g>
       )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-const COLORS = ["#E6C76E", "#C9A54C", "#8C7139", "#FFFFFF", "#F3E2A9"];
+const COLORS = ["#E6C76E", "#C9A45C", "#8C7139", "#FFFFFF", "#F3E2A9"];
 
 /**
  * A one-shot gold confetti burst for big moments (new PRs, finished challenges).

@@ -10,11 +10,11 @@ export function LogoMark({ className }: { className?: string }) {
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#F1DFA8" />
-          <stop offset="55%" stopColor="#C9A54C" />
+          <stop offset="55%" stopColor="#C9A45C" />
           <stop offset="100%" stopColor="#8C6A2F" />
         </linearGradient>
       </defs>
-      <rect x="1" y="1" width="46" height="46" rx="12" fill="#151515" stroke="#2B2824" />
+      <rect x="1" y="1" width="46" height="46" rx="12" fill="#101010" stroke="#292929" />
       <path d="M12 38V20a12 12 0 0 1 24 0v18" fill="none" stroke={`url(#${gid})`} strokeWidth="3.5" strokeLinecap="round" />
       <path d="M21 38V24a3 3 0 0 1 6 0v14" fill={`url(#${gid})`} />
       <path d="M9 38h30" stroke={`url(#${gid})`} strokeWidth="3" strokeLinecap="round" />

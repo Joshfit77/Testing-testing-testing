@@ -27,7 +27,7 @@ export function SceneHero({
         aria-hidden
         className={cn(
           "absolute inset-0",
-          overlay === "to-bottom" ? "bg-gradient-to-b from-black/35 via-black/10 to-[#070707]" : "bg-gradient-to-r from-black/75 via-black/30 to-transparent",
+          overlay === "to-bottom" ? "bg-gradient-to-b from-black/35 via-black/10 to-[#080808]" : "bg-gradient-to-r from-black/75 via-black/30 to-transparent",
         )}
       />
       <div className="relative">{children}</div>

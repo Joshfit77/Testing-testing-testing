@@ -96,7 +96,7 @@ export function QuickAddButton({ userId, today, todayWorkout, className }: { use
             </Link>
             <form action={() => addWater(250)} className="contents">
               <SubmitButton variant="ghost" className={cn(tile, "h-auto whitespace-normal")} pendingLabel="Adding…" aria-label="Water: add 250 ml">
-                <Droplets className="size-6 text-[#4A86C0]" aria-hidden /> Water +250 ml
+                <Droplets className="size-6 text-steel" aria-hidden /> Water +250 ml
               </SubmitButton>
             </form>
             <Link href="/run/record?kind=run" onClick={close} className={tile}>

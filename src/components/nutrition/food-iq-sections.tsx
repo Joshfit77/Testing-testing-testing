@@ -13,7 +13,7 @@ const BAND_STYLE: Record<Band, string> = {
   poor: "text-[#e9a066] border-[#e9a066]/60",
   very_poor: "text-destructive-foreground border-destructive-foreground/60",
 };
-const BAND_STROKE: Record<Band, string> = { excellent: "#5fc49a", good: "#9fd68a", moderate: "#c9a54c", poor: "#e9a066", very_poor: "#f08a8a" };
+const BAND_STROKE: Record<Band, string> = { excellent: "#5fc49a", good: "#9fd68a", moderate: "#C9A45C", poor: "#e9a066", very_poor: "#f08a8a" };
 
 export function ScoreRing({ score, band, size = 112 }: { score: number; band: Band; size?: number }) {
   const r = 44;
@@ -26,12 +26,12 @@ export function ScoreRing({ score, band, size = 112 }: { score: number; band: Ba
           <stop offset="1" stopColor={BAND_STROKE[band]} />
         </linearGradient>
       </defs>
-      <circle cx="50" cy="50" r={r} fill="#0e0e0e" stroke="#2b2824" strokeWidth="8" />
+      <circle cx="50" cy="50" r={r} fill="#0e0e0e" stroke="#292929" strokeWidth="8" />
       <circle cx="50" cy="50" r={r} fill="none" stroke="url(#fiq-ring)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(score / 100) * c} ${c}`} transform="rotate(-90 50 50)" />
       <text x="50" y="52" textAnchor="middle" fontSize="28" fontWeight="800" fill="#ffffff" fontFamily="var(--font-display, system-ui)">
         {score}
       </text>
-      <text x="50" y="68" textAnchor="middle" fontSize="10" fill="#b3b0aa">
+      <text x="50" y="68" textAnchor="middle" fontSize="10" fill="#A6A6A6">
         / 100
       </text>
     </svg>

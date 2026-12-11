@@ -890,7 +890,7 @@ export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: nu
   return (
     <div className="space-y-3">
       <p className="flex items-baseline gap-2 text-body">
-        <Droplets className="size-5 shrink-0 self-center text-[#4A86C0]" aria-hidden />
+        <Droplets className="size-5 shrink-0 self-center text-steel" aria-hidden />
         <span className="font-semibold">Water</span>
         <span className="ml-auto font-display text-xl font-bold tabular-nums" data-testid="water-total">
           {water.total} <span className="text-sm font-medium text-muted-foreground">{goalMl ? `of ${water.goal} L` : "L"}</span>
@@ -898,7 +898,7 @@ export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: nu
       </p>
       {goalMl ? (
         <div role="progressbar" aria-label="Water intake" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-elevated">
-          <div className="h-full rounded-full bg-[#4A86C0] transition-[width]" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-steel transition-[width]" style={{ width: `${pct}%` }} />
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">

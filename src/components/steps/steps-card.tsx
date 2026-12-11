@@ -191,7 +191,7 @@ export function StepsCard({ today, goal, todaySteps, todaySource, week, recorded
         <div className="min-w-0 space-y-4">
           {editingGoal && <GoalForm goal={goal} onDone={() => setEditingGoal(false)} />}
           <div className="flex items-center gap-4">
-            <ProgressRing ariaLabel="Steps today" value={pct} label={formatSteps(todaySteps)} sublabel={`/ ${formatSteps(goal)}`} />
+            <ProgressRing tone="steel" ariaLabel="Steps today" value={pct} label={formatSteps(todaySteps)} sublabel={`/ ${formatSteps(goal)}`} />
             <div className="min-w-0 text-sm">
               <p className="font-semibold" data-testid="steps-today">
                 {formatSteps(todaySteps)} steps today

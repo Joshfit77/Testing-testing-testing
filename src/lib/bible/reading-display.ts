@@ -24,13 +24,13 @@ export interface ReadingPalette {
 
 export const READING_PALETTES: Record<BiblePageTheme, ReadingPalette> = {
   // The app's own tokens (src/app/globals.css): the dark page looks exactly as before.
-  dark: { page: "#070707", text: "#ffffff", redLetter: "#f0736a", verseNumber: "#c9a54c", accent: "#e2c477", muted: "#b3b0aa", border: "#2b2824" },
+  dark: { page: "#080808", text: "#ffffff", redLetter: "#f0736a", verseNumber: "#C9A45C", accent: "#E4C783", muted: "#A6A6A6", border: "#292929" },
   // A warm paper page with a deep red.
   light: { page: "#f8f4ea", text: "#1c1915", redLetter: "#9b1c24", verseNumber: "#6f4f12", accent: "#6f4f12", muted: "#57524a", border: "#d9cfbb" },
 };
 
 /** Highlight colours (as in the reader) and how strongly they're laid over the page. */
-export const HIGHLIGHT_SWATCHES = { gold: "#C9A54C", sage: "#7FA37A", sky: "#6E9CC4", rose: "#C47A86" } as const;
+export const HIGHLIGHT_SWATCHES = { gold: "#C9A45C", sage: "#7FA37A", sky: "#6E9CC4", rose: "#C47A86" } as const;
 export const HIGHLIGHT_ALPHA = 0.25;
 
 /** Device keys the offline reader reads (it has no account); the app keeps them in step with the account. */

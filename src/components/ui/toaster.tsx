@@ -69,7 +69,7 @@ export function Toaster() {
             key={t.id}
             role={t.tone === "error" ? "alert" : "status"}
             className={cn(
-              "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-[#151515]/95 px-4 py-3 text-sm shadow-[0_18px_40px_-16px_rgba(0,0,0,0.8)] backdrop-blur-xl",
+              "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-[#101010]/95 px-4 py-3 text-sm shadow-[0_18px_40px_-16px_rgba(0,0,0,0.8)] backdrop-blur-xl",
               t.tone === "success" && "border-gold-muted/70",
               t.tone === "error" && "border-[#7a3434]",
               t.tone === "info" && "border-border",

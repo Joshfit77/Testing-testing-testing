@@ -42,7 +42,7 @@ export interface RunMapGlProps {
 }
 
 const BACKGROUND = "#100f0d";
-const GOLD = "#C9A54C";
+const GOLD = "#C9A45C";
 const SRC_ROUTE = "ngf-route";
 const SRC_BREAKS = "ngf-breaks";
 const SRC_ACCURACY = "ngf-accuracy";
@@ -80,7 +80,7 @@ function buildStyle(base: StyleSpecification | null, raster: TileConfig | null, 
     },
     layers: [
       ...under.layers,
-      { id: "ngf-accuracy", type: "fill", source: SRC_ACCURACY, paint: { "fill-color": "#6aa6ff", "fill-opacity": 0.16, "fill-outline-color": "#6aa6ff" } },
+      { id: "ngf-accuracy", type: "fill", source: SRC_ACCURACY, paint: { "fill-color": "#7ba3c9", "fill-opacity": 0.16, "fill-outline-color": "#7ba3c9" } },
       { id: "ngf-breaks", type: "line", source: SRC_BREAKS, paint: { "line-color": "#a39a86", "line-opacity": 0.6, "line-width": 1.5, "line-dasharray": [2, 2.5] } },
       { id: "ngf-route-casing", type: "line", source: SRC_ROUTE, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b0a07", "line-opacity": 0.75, "line-width": 6.5 } },
       { id: "ngf-route", type: "line", source: SRC_ROUTE, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": GOLD, "line-width": 3.5 } },
