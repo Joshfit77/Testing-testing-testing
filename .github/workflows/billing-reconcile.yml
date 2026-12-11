@@ -4,7 +4,8 @@
 #
 # DORMANT until the owner turns it on. It does nothing unless BOTH are set in the repository settings:
 #   - variable BILLING_RECONCILE_URL: the deployed app's HTTPS address, e.g. https://app.example.org
-#   - secret   CRON_SECRET:           the same value as the deployed app's CRON_SECRET (16+ characters)
+#   - secret   CRON_SECRET:           the same value as the deployed app's CRON_SECRET (16+ characters), kept as a
+#                                     secret of the GitHub environment "billing" (allow only main), not a repository secret
 # GitHub runs scheduled workflows only from the default branch, so this also needs the owner's approved merge to main.
 # Until the variable is set the job is skipped before a runner starts, so the half-hourly schedule uses no Actions
 # minutes (a private repository pays for every run, rounded up to a whole minute: 48 a day would be ~1,440 a month).
@@ -28,6 +29,9 @@ jobs:
     if: ${{ vars.BILLING_RECONCILE_URL != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # CRON_SECRET lives only in this environment (private-repository preparation, 11 December 2026).
+    environment:
+      name: billing
     env:
       BASE_URL: ${{ vars.BILLING_RECONCILE_URL }}
       CRON_SECRET: ${{ secrets.CRON_SECRET }}

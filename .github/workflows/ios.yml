@@ -2,7 +2,7 @@ name: iOS
 
 # Two kinds of run (step-by-step guide: docs/TESTFLIGHT_FIRST_BUILD_GUIDE.md):
 #
-# 1) checks — every push to the branches below, or "Run workflow" with job = checks. No Apple account needed.
+# 1) checks — "Run workflow" with job = checks (manual only). No Apple account needed.
 #    - compile: the iPhone project compiles (offline edition, unsigned).
 #    - app-in-simulator: the FULL online app is built and served on the build Mac, the iPhone app is pointed at it
 #      and run in the iOS Simulator, and an XCUITest (scripts/ios-verify) films a fresh launch left alone, taps Enter
@@ -51,22 +51,8 @@ on:
         description: "testflight: version shown in TestFlight"
         required: false
         default: "1.0.0"
-  # Automatic runs on main and release branches only: the Mac jobs cost about 34 Mac minutes a run (10x on a private
-  # repository's allowance). Development branches run the same checks by hand (Run workflow, job = checks).
-  push:
-    branches: [main, "release/**"]
-    paths:
-      - "standalone/**"
-      - "ios/**"
-      - "src/**"
-      - "public/**"
-      - "e2e/opening-gate.spec.ts"
-      - "e2e/navigation.spec.ts"
-      - "scripts/ios-verify/**"
-      - "capacitor.config.ts"
-      - "playwright.config.ts"
-      - "package-lock.json"
-      - ".github/workflows/ios.yml"
+  # Manual only (private-repository preparation, 11 December 2026): the Mac jobs cost about 34 Mac minutes a run,
+  # counted at 10x on a private repository's allowance. Run the checks by hand: Run workflow, job = checks.
 
 concurrency:
   # A push never cancels a TestFlight build.
@@ -119,6 +105,7 @@ jobs:
         with:
           name: NarrowGateFitness-iOS-Simulator
           path: NarrowGateFitness-iOS-Simulator.zip
+          retention-days: 14
 
   archive-check:
     # The TestFlight build without the Apple account: the online app, Release, for a real iPhone (arm64, iPhoneOS SDK),
@@ -309,6 +296,7 @@ jobs:
           name: opening-in-simulator
           path: sim-shots
           if-no-files-found: warn
+          retention-days: 14
 
   webkit:
     name: Opening and navigation tests in WebKit (iPhone size)
@@ -349,6 +337,7 @@ jobs:
           name: webkit-test-results
           path: test-results
           if-no-files-found: ignore
+          retention-days: 14
 
   webkit-iphones:
     name: Every iPhone size in WebKit (device matrix)
@@ -389,6 +378,7 @@ jobs:
           name: webkit-iphones
           path: test-results
           if-no-files-found: ignore
+          retention-days: 14
 
   testflight:
     name: TestFlight build (online app, signed; uploaded only if asked)

@@ -4,7 +4,8 @@ name: Android Play bundle
 # target API, 16 KB native-library alignment and the final merged permissions. Manual only. It never uploads to
 # Google Play: download the bundle from the run's artifacts and upload it in Play Console yourself.
 #
-# Signing: add these repository secrets (Settings > Secrets and variables > Actions); never paste them in chat:
+# Signing: add these as secrets of the GitHub environment "android-release" (Settings > Environments >
+# android-release; allow only the release branch), not as repository secrets; never paste them in chat:
 #   ANDROID_UPLOAD_KEYSTORE_BASE64  base64 of your upload keystore (.jks)
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
 # Without them the bundle is built unsigned: fine for checking, not for uploading.
@@ -24,14 +25,6 @@ on:
         description: "Version shown in the store"
         type: string
         default: "1.0.0"
-  # A push that changes the Android project checks the offline edition only (no site, no signing, nothing uploaded).
-  push:
-    branches: [claude/free-pro-membership, claude/testflight-prep]
-    paths:
-      - "android/**"
-      - "capacitor.config.ts"
-      - "package-lock.json"
-      - ".github/workflows/android-play.yml"
 
 permissions:
   contents: read
@@ -43,6 +36,9 @@ concurrency:
 jobs:
   bundle:
     runs-on: ubuntu-latest
+    # The upload-key secrets live only in this environment (private-repository preparation, 11 December 2026).
+    environment:
+      name: android-release
     timeout-minutes: 40
     env:
       EDITION: ${{ inputs.edition || 'offline' }}
@@ -133,4 +129,4 @@ jobs:
         with:
           name: NarrowGateFitness-${{ env.EDITION }}-${{ env.ANDROID_VERSION_NAME }}-${{ github.run_number }}-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
-          retention-days: 30
+          retention-days: 14

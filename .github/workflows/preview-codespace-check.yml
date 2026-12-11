@@ -113,6 +113,7 @@ jobs:
           name: preview-pictures
           path: test-results/preview-screens
           if-no-files-found: error
+          retention-days: 14
       - name: "2. An existing codespace: the container is killed and started again; the app comes back by itself"
         run: |
           id="$(docker ps -q --filter "label=devcontainer.local_folder=$PWD")"
@@ -283,3 +284,4 @@ jobs:
             test-results
             .preview/*.log
           if-no-files-found: ignore
+          retention-days: 14

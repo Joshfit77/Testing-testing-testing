@@ -151,6 +151,7 @@ jobs:
           name: bsb-bible
           path: bsb-bible
           if-no-files-found: error
+          retention-days: 14
       - name: Compare with the copy the app ships (information only)
         run: |
           node -e '
@@ -172,6 +173,7 @@ jobs:
           name: bsb-passages
           path: bsb-passages.json
           if-no-files-found: error
+          retention-days: 14
 
   publish:
     name: Publish as the bsb-text release

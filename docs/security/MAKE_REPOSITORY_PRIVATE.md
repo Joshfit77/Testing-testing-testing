@@ -3,6 +3,9 @@
 Only the owner changes visibility. Nothing here has been changed. Prices and plan features below were read from
 GitHub's and Vercel's documentation on 2026-11-24; check the pricing pages again on the day you decide.
 
+The workflow changes this needs are made ("commit A", 11 December 2026). What they changed, the owner's environment
+steps and a read-only check script are in `PRIVATE_ACCESS_VERIFICATION.md`.
+
 ## Why
 
 The repository holds the app's source, design, legal drafts and engineering reports. While it is public, anyone can

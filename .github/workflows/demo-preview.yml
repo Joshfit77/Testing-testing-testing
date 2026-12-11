@@ -4,7 +4,8 @@ name: Demo preview (private)
 # Supabase project used only for the demo. Runs only when a tag named demo-preview-* is pushed, which happens only
 # after the owner approves a deployment. See docs/DEMO.md.
 #
-# Repository secrets (Settings > Secrets and variables > Actions); never paste them in chat or commit them:
+# Secrets of the GitHub environment "demo-preview" (Settings > Environments > demo-preview), not repository secrets;
+# never paste them in chat or commit them:
 #   DEMO_SUPABASE_URL               https://<demo-ref>.supabase.co of the DEMO project (never production)
 #   DEMO_SUPABASE_ANON_KEY          that project's anon (public) key
 #   DEMO_SUPABASE_SERVICE_ROLE_KEY  that project's service_role key
@@ -31,6 +32,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The demo database and Vercel secrets live only in this environment (private-repository preparation).
+    environment:
+      name: demo-preview
     env:
       DEMO_SUPABASE_URL: ${{ secrets.DEMO_SUPABASE_URL }}
       DEMO_SUPABASE_ANON_KEY: ${{ secrets.DEMO_SUPABASE_ANON_KEY }}

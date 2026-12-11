@@ -62,4 +62,36 @@ describe("release workflows", () => {
       expect(text, f).not.toContain("pull_request_target");
     }
   });
+
+  // Private-repository preparation (report 13 step 4.3, "commit A", 11 December 2026).
+  it("each workflow's secrets are read only inside its own environment", () => {
+    const envOf: Record<string, string> = { "android-play.yml": "android-release", "demo-preview.yml": "demo-preview", "billing-reconcile.yml": "billing", "ios.yml": "testflight" };
+    for (const [f, env] of Object.entries(envOf)) {
+      const text = read(f);
+      expect(text, f).toMatch(new RegExp(`\n {4}environment:\n {6}name: ${env}\n`));
+      // Every job that reads a secret is that environment's job.
+      const jobs = text.slice(text.indexOf("\njobs:\n")).split(/\n(?= {2}[a-z0-9-]+:\n)/).slice(1);
+      for (const j of jobs.filter((x) => /secrets\./.test(x))) expect(j, `${f}: ${j.split("\n")[0]}`).toContain(`name: ${env}`);
+    }
+  });
+
+  it("the Mac and Android release builds start only by hand", () => {
+    for (const f of ["ios.yml", "android-play.yml"]) {
+      const on = read(f).slice(0, read(f).indexOf("\njobs:"));
+      expect(on, f).toContain("workflow_dispatch:");
+      expect(on, f).not.toMatch(/\n {2}(push|pull_request|schedule):/);
+    }
+  });
+
+  it("every artifact upload is kept for 14 days at most (paid evaluation workflows excepted)", () => {
+    let n = 0;
+    for (const f of files.filter((x) => !["phase5-live-eval.yml", "biblical-ai-eval.yml"].includes(x))) {
+      const text = read(f);
+      for (const m of text.matchAll(/uses: actions\/upload-artifact@[^\n]*\n((?: {8,}[^\n]*\n?)+)/g)) {
+        n++;
+        expect(m[1], f).toMatch(/\n? {10}retention-days: 14\n?/);
+      }
+    }
+    expect(n).toBeGreaterThanOrEqual(12);
+  });
 });

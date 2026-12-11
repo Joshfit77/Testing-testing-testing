@@ -81,6 +81,7 @@ jobs:
           name: NarrowGateFitness-offline-apk
           path: NarrowGateFitness-offline.apk
           if-no-files-found: error
+          retention-days: 14
 
   publish:
     name: Publish as the android-latest release

@@ -93,6 +93,7 @@ jobs:
           name: usda-foods
           path: usda-foods.json
           if-no-files-found: error
+          retention-days: 14
 
   publish:
     name: Publish as the food-db release
