@@ -226,8 +226,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           )}
         </div>
         <div className="grid grid-cols-2 gap-3" aria-label="Recovery and progress">
-          <StatTile icon={HeartPulse} label="Recovery" value={readinessLabel} tone={readinessLabel === "Ready" ? "good" : "default"} href="/train/recovery" testId="home-recovery" />
-          <StatTile icon={BarChart3} label="Week streak" value={data.weekStreak === 1 ? "1 week" : `${data.weekStreak} weeks`} tone={data.weekStreak > 0 ? "good" : "default"} href="/progress" testId="home-progress" />
+          <StatTile icon={HeartPulse} accent="forest" label="Recovery" value={readinessLabel} tone={readinessLabel === "Ready" ? "good" : "default"} href="/train/recovery" testId="home-recovery" />
+          <StatTile icon={BarChart3} accent="forest" label="Week streak" value={data.weekStreak === 1 ? "1 week" : `${data.weekStreak} weeks`} tone={data.weekStreak > 0 ? "good" : "default"} href="/progress" testId="home-progress" />
         </div>
       </section>
     ),
@@ -235,7 +235,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section key="nutrition" className={`${card} p-4`} aria-labelledby="home-nutrition" data-testid="home-nutrition-card">
         <div className="flex items-center justify-between gap-2">
           <h2 id="home-nutrition" className="t-label flex items-center gap-2">
-            <Utensils className="size-4 text-gold" aria-hidden /> Today&apos;s nutrition
+            <Utensils className="size-4 text-forest-foreground" aria-hidden /> Today&apos;s nutrition
           </h2>
           <Link href="/nutrition" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight hover:underline">
             Nutrition <ChevronRight className="size-4" aria-hidden />
@@ -288,7 +288,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               {read.detail} · {TRANSLATION.name}
             </span>
           </span>
-          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+          <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
         </Link>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Link href="/faith#todays-devotional" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-elevated/60 text-sm font-semibold hover:border-gold-muted">
@@ -303,12 +303,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     quick: (
       <nav key="quick" aria-label="Quick actions" className={`grid ${aiRelease.coach ? "grid-cols-3" : "grid-cols-2"} gap-2`}>
         {[
-          { href: "/run/record?kind=run", icon: Footprints, label: "Run" },
-          { href: "/nutrition?add=1", icon: Utensils, label: "Log food" },
-          ...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach" }] : []),
+          { href: "/run/record?kind=run", icon: Footprints, label: "Run", tint: "text-steel" },
+          { href: "/nutrition?add=1", icon: Utensils, label: "Log food", tint: "text-forest-foreground" },
+          ...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach", tint: "text-gold" }] : []),
         ].map((l) => (
           <Link key={l.href} href={l.href} className={`${card} flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-sm font-semibold hover:border-gold-muted`}>
-            <l.icon className="size-5 shrink-0 text-gold" aria-hidden /> {l.label}
+            <l.icon className={`size-5 shrink-0 ${l.tint}`} aria-hidden /> {l.label}
           </Link>
         ))}
       </nav>
@@ -337,7 +337,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     ),
     run: (
       <Link key="run" href="/run" className={row} data-testid="home-run-card">
-        <Footprints className="size-5 shrink-0 text-gold" aria-hidden />
+        <Footprints className="size-5 shrink-0 text-steel" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Running</span>
           <span className="block truncate text-sm text-muted-foreground">
@@ -346,7 +346,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               : "No runs yet this week · start or log one"}
           </span>
         </span>
-        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+        <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
       </Link>
     ),
     achievements: awards ? (
@@ -364,7 +364,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               "Earned from the training, eating and habits you already log"}
           </span>
         </span>
-        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+        <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
       </Link>
     ) : null,
     habits: practices ? (
@@ -378,12 +378,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               : "Choose a few daily practices: prayer, Scripture, rest"}
           </span>
         </span>
-        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+        <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
       </Link>
     ) : null,
     sleep: (
       <Link key="sleep" href="/progress/sleep" className={row} data-testid="home-sleep-card">
-        <Moon className="size-5 text-gold" aria-hidden />
+        <Moon className="size-5 text-forest-foreground" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Sleep &amp; Recovery</span>
           <span className="block truncate text-sm text-muted-foreground">
@@ -394,13 +394,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 : "Sleep from your watch or by hand: scores, debt, schedule and energy"}
           </span>
         </span>
-        <ChevronRight className="size-5 text-gold" aria-hidden />
+        <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
       </Link>
     ),
     report:
       reportsPro || latestReport ? (
         <Link key="report" href={latestReport?.week_start === duePeriod.weekStart ? `/progress/reports/${duePeriod.weekStart}` : "/progress/reports"} className={row} data-testid="home-report-card">
-          <FileText className="size-5 text-gold" aria-hidden />
+          <FileText className="size-5 text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-base font-semibold">Weekly report</span>
             <span className="block truncate text-sm text-muted-foreground">
@@ -413,17 +413,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   : "Last week's report · tap to open"}
             </span>
           </span>
-          <ChevronRight className="size-5 text-gold" aria-hidden />
+          <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
         </Link>
       ) : null,
     calendar: (
       <Link key="calendar" href="/calendar" className={row}>
-        <CalendarDays className="size-5 text-gold" aria-hidden />
+        <CalendarDays className="size-5 text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Training calendar</span>
           <span className="block truncate text-sm text-muted-foreground">Workouts, runs, walks and planned sessions</span>
         </span>
-        <ChevronRight className="size-5 text-gold" aria-hidden />
+        <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
       </Link>
     ),
   };
