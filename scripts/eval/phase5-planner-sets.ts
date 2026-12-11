@@ -75,7 +75,12 @@ export function heldBack(id: string): boolean {
 }
 
 /** Parses --sets: known names only, each once; tight ranges and instruction variants only on the development sets. */
-export function plannerSetsProblem(sets: string[], ranges: "default" | "tight", variant: PlannerVariant = "app"): string | null {
+/**
+ * `frozenConfirmation`: Stage Q's last step (the founder's approval of 11 December 2026): the one instruction variant
+ * chosen on the held-back half of the development sets, run once on the frozen sets and reported as totals only. It
+ * never applies with tight ranges, and is the only way a variant reaches a frozen set.
+ */
+export function plannerSetsProblem(sets: string[], ranges: "default" | "tight", variant: PlannerVariant = "app", frozenConfirmation = false): string | null {
   if (!sets.length) return "no set named (--sets dev,k,...)";
   const unknown = sets.filter((s) => !(s in PLANNER_SETS));
   if (unknown.length) return `unknown set ${unknown.join(", ")} (the held-out sets cannot be run here)`;
@@ -88,9 +93,19 @@ export function plannerSetsProblem(sets: string[], ranges: "default" | "tight", 
   if (variant !== "app") {
     if (ranges === "tight") return "a variant runs with default ranges only";
     const frozen = sets.filter((s) => !PLANNER_SETS[s as PlannerSetName].development);
-    if (frozen.length) return `instruction variants run on the development sets only (dev, k), not on ${frozen.join(", ")}`;
-  }
+    if (frozenConfirmation) {
+      if (frozen.length !== sets.length) return "a frozen-set confirmation runs on frozen sets only (blind2, independent2, blind3, independent)";
+    } else if (frozen.length) return `instruction variants run on the development sets only (dev, k), not on ${frozen.join(", ")}`;
+  } else if (frozenConfirmation) return "a frozen-set confirmation needs the chosen variant (--variant decompose|hybrid)";
   return null;
+}
+
+/** A pre-flight's stop rule: the run's cost per question against the most the founder's plan allows (1.5 times the estimate). */
+export function preflightVerdict(spentUsd: number, questions: number, stopAboveUsdPerQuestion: number): { pass: boolean; line: string } {
+  if (!questions) return { pass: false, line: "BLOCKED: the pre-flight ran no question, so its cost per question is unknown; later steps are not run." };
+  const per = spentUsd / questions;
+  if (per > stopAboveUsdPerQuestion) return { pass: false, line: `BLOCKED: the pre-flight cost $${per.toFixed(6)} a question, above the stop rule's $${stopAboveUsdPerQuestion}; later steps are not run.` };
+  return { pass: true, line: `Pre-flight: $${per.toFixed(6)} a question, within the stop rule's $${stopAboveUsdPerQuestion}.` };
 }
 
 function loadSet(set: PlannerSetName): PlannerCase[] {
@@ -161,7 +176,8 @@ async function main() {
   }
   const variant = (value("--variant") ?? "app") as PlannerVariant;
   const sets = (value("--sets") ?? "").split(",").filter(Boolean);
-  const problem = plannerSetsProblem(sets, ranges, variant);
+  const frozenConfirmation = args.includes("--frozen-confirmation");
+  const problem = plannerSetsProblem(sets, ranges, variant, frozenConfirmation);
   if (problem) {
     console.error(`${problem}. Nothing was sent.`);
     process.exit(2);
@@ -198,7 +214,20 @@ async function main() {
     console.error("--limit is a positive number of questions. Nothing was sent.");
     process.exit(2);
   }
-  const cases = (sets as PlannerSetName[]).flatMap(loadSet).filter((c) => !half || heldBack(c.id)).slice(0, limit);
+  // --skip N leaves out the first N questions (those a pre-flight step already ran), so no question is paid for twice.
+  const skip = value("--skip") ? Number(value("--skip")) : 0;
+  if (!(skip >= 0) || !Number.isInteger(skip)) {
+    console.error("--skip is a whole number of questions. Nothing was sent.");
+    process.exit(2);
+  }
+  // --stop-above-usd-per-question X: a pre-flight's stop rule. When this run's cost per question is above X, it says
+  // BLOCKED, which stops the stage (runSteps in phase5-stage.ts) before any later step spends.
+  const stopAbove = value("--stop-above-usd-per-question") ? Number(value("--stop-above-usd-per-question")) : null;
+  if (stopAbove !== null && !(stopAbove > 0)) {
+    console.error("--stop-above-usd-per-question is a positive amount. Nothing was sent.");
+    process.exit(2);
+  }
+  const cases = (sets as PlannerSetName[]).flatMap(loadSet).filter((c) => !half || heldBack(c.id)).slice(skip, skip + limit);
   const commit = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
   const model = coachModelIds(process.env)[tier];
 
@@ -295,6 +324,11 @@ async function main() {
   console.log(JSON.stringify(totals, null, 2));
   console.log(`Written: ${file}`);
   if (stoppedBy && stoppedBy !== `this run's cap ($${maxUsd})`) process.exitCode = 1;
+  if (stopAbove !== null) {
+    const verdict = preflightVerdict(spent(), rows.length, stopAbove);
+    console.log(verdict.line);
+    if (!verdict.pass) process.exitCode = 1;
+  }
   failOnInvalidRequests(invalidRequests, "passage planner");
 }
 

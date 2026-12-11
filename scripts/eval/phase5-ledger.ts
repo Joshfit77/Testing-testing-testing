@@ -43,9 +43,12 @@ const REPOSITORY_LEDGER = path.resolve(__dirname, "../..", LEDGER_PATH);
  * F (the final independent evaluation, tests/fixtures/stage-f): proposed on 10 December 2026 at $19.80, paid out of what
  * the authorization of 7 December has left (POOLED_ALLOCATIONS). Until the founder approves it and the approval is
  * recorded there, Stage F is closed: no run of it can open (capProblem).
+ * Q (the planner comparison: instruction variants and a stronger planner model against Stage N's recordings): the
+ * founder's approval of 11 December 2026, $0.90, paid out of what the authorization of 7 December has left
+ * (POOLED_ALLOCATIONS). It reduces by what it commits the room left for Stage F's proposed $19.80.
  * Stages never roll over.
  */
-export const STAGE_CAPS_USD = { B: 24, P: 3, E: 23, D: 13, R: 2, V: 4, N: 1.4, F: 19.8 } as const;
+export const STAGE_CAPS_USD = { B: 24, P: 3, E: 23, D: 13, R: 2, V: 4, N: 1.4, F: 19.8, Q: 0.9 } as const;
 export type Stage = keyof typeof STAGE_CAPS_USD;
 export const STAGES = Object.keys(STAGE_CAPS_USD) as Stage[];
 
@@ -96,10 +99,13 @@ export const SUB_ALLOCATIONS: Partial<Record<Stage, { of: Stage; approvedOn: str
  * Stages paid out of whatever the authorization has left, across its stages (not out of one stage's allocation, as
  * SUB_ALLOCATIONS are), each approved by the founder in writing. Such a stage belongs to the authorization: its runs
  * count against its own cap, the $41 and the credit with every other stage of it, so the allocations still total $41.
- * Empty until an approval is recorded: Stage F (STAGE_CAPS_USD) is proposed, not approved, and is closed until its
- * entry is added here with the founder's words, in a reviewed change.
+ * Stage F (STAGE_CAPS_USD) is proposed, not approved, and is closed until its entry is added here with the founder's
+ * words, in a reviewed change.
  */
-export const POOLED_ALLOCATIONS: Partial<Record<Stage, { approvedOn: string; quote: string }>> = {};
+export const POOLED_ALLOCATIONS: Partial<Record<Stage, { approvedOn: string; quote: string }>> = {
+  /** Stage Q, 11 December 2026, the founder (item 1 of that day's instructions). */
+  Q: { approvedOn: "2026-12-11", quote: "Approve the planner comparison evaluation with a strict $0.90 spending cap." },
+};
 
 /** The proposed Stage F allocation, for the budget check's "if it were approved" arithmetic only. It approves nothing. */
 export const PROPOSED_POOLED: Partial<Record<Stage, { approvedOn: string; quote: string }>> = { F: { approvedOn: "(not approved)", quote: "(proposed 10 December 2026; awaiting the founder's written approval)" } };

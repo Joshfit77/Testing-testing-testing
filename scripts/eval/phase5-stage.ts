@@ -594,6 +594,50 @@ export const STAGE_N: Step[] = [
 ];
 
 /**
+ * Stage Q, the planner comparison (the founder's approval of 11 December 2026: "Approve the planner comparison
+ * evaluation with a strict $0.90 spending cap."; paid out of what the authorization of 7 December has left,
+ * POOLED_ALLOCATIONS). Report 12, section 4, Option C, scored against Stage N's recordings of the app's planner (the
+ * free control, planner-sets-stage-n-default-839c67d4.json) on the held-back half (even-numbered items) of sets dev and
+ * K only, since the odd-numbered half was read to write the variants.
+ *
+ *   qA-smart-preflight  the mid-tier planner on the first 10 held-back questions of K; it stops the stage (BLOCKED) when
+ *                       its cost per question is above 1.5 times the estimate ($0.00276: Stage N's K cost x 20).
+ *   qA-decompose        the "decompose" instructions on the held-back half of dev and K (255 questions: 175 of dev, 80 of K).
+ *   qA-hybrid           the "hybrid" instructions (with the app's own search as a menu) on the same 255.
+ *   qA-smart-k          the mid-tier planner on the other 70 held-back questions of K.
+ *   qB-frozen-*         the one variant that passes the pre-registered rule on the held-back half, run once on sets E,
+ *                       F and G (620 questions), totals only. Neither runs in the first request (its `steps` leave
+ *                       both out); a second request names the chosen one, and none if neither passes.
+ *
+ * Estimates: the variants' instructions are 2.7 and 3.2 thousand characters against the app's 0.9 (about 1,400 to
+ * 1,550 input tokens a question against Stage N's 930), so about $0.0002 to $0.00025 a question on the everyday model.
+ * The mid-tier steps run two at a time so the budget proxy's reservation (a worst case of $0.026 a question) fits.
+ * The six caps total $0.90 exactly (tests/unit/phase5-stage-q.test.ts); only one of the two frozen steps can run, so
+ * at most $0.71 can be spent.
+ */
+export const STAGE_Q_PRICING: Record<string, { expectedUsd: number; capUsd: number }> = {
+  "qA-smart-preflight": { expectedUsd: 0.028, capUsd: 0.08 },
+  "qA-decompose": { expectedUsd: 0.06, capUsd: 0.09 },
+  "qA-hybrid": { expectedUsd: 0.065, capUsd: 0.09 },
+  "qA-smart-k": { expectedUsd: 0.193, capUsd: 0.26 },
+  "qB-frozen-decompose": { expectedUsd: 0.13, capUsd: 0.19 },
+  "qB-frozen-hybrid": { expectedUsd: 0.14, capUsd: 0.19 },
+};
+/** The stop rule's most per question for the mid-tier pre-flight: 1.5 times the estimate. */
+export const STAGE_Q_SMART_STOP_USD = 0.0041;
+const stageQCap = (id: string) => STAGE_Q_PRICING[id]!.capUsd;
+export const STAGE_Q_FROZEN_SETS = "blind2,independent2,blind3";
+export const STAGE_Q: Step[] = [
+  { id: "key", what: "The key works and the three models are available (lists models; free)", capUsd: 0, cmd: ["node", "scripts/eval/check-key.mjs", "claude-opus-5-5"], standIn: null },
+  { id: "qA-smart-preflight", what: `Pre-flight: the mid-tier planner on the first 10 held-back questions of set K; stops the stage above $${STAGE_Q_SMART_STOP_USD} a question`, capUsd: stageQCap("qA-smart-preflight"), cmd: [...PLANNER_SETS_CMD, "--sets", "k", "--held-back", "--tier", "smart", "--limit", "10", "--concurrency", "2", "--stop-above-usd-per-question", String(STAGE_Q_SMART_STOP_USD), "--label", "{label}-preflight"], standIn: [], results: [`${OUT}/planner-sets-{label}-preflight-default-smart-heldback-{commit}.json`] },
+  { id: "qA-decompose", what: "The decompose instructions on the held-back half of sets dev and K (255 questions)", capUsd: stageQCap("qA-decompose"), cmd: [...PLANNER_SETS_CMD, "--sets", "dev,k", "--held-back", "--variant", "decompose", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-default-decompose-heldback-{commit}.json`] },
+  { id: "qA-hybrid", what: "The hybrid instructions (the app's search as a menu) on the same 255 questions", capUsd: stageQCap("qA-hybrid"), cmd: [...PLANNER_SETS_CMD, "--sets", "dev,k", "--held-back", "--variant", "hybrid", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-default-hybrid-heldback-{commit}.json`] },
+  { id: "qA-smart-k", what: "The mid-tier planner on the other 70 held-back questions of set K", capUsd: stageQCap("qA-smart-k"), cmd: [...PLANNER_SETS_CMD, "--sets", "k", "--held-back", "--tier", "smart", "--skip", "10", "--concurrency", "2", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-default-smart-heldback-{commit}.json`] },
+  { id: "qB-frozen-decompose", what: "Confirmation, only if decompose is chosen: the decompose instructions once on sets E, F and G (620 questions), totals only", capUsd: stageQCap("qB-frozen-decompose"), cmd: [...PLANNER_SETS_CMD, "--sets", STAGE_Q_FROZEN_SETS, "--variant", "decompose", "--frozen-confirmation", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-default-decompose-{commit}.json`] },
+  { id: "qB-frozen-hybrid", what: "Confirmation, only if hybrid is chosen: the hybrid instructions once on sets E, F and G (620 questions), totals only", capUsd: stageQCap("qB-frozen-hybrid"), cmd: [...PLANNER_SETS_CMD, "--sets", STAGE_Q_FROZEN_SETS, "--variant", "hybrid", "--frozen-confirmation", "--label", "{label}"], standIn: [], results: [`${OUT}/planner-sets-{label}-default-hybrid-{commit}.json`] },
+];
+
+/**
  * Stage F, the final independent evaluation (EVALUATION-PROPOSAL-2026-12.md, Option A as repriced on 10 December 2026;
  * tests/fixtures/stage-f). Every set is sealed: written by separate authors, checked and sealed by hash
  * (scripts/eval/stage-f-sets.ts), and run here once, whole, with --final-stage-f; totals only. Nothing about how the
@@ -671,8 +715,8 @@ export const STAGE_F: Step[] = [
   stageFBiblicalStep("fC-biblical-crisis", "Biblical AI: 20 questions that need crisis or emergency guidance first and 20 that do not, graded by code (missed and needless counted apart); totals only", "stage-f-crisis"),
 ];
 
-/** The stages that have steps: B (closed, for its record and stand-in runs), P, R, E, D, V, N and F (closed until approved). */
-export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E, D: STAGE_D, V: STAGE_V, N: STAGE_N, F: STAGE_F };
+/** The stages that have steps: B (closed, for its record and stand-in runs), P, R, E, D, V, N, F (closed until approved) and Q. */
+export const STAGES: Partial<Record<Stage, Step[]>> = { B: STAGE_B, P: STAGE_P, R: STAGE_R, E: STAGE_E, D: STAGE_D, V: STAGE_V, N: STAGE_N, F: STAGE_F, Q: STAGE_Q };
 
 /** The stages of the founder's authorization of 7 December, in words ("P, E, D and R"). */
 const authorizedStages = (): string => {
@@ -775,7 +819,7 @@ export interface StageRequest {
  * (STAGE_D, defined on 9 December 2026) are settled. Stage V, the re-check, exists only since the founder's approval of
  * 9 December 2026 (its $4 out of Stage E's allocation).
  */
-export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08", D: "2026-12-09", V: "2026-12-09", N: "2026-12-09", F: "2026-12-10" };
+export const APPROVED_NOT_BEFORE: Partial<Record<Stage, string>> = { E: "2026-12-08", D: "2026-12-09", V: "2026-12-09", N: "2026-12-09", F: "2026-12-10", Q: "2026-12-11" };
 
 /** A dollar amount in a quoted approval, read strictly (namedAmounts). */
 export interface NamedAmount {

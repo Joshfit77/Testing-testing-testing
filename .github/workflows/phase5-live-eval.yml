@@ -1,22 +1,22 @@
 name: Phase 5 live evaluation
 
 # One stage of the Phase 5 live evaluation, within the cap the founder approved for it in writing (the founder's
-# authorization of 7 December: $41 for stages P, E, D and R, with stages V and N paid out of E's allocation; the stage caps and the ledger are in
+# authorization of 7 December: $41 for stages P, E, D and R, with stages V and N paid out of E's allocation and Q out of what it has left; the stage caps and the ledger are in
 # scripts/eval/phase5-ledger.ts, the steps in scripts/eval/phase5-stage.ts). Run on GitHub's servers with the founder's
 # Anthropic key, kept as an encrypted secret of the "biblical-ai-eval" environment.
 #
-# - Starts only when a stage request (docs/phase-5/eval-requests/stage-P.json, -E, -D, -R, -V or -N: the stages of the
+# - Starts only when a stage request (docs/phase-5/eval-requests/stage-P.json, -E, -D, -R, -V, -N or -Q: the stages of the
 #   founder's authorization of 7 December, V, the re-check of 9 December, and N, the passage planner evaluation of
-#   9 December, both paid out of E's allocation, each quoting the
+#   9 December, both paid out of E's allocation, and Q, the planner comparison of 11 December, each quoting the
 #   founder's approval of the stage's cap) is pushed to the Phase 5
 #   development branch. Stage B is closed: a request for it starts nothing (no such file starts this workflow, and the
 #   runner refuses it). Nothing else starts it: no other file, no other branch, no manual start, no schedule, no pull
 #   request. A push carrying more than one stage request starts nothing.
 # - Two further gates before anything is sent: the environment admits only the branches the founder lists in its
 #   settings, and its required reviewer (the founder) must approve this run in GitHub. The runner then refuses a
-#   request that does not name the stage's cap as a whole-dollar amount (dollars and cents for N's $1.40), and every step
+#   request that does not name the stage's cap as a whole-dollar amount (dollars and cents for N's $1.40 and Q's $0.90), and every step
 #   refuses to start if its own cap could take the stage past the stage's cap, stages E, V and N together past E's $23,
-#   or stages P, E, D, R, V and N
+#   or stages P, E, D, R, V, N and Q
 #   together past the $41
 #   (docs/phase-5/results/spend.json, which counts a run still marked running at its whole cap).
 # - In stage P, the pilot, the coach runs first: when its requests mostly failed, the stage stops before any other paid
@@ -48,13 +48,14 @@ name: Phase 5 live evaluation
 # - Stages P, E, R and V use development sets only. Stage N uses development set K and the frozen retrieval sets of
 #   November (passage suggestions only; sets E, F and G reported as totals only). Stage D runs a seeded sample of the sealed validation sets and the
 #   Phase 4 held-out set once (approved by the founder on 9 December), totals only outside the compressed item files.
+#   Stage Q uses the held-back half of development sets dev and K, and (one chosen variant, once) sets E, F and G as totals only.
 # - Publishes nothing: no release, no deployment, no artifact. It commits the results and the ledger back to the same
 #   branch, also after a failure or a time-out, so whatever was spent stays recorded.
 # - Runs never overlap, so the ledger cannot be counted twice.
 on:
   push:
     branches: [claude/sharp-cray-8y0uuv]
-    paths: ["docs/phase-5/eval-requests/stage-[PEDRVN].json"]
+    paths: ["docs/phase-5/eval-requests/stage-[PEDRVNQ].json"]
 
 permissions:
   contents: read
@@ -116,7 +117,7 @@ jobs:
             exit 1
           fi
           files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- docs/phase-5/eval-requests)
-          requests=$(printf '%s\n' "$files" | grep -E '^docs/phase-5/eval-requests/stage-[PEDRVN]\.json$' || true)
+          requests=$(printf '%s\n' "$files" | grep -E '^docs/phase-5/eval-requests/stage-[PEDRVNQ]\.json$' || true)
           # One stage per push: a push that adds or changes more than one request starts nothing.
           if [ "$(printf '%s' "$requests" | grep -c .)" -gt 1 ]; then
             echo "This push carries more than one stage request; push each on its own:"

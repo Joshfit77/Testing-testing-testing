@@ -77,7 +77,7 @@ describe("Stage V in the ledger: $4 out of Stage E's allocation", () => {
       V: { of: "E", approvedOn: "2026-12-09", quote: "1. Re-check the failed development items against the fixes using a maximum of $4 from Stage E's unspent allocation." },
       N: { of: "E", approvedOn: "2026-12-09", quote: "I approve both Part A and Part B of the passage planner evaluation, with a combined strict maximum expenditure of $1.40." },
     });
-    expect(coveredStages()).toEqual(["P", "E", "D", "R", "V", "N"]);
+    expect(coveredStages()).toEqual(["P", "E", "D", "R", "V", "N", "Q"]);
     expect([...AUTHORIZATION_7_DECEMBER.stages]).toEqual(["P", "E", "D", "R"]);
     expect(AUTHORIZATION_7_DECEMBER.stages.reduce((a, st) => a + STAGE_CAPS_USD[st], 0)).toBe(41);
     expect(stageArg(["--stage", "V"])).toBe("V");
@@ -126,7 +126,7 @@ describe("Stage V in the ledger: $4 out of Stage E's allocation", () => {
     expect(capProblem(near2, "V", 2)).toBeNull();
     expect(capProblem(near2, "V", 2.01)).toMatch(/Stage V has \$2\.0000 committed of its \$4 cap/);
     const tight = { totalUsd: 36, stages: AUTHORIZATION_7_DECEMBER.stages, creditUsd: 41.2 };
-    expect(capProblem(near2, "V", 1.01, tight)).toMatch(/^Stages P, E, D, R, V, N have \$35\.0000 committed of the \$36 the founder authorized on 7 December/);
+    expect(capProblem(near2, "V", 1.01, tight)).toMatch(/^Stages P, E, D, R, V, N, Q have \$35\.0000 committed of the \$36 the founder authorized on 7 December/);
     expect(capProblem(near2, "V", 1, tight)).toBeNull();
     const credit = { totalUsd: 41, stages: AUTHORIZATION_7_DECEMBER.stages, creditUsd: 36.5 };
     expect(capProblem(near2, "V", 1.01, credit)).toMatch(/credit of 7 December \(\$36\.5\) less \$0\.5000/);
