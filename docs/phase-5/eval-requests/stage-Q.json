@@ -1,0 +1,8 @@
+{
+  "stage": "Q",
+  "capUsd": 0.9,
+  "approvedBy": "Founder (repository owner)",
+  "approvedOn": "2026-12-11",
+  "approval": "Approve the planner comparison evaluation with a strict $0.90 spending cap.",
+  "steps": ["qA-smart-preflight", "qA-decompose", "qA-hybrid", "qA-smart-k"]
+}
