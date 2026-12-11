@@ -28,8 +28,25 @@ export function sessionSignedInAt(accessToken: string | null | undefined): numbe
   }
 }
 
-/** The session is older than the maximum age (an unreadable token is left to the auth server's own checks). */
+/** Whether the token's payload names a member (a `sub` claim): a session, not an API key or garbage. */
+function isMemberToken(accessToken: string): boolean {
+  try {
+    const part = (accessToken.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4))) as { sub?: unknown };
+    return typeof payload.sub === "string" && payload.sub.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The session is older than the maximum age. A member's token whose sign-in time can't be read counts as too old
+ * (DD-S15): otherwise a token without `amr` timestamps would never expire. A token that isn't a member's at all
+ * (unreadable, or no `sub`) is left to the auth server, which refuses it anyway.
+ */
 export function sessionTooOld(accessToken: string | null | undefined, nowMs: number, maxAgeDays: number): boolean {
+  if (!accessToken) return false;
   const at = sessionSignedInAt(accessToken);
-  return at !== null && nowMs - at * 1000 > maxAgeDays * 86_400_000;
+  if (at === null) return isMemberToken(accessToken);
+  return nowMs - at * 1000 > maxAgeDays * 86_400_000;
 }

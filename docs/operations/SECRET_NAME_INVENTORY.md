@@ -99,6 +99,7 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 | `CRON_SECRET` | `src/server/env.ts` (billing reconcile, weekly reports, maintenance jobs) | opt | req | req | **Secret** | Owner-generated (16+ characters) | Change on the host **and** in the GitHub `billing` environment at the same time; the half-hourly job fails in between |
 | `READINESS_TOKEN` | `src/app/api/health/ready` | unset | opt | opt | **Secret** (unlocks readiness details) | Owner-generated (16+ characters) | Change on the host and in the GitHub deploy environment together |
 | `READINESS_MEMBER_AI` | `src/server/services/readiness.ts` | unset | unset (off) | unset (off) until AI is approved for members | Setting | Owner decision | — |
+| `NGF_DEPLOYMENT` | `src/lib/deployment.ts` (demo mode, test stand-ins, sign-in rate limits, store sandbox) | unset | `staging` | `production` (required on any host other than Vercel) | Setting | Owner / hosting setup | — |
 | `PUBLIC_API_V1` | `src/server/api-response.ts` (all `/api/v1` routes) | unset (off) | unset (off) | unset (off) until the owner opens the API | Setting | Owner decision | — |
 | `LOG_ID_SALT` | `src/server/log.ts` | unset | opt | opt | Setting (log pseudonymisation salt; not a credential) | Owner-generated | Changing it only breaks matching of old and new log lines |
 | `ERROR_REPORTING`, `NEXT_PUBLIC_ERROR_REPORTING` | `src/app/api/client-errors`, `src/lib/error-report.ts` | unset | opt | after the Privacy Policy update | Setting / Public | Owner decision | — |
@@ -126,7 +127,7 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 | Name | Read by | Notes |
 |---|---|---|
 | `NODE_ENV`, `NEXT_RUNTIME` | several (`src/middleware.ts`, `src/instrumentation.ts`, ...) | Set by Node.js / Next.js |
-| `VERCEL_ENV` | `src/lib/demo/mode.ts`, `src/server/test-overrides.ts` | Set by Vercel. `production` turns off test-only overrides and demo mode. **On another host nothing sets it**, so production detection must not rely on it alone (NEW-PROD, inside E-05c) |
+| `VERCEL_ENV` | `src/lib/deployment.ts` | Set by Vercel. `production` turns off test-only overrides and demo mode. On another host nothing sets it, so set `NGF_DEPLOYMENT=production` there |
 | `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF` | `src/app/api/health`, `src/lib/demo/build-stamp.ts` | Set by Vercel for git-based deployments; elsewhere use `NGF_BUILD_SHA` |
 | `CI`, `VERCEL`, `VERCEL_URL`, `GITHUB_HEAD_REF`, `GITHUB_REF_NAME` | build stamp, tests | Set by the build platform |
 

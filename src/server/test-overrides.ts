@@ -1,4 +1,5 @@
 import "server-only";
+import { isProductionDeployment } from "@/lib/deployment";
 
 /**
  * Settings that exist only so automated tests can point the app at local stand-ins (Stripe, RevenueCat, the AI
@@ -30,10 +31,8 @@ export function localStandIn(raw: string | undefined): string | null {
   return isLoopbackUrl(raw) ? raw!.replace(/\/+$/, "") : null;
 }
 
-/** A deployment serving real customers: Vercel production, or approved for real Stripe charges. */
-export function isProductionDeployment(env: Record<string, string | undefined> = process.env): boolean {
-  return env.VERCEL_ENV === "production" || env.STRIPE_LIVE_APPROVED === "true";
-}
+/** A deployment serving real customers: NGF_DEPLOYMENT, Vercel production, or approved for real Stripe charges. */
+export { isProductionDeployment };
 
 /** The multiplier for the sign-in rate limits: 1 in production, otherwise AUTH_RATE_LIMIT_SCALE capped at 100. */
 export function authRateLimitScale(env: Record<string, string | undefined> = process.env): number {

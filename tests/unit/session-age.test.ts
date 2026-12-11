@@ -24,6 +24,11 @@ describe("session age rules", () => {
     expect(sessionTooOld(signedInDaysAgo(31), NOW, 30)).toBe(true);
     expect(sessionTooOld("garbage", NOW, 30)).toBe(false);
   });
+  it("DD-S15: a member's token with no readable sign-in time counts as too old; a non-member token is left to the auth server", () => {
+    for (const amr of ["x", [{ method: "otp" }], [], undefined]) expect(sessionTooOld(token(amr), NOW, 30), JSON.stringify(amr)).toBe(true);
+    const noSub = `h.${Buffer.from(JSON.stringify({ role: "anon" })).toString("base64url")}.s`;
+    for (const t of [null, undefined, "", "garbage", "a.b.c", noSub]) expect(sessionTooOld(t, NOW, 30), String(t)).toBe(false);
+  });
   it("SESSION_MAX_AGE_DAYS: 1 to 365 days, else 30", () => {
     expect(sessionMaxAgeDays(undefined)).toBe(DEFAULT_SESSION_MAX_AGE_DAYS);
     expect(sessionMaxAgeDays("7")).toBe(7);

@@ -6,10 +6,12 @@ Pre-launch review (2026-11-01): findings, fixes, test evidence and the launch ve
 
 ## In the code
 
-- **Headers** (`src/lib/security-headers.ts`, wired up in `next.config.ts`).
+- **Headers** (`src/lib/security-headers.ts`; the static ones in `next.config.ts`, the Content-Security-Policy in
+  `src/middleware.ts`).
   - Content-Security-Policy: own origin, Supabase, Stripe's hosted pages, the YouTube/Vimeo embeds, no plugins, no
-    framing. `'unsafe-eval'` is allowed only in development. `'unsafe-inline'` scripts stay, because Next streams inline
-    hydration scripts and the layout applies display settings before first paint.
+    framing. Scripts run only with the per-request nonce the middleware generates (`'nonce-…'` plus
+    `'strict-dynamic'`); there is no `'unsafe-inline'` for scripts, and a response the middleware didn't see runs no
+    inline script at all. `'unsafe-eval'` is allowed only in development. Styles still allow `'unsafe-inline'`.
   - HSTS and `upgrade-insecure-requests` are sent when `NEXT_PUBLIC_SITE_URL` is https.
   - Also nosniff, frame denial, a referrer policy, a permissions policy and COOP.
 - **Auth.**
@@ -117,8 +119,8 @@ Fixed on this branch as a result:
 
 Still open (decisions or work for the owner, none blocking data isolation):
 
-- Content-Security-Policy still allows `'unsafe-inline'` scripts and `img-src https:`; a nonce-based policy is the
-  defence-in-depth step. HSTS depends on an https `NEXT_PUBLIC_SITE_URL` in production.
+- Content-Security-Policy still allows `'unsafe-inline'` styles and `img-src https:` (scripts are nonce-only). HSTS
+  depends on an https `NEXT_PUBLIC_SITE_URL` in production.
 - The in-memory rate limiter (deletion password check, store sync, food search, barcode) is per server instance; the
   AI path is database-backed and unaffected. A database-backed counter is the fix on serverless hosts.
 - No per-member cap on objects in the private storage buckets (orphans are purged only at account deletion).
