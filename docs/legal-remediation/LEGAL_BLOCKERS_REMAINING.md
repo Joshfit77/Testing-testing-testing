@@ -37,7 +37,7 @@ asset-origin answers for the badges and the clip.
 
 | # | Blocker | Who |
 |---|---|---|
-| S1 | Store products created at $17.99 monthly and $119.99 yearly; paid apps agreement, tax and banking | Founder |
+| S1 | Store products created at $24.99 monthly and $149.99 yearly; paid apps agreement, tax and banking | Founder |
 | S2 | Purchase, restore, cancel, refund and expiry run end to end in the sandbox | Founder (device) |
 | S3 | Subscription and auto-renewal disclosures reviewed against federal and state law | Counsel |
 | S4 | Live AI quality and cost measured under a spending cap | Founder (staging key) |
