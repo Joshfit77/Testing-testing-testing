@@ -211,6 +211,42 @@ describe("the shared answer request", () => {
     expect(rawAnswerSchema.safeParse(normalizeRawAnswer({ scripture: [] })).success).toBe(false);
   });
 
+  // KI-07: each fake reply costs 200 micros on Haiku 5.5 (1,000 input and 200 output tokens) and 4,000 on Sonnet 5.5.
+  it("per-question ceiling: once reached, no corrective request is sent and the first checked answer is kept", async () => {
+    const bad = { ...GOOD, answer: "Read Hezekiah 3:5 today." };
+    const at = fakeClient([{ kind: "tool", input: bad }, { kind: "tool", input: GOOD }]);
+    const stopped = await runAnswerLoop({ ...base, client: at.client, model: "claude-haiku-5-5", ceilingMicros: 200 });
+    expect(at.sent).toHaveLength(1);
+    expect(stopped.stoppedAtCeiling).toBe(true);
+    expect(stopped.validated?.failures.join(" ")).toMatch(/Hezekiah 3:5/);
+    expect(stopped.costMicros).toBe(200);
+    // Below the ceiling nothing changes: the corrective request is sent and the corrected answer kept.
+    const under = fakeClient([{ kind: "tool", input: bad }, { kind: "tool", input: GOOD }]);
+    const normal = await runAnswerLoop({ ...base, client: under.client, model: "claude-haiku-5-5", ceilingMicros: 15_000 });
+    expect(under.sent).toHaveLength(2);
+    expect(normal.stoppedAtCeiling).toBeUndefined();
+    expect(normal.validated?.failures).toEqual([]);
+  });
+
+  it("per-question ceiling: the re-ask and the fallback are not sent past it; the first request always is", async () => {
+    const unreadable: Reply[] = [{ kind: "text", text: "Plain text." }, { kind: "text", text: "Plain text again." }, { kind: "tool", input: GOOD }];
+    const one = fakeClient([...unreadable]);
+    const first = await runAnswerLoop({ ...base, client: one.client, model: "claude-sonnet-5-5", fallbackModel: "claude-haiku-5-5", ceilingMicros: 4_000 });
+    expect(one.sent.map((s) => s.model)).toEqual(["claude-sonnet-5-5"]);
+    expect(first.validated).toBeNull();
+    expect(first.stoppedAtCeiling).toBe(true);
+    const two = fakeClient([...unreadable]);
+    const second = await runAnswerLoop({ ...base, client: two.client, model: "claude-sonnet-5-5", fallbackModel: "claude-haiku-5-5", ceilingMicros: 8_000 });
+    expect(two.sent.map((s) => s.model)).toEqual(["claude-sonnet-5-5", "claude-sonnet-5-5"]);
+    expect(second.usedFallback).toBe(false);
+    expect(second.costMicros).toBe(8_000);
+    // A ceiling already used up by the planner and the safety check still lets the answer's first request through.
+    const zero = fakeClient([{ kind: "tool", input: GOOD }]);
+    const answered = await runAnswerLoop({ ...base, client: zero.client, model: "claude-haiku-5-5", ceilingMicros: 0 });
+    expect(zero.sent).toHaveLength(1);
+    expect(answered.validated?.failures).toEqual([]);
+  });
+
   it("a budget stop from the hook stops before the request is sent", async () => {
     const { client, sent } = fakeClient([{ kind: "tool", input: GOOD }]);
     await expect(

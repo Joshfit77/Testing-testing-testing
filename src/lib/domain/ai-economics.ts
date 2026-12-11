@@ -289,9 +289,11 @@ export type ExpectedCostKey = keyof typeof EXPECTED_COST_MICROS;
  * Holding about half the real cost (finding E-3) let the larger-model rule in reserve_ai_usage (spending + this hold
  * + a standard hold for every request left must fit the member's budget) grant more deep studies than the budget could
  * carry, and refuse later everyday requests. The hold is an estimate, not a limit: the member's monthly budget, the
- * app-wide budgets and every other limit are unchanged. There is no per-request ceiling for Biblical AI: one request is
- * bounded by its output limits and its two attempts (estimated worst case $0.37 with the 5-minute cache, $0.49 with the
- * 1-hour cache; ECONOMICS.md section 2.3), which this hold stays below.
+ * app-wide budgets and every other limit are unchanged. One Biblical AI question is bounded by its output limits and its
+ * two attempts (estimated worst case $0.37 with the 5-minute cache, $0.49 with the 1-hour cache; ECONOMICS.md section
+ * 2.3) and, since 11 December 2026 (KI-07), by REQUEST_CEILING_MICROS below: once the question has spent the tier's
+ * ceiling, no further answer request (corrective, re-ask or fallback) is sent, so it costs at most the ceiling plus the
+ * one request that crossed it. Replayed over 58 recorded live answers the ceiling stopped none.
  */
 export const BIBLE_STUDY_LARGER_HOLD_MICROS = 300_000;
 

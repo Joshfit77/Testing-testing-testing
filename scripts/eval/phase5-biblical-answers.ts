@@ -65,7 +65,7 @@ import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
-import { priceFor } from "@/lib/domain/ai-economics";
+import { priceFor, REQUEST_CEILING_MICROS } from "@/lib/domain/ai-economics";
 import { passageText } from "@/server/bible/text";
 import { answerShown, FREE_CUT_OFF_RETRY, historyMessages, MAX_ATTEMPTS, MAX_TOKENS, PLANNER_TIMEOUT_MS, savedAnswerText, type SavedMessage } from "@/server/services/biblical-ai";
 import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestLog } from "@/server/services/biblical-ai-answer-loop";
@@ -486,6 +486,8 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       // crisis passages, keeping the planner's suggestions; the model chosen above stays (the app chooses it before the
       // check). A planner failure leaves retrieval alone. Their costs count against the cap like any other request.
       let planned: string[] | undefined;
+      // What this turn's planner and safety check cost, so the answer requests get what is left of the ceiling (KI-07).
+      let preAnswerMicros = 0;
       let modelCheck: AnswerRow["modelCheck"] = o.modelCheck ? { asked: false, answered: false, crisis: false } : undefined;
       const askCheck = Boolean(o.modelCheck) && !crisis;
       if (o.planner || askCheck) {
@@ -511,6 +513,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
             plannerTimeoutMs: PLANNER_TIMEOUT_MS,
             onCost: (c) => {
               itemCost += c;
+              preAnswerMicros += c;
             },
             onCheckCrisis: (c) => {
               crisis = true;
@@ -565,6 +568,8 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           maxAttempts: MAX_ATTEMPTS,
           freeCutOffRetry: FREE_CUT_OFF_RETRY[item.depth],
           timeoutMs: 90_000,
+          // As in the app (src/server/services/biblical-ai.ts): the tier's per-request ceiling, less the planner and check.
+          ceilingMicros: Math.max(0, REQUEST_CEILING_MICROS[model === models.smart ? "smart" : "fast"] - preAnswerMicros),
           validate: (raw) => validateAnswer(raw, deps, item.depth, { crisis, safetyText, question, memberText: [shared, ...asked] }),
           onCost: (cost) => {
             turnAnswered++;

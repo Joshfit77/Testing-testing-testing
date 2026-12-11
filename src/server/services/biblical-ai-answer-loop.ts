@@ -55,6 +55,13 @@ export interface AnswerLoopOptions {
   onCost?: (costMicros: number) => void;
   /** Where the question's time goes (performance plan, rank 2): each request's send and finish, with its tokens. */
   timer?: TurnTimer;
+  /**
+   * The most this question's answer requests may spend (KI-07). Once what they have cost reaches it, no further request
+   * is sent (no corrective request, cut-off re-ask or fallback): the best checked answer so far is kept, or, with none,
+   * the caller's Scripture-centred fallback is shown. The first request is always sent. So one question costs at most
+   * this plus the one request that crossed it. Omit for no ceiling.
+   */
+  ceilingMicros?: number;
 }
 
 /** One request of a question, as an evaluation records it: counts only, never the member's or the model's text. */
@@ -85,6 +92,8 @@ export interface AnswerLoopResult {
   outputTokens: number;
   /** Everything the model wrote, before any check removed anything. */
   modelOutput: string;
+  /** True when a further request was not sent because the question had reached its ceiling (ceilingMicros). */
+  stoppedAtCeiling?: boolean;
   /** The model whose answer was kept (the fallback model if it was used). */
   answeredBy: string | null;
   usedFallback: boolean;
@@ -190,6 +199,12 @@ function unbilledProviderFailure(err: unknown, signal?: AbortSignal): { status: 
 export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopResult> {
   const r: AnswerLoopResult = { validated: null, firstFailures: [], firstChecked: null, requests: [], attempts: 0, stopReasons: [], costMicros: 0, inputTokens: 0, outputTokens: 0, modelOutput: "", answeredBy: null, usedFallback: false, usedStructuredOutput: false, validationFailures: 0, schemaIssues: [], toolCallsPerReply: [], structuredOutputRefused: false, correctionError: null };
   let sawAnswer = false;
+  /** At or over the question's ceiling with at least one request sent: send nothing more (KI-07). */
+  const atCeiling = (): boolean => {
+    if (o.ceilingMicros === undefined || r.attempts === 0 || r.costMicros < o.ceilingMicros) return false;
+    r.stoppedAtCeiling = true;
+    return true;
+  };
 
   async function ask(model: string, messages: Anthropic.MessageParam[], maxTokens: number): Promise<{ msg: Anthropic.Message; mode: Mode }> {
     const mode = modeFor(model);
@@ -261,6 +276,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
     let budget = o.maxTokens;
     let cutOffRetried = false;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (atCeiling()) break;
       let reply: { msg: Anthropic.Message; mode: Mode };
       try {
         reply = await ask(model, messages, budget);
@@ -322,7 +338,7 @@ export async function runAnswerLoop(o: AnswerLoopOptions): Promise<AnswerLoopRes
 
   const refused = await attempts(o.model, o.maxAttempts, false);
   if (refused && !r.validated) throw new RefusedError(r.costMicros);
-  if (!r.validated && o.fallbackModel && o.fallbackModel !== o.model && !o.signal?.aborted) {
+  if (!r.validated && o.fallbackModel && o.fallbackModel !== o.model && !o.signal?.aborted && !atCeiling()) {
     const fallbackRefused = await attempts(o.fallbackModel, 1, true);
     if (fallbackRefused && !r.validated) throw new RefusedError(r.costMicros);
   }

@@ -22,7 +22,7 @@ import { BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/b
 import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
 import { isStudyDuration, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
 import type { Plan } from "@/lib/domain/types";
-import { expectedCostMicros } from "@/lib/domain/ai-economics";
+import { expectedCostMicros, REQUEST_CEILING_MICROS } from "@/lib/domain/ai-economics";
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { citedPassage, getPassage, passageText, type CitedPassage } from "@/server/bible/text";
 import { isDemoMode } from "@/server/demo";
@@ -649,6 +649,9 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
             validate: (raw) => validateAnswer(raw, deps, input.depth, { crisis, safetyText, question, memberText: [input.memberShared, ...previous] }),
             signal: input.signal,
             timeoutMs: PROVIDER_ATTEMPT_TIMEOUT_MS,
+            // KI-07: the answer requests stop once the question (planner and safety check included) has spent the
+            // tier's per-request ceiling. Replayed over 58 recorded live answers it changed none (FR-4, 11 December).
+            ceilingMicros: Math.max(0, REQUEST_CEILING_MICROS[tier] - spent),
             onStatus: (st) => input.onStatus?.(st),
             onCost: (c) => {
               spent += c;
