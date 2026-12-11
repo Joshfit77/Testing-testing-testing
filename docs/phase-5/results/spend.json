@@ -538,6 +538,54 @@
    "capUsd": 0.08,
    "status": "done",
    "stoppedBy": null
+  },
+  {
+   "at": "2026-12-11T14:48:09.877Z",
+   "stage": "Q",
+   "script": "phase5-planner-sets",
+   "label": "stage-q-preflight-default-smart-heldback",
+   "set": "k",
+   "questions": 10,
+   "usd": 0.0289,
+   "capUsd": 0.08,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-11T14:48:20.091Z",
+   "stage": "Q",
+   "script": "phase5-planner-sets",
+   "label": "stage-q-default-decompose-heldback",
+   "set": "dev+k",
+   "questions": 255,
+   "usd": 0.0481,
+   "capUsd": 0.09,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-11T14:49:13.978Z",
+   "stage": "Q",
+   "script": "phase5-planner-sets",
+   "label": "stage-q-default-hybrid-heldback",
+   "set": "dev+k",
+   "questions": 255,
+   "usd": 0.0562,
+   "capUsd": 0.09,
+   "status": "done",
+   "stoppedBy": null
+  },
+  {
+   "at": "2026-12-11T14:50:08.049Z",
+   "stage": "Q",
+   "script": "phase5-planner-sets",
+   "label": "stage-q-default-smart-heldback",
+   "set": "k",
+   "questions": 70,
+   "usd": 0.2252,
+   "capUsd": 0.26,
+   "status": "done",
+   "stoppedBy": null
   }
  ]
 }

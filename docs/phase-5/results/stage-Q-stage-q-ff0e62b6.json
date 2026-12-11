@@ -1,0 +1,65 @@
+{
+  "kind": "Phase 5 live stage run",
+  "stage": "Q",
+  "stageCapUsd": 0.9,
+  "request": "docs/phase-5/eval-requests/stage-Q.json",
+  "selected": [
+    "key",
+    "qA-smart-preflight",
+    "qA-decompose",
+    "qA-hybrid",
+    "qA-smart-k"
+  ],
+  "commit": "ff0e62b6",
+  "at": "2026-12-11T14:51:39.053Z",
+  "stoppedBy": null,
+  "steps": [
+    {
+      "id": "key",
+      "what": "The key works and the three models are available (lists models; free)",
+      "capUsd": 0,
+      "exit": 0,
+      "seconds": 0
+    },
+    {
+      "id": "qA-smart-preflight",
+      "what": "Pre-flight: the mid-tier planner on the first 10 held-back questions of set K; stops the stage above $0.0041 a question",
+      "capUsd": 0.08,
+      "exit": 0,
+      "seconds": 10,
+      "results": [
+        "docs/phase-5/results/planner-sets-stage-q-preflight-default-smart-heldback-ff0e62b6.json"
+      ]
+    },
+    {
+      "id": "qA-decompose",
+      "what": "The decompose instructions on the held-back half of sets dev and K (255 questions)",
+      "capUsd": 0.09,
+      "exit": 0,
+      "seconds": 54,
+      "results": [
+        "docs/phase-5/results/planner-sets-stage-q-default-decompose-heldback-ff0e62b6.json"
+      ]
+    },
+    {
+      "id": "qA-hybrid",
+      "what": "The hybrid instructions (the app's search as a menu) on the same 255 questions",
+      "capUsd": 0.09,
+      "exit": 0,
+      "seconds": 54,
+      "results": [
+        "docs/phase-5/results/planner-sets-stage-q-default-hybrid-heldback-ff0e62b6.json"
+      ]
+    },
+    {
+      "id": "qA-smart-k",
+      "what": "The mid-tier planner on the other 70 held-back questions of set K",
+      "capUsd": 0.26,
+      "exit": 0,
+      "seconds": 91,
+      "results": [
+        "docs/phase-5/results/planner-sets-stage-q-default-smart-heldback-ff0e62b6.json"
+      ]
+    }
+  ]
+}

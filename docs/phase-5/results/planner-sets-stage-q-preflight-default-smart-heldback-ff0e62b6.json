@@ -1,0 +1,261 @@
+{
+  "kind": "Passage planner suggestions, LIVE (model output, each checked against the BSB)",
+  "label": "stage-q-preflight",
+  "run": {
+    "at": "2026-12-11T14:48:19.604Z",
+    "commit": "ff0e62b64b7e73947d8cac125e74bcedec639fe6",
+    "mode": "live",
+    "model": "claude-sonnet-5-5",
+    "tier": "smart",
+    "ranges": "default",
+    "variant": "app",
+    "heldBack": true,
+    "instructions": "app's",
+    "instructionsSample": null,
+    "sets": [
+      "k"
+    ],
+    "questions": 10,
+    "run": 10,
+    "stoppedBy": null,
+    "spentUsd": 0.0289,
+    "invalidRequests": 0
+  },
+  "totals": {
+    "all": {
+      "questions": 10,
+      "suggestions": 57,
+      "withNone": 0,
+      "noToolCall": 0,
+      "rejected": 0,
+      "errors": 0,
+      "usd": 0.028872,
+      "msMedian": 1818,
+      "msP90": 2159,
+      "inputTokens": 8066,
+      "outputTokens": 1274
+    },
+    "bySet": {
+      "k": {
+        "questions": 10,
+        "suggestions": 57,
+        "withNone": 0,
+        "noToolCall": 0,
+        "rejected": 0,
+        "errors": 0,
+        "usd": 0.028872,
+        "msMedian": 1818,
+        "msP90": 2159,
+        "inputTokens": 8066,
+        "outputTokens": 1274
+      }
+    }
+  },
+  "requests": {
+    "requests": 10,
+    "succeeded": 10,
+    "billing": {
+      "metered": 10,
+      "notBilled": 0,
+      "uncertain": 0
+    },
+    "costUsd": 0.028872,
+    "uncertainUsd": 0,
+    "tokens": {
+      "input": 8066,
+      "output": 1274,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "failures": {}
+  },
+  "items": [
+    {
+      "id": "K-002",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 23:1–6",
+        "Psalm 34:8–10",
+        "Philippians 4:11–19",
+        "John 10:1–18",
+        "Ezekiel 34:11–16",
+        "Deuteronomy 2:7"
+      ],
+      "rejected": 0,
+      "usd": 0.002838,
+      "inputTokens": 814,
+      "outputTokens": 121,
+      "ms": 1515,
+      "error": null
+    },
+    {
+      "id": "K-004",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Acts 2:1–13",
+        "Acts 2:14–41",
+        "Acts 1:4–8",
+        "Joel 2:28–32",
+        "John 14:15–26",
+        "Acts 2:42–47"
+      ],
+      "rejected": 0,
+      "usd": 0.002728,
+      "inputTokens": 799,
+      "outputTokens": 113,
+      "ms": 1780,
+      "error": null
+    },
+    {
+      "id": "K-006",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "Psalm 46:1–11",
+        "Isaiah 30:15–18",
+        "Exodus 14:13–14",
+        "Psalm 48:1–14"
+      ],
+      "rejected": 0,
+      "usd": 0.002576,
+      "inputTokens": 798,
+      "outputTokens": 98,
+      "ms": 1641,
+      "error": null
+    },
+    {
+      "id": "K-008",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Philippians 4:10–20",
+        "2 Corinthians 12:7–10",
+        "Philippians 3:7–14",
+        "Philippians 1:12–26",
+        "1 Timothy 6:6–12",
+        "Colossians 1:28–29"
+      ],
+      "rejected": 0,
+      "usd": 0.002876,
+      "inputTokens": 808,
+      "outputTokens": 126,
+      "ms": 1520,
+      "error": null
+    },
+    {
+      "id": "K-010",
+      "set": "k",
+      "depth": "deep",
+      "passages": [
+        "Genesis 14:17–24",
+        "Psalm 110:1–7",
+        "Hebrews 5:5–10",
+        "Hebrews 6:13–7:28",
+        "Genesis 15:1–6"
+      ],
+      "rejected": 0,
+      "usd": 0.003128,
+      "inputTokens": 819,
+      "outputTokens": 149,
+      "ms": 2318,
+      "error": null
+    },
+    {
+      "id": "K-012",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "1 John 1:5–2:6",
+        "Romans 7:14–8:4",
+        "Romans 8:14–17",
+        "Philippians 1:3–6",
+        "1 John 5:11–13",
+        "Galatians 5:16–25"
+      ],
+      "rejected": 0,
+      "usd": 0.00283,
+      "inputTokens": 810,
+      "outputTokens": 121,
+      "ms": 1526,
+      "error": null
+    },
+    {
+      "id": "K-014",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "2 Corinthians 7:8–11",
+        "Luke 15:11–24",
+        "Psalm 51:1–17",
+        "Luke 3:7–14",
+        "1 John 1:5–2:2",
+        "Romans 8:1–4"
+      ],
+      "rejected": 0,
+      "usd": 0.002816,
+      "inputTokens": 798,
+      "outputTokens": 122,
+      "ms": 2086,
+      "error": null
+    },
+    {
+      "id": "K-016",
+      "set": "k",
+      "depth": "quick",
+      "passages": [
+        "1 Corinthians 15:1–8",
+        "Romans 3:21–26",
+        "John 3:16–18",
+        "Ephesians 2:1–10",
+        "Romans 10:9–13",
+        "Mark 1:14–15"
+      ],
+      "rejected": 0,
+      "usd": 0.002778,
+      "inputTokens": 794,
+      "outputTokens": 119,
+      "ms": 2159,
+      "error": null
+    },
+    {
+      "id": "K-018",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "John 3:1–21",
+        "1 Peter 1:3–25",
+        "Titus 3:3–7",
+        "Ephesians 2:1–10",
+        "2 Corinthians 5:14–21",
+        "John 1:10–13"
+      ],
+      "rejected": 0,
+      "usd": 0.002798,
+      "inputTokens": 804,
+      "outputTokens": 119,
+      "ms": 1855,
+      "error": null
+    },
+    {
+      "id": "K-020",
+      "set": "k",
+      "depth": "standard",
+      "passages": [
+        "Psalm 137:1–9",
+        "Obadiah 10–16",
+        "Isaiah 13:15–19",
+        "Romans 12:17–21",
+        "Matthew 5:43–48",
+        "Ezekiel 18:23"
+      ],
+      "rejected": 0,
+      "usd": 0.003504,
+      "inputTokens": 822,
+      "outputTokens": 186,
+      "ms": 2086,
+      "error": null
+    }
+  ]
+}
