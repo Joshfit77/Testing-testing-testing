@@ -560,7 +560,12 @@ describe.skipIf(!available)("subscriptions, webhooks & entitlements", async () =
     }
   });
 
-  it("at scale: 250 lost events over 20 days are read across pages and windows, each applied exactly once", async () => {
+  // Time limit (FR-3, 11 December 2026): this test makes about 3,450 sequential requests to the local database (about
+  // 14 per event: claim, subscription and price reads, the update, the entitlement recompute, the finish; counted with
+  // a fetch counter), which took 7.5-9.4 s alone on the test machine and 6.8 s of that waiting on those requests. The
+  // project's default 30 s left about 3x headroom, and the test timed out once while other jobs (lint, audit, a secret
+  // scan) shared the CPU. 120 s is about 13x the measured time; every assertion is unchanged.
+  it("at scale: 250 lost events over 20 days are read across pages and windows, each applied exactly once", { timeout: 120_000 }, async () => {
     const { reconcileBilling } = await import("@/server/services/billing-reconcile");
     const u = await createTestUser("replay-scale");
     const svc = serviceClient();
@@ -596,6 +601,59 @@ describe.skipIf(!available)("subscriptions, webhooks & entitlements", async () =
       const again = await reconcileBilling();
       expect(again.stripeEvents.applied).toBe(0);
       expect((await svc.from("stripe_events").select("attempts").in("id", ids)).data!.every((r) => r.attempts === 1)).toBe(true);
+    } finally {
+      stripeEventLog.length = 0;
+      await deleteTestUser(u);
+    }
+  });
+
+  // Larger scale, on request only (BILLING_SCALE_EVENTS=1000, for example): a month's backlog of lost events, worked
+  // through by runs that each get a short time budget, as a scheduled job would. Every event is applied exactly once,
+  // in order, however many runs it takes; the time each run took and the events a second it handled are printed.
+  const scaleEvents = Number(process.env.BILLING_SCALE_EVENTS ?? 0);
+  it.runIf(scaleEvents > 0)("larger scale (on request): a month's backlog across short runs, each event applied exactly once", { timeout: 900_000 }, async () => {
+    const { reconcileBilling } = await import("@/server/services/billing-reconcile");
+    const u = await createTestUser("replay-larger");
+    const svc = serviceClient();
+    const ent = async () => (await svc.from("user_entitlements").select("plan").eq("user_id", u.id).single()).data?.plan;
+    try {
+      const sub = fakeSubscription({ metadata: { user_id: u.id }, items: { object: "list", data: [{ id: "si_1", price: { id: "price_test_pro" }, current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400 }] } });
+      const pay = fakePayment(sub.id);
+      stripeSubs.set(sub.id, { ...sub, latest_invoice: pay.invoice.id } as Stripe.Subscription);
+      await syncSubscription(stripeSubs.get(sub.id)!);
+      await svc.from("billing_reconcile_state").upsert({ id: 1, stripe_events_through: new Date(Date.now() - 29 * 86400_000).toISOString() });
+      stripeCharges.set(pay.charge.id, { ...pay.charge, amount_refunded: 2499, refunded: true });
+      const nowS = Math.floor(Date.now() / 1000);
+      // A third in one busy day 14 days ago (many full listings in one window), the rest spread over 28 days.
+      const busy = Math.floor(scaleEvents / 3);
+      const ids: string[] = [];
+      for (let i = 0; i < scaleEvents; i++) {
+        const id = `evt_larger_${i}_${crypto.randomUUID().slice(0, 8)}`;
+        ids.push(id);
+        const created = i < busy ? nowS - 14 * 86400 + Math.floor((i * 86400) / busy) : nowS - 28 * 86400 + Math.floor(((i - busy) * 27 * 86400) / (scaleEvents - busy));
+        stripeEventLog.push({ id, object: "event", type: "charge.refunded", created, data: { object: stripeCharges.get(pay.charge.id) } });
+      }
+      const budgetMs = Number(process.env.BILLING_SCALE_BUDGET_MS ?? 5_000);
+      const runs: { ms: number; applied: number; complete: boolean }[] = [];
+      for (let i = 0; i < 400; i++) {
+        const t = Date.now();
+        const r = await reconcileBilling({ budgetMs });
+        runs.push({ ms: Date.now() - t, applied: r.stripeEvents.applied, complete: r.stripeEvents.complete });
+        expect(r.stripeEvents.failed).toBe(0);
+        if (r.stripeEvents.complete) break;
+      }
+      const applied = runs.reduce((n, r) => n + r.applied, 0);
+      const ms = runs.reduce((n, r) => n + r.ms, 0);
+      console.log(`[billing larger scale] ${scaleEvents} events, budget ${budgetMs} ms a run: ${runs.length} runs, ${applied} applied, ${ms} ms in all, ${Math.round((applied * 1000) / Math.max(1, ms))} events a second; longest run ${Math.max(...runs.map((r) => r.ms))} ms`);
+      expect(runs.at(-1)!.complete).toBe(true);
+      expect(applied).toBe(scaleEvents);
+      expect(await ent()).toBe("free");
+      const stored: { status: string; attempts: number }[] = [];
+      for (let i = 0; i < ids.length; i += 200) stored.push(...((await svc.from("stripe_events").select("status, attempts").in("id", ids.slice(i, i + 200))).data ?? []));
+      expect(stored).toHaveLength(scaleEvents);
+      expect(stored.every((r) => r.status === "processed" && r.attempts === 1)).toBe(true);
+      const again = await reconcileBilling();
+      expect(again.stripeEvents.applied).toBe(0);
     } finally {
       stripeEventLog.length = 0;
       await deleteTestUser(u);
