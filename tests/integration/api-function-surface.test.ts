@@ -47,6 +47,9 @@ const MEMBER_CALLABLE = [
   "accountability_summary",
   "admin_activation_metrics",
   "admin_ai_cost_report",
+  // Migration 115: lift one member's failed-request pause; same administrator check (is_admin, with aal2), audited in
+  // the same transaction (tests/integration/ai-failure-pause-lift.test.ts).
+  "admin_lift_ai_failure_pause",
   // Migration 112: change the app-wide AI budget settings / emergency stop; refuse anyone but an administrator (is_admin,
   // with aal2) inside, bounded by checks and audited (tests/integration/ai-budget-admin-controls.test.ts).
   "admin_set_ai_budget_settings",

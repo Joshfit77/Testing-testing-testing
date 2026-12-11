@@ -56,12 +56,16 @@ describe("Content-Security-Policy and the map background", () => {
     expect(without).not.toContain("openfreemap");
   });
 
-  it("when set, adds that one origin to connect-src and changes nothing else", () => {
+  it("when set, adds that one origin to connect-src and img-src and changes nothing else", () => {
     const without = contentSecurityPolicy(base);
     const withMap = contentSecurityPolicy({ ...base, mapStyleUrl: OPENFREEMAP });
     expect(connectSrc(withMap)).toBe(`${connectSrc(without)} https://tiles.openfreemap.org`);
-    // Every other directive is untouched: no new script, worker, frame, style or image source.
-    const others = (csp: string) => csp.split("; ").filter((d) => !d.startsWith("connect-src"));
+    // Raster tiles in the provider's style load as images (refreshExpiredTiles: false in run-map-gl.tsx), so the same
+    // origin is an image source too (the exact picture hosts are listed, ready for SEC-15).
+    const imgSrc = (csp: string) => csp.split("; ").find((d) => d.startsWith("img-src"))!;
+    expect(imgSrc(withMap)).toBe(`${imgSrc(without)} https://tiles.openfreemap.org`);
+    // Every other directive is untouched: no new script, worker, frame or style source.
+    const others = (csp: string) => csp.split("; ").filter((d) => !d.startsWith("connect-src") && !d.startsWith("img-src"));
     expect(others(withMap)).toEqual(others(without));
     expect(withMap).not.toContain("unsafe-eval");
     expect(withMap.split("; ").find((d) => d.startsWith("script-src"))).not.toContain("openfreemap");
@@ -73,8 +77,11 @@ describe("Content-Security-Policy and the map background", () => {
   it("the worker policy already covers the map library's blob worker, with or without the variable", () => {
     for (const csp of [contentSecurityPolicy(base), contentSecurityPolicy({ ...base, mapStyleUrl: OPENFREEMAP })]) {
       expect(csp).toContain("worker-src 'self' blob:");
-      expect(csp).toContain("img-src 'self' data: blob: https:");
     }
+    // Pictures are the fixed list ("https:" stays while SEC-15 is open), plus the style host only when it is set: the
+    // map library loads raster tiles from it through an image element.
+    expect(contentSecurityPolicy(base)).toContain("img-src 'self' data: blob: https: https://abc.supabase.co https://openfoodfacts.org https://*.openfoodfacts.org;");
+    expect(contentSecurityPolicy({ ...base, mapStyleUrl: OPENFREEMAP })).toContain("img-src 'self' data: blob: https: https://abc.supabase.co https://openfoodfacts.org https://*.openfoodfacts.org https://tiles.openfreemap.org;");
   });
 });
 

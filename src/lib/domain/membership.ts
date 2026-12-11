@@ -20,8 +20,72 @@ export interface ComparisonSection {
   rows: ComparisonRow[];
 }
 
-/** `mealPhotoReleased`: whether Meal photo is available to members; unreleased, no row may promise it. */
-export function membershipComparison({ mealPhotoReleased = false }: { mealPhotoReleased?: boolean } = {}): ComparisonSection[] {
+/**
+ * Which AI assistants a member can actually use here, decided on the server from the same switches that gate the AI
+ * requests themselves (report 16, E-13a and NEW-NAV). While both are off, nothing a member sees may promise or link to
+ * them: the membership rows, plan highlights, onboarding text and navigation all follow this. Turning the switches on
+ * brings the original wording back with no screen edited.
+ */
+export interface AiRelease {
+  /**
+   * The AI Coach and every AI feature that runs under its kill switch and live-AI rule: AI programs, meal plans,
+   * nutrition-label reading, AI food explanations and the older Bible study helper (/faith/ask).
+   */
+  coach: boolean;
+  /** Narrow Gate Biblical AI (its own `biblical_ai` flag, on top of the same kill switch and live-AI rule). */
+  biblical: boolean;
+}
+
+/** Nothing released: the safe default for any caller that has not read the switches. */
+export const AI_OFF: AiRelease = Object.freeze({ coach: false, biblical: false });
+
+/**
+ * The decision, from what the server read (pure, unit-tested):
+ * - `killSwitch`: the `ai_coach` flag (isFlagEnabled, fail-closed when flags can't be read). Every AI request checks it.
+ * - `liveOpen`: the founder-only live-AI rule (liveAiAllowed in src/server/services/ai-live-testers.ts): true when no
+ *   real provider is involved (demo script, local test stand-in), when `ai_coach_public` is on, or, for a member, when
+ *   the account is on the live AI tester list. Signed out, the tester list does not apply.
+ * - `biblicalFlag`: the strict `biblical_ai` flag (biblicalAiFlagOn).
+ * Biblical AI requests pass the same kill switch and live-AI rule as the coach, so it is released only when both are.
+ */
+export function aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag }: { killSwitch: boolean; liveOpen: boolean; biblicalFlag: boolean }): AiRelease {
+  const coach = killSwitch && liveOpen;
+  return { coach, biblical: coach && biblicalFlag };
+}
+
+/** Features whose rows describe generative AI: hidden while AI is not released. */
+const AI_FEATURES: ReadonlySet<Feature> = new Set<Feature>(["ai_coach", "ai_plan_generation", "ai_bible_study", "sleep_ai_coaching"]);
+
+/** Wording that promises an AI feature. Used by the tests that keep it off member screens while AI is off. */
+export const AI_PROMISE = /\bAI\b|\bcoach(es|ing)?\b|\bassistant\b/i;
+
+/** Does this comparison describe any AI feature? (The plan cards follow the table, so the two never disagree.) */
+export function comparisonPromisesAi(sections: readonly ComparisonSection[]): boolean {
+  return sections.some((s) => s.rows.some((r) => r.feature !== undefined && AI_FEATURES.has(r.feature)));
+}
+
+/**
+ * Plan highlights (getPlans().*.highlights, or a screen's own short list) as they may be shown: unchanged when the AI
+ * Coach is released; otherwise without the lines that promise AI, and without an AI aside such as "(the AI Bible study
+ * helper is part of Pro)" in a line that is otherwise about something else.
+ */
+export function planHighlights(highlights: readonly string[], ai: AiRelease): string[] {
+  if (ai.coach) return [...highlights];
+  return highlights.map((h) => h.replace(/\s*\([^)]*\bAI\b[^)]*\)/g, "")).filter((h) => !AI_PROMISE.test(h));
+}
+
+/**
+ * `mealPhotoReleased`: whether Meal photo is available to members; unreleased, no row may promise it.
+ * `ai`: which AI assistants are released (default: none). Unreleased, the AI section and the AI Bible study row are
+ * left out, so the screen promises nothing a member can't use.
+ */
+export function membershipComparison({ mealPhotoReleased = false }: { mealPhotoReleased?: boolean } = {}, ai: AiRelease = AI_OFF): ComparisonSection[] {
+  const sections = allSections(mealPhotoReleased);
+  if (ai.coach) return sections;
+  return sections.map((s) => ({ ...s, rows: s.rows.filter((r) => !(r.feature && AI_FEATURES.has(r.feature))) })).filter((s) => s.rows.length > 0);
+}
+
+function allSections(mealPhotoReleased: boolean): ComparisonSection[] {
   const pro = getPlans().pro;
   const free = getPlans().free;
   return [

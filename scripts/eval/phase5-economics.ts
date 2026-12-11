@@ -26,9 +26,11 @@ import path from "node:path";
 import { ANSWER_TOOL } from "@/lib/biblical-ai/answer";
 import { BIBLICAL_AI_SYSTEM, CORRECTION_MAX_CHARS, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { DEFAULT_LIMITS, FREE_MEMBER_BUDGET_MICROS, MAX_QUESTION } from "@/lib/biblical-ai/config";
+import { comfortPassages } from "@/lib/biblical-ai/pastoral";
 import { BIBLE_AI_MAX_TOKENS } from "@/lib/bible/ai";
 import { EXPECTED_COST_MICROS, expectedCostMicros, FEES, OPERATING_COST_CENTS, ECONOMICS_DEFAULTS, REQUEST_CEILING_MICROS, revenueChannels, GLOBAL_BUDGET_HEADROOM } from "@/lib/domain/ai-economics";
 import { APPROVED_PRO_PRICE_CENTS, getPlans } from "@/lib/domain/plans";
+import { passageText } from "@/server/bible/text";
 import { FREE_CUT_OFF_RETRY, MAX_TOKENS as BIBLICAL_MAX_TOKENS } from "@/server/services/biblical-ai";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
@@ -97,6 +99,18 @@ function measureBiblicalMessages(): Record<"quick" | "standard" | "deep", SizeSt
   return out;
 }
 
+/**
+ * The comfort block (src/lib/biblical-ai/pastoral.ts) at its largest: its guidance and every passage of the longer,
+ * non-crisis list with its BSB text, none of them already among the retrieved passages (a passage already retrieved is
+ * left out of the block, and the crisis list is a part of the longer one). Measured as what it adds to the real
+ * message builder's output. Sent only when the member's own words show suffering; counted here for every answer, so
+ * the bound errs high.
+ */
+function measureComfortBlockChars(): number {
+  const base = { question: "My mom died last week.", depth: "standard" as const, areas: ["personal" as const], passages: [], crossReferences: [], words: [], documents: [], memberShared: null };
+  return buildUserMessage({ ...base, comfort: comfortPassages([], (ref) => passageText(ref)) }).length - buildUserMessage(base).length;
+}
+
 let sizesMemo: ReturnType<typeof measureSizes> | null = null;
 /** Measured once, when first needed (a test that imports the member-month rules does not run the retrieval). */
 const biblicalSizes = () => (sizesMemo ??= measureSizes());
@@ -111,8 +125,11 @@ function measureSizes() {
   studyPlanSystemChars: STUDY_PLAN_SYSTEM.length,
   studyPlanToolChars: JSON.stringify(PLAN_TOOL).length,
   messageChars: biblicalMessages,
-  /** Bounds in the code: 4 earlier turns (member 1,200 and answer 1,500 characters each), shared text 2,000, knowledge documents 5 × 1,500 plus titles. */
-  bounds: { historyChars: 4 * (1_200 + 1_500), memberSharedChars: 2_000, documentsChars: 5 * 1_700, questionChars: MAX_QUESTION },
+  /**
+   * Bounds in the code: 4 earlier turns (member 1,200 and answer 1,500 characters each), shared text 2,000, knowledge
+   * documents 5 × 1,500 plus titles, and (since 11 December 2026) the comfort block for a suffering member at its largest.
+   */
+  bounds: { historyChars: 4 * (1_200 + 1_500), memberSharedChars: 2_000, documentsChars: 5 * 1_700, questionChars: MAX_QUESTION, comfortChars: measureComfortBlockChars() },
   };
 }
 
@@ -459,7 +476,7 @@ interface WorstRow {
 /** Input for one Biblical AI answer at the largest size the code allows (worst-case tokenisation). */
 function biblicalWorstInputTokens(depth: "quick" | "standard" | "deep"): number {
   const b = biblicalSizes().bounds;
-  const chars = biblicalSizes().systemChars + biblicalSizes().answerToolChars + biblicalSizes().messageChars[depth].max + b.historyChars + b.memberSharedChars + b.documentsChars;
+  const chars = biblicalSizes().systemChars + biblicalSizes().answerToolChars + biblicalSizes().messageChars[depth].max + b.historyChars + b.memberSharedChars + b.documentsChars + b.comfortChars;
   return tok(chars, WORST_CHARS_PER_TOKEN);
 }
 
@@ -505,7 +522,7 @@ function worstRows(): WorstRow[] {
   { feature: "Coach chat, everyday model", model: HAIKU, calls: "up to 6 rounds, cut off at the ceiling, then one final round", outputCap: "12,000 a round", worstUsd: worstChatRequest("fast"), holdUsd: m2u(EXPECTED_COST_MICROS.chat_fast), ceilingUsd: m2u(REQUEST_CEILING_MICROS.fast), basis: "estimated", note: "Bounded by the per-request ceiling; the final round is allowed to finish" },
   { feature: "Coach chat, larger model", model: SONNET, calls: "as above", outputCap: "12,000 a round", worstUsd: worstChatRequest("smart"), holdUsd: m2u(EXPECTED_COST_MICROS.chat_smart), ceilingUsd: m2u(REQUEST_CEILING_MICROS.smart), basis: "estimated", note: "Bounded by the per-request ceiling" },
   { feature: "Coach program draft", model: SONNET, calls: "1 (no automatic retry)", outputCap: "16,000", worstUsd: worstPlanRequest(), holdUsd: m2u(EXPECTED_COST_MICROS.plan), ceilingUsd: null, basis: "estimated", note: "Bounded by its output limit only (S-3)" },
-  { feature: "Biblical AI, quick", model: HAIKU, calls: FREE_CUT_OFF_RETRY.quick ? "planner + 3" : "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.quick.toLocaleString()} (×1.6 on the ${FREE_CUT_OFF_RETRY.quick ? "re-ask and its correction" : "retry"})`, worstUsd: biblicalWorst("quick", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "Input measured (largest of the Phase 4 questions) plus the code's bounds on history, shared text and documents" },
+  { feature: "Biblical AI, quick", model: HAIKU, calls: FREE_CUT_OFF_RETRY.quick ? "planner + 3" : "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.quick.toLocaleString()} (×1.6 on the ${FREE_CUT_OFF_RETRY.quick ? "re-ask and its correction" : "retry"})`, worstUsd: biblicalWorst("quick", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "Input measured (largest of the Phase 4 questions) plus the code's bounds on history, shared text, documents and the comfort block" },
   { feature: "Biblical AI, standard", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.standard.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("standard", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "As above" },
   { feature: "Biblical AI, deep study (larger model)", model: SONNET, calls: "planner + 2 + 1 on the everyday model", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", SONNET), holdUsd: m2u(expectedCostMicros("bible_study", "smart")), ceilingUsd: null, basis: "estimated", note: "No per-request ceiling (S-3); bounded by output limits and attempts" },
   { feature: "Biblical AI, deep study (everyday model)", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "When the larger-model share is used up" },
@@ -1426,7 +1443,7 @@ function main() {
   lines.push("## Fees", "");
   table(["Fee", "Value used", "Status", "Note"], FEE_STATUS.map((f) => [f.fee, f.value, f.basis, f.note]));
 
-  lines.push("## Biblical AI request sizes (measured, characters)", "", `Phase 4 development questions (${biblicalSizes().questions}), real routing, retrieval and message builder, no knowledge documents. System instructions ${biblicalSizes().systemChars.toLocaleString()}; answer tool ${biblicalSizes().answerToolChars.toLocaleString()}; study-plan instructions ${biblicalSizes().studyPlanSystemChars.toLocaleString()} and tool ${biblicalSizes().studyPlanToolChars.toLocaleString()}.`, "");
+  lines.push("## Biblical AI request sizes (measured, characters)", "", `Phase 4 development questions (${biblicalSizes().questions}), real routing, retrieval and message builder, no knowledge documents. System instructions ${biblicalSizes().systemChars.toLocaleString()}; comfort block for a suffering member at its largest ${biblicalSizes().bounds.comfortChars.toLocaleString()} (counted in every worst case below); answer tool ${biblicalSizes().answerToolChars.toLocaleString()}; study-plan instructions ${biblicalSizes().studyPlanSystemChars.toLocaleString()} and tool ${biblicalSizes().studyPlanToolChars.toLocaleString()}.`, "");
   table(["Depth", "Median", "95th percentile", "Largest"], (["quick", "standard", "deep"] as const).map((d) => [d, biblicalSizes().messageChars[d].median.toLocaleString(), biblicalSizes().messageChars[d].p95.toLocaleString(), biblicalSizes().messageChars[d].max.toLocaleString()]));
 
   lines.push("## The most one request can cost (S-3)", "", "Estimated: every input token at the cache-write price, every attempt at its output limit. The hold is what the server reserves while the request runs.", "");

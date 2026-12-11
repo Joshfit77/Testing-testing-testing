@@ -30,7 +30,8 @@ describe("plan wording while Meal photo is unreleased", () => {
   });
 
   it("the membership comparison promises it in no row, and names it again once released", () => {
-    const rows = (released?: boolean) => membershipComparison(released === undefined ? undefined : { mealPhotoReleased: released }).flatMap((s) => s.rows.map((r) => r.label));
+    // With AI released (report 16, E-13a): while AI is off the whole AI section, this row included, is left out.
+    const rows = (released?: boolean) => membershipComparison(released === undefined ? undefined : { mealPhotoReleased: released }, { coach: true, biblical: true }).flatMap((s) => s.rows.map((r) => r.label));
     expect(rows().filter((l) => MEAL_PHOTO_PROMISE.test(l))).toEqual([]);
     expect(rows(false).filter((l) => MEAL_PHOTO_PROMISE.test(l))).toEqual([]);
     expect(rows(true).filter((l) => MEAL_PHOTO_PROMISE.test(l))).toEqual(["AI meal plans, food-photo analysis and sleep coaching"]);
@@ -108,7 +109,7 @@ describe("where the promise can be written", () => {
     const actions = readFileSync(path.join(ROOT, "src/server/actions/food-photo.ts"), "utf8");
     expect(actions).not.toContain("Food photo analysis is included with Pro.");
     expect(actions).toContain("mealPhotoCopy(await mealPhotoReleased())");
-    expect(readFileSync(path.join(ROOT, "src/app/(app)/profile/billing/page.tsx"), "utf8")).toContain("membershipComparison({ mealPhotoReleased: await mealPhotoReleased() })");
+    expect(readFileSync(path.join(ROOT, "src/app/(app)/profile/billing/page.tsx"), "utf8")).toContain("membershipComparison({ mealPhotoReleased: await mealPhotoReleased() }, aiRelease)");
     expect(readFileSync(path.join(ROOT, "src/app/(app)/coach/usage/page.tsx"), "utf8")).toContain("allowanceRules({ mealPhotoReleased: released })");
   });
 });

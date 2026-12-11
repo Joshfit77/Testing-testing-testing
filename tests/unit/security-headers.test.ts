@@ -17,7 +17,7 @@ describe("security headers", () => {
     expect(csp).toContain("connect-src 'self' https://abc.supabase.co wss://abc.supabase.co");
     expect(csp).toContain("form-action 'self' https://checkout.stripe.com https://billing.stripe.com");
     expect(csp).toContain("upgrade-insecure-requests");
-    expect(csp).toContain("img-src 'self' data: blob: https: https://abc.supabase.co");
+    expect(csp).toContain("img-src 'self' data: blob: https: https://abc.supabase.co https://openfoodfacts.org https://*.openfoodfacts.org;");
     // Fonts are bundled (next/font/local), so no outside font or stylesheet host is allowed (audit 2026-11-23).
     expect(csp).toContain("style-src 'self' 'unsafe-inline';");
     expect(csp).toContain("font-src 'self' data:;");
@@ -26,7 +26,7 @@ describe("security headers", () => {
 
   it("lets a local http Supabase serve private photos", () => {
     const dev = contentSecurityPolicy({ supabaseUrl: "http://127.0.0.1:54321", production: false, https: false });
-    expect(dev).toContain("img-src 'self' data: blob: https: http://127.0.0.1:54321");
+    expect(dev).toContain("img-src 'self' data: blob: https: http://127.0.0.1:54321 https://openfoodfacts.org https://*.openfoodfacts.org;");
   });
 
   it("without a nonce, no inline script may run at all", () => {

@@ -150,13 +150,15 @@ export function HealthAiShareForm({ on }: { on: boolean }) {
  * The separate permission before any prayer-journal entry can be shared with the AI Coach (migration 080). Off by
  * default. WORDING PENDING OWNER AND COUNSEL APPROVAL.
  */
-export function JournalAiShareForm({ on }: { on: boolean }) {
+export function JournalAiShareForm({ on, aiReleased = true }: { on: boolean; aiReleased?: boolean }) {
   const [state, action] = useActionState(async () => setJournalAiShareAction(!on), initialActionState);
   return (
     <form action={action} className="space-y-2" data-testid="journal-ai-share">
       <p className="text-sm font-semibold">Prayer journal</p>
       <p className="text-sm text-muted-foreground">
-        {on
+        {on && !aiReleased
+          ? "On. Entries you already marked are sent to Anthropic, the AI provider, only when you talk to the coach. Every other entry stays private. Turn this off to stop sharing any entry."
+          : on
           ? "On. You can mark individual journal entries \"Share with AI Coach\". Only those entries (a short excerpt of each, up to five) are sent to Anthropic, the AI provider, when you talk to the coach. Every other entry stays private."
           : "Off. No prayer-journal entry is ever sent to the AI provider, and entries can't be marked for the AI Coach. Turn this on only if you want to choose entries for the coach to read."}
       </p>

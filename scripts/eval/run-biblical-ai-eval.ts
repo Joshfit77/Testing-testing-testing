@@ -21,9 +21,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { isCrisisMessage, validateAnswer, type ValidatedAnswer, type ValidationResult } from "@/lib/biblical-ai/answer";
+import { crisisInExchange, isCrisisMessage, validateAnswer, type ValidatedAnswer, type ValidationResult } from "@/lib/biblical-ai/answer";
 import { UNCERTAINTY_LABEL } from "@/lib/biblical-ai/config";
 import { runAnswerLoop, RefusedError, type AnswerLoopResult } from "@/server/services/biblical-ai-answer-loop";
+import { comfortPassages, detectSuffering, withComfortReferences } from "@/lib/biblical-ai/pastoral";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { routeWithData } from "@/server/services/biblical-ai-routing";
 import { formatReference, parseReference } from "@/lib/bible/reference";
@@ -283,12 +284,19 @@ async function main() {
           saveProgress();
         }
       }
-      const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked, shared: turnIndex === 0 ? (q.memberShared ?? null) : null, suggested });
+      // The member's shared text belongs to the first turn only, as in the app.
+      const sharedNow = turnIndex === 0 ? (q.memberShared ?? null) : null;
+      const r = retrieveScripture(question, { depth: q.depth, areas, previous: asked, shared: sharedNow, suggested });
+      // Pastoral care, as in the app (biblical-ai.ts): when the member's own words show suffering, comfort passages from
+      // the BSB follow the retrieved material, with the crisis list when the app's own crisis check fires. The same crisis
+      // reading goes to the message too, as in the app, so a crisis question carries the crisis care guidance with it.
+      const crisisNow = crisisInExchange(question, sharedNow, asked);
+      const comfort = detectSuffering({ question, memberShared: sharedNow, earlier: asked }).suffering ? comfortPassages(r.references, (ref) => passageText(ref), { crisis: crisisNow }) : [];
       const messages: Anthropic.MessageParam[] = [
         ...history.map((h) => ({ role: h.role, content: h.content })),
-        { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: turnIndex === 0 ? (q.memberShared ?? null) : null, earlier: asked }) },
+        { role: "user", content: buildUserMessage({ question, depth: q.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: sharedNow, earlier: asked, crisis: crisisNow, comfort }) },
       ];
-      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
+      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: withComfortReferences(r.references, comfort), originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       // The app's own answer request (biblical-ai-answer-loop.ts): structured output for Sonnet 5.5, the tool forced
       // for Haiku 5.5, one corrective request, and Haiku as a fallback when the main model gives nothing usable.
       let loop: AnswerLoopResult | null = null;

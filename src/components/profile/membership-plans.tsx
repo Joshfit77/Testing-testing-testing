@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Check, ChartLine, ChevronDown, Dumbbell, Hammer, Minus, Moon, Route, Salad, ScanLine, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { ComparisonSection } from "@/lib/domain/membership";
+import { AI_OFF, AI_PROMISE, comparisonPromisesAi, planHighlights, type ComparisonSection } from "@/lib/domain/membership";
 import type { Plan } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 
@@ -73,6 +73,10 @@ export function MembershipPlans({
   const shown = interval === "year" && yearOffered ? "year" : "month";
   const price = shown === "year" ? prices.year : prices.month;
   const onPro = currentPlan === "pro";
+  // The plan cards promise AI only when the comparison does (it is built on the server from the AI switches).
+  const aiShown = comparisonPromisesAi(comparison);
+  const proHighlights = aiShown ? PRO_HIGHLIGHTS : PRO_HIGHLIGHTS.filter((h) => !AI_PROMISE.test(h.text));
+  const freeHighlights = planHighlights(FREE_HIGHLIGHTS, aiShown ? { coach: true, biblical: false } : AI_OFF);
 
   return (
     <section className="space-y-4" aria-labelledby="membership-title">
@@ -133,7 +137,7 @@ export function MembershipPlans({
           <p className="mt-3 text-4xl font-bold">$0</p>
           <p className="mt-1 text-sm text-muted-foreground">Build your foundation.</p>
           <ul className="mt-5 space-y-2 text-sm">
-            {FREE_HIGHLIGHTS.map((h) => (
+            {freeHighlights.map((h) => (
               <li key={h} className="flex gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden /> {h}
               </li>
@@ -163,7 +167,7 @@ export function MembershipPlans({
           </p>
           <p className="mt-2 font-display text-sm font-semibold uppercase tracking-[0.18em] text-gold">One membership. Every premium feature.</p>
           <ul className="mt-5 grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-2">
-            {PRO_HIGHLIGHTS.map(({ icon: Icon, text }) => (
+            {proHighlights.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-2">
                 <Icon className="size-4 shrink-0 text-gold" aria-hidden /> {text}
               </li>

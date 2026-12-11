@@ -9,9 +9,12 @@ import { initials, useShellUser } from "./shell-context";
 /**
  * Compact gold-outlined "AI Coach" pill: ~34px visual height, 44px touch target. `compact` always shows the short
  * "Coach" label (Home's header also carries the wordmark, so the long label would push the pill off a 393pt phone);
- * the accessible name stays "AI Coach" either way.
+ * the accessible name stays "AI Coach" either way. Shown only while the AI Coach is released to the member (the shell's
+ * `aiCoach`, from memberAiRelease): hidden, not removed, while AI is off, so it comes back unchanged when released.
  */
 export function CoachButton({ className, compact = false }: { className?: string; compact?: boolean }) {
+  const { aiCoach } = useShellUser();
+  if (!aiCoach) return null;
   return (
     <Link
       href="/coach"

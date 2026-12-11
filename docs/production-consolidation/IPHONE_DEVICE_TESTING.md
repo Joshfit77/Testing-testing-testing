@@ -66,3 +66,11 @@ Mark a test passed **only** after doing it on a real device. Use a TestFlight bu
 | 34 | Safe areas | iPhone with Dynamic Island; iPad if supported (portrait and landscape) | Nothing under the notch, home indicator or status bar |
 | 35 | Notification tap, app closed | Tap a reminder notification | Opens the right screen, not Home |
 | 36 | Long background | Leave the app 24 h, return, log a set | Works, or a clear sign-in prompt with the draft kept |
+
+## Accessibility: VoiceOver and larger text
+
+Twelve iPhone rows for VoiceOver and larger text (DT-A11Y-01 to DT-A11Y-12, added 11 December 2026) are in the
+beginner device checklist, `docs/device-testing/BEGINNER_CHECKLIST.md`, section "Accessibility: VoiceOver and larger
+text", and in `docs/device-testing/beginner-checklist.xlsx` and `device-test-results.csv`. None has been run on a phone
+yet. The automated accessibility checks (axe, text at 200%, reflow at 320 px, keyboard focus) are described in
+`docs/ACCESSIBILITY_CHECKS.md`; they cannot judge what VoiceOver actually says.

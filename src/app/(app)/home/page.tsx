@@ -43,6 +43,7 @@ import { LatinCross } from "@/components/icons/latin-cross";
 import { distanceUnitFor, formatDistance } from "@/lib/domain/activities";
 import { getMemberAwards } from "@/server/services/awards";
 import { loadPractices } from "@/server/services/faith";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Home" };
 
@@ -65,7 +66,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const todayIso = isoDateInTz(new Date(), profile.timezone);
   // Read here only for the modules the member keeps on Home (each is a compact summary; none blocks the page on error).
   const shown = new Set(homeLayout({ goal: null, experience: null, daysPerWeek: null, sessionMinutes: null }, parseLayoutPrefs(profile.layout_prefs)));
-  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, journey, memberAwards, practices, latestReport, lastNight] = await Promise.all([
+  const [plan, data, active, weekly, inProgressRes, answersRes, schedule, waterRes, goalsRes, reading, journey, memberAwards, practices, latestReport, lastNight, aiRelease] = await Promise.all([
     getUserPlan(user.id),
     getDashboardData(supabase, user.id, profile.timezone),
     getActiveProgram(supabase, user.id),
@@ -113,6 +114,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             return null;
           })
       : null,
+    // The "AI Coach" quick link is shown only while the coach is released to this member (hidden, not removed).
+    memberAiRelease(user.id),
   ]);
   // Weekly report card: Pro sees the latest due report (built on open of the reports page); after Pro ends, past
   // reports stay readable, so the card stays while there are any. Nobody else sees an advert here.
@@ -298,11 +301,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </section>
     ),
     quick: (
-      <nav key="quick" aria-label="Quick actions" className="grid grid-cols-3 gap-2">
+      <nav key="quick" aria-label="Quick actions" className={`grid ${aiRelease.coach ? "grid-cols-3" : "grid-cols-2"} gap-2`}>
         {[
           { href: "/run/record?kind=run", icon: Footprints, label: "Run" },
           { href: "/nutrition?add=1", icon: Utensils, label: "Log food" },
-          { href: "/coach", icon: Bot, label: "AI Coach" },
+          ...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach" }] : []),
         ].map((l) => (
           <Link key={l.href} href={l.href} className={`${card} flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-sm font-semibold hover:border-gold-muted`}>
             <l.icon className="size-5 shrink-0 text-gold" aria-hidden /> {l.label}

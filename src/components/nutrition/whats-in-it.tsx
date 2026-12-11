@@ -13,6 +13,7 @@ import type { RetailBarcodeFormat } from "@/lib/barcode";
 import { contentsSummary, productContents, withListedAdditives, type ProductContents } from "@/lib/food-contents";
 import { keyPoints, nutrientClasses, scoreFoodIq } from "@/lib/food-iq";
 import { dataIssues, type QualityProduct } from "@/lib/food-quality";
+import { useShellUser } from "@/components/shell/shell-context";
 
 /**
  * "What's in it" inside the scan result and the amount step: the product's additives by class, its added sugars,
@@ -218,6 +219,8 @@ export function ProductDetailsSheet({
   /** Called just before leaving for `pageHref`, to save what is being entered. */
   onLeave?: () => void;
 }) {
+  // "Ask AI" is named only while the AI Coach is released to this member (the shell's `aiCoach`): hidden, not removed.
+  const { aiCoach } = useShellUser();
   const full = useMemo(() => withListedAdditives(product), [product]);
   const alerts = useMemo(() => ingredientAlerts(full), [full]);
   const score = useMemo(() => scoreFoodIq(product), [product]);
@@ -266,7 +269,7 @@ export function ProductDetailsSheet({
               data-testid="product-page-link"
             >
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Alternatives, comparison and Ask AI</span>
+                <span className="block font-semibold">{aiCoach ? "Alternatives, comparison and Ask AI" : "Alternatives and comparison"}</span>
                 <span className="block text-xs text-muted-foreground">
                   {keepsPlace ? "On this product's page. Come back and your amount is still here." : "Opens this product's page: you'll leave this screen."}
                 </span>

@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { membershipComparison, proPriceSummary } from "@/lib/domain/membership";
+
+// The comparison as members see it once AI is released (report 16, E-13a). With AI off (the default) the AI rows are
+// left out; tests/unit/ai-off-wording.test.ts covers that.
+const AI_RELEASED = { coach: true, biblical: true };
 import { hasFeature } from "@/lib/domain/plans";
 
 describe("membership comparison", () => {
-  const rows = membershipComparison().flatMap((s) => s.rows.map((r) => ({ ...r, section: s.title })));
+  const rows = membershipComparison({}, AI_RELEASED).flatMap((s) => s.rows.map((r) => ({ ...r, section: s.title })));
 
   it("never shows Free a feature the server keeps for Pro, and every Pro row is a real Pro feature", () => {
     for (const r of rows) {

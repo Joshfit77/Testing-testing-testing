@@ -357,6 +357,33 @@ export async function notifyBudgetAlerts(alerts: BudgetAlert[], fetchImpl: typeo
   }
 }
 
+/** How often one server logs the automatic incident signal at most: the signal's own window (migration 114). */
+export const FAILURE_INCIDENT_SIGNAL_WINDOW_MS = 15 * 60_000;
+let lastFailureIncidentSignalAt: number | null = null;
+
+/**
+ * The automatic provider-incident signal (migration 115: release_ai_usage reports it when a billed failure of the
+ * system's kind finds ai_failure_incident() = 'automatic'). Logged as `ai.failure_incident_signal`, at most once per
+ * FAILURE_INCIDENT_SIGNAL_WINDOW_MS on this server, so an alert rule can ask an operator to check the provider and
+ * declare an incident on /admin/ai-budget. It changes no limit: only an administrator's declaration does (the review
+ * of 11 December found a few accounts working together could raise the signal). Totals only, nothing about a member.
+ * Returns whether it logged. Never throws.
+ */
+export function noteFailureIncidentSignal(now = Date.now()): boolean {
+  if (lastFailureIncidentSignalAt !== null && now - lastFailureIncidentSignalAt < FAILURE_INCIDENT_SIGNAL_WINDOW_MS && now >= lastFailureIncidentSignalAt) return false;
+  lastFailureIncidentSignalAt = now;
+  logError("ai.failure_incident_signal", new Error("The last 15 minutes of AI requests look like a provider incident. Check the provider's status page and declare an incident on /admin/ai-budget if it is one; nothing changes until then."), {
+    window_minutes: 15,
+    changes_limits: false,
+  });
+  return true;
+}
+
+/** Tests only: forget when the signal was last logged. */
+export function resetFailureIncidentSignal(): void {
+  lastFailureIncidentSignalAt = null;
+}
+
 export interface BudgetStatus {
   month: string;
   budgetMicros: number;

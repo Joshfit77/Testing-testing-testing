@@ -45,6 +45,9 @@ const SCANNED_FILES = [
   "docs/production-consolidation/FOUNDER_ACTION_ITEMS.md",
   "docs/production-consolidation/IPHONE_DEVICE_TESTING.md",
   "docs/production-consolidation/MASTER_ENGINEERING_REPORT.md",
+  // App Store listing and review notes: a price change must not leave the store text stale.
+  "docs/app-store/DESCRIPTION.md",
+  "docs/app-store/REVIEW_NOTES.md",
 ];
 const TEXT = /\.(tsx?|jsx?|mjs|css|html|md|py|json|sql)$/;
 
@@ -98,7 +101,7 @@ describe("approved pricing everywhere", () => {
   });
 
   it("the current documentation states the approved prices", () => {
-    for (const file of ["CLAUDE.md", "docs/MEMBERSHIPS.md", "docs/production-consolidation/PAYMENT_VERIFICATION.md", "docs/legal/TERMS_OF_SERVICE_DRAFT.md", "docs/MOBILE_BILLING.md"]) {
+    for (const file of ["CLAUDE.md", "docs/MEMBERSHIPS.md", "docs/production-consolidation/PAYMENT_VERIFICATION.md", "docs/legal/TERMS_OF_SERVICE_DRAFT.md", "docs/MOBILE_BILLING.md", "docs/app-store/DESCRIPTION.md"]) {
       const text = readFileSync(file, "utf8");
       expect(text, file).toContain("$24.99");
       expect(text, file).toContain("$149.99");

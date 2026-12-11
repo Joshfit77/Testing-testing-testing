@@ -54,6 +54,7 @@ import {
 import { cmToFeetInches, displayWeight, feetInchesToCm, toKg, weightUnit } from "@/lib/domain/units";
 import { cn } from "@/lib/utils";
 import { completeOnboardingAction, saveOnboardingDraftAction } from "@/server/actions/onboarding";
+import { biblicalAiShown, bodyDetailsNote } from "./ai-copy";
 
 /** Goals where a target bodyweight matters; for the rest the goal-weight field starts hidden. */
 const WEIGHT_GOALS: PrimaryGoal[] = ["lose_fat", "build_muscle", "general_health"];
@@ -218,8 +219,14 @@ export interface OnboardingQuestionnaireProps {
   /** The verse on the welcome screen and on the Faith screen: reference and BSB text, from the server. */
   welcomeVerse: { reference: string; text: string; translation: string };
   faithVerse: { reference: string; text: string; translation: string };
-  /** Whether Biblical AI is switched on for members here; it is only mentioned when it is. */
+  /**
+   * Whether the `biblical_ai` flag is on here (or, equally, AiRelease.biblical). The Biblical AI item is mentioned only
+   * when it is AND the AI Coach is released to this member (`aiCoach`), because Biblical AI requests pass the same kill
+   * switch and live-AI rule as the coach.
+   */
   biblicalAi: boolean;
+  /** Whether the AI Coach is released to this member (AiRelease.coach); it is only mentioned when it is. */
+  aiCoach?: boolean;
 }
 
 /**
@@ -228,7 +235,7 @@ export interface OnboardingQuestionnaireProps {
  * for this tab (session storage) and on the account (saveOnboardingDraftAction), so a reload, a closed app or another
  * device picks up where the member left off. The browser's Back and Forward buttons move between the steps.
  */
-export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welcomeVerse, faithVerse, biblicalAi }: OnboardingQuestionnaireProps) {
+export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welcomeVerse, faithVerse, biblicalAi, aiCoach = false }: OnboardingQuestionnaireProps) {
   const lastStage = ONBOARDING_STAGES.length - 1;
   const [a, setA] = useState<Answers>(() => withDraft(emptyAnswers(initialName), savedDraft));
   const [step, setStep] = useState(() => Math.min(lastStage, Math.max(0, savedDraft.step ?? 0)));
@@ -607,9 +614,8 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
               <Input id="ob-weight" type="number" inputMode="decimal" step="0.1" value={a.weight} onChange={(e) => set({ weight: e.target.value })} enterKeyHint="done" />
               <p className="text-sm text-muted-foreground">Saved as your first bodyweight entry, so you can see your progress.</p>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Your age confirms you&apos;re an adult. If you later turn on the AI Coach, your age, sex, height and weight are sent to its AI provider to personalise answers; nothing is sent before
-              you agree.
+            <p className="text-sm text-muted-foreground" data-testid="body-details-note">
+              {bodyDetailsNote(aiCoach)}
             </p>
           </div>
         )}
@@ -812,7 +818,7 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
                 { icon: Route, title: "Reading journeys", body: "Guided plans through books of the Bible, a day at a time." },
                 { icon: NotebookPen, title: "Prayer journal", body: "Prayers, requests and answers. Private to you." },
                 { icon: CheckCircle2, title: "Daily practices", body: "Simple habits of spiritual discipline you can check off." },
-                ...(biblicalAi ? [{ icon: MessageCircleQuestion, title: "Narrow Gate Biblical AI", body: "Ask questions about Scripture. A few questions a day are included; Pro adds deeper studies." }] : []),
+                ...(biblicalAiShown(biblicalAi, aiCoach) ? [{ icon: MessageCircleQuestion, title: "Narrow Gate Biblical AI", body: "Ask questions about Scripture. A few questions a day are included; Pro adds deeper studies." }] : []),
               ].map((f) => (
                 <li key={f.title} className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-elevated/50 p-4">
                   <f.icon className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />

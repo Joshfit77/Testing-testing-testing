@@ -1,8 +1,8 @@
 # Physical-device test checklist (beginner edition)
 
-All 138 physical-device tests, written for someone who has never tested an app before. Built on 11 December 2026 from `DEVICE_TEST_SCRIPT.md`, which stays the source of truth for the cases. The IDs and titles match `device-test-results.csv` exactly.
+All 150 physical-device tests, written for someone who has never tested an app before. Built on 11 December 2026 from `DEVICE_TEST_SCRIPT.md`, which stays the source of truth for the cases. The IDs and titles match `device-test-results.csv` exactly.
 
-**Status: none of the 138 tests has been run on a real phone yet.** Nothing here is evidence that the app works on a device.
+**Status: none of the 150 tests has been run on a real phone yet.** Nothing here is evidence that the app works on a device.
 
 Files in this folder:
 
@@ -16,13 +16,13 @@ Files in this folder:
 | Priority | Tests | What it means |
 |---|---|---|
 | Critical | 83 | A failure could lose or corrupt member data, take or withhold money wrongly, expose private data, crash a core flow, or commonly cause App Review rejection. **All must pass before external TestFlight or App Store submission.** |
-| High | 34 | A core feature does not work, but no data, money or privacy is lost. Fix before launch. |
-| Medium | 20 | A secondary feature or an edge case. Fix before launch if practical, or record it as a known issue. |
+| High | 40 | A core feature does not work, but no data, money or privacy is lost. Fix before launch. |
+| Medium | 26 | A secondary feature or an edge case. Fix before launch if practical, or record it as a known issue. |
 | Low | 1 | Cosmetic. Can wait until after launch. |
 
-- iPhone tests: 124. Android tests: 14. The Android tests need Android phones; mark them Blocked if you have none.
+- iPhone tests: 136. Android tests: 14. The Android tests need Android phones; mark them Blocked if you have none.
 - Tests that involve a purchase: 14. All of them are **sandbox only, with no real money**. No test in this checklist makes a real-money purchase.
-- Estimated time if everything goes smoothly: about 34 hours 5 minutes of hands-on testing. This is an estimate from the agents that wrote the rows, not a measurement, and it leaves out waiting for sandbox renewals and the time to set up a deployment.
+- Estimated time if everything goes smoothly: about 36 hours 55 minutes of hands-on testing. This is an estimate from the agents that wrote the rows, not a measurement, and it leaves out waiting for sandbox renewals and the time to set up a deployment.
 
 Why so many are Critical: most of these tests cover workout and GPS data that must never be lost, permissions App Review checks, and payments. The priority is the **impact if the test fails**, not how likely it is to fail.
 
@@ -190,6 +190,18 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 | [DT-AHC-12](#dt-ahc-12) | High | Background sync limits | No payment | 45 |
 | [DT-AHC-13](#dt-ahc-13) | Critical | Health Connect removed after connecting | No payment | 25 |
 | [DT-AHC-14](#dt-ahc-14) | Critical | Disconnect, remove imported nights, and nothing written to Health Connect | No payment | 20 |
+| [DT-A11Y-01](#dt-a11y-01) | High | VoiceOver: the sign-in screen | No payment | 10 |
+| [DT-A11Y-02](#dt-a11y-02) | High | VoiceOver: Home and the tab bar | No payment | 10 |
+| [DT-A11Y-03](#dt-a11y-03) | Medium | VoiceOver: the training hub and a program | No payment | 10 |
+| [DT-A11Y-04](#dt-a11y-04) | High | VoiceOver: log a whole workout | No payment | 20 |
+| [DT-A11Y-05](#dt-a11y-05) | High | VoiceOver: the rest timer | No payment | 10 |
+| [DT-A11Y-06](#dt-a11y-06) | Medium | VoiceOver: Nutrition, adding a food | No payment | 15 |
+| [DT-A11Y-07](#dt-a11y-07) | Medium | VoiceOver: Faith and the Bible reader | No payment | 15 |
+| [DT-A11Y-08](#dt-a11y-08) | Medium | VoiceOver: progress charts | No payment | 10 |
+| [DT-A11Y-09](#dt-a11y-09) | Medium | VoiceOver: Profile, settings and the membership screen | No payment | 15 |
+| [DT-A11Y-10](#dt-a11y-10) | High | Larger Text (iPhone's text size setting) at its largest | No payment | 20 |
+| [DT-A11Y-11](#dt-a11y-11) | High | The app's own Extra large text size on every main screen | No payment | 20 |
+| [DT-A11Y-12](#dt-a11y-12) | Medium | Log a workout and use the rest timer at Extra large text with Bold Text and Display Zoom | No payment | 15 |
 
 ## Rest timer notifications
 
@@ -1282,7 +1294,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 **Expected result**
 
-- The iOS camera prompt says: 'Narrow Gate Fitness uses the camera to scan food barcodes, photograph meals for nutrition estimates you confirm, and take progress and Body Scan photos, which are stored privately for you only.'
+- The iOS camera prompt says: 'Narrow Gate Fitness uses the camera to scan food barcodes and to take progress and Body Scan photos, which are stored privately for you only.' (This text changed on 11 December 2026. If a build has Meal photo switched on, the prompt instead also mentions photographing meals; see docs/app-store/README.md.)
 - A full-screen scanner opens with 'Line up the barcode on the package' and a cancel control.
 - On a read: a haptic tap, then 'Looking up <code>…'.
 - The product page opens with the product's name, and the brand or quantity matching the package.
@@ -4798,3 +4810,383 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 **Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
 
+
+## Accessibility: VoiceOver and larger text
+
+Added on 11 December 2026 (E-28a), after the first 138 tests: **12 more rows, DT-A11Y-01 to DT-A11Y-12.** They are
+in the totals at the top, in `beginner-checklist.csv`, in `device-test-results.csv` and in `beginner-checklist.xlsx`
+(sorted in with the other High and Medium rows; the By area sheet has an Accessibility row). None has been run on a
+phone yet. The automated checks that run in CI are described in `docs/ACCESSIBILITY_CHECKS.md`; they cannot judge what
+VoiceOver actually says, which is what these rows are for.
+
+**VoiceOver basics (read once before DT-A11Y-01).** Settings > Accessibility > Accessibility Shortcut > tick VoiceOver,
+so a triple-click of the side button turns VoiceOver on and off. With VoiceOver on: swipe right with one finger = next
+item, swipe left = previous item, double-tap anywhere = press the item in the black box, two-finger swipe up = read the
+whole screen from the top, three-finger swipe up or down = scroll. If you get stuck, triple-click the side button to turn
+VoiceOver off. Each item VoiceOver reads is shown in a black box (the "VoiceOver cursor").
+
+**Severity for these rows:** S2 if something cannot be done at all with VoiceOver or at the larger text size (a button
+you cannot reach or press, a step you cannot finish, text you cannot read at all); S3 if it can be done but is confusing
+(a vague label such as "button", a wrong reading order, cut-off text you can still guess).
+
+### DT-A11Y-01
+
+**VoiceOver: the sign-in screen**
+
+- Priority: **High**. A member who relies on VoiceOver must be able to sign in; otherwise nothing else can be used. No data, money or privacy at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+
+**Before you start.** TestFlight build installed. Account A's email and password to hand. Signed out (Profile > Sign out). VoiceOver shortcut set up as in "VoiceOver basics".
+
+**Steps**
+
+1. Open Narrow Gate Fitness and get to the sign-in screen ("Welcome back").
+2. Triple-click the side button to turn VoiceOver on.
+3. Touch the top of the screen, then swipe right one item at a time to the end of the screen. Write down what is read, in order.
+4. When you reach the email box, double-tap it and type account A's email with the on-screen keyboard. Swipe right to the password box, double-tap and type the password.
+5. Swipe right to the sign-in button and double-tap it.
+6. Take a screenshot when Home appears (DT-A11Y-01-a).
+7. Triple-click the side button to turn VoiceOver off.
+
+**Expected result**
+
+- The order is top to bottom: the heading "Welcome back" (announced as a heading), the short sentence under it, the email box, the password box, the sign-in button, then the "New here?" link.
+- The boxes are announced by their names ("Email", "Password"), not just "text field". The password is not read aloud letter by letter.
+- The sign-in button is announced with its words and "button". Double-tapping it signs you in and Home opens.
+
+**It has failed if:** You cannot reach or press the sign-in button (S2). A box is read only as "text field" with no name (S3). The password is read out (S2, privacy). The order jumps around the screen (S3).
+
+**Evidence to keep:** Your written list of what VoiceOver read in step 3, and DT-A11Y-01-a. Keep files in a private folder outside the repository.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-02
+
+**VoiceOver: Home and the tab bar**
+
+- Priority: **High**. The tab bar is how every section is reached. If VoiceOver users cannot move between sections, most of the app is out of reach. No data, money or privacy at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+
+**Before you start.** Signed in as account A. On Home.
+
+**Steps**
+
+1. Turn VoiceOver on (triple-click).
+2. Two-finger swipe up to have the whole of Home read. Listen to the end. Note anything read as just "button", "image" or a file name.
+3. Touch the tab bar at the bottom. Swipe left and right along it. Write down how each of the five tabs is announced.
+4. Double-tap "Train". Listen to what is announced when the screen changes.
+5. Swipe to the tab bar again and check how "Train" is announced now.
+6. Go back to Home with the tab bar.
+7. Turn VoiceOver off.
+
+**Expected result**
+
+- Home is read top to bottom in the order you see it; headings are announced as headings.
+- Every button and link has words: no bare "button" and no icon file names. Decorative icons are skipped.
+- The five tabs are announced as Home, Train, Nutrition, Faith and You. The tab you are on is announced as the current or selected one (for example "Train, current page").
+- Changing tab moves the VoiceOver cursor to the new screen (not left on the old one).
+
+**It has failed if:** A tab has no name or the wrong name (S2). You cannot tell which tab you are on (S3). Any item is read as just "button" or as an image file name (S3). The cursor gets lost after a tab change (S3).
+
+**Evidence to keep:** Your notes of what was read, and a screenshot with the VoiceOver box on the current tab (DT-A11Y-02-a).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-03
+
+**VoiceOver: the training hub and a program**
+
+- Priority: **Medium**. Reaching programs and exercises with VoiceOver. A failure makes training harder to start but nothing is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+
+**Before you start.** Signed in as account A. VoiceOver off.
+
+**Steps**
+
+1. Tap Train. Turn VoiceOver on.
+2. Swipe right through the whole screen. Write down anything with no clear name.
+3. Find the programs list, double-tap one program to open it, and swipe through its detail screen.
+4. Find an exercise and open it. If a movement demonstration plays, check what VoiceOver says about it.
+5. Turn VoiceOver off.
+
+**Expected result**
+
+- Each card and button on the training hub is read with words that say what it does (for example "Empty workout").
+- A program's name, length and days per week are read.
+- The movement demonstration has a description (it is a picture, so it should say what it shows) and its controls (replay, speed, enlarge) have names.
+
+**It has failed if:** A control cannot be reached or pressed (S2). A control or picture has no name (S3).
+
+**Evidence to keep:** Notes and one screenshot per screen with a problem (DT-A11Y-03-a, -b ...).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-04
+
+**VoiceOver: log a whole workout**
+
+- Priority: **High**. Logging a workout is the app's core job. If it cannot be done with VoiceOver, a blind or low-vision member cannot use the app's main feature. Saved data is not at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+
+**Before you start.** Signed in as account A. No workout in progress. VoiceOver off.
+
+**Steps**
+
+1. Tap Train, then Empty workout. Turn VoiceOver on.
+2. Find and double-tap Add exercise. Search for "bench" with the keyboard, then pick a bench press from the results.
+3. On the logger, swipe to set 1. Write down how the weight and reps are announced, and the buttons next to them that raise or lower them.
+4. Set a weight and a number of reps, by typing or with the raise and lower buttons.
+5. Swipe to the button that completes the set (the tick; VoiceOver may call it "Done") and double-tap it. Listen.
+6. Log one more set the same way.
+7. Find the button to finish the workout and double-tap it. Follow the finish screen to the end.
+8. Turn VoiceOver off. Open Train > history and check the workout is there with both sets.
+
+**Expected result**
+
+- The search results are announced as you type (the list updates and VoiceOver can read it).
+- Weight and reps are announced with what they are (weight, reps) and their value, not just "text field" or a bare number. The raise and lower buttons say what they change (for example "More reps", "Less reps").
+- The button that completes the set has a name (for example "Done"). After it is pressed, the change (the next set, or the rest timer starting) is announced or easy to find.
+- The workout can be finished and saved without turning VoiceOver off. Both sets are in the history with the right numbers.
+
+**It has failed if:** Any step cannot be done with VoiceOver on (S2). A set is saved with the wrong numbers or lost (S1, data). Weight, reps or the complete button have no useful name (S3).
+
+**Evidence to keep:** Screenshots of the logger with VoiceOver on (DT-A11Y-04-a) and the saved workout in history (DT-A11Y-04-b). Write down the numbers you entered.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-05
+
+**VoiceOver: the rest timer**
+
+- Priority: **High**. The rest timer starts after every set. If VoiceOver reads it every second it drowns out everything else; if its buttons have no names they cannot be used. No data at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+
+**Before you start.** Run DT-REST-01 first, so notifications are allowed. Signed in as account A with a workout open in the logger and an exercise added. VoiceOver on.
+
+**Steps**
+
+1. Complete a set (double-tap its tick button) so the rest timer starts.
+2. Wait 20 seconds without touching the screen. Note whether VoiceOver keeps speaking the time on its own.
+3. Swipe to the rest timer. Listen to how it is announced.
+4. Swipe through its buttons and write down each name. Double-tap the one that adds time, then the one that takes time away.
+5. Let the rest run to zero, or double-tap Skip. Listen for what is announced when the rest ends.
+
+**Expected result**
+
+- The timer is announced as a rest timer with the time left when you move to it, but VoiceOver does not read the time aloud every second on its own.
+- The buttons have names that say what they do (add time, take time away, skip), not just "+15" or "button".
+- When the rest ends, you can tell: the "Rest complete" banner (if it appears) is read, or the timer disappears and the next set is easy to find.
+
+**It has failed if:** VoiceOver reads the countdown continuously (S3). A timer button has no name or cannot be pressed (S2). The end of the rest cannot be noticed at all (S3).
+
+**Evidence to keep:** Notes of what was read, and a screenshot with the VoiceOver box on the timer (DT-A11Y-05-a).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-06
+
+**VoiceOver: Nutrition, adding a food**
+
+- Priority: **Medium**. Logging food with VoiceOver. A failure makes the diary hard to use; nothing saved is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+
+**Before you start.** Signed in as account A. VoiceOver off. An internet connection (food search needs it).
+
+**Steps**
+
+1. Tap Nutrition. Turn VoiceOver on. Two-finger swipe up to hear the summary at the top.
+2. Find the button to add a food to a meal and double-tap it.
+3. Type "banana" in the search box. Swipe through the first three results; write down what is read for each.
+4. Double-tap one, choose an amount, and add it.
+5. Swipe back to the day's summary and check the totals changed.
+6. Turn VoiceOver off.
+
+**Expected result**
+
+- The summary reads calories and the main nutrients with their units (for example "kilocalories", "grams"), not bare numbers.
+- Each search result reads the food's name and its calories. A missing value is read as unknown, never as zero.
+- The amount controls have names, and the food can be added with VoiceOver on.
+
+**It has failed if:** A food cannot be added with VoiceOver (S2). Numbers are read with no unit or no label (S3). A missing value is read as 0 (S3).
+
+**Evidence to keep:** Notes, and a screenshot of a search result with the VoiceOver box on it (DT-A11Y-06-a).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-07
+
+**VoiceOver: Faith and the Bible reader**
+
+- Priority: **Medium**. Reading Scripture with VoiceOver. A failure makes the Faith section hard to use; nothing is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+
+**Before you start.** Signed in as account A. VoiceOver off.
+
+**Steps**
+
+1. Tap Faith. Turn VoiceOver on. Swipe through the Faith screen and note anything with no clear name (the cross icon should be skipped or named, never read as an image file).
+2. Open the Bible, then John, then chapter 3.
+3. Two-finger swipe up to have the chapter read. Let it read at least verses 1 to 5.
+4. Swipe through a few verses one at a time. Note whether verse numbers are read with each verse.
+5. Find the buttons to go to the next and previous chapter and use one.
+6. Turn VoiceOver off.
+
+**Expected result**
+
+- The chapter is read in order with its heading ("John 3" or similar). Verse numbers are read once with each verse, not merged into the words.
+- The Scripture text is read exactly as written (Berean Standard Bible), with no extra symbols read aloud.
+- Next and previous chapter buttons have names that say where they go.
+
+**It has failed if:** The chapter cannot be read through (S2). Verses are read out of order, or numbers run into the words so the text is confusing (S3). Navigation buttons have no names (S3).
+
+**Evidence to keep:** Notes, and a screenshot with the VoiceOver box on a verse (DT-A11Y-07-a).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-08
+
+**VoiceOver: progress charts**
+
+- Priority: **Medium**. Charts are pictures; a VoiceOver user needs the numbers another way. A failure hides progress information; nothing is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+
+**Before you start.** Signed in as account A, which has at least two logged workouts (from DT-A11Y-04 or earlier tests). VoiceOver off.
+
+**Steps**
+
+1. Tap Home, then My Progress. Turn VoiceOver on.
+2. Swipe to the first chart. Listen to how it is announced.
+3. Find the button next to the chart's title that shows the numbers as a table, and double-tap it.
+4. Swipe through the table. Write down whether each row reads a date and a value with its unit.
+5. Double-tap the button again to go back to the chart.
+6. Repeat steps 2 to 4 for one more chart. Turn VoiceOver off.
+
+**Expected result**
+
+- Each chart is announced by its title.
+- A button named "Show <chart name> as table" is next to the title; the table reads each date with its value and unit.
+- The button then reads "Show <chart name> as chart" and switches back.
+
+**It has failed if:** A chart's numbers cannot be reached at all with VoiceOver (S2). The table reads values without dates or units (S3).
+
+**Evidence to keep:** Notes, and a screenshot of a chart in table view with VoiceOver on (DT-A11Y-08-a).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-09
+
+**VoiceOver: Profile, settings and the membership screen**
+
+- Priority: **Medium**. Settings and the plan screen must be usable and the prices read correctly. No purchase is made in this test.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+
+**Before you start.** Signed in as account A on the Free plan. VoiceOver off. Do not buy anything in this test.
+
+**Steps**
+
+1. Tap You (the last tab). Turn VoiceOver on. Swipe through the Profile screen.
+2. On the same screen, swipe to the Text size choices and to Reduce motion. Note how each is announced, and change Text size to Large and back.
+3. Open Preferences and swipe through it. Then go back and open the membership (billing) screen. Swipe through the plans. Write down exactly how the prices are read.
+4. Stop at the buttons to choose a plan. Do not double-tap them. Note their names.
+5. Turn VoiceOver off.
+
+**Expected result**
+
+- Text size is announced as a group of three choices with the selected one marked; Reduce motion is announced as a switch with its on/off state.
+- The Pro prices are read as $24.99 a month and $149.99 a year (no other amounts).
+- Each plan button says which plan and period it is for.
+
+**It has failed if:** A setting cannot be changed with VoiceOver (S2). A price is read wrongly or a plan button does not say which plan it is (S2, money). Choices are read with no selected state (S3).
+
+**Evidence to keep:** Notes of exactly how the prices were read, and a screenshot of the plans with VoiceOver on (DT-A11Y-09-a). No purchase.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-10
+
+**Larger Text (iPhone's text size setting) at its largest**
+
+- Priority: **High**. Many members raise the iPhone's text size. If the app ignores it, or breaks at large sizes, they cannot read it. No data at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+
+**Before you start.** Signed in as account A. VoiceOver off. In the app, You > Text size is set to Default. Note: the code was not found to follow the iPhone's text size setting (it has no Dynamic Type support as of 11 December 2026), so step 3 may show no change. Record exactly what you see; that is the purpose of this test.
+
+**Steps**
+
+1. Take a screenshot of Home at normal size (DT-A11Y-10-a).
+2. Open Settings > Accessibility > Display & Text Size > Larger Text. Turn on Larger Accessibility Sizes and drag the slider all the way to the right.
+3. Go back to Narrow Gate Fitness (swipe up and close it from the app switcher, then open it again). Take a screenshot of Home (DT-A11Y-10-b).
+4. Visit Train, Nutrition, Faith, a Bible chapter, My Progress, You, Preferences and the membership screen. On each, scroll to the bottom.
+5. On each screen check: does the text get bigger than in step 1? Is any text cut off or overlapping? Can you scroll sideways? Is any button's text cut off or running outside the button?
+6. Put the Larger Text slider back to the middle and turn Larger Accessibility Sizes off.
+
+**Expected result**
+
+- Either the app's text grows with the setting, or it stays at its normal size (the expected result from the code today). Write down which.
+- In both cases, nothing is cut off or overlapping, nothing scrolls sideways, and every button's words fit inside it.
+- The iPhone's own parts (the status bar, the keyboard, notification banners) do grow; that is iOS, not the app.
+
+**It has failed if:** Text is cut off, overlaps other text, or the page scrolls sideways (S2 if it hides something you need, otherwise S3). If the app text does not grow at all, record it as a finding (S3) so the owner can decide whether to support the iPhone's text size.
+
+**Evidence to keep:** DT-A11Y-10-a and -b, plus a screenshot of every screen with a problem (DT-A11Y-10-c, -d ...).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-11
+
+**The app's own Extra large text size on every main screen**
+
+- Priority: **High**. The app's own text-size setting is the way to enlarge its text. If screens break at Extra large, members who need it cannot use them. No data at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+
+**Before you start.** Signed in as account A. iPhone text size back to normal (after DT-A11Y-10). Use the smallest iPhone you have, if you have more than one.
+
+**Steps**
+
+1. Open You (the last tab), find Text size and choose Extra large. Also turn Reduce motion on.
+2. Visit Home, Train, Nutrition, Faith, John 3 in the Bible, My Progress, You, Preferences and the membership screen. Scroll each to the bottom.
+3. On each, check: text is visibly larger than before; nothing cut off or overlapping; no sideways scrolling; the last item can be scrolled clear of the tab bar; every button's words are fully inside the button.
+4. Take a screenshot of Home (DT-A11Y-11-a) and of any screen with a problem.
+5. Look in particular at Home's "Start today's workout" button, the "Choose a journey" button on Faith, and "Apply new schedule" in Preferences. The automated check had found that at twice the normal text size these three labels ran past the edge of their buttons (A11Y-K1 to K3). On 11 December 2026 these buttons were changed to let their labels wrap onto a second line; the browser check of that fix is still pending (see `docs/ACCESSIBILITY_CHECKS.md`). Note whether any of these labels still runs past the edge of its button at Extra large on the phone.
+6. Set Text size back to Default and Reduce motion off.
+
+**Expected result**
+
+- Every screen is readable at Extra large: larger text, nothing cut off, no sideways scrolling, nothing hidden under the tab bar.
+- The three buttons named in step 5 show their whole label (if one does not, write it down; the fix for this is not yet confirmed).
+
+**It has failed if:** Any screen has text cut off, overlapping, or hidden under the tab bar, or scrolls sideways (S3; S2 if it hides a button you need).
+
+**Evidence to keep:** DT-A11Y-11-a and a screenshot of each problem, named with the screen.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-A11Y-12
+
+**Log a workout and use the rest timer at Extra large text with Bold Text and Display Zoom**
+
+- Priority: **Medium**. The logger is the busiest screen. It must stay usable for members who enlarge everything. Saved data is not at risk unless a value goes into the wrong box.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+
+**Before you start.** Signed in as account A, no workout in progress. In the app: Text size Extra large. On the iPhone: Settings > Accessibility > Display & Text Size > Bold Text on; Settings > Display & Brightness > Display Zoom > Larger Text (the phone restarts its screen).
+
+**Steps**
+
+1. Tap Train > Empty workout. Add one exercise.
+2. Type a weight and reps in set 1 and tick it. Check that the numbers went into the right boxes and are fully visible.
+3. While the rest timer runs, use its add-time, take-time and Skip buttons.
+4. Log a second set, then finish the workout.
+5. Take a screenshot of the logger during step 2 (DT-A11Y-12-a) and during step 3 (DT-A11Y-12-b).
+6. Check Train > history shows both sets with the right numbers.
+7. Put Display Zoom back to Default, Bold Text off, and the app's Text size back to Default.
+
+**Expected result**
+
+- The set row's boxes, the tick button and the rest timer's buttons are all on screen without sideways scrolling, large enough to tap, and their numbers are not cut off.
+- The workout saves with the right numbers.
+
+**It has failed if:** A box, the tick button or a timer button is off the screen or cannot be tapped (S2). A value is cut off so you cannot check it (S3). A value is saved in the wrong field or lost (S1, data).
+
+**Evidence to keep:** DT-A11Y-12-a and -b, and the history screenshot. Write down the numbers you entered.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________

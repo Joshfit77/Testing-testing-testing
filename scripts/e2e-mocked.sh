@@ -6,6 +6,14 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 P=${E2E_PORT:-3015}; A=$((P + 1000)); O=$((P + 1001))
+# Disk guard: screenshots, traces and reports fill a small disk fast, and a full disk loses logs and corrupts work in
+# progress (the 11 December 2026 incident). Refuse to start below E2E_MIN_FREE_MB (default 500; 0 turns the check off).
+MIN_FREE=${E2E_MIN_FREE_MB:-500}
+FREE=$(df -Pm . 2>/dev/null | awk 'NR==2{print $4}')
+if [ "$MIN_FREE" -gt 0 ] && [ -n "$FREE" ] && [ "$FREE" -lt "$MIN_FREE" ]; then
+  echo "Only ${FREE} MB free here; the browser suite needs at least ${MIN_FREE} MB (set E2E_MIN_FREE_MB to change)."
+  echo "Free space first, e.g. delete test-results/ and playwright-report/ from earlier runs."; exit 1
+fi
 # A server already answering on the port (a stale run) would be tested instead of this build: refuse to run.
 if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$P/" || true)" != "000" ]; then
   echo "Port $P is already serving (a stale server?); stop it or set E2E_PORT."; exit 1

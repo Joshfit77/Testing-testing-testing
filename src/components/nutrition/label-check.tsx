@@ -155,11 +155,12 @@ export function LabelCheck({ photo, date: initialDate, defaultMeal }: { photo: {
               <input ref={libraryRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose a label photo" onChange={(e) => void readPhoto(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
               <p className="w-full text-xs text-muted-foreground">Uses 1 AI message. The photo is sent once to read the text and isn&apos;t stored. The AI only copies the text; it doesn&apos;t judge the ingredients.</p>
             </div>
-          ) : (
+          ) : photo.reason ? (
+            // An empty reason (AI not released to this member) leaves the photo option out without a word about it.
             <p className="text-xs text-muted-foreground" data-testid="label-photo-unavailable">
               {photo.reason}
             </p>
-          )}
+          ) : null}
           {fromPhoto && (
             <div role="note" className="rounded-xl border border-[#a8802f]/60 bg-[#a8802f]/10 p-3 text-sm" data-testid="label-photo-note">
               <p className="flex items-start gap-2 font-semibold">

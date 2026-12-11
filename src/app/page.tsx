@@ -13,6 +13,12 @@ import { scriptureText } from "@/data/scripture";
 import { DemoEntry } from "@/components/demo/demo-entry";
 import { PreviewVersion } from "@/components/demo/preview-version";
 import { isDemoMode } from "@/server/demo";
+import { AI_PROMISE, aiReleaseFrom, planHighlights, type AiRelease } from "@/lib/domain/membership";
+import { liveAiDecision } from "@/lib/ai/live-gate";
+import { isFlagEnabled, isFlagOn } from "@/server/flags";
+import { AI_PUBLIC_FLAG } from "@/server/services/ai-live-testers";
+import { anthropicBaseUrl } from "@/server/test-overrides";
+import { BIBLICAL_AI_FLAG } from "@/lib/biblical-ai/config";
 
 const GATE_VERSE = scriptureText(
   "Matthew 7:13–14",
@@ -35,6 +41,22 @@ const FEATURES = [
   { icon: ShieldCheck, title: "Private by design", body: "Your data is isolated to your account. Export or delete it any time." },
 ];
 
+/**
+ * What this page may say about AI to someone who has not signed in (report 16, E-13a): the same switches every AI
+ * request checks, the kill switch and the live-AI rule, without the per-account tester list (a visitor is nobody's
+ * test account). Not knowing means not released.
+ */
+async function publicAiRelease(): Promise<AiRelease> {
+  if (!isSupabaseConfigured()) return aiReleaseFrom({ killSwitch: false, liveOpen: false, biblicalFlag: false });
+  const [killSwitch, publicOn, biblicalFlag] = await Promise.all([
+    isFlagEnabled("ai_coach").catch(() => false),
+    isFlagOn(AI_PUBLIC_FLAG).catch(() => false),
+    isFlagOn(BIBLICAL_AI_FLAG).catch(() => false),
+  ]);
+  const liveOpen = liveAiDecision({ demo: isDemoMode(), providerUrl: anthropicBaseUrl(), enforce: process.env.AI_LIVE_GATE, publicOn, tester: false }) !== "closed";
+  return aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag });
+}
+
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { deleted } = await searchParams;
   if (isSupabaseConfigured()) {
@@ -42,6 +64,9 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
     if (user) redirect("/home");
   }
   const plans = getPlans();
+  const ai = await publicAiRelease();
+  // While the AI Coach is not released, the page names no AI feature (the card and the plan lines come back with it).
+  const features = ai.coach ? FEATURES : FEATURES.filter((f) => !AI_PROMISE.test(f.title));
 
   return (
     <div className="min-h-dvh">
@@ -102,7 +127,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             Everything you need to train well and grow in faith
           </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
+            {features.map((f) => (
               <div key={f.title} className="bg-card-gradient rounded-2xl border border-border p-6">
                 <f.icon className="size-6 text-gold" aria-hidden />
                 <h3 className="mt-4 font-display text-lg font-semibold uppercase tracking-wide">{f.title}</h3>
@@ -139,7 +164,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
                   {featured && <p className="mt-1 text-xs text-muted-foreground">Renews automatically until cancelled. Monthly and yearly include the same features.</p>}
                   <p className="mt-1 text-sm text-muted-foreground">{p.tagline}</p>
                   <ul className="mt-5 space-y-2 text-sm">
-                    {p.highlights.map((h) => (
+                    {planHighlights(p.highlights, ai).map((h) => (
                       <li key={h} className="flex gap-2">
                         <Check className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden /> {h}
                       </li>

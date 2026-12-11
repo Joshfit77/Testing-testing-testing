@@ -105,7 +105,7 @@ export function SchedulePreview({ answers, catalog, current, suggestedDays }: { 
         <p className="mt-1.5 text-xs text-muted-foreground">Session times are estimates that include warm-up, sets, rest and moving between exercises.</p>
       </div>
       {result && <Notice tone={result.ok ? "success" : "error"}>{result.message}</Notice>}
-      <Button type="button" onClick={apply} disabled={pending || unchanged} aria-busy={pending} className="w-full sm:w-auto">
+      <Button type="button" onClick={apply} disabled={pending || unchanged} aria-busy={pending} className="h-auto min-h-11 w-full whitespace-normal py-2 text-center sm:w-auto">
         {pending && <Loader2 className="animate-spin" aria-hidden />} Apply new schedule
       </Button>
     </section>

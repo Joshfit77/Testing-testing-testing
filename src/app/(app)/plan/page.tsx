@@ -15,7 +15,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { getActiveProgram } from "@/server/services/training";
-import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Your plan" };
 
@@ -34,12 +34,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const units = profile.unit_system;
   const today = isoDateInTz(new Date(), profile.timezone);
 
-  const [ctx, goalsRes, active, secondRes, biblicalAi] = await Promise.all([
+  const [ctx, goalsRes, active, secondRes, aiRelease] = await Promise.all([
     loadBudgetContext(supabase, user.id),
     supabase.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, water_ml, is_estimate").eq("user_id", user.id).maybeSingle(),
     getActiveProgram(supabase, user.id),
     supabase.from("onboarding_answers").select("secondary_goal, experience, days_per_week, session_minutes, equipment").eq("user_id", user.id).maybeSingle(),
-    biblicalAiFlagOn().catch(() => false),
+    // "Narrow Gate Biblical AI" is listed only on the full Biblical AI release (flag, kill switch and live-AI rule).
+    memberAiRelease(user.id),
   ]);
   const secondGoal = (secondRes.data?.secondary_goal as SecondaryGoal | null | undefined) ?? null;
   // Why this program: the answers it was built from, in the member's own terms.
@@ -297,7 +298,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             { href: "/faith/bible", icon: BookOpen, title: "The Bible", body: "The Berean Standard Bible, with your place kept." },
             { href: "/faith/journey", icon: Route, title: "Reading journeys", body: "Guided plans, a day at a time." },
             { href: "/faith/journal", icon: NotebookPen, title: "Prayer journal", body: "Private to you." },
-            ...(biblicalAi ? [{ href: "/faith/biblical-ai", icon: MessageCircleQuestion, title: "Narrow Gate Biblical AI", body: "Ask questions about Scripture." }] : []),
+            ...(aiRelease.biblical ? [{ href: "/faith/biblical-ai", icon: MessageCircleQuestion, title: "Narrow Gate Biblical AI", body: "Ask questions about Scripture." }] : []),
           ].map((t) => (
             <li key={t.href}>
               <Link href={t.href} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-elevated/40 px-3 py-2 hover:border-gold-muted">

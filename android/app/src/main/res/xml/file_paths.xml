@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Folders the app's FileProvider (${applicationId}.fileprovider, AndroidManifest.xml) may hand out, narrowed for SEC-23.
+  The only user is Capacitor's web view: when a page asks for a camera photo (<input type="file" capture>), it creates
+  the photo in getExternalFilesDir(DIRECTORY_PICTURES) and passes the camera app a one-time URI for it
+  (BridgeWebChromeClient.createImageFile in @capacitor/android). That is the app's own Pictures folder under
+  Android/data/<package>/files, not the shared storage the old external-path "." covered.
+  The cache entry is the fallback: when external storage is unavailable, createTempFile writes to the app's cache dir.
+  tests/unit/android-file-provider.test.ts guards both.
+-->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
+    <external-files-path name="my_images" path="Pictures/" />
     <cache-path name="my_cache_images" path="." />
 </paths>

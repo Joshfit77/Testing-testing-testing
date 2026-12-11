@@ -35,7 +35,8 @@ const PREFS_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem(
 
 export const metadata: Metadata = {
   title: { default: "Narrow Gate Fitness", template: "%s · Narrow Gate Fitness" },
-  description: "Rooted in faith. Built for strength. Premium training programs, workout tracking, nutrition and AI coaching.",
+  // Neutral at all times (report 16, E-13a): seen before sign-in, so it promises no AI feature.
+  description: "Rooted in faith. Built for strength. Premium training programs, workout tracking and nutrition.",
   applicationName: "Narrow Gate Fitness",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Narrow Gate", statusBarStyle: "black-translucent" },

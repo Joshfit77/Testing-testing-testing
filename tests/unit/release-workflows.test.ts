@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -93,5 +93,122 @@ describe("release workflows", () => {
       }
     }
     expect(n).toBeGreaterThanOrEqual(12);
+  });
+
+  // Signing-job hardening (E-14a, docs/operations/SIGNING_JOB_HARDENING.md).
+  describe("the TestFlight signing job", () => {
+    /** A job's steps, in order, each as its own text. */
+    const steps = (jobText: string) => jobText.split(/\n {6}- /).slice(1).map((x) => `- ${x}`);
+    const stepName = (step: string) => step.match(/^- name: ([^\n]*)|\n {8}name: ([^\n]*)/)?.slice(1).find(Boolean) ?? step.split("\n")[0]!;
+    /** The text of a job's own `env:` block (job level, not a step's). */
+    /** Without comment lines, so only what actually runs is matched. */
+    const code = (text: string) => text.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    const jobEnv = (jobText: string) => jobText.match(/\n {4}env:\n((?: {6,}[^\n]*\n|\s*\n)*)/)?.[1] ?? "";
+    const tf = job(ios, "testflight");
+    const tfSteps = steps(tf);
+    const index = (name: string) => {
+      const i = tfSteps.findIndex((x) => stepName(x) === name);
+      expect(i, name).toBeGreaterThanOrEqual(0);
+      return i;
+    };
+    const KEY = '"$RUNNER_TEMP/asc';
+    const write = index("Write the App Store Connect key");
+    const usesKey = tfSteps.map((x, i) => [x, i] as const).filter(([x]) => x.includes("-authenticationKeyPath") && x.includes(KEY)).map(([, i]) => i);
+    const cleanup = index("Remove the key");
+
+    it("installs dependencies with npm ci --ignore-scripts and runs no other install", () => {
+      const installs = [...code(tf).matchAll(/\bnpm (ci|install|i|rebuild|run|exec)\b[^\n]*/g)].map((m) => m[0]);
+      expect(installs).toEqual(["npm ci --ignore-scripts"]);
+      // The unsigned rehearsal installs the same way, so a checks run proves the signed job needs no install script.
+      expect([...code(job(ios, "archive-check")).matchAll(/\bnpm (ci|install|i|rebuild)\b[^\n]*/g)].map((m) => m[0])).toEqual(["npm ci --ignore-scripts"]);
+    });
+
+    it("the packages with install scripts are the reviewed ones (none of them is needed to sign)", () => {
+      // Reviewed for the signing job: the app's own postinstall patches Next's bundled React (web builds only; this
+      // job builds no web bundle); esbuild, unrs-resolver and fsevents are development tools the job doesn't run.
+      // A new entry here means: decide whether the signing job needs it, and record why in SIGNING_JOB_HARDENING.md.
+      const lock = JSON.parse(readFileSync(join(process.cwd(), "package-lock.json"), "utf8")) as { packages: Record<string, { hasInstallScript?: boolean }> };
+      const withScripts = Object.entries(lock.packages).filter(([, v]) => v.hasInstallScript).map(([k]) => k).sort();
+      expect(withScripts).toEqual(["", "node_modules/esbuild", "node_modules/fsevents", "node_modules/unrs-resolver"]);
+      // Each one's decision is written down for whoever reviews the signing job.
+      const doc = join(process.cwd(), "docs/operations/SIGNING_JOB_HARDENING.md");
+      expect(existsSync(doc)).toBe(true);
+      const text = readFileSync(doc, "utf8");
+      for (const name of ["react-hydration-replay-fix.mjs", ...withScripts.filter(Boolean).map((k) => k.replace("node_modules/", ""))]) {
+        expect(text, name).toContain(`\`${name}\``);
+      }
+    });
+
+    it("archives only the Swift packages fetched before the key is written (no package resolution during the archive)", () => {
+      const fetch = tfSteps.findIndex((x) => code(x).includes("-resolvePackageDependencies"));
+      expect(fetch).toBeGreaterThanOrEqual(0);
+      expect(fetch).toBeLessThan(write);
+      expect(code(tfSteps[write + 1]!)).toMatch(/xcodebuild [\s\S]*-disableAutomaticPackageResolution[\s\S]* archive(\n|$)/);
+      // The unsigned rehearsal archives the same way, so a checks run proves the signed archive needs no fetch.
+      const rehearsal = steps(job(ios, "archive-check"));
+      const rFetch = rehearsal.findIndex((x) => code(x).includes("-resolvePackageDependencies"));
+      const rArchive = rehearsal.findIndex((x) => stepName(x) === "Archive for iPhone (Release, unsigned)");
+      expect(rFetch).toBeGreaterThanOrEqual(0);
+      expect(rArchive).toBeGreaterThan(rFetch);
+      expect(code(rehearsal[rArchive]!)).toContain("-disableAutomaticPackageResolution");
+    });
+
+    it("runs on a GitHub-hosted Mac that is thrown away after the job (any certificate Xcode adds to its keychain goes with it)", () => {
+      const runsOn = tf.match(/\n {4}runs-on: ([^\n]*)\n/)?.[1];
+      expect(runsOn).toMatch(/^macos-(latest|\d+)(-(large|xlarge|intel|arm64))?$/);
+      expect(code(tf)).not.toMatch(/self-hosted/);
+    });
+
+    it("writes the key after every install, sync and package fetch, immediately before the archive that uses it", () => {
+      for (const before of ["actions/setup-node@", "npm ci", "npx cap sync", "-resolvePackageDependencies"]) {
+        const i = tfSteps.findIndex((x) => code(x).includes(before));
+        expect(i, before).toBeGreaterThanOrEqual(0);
+        expect(i, before).toBeLessThan(write);
+      }
+      expect(usesKey.length).toBe(2);
+      expect(usesKey[0]).toBe(write + 1);
+      expect(stepName(tfSteps[write + 1]!)).toBe("Archive (automatic signing with the API key)");
+      // In RUNNER_TEMP, private to the runner user.
+      expect(tfSteps[write]).toMatch(/\n {10}umask 077\n/);
+      expect(tfSteps[write]).toContain('key="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"');
+      // Nothing written anywhere else.
+      expect(tf.match(/AuthKey_/g)?.length).toBe(1 + usesKey.length);
+    });
+
+    it("runs no third-party code it doesn't need while the key is on disk", () => {
+      const window = tfSteps.slice(write, cleanup);
+      expect(window.map(stepName)).toEqual([
+        "Write the App Store Connect key",
+        "Archive (automatic signing with the API key)",
+        "Check this build against App Store Connect's requirements (before anything is uploaded)",
+        "${{ inputs.upload && 'Sign and upload to App Store Connect (TestFlight)' || 'Sign only (no upload)' }}",
+      ]);
+      for (const step of window) {
+        expect(step, stepName(step)).not.toMatch(/\n {8}uses:|^- uses:/);
+        expect(code(step), stepName(step)).not.toMatch(/\b(npm|npx|node|yarn|pnpm|pip3?|brew|gem|pod|curl|wget|bundle)\b /);
+      }
+    });
+
+    it("removes the key in an always-run step right after its last use", () => {
+      expect(cleanup).toBe(Math.max(...usesKey) + 1);
+      expect(cleanup).toBe(tfSteps.length - 1);
+      expect(tfSteps[cleanup]).toMatch(/\n {8}if: always\(\)\n/);
+      expect(tfSteps[cleanup]).toMatch(/rm -rf "\$RUNNER_TEMP\/asc"/);
+    });
+
+    it("sets secrets only on the steps that use them: never at workflow or job level, never inside run: text", () => {
+      expect(ios.slice(0, ios.indexOf("\njobs:\n"))).not.toContain("secrets.");
+      for (const name of ["native-tests", "compile", "archive-check", "app-in-simulator", "testflight"]) {
+        expect(jobEnv(job(ios, name)), name).not.toContain("secrets.");
+      }
+      expect(jobEnv(tf)).toContain("SERVER_URL:");
+      for (const step of tfSteps) {
+        const run = step.match(/\n {8}run: ([\s\S]*)$/)?.[1] ?? "";
+        expect(run, stepName(step)).not.toMatch(/\$\{\{[^}]*secrets\./);
+      }
+      // The private key itself goes only to the presence check and the step that writes it.
+      const withP8 = tfSteps.filter((x) => x.includes("secrets.TF_ASC_KEY_P8")).map(stepName);
+      expect(withP8).toEqual(["Check secrets (environment \"testflight\")", "Write the App Store Connect key"]);
+    });
   });
 });

@@ -13,6 +13,7 @@ import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { isAiConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
 import { AiError, getAiUsage } from "@/server/services/ai-coach";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Check a label" };
 
@@ -23,12 +24,15 @@ export const metadata = { title: "Check a label" };
 export default async function LabelCheckPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const { user, profile } = await requireOnboardedUser();
   const supabase = await getServerSupabase();
-  const [plan, sp, flag] = await Promise.all([getUserPlan(user.id), searchParams, isFlagEnabled("ai_coach")]);
+  const [plan, sp, flag, aiRelease] = await Promise.all([getUserPlan(user.id), searchParams, isFlagEnabled("ai_coach"), memberAiRelease(user.id)]);
 
   // Whether this member can have a label read from a photo, and if not, why (typing always works).
   let photo: { available: true } | { available: false; reason: string } = { available: false, reason: "" };
   let consentCard: "ai" | "photo" | null = null;
-  if (!isAiConfigured() || !flag) photo = { available: false, reason: "Reading labels from photos isn't available right now. Typing the ingredients works as usual." };
+  // While the AI Coach is not released to this member, the photo option and its sentence are left out altogether (report
+  // 16, E-13a): no reason is given, so nothing mentions the AI. Typing the label is unchanged. Hidden, not removed.
+  if (!aiRelease.coach) photo = { available: false, reason: "" };
+  else if (!isAiConfigured() || !flag) photo = { available: false, reason: "Reading labels from photos isn't available right now. Typing the ingredients works as usual." };
   else {
     let limit = 0;
     try {

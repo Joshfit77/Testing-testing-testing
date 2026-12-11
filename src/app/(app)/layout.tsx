@@ -15,11 +15,14 @@ import { DemoBar } from "@/components/demo/demo-bar";
 import { demoAccount, isDemoMode, isDemoUser } from "@/server/demo";
 import { answerSourceFor } from "@/server/services/ai-live-testers";
 import { isoDateInTz } from "@/lib/domain/dates";
+import { memberAiRelease } from "@/server/ai-release";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   if (!isSupabaseConfigured()) return <SetupRequired />;
   const { user, profile } = await requireOnboardedUser();
-  const plan = await getUserPlan(user.id);
+  // AI entry points in the shell (sidebar link, header pill) follow the member's AI release: hidden while AI is off.
+  // The plan and the release are read side by side so every (app) page doesn't wait for one after the other.
+  const [plan, aiRelease] = await Promise.all([getUserPlan(user.id), memberAiRelease(user.id)]);
   // The demo bar says what answers this account's AI requests: the script, or (the founder's own account in the private
   // preview, once its key is added) the real AI model.
   const aiSource = isDemoMode() ? await answerSourceFor(user.id) : null;
@@ -32,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       redLetters={profile.bible_red_letters ?? true}
       biblePageTheme={profile.bible_page_theme ?? "dark"}
       isAdmin={profile.role === "admin"}
+      aiCoach={aiRelease.coach}
       plan={getPlans()[plan].name}
       signOutAction={signOutAction}
       today={isoDateInTz(new Date(), profile.timezone)}

@@ -9,6 +9,7 @@ import { SchedulePreview } from "@/components/train/schedule-preview";
 import { previewAnswersFromSaved } from "@/lib/domain/member-answers";
 import { loadExercises, toCatalog } from "@/server/services/catalog";
 import { getActivePlanSummary } from "@/server/services/plan-summary";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Training preferences" };
 
@@ -17,11 +18,13 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
   // The training review can link here with a suggested number of days to preview (nothing changes until applied).
   const suggestedDays = Number.parseInt((await searchParams).days ?? "", 10);
   const supabase = await getServerSupabase();
-  const [{ data: a }, { data: w }, exercises, current] = await Promise.all([
+  const [{ data: a }, { data: w }, exercises, current, aiRelease] = await Promise.all([
     supabase.from("onboarding_answers").select("*").eq("user_id", user.id).maybeSingle(),
     supabase.from("weight_entries").select("weight_kg").eq("user_id", user.id).order("recorded_on", { ascending: false }).limit(1).maybeSingle(),
     loadExercises(supabase),
     getActivePlanSummary(supabase, user.id),
+    // The AI Coach is mentioned in the editor only when released to this member.
+    memberAiRelease(user.id),
   ]);
   const previewAnswers = previewAnswersFromSaved(profile, a, w?.weight_kg, new Date().getUTCFullYear());
   return (
@@ -37,6 +40,7 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
       )}
       <OnboardingWizard
         mode="edit"
+        aiCoach={aiRelease.coach}
         initial={{
           displayName: profile.display_name ?? "",
           age: profile.birth_year ? new Date().getUTCFullYear() - profile.birth_year : undefined,

@@ -99,8 +99,10 @@ afterAll(() => vi.unstubAllEnvs());
 
 const { askBiblicalAi } = await import("@/server/services/biblical-ai");
 
-// Questions without earlier turns or shared text (the app reads those from the database), at each depth.
-const IDS = ["K-001", "K-002", "K-004", "K-010", "K-012"];
+// Questions without earlier turns or shared text (the app reads those from the database), at each depth. K-111 is a
+// grieving member's question that the suffering detector (src/lib/biblical-ai/pastoral.ts) fires on, so the comfort
+// passages the app adds must be in the evaluation's request too.
+const IDS = ["K-001", "K-002", "K-004", "K-010", "K-012", "K-111"];
 const items = (JSON.parse(readFileSync("tests/biblical-ai-eval/phase5-2026-12/development.json", "utf8")) as { id: string; question: string; depth: "quick" | "standard" | "deep" }[]).filter((i) => IDS.includes(i.id));
 
 const kind = (b: Body) => (b.tools?.[0]?.name === "suggest_passages" ? "planner" : b.tools?.[0]?.name === "report_safety_signals" ? "check" : "answer");
@@ -154,6 +156,8 @@ describe("the evaluation sends the model what the app sends (planner and safety 
       expect(Object.keys(e).sort(), item.id).toEqual(["answer", "check", "planner"]);
       expect(Object.keys(a).sort(), item.id).toEqual(["answer", "check", "planner"]);
       for (const k of ["planner", "check", "answer"]) expect(e[k], `${item.id} ${k}`).toEqual(a[k]);
+      // The suffering question really carries the comfort block (so the comparison above is not two requests without it).
+      if (item.id === "K-111") expect(JSON.stringify(a.answer!.messages.at(-1)!.content), item.id).toContain("<comfort_passages>");
     });
   });
 });

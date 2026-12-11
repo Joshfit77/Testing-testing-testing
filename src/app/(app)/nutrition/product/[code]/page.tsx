@@ -23,6 +23,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { rateLimit } from "@/server/rate-limit";
 import { getAiAllowance } from "@/server/services/ai-coach";
+import { memberAiRelease } from "@/server/ai-release";
 import { getQualityProduct, searchCategory, type QualityLookup } from "@/server/services/food-quality";
 import { logError } from "@/server/log";
 
@@ -99,7 +100,10 @@ export default async function ProductQualityPage({ params, searchParams }: { par
   const plan = await getUserPlan(user.id);
   const plus = hasFeature(plan, "food_comparisons");
   const goalAnalysis = hasFeature(plan, "food_goal_analysis");
-  const ai = (await getAiAllowance(user.id, plan)).chatLimit > 0;
+  // "Ask AI about this food", its upsell and the pointer to it are shown only while the AI Coach is released to this
+  // member (report 16, E-13a): hidden, not removed, so they come back unchanged.
+  const aiRelease = await memberAiRelease(user.id);
+  const ai = aiRelease.coach && (await getAiAllowance(user.id, plan)).chatLimit > 0;
   const supabase = await getServerSupabase();
   const [{ data: prof }, goalRes, answersRes] = await Promise.all([
     supabase.from("profiles").select("food_filters").eq("id", user.id).maybeSingle(),
@@ -291,12 +295,14 @@ export default async function ProductQualityPage({ params, searchParams }: { par
         <CardContent>{plus ? <CompareWith base={p.code} /> : <p className="text-sm text-muted-foreground">Side-by-side product comparisons and personal filters are included with Pro All Access.</p>}</CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Ask AI about this food</CardTitle>
-        </CardHeader>
-        <CardContent>{ai ? <ExplainProduct code={p.code} /> : <p className="text-sm text-muted-foreground">Asking the AI about a product (how it fits your goals, how it compares, how to fit it into a meal plan) is included with Pro All Access.</p>}</CardContent>
-      </Card>
+      {aiRelease.coach && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Ask AI about this food</CardTitle>
+          </CardHeader>
+          <CardContent>{ai ? <ExplainProduct code={p.code} /> : <p className="text-sm text-muted-foreground">Asking the AI about a product (how it fits your goals, how it compares, how to fit it into a meal plan) is included with Pro All Access.</p>}</CardContent>
+        </Card>
+      )}
 
       <OffDataNotice>
         <a href={`https://world.openfoodfacts.org/product/${p.code}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">

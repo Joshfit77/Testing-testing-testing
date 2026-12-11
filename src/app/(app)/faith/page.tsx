@@ -32,7 +32,7 @@ import { ScriptureText } from "@/components/bible/scripture-text";
 import { DEVOTIONALS } from "@/data/devotionals";
 import { hasRedLetter, type TextPart } from "@/lib/bible/red-letter";
 import { BIBLICAL_AI_NAME, BIBLICAL_AI_SUBTITLE } from "@/lib/biblical-ai/config";
-import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
+import { memberAiRelease } from "@/server/ai-release";
 
 /** Red-letter parts of the 40 devotional verses that contain words of Jesus (the rest are shown plain). */
 function devotionalRedLetter(): Record<number, TextPart[]> {
@@ -65,7 +65,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
   const hidden = new Set<FaithSection>(parseLayoutPrefs(profile.layout_prefs).faith?.hidden ?? []);
   const show = (s: FaithSection) => !hidden.has(s);
 
-  const [journalRes, journalCountRes, practiceData, devotionalsRes, challenge, reminders, journey, goals, reading, biblicalAi, lastConversation] = await Promise.all([
+  const [journalRes, journalCountRes, practiceData, devotionalsRes, challenge, reminders, journey, goals, reading, aiRelease, lastConversation] = await Promise.all([
     supabase.from("faith_journal_entries").select(JOURNAL_SELECT).eq("user_id", user.id).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(3),
     supabase.from("faith_journal_entries").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     loadPractices(supabase, user.id, startOfWeek(addDays(today, -6))),
@@ -75,10 +75,13 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     loadActiveJourney(supabase, user.id, profile.timezone),
     loadDailyGoals(supabase, user.id, profile.timezone),
     loadReadingState(supabase, user.id),
-    biblicalAiFlagOn(),
+    // The switches every AI request checks (the kill switch, the live-AI rule and the Biblical AI flag), read once per
+    // request and shared with the layout: the Biblical AI card, its saved studies and the older "Ask" helper are linked
+    // only while they let this member use them. Not knowing means not linked.
+    memberAiRelease(user.id),
     supabase.from("biblical_ai_conversations").select("id").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const lastStudy = biblicalAi ? (lastConversation.data?.id as string | undefined) : undefined;
+  const lastStudy = aiRelease.biblical ? (lastConversation.data?.id as string | undefined) : undefined;
   const journal = (journalRes.data ?? []) as unknown as JournalRow[];
   const journalCount = journalCountRes.count ?? journal.length;
   const remindersOn = reminders.filter((r) => r.enabled);
@@ -92,7 +95,8 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
   const quickAction = `${card} flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-center text-sm font-semibold leading-tight hover:border-gold-muted`;
 
   // Every part of Faith, one tap away, each with where the member stands. Asking a question is the Biblical AI card
-  // above (shown once); its saved studies are here, and when it is switched off the older "Ask" helper is instead.
+  // above (shown once); its saved studies are here. When it is switched off the older "Ask" helper is here instead,
+  // but only while AI is released to this member (report 16, E-13b): with AI off, nothing here links to an AI helper.
   const practiceCount = practiceData.practices.length;
   const destinations = [
     { href: "/faith/bible", label: "Bible", detail: reading ? `${reading.book.name} ${reading.chapter}` : "All 66 books", icon: BookOpen },
@@ -104,10 +108,12 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     { href: "/faith/bible/search", label: "Search", detail: "Find a verse", icon: Search },
     { href: "/faith/memory", label: "Memorize", detail: "Scripture memory", icon: Brain },
     { href: "/faith/studies", label: "Guided studies", detail: "At your own pace", icon: GraduationCap },
-    biblicalAi
+    aiRelease.biblical
       ? { href: "/faith/biblical-ai/saved", label: "Saved studies", detail: "From Biblical AI", icon: MessageCircleQuestion }
-      : { href: "/faith/ask", label: "Ask", detail: "About a passage", icon: MessageCircleQuestion },
-  ];
+      : aiRelease.coach
+        ? { href: "/faith/ask", label: "Ask", detail: "About a passage", icon: MessageCircleQuestion }
+        : null,
+  ].filter((d) => d !== null);
   return (
     <div className="space-y-4">
       <MainHeader title="Faith" />
@@ -180,7 +186,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
         </Link>
       </nav>
 
-      {biblicalAi && (
+      {aiRelease.biblical && (
         <section aria-labelledby="biblical-ai-title" className="rounded-2xl border border-gold-muted bg-[radial-gradient(120%_120%_at_100%_0%,rgba(212,175,55,0.2),transparent_60%)] bg-black p-4" data-testid="biblical-ai-card">
           <div className="flex items-start gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-gold-muted bg-gold/10">

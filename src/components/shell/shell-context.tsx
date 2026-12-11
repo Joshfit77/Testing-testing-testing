@@ -8,9 +8,11 @@ export interface ShellUser {
   plan: string;
   /** Today's date (YYYY-MM-DD) in the member's time zone, for Quick Add. */
   today: string;
+  /** The AI Coach is released to this member. Off (the default) hides AI Coach entry points. */
+  aiCoach: boolean;
 }
 
-const ShellUserContext = createContext<ShellUser>({ userId: "", displayName: "Athlete", plan: "", today: "" });
+const ShellUserContext = createContext<ShellUser>({ userId: "", displayName: "Athlete", plan: "", today: "", aiCoach: false });
 
 export const ShellUserProvider = ShellUserContext.Provider;
 

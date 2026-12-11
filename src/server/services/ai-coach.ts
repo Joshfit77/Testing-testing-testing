@@ -28,7 +28,7 @@ import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-
 import { anthropicBaseUrl } from "@/server/test-overrides";
 import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCacheCostMicros, receivedUsage, REQUEST_CEILING_MICROS, roundOutputBudget, tokenUsage, totalInputTokens, ZERO_USAGE, type ProviderUsage, type TokenUsage } from "@/lib/domain/ai-economics";
 import { allowanceRenewsOn, downgradeNotice, type DowngradeReason } from "@/lib/domain/ai-allowance";
-import { aiBudgetConfig, notifyBudgetAlerts, resolveAiBudget, type BudgetAlert } from "@/server/services/ai-budget";
+import { aiBudgetConfig, noteFailureIncidentSignal, notifyBudgetAlerts, resolveAiBudget, type BudgetAlert } from "@/server/services/ai-budget";
 import { coachStyleInstruction, parseCoachStyle } from "@/lib/coach/style";
 import { LIVE_AI_NOT_OPEN, type AnswerSource } from "@/lib/ai/live-gate";
 import { cacheTtlFor, programCatalogCacheEnabled, type CacheTtl } from "@/lib/ai/prompt-cache";
@@ -436,6 +436,9 @@ async function releaseUsage(usageId: string, chargeMicros = 0, failure?: Failure
   // What the provider still billed can cross a threshold too (migration 081 returns it).
   const alerts = rows.filter((r) => r.outcome === "alert").map(({ outcome: _o, ...a }) => a);
   if (alerts.length) await notifyBudgetAlerts(alerts);
+  // Migration 115: this failure completed the automatic provider-incident signal. Logged for an operator (at most once
+  // per 15 minutes per server); it changes no limit until an administrator declares an incident.
+  if (rows.some((r) => r.outcome === "incident_signal")) noteFailureIncidentSignal();
   const outcome = rows.find((r) => r.outcome === "given_back" || r.outcome === "counted")?.outcome as "given_back" | "counted" | undefined;
   if (outcome === "counted") logInfo("ai.failure_counted", { failure: failure ?? "unknown" });
   return outcome ?? "closed";
@@ -466,6 +469,8 @@ async function claimRequestId(usageId: string, userId: string, requestId: string
   // A dead attempt given back can cross a budget threshold, as any billed give-back can.
   const alerts = rows.filter((r) => r.outcome === "alert").map(({ outcome: _o, ...a }) => a);
   if (alerts.length) await notifyBudgetAlerts(alerts);
+  // Migration 115: giving a dead attempt back can complete the automatic provider-incident signal, as releaseUsage can.
+  if (rows.some((r) => r.outcome === "incident_signal")) noteFailureIncidentSignal();
   return rows.some((r) => r.outcome === "in_progress") ? "in_progress" : "claimed";
 }
 

@@ -8,6 +8,8 @@ export interface NavItem {
   /** Extra path prefixes that belong to this tab (e.g. Run lives under Train, My Progress under You). */
   alsoMatches?: string[];
   requiresAdmin?: boolean;
+  /** Shown only while the AI Coach is released to this member (AiRelease.coach, src/lib/domain/membership.ts). */
+  requiresAiCoach?: boolean;
 }
 
 /**
@@ -26,14 +28,19 @@ export const MAIN_TABS: NavItem[] = [
 
 /** Secondary destinations shown only in the desktop sidebar (phones reach them from the tabs and headers). */
 export const SECONDARY_LINKS: NavItem[] = [
-  { href: "/coach", label: "AI Coach", icon: Bot },
+  { href: "/coach", label: "AI Coach", icon: Bot, requiresAiCoach: true },
   { href: "/run", label: "Run", icon: Footprints },
   { href: "/progress", label: "My Progress", icon: LineChart },
   { href: "/admin", label: "Admin", icon: Shield, requiresAdmin: true },
 ];
 
-export function visibleSecondary(opts: { isAdmin: boolean }): NavItem[] {
-  return SECONDARY_LINKS.filter((i) => !i.requiresAdmin || opts.isAdmin);
+/**
+ * The secondary links this member sees. `aiCoach` is whether the AI Coach is released to them (the server decides,
+ * from the same switches every AI request checks); until a caller says so, the AI Coach link is not shown, so the
+ * navigation never offers a feature that is switched off.
+ */
+export function visibleSecondary(opts: { isAdmin: boolean; aiCoach?: boolean }): NavItem[] {
+  return SECONDARY_LINKS.filter((i) => (!i.requiresAdmin || opts.isAdmin) && (!i.requiresAiCoach || opts.aiCoach === true));
 }
 
 function matches(pathname: string, href: string): boolean {

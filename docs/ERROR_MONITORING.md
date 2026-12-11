@@ -67,3 +67,10 @@ secret → 401, right secret → 200 with counts only (`{"stripe":{"checked":0,"
 that the report is meant to surface), test error report → 204 and one log line
 `{"scope":"client.error","message":"Test report activation-check-<n> for <email> token <token> id <id> at https://x.test/p","path":"/train/history/:id"}`
 with none of the original values anywhere in the log. Not yet run against a hosted deployment (none exists).
+
+## Readiness route and alert rules (E-09a, 2026-12-11)
+
+`GET /api/health/ready` (database-aware readiness: database, schema markers and member-facing AI switches decide
+200/503; the pg_cron job is an advisory check logged as `readiness.degraded`; public answer `{ ok, commit }`, details
+only with the `x-readiness-token` header) and the vendor-neutral alert rule definitions for this app's log events and
+provider metrics are in `docs/operations/ALERT_RULES.md`. `/api/health` is unchanged and stays the liveness check.

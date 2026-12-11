@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/common/states";
 import { cn } from "@/lib/utils";
+import { useShellUser } from "@/components/shell/shell-context";
 import { consistencyText, type Recommendation, type TrainingReview } from "@/lib/domain/adaptive-training";
 import { displayWeight, weightUnit } from "@/lib/domain/units";
 import type { UnitSystem } from "@/lib/domain/types";
@@ -19,6 +20,8 @@ type Result = { ok: true; message: string } | { ok: false; error: string };
 const CONFIDENCE: Record<Recommendation["confidence"], string> = { high: "Strong evidence", moderate: "Some evidence", low: "Little evidence" };
 
 function RecommendationCard({ rec, units, onDone }: { rec: Recommendation; units: UnitSystem; onDone: (r: Result) => void }) {
+  // "Ask the coach" is offered only while the AI Coach is released to this member (the shell's `aiCoach`): hidden, not removed.
+  const { aiCoach } = useShellUser();
   const [pending, start] = useTransition();
   const [modifying, setModifying] = useState(false);
   const c = rec.change;
@@ -116,11 +119,13 @@ function RecommendationCard({ rec, units, onDone }: { rec: Recommendation; units
         <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => rejectRecommendationAction(rec.key))}>
           <X aria-hidden /> {c ? "Not now" : "Got it"}
         </Button>
-        <Button size="sm" variant="ghost" asChild>
-          <Link href={`/coach?q=${encodeURIComponent(`About my training review: "${rec.title}". ${rec.summary} What do you think?`)}`}>
-            <MessageSquare aria-hidden /> Ask the coach
-          </Link>
-        </Button>
+        {aiCoach && (
+          <Button size="sm" variant="ghost" asChild>
+            <Link href={`/coach?q=${encodeURIComponent(`About my training review: "${rec.title}". ${rec.summary} What do you think?`)}`}>
+              <MessageSquare aria-hidden /> Ask the coach
+            </Link>
+          </Button>
+        )}
       </div>
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive-foreground">

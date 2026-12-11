@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { JOURNAL_SELECT, type JournalRow } from "@/server/services/faith";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Prayer journal" };
 
@@ -19,6 +20,9 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const { user, profile } = await requireOnboardedUser();
   const sharingOn = journalSharingAllowed(profile);
+  // Sharing with the AI Coach is mentioned (header line, "Shared with coach" filter) only while the coach is released to
+  // this member: hidden, not removed, so it comes back unchanged.
+  const aiRelease = await memberAiRelease(user.id);
   const supabase = await getServerSupabase();
   const filter = parseJournalFilter(sp.filter);
   const q = (sp.q ?? "").slice(0, 80);
@@ -56,7 +60,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
         title="Prayer journal"
         description={
           <span className="flex items-center gap-1.5">
-            <Lock className="size-4 shrink-0" aria-hidden /> Private to you. Shared with the AI coach only when you tick it on an entry.
+            <Lock className="size-4 shrink-0" aria-hidden /> {aiRelease.coach ? "Private to you. Shared with the AI coach only when you tick it on an entry." : "Private to you."}
           </span>
         }
         className="mb-2"
@@ -83,7 +87,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
           </form>
 
           <nav aria-label="Filter entries" className="flex flex-wrap gap-2">
-            {JOURNAL_FILTERS.map((f) => (
+            {JOURNAL_FILTERS.filter((f) => f !== "shared" || aiRelease.coach || filter === "shared").map((f) => (
               <Link
                 key={f}
                 href={href(f)}

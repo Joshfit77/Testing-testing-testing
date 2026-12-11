@@ -29,3 +29,4 @@ Android 15/16 and one older device (Android 12–13).
 | 13 | No backups of app data | Settings → backup | App data excluded (by design) |
 | 14 | Keyboard | Inputs at the bottom of the logger | Stay visible |
 | 15 | Account deletion | Profile → delete | Deleted; told to cancel the Google Play subscription |
+| 16 | SEC-23 FileProvider narrowed | On a real Android phone: Progress > photo > camera, and Nutrition > meal photo > Take photo (Meal photo needs a build with `meal_photo` switched on; it is off for members) | The camera opens and the photo attaches (no fallback to the file picker) |

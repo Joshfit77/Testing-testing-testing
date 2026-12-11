@@ -829,9 +829,9 @@ diary's **Add food → Scan** tab uses the same scanner and shows the result in 
   1. Food → **Scan a product** → **Scan barcode**.
   2. Screenshot the camera prompt; tap **Allow** (or OK).
   3. Point at product 1's barcode. Note how long it takes to read.
-- **Expected outcome:** The iOS camera prompt shows "Narrow Gate Fitness uses the camera to scan food barcodes,
-  photograph meals for nutrition estimates you confirm, and take progress and Body Scan photos, which are stored
-  privately for you only." The full-screen scanner opens with "Line up the barcode on the package" and a cancel
+- **Expected outcome:** The iOS camera prompt shows "Narrow Gate Fitness uses the camera to scan food barcodes and to take progress
+  and Body Scan photos, which are stored privately for you only." (Changed 11 December 2026; a build with Meal photo
+  switched on also mentions photographing meals, see docs/app-store/README.md.) The full-screen scanner opens with "Line up the barcode on the package" and a cancel
   control. On a read: a haptic tap, "Looking up <code>…", then the product page with the product's name and brand or
   quantity matching the package, and "Add to Food Diary".
 - **Source:** `src/lib/native.ts` `scanBarcodeNative`; `src/components/nutrition/barcode-scanner.tsx` `startNative`;

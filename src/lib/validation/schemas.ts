@@ -448,15 +448,8 @@ export const adminProgramSchema = z.object({
   categoryId: z.string().uuid().nullable(),
 });
 
-/** Turn a ZodError into a flat field → message map for forms. */
-export function fieldErrors(error: z.ZodError): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join(".") || "form";
-    if (!out[key]) out[key] = issue.message;
-  }
-  return out;
-}
+/** Turn a ZodError into a flat field → message map for forms (in its own module so client code can import it alone). */
+export { fieldErrors } from "./field-errors";
 
 // --------------------------------------------------------------------------- Saved workout templates
 export const templateExerciseSchema = z

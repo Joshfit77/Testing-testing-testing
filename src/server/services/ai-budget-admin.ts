@@ -25,6 +25,16 @@ export interface AiBudgetAuditEntry {
   reason: string;
 }
 
+/** One administrator's lift of a member's pause after repeated failed requests (migration 115; admin_audit_logs). */
+export interface AiFailurePauseLift {
+  id: string;
+  liftedAt: string;
+  liftedBy: string;
+  memberId: string;
+  failuresSetAside: number;
+  reason: string;
+}
+
 export interface AiBudgetOverview {
   row: AiBudgetSettingsRow | null;
   /** The settings could not be read: every server is then on the fixed budget (and the page offers no changes). */
@@ -47,12 +57,14 @@ export interface AiBudgetOverview {
    * administrator declares one; null when it couldn't be checked). Null if unreadable.
    */
   failures: { incidentUntil: string | null; freePerDay: number; suspected: boolean | null } | null;
+  /** Recent lifts of one member's pause (migration 115), newest first, from the admin audit log. Null if unreadable. */
+  pauseLifts: AiFailurePauseLift[] | null;
 }
 
 export async function loadAiBudgetOverview(session: SupabaseClient, now = new Date()): Promise<AiBudgetOverview> {
   const ceilings = deploymentCeilings();
   const fixed = aiBudgetConfig(now);
-  const [settingsRes, auditRes, countsRes, statusRes, failuresRes] = await Promise.all([
+  const [settingsRes, auditRes, countsRes, statusRes, failuresRes, liftsRes] = await Promise.all([
     session.from("ai_budget_settings").select(AI_BUDGET_SETTINGS_COLUMNS).eq("id", true).maybeSingle(),
     session.from("ai_budget_settings_audit").select("id, changed_at, changed_by, action, old_values, new_values, reason").order("changed_at", { ascending: false }).limit(20),
     countMembersFromDatabase().then(
@@ -70,6 +82,8 @@ export async function loadAiBudgetOverview(session: SupabaseClient, now = new Da
       },
     ),
     session.from("ai_budget_settings").select("failure_incident_until, free_failed_requests_per_day").eq("id", true).maybeSingle(),
+    // Read with the administrator's own session (admin_audit_logs: administrators only).
+    session.from("admin_audit_logs").select("id, created_at, actor_id, entity_id, details").eq("action", "ai_failure_pause.lift").order("created_at", { ascending: false }).limit(10),
   ]);
   // Server figures (service role), like the counts: the automatic check reads every member's recent failures, as totals.
   let suspected: boolean | null = null;
@@ -125,5 +139,13 @@ export async function loadAiBudgetOverview(session: SupabaseClient, now = new Da
     failures = { incidentUntil: until, freePerDay: Number(f.free_failed_requests_per_day ?? 10), suspected };
   }
 
-  return { row, settingsError, ceilings, effective, fixed, counts, countError: !countsRes.ok, scaled, enforced, status: statusRes, audit, freeMemberMonthlyMicros: FREE_MEMBER_BUDGET_MICROS, failures };
+  let pauseLifts: AiBudgetOverview["pauseLifts"] = null;
+  if (liftsRes.error) logError("admin.ai_failure_pause_lifts", liftsRes.error);
+  else
+    pauseLifts = ((liftsRes.data ?? []) as Record<string, unknown>[]).map((l) => {
+      const d = (l.details as Record<string, unknown> | null) ?? {};
+      return { id: String(l.id), liftedAt: String(l.created_at), liftedBy: String(l.actor_id ?? "deleted administrator"), memberId: String(l.entity_id ?? ""), failuresSetAside: Number(d.failures_set_aside ?? 0), reason: String(d.reason ?? "") };
+    });
+
+  return { row, settingsError, ceilings, effective, fixed, counts, countError: !countsRes.ok, scaled, enforced, status: statusRes, audit, freeMemberMonthlyMicros: FREE_MEMBER_BUDGET_MICROS, failures, pauseLifts };
 }

@@ -10,7 +10,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getProfile, requireUser } from "@/server/auth";
 import { isDemoMode } from "@/server/demo";
-import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Get started" };
 
@@ -36,9 +36,10 @@ export default async function OnboardingPage() {
   // An unfinished questionnaire kept on the account (another device, a closed app, a new session). A missing table
   // (code ahead of its migration) or an unreadable row simply means starting from the tab's own copy, or fresh.
   const supabase = await getServerSupabase();
-  const [draftRes, biblicalAi] = await Promise.all([
+  // The AI Coach and Biblical AI are mentioned only when released to this member (kill switch, live-AI rule, flag).
+  const [draftRes, aiRelease] = await Promise.all([
     supabase.from("onboarding_drafts").select("answers").eq("user_id", user.id).maybeSingle(),
-    biblicalAiFlagOn().catch(() => false),
+    memberAiRelease(user.id),
   ]);
   const savedDraft = readOnboardingDraft(draftRes.data?.answers);
 
@@ -57,7 +58,8 @@ export default async function OnboardingPage() {
             savedDraft={savedDraft}
             welcomeVerse={{ ...WELCOME_VERSE, translation: TRANSLATION.code }}
             faithVerse={{ ...FAITH_VERSE, translation: TRANSLATION.code }}
-            biblicalAi={biblicalAi}
+            biblicalAi={aiRelease.biblical}
+            aiCoach={aiRelease.coach}
           />
         </div>
       </div>

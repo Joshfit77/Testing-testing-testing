@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Route, Search } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
 import { ChapterReader } from "@/components/bible/chapter-reader";
 import { safeBack } from "@/lib/biblical-ai/links";
-import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
+import { memberAiRelease } from "@/server/ai-release";
 import { JourneyCheckIn } from "@/components/faith/journey-checkin";
 import { bookBySlug, chapterHref, chapterLabel, nextChapter, previousChapter } from "@/lib/bible/books";
 import { refsIncludeChapter } from "@/lib/faith/today-reading";
@@ -28,14 +28,16 @@ export default async function ChapterPage({ params, searchParams }: { params: Pr
   if (!book || !verses) notFound();
   const { user, profile } = await requireOnboardedUser();
   const supabase = await getServerSupabase();
-  const [notes, state, journey, biblicalAi] = await Promise.all([
+  const [notes, state, journey, aiRelease] = await Promise.all([
     loadChapterAnnotations(supabase, user.id, book.id, chapter),
     loadReadingState(supabase, user.id),
     loadActiveJourney(supabase, user.id, profile.timezone ?? "UTC"),
-    biblicalAiFlagOn(),
+    // The "Study … with Biblical AI" actions follow the full Biblical AI release (flag, kill switch and live-AI rule), not
+    // the flag alone, so they never lead to a refusal (report 16, AIOFF-R2-6).
+    memberAiRelease(user.id),
   ]);
   // Opened from Biblical AI: a peek that doesn't move the reading position, with the way back to the study.
-  const peek = biblicalAi && sp.from === "ai";
+  const peek = aiRelease.biblical && sp.from === "ai";
   const back = peek ? safeBack(sp.back) : null;
   // This chapter is part of today's journey reading: offer the same check-in as the journey, at the end of the chapter.
   const today = journey?.day && journey.todayPlan && refsIncludeChapter(journey.todayPlan.refs, book.id, chapter) ? { journey, day: journey.day, plan: journey.todayPlan } : null;
@@ -97,7 +99,7 @@ export default async function ChapterPage({ params, searchParams }: { params: Pr
         fontScale={state?.fontScale ?? 1}
         focusVerse={focusVerse}
         peek={peek}
-        studyActions={biblicalAi}
+        studyActions={aiRelease.biblical}
       />
 
       {today && (

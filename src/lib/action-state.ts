@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { fieldErrors } from "@/lib/validation/schemas";
+import { fieldErrors } from "@/lib/validation/field-errors";
 
 export interface ActionState {
   ok: boolean;

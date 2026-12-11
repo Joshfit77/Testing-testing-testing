@@ -19,6 +19,7 @@ import {
   type StudyDuration,
 } from "@/lib/biblical-ai/config";
 import { BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
+import { comfortPassages, detectSuffering, withComfortReferences } from "@/lib/biblical-ai/pastoral";
 import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
 import { isStudyDuration, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
 import type { Plan } from "@/lib/domain/types";
@@ -566,6 +567,12 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
   const retrieve = () => retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null, crisis, suggested });
   let scripture = retrieve();
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
+  // Pastoral care (src/lib/biblical-ai/pastoral.ts): when the member's own words show suffering, comfort passages from
+  // the BSB go in the message after the retrieved ones (which they never change) and may be quoted like them. In a
+  // crisis only the passages of God's nearness and care are offered; `crisis` is read each time the message is built,
+  // so a crisis the small-model check finds (below) changes the list in the message and in the answer checks alike.
+  const suffering = detectSuffering({ question, memberShared: input.memberShared, earlier: previous });
+  const comfortFor = (s: typeof scripture) => (suffering.suffering ? comfortPassages(s.references, (r) => passageText(r), { crisis }) : []);
   const messageFor = (s: typeof scripture) =>
     buildUserMessage({
       question,
@@ -579,6 +586,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
       passageFocus,
       earlier: previous,
       crisis,
+      comfort: comfortFor(s),
     });
   let userMessage = messageFor(scripture);
   timer.mark("retrieved");
@@ -679,7 +687,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
         }
         input.onStatus?.("answering");
         const messages: Anthropic.MessageParam[] = [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user", content: userMessage }];
-        const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: scripture.references, originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: scripture.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: scripture.words.map((w) => w.transliteration) };
+        const deps = { passageText: (r: ScriptureRef) => passageText(r), verseHasStrong, wordFor, documents: new Map(documents.map((d) => [d.id, d])), retrieved: withComfortReferences(scripture.references, comfortFor(scripture)), originalWords: scripture.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: scripture.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: scripture.words.map((w) => w.transliteration) };
         // Shared with the live evaluation (biblical-ai-answer-loop.ts): structured output where the tool can't be
         // forced (Sonnet 5.5), the tool forced elsewhere (Haiku 5.5), one corrective request, and Haiku as a fallback
         // when the main model gives nothing usable.

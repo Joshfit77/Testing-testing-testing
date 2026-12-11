@@ -6,7 +6,8 @@ import { StorePaywall } from "@/components/profile/store-paywall";
 import { WebMembership } from "@/components/profile/web-membership";
 import { intervalForProduct, type BillingSource } from "@/lib/billing/paywall";
 import { storeRowAsSubscription } from "@/lib/billing/revenuecat";
-import { membershipComparison } from "@/lib/domain/membership";
+import { membershipComparison, planHighlights } from "@/lib/domain/membership";
+import { memberAiRelease } from "@/server/ai-release";
 import { mealPhotoReleased } from "@/server/meal-photo";
 import { APPROVED_PRO_PRICE_CENTS, getPlans, stripeSubscriptionOpen, subscriptionToShow, yearlySavingsCents, yearlySavingsPercent, type BillingInterval } from "@/lib/domain/plans";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -53,8 +54,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const ai = await getAiAllowance(user.id, plan);
   const source = (entRes.data?.source as BillingSource | undefined) ?? "default";
   const ids = storeProductIds();
+  // No row promises an AI feature while AI is not released to this member: the same switches every AI request
+  // checks (the kill switch and the live-AI rule). Not knowing means not released (report 16, E-13a).
+  const aiRelease = await memberAiRelease(user.id);
   // No row promises Meal photo until it is released to members (founder approval A).
-  const comparison = membershipComparison({ mealPhotoReleased: await mealPhotoReleased() });
+  const comparison = membershipComparison({ mealPhotoReleased: await mealPhotoReleased() }, aiRelease);
 
   // The App Store / Google Play subscription that grants the current plan, if that's how the member pays.
   const storeSub =
@@ -171,7 +175,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           {stripeOpen && isStripeConfigured() && !native && <PortalButton />}
         </div>
         <p className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-sm text-foreground/90" data-testid="faith-free">
-          <BookOpen className="size-4 shrink-0 text-gold" aria-hidden /> Included in the Free plan: Bible reading, the prayer journal, devotionals and reading journeys. The AI Bible study helper is part of Pro.
+          <BookOpen className="size-4 shrink-0 text-gold" aria-hidden /> Included in the Free plan: Bible reading, the prayer journal, devotionals and reading journeys.
+          {aiRelease.coach && " The AI Bible study helper is part of Pro."}
         </p>
         {cancelling && periodEnd && (
           <p className="mt-3 text-sm text-[#e2c477]">Your membership is set to cancel. You keep {plans[plan].name} until {dateFmt(periodEnd)} and won&apos;t be charged again.</p>
@@ -206,7 +211,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {plans.pro.name} includes
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-            {plans.pro.highlights.map((h) => (
+            {planHighlights(plans.pro.highlights, aiRelease).map((h) => (
               <li key={h}>{h}</li>
             ))}
           </ul>

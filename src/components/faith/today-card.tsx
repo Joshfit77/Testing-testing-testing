@@ -76,7 +76,7 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
             Begin a reading journey
           </h2>
           <p className="mt-1 text-body text-muted-foreground">Read through Scripture in 30 to 365 days, with Bible reading and prayer each day.</p>
-          <Button asChild className="mt-3" size="sm">
+          <Button asChild className="mt-3 h-auto min-h-11 whitespace-normal py-2 text-center">
             <Link href="/faith/journey/new">
               <Plus aria-hidden /> Choose a journey
             </Link>

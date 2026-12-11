@@ -13,6 +13,8 @@ import { LegalLinks } from "@/components/profile/legal-links";
 import { legalLinks } from "@/server/services/store-billing";
 import { getDashboardData } from "@/server/services/dashboard";
 import { ACCOUNTABILITY_FLAG, FRIENDS_FLAG, isFlagOn } from "@/server/flags";
+import { memberAiRelease } from "@/server/ai-release";
+import type { AiRelease } from "@/lib/domain/membership";
 
 export const metadata = { title: "You" };
 
@@ -32,16 +34,22 @@ function Row({ href, icon: Icon, title, body }: { href: string; icon: typeof Che
   );
 }
 
-/** Where each permission or private record is managed today: links only, nothing is set from this list. */
-const PRIVACY_LINKS = [
-  { href: "/progress/sleep/settings", icon: HeartPulse, title: "Apple Health & sleep", body: "Wellness consent and watch import" },
-  { href: "/run/record?kind=run", icon: MapPin, title: "Location (GPS)", body: "Asked when you record a run; change it in phone settings" },
-  { href: "/coach/memory", icon: Brain, title: "AI Coach memory", body: "What the coach remembers, and turning it off" },
-  { href: "/progress/overview#photos", icon: Camera, title: "Progress photos", body: "Private to you; view or delete them" },
-  { href: "/progress/body-scan", icon: ScanLine, title: "Body Scan photos", body: "Consent, scans and deleting them" },
-  { href: "/faith/journal", icon: HandHeart, title: "Prayer journal", body: "Private; shared with the coach only per entry" },
-  { href: "#privacy", icon: Download, title: "Export or delete my data", body: "Download everything, or delete your account" },
-] as const;
+/**
+ * Where each permission or private record is managed today: links only, nothing is set from this list. The AI Coach
+ * memory row and the journal's "shared with the coach" wording appear only while the AI Coach is released to the
+ * member (report 16, E-13a; App Store AS-2). While AI is off they are hidden, not removed, and come back unchanged.
+ */
+function privacyLinks(ai: AiRelease) {
+  return [
+    { href: "/progress/sleep/settings", icon: HeartPulse, title: "Apple Health & sleep", body: "Wellness consent and watch import" },
+    { href: "/run/record?kind=run", icon: MapPin, title: "Location (GPS)", body: "Asked when you record a run; change it in phone settings" },
+    ...(ai.coach ? [{ href: "/coach/memory", icon: Brain, title: "AI Coach memory", body: "What the coach remembers, and turning it off" }] : []),
+    { href: "/progress/overview#photos", icon: Camera, title: "Progress photos", body: "Private to you; view or delete them" },
+    { href: "/progress/body-scan", icon: ScanLine, title: "Body Scan photos", body: "Consent, scans and deleting them" },
+    { href: "/faith/journal", icon: HandHeart, title: "Prayer journal", body: ai.coach ? "Private; shared with the coach only per entry" : "Private to you" },
+    { href: "#privacy", icon: Download, title: "Export or delete my data", body: "Download everything, or delete your account" },
+  ];
+}
 
 /**
  * You: progress, goals, notifications, membership and the account, in one tab. Settings that used to be reached
@@ -52,13 +60,15 @@ export default async function ProfilePage() {
   const plan = await getUserPlan(user.id);
   const plans = getPlans();
   const supabase = await getServerSupabase();
-  const [{ data: ent }, dashboard, accountabilityOn, friendsOn] = await Promise.all([
+  const [{ data: ent }, dashboard, accountabilityOn, friendsOn, aiRelease] = await Promise.all([
     supabase.from("user_entitlements").select("source").eq("user_id", user.id).maybeSingle(),
     getDashboardData(supabase, user.id, profile.timezone).catch(() => null),
     // Accountability partners stay hidden until the owner switches the flag on (migration 067).
     isFlagOn(ACCOUNTABILITY_FLAG),
     // Friends stay hidden until the owner switches the flag on (migration 091).
     isFlagOn(FRIENDS_FLAG),
+    // AI Coach rows and links follow the member's AI release (kill switch, live-AI rule): hidden while AI is off.
+    memberAiRelease(user.id),
   ]);
   // Account deletion can't cancel an App Store or Google Play subscription (App Store guideline 5.1.1(v)).
   const storeBilled = plan !== "free" && (ent?.source === "app_store" || ent?.source === "play_store") ? (ent.source === "app_store" ? "App Store" : "Google Play") : null;
@@ -108,7 +118,7 @@ export default async function ProfilePage() {
           <ShieldCheck className="size-5 text-gold" aria-hidden /> Privacy &amp; permissions
         </h2>
         <ul className="divide-y divide-border">
-          {PRIVACY_LINKS.map(({ href, icon: Icon, title, body }) => (
+          {privacyLinks(aiRelease).map(({ href, icon: Icon, title, body }) => (
             <li key={href}>
               <Link href={href} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-elevated/50">
                 <Icon className="size-4 shrink-0 text-gold" aria-hidden />
@@ -145,25 +155,37 @@ export default async function ProfilePage() {
           </p>
           {profile.wellness_consent_at && <WithdrawConsentForm />}
         </div>
-        <div>
-          <p className="font-semibold">AI Coach data sharing</p>
-          <p className="mb-2 text-sm text-muted-foreground">
-            {profile.ai_data_consent_at
-              ? `On since ${new Date(profile.ai_data_consent_at).toLocaleDateString()}. The AI Coach sends your messages and the parts of your log it needs to Anthropic, the AI provider, to answer you.`
-              : "Off. The AI Coach (a Pro feature) asks before it sends anything to the AI provider."}
-          </p>
-          {profile.ai_data_consent_at ? (
-            <div className="space-y-4">
-              <HealthAiShareForm on={Boolean(profile.health_ai_share_consent_at)} />
-              <JournalAiShareForm on={Boolean(profile.journal_ai_consent_at)} />
-              <AiConsentOffForm />
-            </div>
-          ) : (
-            <Link href="/coach" className="text-sm text-gold-highlight underline-offset-4 hover:underline">
-              Review what&apos;s shared on the AI Coach screen
-            </Link>
-          )}
-        </div>
+        {/* AI Coach data sharing: shown while the AI Coach is released. While AI is off it is hidden (no AI promise or
+            link), except for a member whose sharing is still on: that status is a disclosure, and turning sharing off
+            must stay reachable. */}
+        {(aiRelease.coach || Boolean(profile.ai_data_consent_at)) && (
+          <div>
+            <p className="font-semibold">AI Coach data sharing</p>
+            <p className="mb-2 text-sm text-muted-foreground">
+              {profile.ai_data_consent_at
+                ? `On since ${new Date(profile.ai_data_consent_at).toLocaleDateString()}. The AI Coach sends your messages and the parts of your log it needs to Anthropic, the AI provider, to answer you.`
+                : "Off. The AI Coach (a Pro feature) asks before it sends anything to the AI provider."}
+            </p>
+            {profile.ai_data_consent_at ? (
+              <div className="space-y-4">
+                {/* While AI is off, each share control is shown only in its turn-off state (when that sharing is on), so
+                    nothing here offers to turn AI sharing on. Released, both are shown as before. */}
+                {(aiRelease.coach || Boolean(profile.health_ai_share_consent_at)) && (
+                  <HealthAiShareForm on={Boolean(profile.health_ai_share_consent_at)} />
+                )}
+                {(aiRelease.coach || Boolean(profile.journal_ai_consent_at)) && (
+                  <JournalAiShareForm on={Boolean(profile.journal_ai_consent_at)} aiReleased={aiRelease.coach} />
+                )}
+                <AiConsentOffForm />
+              </div>
+            ) : (
+              // Reached only while the coach is released (the section is hidden otherwise when sharing is off).
+              <Link href="/coach" className="text-sm text-gold-highlight underline-offset-4 hover:underline">
+                Review what&apos;s shared on the AI Coach screen
+              </Link>
+            )}
+          </div>
+        )}
         <LegalLinks legal={legalLinks()} />
         <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4">
           <p className="font-semibold text-destructive-foreground">Delete account</p>

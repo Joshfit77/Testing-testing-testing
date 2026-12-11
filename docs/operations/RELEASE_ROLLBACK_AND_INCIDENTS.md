@@ -79,6 +79,8 @@ keep only a short history on lower plans, so download what matters.
 | **Data lost or damaged** | Stop: don't make further changes to the affected rows. Take a fresh dump of the current state | Load your last good backup into a **new, separate** project and copy back only the affected rows. Never restore over the live project |
 | **Member data seen by someone it shouldn't have been** (a possible breach) | Contain it (rotate keys, roll back, sign out sessions). Preserve logs | **Talk to counsel the same day.** Notification duties and deadlines depend on where members live and what data was involved; counsel decides who must be told and when |
 
+Full procedures: BREACH_RESPONSE_RUNBOOK.md (possible breach), ACCOUNT_RECOVERY_RUNBOOK.md (account takeover); index in docs/operations/README.md.
+
 ## 6. Contacts to keep in one private place
 
 Supabase project owner login (with its two-step recovery codes), Vercel, GitHub, Apple Developer account holder,

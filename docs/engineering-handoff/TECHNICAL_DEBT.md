@@ -246,7 +246,7 @@ Ordered by consequence of an error.
 | 1 | Legacy Bible helper still reachable without the model safety check | 3 D-1 | Yes | S (remove) |
 | 2 | Weekly report job stops at the first 500 members; one at a time | 7 | Yes at a few hundred Pro members | M |
 | 3 | No scheduler configured for weekly reports and maintenance routes | 7 | Yes | S |
-| 4 | Playwright suite not in CI | 6.2 | Yes | M |
+| 4 | Playwright suite not in CI (job added 11 December 2026, not yet run on GitHub) | 6.2 | Yes | M |
 | 5 | Professional review of safety, billing, RLS, Scripture verification | 9 | Yes | L to XL in total |
 | 6 | Crisis texts in four places | 3 D-5 | Review: Yes | S |
 | 7 | `answer.ts` 5,210-line god module | 2 | No (but slows item 5) | L |

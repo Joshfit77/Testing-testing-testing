@@ -1,12 +1,66 @@
 -- Read-only checks to run against a database after `supabase db push` (staging first), e.g.:
 --   psql "$STAGING_DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/verify-database.sql
--- Every line of the result should say ok. It changes nothing.
+-- or locally: npm run db:verify. How to run it against a hosted database, what each block proves and what it cannot
+-- prove: docs/operations/DATABASE_VERIFICATION.md.
+--
+-- It changes nothing: everything runs inside one READ ONLY transaction (Postgres itself refuses any write in it) that
+-- is rolled back at the end. It reads the catalog, the migration history, pg_cron's job table and a few named feature
+-- flags and settings; it never reads a member's data: the only member-related reads are two counts (profiles whose
+-- retired faith setting is false, migration 103's check; and how many live AI testers have access, information only).
+--
+-- Result: a short summary per block and a PASS line. Any missing or wrong object makes it end with
+--   ERROR:  db:verify FAILED: ...   (each failed check listed)
+-- and, with ON_ERROR_STOP=1, a non-zero exit status. A WARNING is not a pass of that check: it says what could not be
+-- verified here (for example pg_cron not installed) and why. A block with a warning is summarised as NOT VERIFIED (n),
+-- and the PASS line then says how many checks were NOT verified; -v strict=1 turns every warning into a failure.
+--
+-- psql variables (all optional):
+--   -v member_ai=off|on|any   what the member-facing AI switches must be (default off: both assistants closed to
+--                             members, as src/server/services/readiness.ts expects by default).
+--   -v verbose=1              also list every individual check.
+--   -v strict=1               a WARNING (a check that could not be verified) fails the run instead of passing it.
+--   -v verify_inject='...'    extra expectation lines in the format below, separated by ';' or newlines. Used by
+--                             tests/integration/verify-database.test.ts to prove each kind of check fails when its
+--                             object is missing; never needed in normal use.
+\set ON_ERROR_STOP 1
+\set QUIET on
 \pset footer off
-select check_name, case when passed then 'ok' else 'FAILED: ' || detail end as result
+\if :{?member_ai}
+\else
+  \set member_ai off
+\endif
+\if :{?verify_inject}
+\else
+  \set verify_inject ''
+\endif
+\if :{?strict}
+\else
+  \set strict 0
+\endif
+
+begin transaction isolation level repeatable read, read only;
+-- Never wait behind a migration or a long lock on a live database: give up instead.
+set local lock_timeout = '5s';
+set local statement_timeout = '120s';
+
+select pg_catalog.set_config('verify.results', '', false) is not null as ok,
+       pg_catalog.set_config('verify.spec', '', false) is not null as ok2,
+       pg_catalog.set_config('verify.inject', :'verify_inject', false) is not null as ok3,
+       pg_catalog.set_config('verify.member_ai', :'member_ai', false) is not null as ok4,
+       pg_catalog.set_config('verify.strict', :'strict', false) is not null as ok5
+\gset verify_init_
+
+-- =====================================================================================================================
+-- Block 1: base checks (migrations 001-105). Each is a yes/no question with the reason it fails.
+-- =====================================================================================================================
+select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verify.results') || coalesce(string_agg(
+         format(E'%s\t%s\t%s\t%s\n', 'base (001-105)', check_name,
+                case when coalesce(passed, false) then 'ok' else 'FAILED' end,
+                case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 94 as passed,
-         (select count(*)::text || ' applied; expected at least 94 (through 105)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 105 as passed,
+         (select count(*)::text || ' applied; expected at least 105 (through 116)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -84,4 +138,811 @@ from (
            and tablename in ('billing_customers','store_subscriptions','subscriptions','user_entitlements','stripe_events','revenuecat_events')),
          'a member-facing write policy exists on a billing table'
 ) checks
-order by 1;
+\gset verify_base_
+
+-- =====================================================================================================================
+-- Blocks 2+: one block per migration from 106 on. Each block only lists what must be true; the checker after the last
+-- block evaluates every line the same way. One line per expectation:
+--
+--   <block> | <kind> | <target> | <expectation>
+--
+-- Kinds (targets are schema-qualified; functions by their exact argument types, as in to_regprocedure):
+--   table           schema.table                     exists (an ordinary or partitioned table)
+--   rls             schema.table                     row level security is enabled
+--   column          schema.table.column              exists; optional "<type>" then any of "not null", "nullable",
+--                                                    "generated" (e.g. "timestamp with time zone not null")
+--   default         schema.table.column              its default (or generation) expression contains each text
+--   constraint      schema.table.constraint          exists; its definition contains each text
+--   index           schema.index                     exists; its definition contains each text
+--   function        schema.fn(argtypes)              exists; optional attributes: security_definer, security_invoker,
+--                                                    stable, volatile, immutable, search_path=<value>
+--   function_absent schema.fn(argtypes)              does NOT exist (an old signature a later migration dropped)
+--   returns         schema.fn(argtypes)              its result type contains each text
+--   body            schema.fn(argtypes)              its source contains each text, IN THIS ORDER
+--   guard_first     schema.fn(argtypes)              "<guard> && <texts that follow it>": the guard text and then the
+--                                                    texts, in order, all come BEFORE the first write in the body
+--                                                    (insert into / update .. set / delete from / merge into /
+--                                                    truncate, comments ignored); the guard must be present
+--   execute         schema.fn(argtypes)              each listed role may execute it ("public" = every role)
+--   no_execute      schema.fn(argtypes)              none of the listed roles may execute it, directly or by membership
+--   grant           schema.table                     "roles: PRIVS" each role holds each privilege
+--   no_grant        schema.table                     "roles: PRIVS" no listed role holds any listed privilege
+--   policy          schema.table.policy              "CMD to role[,role]" then texts its USING/WITH CHECK contain
+--   policy_count    schema.table                     exactly this many policies (0: server-only table)
+--   no_write_policy schema.table                     no policy other than SELECT
+--   trigger         schema.table.trigger             enabled, calls this function, definition contains each text
+--   flag_present    feature flag key                 a row exists in public.feature_flags (values: member AI block)
+--   migration       version                          recorded in supabase_migrations.schema_migrations; WARNING,
+--                                                    not FAILED, when not (it may have been applied by hand)
+--   cron_job        pg_cron job name                 see the pg_cron block below
+-- "&&" separates several texts. Later migrations replace earlier functions, so each block checks the CURRENT shape:
+-- a function redefined by a later migration is checked in the newest migration's block.
+-- =====================================================================================================================
+
+-- ---------------------------------------------------------------------------------- Migration 106: exercise media
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+106 | migration       | 20261202000106
+106 | rls             | public.exercise_media
+106 | column          | public.exercise_media.source              | text
+106 | column          | public.exercise_media.angle               | text
+106 | column          | public.exercise_media.placement           | text
+106 | column          | public.exercise_media.version             | integer not null
+106 | default         | public.exercise_media.version             | 1
+106 | column          | public.exercise_media.supersedes_id       | uuid
+106 | column          | public.exercise_media.is_published        | boolean not null
+106 | default         | public.exercise_media.is_published        | true
+106 | column          | public.exercise_media.retired_at          | timestamp with time zone
+106 | column          | public.exercise_media.poster_path         | text
+106 | column          | public.exercise_media.captions_path       | text
+106 | column          | public.exercise_media.duration_ms         | integer
+106 | column          | public.exercise_media.width               | integer
+106 | column          | public.exercise_media.height              | integer
+106 | column          | public.exercise_media.license_url         | text
+106 | column          | public.exercise_media.rights_holder       | text
+106 | column          | public.exercise_media.license_expires_on  | date
+106 | column          | public.exercise_media.review_status       | text not null
+106 | default         | public.exercise_media.review_status       | 'unreviewed'
+106 | column          | public.exercise_media.reviewed_by         | text
+106 | column          | public.exercise_media.reviewer_credential | text
+106 | column          | public.exercise_media.reviewed_at         | timestamp with time zone
+106 | column          | public.exercise_media.updated_at          | timestamp with time zone not null
+106 | constraint      | public.exercise_media.exercise_media_supersedes_id_fkey   | REFERENCES exercise_media(id) && ON DELETE SET NULL
+106 | constraint      | public.exercise_media.exercise_media_source_check         | 'filmed' && 'rendered' && 'illustration' && 'external'
+106 | constraint      | public.exercise_media.exercise_media_angle_check          | 'side' && 'three_quarter' && 'overhead'
+106 | constraint      | public.exercise_media.exercise_media_placement_check      | 'primary' && 'supplement'
+106 | constraint      | public.exercise_media.exercise_media_version_check        | version >= 1
+106 | constraint      | public.exercise_media.exercise_media_supersedes_check     | supersedes_id <> id
+106 | constraint      | public.exercise_media.exercise_media_size_check           | duration_ms > 0 && width > 0 && height > 0
+106 | constraint      | public.exercise_media.exercise_media_license_url_check    | '^https://'
+106 | constraint      | public.exercise_media.exercise_media_text_lengths_check   | rights_holder && reviewed_by && reviewer_credential
+106 | constraint      | public.exercise_media.exercise_media_review_status_check  | 'unreviewed' && 'in_review' && 'reviewed'
+106 | constraint      | public.exercise_media.exercise_media_review_complete_check | reviewed_by IS NOT NULL && reviewer_credential IS NOT NULL && reviewed_at IS NOT NULL
+106 | index           | public.exercise_media_current_idx         | (exercise_id, is_published, version DESC)
+106 | trigger         | public.exercise_media.exercise_media_updated_at | public.set_updated_at() && BEFORE UPDATE
+106 | policy          | public.exercise_media.exercise_media_admin_write | ALL to authenticated && SELECT is_admin()
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ---------------------------------------------------------------------------------- Migration 107: live AI testers
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+107 | migration       | 20261203000107
+107 | table           | public.ai_live_testers
+107 | rls             | public.ai_live_testers
+107 | policy_count    | public.ai_live_testers | 0
+107 | no_grant        | public.ai_live_testers | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+107 | column          | public.ai_live_testers.user_id    | uuid not null
+107 | column          | public.ai_live_testers.note       | text not null
+107 | column          | public.ai_live_testers.added_by   | uuid
+107 | column          | public.ai_live_testers.expires_at | timestamp with time zone
+107 | column          | public.ai_live_testers.created_at | timestamp with time zone not null
+107 | constraint      | public.ai_live_testers.ai_live_testers_pkey         | PRIMARY KEY (user_id)
+107 | constraint      | public.ai_live_testers.ai_live_testers_user_id_fkey | REFERENCES auth.users(id) && ON DELETE CASCADE
+107 | constraint      | public.ai_live_testers.ai_live_testers_note_check   | char_length(note)
+107 | function        | public.is_ai_live_tester(uuid) | security_definer stable search_path=public
+107 | returns         | public.is_ai_live_tester(uuid) | boolean
+107 | no_execute      | public.is_ai_live_tester(uuid) | public,anon,authenticated
+107 | column          | public.ai_usage_events.latency_ms    | integer
+107 | column          | public.ai_usage_events.answer_source | text
+107 | constraint      | public.ai_usage_events.ai_usage_events_latency_ms_check    | latency_ms >= 0
+107 | constraint      | public.ai_usage_events.ai_usage_events_answer_source_check | 'live' && 'simulated' && 'stand_in'
+107 | flag_present    | ai_coach_public
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------------------- Migration 108: billed requests given back
+-- reserve_ai_usage and release_ai_usage are checked in block 114, which replaced both.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+108 | migration       | 20261204000108
+108 | table           | public.ai_returned_requests
+108 | rls             | public.ai_returned_requests
+108 | policy_count    | public.ai_returned_requests | 0
+108 | no_grant        | public.ai_returned_requests | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+108 | column          | public.ai_returned_requests.id            | bigint not null
+108 | column          | public.ai_returned_requests.user_id       | uuid not null
+108 | column          | public.ai_returned_requests.kind          | text not null
+108 | column          | public.ai_returned_requests.charge_micros | bigint not null
+108 | column          | public.ai_returned_requests.created_at    | timestamp with time zone not null
+108 | constraint      | public.ai_returned_requests.ai_returned_requests_charge_micros_check | charge_micros > 0
+108 | constraint      | public.ai_returned_requests.ai_returned_requests_user_id_fkey        | REFERENCES auth.users(id) && ON DELETE CASCADE
+108 | index           | public.ai_returned_requests_user_created_idx | (user_id, created_at)
+108 | index           | public.ai_returned_requests_created_idx      | (created_at)
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ----------------------------------------------------------------------------- Migration 109: one request id, one charge
+-- claim_ai_request's current body is migration 114's; its signature, rights and lock are checked here.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+109 | migration       | 20261204000109
+109 | column          | public.ai_usage_events.request_id | uuid nullable
+109 | index           | public.ai_usage_events_user_request_idx | UNIQUE && (user_id, request_id) && WHERE (request_id IS NOT NULL)
+109 | function        | public.claim_ai_request(uuid,uuid,uuid,integer) | security_definer search_path=public
+109 | returns         | public.claim_ai_request(uuid,uuid,uuid,integer) | TABLE(outcome text, period text, threshold integer, spent_micros bigint, budget_micros bigint)
+109 | body            | public.claim_ai_request(uuid,uuid,uuid,integer) | pg_advisory_xact_lock(hashtextextended('ai_usage:' && 'in_progress' && 'claimed'
+109 | no_execute      | public.claim_ai_request(uuid,uuid,uuid,integer) | public,anon,authenticated
+109 | execute         | public.claim_ai_request(uuid,uuid,uuid,integer) | service_role
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------------------------- Migration 110: AI budget member counts
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+110 | migration       | 20261204000110
+110 | table           | public.ai_budget_member_counts
+110 | rls             | public.ai_budget_member_counts
+110 | policy_count    | public.ai_budget_member_counts | 0
+110 | no_grant        | public.ai_budget_member_counts | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+110 | column          | public.ai_budget_member_counts.month           | date not null
+110 | column          | public.ai_budget_member_counts.ai_plan_members | integer not null
+110 | column          | public.ai_budget_member_counts.free_ai_members | integer not null
+110 | constraint      | public.ai_budget_member_counts.ai_budget_member_counts_pkey        | PRIMARY KEY (month)
+110 | constraint      | public.ai_budget_member_counts.ai_budget_member_counts_month_check | EXTRACT(day FROM month)
+110 | function        | public.count_ai_budget_members() | security_definer search_path=public
+110 | returns         | public.count_ai_budget_members() | TABLE(ai_plan_members integer, free_ai_members integer, month date)
+110 | no_execute      | public.count_ai_budget_members() | public,anon,authenticated
+110 | execute         | public.count_ai_budget_members() | service_role
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------------------------- Migration 111: fat target up to 900 g
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+111 | migration       | 20261206000111
+111 | constraint      | public.nutrition_goals.nutrition_goals_fat_g_check | fat_g >= 0 && fat_g <= 900
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------------- Migration 112: AI budget admin controls and the stop
+-- Administrators' functions are callable by the authenticated role by design; what keeps members out is the
+-- is_admin() check (role admin AND a second factor, base block) at the top of each body: guard_first proves the guard
+-- and its raise come before the first write statement in the body.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+112 | migration       | 20261209000112
+112 | table           | public.ai_budget_member_counts_by_source
+112 | rls             | public.ai_budget_member_counts_by_source
+112 | policy_count    | public.ai_budget_member_counts_by_source | 0
+112 | no_grant        | public.ai_budget_member_counts_by_source | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+112 | column          | public.ai_budget_member_counts_by_source.paid_members    | integer not null
+112 | column          | public.ai_budget_member_counts_by_source.granted_members | integer not null
+112 | column          | public.ai_budget_member_counts_by_source.free_ai_members | integer not null
+112 | function        | public.count_ai_budget_members_by_source() | security_definer search_path=public
+112 | body            | public.count_ai_budget_members_by_source() | is_sandbox && ai_live_testers
+112 | no_execute      | public.count_ai_budget_members_by_source() | public,anon,authenticated
+112 | execute         | public.count_ai_budget_members_by_source() | service_role
+112 | table           | public.ai_budget_settings
+112 | rls             | public.ai_budget_settings
+112 | column          | public.ai_budget_settings.id             | boolean not null
+112 | default         | public.ai_budget_settings.id             | true
+112 | column          | public.ai_budget_settings.mode           | text not null
+112 | default         | public.ai_budget_settings.mode           | 'fixed'
+112 | column          | public.ai_budget_settings.hard_cap_usd   | numeric(12,2)
+112 | column          | public.ai_budget_settings.utilisation    | numeric(6,3)
+112 | column          | public.ai_budget_settings.granted_cap    | integer
+112 | column          | public.ai_budget_settings.free_cap       | integer
+112 | column          | public.ai_budget_settings.emergency_stop | boolean not null
+112 | default         | public.ai_budget_settings.emergency_stop | false
+112 | column          | public.ai_budget_settings.version        | bigint not null
+112 | column          | public.ai_budget_settings.updated_by     | uuid
+112 | constraint      | public.ai_budget_settings.ai_budget_settings_id_check          | CHECK (id)
+112 | constraint      | public.ai_budget_settings.ai_budget_settings_mode_check        | 'fixed' && 'scaled'
+112 | constraint      | public.ai_budget_settings.ai_budget_settings_hard_cap_usd_check | hard_cap_usd <= (1000000)
+112 | constraint      | public.ai_budget_settings.ai_budget_settings_utilisation_check | utilisation >= (1) && utilisation <= (10)
+112 | constraint      | public.ai_budget_settings.ai_budget_settings_version_check     | version >= 0
+112 | constraint      | public.ai_budget_settings.ai_budget_settings_updated_by_fkey   | REFERENCES auth.users(id) && ON DELETE SET NULL
+112 | grant           | public.ai_budget_settings | authenticated: SELECT
+112 | no_grant        | public.ai_budget_settings | public,anon: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+112 | no_grant        | public.ai_budget_settings | authenticated: INSERT,UPDATE,DELETE,TRUNCATE
+112 | policy          | public.ai_budget_settings.ai_budget_settings_admin_read | SELECT to authenticated && SELECT is_admin()
+112 | no_write_policy | public.ai_budget_settings
+112 | table           | public.ai_budget_settings_audit
+112 | rls             | public.ai_budget_settings_audit
+112 | column          | public.ai_budget_settings_audit.changed_at | timestamp with time zone not null
+112 | column          | public.ai_budget_settings_audit.changed_by | uuid
+112 | column          | public.ai_budget_settings_audit.action     | text not null
+112 | column          | public.ai_budget_settings_audit.old_values | jsonb nullable
+112 | column          | public.ai_budget_settings_audit.new_values | jsonb not null
+112 | column          | public.ai_budget_settings_audit.reason     | text not null
+112 | constraint      | public.ai_budget_settings_audit.ai_budget_settings_audit_reason_check     | char_length(btrim(reason))
+112 | constraint      | public.ai_budget_settings_audit.ai_budget_settings_audit_changed_by_fkey | REFERENCES auth.users(id) && ON DELETE SET NULL
+112 | index           | public.ai_budget_settings_audit_changed_idx | (changed_at DESC)
+112 | grant           | public.ai_budget_settings_audit | authenticated: SELECT
+112 | no_grant        | public.ai_budget_settings_audit | public,anon: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+112 | no_grant        | public.ai_budget_settings_audit | authenticated: INSERT,UPDATE,DELETE,TRUNCATE
+112 | no_grant        | public.ai_budget_settings_audit | service_role: UPDATE,DELETE,TRUNCATE
+112 | policy          | public.ai_budget_settings_audit.ai_budget_settings_audit_admin_read | SELECT to authenticated && SELECT is_admin()
+112 | no_write_policy | public.ai_budget_settings_audit
+112 | function        | public.ai_budget_settings_audit_append_only() | search_path=public
+112 | no_execute      | public.ai_budget_settings_audit_append_only() | public,anon,authenticated
+112 | trigger         | public.ai_budget_settings_audit.ai_budget_settings_audit_no_change   | public.ai_budget_settings_audit_append_only() && BEFORE DELETE OR UPDATE && FOR EACH ROW
+112 | trigger         | public.ai_budget_settings_audit.ai_budget_settings_audit_no_truncate | public.ai_budget_settings_audit_append_only() && BEFORE TRUNCATE
+112 | function        | public.admin_set_ai_budget_settings(text,numeric,numeric,integer,integer,text,bigint) | security_definer search_path=public
+112 | no_execute      | public.admin_set_ai_budget_settings(text,numeric,numeric,integer,integer,text,bigint) | public,anon
+112 | execute         | public.admin_set_ai_budget_settings(text,numeric,numeric,integer,integer,text,bigint) | authenticated
+112 | body            | public.admin_set_ai_budget_settings(text,numeric,numeric,integer,integer,text,bigint) | v_actor uuid := auth.uid() && if v_actor is null or not public.is_admin() then && raise exception 'ai_budget_not_admin' && insert into public.ai_budget_settings (id) && ai_budget_settings_stale && update public.ai_budget_settings && insert into public.ai_budget_settings_audit
+112 | guard_first     | public.admin_set_ai_budget_settings(text,numeric,numeric,integer,integer,text,bigint) | if v_actor is null or not public.is_admin() then && raise exception 'ai_budget_not_admin'
+112 | function        | public.admin_set_ai_emergency_stop(boolean,text) | security_definer search_path=public
+112 | no_execute      | public.admin_set_ai_emergency_stop(boolean,text) | public,anon
+112 | execute         | public.admin_set_ai_emergency_stop(boolean,text) | authenticated
+112 | body            | public.admin_set_ai_emergency_stop(boolean,text) | v_actor uuid := auth.uid() && if v_actor is null or not public.is_admin() then && raise exception 'ai_budget_not_admin' && insert into public.ai_budget_settings (id) && update public.ai_budget_settings && insert into public.ai_budget_settings_audit
+112 | guard_first     | public.admin_set_ai_emergency_stop(boolean,text) | if v_actor is null or not public.is_admin() then && raise exception 'ai_budget_not_admin'
+112 | function        | public.ai_emergency_stop_guard() | security_definer search_path=public
+112 | body            | public.ai_emergency_stop_guard() | s.emergency_stop && raise exception 'ai_emergency_stop'
+112 | no_execute      | public.ai_emergency_stop_guard() | public,anon,authenticated
+112 | trigger         | public.ai_usage_events.ai_usage_events_emergency_stop | public.ai_emergency_stop_guard() && BEFORE INSERT && FOR EACH ROW
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- -------------------------------------------------------------- Migration 113: Biblical AI planner time-limit rollback
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+113 | migration       | 20261211000113
+113 | flag_present    | biblical_ai_planner_timeout_rollback
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------------------ Migration 114: failed-request protection
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+114 | migration       | 20261211000114
+114 | column          | public.ai_returned_requests.failure_kind    | text not null
+114 | default         | public.ai_returned_requests.failure_kind    | 'unknown'
+114 | constraint      | public.ai_returned_requests.ai_returned_requests_failure_kind_check | 'timeout' && 'server_died' && 'refused' && 'rerouted' && 'provider_busy' && 'legacy'
+114 | column          | public.ai_returned_requests.during_incident | boolean not null
+114 | default         | public.ai_returned_requests.during_incident | false
+114 | column          | public.ai_returned_requests.failure_class   | text generated
+114 | default         | public.ai_returned_requests.failure_class   | 'member' && 'none' && 'system'
+114 | column          | public.ai_usage_events.failure_kind         | text nullable
+114 | constraint      | public.ai_usage_events.ai_usage_events_failure_kind_check | 'refused' && 'truncated' && 'cancelled'
+114 | column          | public.ai_budget_settings.failure_incident_until       | timestamp with time zone nullable
+114 | column          | public.ai_budget_settings.free_failed_requests_per_day | integer not null
+114 | default         | public.ai_budget_settings.free_failed_requests_per_day | 10
+114 | constraint      | public.ai_budget_settings.ai_budget_settings_free_failed_requests_per_day_check | free_failed_requests_per_day >= 0 && free_failed_requests_per_day <= 1000
+114 | constraint      | public.ai_budget_settings_audit.ai_budget_settings_audit_action_check | 'settings' && 'emergency_stop' && 'failure_incident'
+114 | function        | public.ai_failure_incident() | security_definer stable search_path=public
+114 | returns         | public.ai_failure_incident() | text
+114 | no_execute      | public.ai_failure_incident() | public,anon,authenticated
+114 | execute         | public.ai_failure_incident() | service_role
+114 | function        | public.admin_set_ai_failure_incident(integer,text) | security_definer search_path=public
+114 | no_execute      | public.admin_set_ai_failure_incident(integer,text) | public,anon
+114 | execute         | public.admin_set_ai_failure_incident(integer,text) | authenticated
+114 | body            | public.admin_set_ai_failure_incident(integer,text) | v_actor uuid := auth.uid() && if v_actor is null or not public.is_admin() then && raise exception 'ai_budget_not_admin' && p_hours > 72 && insert into public.ai_budget_settings (id) && update public.ai_budget_settings && insert into public.ai_budget_settings_audit
+114 | guard_first     | public.admin_set_ai_failure_incident(integer,text) | if v_actor is null or not public.is_admin() then && raise exception 'ai_budget_not_admin'
+114 | function_absent | public.release_ai_usage(uuid,bigint)
+114 | function        | public.release_ai_usage(uuid,bigint,text) | security_definer search_path=public
+114 | returns         | public.release_ai_usage(uuid,bigint,text) | TABLE(outcome text, period text, threshold integer, spent_micros bigint, budget_micros bigint)
+114 | body            | public.release_ai_usage(uuid,bigint,text) | pg_advisory_xact_lock(hashtextextended('ai_usage:' && free_failed_requests_per_day && insert into public.ai_returned_requests
+114 | no_execute      | public.release_ai_usage(uuid,bigint,text) | public,anon,authenticated
+114 | execute         | public.release_ai_usage(uuid,bigint,text) | service_role
+114 | function        | public.reserve_ai_usage(uuid,text,text,integer,integer,integer,integer,bigint,bigint,bigint,integer,integer,integer,bigint,bigint,text) | security_definer search_path=public
+114 | body            | public.reserve_ai_usage(uuid,text,text,integer,integer,integer,integer,bigint,bigint,bigint,integer,integer,integer,bigint,bigint,text) | pg_advisory_xact_lock(hashtextextended('ai_usage:' && ai_returned_requests && ai_failures_slow_down && 'server_died' && insert into public.ai_usage_events
+114 | no_execute      | public.reserve_ai_usage(uuid,text,text,integer,integer,integer,integer,bigint,bigint,bigint,integer,integer,integer,bigint,bigint,text) | public,anon,authenticated
+114 | execute         | public.reserve_ai_usage(uuid,text,text,integer,integer,integer,integer,bigint,bigint,bigint,integer,integer,integer,bigint,bigint,text) | service_role
+114 | body            | public.claim_ai_request(uuid,uuid,uuid,integer) | 'server_died' && v_old.failure_kind is not null
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------------------- Migration 115: lift one member's failed-request pause; incident signal reported
+-- admin_lift_ai_failure_pause is callable by the authenticated role by design (as in 112 and 114); is_admin() at the
+-- top of its body keeps members out, and guard_first proves that check comes before its first write.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+115 | migration       | 20261212000115
+115 | column          | public.ai_returned_requests.pause_lifted | boolean not null
+115 | default         | public.ai_returned_requests.pause_lifted | false
+115 | function        | public.admin_lift_ai_failure_pause(uuid,text) | security_definer search_path=public
+115 | returns         | public.admin_lift_ai_failure_pause(uuid,text) | integer
+115 | no_execute      | public.admin_lift_ai_failure_pause(uuid,text) | public,anon
+115 | execute         | public.admin_lift_ai_failure_pause(uuid,text) | authenticated
+115 | body            | public.admin_lift_ai_failure_pause(uuid,text) | is_admin() && pg_advisory_xact_lock(hashtextextended('ai_usage:' && insert into public.admin_audit_logs
+115 | guard_first     | public.admin_lift_ai_failure_pause(uuid,text) | if v_actor is null or not public.is_admin() then && raise exception 'ai_budget_not_admin'
+115 | function        | public.admin_find_member_by_email(text) | security_definer stable search_path=public
+115 | returns         | public.admin_find_member_by_email(text) | uuid
+115 | no_execute      | public.admin_find_member_by_email(text) | public,anon,authenticated
+115 | execute         | public.admin_find_member_by_email(text) | service_role
+115 | body            | public.release_ai_usage(uuid,bigint,text) | 'incident_signal'
+115 | body            | public.reserve_ai_usage(uuid,text,text,integer,integer,integer,integer,bigint,bigint,bigint,integer,integer,integer,bigint,bigint,text) | not r.pause_lifted
+115 | body            | public.claim_ai_request(uuid,uuid,uuid,integer) | 'incident_signal'
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------------------------- Migration 116: readiness_check() for /api/health/ready
+-- Service role only: not callable by members or visitors. search_path is empty (every name in the body is qualified),
+-- stored by Postgres as search_path="". The body line follows the function's steps in order: the marker cap, schema
+-- markers, the migration history, the pg_cron job and its last run (with the server uptime grace period), the named
+-- feature flags, then the counts it answers with. Not checked here: its lock_timeout setting and its comment.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+116 | migration       | 20261212000116
+116 | function        | public.readiness_check(text[],text[],text,text[]) | security_definer stable search_path=""
+116 | returns         | public.readiness_check(text[],text[],text,text[]) | jsonb
+116 | no_execute      | public.readiness_check(text[],text[],text,text[]) | public,anon,authenticated
+116 | execute         | public.readiness_check(text[],text[],text,text[]) | service_role
+116 | body            | public.readiness_check(text[],text[],text,text[]) | 'too many readiness markers' && pg_catalog.to_regprocedure(v_name) && pg_catalog.pg_attribute && supabase_migrations.schema_migrations && from cron.job where jobname && from cron.job_run_details && 'server_uptime_seconds' && from public.feature_flags f && 'missing_functions' && 'missing_columns' && 'cron' && 'flags'
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- PLACEHOLDER: migration 117 (and later) go here, one block each, in the same form:
+--
+--   -- ------------------------------------------------------------------------- Migration 117: <what it does>
+--   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+--   117 | migration       | 2026MMDD000117
+--   117 | column          | public.<table>.<column> | <type> not null
+--   117 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   117 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   117 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   $spec$, false) is not null as ok \gset verify_spec_
+--
+-- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.
+-- ---------------------------------------------------------------------------------------------------------------------
+
+-- =====================================================================================================================
+-- pg_cron: the scheduled database jobs. Expectation: "<schedule> && <text the command contains> && <function it calls,
+-- by signature> [&& <oldest acceptable last run, default 45 minutes>]".
+-- Not installed: a WARNING, never a pass: the job is NOT verified (migration 053 tolerates a database without pg_cron;
+-- journeys then settle on page load and check-in only). Installed: the job must exist, be active, run in this
+-- database on this schedule and call this function, or it FAILS. A failed or stale last run, or no run recorded at
+-- all, is a WARNING: the job exists but it is not shown to run (operational state, which GET /api/health/ready and
+-- the alert rules watch).
+-- =====================================================================================================================
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+pg_cron | cron_job | faith-journeys-settle | */15 * * * * && select public.faith_journeys_settle_due() && public.faith_journeys_settle_due(timestamp with time zone) && 45 minutes
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- =====================================================================================================================
+-- The checker: evaluates every line above (and any -v verify_inject lines) the same way. Reads the catalog only.
+-- =====================================================================================================================
+do $verify$
+declare
+  r record;
+  v_block text;
+  v_kind text;
+  v_target text;
+  v_expect text;
+  v_status text;
+  v_why text;
+  v_parts text[];
+  v_relid oid;
+  v_fn oid;
+  v_text text;
+  v_type text;
+  v_notnull boolean;
+  v_generated text;
+  v_enabled "char";
+  v_cmd text;
+  v_roles text[];
+  v_privs text[];
+  v_needles text[];
+  v_head text;
+  v_item text;
+  v_role text;
+  v_priv text;
+  v_pos integer;
+  v_from integer;
+  v_count integer;
+  v_proc record;
+  v_jobid bigint;
+  v_active boolean;
+  v_last timestamptz;
+  v_out text := '';
+begin
+  for r in
+    select s.line, s.n from regexp_split_to_table(current_setting('verify.spec'), E'\n') with ordinality as s(line, n)
+    union all
+    select i.line, 1000000 + i.n from regexp_split_to_table(current_setting('verify.inject'), E'[\n;]') with ordinality as i(line, n)
+    order by 2
+  loop
+    continue when btrim(r.line) = '' or btrim(r.line) like '#%';
+    v_block := btrim(split_part(r.line, '|', 1));
+    v_kind := btrim(split_part(r.line, '|', 2));
+    v_target := btrim(split_part(r.line, '|', 3));
+    v_expect := btrim(coalesce(substring(r.line from '^[^|]*\|[^|]*\|[^|]*\|(.*)$'), ''));
+    v_status := 'ok';
+    v_why := null;
+    -- Texts after the first "&&"-separated segment (or all of them, for kinds without a leading segment).
+    v_needles := case when v_expect = '' then '{}'::text[] else regexp_split_to_array(v_expect, '\s*&&\s*') end;
+    begin
+      if v_block = '' or v_kind = '' or v_target = '' then
+        v_status := 'FAILED'; v_why := 'unreadable expectation line: ' || btrim(r.line);
+      elsif v_kind in ('table', 'rls', 'policy_count', 'no_write_policy', 'grant', 'no_grant') then
+        v_relid := to_regclass(v_target);
+        if v_relid is null or (select c.relkind from pg_class c where c.oid = v_relid) not in ('r', 'p') then
+          v_status := 'FAILED'; v_why := 'table missing';
+        elsif v_kind = 'rls' then
+          if not (select c.relrowsecurity from pg_class c where c.oid = v_relid) then
+            v_status := 'FAILED'; v_why := 'row level security is not enabled';
+          end if;
+        elsif v_kind in ('policy_count', 'no_write_policy') then
+          v_parts := parse_ident(v_target);
+          select count(*), count(*) filter (where p.cmd <> 'SELECT') into v_count, v_pos
+            from pg_policies p where p.schemaname = v_parts[1] and p.tablename = v_parts[2];
+          if v_kind = 'policy_count' and v_count <> v_expect::integer then
+            v_status := 'FAILED'; v_why := format('%s policies; expected %s', v_count, v_expect);
+          elsif v_kind = 'no_write_policy' and v_pos > 0 then
+            v_status := 'FAILED'; v_why := format('%s policies allow writes', v_pos);
+          end if;
+        elsif v_kind in ('grant', 'no_grant') then
+          v_roles := regexp_split_to_array(btrim(split_part(v_expect, ':', 1)), '\s*,\s*');
+          v_privs := regexp_split_to_array(btrim(split_part(v_expect, ':', 2)), '\s*,\s*');
+          if array_length(v_roles, 1) is null or array_length(v_privs, 1) is null or v_privs = '{""}' then
+            v_status := 'FAILED'; v_why := 'expectation must be "roles: PRIVILEGES"';
+          else
+            foreach v_role in array v_roles loop
+              foreach v_priv in array v_privs loop
+                if has_table_privilege(v_role, v_relid, v_priv) is distinct from (v_kind = 'grant') then
+                  v_status := 'FAILED';
+                  v_why := concat_ws('; ', v_why, format('%s %s %s', v_role, case when v_kind = 'grant' then 'lacks' else 'holds' end, v_priv));
+                end if;
+              end loop;
+            end loop;
+          end if;
+        end if;
+      elsif v_kind in ('column', 'default') then
+        v_parts := parse_ident(v_target);
+        if array_length(v_parts, 1) <> 3 then
+          v_status := 'FAILED'; v_why := 'target must be schema.table.column';
+        else
+          v_relid := to_regclass(quote_ident(v_parts[1]) || '.' || quote_ident(v_parts[2]));
+          select format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attgenerated, pg_get_expr(d.adbin, d.adrelid)
+            into v_type, v_notnull, v_generated, v_text
+            from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+            where a.attrelid = v_relid and a.attname = v_parts[3] and a.attnum > 0 and not a.attisdropped;
+          if not found then
+            v_status := 'FAILED'; v_why := case when v_relid is null then 'table missing' else 'column missing' end;
+          elsif v_kind = 'column' and v_expect <> '' then
+            v_head := btrim(regexp_replace(v_expect, '\s+(not null|nullable|generated)(\s.*)?$', ''));
+            if v_type <> v_head then
+              v_status := 'FAILED'; v_why := format('type is %s', v_type);
+            elsif v_expect ~ '\mnot null\M' and not v_notnull then
+              v_status := 'FAILED'; v_why := 'accepts null';
+            elsif v_expect ~ '\mnullable\M' and v_notnull then
+              v_status := 'FAILED'; v_why := 'is not null';
+            elsif v_expect ~ '\mgenerated\M' and v_generated <> 's' then
+              v_status := 'FAILED'; v_why := 'is not a generated column';
+            end if;
+          elsif v_kind = 'default' then
+            foreach v_item in array v_needles loop
+              if strpos(coalesce(v_text, ''), v_item) = 0 then
+                v_status := 'FAILED'; v_why := format('default is %s', coalesce(v_text, 'none'));
+              end if;
+            end loop;
+          end if;
+        end if;
+      elsif v_kind = 'constraint' then
+        v_parts := parse_ident(v_target);
+        v_relid := to_regclass(quote_ident(v_parts[1]) || '.' || quote_ident(v_parts[2]));
+        select pg_get_constraintdef(c.oid) into v_text from pg_constraint c where c.conrelid = v_relid and c.conname = v_parts[3];
+        if not found then
+          v_status := 'FAILED'; v_why := case when v_relid is null then 'table missing' else 'constraint missing' end;
+        else
+          foreach v_item in array v_needles loop
+            if strpos(v_text, v_item) = 0 then
+              v_status := 'FAILED'; v_why := concat_ws('; ', v_why, format('definition lacks %s', v_item));
+            end if;
+          end loop;
+        end if;
+      elsif v_kind = 'index' then
+        v_relid := to_regclass(v_target);
+        if v_relid is null or (select c.relkind from pg_class c where c.oid = v_relid) not in ('i', 'I') then
+          v_status := 'FAILED'; v_why := 'index missing';
+        else
+          v_text := pg_get_indexdef(v_relid);
+          foreach v_item in array v_needles loop
+            if strpos(v_text, v_item) = 0 then
+              v_status := 'FAILED'; v_why := concat_ws('; ', v_why, format('definition lacks %s', v_item));
+            end if;
+          end loop;
+        end if;
+      elsif v_kind = 'function_absent' then
+        if to_regprocedure(v_target) is not null then
+          v_status := 'FAILED'; v_why := 'still exists (a later migration drops it)';
+        end if;
+      elsif v_kind in ('function', 'returns', 'body', 'guard_first', 'execute', 'no_execute') then
+        v_fn := to_regprocedure(v_target);
+        if v_fn is null then
+          v_status := 'FAILED'; v_why := 'function missing (or its argument types differ)';
+        elsif v_kind = 'function' then
+          select p.prosecdef, p.provolatile, coalesce(p.proconfig, '{}'::text[]) as config into v_proc from pg_proc p where p.oid = v_fn;
+          foreach v_item in array regexp_split_to_array(v_expect, '\s+') loop
+            continue when v_item = '';
+            if (v_item = 'security_definer' and not v_proc.prosecdef)
+               or (v_item = 'security_invoker' and v_proc.prosecdef)
+               or (v_item = 'stable' and v_proc.provolatile <> 's')
+               or (v_item = 'volatile' and v_proc.provolatile <> 'v')
+               or (v_item = 'immutable' and v_proc.provolatile <> 'i')
+               or (v_item like 'search_path=%' and not v_item = any (v_proc.config)) then
+              v_status := 'FAILED'; v_why := concat_ws('; ', v_why, 'not ' || v_item);
+            elsif v_item not in ('security_definer', 'security_invoker', 'stable', 'volatile', 'immutable') and v_item not like 'search_path=%' then
+              v_status := 'FAILED'; v_why := concat_ws('; ', v_why, 'unknown attribute ' || v_item);
+            end if;
+          end loop;
+        elsif v_kind = 'returns' then
+          v_text := pg_get_function_result(v_fn);
+          foreach v_item in array v_needles loop
+            if strpos(v_text, v_item) = 0 then
+              v_status := 'FAILED'; v_why := format('returns %s', v_text);
+            end if;
+          end loop;
+        elsif v_kind = 'guard_first' then
+          -- Comments removed, so a commented-out guard does not count and a commented-out write does not fail it.
+          select regexp_replace(regexp_replace(p.prosrc, '/\*.*?\*/', ' ', 'g'), '--[^\n]*', '', 'g') into v_text
+            from pg_proc p where p.oid = v_fn;
+          v_count := regexp_instr(v_text,
+            '\m(insert\s+into|update\s+(only\s+)?[[:alnum:]_."]+(\s+(as\s+)?[[:alnum:]_]+)?\s+set|delete\s+from|merge\s+into|truncate)\M',
+            1, 1, 0, 'i');
+          v_from := 1;
+          if array_length(v_needles, 1) is null then
+            v_status := 'FAILED'; v_why := 'expectation must name the guard text';
+          end if;
+          foreach v_item in array coalesce(v_needles, '{}'::text[]) loop
+            v_pos := strpos(substr(v_text, v_from), v_item);
+            if v_pos = 0 then
+              v_status := 'FAILED'; v_why := format('guard missing (in this order): %s', v_item);
+              exit;
+            end if;
+            v_from := v_from + v_pos - 1 + length(v_item);
+            if v_count > 0 and v_count < v_from then
+              v_status := 'FAILED';
+              v_why := format('a write comes before %s: %s', v_item, left(regexp_replace(substr(v_text, v_count), '\s+', ' ', 'g'), 60));
+              exit;
+            end if;
+          end loop;
+        elsif v_kind = 'body' then
+          select p.prosrc into v_text from pg_proc p where p.oid = v_fn;
+          v_from := 1;
+          foreach v_item in array v_needles loop
+            v_pos := strpos(substr(v_text, v_from), v_item);
+            if v_pos = 0 then
+              v_status := 'FAILED'; v_why := format('body lacks (in this order): %s', v_item);
+              exit;
+            end if;
+            v_from := v_from + v_pos - 1 + length(v_item);
+          end loop;
+        else
+          foreach v_role in array regexp_split_to_array(v_expect, '\s*,\s*') loop
+            if has_function_privilege(v_role, v_fn, 'EXECUTE') is distinct from (v_kind = 'execute') then
+              v_status := 'FAILED';
+              v_why := concat_ws('; ', v_why, format('%s %s execute it', v_role, case when v_kind = 'execute' then 'cannot' else 'can' end));
+            end if;
+          end loop;
+        end if;
+      elsif v_kind = 'policy' then
+        v_parts := parse_ident(v_target);
+        v_head := v_needles[1];
+        v_cmd := upper(split_part(v_head, ' ', 1));
+        v_roles := regexp_split_to_array(btrim(substring(v_head from '\mto\M\s+(.*)$')), '\s*,\s*');
+        select p.cmd, p.roles::text[], coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '') into v_text, v_privs, v_type
+          from pg_policies p where p.schemaname = v_parts[1] and p.tablename = v_parts[2] and p.policyname = v_parts[3];
+        if not found then
+          v_status := 'FAILED'; v_why := 'policy missing';
+        elsif v_text <> v_cmd then
+          v_status := 'FAILED'; v_why := format('policy is for %s', v_text);
+        elsif not (v_privs @> v_roles and v_privs <@ v_roles) then
+          v_status := 'FAILED'; v_why := format('policy applies to %s', array_to_string(v_privs, ','));
+        else
+          foreach v_item in array v_needles[2:] loop
+            if strpos(v_type, v_item) = 0 then
+              v_status := 'FAILED'; v_why := concat_ws('; ', v_why, format('condition lacks %s', v_item));
+            end if;
+          end loop;
+        end if;
+      elsif v_kind = 'trigger' then
+        v_parts := parse_ident(v_target);
+        v_relid := to_regclass(quote_ident(v_parts[1]) || '.' || quote_ident(v_parts[2]));
+        select t.tgfoid, t.tgenabled, pg_get_triggerdef(t.oid) into v_fn, v_enabled, v_text
+          from pg_trigger t where t.tgrelid = v_relid and t.tgname = v_parts[3] and not t.tgisinternal;
+        if not found then
+          v_status := 'FAILED'; v_why := case when v_relid is null then 'table missing' else 'trigger missing' end;
+        elsif v_enabled = 'D' then
+          v_status := 'FAILED'; v_why := 'trigger is disabled';
+        elsif v_fn is distinct from to_regprocedure(v_needles[1]) then
+          v_status := 'FAILED'; v_why := format('calls %s', v_fn::regprocedure);
+        else
+          foreach v_item in array v_needles[2:] loop
+            if strpos(v_text, v_item) = 0 then
+              v_status := 'FAILED'; v_why := concat_ws('; ', v_why, format('definition lacks %s', v_item));
+            end if;
+          end loop;
+        end if;
+      elsif v_kind = 'flag_present' then
+        if not exists (select 1 from public.feature_flags f where f.key = v_target) then
+          v_status := 'FAILED'; v_why := 'feature flag row missing';
+        end if;
+      elsif v_kind = 'cron_job' then
+        if not exists (select 1 from pg_extension where extname = 'pg_cron') or to_regclass('cron.job') is null then
+          v_status := 'WARNING'; v_why := 'pg_cron is not installed in this database: job NOT verified (it does not run here)';
+        else
+          v_jobid := null;
+          execute 'select jobid, schedule, command, active, database from cron.job where jobname = $1 order by jobid limit 1'
+            into v_jobid, v_head, v_text, v_active, v_type using v_target;
+          if v_jobid is null then
+            v_status := 'FAILED'; v_why := 'job missing (its migration''s cron.schedule did not run here)';
+          elsif v_head <> v_needles[1] then
+            v_status := 'FAILED'; v_why := format('schedule is %s', v_head);
+          elsif strpos(v_text, v_needles[2]) = 0 then
+            v_status := 'FAILED'; v_why := format('command is %s', v_text);
+          elsif v_needles[3] is not null and to_regprocedure(v_needles[3]) is null then
+            v_status := 'FAILED'; v_why := format('the function it calls, %s, is missing', v_needles[3]);
+          elsif not v_active then
+            v_status := 'FAILED'; v_why := 'job is not active';
+          elsif v_type <> current_database() then
+            v_status := 'FAILED'; v_why := format('job runs in database %s, not this one', v_type);
+          elsif to_regclass('cron.job_run_details') is not null then
+            v_item := null; v_last := null;
+            execute 'select status, coalesce(end_time, start_time) from cron.job_run_details where jobid = $1 order by runid desc limit 1'
+              into v_item, v_last using v_jobid;
+            if v_item = 'failed' then
+              v_status := 'WARNING'; v_why := format('last run failed (%s)', v_last);
+            elsif v_last is not null and v_last < now() - coalesce(v_needles[4], '45 minutes')::interval then
+              v_status := 'WARNING'; v_why := format('last run was %s ago', date_trunc('second', now() - v_last));
+            elsif v_last is null then
+              v_status := 'WARNING'; v_why := 'no run recorded yet: the job exists, but it is NOT shown to run';
+            end if;
+          end if;
+        end if;
+      elsif v_kind = 'migration' then
+        if to_regclass('supabase_migrations.schema_migrations') is null then
+          v_status := 'WARNING'; v_why := 'no migration history table here: object checks only';
+        else
+          execute 'select count(*) from supabase_migrations.schema_migrations where version = $1' into v_count using v_target;
+          if v_count = 0 then
+            v_status := 'WARNING'; v_why := 'not recorded in the migration history (applied by hand?): its objects are checked below';
+          end if;
+        end if;
+      else
+        v_status := 'FAILED'; v_why := format('unknown check kind "%s"', v_kind);
+      end if;
+    exception when others then
+      v_status := 'FAILED'; v_why := 'could not check: ' || sqlerrm;
+    end;
+    v_out := v_out || format(E'%s\t%s\t%s\t%s\n', v_block,
+      v_kind || ' ' || v_target || case when v_expect <> '' then ' [' || v_expect || ']' else '' end,
+      v_status, coalesce(v_why, ''));
+  end loop;
+  perform set_config('verify.results', current_setting('verify.results') || v_out, false);
+end;
+$verify$;
+
+-- =====================================================================================================================
+-- Member AI: the member-facing AI switches (read only; never changed here). With member_ai=off (the default) neither
+-- assistant may be open to members: ai_coach_public (live AI coach for members, migration 107) and biblical_ai
+-- (migration 100) must not be on. The app treats a missing row of either as off. member_ai=on requires both on and the
+-- master switch ai_coach not off; member_ai=any skips the check (a WARNING). The other lines are information only.
+-- =====================================================================================================================
+do $ai$
+declare
+  v_expect text := lower(btrim(current_setting('verify.member_ai')));
+  v_out text := '';
+  v_key text;
+  v_on boolean;
+  v_master boolean;
+  v_testers integer;
+  v_stop boolean;
+  v_incident timestamptz;
+begin
+  select f.enabled into v_master from public.feature_flags f where f.key = 'ai_coach';
+  if v_expect not in ('off', 'on', 'any') then
+    v_out := format(E'%s\t%s\t%s\t%s\n', 'member AI', 'member_ai setting', 'FAILED', 'member_ai must be off, on or any; got ' || v_expect);
+  else
+    foreach v_key in array array['ai_coach_public', 'biblical_ai'] loop
+      v_on := null;
+      select f.enabled into v_on from public.feature_flags f where f.key = v_key;
+      v_out := v_out || format(E'%s\t%s\t%s\t%s\n', 'member AI', format('flag %s (member_ai=%s)', v_key, v_expect),
+        case
+          when v_expect = 'any' then 'WARNING'
+          when v_expect = 'off' and v_on is true then 'FAILED'
+          when v_expect = 'on' and (v_on is not true or v_master is false) then 'FAILED'
+          else 'ok'
+        end,
+        case
+          when v_expect = 'any' then 'not checked (member_ai=any)'
+          when v_expect = 'off' and v_on is true then 'is ON: this assistant is open to members'
+          when v_expect = 'on' and v_on is not true then format('is %s', coalesce(v_on::text, 'missing (off)'))
+          when v_expect = 'on' and v_master is false then 'the master switch ai_coach is off'
+          when v_on is null then 'no row (the app treats it as off)'
+          else ''
+        end);
+    end loop;
+  end if;
+
+  -- Information only (counts and switches, never who).
+  begin
+    select count(*) into v_testers from public.ai_live_testers t where t.expires_at is null or t.expires_at > now();
+  exception when others then
+    v_testers := null;
+  end;
+  begin
+    select s.emergency_stop, s.failure_incident_until into v_stop, v_incident from public.ai_budget_settings s where s.id;
+  exception when others then
+    v_stop := null;
+  end;
+  v_out := v_out || format(E'%s\t%s\t%s\t%s\n', 'member AI', 'other AI switches', 'info',
+    format('ai_coach (master) %s; meal_photo %s; live AI testers with access: %s; emergency stop %s; declared incident %s',
+      coalesce(v_master::text, 'missing (on)'),
+      coalesce((select f.enabled::text from public.feature_flags f where f.key = 'meal_photo'), 'missing'),
+      coalesce(v_testers::text, 'not readable'),
+      coalesce(v_stop::text, 'not set (off)'),
+      case when v_incident > now() then 'until ' || v_incident::text else 'none' end));
+  perform set_config('verify.results', current_setting('verify.results') || v_out, false);
+end;
+$ai$;
+
+-- =====================================================================================================================
+-- Report: a short summary per block (every check with -v verbose=1), warnings, then PASS or the error.
+-- =====================================================================================================================
+\if :{?verbose}
+select p.section as block, p.check_name as "check", p.status as result, p.detail
+from regexp_split_to_table(current_setting('verify.results'), E'\n') with ordinality as t(line, n),
+     lateral (select split_part(t.line, E'\t', 1) as section, split_part(t.line, E'\t', 2) as check_name,
+                     split_part(t.line, E'\t', 3) as status, split_part(t.line, E'\t', 4) as detail) p
+where t.line <> '' order by t.n;
+\endif
+
+select p.section as block,
+       count(*) filter (where p.status <> 'info') as checks,
+       case when count(*) filter (where p.status = 'FAILED') > 0 then 'FAILED (' || count(*) filter (where p.status = 'FAILED') || ')'
+            when count(*) filter (where p.status = 'WARNING') > 0 then 'NOT VERIFIED (' || count(*) filter (where p.status = 'WARNING') || ')'
+            else 'ok' end as result
+from regexp_split_to_table(current_setting('verify.results'), E'\n') with ordinality as t(line, n),
+     lateral (select split_part(t.line, E'\t', 1) as section, split_part(t.line, E'\t', 3) as status) p
+where t.line <> ''
+group by p.section
+order by min(t.n);
+
+select count(*) filter (where p.status in ('WARNING', 'info')) > 0 as has_notes
+from regexp_split_to_table(current_setting('verify.results'), E'\n') as t(line),
+     lateral (select split_part(t.line, E'\t', 3) as status) p
+where t.line <> ''
+\gset verify_
+\if :verify_has_notes
+select p.section as block, p.status as note, p.check_name as "check", p.detail
+from regexp_split_to_table(current_setting('verify.results'), E'\n') with ordinality as t(line, n),
+     lateral (select split_part(t.line, E'\t', 1) as section, split_part(t.line, E'\t', 2) as check_name,
+                     split_part(t.line, E'\t', 3) as status, split_part(t.line, E'\t', 4) as detail) p
+where t.line <> '' and p.status in ('WARNING', 'info') order by t.n;
+\endif
+
+do $report$
+declare
+  v_failed text;
+  v_count integer;
+  v_total integer;
+  v_unverified text;
+  v_warnings integer;
+  v_strict boolean := lower(btrim(current_setting('verify.strict'))) in ('1', 'on', 'true', 'yes');
+begin
+  select string_agg(format('  [%s] %s: %s', split_part(t.line, E'\t', 1), split_part(t.line, E'\t', 2), split_part(t.line, E'\t', 4)), E'\n' order by t.n)
+           filter (where split_part(t.line, E'\t', 3) = 'FAILED'),
+         count(*) filter (where split_part(t.line, E'\t', 3) = 'FAILED'),
+         count(*) filter (where split_part(t.line, E'\t', 3) <> 'info'),
+         string_agg(format('  [%s] %s: NOT VERIFIED: %s', split_part(t.line, E'\t', 1), split_part(t.line, E'\t', 2), split_part(t.line, E'\t', 4)), E'\n' order by t.n)
+           filter (where split_part(t.line, E'\t', 3) = 'WARNING'),
+         count(*) filter (where split_part(t.line, E'\t', 3) = 'WARNING')
+    into v_failed, v_count, v_total, v_unverified, v_warnings
+    from regexp_split_to_table(current_setting('verify.results'), E'\n') with ordinality as t(line, n)
+    where t.line <> '';
+  if v_count > 0 then
+    raise exception 'db:verify FAILED: % of % checks failed (nothing was changed):%', v_count, v_total, E'\n' || v_failed
+      using errcode = 'P0001';
+  end if;
+  if v_strict and v_warnings > 0 then
+    raise exception 'db:verify FAILED (strict): % of % checks could NOT be verified (nothing was changed):%', v_warnings, v_total, E'\n' || v_unverified
+      using errcode = 'P0001';
+  end if;
+end;
+$report$;
+
+-- Only reached when nothing failed. Unverified checks (warnings) are counted in the PASS line, never as passes.
+select case when count(*) filter (where split_part(t.line, E'\t', 3) = 'WARNING') = 0
+         then format('PASS: %s checks ok. Read only: nothing was changed.',
+                     count(*) filter (where split_part(t.line, E'\t', 3) = 'ok'))
+         else format('PASS: %s checks ok, %s check(s) NOT verified (see the WARNING notes above; -v strict=1 fails them). Read only: nothing was changed.',
+                     count(*) filter (where split_part(t.line, E'\t', 3) = 'ok'),
+                     count(*) filter (where split_part(t.line, E'\t', 3) = 'WARNING'))
+       end as db_verify
+from regexp_split_to_table(current_setting('verify.results'), E'\n') as t(line)
+where t.line <> '';
+
+rollback;

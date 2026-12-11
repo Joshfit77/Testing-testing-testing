@@ -62,6 +62,7 @@ import { gzipSync } from "node:zlib";
 import Anthropic from "@anthropic-ai/sdk";
 import { crisisInExchange, crisisSignsInExchange, safetyTextFor, validateAnswer } from "@/lib/biblical-ai/answer";
 import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
+import { comfortPassages, detectSuffering, withComfortReferences } from "@/lib/biblical-ai/pastoral";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { coachModelIds } from "@/lib/coach/routing";
 import { simulatedBiblicalAi } from "@/lib/demo/simulated-biblical-ai";
@@ -546,9 +547,12 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           break;
         }
       }
-      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked, crisis }) }];
+      // Pastoral care, as in the app (biblical-ai.ts): when the member's own words show suffering, comfort passages from
+      // the BSB follow the retrieved material, with the crisis list once a crisis is known (the model check has run).
+      const comfort = detectSuffering({ question, memberShared: shared, earlier: asked }).suffering ? comfortPassages(r.references, (ref) => passageText(ref), { crisis }) : [];
+      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked, crisis, comfort }) }];
       const sharedSent = shared ? sharedInRequest(messages.at(-1)!, shared) : undefined;
-      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: r.references, originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
+      const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: withComfortReferences(r.references, comfort), originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       let requestChars = 0;
       let error: string | null = null;
       let errorKind: AnswerRow["errorKind"] = null;

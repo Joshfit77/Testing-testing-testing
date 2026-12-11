@@ -40,6 +40,7 @@ export function JournalForm({
   defaultKind,
   onSaved,
   canShare = false,
+  aiCoach = false,
 }: {
   today: string;
   entry?: JournalEntryInput;
@@ -48,6 +49,12 @@ export function JournalForm({
   onSaved?: () => void;
   /** The separate journal permission is on (migration 080). Without it the share choice isn't offered at all. */
   canShare?: boolean;
+  /**
+   * The AI Coach is released to this member (memberAiRelease). While it is not, the "Share with AI Coach" choice is not
+   * offered (report 16, E-13a): hidden, not removed. An entry that is already shared keeps the choice, so sharing can
+   * still be turned off and saving never changes it silently.
+   */
+  aiCoach?: boolean;
 }) {
   const router = useRouter();
   const [state, action] = useActionState(saveJournalEntryAction, initialActionState);
@@ -153,7 +160,7 @@ export function JournalForm({
           </div>
         </div>
       </details>
-      {canShare ? (
+      {canShare && (aiCoach || Boolean(entry?.share_with_coach)) ? (
       <label className="flex min-h-11 items-start gap-3 rounded-xl border border-border bg-elevated/40 p-3 text-sm">
         <input
           type="checkbox"
@@ -172,14 +179,19 @@ export function JournalForm({
           </span>
         </span>
       </label>
-      ) : (
+      ) : !canShare ? (
         <p className="text-xs text-muted-foreground" data-testid="journal-share-off">
-          Sharing journal entries with the AI Coach is off, so this entry stays private.{" "}
-          <Link href="/profile" className="text-gold-highlight underline-offset-4 hover:underline">
-            Change in Profile
-          </Link>
+          Sharing journal entries with the AI Coach is off, so this entry stays private.
+          {aiCoach && (
+            <>
+              {" "}
+              <Link href="/profile" className="text-gold-highlight underline-offset-4 hover:underline">
+                Change in Profile
+              </Link>
+            </>
+          )}
         </p>
-      )}
+      ) : null}
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Lock className="size-3.5 shrink-0" aria-hidden /> {canShare && v.share ? "Visible to you and, as you chose, the AI coach. The app gives administrators no way to view it." : "Private to you. Not sent to the AI coach, and the app gives administrators no way to view it."}
       </p>
@@ -234,13 +246,13 @@ export function CustomPracticeForm() {
 }
 
 /** Edit an existing entry, then return to its page. */
-export function EditJournalEntry({ entry, today, canShare }: { entry: JournalEntryInput; today: string; canShare: boolean }) {
+export function EditJournalEntry({ entry, today, canShare, aiCoach = false }: { entry: JournalEntryInput; today: string; canShare: boolean; aiCoach?: boolean }) {
   const router = useRouter();
-  return <JournalForm today={today} entry={entry} canShare={canShare} onSaved={() => router.replace(`/faith/journal/${entry.id}`)} />;
+  return <JournalForm today={today} entry={entry} canShare={canShare} aiCoach={aiCoach} onSaved={() => router.replace(`/faith/journal/${entry.id}`)} />;
 }
 
 /** A new entry on its own screen (e.g. from the journey's "Write a prayer"); returns to `returnTo` once saved. */
-export function NewJournalEntry({ today, kind, scriptureRef, returnTo, canShare }: { today: string; kind?: JournalKind; scriptureRef?: string; returnTo: string; canShare: boolean }) {
+export function NewJournalEntry({ today, kind, scriptureRef, returnTo, canShare, aiCoach = false }: { today: string; kind?: JournalKind; scriptureRef?: string; returnTo: string; canShare: boolean; aiCoach?: boolean }) {
   const router = useRouter();
-  return <JournalForm today={today} defaultKind={kind} defaultRef={scriptureRef} canShare={canShare} onSaved={() => router.replace(returnTo)} />;
+  return <JournalForm today={today} defaultKind={kind} defaultRef={scriptureRef} canShare={canShare} aiCoach={aiCoach} onSaved={() => router.replace(returnTo)} />;
 }

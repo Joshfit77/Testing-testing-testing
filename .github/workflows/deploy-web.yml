@@ -1,0 +1,413 @@
+name: Deploy website (inert until enabled)
+
+# Deploys the website and server code to staging or production, migrating the database FIRST (E-05a). Runbook:
+# docs/operations/DEPLOY_RUNBOOK.md. Secret and variable names: docs/operations/SECRET_NAME_INVENTORY.md.
+#
+# INERT. Nothing runs unless the repository variable DEPLOY_WEB_ENABLED is exactly 'true' (absent by default: both
+# jobs are skipped before a runner starts). It starts only by hand (workflow_dispatch): no push, pull request, schedule
+# or other workflow can start it. Turning it on is a decision for the owner with a professional (E-05a/E-05c), after
+# the GitHub environments "staging" and "production" exist with required reviewers.
+#
+# Order, and why: migrations are applied before the new code goes live, because the new code needs them (for example
+# migration 114: new server code against the old database fails on the new p_failure_kind argument, and old code
+# against the new database sends spurious budget alerts, so they ship together and the database goes first).
+#   1. check   (no secrets, no environment) the request: target, the typed confirmation "deploy-<target>", a
+#              production backup confirmation; the target's GitHub environment must already exist with required
+#              reviewers (production: deployments from main only), so GitHub never creates an unprotected one; the
+#              commit (production: only a commit already on main); then npm ci --ignore-scripts, typecheck and the
+#              unit tests.
+#   2. deploy  (environment = target, so its required reviewers approve first)
+#              a. the environment's protection is checked again, and every required name is checked, BEFORE anything
+#                 changes, so a missing host secret cannot leave the database migrated with no deploy;
+#              b. pending migrations from supabase/migrations, in order, each in its own transaction, recorded in
+#                 supabase_migrations.schema_migrations exactly as `supabase db push` records them;
+#              c. scripts/verify-database.sql against the target (read only; member-facing AI must be off);
+#              d. the host deploy (placeholder: a deploy hook; the host is not decided), called only if the hook's
+#                 branch still points at this commit;
+#              e. /api/health must serve this exact commit (a third commit going live stops the run at once), then
+#                 /api/health/ready must answer ready.
+#
+# Names used (values live only in GitHub settings; never in this file, a log or a chat). The DEPLOY_* secrets and
+# READINESS_TOKEN are environment secrets only: never repository or organization secrets, which every environment
+# would inherit.
+#   repository variable    DEPLOY_WEB_ENABLED     'true' turns the workflow on
+#   environment secret     DEPLOY_DATABASE_URL    the target database's connection string (migrations + db:verify)
+#   environment secret     DEPLOY_HOOK_URL        the host's deploy hook for the target (placeholder deploy step)
+#   environment secret     READINESS_TOKEN        optional: the deployed app's READINESS_TOKEN, to print check details
+#   environment variable   DEPLOY_SITE_URL        https:// address of the target site
+#   environment variable   DEPLOY_HOOK_BRANCH     the branch the host's deploy hook builds
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to deploy"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      ref:
+        description: "Branch, tag or full commit to deploy (production: must already be on main)"
+        required: true
+        type: string
+        default: main
+      confirm:
+        description: "Type deploy-staging or deploy-production (must match the target)"
+        required: true
+        type: string
+      backup_taken:
+        description: "Production only: I took and hold a fresh database backup today (runbook section 3)"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: deploy-web-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the request and run the quick gate (no secrets)
+    if: ${{ vars.DEPLOY_WEB_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Check the request
+        env:
+          TARGET: ${{ inputs.target }}
+          CONFIRM: ${{ inputs.confirm }}
+          BACKUP_TAKEN: ${{ inputs.backup_taken }}
+          REF: ${{ inputs.ref }}
+        run: |
+          case "$TARGET" in
+            staging|production) ;;
+            *) echo "::error::target must be staging or production"; exit 1 ;;
+          esac
+          if [ "$CONFIRM" != "deploy-$TARGET" ]; then
+            echo "::error::The confirmation must be exactly deploy-$TARGET. Nothing was changed."; exit 1
+          fi
+          if [ "$TARGET" = "production" ] && [ "$BACKUP_TAKEN" != "true" ]; then
+            echo "::error::Production needs a fresh database backup you hold (docs/operations/DEPLOY_RUNBOOK.md section 3). Tick backup_taken once you have it."; exit 1
+          fi
+          if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::ref may contain only letters, digits and . _ / -"; exit 1
+          fi
+
+      # GitHub creates a missing environment on first use with no reviewers, and a job then reads repository or
+      # organization secrets of the same name. So the target's environment must already exist with required reviewers
+      # (production: deployments only from main). Checked here, before the environment is first used, and again in the
+      # deploy job before the database changes. The same script in both places (the guard test compares them).
+      - name: Check the target's GitHub environment is protected
+        env:
+          TARGET: ${{ inputs.target }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          env_json="$RUNNER_TEMP/environment-$TARGET.json"
+          if ! gh api "repos/$REPO/environments/$TARGET" > "$env_json" 2>/dev/null; then
+            echo "::error::The GitHub environment $TARGET does not exist or cannot be read. Create it with required reviewers first (docs/operations/DEPLOY_RUNBOOK.md section 9). Nothing was changed."; exit 1
+          fi
+          reviewers=$(jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length' "$env_json") || {
+            echo "::error::The GitHub environment $TARGET could not be read. Nothing was changed."; exit 1; }
+          if ! [ "$reviewers" -ge 1 ] 2>/dev/null; then
+            echo "::error::The GitHub environment $TARGET has no required reviewers, so nobody would approve this deploy (runbook section 9). Nothing was changed."; exit 1
+          fi
+          if [ "$TARGET" = "production" ]; then
+            custom=$(jq -r '.deployment_branch_policy.custom_branch_policies // false' "$env_json")
+            branches=""
+            if [ "$custom" = "true" ]; then
+              branches=$(gh api "repos/$REPO/environments/$TARGET/deployment-branch-policies?per_page=100" --jq '[.branch_policies[] | "\(.type // "branch"):\(.name)"] | unique | join(",")') || {
+                echo "::error::The deployment branch rules of the GitHub environment $TARGET could not be read. Nothing was changed."; exit 1; }
+            fi
+            if [ "$branches" != "branch:main" ]; then
+              echo "::error::The GitHub environment production must allow deployments from the branch main only (selected branches: main). It allows: ${branches:-any branch or protected branches}. Nothing was changed."; exit 1
+            fi
+          fi
+          rm -f "$env_json"
+          echo "The GitHub environment $TARGET exists and requires reviewers."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve the commit
+        id: resolve
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [ "$TARGET" = "production" ] && ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::Production deploys only a commit that is already on main (the owner approves every merge into main)."; exit 1
+          fi
+          echo "Deploying commit $sha to $TARGET"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies (no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Apply the repository's own React patch (normally run by postinstall)
+        run: node scripts/react-hydration-replay-fix.mjs
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test:unit
+
+  deploy:
+    name: Migrate, verify, deploy and check (${{ inputs.target }})
+    needs: check
+    if: ${{ vars.DEPLOY_WEB_ENABLED == 'true' && needs.check.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    # The target's own GitHub environment: its required reviewers approve before this job starts. Its secrets take
+    # precedence, but GitHub also passes repository and organization secrets of the same name, so DEPLOY_* must never
+    # be set there (runbook section 9).
+    environment:
+      name: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Again, now that this job runs in the environment: its protection must still be in place before anything changes.
+      - name: Check the target's GitHub environment is protected
+        env:
+          TARGET: ${{ inputs.target }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          env_json="$RUNNER_TEMP/environment-$TARGET.json"
+          if ! gh api "repos/$REPO/environments/$TARGET" > "$env_json" 2>/dev/null; then
+            echo "::error::The GitHub environment $TARGET does not exist or cannot be read. Create it with required reviewers first (docs/operations/DEPLOY_RUNBOOK.md section 9). Nothing was changed."; exit 1
+          fi
+          reviewers=$(jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length' "$env_json") || {
+            echo "::error::The GitHub environment $TARGET could not be read. Nothing was changed."; exit 1; }
+          if ! [ "$reviewers" -ge 1 ] 2>/dev/null; then
+            echo "::error::The GitHub environment $TARGET has no required reviewers, so nobody would approve this deploy (runbook section 9). Nothing was changed."; exit 1
+          fi
+          if [ "$TARGET" = "production" ]; then
+            custom=$(jq -r '.deployment_branch_policy.custom_branch_policies // false' "$env_json")
+            branches=""
+            if [ "$custom" = "true" ]; then
+              branches=$(gh api "repos/$REPO/environments/$TARGET/deployment-branch-policies?per_page=100" --jq '[.branch_policies[] | "\(.type // "branch"):\(.name)"] | unique | join(",")') || {
+                echo "::error::The deployment branch rules of the GitHub environment $TARGET could not be read. Nothing was changed."; exit 1; }
+            fi
+            if [ "$branches" != "branch:main" ]; then
+              echo "::error::The GitHub environment production must allow deployments from the branch main only (selected branches: main). It allows: ${branches:-any branch or protected branches}. Nothing was changed."; exit 1
+            fi
+          fi
+          rm -f "$env_json"
+          echo "The GitHub environment $TARGET exists and requires reviewers."
+
+      - name: Check every setting before anything changes
+        env:
+          TARGET: ${{ inputs.target }}
+          SHA: ${{ needs.check.outputs.sha }}
+          SITE_URL: ${{ vars.DEPLOY_SITE_URL }}
+          HOOK_BRANCH: ${{ vars.DEPLOY_HOOK_BRANCH }}
+          # Only whether each secret is set reaches this step, never its value.
+          HAS_DATABASE_URL: ${{ secrets.DEPLOY_DATABASE_URL != '' }}
+          HAS_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL != '' }}
+        run: |
+          missing=0
+          if [ "$HAS_DATABASE_URL" != "true" ]; then echo "::error::Secret DEPLOY_DATABASE_URL is not set in the $TARGET environment"; missing=1; fi
+          if [ -z "$SITE_URL" ]; then echo "::error::Variable DEPLOY_SITE_URL is not set in the $TARGET environment"; missing=1; fi
+          if [ "$HAS_HOOK_URL" != "true" ] || [ -z "$HOOK_BRANCH" ]; then
+            echo "::error::No host deploy is configured for $TARGET. The hosting provider is not decided yet, so the deploy step is a placeholder that needs the secret DEPLOY_HOOK_URL and the variable DEPLOY_HOOK_BRANCH (docs/operations/DEPLOY_RUNBOOK.md section 6). Nothing was changed."
+            missing=1
+          fi
+          [ "$missing" = 0 ] || exit 1
+          case "$SITE_URL" in
+            https://*) ;;
+            *) echo "::error::DEPLOY_SITE_URL must be an https:// address"; exit 1 ;;
+          esac
+          if echo "$SITE_URL" | grep -Eqi '^https://([^/]*\.)?(example\.(com|net|org)|[^/]*\.(example|invalid|test|localhost)|localhost)(:[0-9]+)?(/|$)'; then
+            echo "::error::DEPLOY_SITE_URL points at a placeholder domain"; exit 1
+          fi
+          if ! printf '%s' "$HOOK_BRANCH" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::DEPLOY_HOOK_BRANCH may contain only letters, digits and . _ / -"; exit 1
+          fi
+          # A deploy hook builds the head of its branch, so the commit being deployed must be that head now.
+          head=$(git rev-parse "refs/remotes/origin/$HOOK_BRANCH" 2>/dev/null || true)
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::The host's deploy hook builds $HOOK_BRANCH, whose head is ${head:-missing}, not $SHA. Deploy the head of $HOOK_BRANCH, or move it first. Nothing was changed."; exit 1
+          fi
+          command -v psql >/dev/null || { echo "::error::psql is not installed on the runner"; exit 1; }
+          echo "Settings complete for $TARGET; deploying $SHA."
+
+      - name: Migrate the database (before the deploy)
+        env:
+          DATABASE_URL: ${{ secrets.DEPLOY_DATABASE_URL }}
+          MIGRATIONS_DIR: supabase/migrations
+          PGCONNECT_TIMEOUT: "20"
+        run: |
+          set -euo pipefail
+          q() { psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
+          if [ "$(q -c "select to_regclass('supabase_migrations.schema_migrations') is not null")" != "t" ]; then
+            echo "::error::The database has no migration history (supabase_migrations.schema_migrations). Record it once by hand first (docs/operations/DEPLOY_RUNBOOK.md section 4). Nothing was changed."; exit 1
+          fi
+          applied=$(q -c "select version from supabase_migrations.schema_migrations order by version")
+          latest=$(printf '%s\n' "$applied" | sed '/^$/d' | tail -1)
+          local_versions=""
+          pending=()
+          for f in "$MIGRATIONS_DIR"/*.sql; do
+            base=$(basename "$f")
+            if ! printf '%s' "$base" | grep -Eq '^[0-9]{14}_[a-z0-9_]+\.sql$'; then
+              echo "::error::Unexpected migration file name: $base"; exit 1
+            fi
+            v=${base%%_*}
+            local_versions+="$v"$'\n'
+            if printf '%s\n' "$applied" | grep -qx "$v"; then continue; fi
+            if [ -n "$latest" ] && [[ "$v" < "$latest" ]]; then
+              echo "::error::Migration $base is older than the newest applied one ($latest) but was never applied. Out-of-order history needs a person (runbook section 4). Nothing was changed."; exit 1
+            fi
+            pending+=("$f")
+          done
+          # A database that is ahead of this commit means older code would run against a newer schema.
+          ahead=$(printf '%s\n' "$applied" | sed '/^$/d' | grep -vxF -f <(printf '%s' "$local_versions") || true)
+          if [ -n "$ahead" ]; then
+            echo "::error::The database has migrations this commit does not have: $(printf '%s' "$ahead" | tr '\n' ' '). Deploying older code over a newer database is refused; roll forward instead (runbook section 7). Nothing was changed."; exit 1
+          fi
+          echo "Applied: $(printf '%s\n' "$applied" | sed '/^$/d' | wc -l). Pending: ${#pending[@]}."
+          for f in "${pending[@]}"; do
+            base=$(basename "$f"); v=${base%%_*}; name=${base#*_}; name=${name%.sql}
+            echo "Applying $base"
+            wrapper="$RUNNER_TEMP/apply-$v.sql"
+            {
+              echo "set local lock_timeout = '15s';"
+              echo "\\i $f"
+              echo "insert into supabase_migrations.schema_migrations (version, name) values (:'v', :'n');"
+            } > "$wrapper"
+            # One transaction per file: a failure rolls that file back and stops; earlier files stay applied.
+            q --single-transaction -v v="$v" -v n="$name" -f "$wrapper" >/dev/null
+            rm -f "$wrapper"
+          done
+          {
+            echo "### Migrations ($([ ${#pending[@]} -eq 0 ] && echo none pending || echo "${#pending[@]} applied"))"
+            for f in "${pending[@]}"; do echo "- $(basename "$f")"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the database (read only)
+        env:
+          DATABASE_URL: ${{ secrets.DEPLOY_DATABASE_URL }}
+          PGCONNECT_TIMEOUT: "20"
+          # What the member-facing AI switches must be: off (the default) keeps both assistants closed to members, so a
+          # database that has them open fails here. Set the variable to on, equal to the host's READINESS_MEMBER_AI, only
+          # once the owner has opened AI to members; otherwise every later deploy would stop at this step.
+          MEMBER_AI: ${{ vars.DEPLOY_MEMBER_AI }}
+        run: |
+          expect="${MEMBER_AI:-off}"
+          case "$expect" in
+            off|on|any) ;;
+            *) echo "::error::DEPLOY_MEMBER_AI must be off, on or any (it is: $expect)"; exit 1 ;;
+          esac
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v member_ai="$expect" -f scripts/verify-database.sql
+
+      - name: "Deploy to the host (placeholder: deploy hook)"
+        id: host
+        env:
+          HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+          HOOK_BRANCH: ${{ vars.DEPLOY_HOOK_BRANCH }}
+          SITE_URL: ${{ vars.DEPLOY_SITE_URL }}
+          SHA: ${{ needs.check.outputs.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "::error::DEPLOY_HOOK_URL is not set. The host is not decided; a professional replaces this step with the chosen host's deploy (runbook section 6)."; exit 1
+          fi
+          # The commit the site serves now, so the wait step can tell a third commit going live from a slow deploy.
+          previous=$(curl -sS --max-time 15 "${SITE_URL%/}/api/health" 2>/dev/null | jq -r '.data.commit // empty' 2>/dev/null || true)
+          if ! printf '%s' "$previous" | grep -Eq '^[0-9a-f]{7,40}$'; then previous=""; fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          # The hook builds the head of its branch, which may have moved while the database was migrated. Read it again
+          # (through the API, which also works once the repository is private) right before calling the hook.
+          head=$(gh api "repos/$REPO/git/ref/heads/$HOOK_BRANCH" --jq '.object.sha' 2>/dev/null) || head=""
+          if ! printf '%s' "$head" | grep -Eq '^[0-9a-f]{40}$'; then head=""; fi
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::$HOOK_BRANCH moved to ${head:-an unreadable head} while this run migrated the database, so the hook would build a commit other than $SHA. The hook was NOT called. The database is migrated for $SHA; deploy $SHA another way or re-run for the new head (runbook section 5)."; exit 1
+          fi
+          # The hook address is itself a credential: it goes to curl in a file, never on the command line.
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/hook.cfg"' EXIT
+          printf 'url = "%s"\n' "$HOOK_URL" > "$RUNNER_TEMP/hook.cfg"
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 -X POST --config "$RUNNER_TEMP/hook.cfg")
+          rm -f "$RUNNER_TEMP/hook.cfg"
+          echo "Deploy hook answered HTTP $status"
+          case "$status" in
+            2??) ;;
+            *) echo "::error::The deploy hook answered HTTP $status. The database is already migrated; see runbook section 7."; exit 1 ;;
+          esac
+
+      - name: Wait for this commit to be served, then for readiness
+        env:
+          TARGET: ${{ inputs.target }}
+          SITE_URL: ${{ vars.DEPLOY_SITE_URL }}
+          SHA: ${{ needs.check.outputs.sha }}
+          PREVIOUS: ${{ steps.host.outputs.previous }}
+          READINESS_TOKEN: ${{ secrets.READINESS_TOKEN }}
+        run: |
+          base="${SITE_URL%/}"
+          served=""
+          for i in $(seq 1 75); do
+            body=$(curl -sS --max-time 15 "$base/api/health" 2>/dev/null || true)
+            app=$(printf '%s' "$body" | jq -r '.data.app // empty' 2>/dev/null || true)
+            served=$(printf '%s' "$body" | jq -r '.data.commit // empty' 2>/dev/null || true)
+            if [ "$app" = "narrow-gate-fitness" ] && [ "$served" = "$SHA" ]; then echo "The site serves $SHA."; break; fi
+            # Neither the commit served before the hook nor this one: a newer commit went live, possibly without its
+            # migrations. Stop at once (only when the earlier commit is known, so a slow deploy is never mistaken for it).
+            if [ -n "$PREVIOUS" ] && [ "$app" = "narrow-gate-fitness" ] && [ -n "$served" ] && [ "$served" != "$PREVIOUS" ]; then
+              echo "::error::The site now serves $served, which is neither the earlier $PREVIOUS nor $SHA. Another commit went live, perhaps without its migrations. Roll back now (runbook section 7.1), then investigate."; exit 1
+            fi
+            sleep 20
+          done
+          if [ "$served" != "$SHA" ]; then
+            echo "::error::After 25 minutes the site serves ${served:-no commit}, not $SHA. Check the host's deployment; roll back per runbook section 7."; exit 1
+          fi
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/ready.hdr"' EXIT
+          headers=()
+          if [ -n "$READINESS_TOKEN" ]; then
+            printf 'x-readiness-token: %s\n' "$READINESS_TOKEN" > "$RUNNER_TEMP/ready.hdr"
+            headers=(-H "@$RUNNER_TEMP/ready.hdr")
+          fi
+          code=""
+          for i in $(seq 1 15); do
+            code=$(curl -sS -o "$RUNNER_TEMP/ready.json" -w '%{http_code}' --max-time 15 "${headers[@]}" "$base/api/health/ready" 2>/dev/null || true)
+            if [ "$code" = "200" ] && [ "$(jq -r '.ok' "$RUNNER_TEMP/ready.json" 2>/dev/null)" = "true" ]; then break; fi
+            sleep 20
+          done
+          rm -f "$RUNNER_TEMP/ready.hdr"
+          # Counts, booleans and check names only (never member data or secrets).
+          jq -c '{ok, commit, checks}' "$RUNNER_TEMP/ready.json" 2>/dev/null || true
+          if [ "$code" != "200" ]; then
+            echo "::error::/api/health/ready answered HTTP ${code:-nothing}: the deployment is not ready. Roll back per runbook section 7."; exit 1
+          fi
+          {
+            echo "### Deployed"
+            echo "- target: $TARGET"
+            echo "- commit: $SHA"
+            echo "- /api/health serves this commit; /api/health/ready answers ready"
+          } >> "$GITHUB_STEP_SUMMARY"

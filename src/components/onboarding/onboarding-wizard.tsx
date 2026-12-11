@@ -38,6 +38,7 @@ import { DIET_TYPES, DIETS, type DietType } from "@/lib/domain/diets";
 import { BIOLOGICAL_SEX_PURPOSE, isBiologicalSex, type BiologicalSex } from "@/lib/domain/nutrition";
 import { useSafeTransition } from "@/lib/use-safe-transition";
 import { lowImpactKeptNote } from "@/lib/domain/starter-program";
+import { sexAiNote } from "./ai-copy";
 
 const DIET_LABELS: Record<DietaryPreference, string> = {
   no_preference: "No preference",
@@ -74,7 +75,8 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
 
 const STEPS = ["About you", "Your goal", "Your schedule", "Diet & preferences"] as const;
 
-export function OnboardingWizard({ initial, mode = "create" }: { initial: OnboardingInitial; mode?: "create" | "edit" }) {
+/** `aiCoach`: whether the AI Coach is released to this member (AiRelease.coach); the coach is only mentioned when it is. */
+export function OnboardingWizard({ initial, mode = "create", aiCoach = false }: { initial: OnboardingInitial; mode?: "create" | "edit"; aiCoach?: boolean }) {
   const [step, setStep] = useState(0);
   const [pending, startTransition] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
@@ -250,7 +252,7 @@ export function OnboardingWizard({ initial, mode = "create" }: { initial: Onboar
                   Not set on your account. Choose one so your calorie estimate uses the right equation; until then it uses a midpoint between the two.
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">{BIOLOGICAL_SEX_PURPOSE} Kept private to your account. If you turn on the AI Coach, your age, sex, height and weight are sent to its AI provider to personalise answers.</p>
+              <p className="text-xs text-muted-foreground">{BIOLOGICAL_SEX_PURPOSE} Kept private to your account.{sexAiNote(aiCoach)}</p>
             </div>
             {units === "imperial" ? (
               <div className="grid grid-cols-2 gap-3">

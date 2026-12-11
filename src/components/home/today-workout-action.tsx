@@ -40,7 +40,7 @@ export function TodayWorkoutAction({
   const resumeName = draftName ?? serverInProgress;
   if (resumeName) {
     return (
-      <Button asChild className="w-full">
+      <Button asChild className="h-auto min-h-11 w-full whitespace-normal py-2 text-center">
         <Link href="/train/workout" aria-label={`Resume workout: ${resumeName}`} data-testid="resume-workout">
           <RotateCcw aria-hidden /> Resume workout
         </Link>
@@ -48,7 +48,7 @@ export function TodayWorkoutAction({
     );
   }
   return (
-    <Button asChild className="w-full">
+    <Button asChild className="h-auto min-h-11 w-full whitespace-normal py-2 text-center">
       <Link href={startHref} data-testid="start-workout">
         <Play aria-hidden /> {startLabel}
         {detail ? <span className="font-medium opacity-80">· {detail}</span> : null}

@@ -33,7 +33,8 @@ describe("bottom navigation", () => {
 });
 
 describe("desktop sidebar: one highlighted item for every path", () => {
-  const secondary = visibleSecondary({ isAdmin: false });
+  // With the AI Coach released, so its direct link is in the sidebar (report 16, NEW-NAV: hidden while AI is off).
+  const secondary = visibleSecondary({ isAdmin: false, aiCoach: true });
   const lit = (path: string) => [
     ...MAIN_TABS.filter((t) => isSidebarTabActive(path, t, secondary)).map((t) => t.label),
     ...secondary.filter((s) => isActive(path, s.href)).map((s) => s.label),

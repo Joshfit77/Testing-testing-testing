@@ -48,7 +48,7 @@ merged with the founder's approval on 10 December. Its tree is identical to the 
 | 3 | No backups and no restore drill | KI-10 |
 | 4 | Payments never exercised against a real provider; store products not configured | KI-11 |
 | 5 | Nothing calls the scheduled jobs; the weekly report job stops at 500 members | KI-08, KI-09 |
-| 6 | Browser suite not in CI; error alerting not wired | KI-15, SEC-12 |
+| 6 | Browser suite not in CI (CI job added 11 December 2026, not yet run on GitHub); error alerting not wired | KI-15, SEC-12 |
 | 7 | CAPTCHA off while sign-ups are unlimited | SEC-03 |
 | 8 | Legal review of the privacy policy and terms (health data) not done | R-11 |
 | 9 | For AI: below target on independent cases; Stage F not run; the older helper; Free allowance contradiction; no Biblical per-request ceiling; the $100 budget | KI-03 to KI-07 |

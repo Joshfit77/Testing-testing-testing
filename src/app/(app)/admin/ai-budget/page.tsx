@@ -9,7 +9,7 @@ import type { EffectiveValue, ValueSource } from "@/lib/domain/ai-budget-setting
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireAdmin } from "@/server/auth";
 import { isServiceRoleConfigured } from "@/server/env";
-import { saveAiBudgetSettingsAction, setAiEmergencyStopAction, setAiFailureIncidentAction } from "@/server/actions/admin-ai-budget";
+import { liftAiFailurePauseAction, saveAiBudgetSettingsAction, setAiEmergencyStopAction, setAiFailureIncidentAction } from "@/server/actions/admin-ai-budget";
 import { loadAiBudgetOverview } from "@/server/services/ai-budget-admin";
 
 export const metadata = { title: "Admin · AI budget" };
@@ -132,6 +132,61 @@ export default async function AdminAiBudgetPage() {
             )}
           </>
         )}
+      </section>
+
+      <section className={`${card} space-y-3`} aria-labelledby="pause-lift-title" data-testid="ai-failure-pause-lift">
+        <h2 id="pause-lift-title" className="font-display text-lg font-semibold uppercase">
+          Lift one member&apos;s pause (failed requests)
+        </h2>
+        <p className="text-sm">
+          A member whose AI requests keep failing on the system&apos;s side (10 in an hour, or 30 or $1.00 of them in a day) is paused for a while. None of
+          those failures count against their allowance. If the cause was a provider outage or an app defect rather than misuse, lift the pause here: the
+          failures recorded so far stop counting toward it, and the member can use AI again at once. New failures count as usual, including the hourly
+          limit. Their cost stays in the app&apos;s spend. Look for a defect first (server log <code>ai.failures_slow_down</code>).
+        </p>
+        {!o.settingsError && (
+          <ActionForm action={liftAiFailurePauseAction} submitLabel="Lift this member's pause" className="grid gap-3 sm:grid-cols-2" resetOnSuccess>
+            <div className="space-y-1">
+              <Label htmlFor="lift-account">Member (email address or user id)</Label>
+              <Input id="lift-account" name="account" required minLength={3} maxLength={320} autoComplete="off" placeholder="member@example.com" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="lift-reason">Why (kept in the audit log)</Label>
+              <Input id="lift-reason" name="reason" required minLength={5} maxLength={500} placeholder="Failures caused by the provider outage this morning" />
+            </div>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" name="confirm" value="yes" required className="size-5 accent-gold" />I have checked this member&apos;s failures were not misuse.
+            </label>
+          </ActionForm>
+        )}
+        {o.pauseLifts === null ? (
+          <p className="text-sm">Recent lifts could not be read.</p>
+        ) : o.pauseLifts.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm" data-testid="ai-failure-pause-lifts">
+              <thead className="text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className={th}>When (UTC)</th>
+                  <th className={th}>Member</th>
+                  <th className={th}>Failures set aside</th>
+                  <th className={th}>By</th>
+                  <th className={th}>Why</th>
+                </tr>
+              </thead>
+              <tbody>
+                {o.pauseLifts.map((l) => (
+                  <tr key={l.id} className="border-t border-border">
+                    <td className={td}>{l.liftedAt.slice(0, 19).replace("T", " ")}</td>
+                    <td className={`${td} font-mono text-xs`}>{l.memberId}</td>
+                    <td className={td}>{n(l.failuresSetAside)}</td>
+                    <td className={`${td} font-mono text-xs`}>{l.liftedBy}</td>
+                    <td className={td}>{l.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </section>
 
       <section className={`${card} space-y-2`} aria-labelledby="now-title" data-testid="ai-budget-now">

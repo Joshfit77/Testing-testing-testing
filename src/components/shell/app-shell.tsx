@@ -25,6 +25,8 @@ interface AppShellProps {
   userId: string;
   displayName: string;
   isAdmin: boolean;
+  /** The AI Coach is released to this member (memberAiRelease). Off hides its sidebar link and header pill. */
+  aiCoach?: boolean;
   plan: string;
   textSize: TextSize;
   reduceMotion: boolean;
@@ -53,13 +55,13 @@ export function applyDisplayPrefs(textSize: TextSize, reduceMotion: boolean) {
   }
 }
 
-export function AppShell({ children, userId, displayName, isAdmin, plan, textSize, reduceMotion, redLetters = true, biblePageTheme = "dark", signOutAction, today }: AppShellProps) {
+export function AppShell({ children, userId, displayName, isAdmin, aiCoach = false, plan, textSize, reduceMotion, redLetters = true, biblePageTheme = "dark", signOutAction, today }: AppShellProps) {
   const pathname = usePathname();
   // The tab a tap is heading to lights up at once, not when its screen arrives (as a native tab bar does).
   const navPath = usePendingPath() ?? pathname;
-  const secondary = visibleSecondary({ isAdmin });
+  const secondary = visibleSecondary({ isAdmin, aiCoach });
   const [collapsed, setCollapsed] = useState(false);
-  const shellUser = useMemo(() => ({ userId, displayName, plan, today }), [userId, displayName, plan, today]);
+  const shellUser = useMemo(() => ({ userId, displayName, plan, today, aiCoach }), [userId, displayName, plan, today, aiCoach]);
   // Tab links return to the last screen (and filters) used in that section this session (src/lib/nav-memory.ts).
   const remembered = useTabHrefs(MAIN_TABS.map((t) => t.href));
   // While a workout is in progress on this device, the Train tab goes straight back to it: switching tabs never

@@ -250,8 +250,8 @@ Camera · **High**
   1. Nutrition → Add food → **Scan** (or Nutrition Score → Scan a product).
   2. Read the iOS prompt and screenshot it. Tap **Allow**.
   3. Point at any food barcode.
-- **Expected:** One prompt with the text "Narrow Gate Fitness uses the camera to scan food barcodes, photograph meals
-  for nutrition estimates you confirm, and take progress and Body Scan photos…". After Allow the scanner opens straight
+- **Expected:** One prompt with the text "Narrow Gate Fitness uses the camera to scan food barcodes and to take progress
+  and Body Scan photos…" (changed 11 December 2026; a build with Meal photo on also mentions photographing meals). After Allow the scanner opens straight
   away. A later progress photo or Body Scan doesn't ask again.
 - **Evidence:** A screenshot of the prompt; a recording of the scanner opening.
 - ☐ Pass ☐ Fail ☐ Blocked · Detail: DT-SCAN-01, DT-CAM-01…03

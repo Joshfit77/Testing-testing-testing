@@ -15,7 +15,7 @@ import { requireOnboardedUser } from "@/server/auth";
 import { clearPrayerAnsweredAction, deleteJournalEntryAction, setJournalArchivedAction, setJournalShareAction } from "@/server/actions/faith";
 import { JOURNAL_SELECT, type JournalRow } from "@/server/services/faith";
 import { askHref } from "@/lib/biblical-ai/links";
-import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Journal entry" };
 
@@ -29,7 +29,10 @@ export default async function JournalEntryPage({ params, searchParams }: { param
   const e = data as unknown as JournalRow;
   const today = isoDateInTz(new Date(), profile.timezone);
   const editing = sp.edit === "1";
-  const biblicalAi = await biblicalAiFlagOn();
+  // "Share with AI Coach" is offered only while the coach is released to this member (hidden, not removed); an entry
+  // already shared keeps "Stop sharing", so sharing can always be turned off. "Ask Biblical AI" follows the full Biblical
+  // AI release (flag, kill switch and live-AI rule), not the flag alone, so it never leads to a refusal.
+  const aiRelease = await memberAiRelease(user.id);
   // The separate journal permission (migration 080): without it no entry reaches the AI Coach, whatever its mark says.
   const canShare = journalSharingAllowed(profile);
   const shared = canShare && e.share_with_coach;
@@ -47,6 +50,7 @@ export default async function JournalEntryPage({ params, searchParams }: { param
         <section className="rounded-2xl border border-border bg-card p-4" aria-label="Edit entry">
           <EditJournalEntry
             canShare={canShare}
+            aiCoach={aiRelease.coach}
             today={today}
             entry={{ id: e.id, entry_date: e.entry_date, kind: e.kind, theme: e.theme, scripture_ref: e.scripture_ref, title: e.title, body: e.body, share_with_coach: e.share_with_coach }}
           />
@@ -95,21 +99,26 @@ export default async function JournalEntryPage({ params, searchParams }: { param
                 ? "The AI coach can read a short excerpt of this entry. The app gives administrators no way to view it."
                 : "This entry is private to your account. It isn't sent to the AI coach, and the app gives administrators no way to view it."}
             </p>
-            {canShare ? (
+            {canShare && (aiRelease.coach || e.share_with_coach) ? (
               <ActionButton action={setJournalShareAction} fields={{ id: e.id, share: e.share_with_coach ? "false" : "true" }} variant="secondary" size="sm" className="mt-3">
                 {e.share_with_coach ? "Stop sharing with AI Coach" : "Share with AI Coach"}
               </ActionButton>
-            ) : (
+            ) : !canShare ? (
               <p className="mt-2 text-xs text-muted-foreground" data-testid="journal-share-off">
-                Sharing journal entries with the AI Coach is off.{" "}
-                <Link href="/profile" className="text-gold-highlight underline-offset-4 hover:underline">
-                  Change in Profile
-                </Link>
+                Sharing journal entries with the AI Coach is off.
+                {aiRelease.coach && (
+                  <>
+                    {" "}
+                    <Link href="/profile" className="text-gold-highlight underline-offset-4 hover:underline">
+                      Change in Profile
+                    </Link>
+                  </>
+                )}
               </p>
-            )}
+            ) : null}
           </section>
 
-          {biblicalAi && (
+          {aiRelease.biblical && (
             <section className="rounded-2xl border border-gold-muted/60 bg-card p-4" aria-labelledby="biblical-ai-share-title">
               <h2 id="biblical-ai-share-title" className="font-semibold">Find Scripture for this entry</h2>
               <p className="mt-1 text-sm text-muted-foreground">Opens Biblical AI with this entry attached. You see it before anything is sent, can remove it, and nothing leaves the app until you choose Ask.</p>

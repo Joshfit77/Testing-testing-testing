@@ -20,6 +20,7 @@ import { AiMealPlanPanel, type AiDraftView } from "@/components/nutrition/ai-mea
 import { getUserPlan } from "@/server/auth";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { draftView, loadDraft } from "@/server/services/ai-meal-plan";
+import { memberAiRelease } from "@/server/ai-release";
 
 export const metadata = { title: "Meal planner" };
 
@@ -54,6 +55,8 @@ export default async function PlannerPage() {
   ]);
   const myFoods = (foodRows ?? []) as MyFood[];
   // AI meal plans (Pro): the draft waiting for review, with every number computed now from the database values.
+  // "Draft with AI" is offered only while the AI Coach is released to this member (report 16, E-13a): hidden, not removed.
+  const aiRelease = await memberAiRelease(user.id);
   const aiEntitled = (await getAiAllowance(user.id, await getUserPlan(user.id))).chatLimit > 0;
   const draft = aiEntitled ? await loadDraft(supabase, user.id).catch(() => null) : null;
   const draftDays = draft ? draftView(draft, dishes) : [];
@@ -189,7 +192,7 @@ export default async function PlannerPage() {
         </section>
       )}
 
-      {targets && (
+      {targets && aiRelease.coach && (
         // Open while an AI draft waits for review, so it can't be missed.
         <details className="group rounded-2xl border border-border bg-card" open={Boolean(aiDraft)} data-testid="ai-plan-disclosure">
           <summary className={SUMMARY}>

@@ -286,6 +286,22 @@ export function parseFailureIncidentInput(form: Record<string, unknown>): ParseR
   return { ok: true, value: { hours, reason: reason! } };
 }
 
+/**
+ * Lifting one member's pause after repeated failed requests (migration 115, docs/phase-5/FAILED-REQUEST-PROTECTION.md):
+ * the member's account (email address or user id, looked up on the server), a reason and a ticked confirmation.
+ * The database checks the administrator and the reason again (admin_lift_ai_failure_pause).
+ */
+export function parseFailurePauseLiftInput(form: Record<string, unknown>): ParseResult<{ account: string; reason: string }> {
+  const errors: Record<string, string> = {};
+  const account = typeof form.account === "string" ? form.account.trim() : "";
+  if (account.length < 3 || account.length > 320 || /\s/.test(account)) errors.account = "Enter the member's email address or user id.";
+  const reason = parseReason(form.reason);
+  if (!reason) errors.reason = "Say why (5 to 500 characters). It is kept in the audit log.";
+  if (form.confirm !== "yes") errors.confirm = "Tick the box to confirm.";
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { account, reason: reason! } };
+}
+
 export function parseEmergencyStopInput(form: Record<string, unknown>): ParseResult<{ stop: boolean; reason: string }> {
   const errors: Record<string, string> = {};
   const stop = form.stop === "on" ? true : form.stop === "off" ? false : null;
