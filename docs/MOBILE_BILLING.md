@@ -33,7 +33,7 @@
 | Restore purchases | Re-reads purchases for the store account. A purchase restored on another Narrow Gate account moves there (RevenueCat TRANSFER); both accounts are updated. |
 | Account deletion | Can't cancel a store subscription. The deletion screen warns store subscribers and says where to cancel. The RevenueCat customer record is deleted afterwards. |
 
-- **Web subscribers on the phone** are not offered a second subscription. They see "Your subscription was purchased outside the App Store", to avoid inadvertent double billing (3.1.2(b)).
+- **Web subscribers on the phone** are not offered a second subscription. They see "Your membership was purchased outside the App Store. Manage it where you subscribed; it works here too." (`store-paywall.tsx`; Google Play on Android), to avoid inadvertent double billing (3.1.2(b)).
 - **Store subscribers on the web** are told their plan is billed by the App Store / Google Play and where to manage it.
 
 ## Owner setup (sandbox first)
