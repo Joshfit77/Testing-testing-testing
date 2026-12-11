@@ -35,7 +35,8 @@ describe.skipIf(!available)("billed requests given back still count toward the p
       p_route_reason: "feature",
     });
   const usageId = (r: { data: unknown }) => String((r.data as { usage_id: string }[] | null)?.[0]?.usage_id);
-  const giveBack = (id: string, charge: number) => svc.rpc("release_ai_usage", { p_usage_id: id, p_charge_micros: charge });
+  // What went wrong (migration 114): left out, a failure is "unknown", one of the system's kinds.
+  const giveBack = (id: string, charge: number, failure: string | null = null) => svc.rpc("release_ai_usage", { p_usage_id: id, p_charge_micros: charge, p_failure_kind: failure });
   const clear = async () => {
     await svc.from("ai_usage_events").delete().eq("user_id", member.id);
     await svc.from("ai_returned_requests").delete().eq("user_id", member.id);
@@ -75,12 +76,14 @@ describe.skipIf(!available)("billed requests given back still count toward the p
     expect((await svc.from("ai_returned_requests").select("id").eq("user_id", member.id)).data).toEqual([]);
   });
 
-  it("billed photo failures count toward the 20 photos a day", async () => {
+  it("billed photo failures the member's request caused count toward the 20 photos a day", async () => {
     await clear();
+    // Migration 114: only failures the member's request can cause (here, the model declining the photo) count; a
+    // photo the system failed on doesn't use one of the 20 (tests/integration/ai-failed-request-protection.test.ts).
     for (let i = 0; i < 20; i++) {
       const r = await reserve("food_photo", 1_000);
       expect(r.error).toBeNull();
-      expect((await giveBack(usageId(r), 170)).error).toBeNull();
+      expect((await giveBack(usageId(r), 170, "refused")).error).toBeNull();
     }
     const next = await reserve("food_photo", 1_000);
     expect(next.error?.message).toContain("ai_quota_photo");

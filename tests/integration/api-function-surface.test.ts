@@ -51,6 +51,9 @@ const MEMBER_CALLABLE = [
   // with aal2) inside, bounded by checks and audited (tests/integration/ai-budget-admin-controls.test.ts).
   "admin_set_ai_budget_settings",
   "admin_set_ai_emergency_stop",
+  // Migration 114: declare or end a provider incident for failed AI requests; same administrator check, bounded and
+  // audited (tests/integration/ai-failed-request-protection.test.ts).
+  "admin_set_ai_failure_incident",
   "admin_usage_metrics",
   "admin_user_reports",
   // Migration 100: aggregate Biblical AI figures; refuses anyone but an administrator (is_admin, with aal2) inside.

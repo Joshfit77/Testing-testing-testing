@@ -10,7 +10,7 @@ import { pickAlternatives, sanitizeFilters, type FoodFilters, type QualityProduc
 import { EXPLAIN_FOCUS, FOCUS_INSTRUCTION, PRODUCT_EXPLAIN_INSTRUCTIONS, productExplanationSchema, productFactsForPrompt, type ProductExplanation } from "@/lib/food-quality-ai";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireUser } from "@/server/auth";
-import { AiError, withAiRequest } from "@/server/services/ai-coach";
+import { AiError, failureFromStop, withAiRequest } from "@/server/services/ai-coach";
 import { getQualityProduct, searchCategory } from "@/server/services/food-quality";
 import { OffUnavailableError } from "@/server/services/open-food-facts";
 import { logError } from "@/server/log";
@@ -78,7 +78,7 @@ export async function explainProductAction(code: unknown, focusInput: unknown = 
         output_config: { format: betaZodOutputFormat(productExplanationSchema) },
       }, options));
       const inputTokens = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
-      if (res.stop_reason === "refusal" || !res.parsed_output) throw new AiError("provider", "The AI couldn't explain this product. Please try again.", undefined, costMicros(model, tokenUsage(res.usage)));
+      if (res.stop_reason === "refusal" || !res.parsed_output) throw new AiError("provider", "The AI couldn't explain this product. Please try again.", undefined, costMicros(model, tokenUsage(res.usage)), failureFromStop(res.stop_reason));
       return { value: res.parsed_output, inputTokens, outputTokens: res.usage.output_tokens, costMicros: costMicros(model, tokenUsage(res.usage)), usage: res.usage };
     });
     const clip = (xs: string[]) => xs.map((x) => x.trim().slice(0, 300)).filter(Boolean).slice(0, 6);

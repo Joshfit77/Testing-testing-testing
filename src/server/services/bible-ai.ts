@@ -25,7 +25,7 @@ import { isDemoMode } from "@/server/demo";
 import { isAiConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
 import { logError } from "@/server/log";
-import { AiError, withAiRequest } from "@/server/services/ai-coach";
+import { AiError, FAILURE_COUNTED_NOTE, withAiRequest } from "@/server/services/ai-coach";
 import { hasFeature } from "@/lib/domain/plans";
 import { isCrisisMessage, safetyTextFor } from "@/lib/biblical-ai/answer";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
@@ -139,8 +139,10 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
   const passages = retrievePassages(question);
   // What the safety check cost, for a request that fails after it was sent (billedSoFar).
   let checkSpent = 0;
+  // A refusal or a cut-off answer counted past the day's free failures (migration 114): the member is told so.
+  let counted = false;
   try {
-    return await withAiRequest({ supabase: service, userId, plan, kind: "bible_study", tier: "fast", billedSoFar: () => checkSpent }, async ({ client, model }) => {
+    const result = await withAiRequest({ supabase: service, userId, plan, kind: "bible_study", tier: "fast", billedSoFar: () => checkSpent, onCounted: () => { counted = true; } }, async ({ client, model }) => {
       // The helper's own daily and monthly question limits, on top of the member's AI allowance.
       const { data: usageId, error: quotaError } = await service.rpc("reserve_bible_ai_usage", { p_user_id: userId, p_per_minute: limits.perMinute, p_daily: limits.daily, p_monthly: limits.monthly });
       if (quotaError) {
@@ -184,10 +186,10 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
         usage: msg.usage,
       };
       if (msg.stop_reason === "refusal") {
-        // Nothing is saved and the helper's own question count is given back; the provider call itself is still
-        // counted (it was answered, and billed).
+        // Nothing is saved and the helper's own question count is given back. The provider call is a "refused" failure
+        // (migration 114): given back for the first 10 in any 24 hours, then counted as an ordinary request.
         await service.from("bible_ai_usage").update({ status: "failed", model }).eq("id", usageId as number);
-        return { value: { ok: false, code: "refused", error: BIBLE_AI_REFUSAL } as BibleAskResult, ...usage };
+        return { value: { ok: false, code: "refused", error: BIBLE_AI_REFUSAL } as BibleAskResult, ...usage, failure: "refused" as const };
       }
       const raw = msg.content
         .filter((b) => b.type === "text")
@@ -213,8 +215,11 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
       ]);
       if (saved.error) logError("bible_ai.history", saved.error);
       if (metered.error) logError("bible_ai.usage", metered.error);
-      return { value: { ok: true, threadId, answer, citations, unverified: check.unverified } as BibleAskResult, ...usage };
+      // Cut off at the output limit (shown, marked incomplete): a "truncated" failure, as in the coach (migration 114).
+      return { value: { ok: true, threadId, answer, citations, unverified: check.unverified } as BibleAskResult, ...usage, failure: msg.stop_reason === "max_tokens" ? ("truncated" as const) : null };
     });
+    if (!counted) return result;
+    return result.ok ? { ...result, answer: `${result.answer}\n\n${FAILURE_COUNTED_NOTE}` } : { ...result, error: `${result.error} ${FAILURE_COUNTED_NOTE}` };
   } catch (err) {
     if (err instanceof AiError) return { ok: false, code: bibleCode(err.code), error: err.message };
     logError("bible_ai.call", err);

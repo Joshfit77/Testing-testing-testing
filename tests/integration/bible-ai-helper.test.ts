@@ -10,6 +10,8 @@ const available = await stackAvailable();
 const svc = serviceClient();
 let mock: Server;
 const requests: { system: string; messages: { role: string; content: string }[] }[] = [];
+/** The stand-in's next stop reason (a refusal, for the counted-failure test); then back to a full answer. */
+let nextStop: string | null = null;
 
 describe.skipIf(!available)("Bible study helper (server path)", () => {
   let user: TestUser;
@@ -20,6 +22,7 @@ describe.skipIf(!available)("Bible study helper (server path)", () => {
       req.on("data", (c) => (body += c));
       req.on("end", () => {
         requests.push(JSON.parse(body));
+        const stop = nextStop ?? "end_turn";
         res.setHeader("content-type", "application/json");
         res.end(
           JSON.stringify({
@@ -28,7 +31,7 @@ describe.skipIf(!available)("Bible study helper (server path)", () => {
             role: "assistant",
             model: "claude-haiku-5-5",
             content: [{ type: "text", text: "John 3:16 speaks of God's love. See also Psalm 151:2." }],
-            stop_reason: "end_turn",
+            stop_reason: stop,
             stop_sequence: null,
             usage: { input_tokens: 800, output_tokens: 40 },
           }),
@@ -47,6 +50,7 @@ describe.skipIf(!available)("Bible study helper (server path)", () => {
     await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", user.id);
   });
   afterAll(async () => {
+    nextStop = null;
     await deleteTestUser(user);
     await new Promise((r) => mock.close(r));
   });
@@ -81,5 +85,35 @@ describe.skipIf(!available)("Bible study helper (server path)", () => {
     const limited = results.find((r) => !r.ok);
     expect(limited).toMatchObject({ ok: false, code: "rate_limited" });
     expect(results.filter((r) => r.ok).length).toBeLessThanOrEqual(2);
+  });
+
+  it("a declined question counted past the day's free failures says so (migration 114, adversarial review)", async () => {
+    const { FAILURE_COUNTED_NOTE } = await import("@/server/services/ai-coach");
+    const { BIBLE_AI_REFUSAL } = await import("@/lib/bible/ai");
+    const other = await createTestUser("bible-ai-counted");
+    try {
+      await grantPlan(other, "pro");
+      await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", other.id);
+      // The first one declined is free: no note.
+      nextStop = "refusal";
+      const free = await askBible(other.id, "pro", "Tell me something about the Psalms?", crypto.randomUUID());
+      expect(free).toMatchObject({ ok: false, code: "refused" });
+      if (!free.ok) expect(free.error).not.toContain(FAILURE_COUNTED_NOTE);
+      // Ten free ones already used today (two minutes ago, so the per-minute limit isn't reached).
+      const earlier = new Date(Date.now() - 120_000).toISOString();
+      await svc.from("ai_returned_requests").insert(Array.from({ length: 10 }, () => ({ user_id: other.id, kind: "bible_study", charge_micros: 1_000, failure_kind: "refused", created_at: earlier })));
+      const counted = await askBible(other.id, "pro", "Tell me more about the Psalms?", crypto.randomUUID());
+      expect(counted).toMatchObject({ ok: false, code: "refused" });
+      if (!counted.ok) {
+        expect(counted.error).toContain(FAILURE_COUNTED_NOTE);
+        expect(counted.error.startsWith(BIBLE_AI_REFUSAL)).toBe(true);
+      }
+      const rows = (await svc.from("ai_usage_events").select("failure_kind").eq("user_id", other.id)).data ?? [];
+      expect(rows).toEqual([{ failure_kind: "refused" }]);
+    } finally {
+      nextStop = null;
+      await svc.from("ai_returned_requests").delete().eq("user_id", other.id);
+      await deleteTestUser(other);
+    }
   });
 });

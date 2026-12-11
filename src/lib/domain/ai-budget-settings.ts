@@ -270,6 +270,22 @@ export function parseBudgetSettingsInput(form: Record<string, unknown>, ceilings
   };
 }
 
+/**
+ * The provider-incident switch on the admin AI budget page (migration 114, docs/phase-5/FAILED-REQUEST-PROTECTION.md):
+ * declare an incident for 1 to 72 hours, during which no failed AI request counts against any member, or end one (0).
+ */
+export function parseFailureIncidentInput(form: Record<string, unknown>): ParseResult<{ hours: number; reason: string }> {
+  const errors: Record<string, string> = {};
+  const raw = typeof form.hours === "string" ? form.hours.trim() : "";
+  const hours = /^\d{1,2}$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isInteger(hours) || hours < 0 || hours > 72) errors.hours = "Enter a whole number of hours from 1 to 72, or 0 to end the incident.";
+  const reason = parseReason(form.reason);
+  if (!reason) errors.reason = "Say why (5 to 500 characters). It is kept in the audit log.";
+  if (form.confirm !== "yes") errors.confirm = "Tick the box to confirm.";
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { hours, reason: reason! } };
+}
+
 export function parseEmergencyStopInput(form: Record<string, unknown>): ParseResult<{ stop: boolean; reason: string }> {
   const errors: Record<string, string> = {};
   const stop = form.stop === "on" ? true : form.stop === "off" ? false : null;

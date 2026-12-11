@@ -416,10 +416,20 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     await setFlag(true);
     const last = async () => (await svc.from("bible_ai_usage").select("status, feature").eq("user_id", pro.id).order("created_at", { ascending: false }).limit(1).single()).data!;
     queue = [{ title: "Grace", objective: "Understand grace.", days: [], __delay: 1500 }];
+    // Migration 114 (adversarial review): a deadline is the system's time-out, never a cancel by the member, so it isn't
+    // counted even when the member has already used the day's 10 free failures their own requests can cause.
+    await svc.from("ai_returned_requests").delete().eq("user_id", pro.id);
+    await svc.from("ai_returned_requests").insert(Array.from({ length: 10 }, () => ({ user_id: pro.id, kind: "bible_study", charge_micros: 1_000, failure_kind: "refused" })));
+    const countedBefore = (await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id).not("failure_kind", "is", null)).count ?? 0;
     const timedOut = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Understanding grace", days: 7, requestId: crypto.randomUUID(), signal: AbortSignal.timeout(300) });
     expect(timedOut).toMatchObject({ ok: false, code: "timeout" });
     if (!timedOut.ok) expect(timedOut.error).toMatch(/wasn't counted/);
     expect(await last()).toMatchObject({ status: "failed", feature: "study_plan" });
+    expect((await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id).not("failure_kind", "is", null)).count ?? 0).toBe(countedBefore);
+    const kinds = ((await svc.from("ai_returned_requests").select("failure_kind").eq("user_id", pro.id)).data ?? []).map((r) => r.failure_kind);
+    expect(kinds.filter((k) => k === "timeout")).toHaveLength(1);
+    expect(kinds).not.toContain("cancelled");
+    await svc.from("ai_returned_requests").delete().eq("user_id", pro.id);
     queue = [{ title: "Grace", objective: "Understand grace.", days: [], __delay: 1500 }];
     const ctrl = new AbortController();
     setTimeout(() => ctrl.abort(), 300);
@@ -512,19 +522,36 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     if (!study.ok) expect(study.error.startsWith(SAFETY_TEXT)).toBe(true);
   });
 
-  it("a study on a crisis topic shows the fixed crisis guidance; a refused study counts; a study sent twice at once is saved once", async () => {
+  it("a study on a crisis topic shows the fixed crisis guidance; refused studies are free up to the daily limit, then count; a study sent twice at once is saved once", async () => {
     await setFlag(true);
     const days = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, title: `Day ${d}`, readings: [d % 2 ? "Psalm 34:17-18" : "Psalm 23"], explanation: "The Lord is near.", questions: ["Where is God in this?"] }));
     queue = [{ title: "Hope", objective: "Find hope in God.", days }];
     const crisis = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: crypto.randomUUID() });
     expect(crisis, JSON.stringify(crisis)).toMatchObject({ ok: true });
     if (crisis.ok) expect(crisis.study.safety).toMatch(/988/);
-    // A refusal is counted (status "cancelled"), as for questions, so refusals can't be provoked for free.
+    // A refusal is a failure the member's request can cause (migration 114): given back for the first 10 in any 24
+    // hours (not counted: status "failed"), then counted like any request (status "cancelled", with a note saying so),
+    // so refusals can't be provoked for free without limit.
+    const { FAILURE_COUNTED_NOTE } = await import("@/server/services/ai-coach");
+    const cancelled = async () => (await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id).eq("status", "cancelled")).count ?? 0;
+    await svc.from("ai_returned_requests").delete().eq("user_id", pro.id);
     queue = [{ __stop: "refusal", title: "x", objective: "x", days }];
-    const before = await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id).eq("status", "cancelled");
-    expect(await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Something refused", days: 7, requestId: crypto.randomUUID() })).toMatchObject({ ok: false, code: "refused" });
-    const after = await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id).eq("status", "cancelled");
-    expect((after.count ?? 0) - (before.count ?? 0)).toBe(1);
+    const before = await cancelled();
+    const freeRefusal = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Something refused", days: 7, requestId: crypto.randomUUID() });
+    expect(freeRefusal).toMatchObject({ ok: false, code: "refused" });
+    if (!freeRefusal.ok) expect(freeRefusal.error).not.toContain(FAILURE_COUNTED_NOTE);
+    expect(await cancelled()).toBe(before);
+    const given = (await svc.from("ai_returned_requests").select("user_id, kind, charge_micros, failure_kind").eq("user_id", pro.id)).data ?? [];
+    expect(given).toHaveLength(1);
+    expect(given[0]).toMatchObject({ failure_kind: "refused" });
+    // Nine more given back today: the next refusal is the 11th, and counts.
+    expect((await svc.from("ai_returned_requests").insert(Array.from({ length: 9 }, () => ({ ...given[0] })))).error).toBeNull();
+    queue = [{ __stop: "refusal", title: "x", objective: "x", days }];
+    const countedRefusal = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Something refused again", days: 7, requestId: crypto.randomUUID() });
+    expect(countedRefusal).toMatchObject({ ok: false, code: "refused" });
+    if (!countedRefusal.ok) expect(countedRefusal.error).toContain(FAILURE_COUNTED_NOTE);
+    expect((await cancelled()) - before).toBe(1);
+    await svc.from("ai_returned_requests").delete().eq("user_id", pro.id);
     // Two identical requests at once (G2(b), migration 109): generated and counted once. The second is told the study
     // is being prepared, and the same id sent again afterwards gets the saved study.
     queue = [{ title: "Prayer", objective: "Learn to pray.", days, __delay: 300 }];

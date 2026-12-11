@@ -108,16 +108,18 @@ describe.skipIf(!available)("one request id, one charge (claim_ai_request)", asy
     expect(await returned()).toEqual([{ kind: "bible_study", charge_micros: 2_000 }]);
   });
 
-  it("an attempt whose server died and that the stale cleanup closed (charged at its estimate) is given back too", async () => {
+  it("an attempt whose server died and that the stale cleanup closed is given back once, never twice", async () => {
     await clear();
     const requestId = crypto.randomUUID();
     const dead = await hold();
     expect(outcomes(await claim(dead, requestId))).toEqual(["claimed"]);
     await ageBy(dead, 600);
-    // This reservation's stale cleanup closes the dead hold at its estimate, as it does today.
+    // This reservation's stale cleanup closes the dead hold. Since migration 114 it gives it back to the member
+    // (recorded as the system's failure, its estimate kept in the app's spend) instead of charging it.
     const retry = await hold();
-    expect((await rows()).find((x) => x.id === dead)).toMatchObject({ cost_micros: 2_000 });
-    expect((await rows()).find((x) => x.id === dead)?.finalized_at).not.toBeNull();
+    expect((await rows()).find((x) => x.id === dead)).toBeUndefined();
+    expect(await returned()).toEqual([{ kind: "bible_study", charge_micros: 2_000 }]);
+    // The retry's claim finds nothing more to give back.
     expect(outcomes(await claim(retry, requestId))).toEqual(["claimed"]);
     expect((await rows()).map((x) => x.id)).toEqual([retry]);
     expect(await returned()).toEqual([{ kind: "bible_study", charge_micros: 2_000 }]);

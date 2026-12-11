@@ -10,7 +10,7 @@ vi.mock("@/server/log", () => ({ logInfo: (scope: string) => logs.info.push(scop
 
 const { aiBudgetConfig, resolveAiBudget, resetAiBudgetCountCache, SETTINGS_TTL_MS } = await import("@/server/services/ai-budget");
 const { appWideMonthlyBudget } = await import("@/lib/domain/ai-economics");
-const { deploymentCeilings, effectiveBudgetSettings, parseBudgetSettingsInput, parseEmergencyStopInput, settingsRowFrom, AI_BUDGET_SETTING_DEFAULTS } = await import("@/lib/domain/ai-budget-settings");
+const { deploymentCeilings, effectiveBudgetSettings, parseBudgetSettingsInput, parseEmergencyStopInput, parseFailureIncidentInput, settingsRowFrom, AI_BUDGET_SETTING_DEFAULTS } = await import("@/lib/domain/ai-budget-settings");
 type Row = import("@/lib/domain/ai-budget-settings").AiBudgetSettingsRow;
 
 /**
@@ -294,5 +294,18 @@ describe("resolveAiBudget with the administrator settings", () => {
     // 1 December: the month boundary resets the count (and the monthly budget row is the new month's).
     expect(await resolveAiBudget(new Date("2026-12-01T00:00:00Z"), failing, read)).toMatchObject({ mode: "fixed", fallback: "count_unavailable" });
     expect((await resolveAiBudget(new Date("2026-12-01T00:00:01Z"), counter(3), read)).globalMonthlyMicros).toBe(100_000_000);
+  });
+});
+
+describe("provider-incident switch (migration 114)", () => {
+  it("accepts 0 to 72 whole hours with a reason and a ticked confirmation, and nothing else", () => {
+    expect(parseFailureIncidentInput({ hours: "6", reason: "Provider status page reports errors", confirm: "yes" })).toEqual({ ok: true, value: { hours: 6, reason: "Provider status page reports errors" } });
+    expect(parseFailureIncidentInput({ hours: "0", reason: "Provider recovered", confirm: "yes" })).toEqual({ ok: true, value: { hours: 0, reason: "Provider recovered" } });
+    expect(parseFailureIncidentInput({ hours: "72", reason: "Long outage", confirm: "yes" }).ok).toBe(true);
+    for (const hours of ["73", "-1", "1.5", "", "abc", "100", undefined]) {
+      expect(parseFailureIncidentInput({ hours, reason: "Long outage", confirm: "yes" }).ok).toBe(false);
+    }
+    expect(parseFailureIncidentInput({ hours: "6", reason: "no", confirm: "yes" }).ok).toBe(false);
+    expect(parseFailureIncidentInput({ hours: "6", reason: "Provider errors", confirm: "" }).ok).toBe(false);
   });
 });

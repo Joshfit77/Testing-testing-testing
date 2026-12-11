@@ -23,7 +23,7 @@ import {
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { serverEnv } from "@/server/env";
 import { logError, logInfo } from "@/server/log";
-import { AiError, withAiRequest } from "@/server/services/ai-coach";
+import { AiError, failureFromStop, withAiRequest } from "@/server/services/ai-coach";
 import { getNutritionDaily } from "@/server/services/progress";
 import { fromHealthPlatform, healthAiSharingAllowed } from "@/lib/domain/health-ai-sharing";
 import { listSleepSessions, listSleepStages } from "@/server/services/sleep";
@@ -147,7 +147,7 @@ async function aiAnalysis(supabase: SupabaseClient, userId: string, plan: Plan, 
         output_config: { format: betaZodOutputFormat(reportAnalysisSchema) },
       }, options));
       const inputTokens = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
-      if (res.stop_reason === "refusal" || !res.parsed_output) throw new AiError("provider", "No analysis returned.", undefined, costMicros(model, tokenUsage(res.usage)));
+      if (res.stop_reason === "refusal" || !res.parsed_output) throw new AiError("provider", "No analysis returned.", undefined, costMicros(model, tokenUsage(res.usage)), failureFromStop(res.stop_reason));
       return { value: { analysis: res.parsed_output, model }, inputTokens, outputTokens: res.usage.output_tokens, costMicros: costMicros(model, tokenUsage(res.usage)), usage: res.usage };
     });
   } catch (err) {

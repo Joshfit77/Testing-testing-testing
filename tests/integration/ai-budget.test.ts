@@ -215,17 +215,21 @@ describe.skipIf(!available)("AI spending caps", () => {
     await Promise.all([clear(a), clear(b)]);
   });
 
-  it("closes a request whose server died, charging its estimate so the hold doesn't leak", async () => {
+  it("closes a request whose server died: its estimate goes into the app's spend so the hold doesn't leak, and the member gets it back", async () => {
     await clear(a);
+    await svc.from("ai_returned_requests").delete().eq("user_id", a.id);
     await resetMonth(1_000_000_000);
     await svc.from("ai_budget_months").update({ reserved_micros: 5000 }).eq("month", month);
     const old = new Date(Date.now() - 10 * 60_000).toISOString();
     const { data: stuck } = await svc.from("ai_usage_events").insert({ user_id: a.id, kind: "chat", model_tier: "fast", reserved_micros: 5000, created_at: old }).select("id").single();
     expect((await reserve(b, { p_estimate_micros: 0 })).error).toBeNull();
-    const { data: row } = await svc.from("ai_usage_events").select("cost_micros, finalized_at").eq("id", stuck!.id).single();
-    expect(row).toMatchObject({ cost_micros: 5000 });
-    expect(row!.finalized_at).not.toBeNull();
+    // Migration 114: a server dying is never the member's doing, so the request is given back (it used to be charged
+    // at its estimate) and recorded as the system's failure.
+    expect((await svc.from("ai_usage_events").select("id").eq("id", stuck!.id)).data).toEqual([]);
+    const kept = (await svc.from("ai_returned_requests").select("kind, failure_kind, charge_micros").eq("user_id", a.id)).data ?? [];
+    expect(kept).toEqual([{ kind: "chat", failure_kind: "server_died", charge_micros: 5000 }]);
     expect(await monthRow()).toMatchObject({ spent_micros: 5000, reserved_micros: 0 });
+    await svc.from("ai_returned_requests").delete().eq("user_id", a.id);
     await Promise.all([clear(a), clear(b)]);
   });
 

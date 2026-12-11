@@ -74,17 +74,41 @@ export type AiErrorCode =
   /** A failure outside the coach's own checks (a database error, a defect), when a safety notice must still be shown. */
   | "server";
 
+/**
+ * What went wrong with a request that failed for the member (migration 114, docs/phase-5/FAILED-REQUEST-PROTECTION.md).
+ * - The system's: timeout, unreadable, invalid_output (no usable answer, or a draft that failed the app's checks),
+ *   provider_error, server_died, unknown. Never counted against the member.
+ * - The member's own request can cause: refused, truncated (cut off at the output limit), cancelled. Given back for the
+ *   first 10 in any 24 hours; from the 11th each counts as an ordinary request (never refused), except during a
+ *   provider incident an administrator declares. A deadline that passed is a timeout, never a cancel.
+ * - rerouted: a coach draft answered in chat because of a safety topic; not a failure.
+ * The database makes the decision (release_ai_usage), under the member's lock.
+ */
+export type FailureKind = "timeout" | "unreadable" | "invalid_output" | "provider_error" | "server_died" | "unknown" | "refused" | "truncated" | "cancelled" | "rerouted";
+
+/** A failed structured request, by its stop reason: declined, cut off at its output limit, or otherwise unusable. */
+export function failureFromStop(stopReason: string | null | undefined): FailureKind {
+  return stopReason === "refusal" ? "refused" : stopReason === "max_tokens" ? "truncated" : "invalid_output";
+}
+
+/** Told to a member when a failed request was counted (past the day's free failures). */
+export const FAILURE_COUNTED_NOTE = "This attempt counted toward your monthly AI requests, because many of your recent requests ended without a full answer.";
+
 export class AiError extends Error {
+  /** Set when the failure was counted against the member's allowance (release_ai_usage said "counted"). */
+  countedFailure = false;
   constructor(
     public code: AiErrorCode,
     message: string,
     public retryAfterSeconds?: number,
     /**
      * What the provider billed for a request that still failed for the member (a refusal, an answer cut short), in
-     * micro-USD. The member isn't counted or charged for it; it goes into the app's own spend figures so the global
-     * budget sees real cost (withAiRequest).
+     * micro-USD. It goes into the app's own spend figures so the global budget sees real cost (withAiRequest); whether
+     * the member is also counted for it depends on `failureKind` (migration 114).
      */
     public billedMicros?: number,
+    /** What went wrong, when the provider answered but the answer can't be used (withAiRequest passes it on). */
+    public failureKind?: FailureKind,
   ) {
     super(message);
     this.name = "AiError";
@@ -308,6 +332,11 @@ async function reserveUsage(
       throw new AiError("budget_global", "AI features are paused for everyone for the rest of this month. Everything else in the app keeps working as usual.");
     }
     if (msg.includes("ai_busy")) throw new AiError("busy", "The AI coach is busy right now. Please try again in a minute.", 30);
+    // Migration 114: many billed failures of the system's kind for this member alone, outside a provider incident.
+    if (msg.includes("ai_failures_slow_down")) {
+      logError("ai.failures_slow_down", new Error("New AI requests paused for a member after repeated failed requests"), { kind });
+      throw new AiError("rate_limited", "Several of your recent AI requests couldn't be completed, so new ones are paused for a little while. None of them counted against your allowance. Please try again later.", 900);
+    }
     if (msg.includes("ai_rate_limited")) throw new AiError("rate_limited", "You're sending messages quickly — please wait a moment.", 60);
     if (msg.includes("ai_quota_plan_member_budget"))
       throw new AiError("quota", `A program generation needs an advanced request, and the rest of this month's allowance is needed for your standard requests. Advanced requests renew on ${renews}.`);
@@ -389,19 +418,26 @@ async function noteBudgetExhausted(period: "day" | "month", budgetMicros: number
 }
 
 /**
- * Give back a reservation when the request failed, so members aren't charged or counted for errors. `chargeMicros` is
- * what the provider may still have billed (completed tool rounds, or a request cut off after it was sent): it goes into
- * the global accounting only, never the member's.
+ * Close a reservation whose request failed. `chargeMicros` is what the provider may still have billed (completed tool
+ * rounds, or a request cut off after it was sent): it always goes into the app's spend figures. `failure` says what
+ * went wrong (migration 114): the database gives the request back to the member ("given_back"), or, for a failure the
+ * member's own request can cause past the day's free ones and outside a provider incident, counts it as an ordinary
+ * request ("counted"). "closed": the hold was already closed; "error": the database call failed (the hold is given
+ * back later by the stale-hold cleanup).
  */
-async function releaseUsage(usageId: string, chargeMicros = 0) {
-  const { data, error } = await getServiceSupabase().rpc("release_ai_usage", { p_usage_id: usageId, p_charge_micros: Math.max(0, Math.ceil(chargeMicros)) });
+async function releaseUsage(usageId: string, chargeMicros = 0, failure?: FailureKind): Promise<"given_back" | "counted" | "closed" | "error"> {
+  const { data, error } = await getServiceSupabase().rpc("release_ai_usage", { p_usage_id: usageId, p_charge_micros: Math.max(0, Math.ceil(chargeMicros)), p_failure_kind: failure ?? null });
   if (error) {
     logError("ai.usage_release", error);
-    return;
+    return "error";
   }
+  const rows = (data as ({ outcome: string } & BudgetAlert)[] | null) ?? [];
   // What the provider still billed can cross a threshold too (migration 081 returns it).
-  const alerts = (data as BudgetAlert[] | null) ?? [];
+  const alerts = rows.filter((r) => r.outcome === "alert").map(({ outcome: _o, ...a }) => a);
   if (alerts.length) await notifyBudgetAlerts(alerts);
+  const outcome = rows.find((r) => r.outcome === "given_back" || r.outcome === "counted")?.outcome as "given_back" | "counted" | undefined;
+  if (outcome === "counted") logInfo("ai.failure_counted", { failure: failure ?? "unknown" });
+  return outcome ?? "closed";
 }
 
 /**
@@ -489,6 +525,11 @@ function deadlinePassed(signal: AbortSignal | undefined): boolean {
   return Boolean(signal?.aborted) && (signal?.reason as { name?: string } | undefined)?.name === "TimeoutError";
 }
 
+/** Said when the member stopped a request; with the line saying it counted when it did (migration 114). */
+function cancelledMessage(counted: boolean): string {
+  return counted ? `The request was cancelled. ${FAILURE_COUNTED_NOTE}` : "The request was cancelled.";
+}
+
 const REFUSAL_REPLY ="I can't help with that request. I'm happy to help with training, technique, recovery or general nutrition questions instead.";
 
 interface ChatLoopResult {
@@ -497,6 +538,8 @@ interface ChatLoopResult {
   /** Every round's usage added up (uncached input, cache reads and writes, output). */
   usage: TokenUsage;
   costMicros: number;
+  /** The model declined ("refused") or was cut off at its output limit ("truncated"): migration 114. */
+  failure: FailureKind | null;
 }
 
 /** Smallest output a final answer round gets when the request's ceiling is nearly reached. */
@@ -543,6 +586,8 @@ async function runChatLoop(params: {
   let usage: TokenUsage = ZERO_USAGE;
   let cost = 0;
   let jsonRetries = 0;
+  // Cut off at the output limit: the reply is kept with a note, and the request is a "truncated" failure (migration 114).
+  let truncated = false;
   // Input cost of the previous round: the next round sends at least as much, so it is what the next round's input is
   // expected to cost when sizing its output.
   let lastInputMicros = 0;
@@ -609,7 +654,7 @@ async function runChatLoop(params: {
       onEvent({ type: "reset" });
       const refused = crisis ? CRISIS_REPLIES[crisis] : REFUSAL_REPLY;
       if (crisis) params.onEvent({ type: "text", delta: refused });
-      return { reply: refused, proposal: null, usage, costMicros: cost };
+      return { reply: refused, proposal: null, usage, costMicros: cost, failure: "refused" };
     }
     const text = message.content
       .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
@@ -625,12 +670,16 @@ async function runChatLoop(params: {
     const turn = assistantTurn(message.content);
     const toolUses = turn.toolUses;
     if (!toolUses.length) {
-      if (message.stop_reason === "max_tokens") texts.push("_(Response shortened — ask me to continue.)_");
+      if (message.stop_reason === "max_tokens") {
+        texts.push("_(Response shortened — ask me to continue.)_");
+        truncated = true;
+      }
       break;
     }
     if (message.stop_reason === "max_tokens") {
       // A truncated tool input can still parse; never run it.
       texts.push("_(I ran out of room while checking your data — please ask again, maybe more specifically.)_");
+      truncated = true;
       break;
     }
 
@@ -653,9 +702,9 @@ async function runChatLoop(params: {
     const checked = enforceCrisisReply(guarded.text, crisis);
     if (checked.replaced) logInfo("ai.crisis_reply", { category: crisis, reasons: checked.reasons.join(", ") });
     params.onEvent({ type: "text", delta: checked.text });
-    return { reply: checked.text, proposal: null, usage, costMicros: cost };
+    return { reply: checked.text, proposal: null, usage, costMicros: cost, failure: (truncated ? "truncated" : null) };
   }
-  return { reply: guarded.text, proposal: toolCtx.proposal, usage, costMicros: cost };
+  return { reply: guarded.text, proposal: toolCtx.proposal, usage, costMicros: cost, failure: (truncated ? "truncated" : null) };
 }
 
 /** The member's own words in a request's messages (not tool results): where a code they ask to have written comes from. */
@@ -932,10 +981,13 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       check = await runSafetyModelCheck({ client: answerer.client, model: coachModelIds(process.env).fast, assistant: "coach", message, earlier: earlierAsked, signal: params.signal });
       timedCheck.done();
     } catch (err) {
-      // Only a cancel reaches here (the check itself never throws otherwise); the check may have been billed.
-      await releaseUsage(reservation.usageId, safetyCheckWorstCaseMicros(coachModelIds(process.env).fast));
+      // Only an aborted signal reaches here (the check itself never throws otherwise); the check may have been billed.
+      // The route's signal is a deadline, so this is normally a time-out (the system's), never charged to the member.
+      const timedOut = deadlinePassed(params.signal);
+      const outcome = await releaseUsage(reservation.usageId, safetyCheckWorstCaseMicros(coachModelIds(process.env).fast), timedOut ? "timeout" : "cancelled");
       await removeTurn();
-      throw err instanceof Anthropic.APIUserAbortError ? new AiError("provider", "The request was cancelled.") : err;
+      if (timedOut) throw new AiError("provider", TIMEOUT_MESSAGE);
+      throw err instanceof Anthropic.APIUserAbortError ? new AiError("provider", cancelledMessage(outcome === "counted")) : err;
     }
     safetyCost = check.costMicros;
     const merged = withModelCategories(screen, check.categories);
@@ -947,7 +999,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       // A program was about to be drafted, but the safety topic comes first: the draft's reservation is given back (the
       // check's cost goes into the app's figures, not the member's) and the message is answered in chat.
       if (screen.holdDraft && mode === "plan") {
-        await releaseUsage(reservation.usageId, safetyCost);
+        await releaseUsage(reservation.usageId, safetyCost, "rerouted");
         safetyCost = 0;
         mode = "chat";
         note = heldDraftNote(screen);
@@ -1006,6 +1058,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
   let proposal: AiPlanProposal | CoachProposal | null = null;
   let turnUsage: TokenUsage = ZERO_USAGE;
   let cost = 0;
+  // A billed request that ended without a full answer (migration 114): given back to the member, or counted.
+  let failure: FailureKind | null = null;
   const meter = { costMicros: 0 };
   try {
     if (mode === "chat") {
@@ -1018,6 +1072,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       proposal = r.proposal;
       turnUsage = r.usage;
       cost = r.costMicros;
+      failure = r.failure;
     } else {
       onEvent({ type: "status", text: "Drafting your plan — this can take a little while…" });
       // In a fixed order, so the catalog is the same text on every draft (a cache entry is matched byte for byte).
@@ -1042,8 +1097,10 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       timedPlan.done(turnUsage);
       cost = costMicros(model, turnUsage);
       if (res.stop_reason === "refusal") {
+        failure = "refused";
         reply = "I can't create a plan for that request. Try describing your goal, schedule and equipment, and I'll draft one.";
       } else if (!res.parsed_output) {
+        failure = failureFromStop(res.stop_reason);
         reply = "I couldn't produce a complete plan that time. Please try again, perhaps with a simpler request.";
       } else {
         const validation = validateAiPlan(res.parsed_output.plan, knownSlugs);
@@ -1053,6 +1110,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
           const reviewed = reviewAiPlan(validation.plan, catalogEntries, planMemberFromSnapshot(context.snapshot));
           const blocking = reviewed.review.checks.filter((c) => c.level === "block");
           if (blocking.length) {
+            // The app's own checks stopped the draft: the system's failure, never counted against the member.
+            failure = "invalid_output";
             logError("ai.plan_checks", new Error(blocking.map((c) => c.code).join(" | ")));
             reply = `I drafted a plan, but it didn't pass our checks, so I haven't shown it: ${blocking.map((c) => c.message).join(" ")} Please ask again, perhaps with fewer days or shorter sessions.`;
           } else {
@@ -1060,6 +1119,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
             reply = guardCalories(redactMemberCodes(res.parsed_output.reply.trim(), memberCodes(memberMessageTexts(messages))), calorieOptions).text;
           }
         } else {
+          failure = "invalid_output";
           logError("ai.plan_validation", new Error(validation.errors.slice(0, 3).join(" | ")));
           reply = "I drafted a plan, but it didn't pass our safety and format checks, so I haven't shown it. Please try again.";
         }
@@ -1070,11 +1130,17 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     // duplicate it. Rounds that completed, and a request cut off after it was sent, may still be billed: that goes
     // into the global accounting (not the member's).
     const cutOff = deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError;
-    await releaseUsage(reservation.usageId, safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0));
+    // What went wrong (migration 114): only a cancel is the member's doing; the rest are the system's.
+    const failed: FailureKind = deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError ? "timeout"
+      : err instanceof Anthropic.APIUserAbortError ? "cancelled"
+      : err instanceof Anthropic.APIError ? "provider_error"
+      : err instanceof Anthropic.AnthropicError ? "unreadable"
+      : "unknown";
+    const released = await releaseUsage(reservation.usageId, safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0), failed);
     await removeTurn();
     // The route's deadline passed, or one provider request ran out its own time: said as such (not "cancelled").
     if (deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError) throw new AiError("provider", TIMEOUT_MESSAGE);
-    if (err instanceof Anthropic.APIUserAbortError) throw new AiError("provider", "The request was cancelled.");
+    if (err instanceof Anthropic.APIUserAbortError) throw new AiError("provider", cancelledMessage(released === "counted"));
     if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
       logError("ai.provider_auth", err, { status: err.status ?? null });
       throw new AiError("not_configured", "The AI coach isn't configured correctly on this server (the AI provider rejected its key).");
@@ -1093,8 +1159,13 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     throw err;
   }
 
-  // Counted before anything else can fail.
-  await finalizeUsage(reservation.usageId, model, turnUsage, cost + safetyCost, startedAt, answerer.source);
+  // Counted (or, for a reply that ended without a full answer, given back: migration 114) before anything else can fail.
+  let counted = true;
+  if (failure) {
+    const outcome = await releaseUsage(reservation.usageId, cost + safetyCost, failure);
+    counted = outcome === "counted";
+    if (counted) reply = reply ? `${reply}\n\n_${FAILURE_COUNTED_NOTE}_` : `_${FAILURE_COUNTED_NOTE}_`;
+  } else await finalizeUsage(reservation.usageId, model, turnUsage, cost + safetyCost, startedAt, answerer.source);
   try {
     // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
     const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
@@ -1124,7 +1195,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       conversationId,
       userMessage: userRow as CoachMessage,
       assistantMessage: assistantRow as CoachMessage,
-      usage: { used: usage.chatUsed + 1, limit: usage.chatLimit },
+      usage: { used: usage.chatUsed + (counted ? 1 : 0), limit: usage.chatLimit },
     };
   } finally {
     // The attempt has ended and been counted: its request id is let go (a retry of a saved reply is answered from it).
@@ -1165,12 +1236,24 @@ export async function withAiRequest<T>(
      * claim is still held: the caller lets it go (forgetRequestId) once the result is saved or it has none.
      */
     requestId?: string | null;
+    /**
+     * The request's signal, when it has one (Biblical AI). A request stopped because its deadline passed
+     * (AbortSignal.timeout) is a time-out, the system's failure (migration 114), never a cancel by the member.
+     */
+    signal?: AbortSignal;
+    /** Told when a failure the member's request caused was counted past the day's free ones (migration 114). */
+    onCounted?: () => void;
   },
   /**
    * `downgradeReason`: why the larger model asked for was not used (null when it was, or was not asked for).
    * `source`: what answers this request (answererFor): "simulated" when the demo's script does.
    */
-  run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null; source: AnswerSource }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null }>,
+  /**
+   * `failure`, on a result: the value is still returned, but the request ended without what was asked for (Biblical AI:
+   * no usable answer, so the passages-only fallback is shown; a study with no plan): closed as that failure (migration
+   * 114) instead of counted.
+   */
+  run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null; source: AnswerSource }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null; failure?: FailureKind | null }>,
 ): Promise<T> {
   // Consent first: a member who hasn't allowed AI use is told so, and their request doesn't count against the rate limit.
   const { data: consent } = await params.supabase.from("profiles").select("ai_data_consent_at").eq("id", params.userId).maybeSingle();
@@ -1194,7 +1277,7 @@ export async function withAiRequest<T>(
   }
   const model = coachModelIds(process.env)[reservation.tier];
   const startedAt = Date.now();
-  let result: { value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null };
+  let result: { value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null; failure?: FailureKind | null };
   try {
     result = await run({ client: answerer.client, model, tier: reservation.tier, downgradeReason: reservation.downgradeReason, source: answerer.source });
   } catch (err) {
@@ -1208,17 +1291,44 @@ export async function withAiRequest<T>(
     const soFar = Number(params.billedSoFar?.() ?? 0);
     const billed = Math.max(reported, Number.isFinite(soFar) ? Math.max(0, soFar) : 0);
     const charge = billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0);
+    // What went wrong (migration 114): the feature says so for an answer it couldn't use; otherwise read from the error.
+    // A deadline that passed is a time-out whatever the SDK threw (it reports an aborted signal as a user abort).
+    const timedOut = deadlinePassed(params.signal);
+    const failed: FailureKind = err instanceof AiError && err.failureKind ? err.failureKind
+      : timedOut || err instanceof Anthropic.APIConnectionTimeoutError ? "timeout"
+      : err instanceof Anthropic.APIUserAbortError ? "cancelled"
+      : unreadable ? "unreadable"
+      : err instanceof Anthropic.APIError ? "provider_error"
+      : "unknown";
+    let counted = false;
     if (charge > 0 && params.chargeMember?.(err)) {
       await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt, answerer.source);
       // Charged without a result: the same id sent again is a new request, charged again (it is never given back).
       await forgetRequestId(params.userId, params.requestId);
-    } else await releaseUsage(reservation.usageId, charge);
+    } else {
+      const outcome = await releaseUsage(reservation.usageId, charge, failed);
+      if (outcome === "counted") {
+        counted = true;
+        params.onCounted?.();
+        await forgetRequestId(params.userId, params.requestId);
+        if (err instanceof AiError) {
+          err.countedFailure = true;
+          // The feature's own message, plus the line saying it counted (Biblical AI's internal codes are mapped later).
+          if (err.message !== "refused" && err.message !== "aborted") err.message = `${err.message} ${FAILURE_COUNTED_NOTE}`;
+        }
+      }
+    }
     if (err instanceof AiError) throw err;
     if (unreadable) {
       logError("ai.unreadable_output", err, { kind: params.kind });
       throw new AiError("provider", "The AI's answer couldn't be read. Please try again.");
     }
-    if (err instanceof Anthropic.APIUserAbortError) throw new AiError("provider", "The request was cancelled.");
+    if (timedOut) throw new AiError("provider", "The AI took too long to answer. Please try again.");
+    if (err instanceof Anthropic.APIUserAbortError) {
+      const cancelled = new AiError("provider", cancelledMessage(counted));
+      cancelled.countedFailure = counted;
+      throw cancelled;
+    }
     if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
       logError("ai.provider_auth", err, { status: err.status ?? null });
       throw new AiError("not_configured", "The AI service isn't configured correctly on this server.");
@@ -1235,6 +1345,13 @@ export async function withAiRequest<T>(
   // priced as uncached input (an over-estimate, never an under-estimate).
   const tokens: TokenUsage = result.usage ? tokenUsage(result.usage) : { input: result.inputTokens, cacheWrite: 0, cacheRead: 0, output: result.outputTokens };
   const cost = result.usage ? costMicros(model, tokens) : (result.costMicros ?? costMicros(model, tokens));
-  await finalizeUsage(reservation.usageId, model, tokens, cost, startedAt, answerer.source);
+  if (result.failure) {
+    // Delivered, but not what was asked for (migration 114): given back to the member, or counted past the free ones.
+    const outcome = await releaseUsage(reservation.usageId, cost, result.failure);
+    if (outcome === "counted") {
+      params.onCounted?.();
+      await forgetRequestId(params.userId, params.requestId);
+    }
+  } else await finalizeUsage(reservation.usageId, model, tokens, cost, startedAt, answerer.source);
   return result.value;
 }

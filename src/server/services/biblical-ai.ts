@@ -31,7 +31,7 @@ import { isAiConfigured } from "@/server/env";
 import { isFlagOn } from "@/server/flags";
 import { logError, logInfo } from "@/server/log";
 import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
-import { AiError, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
+import { AiError, FAILURE_COUNTED_NOTE, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import type { DowngradeReason } from "@/lib/domain/ai-allowance";
 import { bibleAiBlocked } from "@/server/services/bible-ai";
 import { coachModelIds } from "@/lib/coach/routing";
@@ -269,10 +269,25 @@ function codeOf(err: AiError): BiblicalAiCode {
 
 const UNAVAILABLE = "Biblical AI is temporarily unavailable. The Bible is free to read and search.";
 
-/** Stopped by the member (not by running out of time), or declined by the model: both count toward the member's limits. */
-function stoppedByMember(signal: AbortSignal | undefined, err: unknown): boolean {
+/**
+ * Stopped by the member after the question was sent (not by running out of time): charged, and counted toward the
+ * member's Biblical AI limits. A question the model declined is instead given back like any failure the member's
+ * request can cause (migration 114: free for the first 10 in any 24 hours, then counted); `countedFailure` marks one
+ * that was counted.
+ */
+function stoppedByMember(signal: AbortSignal | undefined, _err?: unknown): boolean {
   const timedOut = (signal?.reason as { name?: string } | undefined)?.name === "TimeoutError";
-  return Boolean(signal?.aborted && !timedOut) || (err instanceof AiError && err.message === "refused");
+  return Boolean(signal?.aborted && !timedOut);
+}
+
+/** Counted toward the member's limits: stopped by them, or a declined question counted past the free ones. */
+function countedAgainstMember(signal: AbortSignal | undefined, err: unknown): boolean {
+  return stoppedByMember(signal) || (err instanceof AiError && err.countedFailure);
+}
+
+/** The refusal message, plus the line saying the attempt counted when it did. */
+function refusedMessage(text: string, err: AiError): string {
+  return err.countedFailure ? `${text} ${FAILURE_COUNTED_NOTE}` : text;
 }
 
 /** The first day of next month in UTC, as members read it ("1 December"). */
@@ -612,6 +627,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
         billedSoFar: () => spent,
         chargeMember: (err) => stoppedByMember(input.signal, err),
         requestId: input.requestId,
+        signal: input.signal,
       },
       async ({ client, model, tier, downgradeReason, source }) => {
         modelUsed = model;
@@ -689,7 +705,7 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
             timer,
           });
         } catch (err) {
-          if (err instanceof RefusedError) throw new AiError("provider", "refused", undefined, spent);
+          if (err instanceof RefusedError) throw new AiError("provider", "refused", undefined, spent, "refused");
           throw err;
         }
         validationFailures += loop.validationFailures;
@@ -706,6 +722,9 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
           inputTokens: loop.inputTokens + planned.inputTokens + safetyChecked.inputTokens,
           outputTokens: loop.outputTokens + planned.outputTokens + safetyChecked.outputTokens,
           costMicros: loop.costMicros + planned.costMicros + safetyChecked.costMicros,
+          // Nothing usable even after a retry: the passages-only fallback is shown, and the request is the system's
+          // failure, never counted against the member (migration 114; it used to use one of their AI requests).
+          failure: loop.validated ? null : "invalid_output",
         };
       },
     );
@@ -755,13 +774,14 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
     return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
   } catch (err) {
     await releaseClaim(input.userId, claim);
-    // A question already sent to the AI and then cancelled or declined still counts toward the member's limits
-    // ('cancelled'), so neither can be used to spend the app's AI budget freely. Provider failures and time-outs don't.
-    const memberStopped = stoppedByMember(input.signal, err);
+    // A question already sent to the AI and then cancelled still counts toward the member's limits ('cancelled'), so
+    // cancelling can't be used to spend the app's AI budget freely; so does a declined one past the day's free failures
+    // (migration 114). Provider failures and time-outs don't.
+    const memberStopped = countedAgainstMember(input.signal, err);
     if (usageId !== null) await service.from("bible_ai_usage").update({ status: memberStopped ? "cancelled" : "failed", model: modelUsed, feature: "biblical_ai", depth: input.depth, latency_ms: Date.now() - started, validation_failures: validationFailures }).eq("id", usageId);
     if (input.signal?.aborted) return abortedResult(input.signal, memberStopped && usageId !== null);
     if (err instanceof AiError) {
-      if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't answer that one. Try asking about a passage, a person, a doctrine or a theme in the Bible." };
+      if (err.message === "refused") return { ok: false, code: "refused", error: refusedMessage("Biblical AI can't answer that one. Try asking about a passage, a person, a doctrine or a theme in the Bible.", err) };
       return { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
     }
     logError("biblical_ai.ask", err);
@@ -862,7 +882,7 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
   let topicCrisis = isCrisisMessage(topic);
   try {
     let spent = 0;
-    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId }, async ({ client, model }) => {
+    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal }, async ({ client, model }) => {
       modelUsed = model;
       usageId = await reserveQuestion(input.userId, pre.limits);
       let inputTokens = 0;
@@ -914,18 +934,20 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
           },
         });
       } catch (err) {
-        if (err instanceof PlanRefusedError) throw new AiError("provider", "refused", undefined, cost);
+        if (err instanceof PlanRefusedError) throw new AiError("provider", "refused", undefined, cost, "refused");
         throw err;
       }
       planToolCallsMost = Math.max(0, ...loop.toolCallsPerReply);
-      return { value: loop.plan, inputTokens: inputTokens + loop.inputTokens, outputTokens: outputTokens + loop.outputTokens, costMicros: cost };
+      // No plan that passed the checks: the system's failure, never counted against the member (migration 114).
+      return { value: loop.plan, inputTokens: inputTokens + loop.inputTokens, outputTokens: outputTokens + loop.outputTokens, costMicros: cost, failure: loop.plan ? null : "invalid_output" };
     });
     claimHeld = true;
     if (planToolCallsMost > 1) logInfo("biblical_ai.multiple_tool_calls", { feature: "study_plan", most: planToolCallsMost });
     if (!study) {
       if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
-      // Not counted as a Biblical AI question; it still used one request from the month's AI allowance (the provider
-      // answered, and a failed study given back for free could be repeated at the app's expense).
+      // Not counted as a Biblical AI question, nor against the month's AI allowance (migration 114: a study the checks
+      // rejected is the system's failure). Repeated failures of this kind pause the member's requests for a while
+      // (reserve_ai_usage's slow-down) instead, so they can't be repeated at the app's expense without limit.
       return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
     }
     // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
@@ -953,11 +975,11 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
     // the daily and monthly limits), so repeated refusals or abandoned requests can't spend without limit.
     // Running out of time is not the member's doing: it isn't counted, and the message says so (it used to be counted
     // while the message said it wasn't).
-    const counted = stoppedByMember(input.signal, err);
+    const counted = countedAgainstMember(input.signal, err);
     if (usageId !== null) await service.from("bible_ai_usage").update({ status: counted ? "cancelled" : "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
     if (input.signal?.aborted) return abortedResult(input.signal, counted && usageId !== null);
     if (err instanceof AiError) {
-      if (err.message === "refused") return { ok: false, code: "refused", error: "Biblical AI can't create a study on that topic. Try another topic." };
+      if (err.message === "refused") return { ok: false, code: "refused", error: refusedMessage("Biblical AI can't create a study on that topic. Try another topic.", err) };
       // The same study sent again while the first is still being prepared: not generated or counted a second time.
       if (err.code === "in_progress" && err.message === SAME_REQUEST_RUNNING) return { ok: false, code: "rate_limited", error: "This study is already being prepared. Please wait a moment.", retryAfter: err.retryAfterSeconds };
       return { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };

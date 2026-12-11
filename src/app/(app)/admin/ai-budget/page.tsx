@@ -9,7 +9,7 @@ import type { EffectiveValue, ValueSource } from "@/lib/domain/ai-budget-setting
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireAdmin } from "@/server/auth";
 import { isServiceRoleConfigured } from "@/server/env";
-import { saveAiBudgetSettingsAction, setAiEmergencyStopAction } from "@/server/actions/admin-ai-budget";
+import { saveAiBudgetSettingsAction, setAiEmergencyStopAction, setAiFailureIncidentAction } from "@/server/actions/admin-ai-budget";
 import { loadAiBudgetOverview } from "@/server/services/ai-budget-admin";
 
 export const metadata = { title: "Admin · AI budget" };
@@ -86,6 +86,51 @@ export default async function AdminAiBudgetPage() {
               {stopped ? "I confirm AI should run again for everyone." : "I confirm: stop AI for every member now."}
             </label>
           </ActionForm>
+        )}
+      </section>
+
+      <section className={`${card} space-y-3`} aria-labelledby="incident-title" data-testid="ai-failure-incident">
+        <h2 id="incident-title" className="font-display text-lg font-semibold uppercase">
+          Provider incident (failed requests)
+        </h2>
+        {o.failures === null ? (
+          <p className="text-sm">The failed-request settings could not be read.</p>
+        ) : (
+          <>
+            <p className="text-sm">
+              {o.failures.incidentUntil ? (
+                <strong data-testid="ai-incident-state">Incident declared until {o.failures.incidentUntil.slice(0, 16).replace("T", " ")} UTC.</strong>
+              ) : (
+                <strong data-testid="ai-incident-state">No incident declared.</strong>
+              )}{" "}
+              Failures the system causes (timeouts, unreadable or unusable answers, provider errors) never count against a member. Failures a member&apos;s
+              request can cause (the model declining, an answer cut off, a cancel) are free for the first {n(o.failures.freePerDay)} in any 24 hours, then
+              count as ordinary requests. While an incident is declared, none of those count either. The per-member limits (requests per minute, and the
+              pause after many failed requests) stay on in every case.
+            </p>
+            {!o.failures.incidentUntil && o.failures.suspected && (
+              <p className="text-sm" role="status" data-testid="ai-incident-suspected">
+                <strong>The last 15 minutes look like a provider incident</strong> (many failed requests across at least 10 members). This changes
+                nothing by itself: check the provider&apos;s status page, then declare an incident below if it is one.
+              </p>
+            )}
+            {o.failures.suspected === null && <p className="text-sm">The automatic incident check could not be read.</p>}
+            {!o.settingsError && (
+              <ActionForm action={setAiFailureIncidentAction} submitLabel={o.failures.incidentUntil ? "Change or end the incident" : "Declare an incident"} className="grid gap-3 sm:grid-cols-2" resetOnSuccess>
+                <div className="space-y-1">
+                  <Label htmlFor="incident-hours">Hours (1 to 72; 0 ends it)</Label>
+                  <Input id="incident-hours" name="hours" inputMode="numeric" required pattern="[0-9]{1,2}" defaultValue={o.failures.incidentUntil ? "0" : "6"} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="incident-reason">Why (kept in the audit log)</Label>
+                  <Input id="incident-reason" name="reason" required minLength={5} maxLength={500} placeholder="Provider status page reports elevated errors" />
+                </div>
+                <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                  <input type="checkbox" name="confirm" value="yes" required className="size-5 accent-gold" />I confirm the change to how failed requests are counted.
+                </label>
+              </ActionForm>
+            )}
+          </>
         )}
       </section>
 
@@ -288,7 +333,11 @@ export default async function AdminAiBudgetPage() {
                 <tr key={a.id} className="border-t border-border">
                   <td className={td}>{a.changedAt.slice(0, 19).replace("T", " ")}</td>
                   <td className={td}>
-                    {a.action === "emergency_stop"
+                    {a.action === "failure_incident"
+                      ? a.newValues.failure_incident_until
+                        ? `Provider incident until ${String(a.newValues.failure_incident_until).slice(0, 16).replace("T", " ")} UTC`
+                        : "Provider incident ended"
+                      : a.action === "emergency_stop"
                       ? a.newValues.emergency_stop
                         ? "Emergency stop ON"
                         : "Emergency stop off"

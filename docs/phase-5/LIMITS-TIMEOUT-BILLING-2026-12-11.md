@@ -44,7 +44,26 @@ that worst case, mainly with the 1-hour cache setting, which is off by default.
 
 Both fail with the loop change undone and pass with it. All 32 Biblical AI unit files pass (1,461 tests).
 
-## 2. Failed-request refund limit: design for approval (not implemented)
+## 2. Failed-request refund limit: implemented 11 December 2026 on your approval (migration 114)
+
+**Implemented**, extended on your instruction to separate system failures, provider outages and abuse. The operator
+guide is `FAILED-REQUEST-PROTECTION.md`.
+
+- The system's failures never count against the member. These are timeouts, unreadable or unusable output, provider
+  errors, a server dying, and unknown failures. Before this, coach drafts that failed the checks, empty Biblical AI
+  answers and dead-server holds were charged.
+- Member-caused failures (refused, truncated, cancelled): 10 free in any 24 hours, then each counts as an ordinary
+  request; the member is never refused.
+- During a provider incident an administrator declares on the admin AI budget page (audited), member-caused failures
+  don't count either. An automatic signal (20+ system failures, at most 2 per member, 20%+ of requests in 15 minutes) is
+  shown on that page but changes nothing by itself: the review on 11 December found that a few accounts could
+  otherwise trigger it and switch the per-member bounds off.
+- Abuse through system failures is bounded by a slow-down that charges nothing: 10 an hour (incident or not), or 30 or
+  $1.00 a day, pauses that member's new requests. The per-minute limit counts every request given back.
+- Tests: `tests/integration/ai-failed-request-protection.test.ts` (15) plus five updated integration files and the
+  admin form's unit test. Details and the review's findings: `FAILED-REQUEST-PROTECTION.md`.
+
+The original design, as approved:
 
 **Today.** A request the provider answered and billed, but which failed for the member, is given back to the member:
 not counted against their requests or money budget. Such failures are refusals, answers cut off at the output limit,
