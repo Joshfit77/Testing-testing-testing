@@ -32,6 +32,22 @@ function psql(sql: string, dbUrl = DB_URL) {
 
 const scriptText = readFileSync(SCRIPT, "utf8");
 
+/**
+ * Whether the pg_cron job faith-journeys-settle has a recent successful run here, read the same way the script reads it
+ * (last run not failed and within 45 minutes). A freshly created database (CI) has none until the first 15-minute tick,
+ * and then the script correctly reports that one check as NOT VERIFIED; a long-running local stack has one. The
+ * run-history rules themselves are tested in the scratch database below, independent of this.
+ */
+function cronRunVerified(): boolean {
+  const r = psql(`select coalesce((
+      select d.status <> 'failed' and coalesce(d.end_time, d.start_time) >= now() - interval '45 minutes'
+      from cron.job j
+      join lateral (select status, start_time, end_time from cron.job_run_details where jobid = j.jobid order by runid desc limit 1) d on true
+      where j.jobname = 'faith-journeys-settle'), false)`);
+  expect(r.status, r.stderr).toBe(0);
+  return r.stdout.trim() === "t";
+}
+
 describe("verify-database.sql: the script itself", () => {
   it("runs everything in one read-only transaction that is rolled back", () => {
     const statements = scriptText.split("\n").filter((l) => /^[a-z]/i.test(l));
@@ -69,10 +85,19 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
     const r = runScript();
     expect(r.stderr).not.toMatch(/ERROR/);
     expect(r.status, r.stderr).toBe(0);
-    // Nothing unverified on the local stack, so the PASS line carries no "NOT verified" count.
-    expect(r.stdout).toMatch(/PASS: \d+ checks ok\. Read only: nothing was changed\./);
-    expect(r.stdout).not.toMatch(/NOT verified|NOT VERIFIED/);
-    for (const block of ["base (001-105)", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "pg_cron", "member AI"]) {
+    const blocks = ["base (001-105)", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "member AI"];
+    if (cronRunVerified()) {
+      // Nothing unverified, so the PASS line carries no "NOT verified" count.
+      expect(r.stdout).toMatch(/PASS: \d+ checks ok\. Read only: nothing was changed\./);
+      expect(r.stdout).not.toMatch(/NOT verified|NOT VERIFIED/);
+      blocks.push("pg_cron");
+    } else {
+      // The job exists but has not run yet (a new database): exactly that one check is a warning, and nothing else.
+      expect(r.stdout).toMatch(/PASS: \d+ checks ok, 1 check\(s\) NOT verified \(see the WARNING notes above; -v strict=1 fails them\)\. Read only: nothing was changed\./);
+      expect(r.stdout).toMatch(/^ pg_cron\s+\|\s+1 \| NOT VERIFIED \(1\)$/m);
+      expect(r.stdout).toMatch(/pg_cron\s+\|\s+WARNING\s+\|\s+cron_job faith-journeys-settle .*\|\s+(no run recorded yet|last run)/);
+    }
+    for (const block of blocks) {
       expect(r.stdout).toMatch(new RegExp(`^ ${block.replace(/[()]/g, "\\$&")}\\s+\\|\\s+\\d+ \\| ok`, "m"));
     }
     // The local stack has pg_cron, so the job is verified, not skipped.
@@ -132,24 +157,28 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
 
   it("a check that cannot be verified is a warning: the block reads NOT VERIFIED and the PASS line counts it", () => {
     // Labelled as the pg_cron block, so the summary row of that block is what is read back.
+    // Plus the job's own run check when it has not run yet on this database (see cronRunVerified).
+    const unverified = cronRunVerified() ? 1 : 2;
     const r = runScript({ verify_inject: "pg_cron | migration | 29991231000999" });
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toMatch(/pg_cron\s+\|\s+WARNING\s+\|\s+migration 29991231000999\s+\|\s+not recorded in the migration history/);
-    expect(r.stdout).toMatch(/^ pg_cron\s+\|\s+2 \| NOT VERIFIED \(1\)$/m);
+    expect(r.stdout).toMatch(new RegExp(`^ pg_cron\\s+\\|\\s+2 \\| NOT VERIFIED \\(${unverified}\\)$`, "m"));
     expect(r.stdout).not.toMatch(/^ pg_cron\s+\|\s+\d+ \| ok/m);
-    expect(r.stdout).toMatch(/PASS: \d+ checks ok, 1 check\(s\) NOT verified \(see the WARNING notes above; -v strict=1 fails them\)\. Read only: nothing was changed\./);
+    expect(r.stdout).toMatch(new RegExp(`PASS: \\d+ checks ok, ${unverified} check\\(s\\) NOT verified \\(see the WARNING notes above; -v strict=1 fails them\\)\\. Read only: nothing was changed\\.`));
 
     // -v strict=1: the same unverified check fails the run.
     const strict = runScript({ verify_inject: "pg_cron | migration | 29991231000999", strict: "1" });
     expect(strict.status).not.toBe(0);
     expect(strict.stdout).not.toMatch(/PASS:/);
-    expect(strict.stderr).toMatch(/ERROR:  db:verify FAILED \(strict\): 1 of \d+ checks could NOT be verified/);
+    expect(strict.stderr).toMatch(new RegExp(`ERROR:  db:verify FAILED \\(strict\\): ${unverified} of \\d+ checks could NOT be verified`));
     expect(strict.stderr).toContain("[pg_cron] migration 29991231000999: NOT VERIFIED: not recorded in the migration history");
 
-    // strict=1 with nothing unverified still passes.
-    const clean = runScript({ strict: "1" });
-    expect(clean.status, clean.stderr).toBe(0);
-    expect(clean.stdout).toMatch(/PASS: \d+ checks ok\. Read only/);
+    // strict=1 with nothing unverified still passes (only checkable once the job has run here).
+    if (unverified === 1) {
+      const clean = runScript({ strict: "1" });
+      expect(clean.status, clean.stderr).toBe(0);
+      expect(clean.stdout).toMatch(/PASS: \d+ checks ok\. Read only/);
+    }
   });
 
   it("checks the member-facing AI switches against member_ai, reading them only", () => {

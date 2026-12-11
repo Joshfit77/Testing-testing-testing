@@ -1,8 +1,14 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { completeOnboarding, signUpAndConfirm, uniqueEmail } from "./helpers";
 
+// The header's AI Coach control is shown only when member AI is released. The suite started by scripts/e2e-mocked.sh
+// (CI's browser job) runs the app against the local AI stand-in and sets E2E_ANTHROPIC_MOCK_PORT, so AI is released
+// there. A plain `npm run start` (the iOS WebKit job) uses the real provider with no testers, so the live gate keeps
+// AI closed and the control must be absent: both are checked strictly.
+const aiReleased = !!process.env.E2E_ANTHROPIC_MOCK_PORT;
+
 test.describe("navigation shell", () => {
-  test("five tabs, AI Coach and profile in every main header, text size, and the verse of the day always on Home", async ({ page }) => {
+  test("five tabs, AI Coach (when released) and profile in every main header, text size, and the verse of the day always on Home", async ({ page }) => {
     await signUpAndConfirm(page, uniqueEmail("nav"));
     await completeOnboarding(page);
     // Settings save through a server action as they change. Click only once React has hydrated the control (WebKit
@@ -49,7 +55,9 @@ test.describe("navigation shell", () => {
     ] as const) {
       await page.goto(href);
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-      await expect(page.locator("header").getByRole("link", { name: "AI Coach", exact: true })).toBeVisible();
+      const coachLink = page.locator("header").getByRole("link", { name: "AI Coach", exact: true });
+      if (aiReleased) await expect(coachLink).toBeVisible();
+      else await expect(coachLink).toHaveCount(0);
       await expect(page.locator("header").getByRole("link", { name: "Search", exact: true })).toBeVisible();
       await expect(page.getByTestId("quick-add")).toBeVisible();
       await expect(tabs.filter({ hasText: "You" })).toBeVisible();
@@ -88,12 +96,14 @@ test.describe("navigation shell", () => {
     await page.waitForURL(/\/train\/programs/);
     await expect(page.getByRole("heading", { name: "Program library" })).toBeVisible();
 
-    // AI Coach opens the conversation screen with a way back.
+    // AI Coach opens the conversation screen with a way back (only where AI is released; see aiReleased above).
     await page.goto("/faith");
-    await page.locator("header").getByRole("link", { name: "AI Coach", exact: true }).click();
-    await page.waitForURL(/\/coach/);
-    await page.getByRole("button", { name: "Back", exact: true }).click();
-    await page.waitForURL(/\/faith/);
+    if (aiReleased) {
+      await page.locator("header").getByRole("link", { name: "AI Coach", exact: true }).click();
+      await page.waitForURL(/\/coach/);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.waitForURL(/\/faith/);
+    }
 
     // The You tab returns to the last You screen used (Notifications, from the search above); a second tap, from
     // inside the section, goes to its root, like a native tab bar.
