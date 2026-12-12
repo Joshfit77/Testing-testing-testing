@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { ScrollMemory } from "@/components/shell/scroll-memory";
+import { HashFoldOpener } from "@/components/common/hash-fold-opener";
 import { KeyboardAvoidance } from "@/components/platform/keyboard-avoidance";
 import { DraftUserProvider } from "@/lib/use-draft";
 import { SetupRequired } from "@/components/common/setup-required";
@@ -43,6 +44,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Stage 1C: scroll + section memory, keyboard avoidance and per-user form drafts. */}
       <Suspense fallback={null}>
         <ScrollMemory />
+        {/* Deep links into a folded section (Home's "Habits today" → Faith practices) open the fold. */}
+        <HashFoldOpener />
       </Suspense>
       <KeyboardAvoidance />
       {/* In the iPhone/Android app: keep this phone's reminders (Faith, workouts, food, recovery) in line with the account. */}

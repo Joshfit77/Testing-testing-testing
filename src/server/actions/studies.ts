@@ -28,15 +28,19 @@ export async function saveStudyNotesAction(study: string, lesson: string, notes:
   return { ok: true };
 }
 
-export async function toggleStudyLessonAction(formData: FormData): Promise<void> {
+export async function toggleStudyLessonAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   const user = await requireUser();
   const study = String(formData.get("study") ?? "");
   const lesson = String(formData.get("lesson") ?? "");
-  if (!valid(study, lesson)) return;
+  if (!valid(study, lesson)) return { ok: false, error: "That lesson couldn't be found." };
   const supabase = await getServerSupabase();
   const done = formData.get("done") === "true";
   const { error } = await supabase
     .from("bible_study_progress")
     .upsert({ user_id: user.id, study_slug: study, lesson_slug: lesson, completed_at: done ? new Date().toISOString() : null, updated_at: new Date().toISOString() }, { onConflict: "user_id,study_slug,lesson_slug" });
-  if (error) logError("faith.study.complete", error);
+  if (error) {
+    logError("faith.study.complete", error);
+    return { ok: false, error: "Couldn't update this lesson. Please try again." };
+  }
+  return { ok: true };
 }

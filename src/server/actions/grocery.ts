@@ -129,23 +129,34 @@ export async function toggleGroceryItemAction(input: unknown): Promise<ActionSta
   }
 }
 
-export async function removeGroceryItemAction(formData: FormData): Promise<void> {
+export async function removeGroceryItemAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return actionError("That item couldn't be found.");
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("grocery_items").delete().eq("id", id.data).eq("user_id", user.id);
-  if (error) logError("grocery.remove", error);
+  if (error) {
+    logError("grocery.remove", error);
+    return actionError("Couldn't remove this item. Please try again.");
+  }
+  return actionOk();
 }
 
 /** Clears the whole list, or only the checked items. */
-export async function clearGroceryAction(formData: FormData): Promise<void> {
+export async function clearGroceryAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const supabase = await getServerSupabase();
   const onlyChecked = formData.get("scope") === "checked";
   let q = supabase.from("grocery_items").delete().eq("user_id", user.id);
   if (onlyChecked) q = q.eq("checked", true);
   const { error } = await q;
-  if (error) logError("grocery.clear", error);
-  if (!onlyChecked) await supabase.from("grocery_lists").delete().eq("user_id", user.id);
+  if (error) {
+    logError("grocery.clear", error);
+    return actionError("Couldn't clear the list. Please try again.");
+  }
+  if (!onlyChecked) {
+    const { error: listErr } = await supabase.from("grocery_lists").delete().eq("user_id", user.id);
+    if (listErr) logError("grocery.clear_lists", listErr);
+  }
+  return actionOk();
 }

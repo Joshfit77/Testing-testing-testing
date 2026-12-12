@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { actionError, type ActionState } from "@/lib/action-state";
+import { actionError, actionOk, type ActionState } from "@/lib/action-state";
 import { requireUser } from "@/server/auth";
 import { journeyPlan, validPlanSpec } from "@/server/bible/plans";
 import { logError } from "@/server/log";
@@ -99,11 +99,15 @@ export async function enrollJourneyAction(_prev: ActionState, formData: FormData
 }
 
 /** End the active journey. Its days, attempts, notes and history are kept. */
-export async function endJourneyAction(): Promise<void> {
+export async function endJourneyAction(): Promise<ActionState> {
   await requireUser();
   const supabase = await getServerSupabase();
   const { error } = await supabase.rpc("faith_journey_end");
-  if (error) logError("faith.journey.end", error);
+  if (error) {
+    logError("faith.journey.end", error);
+    return actionError("Couldn't end the journey. Please try again.");
+  }
+  return actionOk();
 }
 
 export type JourneyTimezoneResult = { ok: true; timezone: string; pending: string | null; switchAt: string | null } | { ok: false; error: string };

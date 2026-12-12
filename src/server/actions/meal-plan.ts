@@ -278,13 +278,17 @@ export async function logPlanMealAction(input: unknown): Promise<ActionState> {
   }
 }
 
-export async function deletePlanAction(formData: FormData): Promise<void> {
+export async function deletePlanAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return actionError("That plan couldn't be found.");
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("meal_plans").delete().eq("id", id.data).eq("user_id", user.id);
-  if (error) logError("planner.delete", error);
+  if (error) {
+    logError("planner.delete", error);
+    return actionError("Couldn't delete this plan. Please try again.");
+  }
+  return actionOk();
 }
 
 /**

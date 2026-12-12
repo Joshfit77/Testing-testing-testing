@@ -342,15 +342,21 @@ export async function createCustomFoodAction(_prev: ActionState, formData: FormD
   }
 }
 
-export async function deleteCustomFoodAction(formData: FormData): Promise<void> {
+export async function deleteCustomFoodAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return actionError("That food couldn't be found.");
   const supabase = await getServerSupabase();
-  await supabase.from("foods").delete().eq("id", id.data).eq("owner_id", user.id);
+  const { error } = await supabase.from("foods").delete().eq("id", id.data).eq("owner_id", user.id);
+  if (error) {
+    logError("nutrition.custom_food.delete", error);
+    return actionError("Couldn't delete this food. Please try again.");
+  }
   // A favorite of a deleted saved food can no longer be logged.
-  await supabase.from("food_favorites").delete().eq("user_id", user.id).eq("food_key", `food:${id.data}`);
+  const { error: favErr } = await supabase.from("food_favorites").delete().eq("user_id", user.id).eq("food_key", `food:${id.data}`);
+  if (favErr) logError("nutrition.custom_food.delete_favorite", favErr);
   revalidatePath("/nutrition");
+  return actionOk();
 }
 
 const favoriteSchema = z.object({
@@ -456,13 +462,18 @@ export async function logTemplateAction(_prev: ActionState, formData: FormData):
   }
 }
 
-export async function deleteTemplateAction(formData: FormData): Promise<void> {
+export async function deleteTemplateAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return actionError("That saved meal couldn't be found.");
   const supabase = await getServerSupabase();
-  await supabase.from("meals").delete().eq("id", id.data).eq("user_id", user.id).eq("is_template", true);
+  const { error } = await supabase.from("meals").delete().eq("id", id.data).eq("user_id", user.id).eq("is_template", true);
+  if (error) {
+    logError("nutrition.template.delete", error);
+    return actionError("Couldn't delete this saved meal. Please try again.");
+  }
   revalidatePath("/nutrition");
+  return actionOk();
 }
 
 /** A water log's result: the entry that holds this tap and the day's total after it. */
@@ -504,14 +515,26 @@ export async function addWaterAction(_prev: ActionState, formData: FormData): Pr
   }
 }
 
-export async function undoWaterAction(formData: FormData): Promise<void> {
+export async function undoWaterAction(formData: FormData): Promise<ActionState> {
+  const failed = actionError("Couldn't undo the last water entry. Please try again.");
   const user = await requireUser();
   const date = isoDate.safeParse(formData.get("date"));
-  if (!date.success) return;
+  if (!date.success) return failed;
   const supabase = await getServerSupabase();
-  const { data } = await supabase.from("water_entries").select("id").eq("user_id", user.id).eq("recorded_on", date.data).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (data) await supabase.from("water_entries").delete().eq("id", data.id).eq("user_id", user.id);
+  const { data, error } = await supabase.from("water_entries").select("id").eq("user_id", user.id).eq("recorded_on", date.data).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) {
+    logError("nutrition.water.undo", error);
+    return failed;
+  }
+  if (data) {
+    const { error: delErr } = await supabase.from("water_entries").delete().eq("id", data.id).eq("user_id", user.id);
+    if (delErr) {
+      logError("nutrition.water.undo", delErr);
+      return failed;
+    }
+  }
   revalidatePath("/nutrition");
+  return actionOk();
 }
 
 /** Change the user's diet style. Estimated targets follow the new diet; custom targets are kept. */

@@ -246,7 +246,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
             </span>
             <span className="text-sm font-normal text-muted-foreground">{practiceData.practices.length ? `${practiceData.practices.length} chosen` : "Choose a few"}</span>
           </summary>
-          {/* Home's "Habits today" links here; a browser opens the fold around a link's target. */}
+          {/* Home's "Habits today" links here; HashFoldOpener (app layout) opens this fold around the link's target. */}
           <section id="practices" className="scroll-mt-24 px-4 pb-4" aria-labelledby="practices-title">
             <h2 id="practices-title" className="sr-only">
               Daily practices

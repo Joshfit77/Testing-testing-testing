@@ -111,36 +111,51 @@ export async function markPrayerAnsweredAction(_prev: ActionState, formData: For
   return actionOk("Marked as answered. Praise God!");
 }
 
-export async function clearPrayerAnsweredAction(formData: FormData): Promise<void> {
+export async function clearPrayerAnsweredAction(formData: FormData): Promise<TapResult> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "That entry couldn't be found." };
   const supabase = await getServerSupabase();
-  await supabase.from("faith_journal_entries").update({ answered_on: null, answered_note: null }).eq("id", id.data).eq("user_id", user.id);
+  const { error } = await supabase.from("faith_journal_entries").update({ answered_on: null, answered_note: null }).eq("id", id.data).eq("user_id", user.id);
+  if (error) {
+    logError("faith.answered.clear", error);
+    return { ok: false, error: "Couldn't update your entry. Please try again." };
+  }
+  return { ok: true };
 }
 
 /** Archive (hide from the journal without deleting) or restore an entry. */
-export async function setJournalArchivedAction(formData: FormData): Promise<void> {
+export async function setJournalArchivedAction(formData: FormData): Promise<TapResult> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "That entry couldn't be found." };
   const supabase = await getServerSupabase();
-  await supabase
+  const { error } = await supabase
     .from("faith_journal_entries")
     .update({ archived_at: formData.get("archived") === "true" ? new Date().toISOString() : null })
     .eq("id", id.data)
     .eq("user_id", user.id);
+  if (error) {
+    logError("faith.journal.archive", error);
+    return { ok: false, error: "Couldn't update your entry. Please try again." };
+  }
+  return { ok: true };
 }
 
-export async function setJournalShareAction(formData: FormData): Promise<void> {
+export async function setJournalShareAction(formData: FormData): Promise<TapResult> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "That entry couldn't be found." };
   const share = formData.get("share") === "true";
   // Turning sharing off is always allowed; turning it on needs the separate journal permission.
-  if (share && !(await mayShareJournal(user.id))) return;
+  if (share && !(await mayShareJournal(user.id))) return { ok: false, error: JOURNAL_SHARE_NEEDS_CONSENT };
   const supabase = await getServerSupabase();
-  await supabase.from("faith_journal_entries").update({ share_with_coach: share }).eq("id", id.data).eq("user_id", user.id);
+  const { error } = await supabase.from("faith_journal_entries").update({ share_with_coach: share }).eq("id", id.data).eq("user_id", user.id);
+  if (error) {
+    logError("faith.journal.share", error);
+    return { ok: false, error: "Couldn't update your entry. Please try again." };
+  }
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------- Daily practices
@@ -152,16 +167,21 @@ async function activePracticeCount(userId: string): Promise<number> {
 }
 
 /** Add a preset practice (Scripture, prayer, …) if it isn't chosen yet. */
-export async function addPresetPracticeAction(formData: FormData): Promise<void> {
+export async function addPresetPracticeAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const practice = formData.get("practice");
-  if (!isPresetPractice(practice)) return;
+  if (!isPresetPractice(practice)) return actionError("That practice isn't available.");
   const supabase = await getServerSupabase();
   const { data: existing } = await supabase.from("discipline_goals").select("id").eq("user_id", user.id).eq("practice", practice).eq("is_active", true).maybeSingle();
-  if (existing) return;
-  if ((await activePracticeCount(user.id)) >= MAX_PRACTICES) return;
+  // Already chosen (a second tap, or another tab): nothing to add.
+  if (existing) return actionOk();
+  if ((await activePracticeCount(user.id)) >= MAX_PRACTICES) return actionError(`You can choose up to ${MAX_PRACTICES} practices.`);
   const { error } = await supabase.from("discipline_goals").insert({ user_id: user.id, title: PRACTICE_INFO[practice].label, cadence: "daily", practice });
-  if (error) logError("faith.practice.add", error);
+  if (error) {
+    logError("faith.practice.add", error);
+    return actionError("Couldn't add the practice.");
+  }
+  return actionOk();
 }
 
 export async function createCustomPracticeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -231,17 +251,31 @@ export async function removePracticeAction(formData: FormData): Promise<TapResul
  * Tick or untick today's optional Faith challenge or Fitness goal (the member's own local date). These are tracked on
  * their own and never affect a reading journey.
  */
-export async function toggleDailyGoalAction(formData: FormData): Promise<void> {
+export async function toggleDailyGoalAction(formData: FormData): Promise<TapResult> {
+  const failed = { ok: false, error: "Couldn't update today's goal. Please try again." };
   const user = await requireUser();
   const kind = formData.get("kind");
-  if (kind !== "faith_challenge" && kind !== "fitness") return;
+  if (kind !== "faith_challenge" && kind !== "fitness") return failed;
   const today = await userToday(user.id);
   const supabase = await getServerSupabase();
-  const { data } = await supabase.from("faith_daily_goals").select("kind").eq("user_id", user.id).eq("goal_date", today).eq("kind", kind).maybeSingle();
+  const { data, error: readErr } = await supabase.from("faith_daily_goals").select("kind").eq("user_id", user.id).eq("goal_date", today).eq("kind", kind).maybeSingle();
+  if (readErr) {
+    logError("faith.daily_goal", readErr);
+    return failed;
+  }
   if (data) {
-    await supabase.from("faith_daily_goals").delete().eq("user_id", user.id).eq("goal_date", today).eq("kind", kind);
-    return;
+    const { error } = await supabase.from("faith_daily_goals").delete().eq("user_id", user.id).eq("goal_date", today).eq("kind", kind);
+    if (error) {
+      logError("faith.daily_goal", error);
+      return failed;
+    }
+    return { ok: true };
   }
   const { error } = await supabase.from("faith_daily_goals").insert({ user_id: user.id, goal_date: today, kind });
-  if (error && error.code !== "23505") logError("faith.daily_goal", error);
+  // A unique violation means a second tap raced the first: it is ticked either way.
+  if (error && error.code !== "23505") {
+    logError("faith.daily_goal", error);
+    return failed;
+  }
+  return { ok: true };
 }

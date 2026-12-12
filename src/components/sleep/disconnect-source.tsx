@@ -18,12 +18,19 @@ export function DisconnectSleepSource({ sourceLabel, importedCount }: { sourceLa
   const [open, setOpen] = useState(false);
   const [pending, start] = useSafeTransition();
   const [choice, setChoice] = useState<"keep" | "remove" | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const run = (remove: boolean) => {
     setChoice(remove ? "remove" : "keep");
+    setError(null);
     start(async () => {
       const fd = new FormData();
       if (remove) fd.set("remove", "on");
-      await disconnectSleepSourceAction(fd);
+      const res = await disconnectSleepSourceAction(fd);
+      // A failure keeps the dialog open with the reason, so it never looks like it worked.
+      if (!res.ok) {
+        setError(res.message ?? "That didn't go through. Please try again.");
+        return;
+      }
       setOpen(false);
       router.refresh();
     });
@@ -31,7 +38,15 @@ export function DisconnectSleepSource({ sourceLabel, importedCount }: { sourceLa
   const nights = `${importedCount} imported ${importedCount === 1 ? "entry" : "entries"}`;
   return (
     <>
-      <Button type="button" variant="secondary" onClick={() => setOpen(true)} disabled={pending}>
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+        disabled={pending}
+      >
         Disconnect…
       </Button>
       <Dialog open={open} onOpenChange={(o) => !pending && setOpen(o)}>
@@ -42,6 +57,11 @@ export function DisconnectSleepSource({ sourceLabel, importedCount }: { sourceLa
               Imports stop and the connection is forgotten. Choose what happens to the {nights} already here. Entries you made yourself stay, and your phone&apos;s own health records are not touched.
             </DialogDescription>
           </DialogHeader>
+          {error && (
+            <p role="alert" className="animate-fade-in text-sm text-destructive-foreground">
+              {error}
+            </p>
+          )}
           <div className="flex flex-col gap-2">
             <Button type="button" variant="secondary" onClick={() => run(false)} disabled={pending} aria-busy={pending && choice === "keep"}>
               {pending && choice === "keep" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} Disconnect, keep imported nights

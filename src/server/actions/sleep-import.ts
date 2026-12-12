@@ -323,20 +323,28 @@ export async function setSleepImportEnabledAction(formData: FormData): Promise<v
  * Disconnect the health source: imports stop and the connection status clears. With `remove` on, every imported
  * session goes too (hand-entered and timer entries always stay). The phone's own health records are never touched.
  */
-export async function disconnectSleepSourceAction(formData: FormData): Promise<void> {
+export async function disconnectSleepSourceAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("profiles").update({ sleep_import_enabled: false, sleep_import_source: null, sleep_import_connected_at: null }).eq("id", user.id);
-  if (error) logError("sleep.import.disconnect", error);
+  if (error) {
+    logError("sleep.import.disconnect", error);
+    return actionError("Couldn't disconnect. Please try again.");
+  }
   if (formData.get("remove") === "on") {
     const { error: delErr } = await supabase.from("sleep_sessions").delete().eq("user_id", user.id).in("source", ["apple_health", "health_connect", "wearable"]);
-    if (delErr) logError("sleep.import.disconnect_delete", delErr);
+    if (delErr) {
+      logError("sleep.import.disconnect_delete", delErr);
+      refresh();
+      return actionError("Disconnected, but the imported nights couldn't be removed. Please try again.");
+    }
   }
   refresh();
+  return actionOk();
 }
 
 /** Remove every imported session (and its stages and import records). Hand-entered and timer entries stay. */
-export async function deleteImportedSleepAction(): Promise<void> {
+export async function deleteImportedSleepAction(): Promise<ActionState> {
   const user = await requireUser();
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("sleep_sessions").delete().eq("user_id", user.id).in("source", ["apple_health", "health_connect", "wearable"]);
@@ -344,4 +352,5 @@ export async function deleteImportedSleepAction(): Promise<void> {
   const { error: runErr } = await supabase.from("sleep_import_runs").delete().eq("user_id", user.id);
   if (runErr) logError("sleep.import.delete_runs", runErr);
   refresh();
+  return error || runErr ? actionError("Couldn't delete your imported entries. Please try again.") : actionOk();
 }

@@ -290,7 +290,7 @@ export async function restoreSleepTipsAction(): Promise<void> {
 }
 
 /** Remove every sleep session (stages go with them), check-in and import record. Consent itself is kept; it is shared with recovery check-ins. */
-export async function deleteAllSleepDataAction(): Promise<void> {
+export async function deleteAllSleepDataAction(): Promise<ActionState> {
   const user = await requireUser();
   const supabase = await getServerSupabase();
   const steps = await Promise.all([
@@ -301,15 +301,20 @@ export async function deleteAllSleepDataAction(): Promise<void> {
   for (const { error } of steps) if (error) logError("sleep.delete_all", error);
   refresh();
   revalidatePath("/progress/sleep/settings");
+  return steps.some((s) => s.error) ? actionError("Couldn't delete all of your sleep data. Please try again.") : actionOk();
 }
 
 /** Delete one session (any source). Used by one-click buttons, so it never throws. */
-export async function deleteSleepSessionAction(formData: FormData): Promise<void> {
+export async function deleteSleepSessionAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = z.string().uuid().safeParse(formData.get("id"));
-  if (!parsed.success) return;
+  if (!parsed.success) return actionError("That entry couldn't be found.");
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("sleep_sessions").delete().eq("id", parsed.data).eq("user_id", user.id);
-  if (error) logError("sleep.session.delete", error);
+  if (error) {
+    logError("sleep.session.delete", error);
+    return actionError("Couldn't delete this entry. Please try again.");
+  }
   refresh();
+  return actionOk();
 }

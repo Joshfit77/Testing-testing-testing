@@ -130,22 +130,32 @@ export async function toggleBookmarkAction(bookId: string, chapter: number, vers
   return { ok: true, bookmarked: true };
 }
 
-export async function removeBookmarkAction(formData: FormData): Promise<void> {
+export async function removeBookmarkAction(formData: FormData): Promise<BibleActionResult> {
   const user = await requireUser();
   const id = z.string().uuid().safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return fail("That bookmark couldn't be found.");
   const supabase = await getServerSupabase();
-  await supabase.from("bible_bookmarks").delete().eq("id", id.data).eq("user_id", user.id);
+  const { error } = await supabase.from("bible_bookmarks").delete().eq("id", id.data).eq("user_id", user.id);
+  if (error) {
+    logError("bible.bookmark.remove", error);
+    return fail("Couldn't remove the bookmark.");
+  }
+  return { ok: true };
 }
 
-export async function removeHighlightAction(formData: FormData): Promise<void> {
+export async function removeHighlightAction(formData: FormData): Promise<BibleActionResult> {
   const user = await requireUser();
   const bookId = String(formData.get("bookId") ?? "");
   const chapter = Number(formData.get("chapter"));
   const verse = Number(formData.get("verse"));
-  if (!chapterSchema.safeParse({ bookId, chapter }).success || !validVerse(bookId, chapter, verse)) return;
+  if (!chapterSchema.safeParse({ bookId, chapter }).success || !validVerse(bookId, chapter, verse)) return fail("That verse couldn't be found.");
   const supabase = await getServerSupabase();
-  await supabase.from("bible_highlights").delete().eq("user_id", user.id).eq("book_id", bookId).eq("chapter", chapter).eq("verse", verse);
+  const { error } = await supabase.from("bible_highlights").delete().eq("user_id", user.id).eq("book_id", bookId).eq("chapter", chapter).eq("verse", verse);
+  if (error) {
+    logError("bible.highlight.remove", error);
+    return fail("Couldn't remove the highlight.");
+  }
+  return { ok: true };
 }
 
 const noteSchema = z.object({
@@ -256,10 +266,15 @@ export async function reviewMemoryAction(id: string, result: ReviewResult): Prom
   return { ok: true, ...out };
 }
 
-export async function deleteMemoryAction(formData: FormData): Promise<void> {
+export async function deleteMemoryAction(formData: FormData): Promise<BibleActionResult> {
   const user = await requireUser();
   const id = z.string().uuid().safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return fail("That passage couldn't be found.");
   const supabase = await getServerSupabase();
-  await supabase.from("scripture_memory").delete().eq("id", id.data).eq("user_id", user.id);
+  const { error } = await supabase.from("scripture_memory").delete().eq("id", id.data).eq("user_id", user.id);
+  if (error) {
+    logError("bible.memory.delete", error);
+    return fail("Couldn't remove this passage.");
+  }
+  return { ok: true };
 }

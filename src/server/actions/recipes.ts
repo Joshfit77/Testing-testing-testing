@@ -133,13 +133,17 @@ export async function saveRecipeAction(input: unknown): Promise<SaveRecipeResult
   }
 }
 
-export async function deleteRecipeAction(formData: FormData): Promise<void> {
+export async function deleteRecipeAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return actionError("That recipe couldn't be found.");
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("recipes").delete().eq("id", id.data).eq("user_id", user.id);
-  if (error) logError("recipes.delete", error);
+  if (error) {
+    logError("recipes.delete", error);
+    return actionError("Couldn't delete this recipe. Please try again.");
+  }
+  return actionOk();
 }
 
 const logSchema = z.object({

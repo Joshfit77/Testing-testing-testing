@@ -21,12 +21,13 @@ import { useSessionState } from "@/lib/nav-memory";
 import { basisFromFoodRow, defaultUnit, type FoodChoice } from "@/lib/domain/food-basis";
 import { saveAmountResume, takeAmountResume } from "@/lib/food-resume";
 import { prepareEntry, rankFoods } from "@/lib/domain/food-search";
-import { initialActionState } from "@/lib/action-state";
+import { actionError, initialActionState, type ActionState } from "@/lib/action-state";
 import { MEAL_TYPES } from "@/lib/domain/meals";
 import { caloriesFromMacros } from "@/lib/domain/nutrition";
 import { attemptId, quickFoodSummary, saveFailed, shortDate, waterLitres, type LogResult, type QuickFood } from "@/lib/domain/diary";
 import { LoggedUndo } from "@/components/nutrition/logged-undo";
 import { useAddWater } from "@/components/nutrition/use-add-water";
+import { runSafely } from "@/lib/use-safe-transition";
 import { cn } from "@/lib/utils";
 import {
   createCustomFoodAction,
@@ -884,6 +885,8 @@ export function CustomFoodForm() {
 
 export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: number; goalMl: number | null }) {
   const { state, add } = useAddWater(date);
+  // Undo reports a failed delete, so the entry never looks removed when it wasn't.
+  const [undoState, setUndoState] = useState<ActionState>(initialActionState);
   const pct = goalMl ? Math.min(100, Math.round((totalMl / goalMl) * 100)) : 0;
   // With no water goal set, the amount stands on its own: no invented target and no progress toward one.
   const water = waterLitres(totalMl, goalMl ?? 0);
@@ -903,14 +906,24 @@ export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: nu
       ) : null}
       <div className="flex flex-wrap gap-2">
         {[250, 500, 750].map((ml) => (
-          <form key={ml} action={() => add(ml)}>
+          <form
+            key={ml}
+            action={() => {
+              setUndoState(initialActionState);
+              return add(ml);
+            }}
+          >
             <SubmitButton size="sm" variant="secondary" className="min-h-11" pendingLabel="…">
               +{ml} ml
             </SubmitButton>
           </form>
         ))}
         {totalMl > 0 && (
-          <form action={undoWaterAction}>
+          <form
+            action={async (fd) => {
+              await runSafely(async () => setUndoState(await undoWaterAction(fd)), (message) => setUndoState(actionError(message)));
+            }}
+          >
             <input type="hidden" name="date" value={date} />
             <Button type="submit" size="sm" variant="ghost" className="min-h-11" aria-label="Undo last water entry">
               <Undo2 aria-hidden /> Undo
@@ -919,6 +932,7 @@ export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: nu
         )}
       </div>
       <FormMessage state={state.ok ? { ok: true } : state} />
+      <FormMessage state={undoState} />
     </div>
   );
 }

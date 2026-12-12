@@ -25,7 +25,7 @@ function PasswordInput({ id, name, autoComplete, invalid, describedBy }: { id: s
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
-        className="absolute right-1 top-1 flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
+        className="absolute right-1 top-1 flex size-9 items-center justify-center rounded-lg text-muted-foreground after:absolute after:-inset-1 after:content-[''] hover:text-foreground"
         aria-label={show ? "Hide password" : "Show password"}
       >
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

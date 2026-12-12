@@ -112,12 +112,16 @@ export async function quickRestednessAction(_prev: ActionState, formData: FormDa
 }
 
 /** Remove a day's check-in. Used by one-click buttons. */
-export async function deleteSleepCheckinAction(formData: FormData): Promise<void> {
+export async function deleteSleepCheckinAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = day.safeParse(formData.get("day"));
-  if (!parsed.success) return;
+  if (!parsed.success) return actionError("That day couldn't be found.");
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("sleep_checkins").delete().eq("user_id", user.id).eq("day", parsed.data);
-  if (error) logError("sleep.checkin.delete", error);
+  if (error) {
+    logError("sleep.checkin.delete", error);
+    return actionError("Couldn't clear this check-in. Please try again.");
+  }
   refresh();
+  return actionOk();
 }

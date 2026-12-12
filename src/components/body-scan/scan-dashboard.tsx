@@ -199,7 +199,7 @@ function Compare({ scans, units }: { scans: ScanSummary[]; units: UnitSystem }) 
         </div>
         <div role="radiogroup" aria-label="View" className="inline-flex rounded-xl border border-border bg-card p-1">
           {SCAN_POSES.map((p) => (
-            <button key={p} role="radio" aria-checked={pose === p} onClick={() => setPose(p)} className={cn("h-9 rounded-lg px-3 text-sm font-semibold", pose === p ? "bg-elevated text-tone-text" : "text-muted-foreground")}>
+            <button key={p} type="button" role="radio" aria-checked={pose === p} onClick={() => setPose(p)} className={cn("relative h-9 rounded-lg px-3 text-sm font-semibold after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']", pose === p ? "bg-elevated text-tone-text" : "text-muted-foreground")}>
               {SCAN_POSE_LABELS[p]}
             </button>
           ))}

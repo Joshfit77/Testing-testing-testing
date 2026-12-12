@@ -290,7 +290,7 @@ export function CurrentSetCard({
               <button
                 type="button"
                 onClick={onTogglePause}
-                className="order-3 mt-2 flex size-10 items-center justify-center rounded-full bg-gold-gradient text-black shadow-bronze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"
+                className="relative order-3 mt-2 flex size-10 items-center justify-center rounded-full bg-gold-gradient text-black shadow-bronze after:absolute after:-inset-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"
                 aria-label={paused ? "Resume rest" : "Pause rest"}
                 aria-pressed={paused}
               >

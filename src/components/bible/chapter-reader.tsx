@@ -397,7 +397,7 @@ export function ChapterReader(props: {
                 disabled={pending}
                 onClick={() => highlight(c.id)}
                 aria-label={`Highlight ${c.label.toLowerCase()}`}
-                className={cn("size-9 rounded-full border-2 border-transparent focus-visible:border-white", c.swatch, selected.every((v) => highlights[v] === c.id) && "border-white")}
+                className={cn("relative size-9 rounded-full border-2 border-transparent after:absolute after:-inset-1 after:content-[''] focus-visible:border-white", c.swatch, selected.every((v) => highlights[v] === c.id) && "border-white")}
               />
             ))}
             {selected.some((v) => highlights[v]) && (
