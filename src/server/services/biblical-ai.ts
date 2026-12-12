@@ -521,7 +521,8 @@ async function readConversation(userId: string, conversationId: string | null | 
   const { data: convo } = await service.from("biblical_ai_conversations").select("id").eq("id", conversationId).eq("user_id", userId).maybeSingle();
   if (!convo) return { found: false };
   const { data: rows } = await service.from("biblical_ai_messages").select("role, content").eq("conversation_id", conversationId).eq("user_id", userId).order("created_at", { ascending: false }).limit(HISTORY_TURNS * 2);
-  return { found: true, history: historyMessages((rows ?? []).reverse().map((r) => ({ role: r.role as "user" | "assistant", content: String(r.content) }))) };
+  const history = historyMessages((rows ?? []).reverse().map((r) => ({ role: r.role as "user" | "assistant", content: String(r.content) })));
+  return { found: true, history };
 }
 
 /** The member's own earlier questions in a conversation read by readConversation, oldest first. */
