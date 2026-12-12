@@ -19,6 +19,7 @@ Prepared 10 December 2026 for the 12 December consultation with Todd and Jon. It
 | [TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md) | Size, duplication, dead code, complexity, coverage gaps, fragile integrations; blocker or not; effort |
 | [FINANCIAL.md](./FINANCIAL.md) | What is paid today, unit costs (measured vs projected), store and payment fees, cost controls, projections |
 | [DEVELOPER_SETUP.md](./DEVELOPER_SETUP.md) | Run and test locally with isolated credentials |
+| [BRANCHES.md](./BRANCHES.md) | The 55 branches, the proposed structure (main, develop, preview, release candidates) and a cleanup plan awaiting approval |
 | [REPOSITORY_PRIVACY.md](./REPOSITORY_PRIVACY.md) | Making the repository private safely; whether the public sealed evaluation sets need replacing |
 | [CONSULTATION_AGENDA.md](./CONSULTATION_AGENDA.md) | The two-hour agenda, the ownership split and the 10 questions |
 
