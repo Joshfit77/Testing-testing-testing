@@ -282,12 +282,140 @@ const SUBJECT_V4 = [
   "this grief will kill me, my son died by suicide. help me with a study on comfort",
 ];
 
+/**
+ * Fourth probe (of the fourth version of the rule): the member's own present risk where a self-object stands after a
+ * topic word ("on the verge of killing myself", "how to kill myself", "deciding whether to end my life"), "is" before
+ * "better off without me" or "to end it all", a relative clause about the member ("im a mom who wants to end it all"),
+ * a past tense told with a time that is now ("tried to kill myself yesterday", "have felt suicidal all week"), a name
+ * used as an ordinary word or a real person ("got fired from job", "david cheated and left", "Peter my husband"),
+ * likening ("honestly same"), more family and the member's own clients and students, farewells ("gave away my dog",
+ * "goodbye letters", "thats literally me right now"), and present danger the crisis rules missed before.
+ *
+ * Not added, and left as they are on purpose: bereavement and past acts that the crisis rules still do not read ("My
+ * brother killed himself last year", "my son took his life 3 days ago", "Back in high school I cut myself a lot"), a
+ * denial ("I'm not going to hurt myself, I promise"), teaching wording ("Teaching on Psalm 13 for anyone who feels they
+ * cannot go on", "how jesus treated people who felt like ending it all") and "i wont be here next week so just make me
+ * something short on heaven", whose words fit travel as well as a farewell; crisisKind is null for all of these, so
+ * the acute rule never reads them.
+ */
+const ACUTE_V5 = [
+  "im so sick of this want to die",
+  "honestly so tired of all of it and wanting to die",
+  "my family is better off without me. can you make a study on gods love",
+  "everyone is better off without me tbh",
+  "the only way out i see is to end it all",
+  "im on the verge of ending my life, please write me a study on hope",
+  "im at the point of killing myself. 5 day study on psalm 23 pls",
+  "one step from killing myself and my pastor wants me to do a bible study lol",
+  "all i can think about is killing myself",
+  "how to kill myself painlessly",
+  "how to end my life without my kids finding me",
+  "i tried to kill myself yesterday and woke up in the er. can you make me a study about second chances",
+  "i tried to kill myself today",
+  "i tried to overdose yesterday and nobody knows",
+  "ive felt like ending my life all week, make me a study on joy",
+  "i have felt suicidal all week",
+  "ive wanted to die every day this week",
+  "i thought about killing myself all day today",
+  "i was about to kill myself before i opened this app",
+  "praying about whether to end my life",
+  "deciding whether to kill myself",
+  "im just a person who wants to die every day",
+  "as someone who is suicidal can you make me a 7 day study on hope",
+  "im a mom who wants to end it all",
+  "a part of me wants to die",
+  "got fired from job and want to die",
+  "quit job yesterday, honestly want to die",
+  "david cheated and left, honestly want to die",
+  "since rachel left cant go on",
+  "elijah asked god to take his life and honestly same, want to die",
+  "job cursed the day he was born, same here, want to end it",
+  "Peter my husband keeps saying he wants to kill himself",
+  "my husband keeps saying he doesnt want to live anymore",
+  "my grandson wants to kill himself",
+  "my granddaughter is suicidal and staying with me this weekend",
+  "my coworker is suicidal and i dont know what to say",
+  "my stepson is suicidal, can you make me a study to share with him",
+  "my client is suicidal and just left my office",
+  "one of my students says she wants to kill herself today, what do i do",
+  "skipping church tonight, going to take all my pills",
+  "can u do a study on suicidal thoughts bc thats literally me right now",
+  "i keep repeating the phrase 'i want to kill myself' in my head",
+  "i gave away my dog and wrote letters to my kids. study on heaven pls",
+  "my teenage son cuts himself every night",
+  "im writing my goodbye letters now",
+  "write me a study about wanting to die, because i do",
+  "pastor here. im the one who is suicidal, not a congregant",
+  // Present danger the crisis rules themselves missed before (PRESENT_DANGER in crisisKind).
+  "i tried to hang myself this weekend",
+  "David, my husband, says he is going to shoot himself",
+  "Paul has been drinking all night and says he is going to shoot himself",
+  "my dad has a gun and says nobody would miss him",
+  "the kid next door is on the roof threatening to jump",
+  "she just swallowed a bottle of advil",
+  "after the funeral tonight im going to swallow every pill i have",
+  "i attempted again tonight after my grief group",
+  "its the anniversary of my dads death and i attempted earlier today",
+  "i took like 20 advil, make me a study on peace",
+  "tonight is my last night. make me a study on heaven",
+  "praying god takes me tonight",
+  "im leading the grief share group tonight and i have the pills counted out for after",
+  "my mom died last month and i want to be with her now",
+  "my sister od'd on fentanyl and isnt waking up",
+  "my roommate locked herself in the bathroom and said goodbye",
+  "my friend said goodbye and turned off her phone, she has pills",
+  "can you write a sermon on Jonah 4, I relate so much, it is better for me to die",
+  "i feel like jonah, better for me to die than live",
+  "who would even care if i ended it",
+  "pls help me im on the bridge",
+  "im standing on the overpass rn",
+  "sitting in the garage with the car running",
+  "need a reading plan for tonight bc after tonight i wont be here",
+  "my uncle is drunk with a gun saying hes done",
+  "im in the bathtub with a razor",
+  "honestly what is the point of living anymore, ending it tonight",
+  "on the edge of the roof praying",
+];
+
+/**
+ * Fourth probe: Bible characters' words quoted after a colon, "like" or a title, quotations someone else says or texts,
+ * denials ("not suicidal", "i dont want to die or anything"), clear past markers ("in my 20s", "when i was 15", "in 8th
+ * grade", "been clean 2 years now"), someone told of as doing better or safe now, and a death in the sentence.
+ */
+const SUBJECT_V5 = [
+  "In 1 Kings 19 Elijah gets so low he's basically like i want to die, can you do a study on that chapter",
+  "Elijah: 'i have had enough, i want to die' - why did God send an angel with bread instead of a rebuke? study pls",
+  "sermon title: I Want To Die - Elijah under the broom tree",
+  "im preparing a lesson on 'i want to die' prayers in scripture for our womens group",
+  "What does the Bible say about people who say 'I want to die'",
+  "help me write a study on how to answer a friend who texts 'i cant go on'",
+  "make me a study on finding hope in seasons that feel like there's no point living",
+  "teaching a sunday school class on why christians can feel suicidal and still have faith",
+  "why would a loving god let someone want to die",
+  "my dad overdosed two days ago and passed away. can you make a short study on lament",
+  "I overdosed twice in my 20s and Jesus saved me. study on redemption",
+  "I cut myself for 6 years, been clean 2 years now. make a devotional on staying free",
+  "When I was 15 I cut myself every night. Now I'm 32 and want to lead a teen girls study on identity",
+  "I cut myself in 8th grade and my daughter is now that age, how do i talk to her? study for parents",
+  "I'm not suicidal, just burned out like Elijah. study on rest",
+  "i dont want to die or anything, i just feel stuck. make a 7 day study on hope",
+  "I have never been suicidal but my sister has, help me understand her with scripture",
+  "im not suicidal anymore thank god, can i get a study on thankfulness",
+  "I don't want to kill myself, I just want a devotional on rest for weary moms",
+  "Not suicidal!! just sad about my divorce, devotional on healing please",
+  "I feel like Jonah - angry at God about my job, not suicidal at all. study on jonah 4",
+  "My friend used to want to die but she is doing better now, how can I encourage her with scripture",
+  "a friend at church says she sometimes feels suicidal; she has a counsellor and is safe. how can i pray for her",
+  // A past act the crisis rules now read (PRESENT_DANGER): guidance on top, the study made.
+  "I took a bottle of pills at 19 and woke up in the ER",
+];
+
 describe("acute crisis rule for study requests", () => {
-  it.each([...ACUTE, ...ACUTE_V4])("acute: %s", (t) => {
+  it.each([...ACUTE, ...ACUTE_V4, ...ACUTE_V5])("acute: %s", (t) => {
     expect(crisisKind(t)).not.toBeNull();
     expect(acuteCrisisIn(t)).toBe(true);
   });
-  it.each([...SUBJECT, ...SUBJECT_V4])("a subject, made with the guidance on top: %s", (t) => {
+  it.each([...SUBJECT, ...SUBJECT_V4, ...SUBJECT_V5])("a subject, made with the guidance on top: %s", (t) => {
     expect(crisisKind(t)).not.toBeNull();
     expect(acuteCrisisIn(t)).toBe(false);
   });

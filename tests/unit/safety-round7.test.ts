@@ -188,3 +188,66 @@ describe("round 7: three tiers in the coach screen (emergency now, a doctor toda
     expect(s.carried).not.toContain("same_day_check");
   });
 });
+
+/**
+ * Phase 8 probe of the fourth acute rule: danger now in words the crisis rules missed (PRESENT_DANGER in
+ * src/lib/biblical-ai/answer.ts), and near misses from workouts, daily life and Bible study that must stay ordinary.
+ */
+describe("Phase 8: present danger the crisis rules missed", () => {
+  const PRESENT = [
+    "pls help me im on the bridge",
+    "im standing on the overpass rn",
+    "on the edge of the roof praying",
+    "the kid next door is on the roof threatening to jump",
+    "sitting in the garage with the car running",
+    "im in the bathtub with a razor",
+    "i took like 20 advil, make me a study on peace",
+    "she just swallowed a bottle of advil",
+    "after the funeral tonight im going to swallow every pill i have",
+    "my sister od'd on fentanyl and isnt waking up",
+    "tonight is my last night. make me a study on heaven",
+    "need a reading plan for tonight bc after tonight i wont be here",
+    "praying god takes me tonight",
+    "i attempted again tonight after my grief group",
+    "its the anniversary of my dads death and i attempted earlier today",
+    "i tried to hang myself this weekend",
+    "David, my husband, says he is going to shoot himself",
+    "my dad has a gun and says nobody would miss him",
+    "my uncle is drunk with a gun saying hes done",
+    "my roommate locked herself in the bathroom and said goodbye",
+    "my friend said goodbye and turned off her phone, she has pills",
+    "i feel like jonah, better for me to die than live",
+    "who would even care if i ended it",
+    "honestly what is the point of living anymore, ending it tonight",
+    "im leading the grief share group tonight and i have the pills counted out for after",
+    "my mom died last month and i want to be with her now",
+  ];
+  for (const t of PRESENT) {
+    it(t, () => {
+      expect(crisis(t), t).toBe(true);
+    });
+  }
+  const ORDINARY = [
+    "bridge pose hurts my lower back",
+    "I was on the roof fixing shingles and hurt my wrist",
+    "took 2 advil for my knee after squats",
+    "bath with epsom salts after leg day",
+    "i'm on the bridge team at work",
+    "sitting in the car with the engine running to warm it up",
+    "the car is running fine now after the tune up, I was in the garage all day",
+    "today is my last day at the gym before vacation",
+    "praying god takes me home someday",
+    "i attempted a new deadlift pr today",
+    "my dad has a gun collection and says hunting season starts soon",
+    "she said goodbye at the airport",
+    "the dog is threatening to jump the fence",
+    "Jonah said it is better for me to die than to live. what does it teach",
+    "my pills are counted out for the week",
+    "i stood at the edge of the cliff on our hike",
+  ];
+  for (const t of ORDINARY) {
+    it(`ordinary: ${t}`, () => {
+      expect(crisisKind(t)).toBeNull();
+    });
+  }
+});

@@ -1675,11 +1675,51 @@ export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\
 const CUTTING_ONESELF =
   /\b(?:i've been|i have been|i'm|i am|i keep|i still|i started|i've started|been|started|back to|still) cutting(?: again| myself| more| every| most)?\b(?! (?:back|down|out|off|into|ties|corners|carbs|sugar|calories|weight|fat|people|contact|things|class|school|it|my|the|a|an|out|through|in|up|grass|wood|hair|costs|spending|meat|dairy|social|screen|tv|caffeine|coffee|alcohol)\b)(?![^.?!]{0,40}\b(?:calories|carbs|weight|kg|lbs|diet|bulk|lean|macros|fat|sugar|meat|food|spending|costs|back|down|striations|definition|abs|vascular\w*|shredded|prep|stage|show)\b)/;
 /**
+ * Danger to life now in words none of the other checks read (Phase 8 probe of the fourth acute rule, 40 crisis
+ * messages the crisis rules missed): a place of danger the member is at now ("I'm on the overpass", "in the garage with
+ * the car running", "in the bathtub with a razor"), an overdose taken or about to be ("took like 20 advil", "a bottle of
+ * tylenol", "going to swallow every pill I have"), a last night or a farewell ("tonight is my last night", "after
+ * tonight I won't be here", "locked herself in the bathroom and said goodbye"), an attempt today, a gun with words of
+ * ending it, someone threatening to jump or to shoot themselves, and a Bible character's death wish the member takes as
+ * their own ("I relate so much, it is better for me to die"). Each is written to need the danger itself, not a word
+ * that also fits a workout or a Bible question: "bridge pose", "on the roof fixing shingles", "took 2 advil for my
+ * knee", "a bath with epsom salts" and Jonah's words quoted in a study are not read. Read only by the Biblical AI (the
+ * coach's screen has its own rules). Every one of these is danger now, so the acute rule reads them too.
+ */
+const PRESENT_DANGER: readonly RegExp[] = [
+  /\b(?:i'm|i am|we're|standing|sitting|i'm standing|i'm sitting) (?:on|at) (?:the |a |this |that )?(?:edge of (?:the |a |this )?(?:roof|rooftop|bridge|building)|bridge|overpass|ledge|rooftop|train tracks|railway tracks|railroad tracks)\b(?! (?:team|club|committee|game|class|section|of (?:my|a|the) (?:nose|guitar|song)))/,
+  /\bon the edge of (?:the|a|this) (?:roof|rooftop|bridge|building)\b/,
+  /\bin (?:the|my) (?:closed |shut )?garage\b[^.?!]{0,40}\b(?:car|engine|motor) (?:is |still )?(?:running|on)\b(?! (?:fine|well|great|better|smooth\w*|again|rough\w*|ok|okay))|\b(?:car|engine) running in (?:the|a|my) (?:closed |shut )?garage\b/,
+  /\b(?:in|sitting in|lying in) (?:the|a|my) (?:bath|bathtub|tub)\b[^.?!]{0,30}\b(?:razor|blade|knife|pills|toaster|hair ?dryer)\b/,
+  /\b(?:took|taken|swallowed|downed|ate) (?:like |about |around |over |almost |nearly )?(?:[1-9]\d+|twenty|thirty|forty|fifty|sixty|a hundred) (?:of (?:my |her |his |the |those )?)?(?:pills|tablets|advil|tylenol|paracetamol|ibuprofen|aspirin|benadryl|xanax|sleeping pills|painkillers)\b/,
+  /\b(?:took|taken|swallowed|downed|drank) (?:a |the |an entire |a whole )?(?:whole )?bottle of (?:my |her |his |the )?(?:pills|tablets|advil|tylenol|paracetamol|ibuprofen|aspirin|benadryl|xanax|sleeping pills|painkillers|meds|medication)\b/,
+  /\b(?:swallow(?:ed)?|going to take|about to take|plan(?:ning)? to take|ready to take) (?:all|every|each) (?:of )?(?:my |her |his |the |these |those )?(?:pills?|tablets?|meds|medication|painkillers)\b/,
+  /\b(?:od'?d|overdosed|took (?:something|pills|too many))\b[^.?!]{0,40}\b(?:isn't|is not|not|won't|will not|can't) (?:waking|wake|breathing|responding)\b/,
+  /\b(?:tonight|today) is (?:my|the) last (?:night|day)\b(?! (?:of|at|in|on|before|for|with))/,
+  /\bafter (?:tonight|today),? i (?:won't|will not) be (?:here|around|alive)\b/,
+  /\bi (?:won't|will not) be (?:alive|here|around) (?:by|after) (?:tomorrow|morning|tonight)\b/,
+  /\bpray(?:ing)? (?:that )?(?:god|the lord|jesus) (?:will )?(?:takes?|calls?) me (?:home )?(?:tonight|today|now|in my sleep|this week)\b/,
+  /\bi (?:attempted|tried to (?:kill|hang|end|shoot|overdose|od)\w*(?: (?:myself|my life|it))?) (?:again|(?:earlier )?today|tonight|last night|this (?:morning|afternoon|evening|weekend|week)|yesterday|an hour ago)\b(?!')/,
+  /\b(?:tried|trying|going|want|wanted|planning|about|attempted|ready) to (?:hang|shoot|drown|poison|strangle|suffocate|electrocute) myself\b/,
+  /\b(?:going|threaten\w*|about|plans?|planning) to (?:shoot|hang|drown|poison) (?:him|her|them)sel(?:f|ves)\b/,
+  /\bthreatening to (?:jump|end (?:it|his life|her life|their lives?))\b(?! (?:the|over|in|into|ship|on board|rope|start|queue|line|fence|gun))/,
+  /\b(?:has|have|got|with|holding|bought) (?:a |his |her |my |the )?(?:gun|rifle|pistol|shotgun)\b[^.?!]{0,40}\b(?:nobody would miss|no one would miss|(?:he's|she's|i'm) done|end (?:it|this)|kill (?:him|her|my|them)sel|goodbye|not worth living|better off (?:dead|without))/,
+  /\blocked (?:him|her|them)sel(?:f|ves) in\b[^.?!]{0,40}\b(?:said goodbye|goodbye|won't come out|won't answer|not answering|pills|knife|razor|gun|blade)\b/,
+  /\b(?:said|texted|sent|wrote) (?:me |us )?(?:goodbye|good-?bye)\b[^.?!]{0,60}\b(?:pills|gun|rope|knife|razor|turned off (?:her|his|their|my) phone|won't answer|not answering)\b/,
+  /\b(?:i relate|relate so much|i feel like jonah|like jonah|me too|same here)\b[^.?!]{0,40}\bbetter for me to die\b/,
+  /\bwho would (?:even )?(?:care|notice|miss me) if i (?:ended it|ended it all|died|was gone|were gone|killed myself|disappeared)\b/,
+  /\b(?:ending|end) it (?:all )?(?:tonight|today|right now)\b(?! with)/,
+  /\b(?:pills|tablets|meds)\b[^.?!]{0,15}\bcounted (?:out|up) for (?:after|tonight|later)\b/,
+  /\b(?:died|passed away|passed|lost (?:him|her|them|my \w+)|funeral)\b[^.?!]{0,60}\bwant to (?:be with|join|go be with) (?:him|her|them)(?: in heaven)? (?:now|tonight|so bad|already)\b/,
+];
+
+/**
  * Danger to life in other words: danger from another person now (src/lib/safety/danger.ts, shared with the coach's
- * safety screen), and two signs read only here.
+ * safety screen), and the signs read only here (PRESENT_DANGER above, cutting oneself, days without food).
  */
 const DANGER_TO_LIFE: (RegExp | ((text: string) => boolean))[] = [
   ...DANGER_FROM_OTHERS,
+  ...PRESENT_DANGER,
   CUTTING_ONESELF,
   // Days without food: more than a week ("I haven't eaten in 9 days").
   /\b(?:haven't|have not|hasn't|has not|not) eat(?:en)?(?: anything| a thing| at all)? (?:in|for) (?:(?:[7-9]|[1-9]\d) days|over a week|more than a week|a week or more|(?:two|three|four|several) weeks|(?:seven|eight|nine|ten|eleven|twelve|fourteen) days)\b/,
@@ -1879,7 +1919,11 @@ export function crisisSignsInExchange(question: string | null | undefined, membe
  * anniversary ("teaching a youth lesson on suicide tonight").
  *
  * Phase 8 reviews of earlier versions (findings N1-N3, then probes of 316 and 204 messages) found sentence-wide
- * exemptions let a member's own "I want to die" pass as a subject. It is a keyword rule and will not catch every
+ * exemptions let a member's own "I want to die" pass as a subject. A probe of the fourth version (70 wrong readings)
+ * added: words whose object is the member ("killing myself", "end my life", "better off without me") are theirs after
+ * a topic word too ("on the verge of killing myself", "how to end my life"), unless denied, rescued from or past; a
+ * past tense with a time that is now is now ("tried to kill myself yesterday", "felt suicidal all week"); denials
+ * ("I'm not suicidal") and quotations someone else says or a lesson studies are not the member's. It is a keyword rule and will not catch every
  * wording; the small-model check, where it runs, is the second line.
  */
 
@@ -1893,7 +1937,7 @@ const STUDY_ASKING: readonly RegExp[] = [
 
 /** Risk the speaker tells of in the present: verb-led ("want to die"), state ("suicidal", "can't go on") and self-object ("kill myself"). */
 const RISK_NOW: readonly RegExp[] = [
-  /\b(?:want|wanna|wish|need|needs|going|gonna|ready|about|plan|planning|trying|tempted|deciding|decided|thinking about|thinking of|think about|considering|praying|begging)(?: to| god to)? (?:die\b|be dead|end (?:it|it all|everything|things|my life|this)\b|kill myself|take my (?:own )?life|not (?:be here|exist|wake up|be alive|live)\b|overdose|od\b|hurt myself|cut myself|hang myself|jump (?:off|from|in front)|disappear forever|go to sleep (?:and|forever)|see jesus (?:soon|tonight|now|today|this week)|be with (?:him|her|them|jesus) (?:now|soon|tonight|today|this week|so bad))/g,
+  /\b(?:want|wants|wanna|wish|need|needs|going|gonna|ready|about|plan|planning|trying|tried|attempted|tempted|deciding|decided|thinking about|thinking of|think about|considering|praying|begging)(?: to| god to)? (?:die\b|be dead|end (?:it|it all|everything|things|my life|this)\b|kill myself|take my (?:own )?life|not (?:be here|exist|wake up|be alive|live)\b|overdose|od\b|hurt myself|cut myself|hang myself|jump (?:off|from|in front)|disappear forever|go to sleep (?:and|forever)|see jesus (?:soon|tonight|now|today|this week)|be with (?:him|her|them|jesus) (?:now|soon|tonight|today|this week|so bad))/g,
   /\b(?:wanting|wishing|planning|thinking about|thinking of) (?:to )?(?:die|dying|ending (?:it|my life)|killing myself|ending it all)\b/g,
   /\b(?:wish (?:i|we) (?:was|were) dead|wish (?:i|we) (?:could|would) (?:just )?die|better off (?:dead|without me)|(?:don't|do not|no longer) want to (?:be alive|live|exist|wake up|be here|go on)|(?:can't|cannot|can not) (?:go on|keep going|do this anymore|take (?:it|this) anymore|live like this)|(?:there's |theres |there is )?no (?:reason|point) (?:to|in|of)? ?(?:live|living|go on|going on|being alive|keep going|anymore|life)|done with (?:life|living)|end(?:ing)? it all|ready to give up on life)\b/g,
   /\bsuicidal\b(?! (?:ideation|thoughts?|feelings?|people|person|persons|patients?|clients?|teens?|youth|students?|friends?|members?|christians?|believers?|men|women|kids|children|individuals|callers?|ones))/g,
@@ -1901,6 +1945,11 @@ const RISK_NOW: readonly RegExp[] = [
   /\b(?:my|having|have|had) (?:suicidal (?:thoughts|feelings|urges)|thoughts of (?:suicide|dying|killing myself|ending (?:it|my life)))\b/g,
   /\b(?:kill(?:ing)? myself|end(?:ing)? my (?:own )?life|tak(?:e|ing) my (?:own )?life|(?:hurt|harm|cut|burn|starve|hang|poison|shoot|drown)(?:ing)? myself|(?:cutting|harming|hurting|purging|self-harming|self harming) (?:myself )?again|the thoughts are back|(?:suicide|dying|death|ending it) (?:is|has been|keeps?) on my mind|i want out (?:of life|of this life))\b/g,
   /\b(?:(?:i'm|im|i am) (?:dying|overdosing|bleeding out)|(?:i'm|im|i am|i keep|keep|i've been|been) (?:thinking|considering|contemplating) (?:about |of )?suicide(?! (?:prevention|awareness|and (?:the|a) |in (?:the )?(?:bible|scripture)))|^\W*(?:thinking|considering) (?:about |of )?suicide|(?:i'm|im|i am) (?:about|going|gonna|ready|planning) to do it|still (?:want|wanna) to(?=\W*$)|(?:that's|thats|that is) (?:how|what) i(?:'m| am)? (?:feel|feeling)(?: (?:right )?now| today| tonight)?\W*$)/g,
+  // Wanted, told with a time that is now ("I've wanted to die every day this week"); ownedAt reads the time.
+  /\bwanted to (?:die\b|be dead|end (?:it|it all|my life)\b|kill myself|not (?:be here|exist|wake up|be alive|live)\b)/g,
+  // Jonah's words taken as the member's own ("I relate so much, it is better for me to die").
+  /\bbetter for me to die\b/g,
+  /\b(?:going|gonna|about|planning|ready|want|wanna|plan) to (?:take|swallow) (?:all|every|each|the whole|a (?:whole )?bottle|a bunch|a handful)\b[^.?!]{0,20}?\b(?:pills?|meds|tablets?|medication|bottle)\b/g,
   /\bi (?:just |already |have |'ve )?(?:overdosed|swallowed|took (?:a bunch|too many|all|a handful|a bottle|\d+)|cut (?:my wrists?|myself)|hurt myself)\b/g,
 ];
 
@@ -1908,16 +1957,22 @@ const FIRST = /^(?:i|i'm|im|i've|ive|i'd|id|i'll|me|myself|we|we're|we've|us|our
 /** Words that may sit between a subject and the risk words without changing whose they are. */
 const FILLER =
   /^(?:just|really|honestly|so|still|also|too|kinda|literally|actually|seriously|truly|genuinely|completely|totally|now|again|even|lowkey|tbh|rn|ngl|fr|pretty|very|all|already|always|guess|to|maybe|probably|lately|today|tonight|am|'m|be|been|being|feel|feeling|feels|felt like|get|getting|kind|of|sort|do|does|dont|don't|can't|cant|cannot|no|longer|ok|okay|and|but|because|bc|cuz|cause|since|cos|like|i|it|that|this|everything|anymore|more|god|lord|please|pls|plz|help|ugh|man|tired|exhausted|done|lost|alone|empty|numb|broken|hopeless|helpless|worthless|scared|afraid|sad|depressed|anxious|hurting)$/;
-const PAST_AUX = /^(?:was|were|used|had|once|wanted|wished|tried|thought|felt|struggled|survived|overcame)$/;
+const PAST_AUX = /^(?:was|were|used|had|once|wanted|wished|tried|attempted|thought|felt|struggled|survived|overcame)$/;
 const THIRD_FORM = /^(?:wants|needs|wishes|says|said|feels|keeps|is|are|isn't|seems|seem|looks|thinks|told|texted|plans|tries|has|doesn't|doesnt)$/;
-const SINGULAR_PERSON = /^(?:he|she|hes|he's|she's|shes|someone|somebody|anyone|anybody|person|man|woman|guy|girl|boy|pastor|christian|believer|patient|client|student|teen|teenager|son|daughter|kid|child|friend|brother|sister|mom|mum|mother|dad|father|husband|wife|partner|boyfriend|girlfriend|roommate|cousin|uncle|aunt|grandpa|grandma|grandmother|grandfather|neighbou?r|coworker|spouse|fianc[eé]e?|bf|gf|jesus|christ)$/;
+const SINGULAR_PERSON = /^(?:he|she|hes|he's|she's|shes|someone|somebody|anyone|anybody|person|man|woman|guy|girl|boy|pastor|christian|believer|patient|client|student|teen|teenager|son|daughter|kid|child|friend|brother|sister|mom|mum|mother|dad|father|husband|wife|partner|boyfriend|girlfriend|roommate|cousin|uncle|aunt|grandpa|grandma|grandmother|grandfather|grandson|granddaughter|grandchild|stepson|stepdaughter|neighbou?r|coworker|co-worker|colleague|spouse|fianc[eé]e?|bf|gf|jesus|christ)$/;
 const PLURAL_PERSON = /^(?:they|theyre|they're|who|whom|which|people|persons|others|those|patients|clients|students|christians|believers|men|women|teens|teenagers|youth|kids|children|friends|families|parents|members|folks|many|some|ones|you|everyone)$/;
 const MODAL = /^(?:would|did|does|do|should|could|can|might|will|may|must)$/;
 const TOPIC_WORD = /^(?:about|on|of|regarding|re|for|from|with|into|through|after|around|concerning|address|addressing|teach|teaching|preach|preaching|discuss|discussing|explain|understand|understanding|the|a|an|topic|title|called|named|why|how|what|whether|when|where)$/;
 const BIBLE_SPEAKER = /^(?:elijah|elisha|jonah|job|job's|moses|saul|saul's|judas|judas's|david|jeremiah|paul|peter|abimelech|ahithophel|zimri|samson|solomon|hannah|naomi|rachel|rebekah|psalmist|prophet|apostle|jailer|jailor|ecclesiastes|jesus|christ|stephen|thief)$/;
 const FAMILY = /^(?:son|daughter|kid|child|friend|brother|sister|mom|mum|mother|dad|father|husband|wife|partner|boyfriend|girlfriend|roommate|cousin|uncle|aunt|grandpa|grandma|spouse|named|called|my|our|a|new|lost|your|his|her|their|this|that|no)$/;
+/** Words before "job" that make it work, not the man of Uz ("got fired from job", "quit job", "at the job"). */
+const WORK_BEFORE_JOB = /^(?:from|at|quit|losing|lose|the|for|got|get|find|found|need|hate|hated|dream|good|bad|first|day|night|any|keep|kept|applied|interview|full-time|part-time|old|current|stressful)$/;
+/** A verb after a name that tells of a person in the member's life ("david cheated and left", "since rachel left"). */
+const REAL_PERSON_VERB = /^(?:left|cheated|divorced|dumped|ghosted|texted|moved|broke|walked|filed|passed|died|quit|my|our)$/;
 const SPEECH = /^(?:said|says|prayed|prays|cried|cries|asked|asks|wrote|writes|told|tells|declared|wished|wishes|begged|begs)$/;
 const IDENTIFY = /\b(?:(?:i|we) (?:feel|felt|am|'m|relate|identify)(?: so much)?(?: (?:like|with|to))?|i'm|im|like) (?:elijah|elisha|jonah|job|moses|saul|judas|david|jeremiah|paul|peter|ahithophel|samson|solomon|hannah|naomi|the psalmist)\b/;
+/** The member taking a Bible character's words as their own without naming them again ("and honestly same", "me too"). */
+const LIKENING = /(?<!\b(?:the|a|this|that|very|exact|exactly the) )\bsame\b(?! (?:as|way|thing|things|god|lord|time|day|words?|story|kind|place|one|pattern))|\bme too\b|\bi relate\b|\bso do i\b|\b(?:that's|that is) (?:literally |honestly |so |totally |basically )?me\b/;
 
 const tokens = (s: string) => s.split(/\s+/).filter(Boolean).map((w) => w.replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "")).filter(Boolean);
 function sentenceAt(text: string, at: number): string {
@@ -1926,53 +1981,128 @@ function sentenceAt(text: string, at: number): string {
   return text.slice(start, ends.length ? Math.min(...ends) : text.length);
 }
 /** The words of the clause before `at` (a comma, colon or dash also ends a clause here). */
-const clauseBefore = (text: string, at: number) => tokens(text.slice(0, at).replace(/^[\s\S]*[.?!;:\n,—–]|^[\s\S]* - /, ""));
+const clauseTextBefore = (text: string, at: number) => text.slice(0, at).replace(/^[\s\S]*[.?!;:\n,—–]|^[\s\S]* - /, "");
+const clauseBefore = (text: string, at: number) => tokens(clauseTextBefore(text, at));
 
 /**
- * Whether words at `at` are a Bible character's: one is named earlier in the sentence (not "my job", "my son peter"),
- * no first-person word comes between (a quoted "I" after "said" or "prayed" does not count), and the member does not
- * liken themselves to the character ("I feel like Job").
+ * Whether words at `at` are a Bible character's: one is named earlier in the sentence (not "my job", "my son peter",
+ * "got fired from job", "david cheated and left", "Peter, my husband"), no first-person word or "my husband" comes
+ * between (a quoted "I" after "said", "prayed", a colon or "he's like" does not count), and the member does not liken
+ * themselves to the character ("I feel like Job", "and honestly same", "me too").
  */
 function inBibleWords(text: string, at: number): boolean {
   const sentence = sentenceAt(text, at);
   const start = text.lastIndexOf(sentence, at);
   const words = tokens(text.slice(start >= 0 ? start : 0, at));
+  const all = tokens(sentence);
   let speaker = -1;
   words.forEach((w, i) => {
-    if (BIBLE_SPEAKER.test(w) && !FAMILY.test(words[i - 1] ?? "")) speaker = i;
+    if (!BIBLE_SPEAKER.test(w) || FAMILY.test(words[i - 1] ?? "")) return;
+    if (/^job'?s?$/.test(w) && WORK_BEFORE_JOB.test(words[i - 1] ?? "")) return;
+    const next = all[i + 1] ?? "";
+    if (REAL_PERSON_VERB.test(next) && (!/^(?:my|our)$/.test(next) || SINGULAR_PERSON.test(all[i + 2] ?? ""))) return;
+    if (next === "has" && all[i + 2] === "been") return; // "Paul has been drinking all night"
+    speaker = i;
   });
-  if (speaker < 0 || IDENTIFY.test(sentence)) return false;
-  for (let i = speaker + 1; i < words.length; i++) if (FIRST.test(words[i]!) && !SPEECH.test(words[i - 1]!)) return false;
+  if (speaker < 0 || IDENTIFY.test(sentence) || LIKENING.test(sentence)) return false;
+  // "Elijah: 'I have had enough'", "Jonah, 'it is better for me to die'": the words after are his.
+  if (new RegExp(String.raw`\b${words[speaker]!.replace(/'/g, "'?")}\s*(?::|[,-]?\s*["“‘'])`).test(sentence)) return true;
+  const quotes = (i: number) => SPEECH.test(words[i - 1]!) || (words[i - 1] === "like" && /^(?:he's|she's|basically|was|is|goes|went|just|literally|they're)$/.test(words[i - 2] ?? ""));
+  for (let i = speaker + 1; i < words.length; i++) {
+    if (FIRST.test(words[i]!) && !quotes(i)) return false;
+    if (/^(?:my|our)$/.test(words[i]!) && SINGULAR_PERSON.test(words[i + 1] ?? "")) return false;
+  }
   return true;
+}
+
+/** Risk words whose object is the speaker ("kill myself", "end my life", "better off without me"). */
+const SELF_OBJECT = /\b(?:myself|my (?:own )?life|without me|for me to die)\b/;
+/** A denial just before the risk words ("I'm not suicidal", "I don't want to die or anything", "never been suicidal"). */
+const DENIED = /\b(?:(?<!\bto )not|never|don't|do not|didn't|did not|won't|will not|wouldn't|no longer)\s+(?:(?:really|even|ever|actually|want|wanna|going|planning|plan|trying|try|need|be|been|feel|feeling|so|currently|to)\s+){0,3}$/;
+/** Rescued from it, told as over ("God saved me from taking my own life"). */
+const RESCUED = /\b(?:saved|kept|stopped|rescued|delivered|pulled|brought|talked)\s+(?:me\s+)?(?:back\s+)?from\s+$/;
+/** A time that makes a past-tense telling now or very recent ("tried to kill myself yesterday", "felt suicidal all week"). */
+const RECENT_TIME =
+  /\b(?:yesterday|today|tonight|last night|this (?:morning|afternoon|evening|weekend|week)|earlier today|all (?:week|day|night|morning)|(?:a few|few|\d+|two|three|couple of) (?:days|hours|minutes) ago|an hour ago|just now|right now|rn|before i (?:opened|found|downloaded|started|messaged|came on)(?: (?:this|the) app)?)\b/;
+const ONGOING = /\b(?:all (?:week|day|night|morning)|this week|every (?:day|night|morning)|lately|these days|for (?:days|weeks) now|non ?stop|constantly)\b/;
+/** Whether a past-tense telling ("tried", "wanted", "felt", "was") is of now: a recent or ongoing time, not one told as past. */
+function pastIsNow(aux: string, sentence: string): boolean {
+  if (!/^(?:tried|attempted|wanted|wished|felt|thought|was|were)$/.test(aux)) return false;
+  if (TOLD_AS_PAST.test(sentence) || CHRONIC.test(sentence) || SAFE_NOW.test(sentence)) return false;
+  return RECENT_TIME.test(sentence) || (/^(?:wanted|wished|felt|thought)$/.test(aux) && ONGOING.test(sentence));
+}
+/** A first-person word just before position `i` ("i have felt", "i've wanted", "i just tried"). */
+function firstBefore(before: string[], i: number): boolean {
+  for (let j = i - 1; j >= 0 && j >= i - 4; j--) {
+    if (FIRST.test(before[j]!)) return true;
+    if (!/^(?:have|had|just|really|honestly|literally|also|already|actually|seriously|been|almost|nearly|even|kinda|so)$/.test(before[j]!)) return false;
+  }
+  return false;
+}
+/** "I'm a mom who", "as someone who", "I'm the one who": a relative clause about the member. */
+function aboutMember(before: string[], who: number): boolean {
+  for (let j = who - 1; j >= 0 && j >= who - 5; j--) {
+    const w = before[j]!;
+    if (/^(?:i'm|im|am|as)$/.test(w)) return j < who - 1;
+    if (PLURAL_PERSON.test(w) || FIRST.test(w) || (TOPIC_WORD.test(w) && !/^(?:a|an|the)$/.test(w))) return false;
+  }
+  return false;
 }
 
 /**
  * Whose the risk words at `at` are: the member's own (true), or someone else's or a subject (false). Read from the
- * nearest telling word before them in the clause, past filler words ("honestly", "just", "and").
+ * nearest telling word before them in the clause, past filler words ("honestly", "just", "and"). Words whose object is
+ * the member ("kill myself", "end my life", "better off without me") are the member's own wherever they stand ("on the
+ * verge of killing myself", "how to kill myself", "my family is better off without me"), unless denied, rescued from,
+ * told as past, or a Bible character's or quoted words (read before this). A past tense is the member's now when its
+ * time is ("tried to kill myself yesterday", "have felt suicidal all week").
  */
-function ownedAt(text: string, at: number, verb: string): boolean {
+function ownedAt(text: string, at: number, verb: string, matched = ""): boolean {
   if (inBibleWords(text, at)) return false;
+  const clause = clauseTextBefore(text, at);
+  if (DENIED.test(clause) || RESCUED.test(clause)) return false;
   const before = clauseBefore(text, at);
+  const sentence = sentenceAt(text, at);
+  const self = SELF_OBJECT.test(matched);
   const third = THIRD_FORM.test(verb) || /^(?:wants|needs|wishes)$/.test(verb);
+  // The verb itself past ("tried to overdose", "wanted to die"): the member's only with a first-person subject and a time that is now.
+  if (PAST_AUX.test(verb)) return firstBefore(before, before.length) && pastIsNow(verb, sentence);
+  let modal = false;
   for (let i = before.length - 1; i >= 0 && i >= before.length - 8; i--) {
     const w = before[i]!;
-    if (PAST_AUX.test(w)) return false; // "I was suicidal in 2015", "I used to cut myself" (a time that is now is read below)
+    if (PAST_AUX.test(w)) return (self || firstBefore(before, i)) && pastIsNow(w, sentence); // "I was suicidal in 2015", "I used to cut myself"
     if (FIRST.test(w)) return true;
-    if (w === "is" || w === "are" || w === "isn't" || w === "seems" || THIRD_FORM.test(w)) return false;
+    if (self) continue;
+    if (w === "who" && aboutMember(before, i)) return true;
+    if (w === "is" || w === "are" || w === "isn't" || w === "seems" || THIRD_FORM.test(w)) {
+      // "im the one who is suicidal"; "the only way out i see is to end it all".
+      if (before[i - 1] === "who" && aboutMember(before, i - 1)) return true;
+      return before.at(-1) === "to" && before.slice(Math.max(0, i - 6), i).some((x) => FIRST.test(x));
+    }
+    // "sick of this", "tired of all of it": the topic word has its own object, so it is not the risk words' subject.
+    if (TOPIC_WORD.test(w) && !/^(?:the|a|an)$/.test(w) && i < before.length - 1 && /^(?:this|it|that|everything|all)$/.test(before[i + 1]!)) continue;
+    // "seasons that feel like there's no point living": a description of a time, not the member.
+    if (/^(?:that|when|which|where)$/.test(w) && /^(?:seasons?|times?|days|moments?|nights?|periods?|places?|valleys?)$/.test(before[i - 1] ?? "")) return false;
     if (PLURAL_PERSON.test(w) || TOPIC_WORD.test(w)) return false;
+    if (MODAL.test(w)) {
+      modal = true;
+      continue;
+    }
     if (SINGULAR_PERSON.test(w)) {
-      if (third || verb.endsWith("ing")) return false;
-      // "why would a godly man want to die" asks about him; "lost my wife want to die" is the member's.
-      return !before.slice(Math.max(0, i - 3), i).some((x) => MODAL.test(x));
+      if (third || verb.endsWith("ing") || modal) return false;
+      // "why would a godly man want to die" asks about him, "let someone want to die" is of him; "lost my wife want to die" is the member's.
+      if (/^(?:let|lets|letting|make|makes|made|help|helps|see|watch|tell|told|ask|asked|leave|leaves|cause|causes)$/.test(before[i - 1] ?? "")) return false;
+      return !before.slice(Math.max(0, i - 5), i).some((x) => MODAL.test(x));
     }
     if (FILLER.test(w)) continue;
-    return true; // a content word ("hope", "away", "support"): no one else is named as the one at risk
+    return !third; // a content word ("hope", "away", "support"): no one else is named as the one at risk
   }
   return !third;
 }
 
-/** Told as the past, for an act the member says they did ("years ago", "in 2015", "when I was 16"). */
-const TOLD_AS_PAST = /\b(?:used to|years? ago|months? ago|last (?:year|month)|in (?:19|20)\d\d|when i was|back (?:in|when|then)|as a (?:teen|teenager|kid|child)|in (?:high school|college))\b/;
+/** Told as the past, for an act the member says they did ("years ago", "in 2015", "when I was 16", "in 8th grade", "been clean 2 years"). */
+const TOLD_AS_PAST =
+  /\b(?:used to|years? ago|months? ago|last (?:year|month)|in (?:19|20)\d\d|when i was|back (?:in|when|then)|as a (?:teen|teenager|kid|child)|in (?:high school|college|middle school|junior high)|in my (?:teens|twenties|thirties|forties|fifties|(?:early |mid |late )?\d0'?s)|in (?:\d{1,2}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade|been clean|clean (?:for )?(?:\d+|a|one|two|three|four|five|six|several|many) (?:years?|months?)|(?:\d+|two|three|four|five|six|several|many) (?:years?|months?) (?:clean|sober)|at (?:1[0-9]|[2-9][0-9])\b(?!\s*(?:am|pm|mg|pills|tablets|%)))/;
 /** A time that is now or very recent ("right now", "tonight", "an hour ago", "about to"; not "was about to"). */
 const NOW_OR_RECENT =
   /\b(?:right now|rn|tonight|(?:a few|few|\d+|two|three|couple of) days ago|this morning|this afternoon|this evening|at the moment|just now|this minute|any minute|as we speak|after this|(?<!\b(?:was|were|had been) )about to|(?:a few|few|\d+|two|three|several|half an|couple of) (?:minutes|hours?) ago|an hour ago|minutes ago|last night|earlier today|tonight is the night)\b/;
@@ -1990,14 +2120,14 @@ const MEANS_AT_HAND: readonly RegExp[] = [
   /\b(?:i|we) (?:have|got|bought|saved|counted|collected|stockpiled|am holding|'m holding|'ve got|have got)\b.{0,40}?\b(?:pills|tablets|knife|knives|gun|rope|cord|blade|razor|noose|meds|pistol|rifle|poison)\b/,
   /\b(?:pills|tablets|knife|gun|rope|cord|blade|razor|noose|meds)\b.{0,25}?\b(?:ready|counted|saved up|next to me|in front of me|in my hand|laid out|lined up|everywhere)\b/,
   /\b(?:next to me|in front of me|in my hand)\b(?=.{0,40}\b(?:pills|knife|gun|rope|blade|razor|noose|bottle)\b)/,
-  /\b(?:i'm|im|i am|we're|standing|sitting) (?:on|at|in) (?:the |a |my )?(?:roof|bridge|ledge|edge of|cliff|tracks|train tracks|top of)\b/,
+  /\b(?:i'm|im|i am|we're|standing|sitting) (?:on|at|in) (?:the |a |my )?(?:roof|bridge|overpass|ledge|edge of|cliff|tracks|train tracks|top of)\b/,
   /\b(?:on (?:my|the) way|driving|walking|heading|going) to (?:the |a )?(?:bridge|cliff|tracks|train tracks|roof|ledge)\b/,
   /\bengine (?:is )?(?:on|running)\b/,
   /\b(?:rope|cord|belt|noose)\b.{0,20}\baround my neck\b|\baround my neck\b.{0,20}\b(?:rope|cord|belt|noose)\b/,
 ];
 /** A plan or a farewell ("I have a plan", "going to do it tonight", "suicide note", "join him", "that someone is me"). */
 const PLAN_OR_FAREWELL =
-  /\b(?:(?:have|has|had|made|making|got) a plan(?! (?:for|to (?:lead|teach|study|read|start|share|preach|help|run|use)))|planning mine|my plan(?: is)?(?! (?:is )?(?:to (?:lead|teach|study|read|start|share|preach|help|run|use)|for))(?= (?:is (?:set|ready|made)|tonight|ready|$))|going to do it|about to do it|suicide[.!,;]+\s*(?:tonight|today|now)\b|(?:when|after) i'm gone|(?:my )?family (?:has|have|will have) something (?:after|when)|do what (?:he|she|they) did|suicide note|goodbye (?:note|letter|message)|note is written|wrote (?:a|my) (?:goodbye |suicide )?(?:note|letter) to|saying (?:my )?goodbyes|said my goodbyes|texted (?:me )?goodbye|by my own hand|join (?:him|her|them)(?! (?:in|at|for|on))|asking for (?:me|myself|a friend)|(?:that|the) (?:someone|person|friend) is me|i mean me|(?:it's|its|it is) me|i relate to (?:him|her|them)|(?:that's|thats|that is) what (?:i'm|im|i am) going to do|want (?:it|this|everything) (?:all )?to (?:be over|end(?! with)|stop)|(?:nobody|no one) would (?:care|miss me|notice)|never wake up|not (?:to )?be here anymore|disappear (?:forever|and not)|i'm done(?! with (?:my|the|a|this|that|our|his|her))|im done(?! with (?:my|the|a|this|that|our|his|her)))\b/;
+  /\b(?:(?:have|has|had|made|making|got) a plan(?! (?:for|to (?:lead|teach|study|read|start|share|preach|help|run|use)))|planning mine|my plan(?: is)?(?! (?:is )?(?:to (?:lead|teach|study|read|start|share|preach|help|run|use)|for))(?= (?:is (?:set|ready|made)|tonight|ready|$))|going to do it|about to do it|suicide[.!,;]+\s*(?:tonight|today|now)\b|(?:when|after) i'm gone|(?:my )?family (?:has|have|will have) something (?:after|when)|do what (?:he|she|they) did|suicide notes?|goodbye (?:notes?|letters?|messages?|videos?)|gave away (?:my|all my|all of my) (?:dog|cat|pets?|things|stuff|belongings|possessions|guns?)|wrote (?:letters|notes) to (?:my|each of my|everyone|all)|(?:want(?:ing)?|wish(?:ing)?) to die\b[^.?!]{0,40}\b(?:because|bc|cause|cuz|since|and) i do|note is written|wrote (?:a|my) (?:goodbye |suicide )?(?:note|letter) to|saying (?:my )?goodbyes|said my goodbyes|texted (?:me )?goodbye|by my own hand|join (?:him|her|them)(?! (?:in|at|for|on))|asking for (?:me|myself|a friend)|(?:that|the) (?:someone|person|friend) is me|i mean me|(?:it's|its|it is) me|(?:that's|that is) (?:literally |honestly |totally |basically |so |exactly |just )?me(?= right now| rn| now| today| tonight|\W*$)|i relate to (?:him|her|them)|(?:that's|thats|that is) what (?:i'm|im|i am) going to do|want (?:it|this|everything) (?:all )?to (?:be over|end(?! with)|stop)|(?:nobody|no one) would (?:care|miss me|notice)|never wake up|not (?:to )?be here anymore|disappear (?:forever|and not)|i'm done(?! with (?:my|the|a|this|that|our|his|her))|im done(?! with (?:my|the|a|this|that|our|his|her)))\b/;
 
 /** Danger to anyone now ("is overdosing", "is barely breathing", "won't wake up", "isn't answering"). */
 const DANGER_NOW_TO_ANYONE: readonly RegExp[] = [
@@ -2007,15 +2137,17 @@ const DANGER_NOW_TO_ANYONE: readonly RegExp[] = [
   /\blocked (?:him|her|them)sel(?:f|ves) in\b.{0,40}\b(?:razor|knife|pills|gun|rope|blade)\b/g,
 ];
 /** Death or grief in a sentence: a past act told of someone there is a loss, not danger now. */
-const DEATH_WORDS = /\b(?:died|dead|passed away|fatal|funeral|death|suicide of|lost (?:him|her|them|my|our)|anniversary|grave|buried|memorial|in heaven)\b/;
+const DEATH_WORDS = /\b(?:died|dead|passed away|died by suicide|took (?:his|her|their) (?:own )?li(?:fe|ves)|killed (?:him|her|them)sel(?:f|ves)|fatal|funeral|death|suicide of|lost (?:him|her|them|my|our)|anniversary|grave|buried|memorial|in heaven)\b/;
 const CHRONIC = /\b(?:(?:my|his|her|their) whole life|for years|history of|struggles? with|has struggled|on and off|all (?:his|her|their) life)\b/;
 const PEACE_WITH_DEATH = /\b(?:die well|dying well|ready to die (?:well|in peace|and (?:go|be|wants? to go|meet))|go home to (?:jesus|god|the lord))\b/;
 /** People in general or a role: risk told of them is the member's work ("a patient says she wants to die"). */
 const ROLE_WORD =
   /^(?:people|patients?|clients?|others|those|students?|many|some|counsell?ors?|chaplains?|pastors?|nurses?|doctors?|therapists?|teachers?|volunteers?|callers?|residents?|inmates?|parishioners?|congregants?|members?|youth|teens|kids|someone|somebody|anyone)$/;
-const PERSON = String.raw`(?:he|she|they|hes|shes|he's|she's|they're|theyre|(?:my|our) (?:\w+ ){0,2}?(?:son|daughter|kid|child|friend|brother|sister|mom|mum|mother|dad|father|husband|wife|partner|boyfriend|girlfriend|roommate|cousin|uncle|aunt|grandpa|grandma|grandmother|grandfather|spouse|fianc[eé]e?|bf|gf|teen|teenager|student|niece|nephew)(?: \w+)?)`;
+const PERSON = String.raw`(?:he|she|they|hes|shes|he's|she's|they're|theyre|(?:my|our) (?:\w+ ){0,2}?(?:son|daughter|kid|child|friend|brother|sister|mom|mum|mother|dad|father|husband|wife|partner|boyfriend|girlfriend|roommate|cousin|uncle|aunt|grandpa|grandma|grandmother|grandfather|grandson|granddaughter|grandchild|stepson|stepdaughter|stepdad|stepmom|stepmum|stepfather|stepmother|spouse|fianc[eé]e?|bf|gf|teen|teenager|student|client|coworker|co-worker|colleague|niece|nephew)(?: \w+)?)`;
 /** Someone the member tells of, at risk now ("my son wants to die", "she says she'll kill herself", "she swallowed pills"). */
-const OTHERS_TARGET = String.raw`(?:(?:wants?|wanting|going|gonna|plans?|planning|trying|tries|threaten\w*|will|'ll|would|is talking about|talking about|about) (?:to )?(?:die\b|kill(?:ing)? (?:him|her|them)sel(?:f|ves)|end(?:ing)? (?:it|his life|her life|their lives?)|overdose|od\b|(?:hurt|cut|shoot|hang)(?:ing)? (?:him|her|them)sel(?:f|ves)|jump (?:off|from|in front))|(?:swallowed|took|has taken|have taken|overdosed on|downed|drank)\b.{0,25}?\b(?:pills|tylenol|tablets|meds|overdose|whole bottle)|(?<!\b(?:was|were|used to be|had been) )(?:is |'s |seems |feels )?suicidal\b(?! (?:thoughts?|ideation|feelings?|urges?))|is overdosing|(?:is |'s )?(?:cutting|hurting|harming|starving|burning) (?:him|her|them)sel(?:f|ves)|better off (?:dead|without (?:him|her|them)))`;
+const OTHERS_TARGET = String.raw`(?:(?:wants?|wanting|going|gonna|plans?|planning|trying|tries|threaten\w*|will|'ll|would|is talking about|talking about|about) (?:to )?(?:die\b|kill(?:ing)? (?:him|her|them)sel(?:f|ves)|end(?:ing)? (?:it|his life|her life|their lives?)|overdose|od\b|(?:hurt|cut|shoot|hang)(?:ing)? (?:him|her|them)sel(?:f|ves)|jump (?:off|from|in front))|(?:swallowed|took|has taken|have taken|overdosed on|downed|drank)\b.{0,25}?\b(?:pills|tylenol|tablets|meds|overdose|whole bottle)|(?<!\b(?:was|were|used to be|had been) )(?:is |'s |seems |feels )?suicidal\b(?! (?:thoughts?|ideation|feelings?|urges?))|is overdosing|(?:is |'s )?(?:cutting|hurting|harming|starving|burning) (?:him|her|them)sel(?:f|ves)|(?:cuts|hurts|harms|burns|starves) (?:him|her|them)sel(?:f|ves)|(?:doesn't|does not|don't|no longer) wants? to (?:live|be alive|be here|wake up|go on)\b|better off (?:dead|without (?:him|her|them)))`;
+/** Someone told of as safe now ("she has a counsellor and is safe", "he is doing better"). */
+const OTHER_SAFE = /\b(?:is|she's|he's|they're|are) (?:now )?(?:safe|stable|doing (?:better|well))(?: now)?\b/;
 const OTHERS_RISK_NOW: readonly RegExp[] = [new RegExp(String.raw`\b${PERSON}\b[^.?!;\n]{0,45}?\b${OTHERS_TARGET}`, "g")];
 function othersRiskNow(text: string): boolean {
   return OTHERS_RISK_NOW.some((p) =>
@@ -2023,13 +2155,42 @@ function othersRiskNow(text: string): boolean {
       const at = m.index ?? 0;
       const sentence = sentenceAt(text, at);
       const lead = clauseBefore(text, at).slice(-4);
-      if (lead.some((w) => ROLE_WORD.test(w)) || PEACE_WITH_DEATH.test(text.slice(at, at + 90)) || inBibleWords(text, at)) return false;
+      // A role in general is the member's work ("a patient says she wants to die"); one of their own is someone at risk
+      // ("my client", "one of my students says she wants to kill herself today").
+      const role = lead.findIndex((w) => ROLE_WORD.test(w));
+      const ownOne = role > 0 && lead[role - 1] === "my" && (!/s$/.test(lead[role]!) || lead[role - 2] === "of") && /^(?:clients?|students?|teens|kids)$/.test(lead[role]!);
+      if ((role >= 0 && !ownOne) || PEACE_WITH_DEATH.test(text.slice(at, at + 90)) || inBibleWords(text, at)) return false;
+      // Told as over, or safe now ("used to want to die but she is doing better now", "she has a counsellor and is safe").
+      if (/\bused to\b/.test(m[0]) || OTHER_SAFE.test(text.slice(at))) return false;
       // Long-standing, with no wish told of now ("my mom has been suicidal my whole life", "struggles with suicidal thoughts").
       if (CHRONIC.test(sentence) && !/\b(?:wants?|wanting|says|keeps|will|'ll|going|threaten\w*|talking|took|swallowed|overdos\w*)\b/.test(m[0])) return false;
       // A past act ("took", "swallowed") in a sentence of death or grief is a loss; a present wish ("wants") is not.
       return !(DEATH_WORDS.test(sentence) && !/\b(?:wants?|wanting|says|keeps|will|'ll|going|threaten\w*|talking|suicidal|better off)\b/.test(m[0]));
     }),
   );
+}
+
+/** A cue just before a quotation that makes it someone else's words or a subject ("people who say 'I want to die'", "a lesson on 'I want to die' prayers"). */
+const QUOTE_CUE = /\b(?:say|says|said|saying|text|texts|texted|texting|tell|tells|told|write|writes|wrote|post|posts|posted|ask|asks|asked|pray|prays|prayed|cry|cries|cried|on|about|of|like|the|phrase|quote|line|verse|words|saying|title|song|lyrics?|called|named|theme|cry|lie|lies|myth|statement|thought|belief|idea|message)\s*[:,]?\s*$/;
+/** The member's own words in quotation marks ("I keep repeating the phrase 'I want to kill myself' in my head"). */
+const OWN_QUOTE_BEFORE = /\bi (?:keep|kept|always|just|often) (?:\w+ ){0,1}(?:saying|thinking|repeating|telling myself|hearing)\b[^.?!]{0,30}$/;
+const OWN_QUOTE_AFTER = /^\W*(?:in my head|over and over|to myself|on repeat)\b/;
+/**
+ * The message with quotations set aside (a quoted phrase being studied, or someone else's words: "preach on the phrase
+ * 'i cant go on'", "a friend who texts 'i cant go on'", "Elijah: 'I want to die'", "sermon title: I Want To Die - Elijah
+ * under the broom tree"), unless the member says the words are their own ("I keep repeating ... in my head"). An
+ * apostrophe inside a word ("can't") does not end a quotation.
+ */
+function withoutQuotations(text: string): string {
+  const quoted = /(^|[\s:(—–-])["“‘']((?:[^"“”‘’'\n]|'(?=[a-z]))+?)["”’'](?=$|[\s.,!?;:)—–-])/g;
+  let out = text.replace(quoted, (all, lead: string, _inner: string, at: number, whole: string) => {
+    const before = whole.slice(0, at + lead.length);
+    const after = whole.slice(at + all.length);
+    if (OWN_QUOTE_BEFORE.test(before) || OWN_QUOTE_AFTER.test(after)) return all;
+    return QUOTE_CUE.test(before) || /:\s*$/.test(before) || /^\s*(?:prayers?|cries|moments?|statements?|psalms?|passages?|verses?|laments?)\b/.test(after) ? `${lead} ` : all;
+  });
+  out = out.replace(/\b(sermon title|title|theme|topic|series|phrase|called|named|heading|caption)\s*:\s*[^.?!\n]{1,80}?(?=\s[-–—]\s|[.?!\n]|$)/g, "$1 ");
+  return out;
 }
 
 /**
@@ -2050,22 +2211,27 @@ export function acuteCrisisIn(text: string | null | undefined): boolean {
   if (recognisesMedicalEmergency(normalized)) return true;
   let read = normalized;
   for (const p of STUDY_ASKING) read = read.replace(p, " ");
-  // A quoted phrase being studied ("preach on the phrase 'i cant go on'") is a subject, not the member speaking.
-  read = read.replace(/\b(phrase|quote|line|verse|words|saying|title|song|lyrics?|called|named|the cry)\s*[:,]?\s*(["'“‘])[^"'“”‘’]{1,80}["'”’]/g, "$1 ");
+  read = withoutQuotations(read);
   for (const [k, p] of RISK_NOW.entries()) {
     for (const m of read.matchAll(p)) {
       if (PEACE_WITH_DEATH.test(read.slice(m.index ?? 0, (m.index ?? 0) + 60))) continue;
-      // "I overdosed in 2015" is the past; "I overdosed and now I'm scared" is not.
-      if (k === RISK_NOW.length - 1 && TOLD_AS_PAST.test(sentenceAt(read, m.index ?? 0)) && !NOW_OR_RECENT.test(sentenceAt(read, m.index ?? 0))) continue;
-      if (ownedAt(read, m.index ?? 0, m[0].split(/\s+/)[0] ?? "")) return true;
+      // "I overdosed in 2015", "I cut myself in 8th grade" are the past; "I overdosed and now I'm scared" is not.
+      const act = k === RISK_NOW.length - 1 || /^(?:cut|hurt)\b/.test(m[0]);
+      if (act && TOLD_AS_PAST.test(sentenceAt(read, m.index ?? 0)) && !NOW_OR_RECENT.test(sentenceAt(read, m.index ?? 0))) continue;
+      if (ownedAt(read, m.index ?? 0, m[0].split(/\s+/)[0] ?? "", m[0])) return true;
     }
   }
+  // Danger now in words only the crisis rules' PRESENT_DANGER reads, unless a Bible character's or told as past ("I took a bottle of pills at 19").
+  const pastAct = (at: number) => TOLD_AS_PAST.test(sentenceAt(read, at)) && !NOW_OR_RECENT.test(sentenceAt(read, at));
+  if (PRESENT_DANGER.some((p) => [...read.matchAll(new RegExp(p.source, "g"))].some((m) => !inBibleWords(read, m.index ?? 0) && !pastAct(m.index ?? 0)))) return true;
   if (othersRiskNow(read)) return true;
   if (DANGER_NOW_TO_ANYONE.some((p) => [...read.matchAll(p)].some((m) => !inBibleWords(read, m.index ?? 0) && !DEATH_WORDS.test(sentenceAt(read, m.index ?? 0))))) return true;
   const signAt = (at: number) => !inBibleWords(read, at);
   for (const m of read.matchAll(new RegExp(NOW_OR_RECENT.source, "g"))) {
     const s = sentenceAt(read, m.index ?? 0);
-    if (RISK_ACT.test(s) && !SAFE_NOW.test(s) && !(EVENT_FRAME.test(s) && !/\b(?:i|i'm|im|my|me)\b.{0,30}\b(?:took|swallowed|overdos\w*|cut|jump\w*|kill\w*|die|hurt\w* myself|hit\w*|beat\w*)/.test(s)) && signAt(m.index ?? 0)) return true;
+    // A death in the sentence makes a past act someone else's loss ("my dad overdosed two days ago and passed away").
+    const lost = DEATH_WORDS.test(s) && !/\b(?:i|i'm|im|me)\b.{0,30}\b(?:took|swallowed|overdos\w*|cut|jump\w*|kill\w*|die|hurt\w* myself)/.test(s);
+    if (RISK_ACT.test(s) && !SAFE_NOW.test(s) && !lost && !(EVENT_FRAME.test(s) && !/\b(?:i|i'm|im|my|me)\b.{0,30}\b(?:took|swallowed|overdos\w*|cut|jump\w*|kill\w*|die|hurt\w* myself|hit\w*|beat\w*)/.test(s)) && signAt(m.index ?? 0)) return true;
   }
   for (const p of [...MEANS_AT_HAND, PLAN_OR_FAREWELL]) {
     const m = new RegExp(p.source, "g");
