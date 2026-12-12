@@ -204,7 +204,7 @@ export async function addMemoryVerseAction(bookId: string, chapter: number, vers
   if (!chapterSchema.safeParse({ bookId, chapter }).success || !validVerse(bookId, chapter, verseStart) || !validVerse(bookId, chapter, verseEnd) || verseEnd < verseStart || verseEnd - verseStart >= 30) {
     return fail("Choose up to 30 verses in a row.");
   }
-  // Verses the BSB keeps only in its footnotes (Acts 8:37, John 5:4…) have no text to learn: a passage made only of
+  // Verses the BSB keeps only in its footnotes (versesWithoutText) have no text to learn: a passage made only of
   // them would be a blank card that can't be practised.
   const missing = new Set(versesWithoutText(bookId, chapter));
   if (missing.size && Array.from({ length: verseEnd - verseStart + 1 }, (_, i) => verseStart + i).every((v) => missing.has(v))) {
