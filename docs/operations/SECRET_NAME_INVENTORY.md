@@ -160,6 +160,17 @@ are not the website's environment variables.
 | `E2E_VERCEL_BYPASS` | `playwright.config.ts` (sent as Vercel's protection-bypass header) | **Secret** | Lets the browser tests reach a protected Vercel preview. `demo-preview.yml` creates a temporary automation bypass through the Vercel API for one test run, masks it in the log and revokes it straight after. If one is left behind, revoke it in the Vercel project's deployment-protection settings. Never set it for a test run against production |
 | `ANTHROPIC_AUTH_TOKEN` | `scripts/ai-eval/`, `scripts/eval/` (they **remove** it from their environment) | **Secret** (a provider credential name) | Never set it. The evaluation scripts delete it on purpose, so the app under test can reach the provider only through their local budget-capped proxy (which holds `AI_EVAL_ANTHROPIC_API_KEY`) |
 
+### 1.10 Scripts only (listed commented-out in `.env.example`; never on the web host)
+
+| Name | Read by | Kind | Notes |
+|---|---|---|---|
+| `DEMO_SEED_ALLOW_REMOTE`, `DEMO_CREDENTIALS_FILE` | `scripts/demo/seed-demo.ts` | Setting | The seed refuses a database that is not local unless the first is `true` (staging previews only, never production). The second names the git-ignored file the sample sign-in is written to |
+| `ALLOW_REMOTE_LOAD_TEST`, `LOAD_SUPABASE_URL` | `scripts/perf/` | Setting | Load tests refuse anything but localhost unless the first is `1` (a staging project, never production) |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | `scripts/ops/ai-cost-report.ts`, `scripts/ops/encrypt-memories.ts` | Setting / Public | Fall back to the `NEXT_PUBLIC_` names when unset |
+| `PREVIEW_PORT`, `PREVIEW_APP_PORT`, `PREVIEW_DB_PORT`, `PREVIEW_PUBLIC_ORIGIN`, `PREVIEW_AUTO_ENTER`, `PREVIEW_STATUS_FILE` | `scripts/preview/` | Setting | The Codespaces preview front door; its start-up sets them |
+| `AI_EVAL_ANTHROPIC_API_KEY` | `scripts/ai-eval/`, `scripts/eval/` | **Secret** (costs money) | Paid evaluations only, from a protected GitHub environment, each stage under its own spending cap. Never a file |
+| `AI_EVAL_UPSTREAM`, `BIBLICAL_AI_EVAL_BUDGET_USD`, `BIBLICAL_AI_EVAL_DIR`, `BIBLICAL_AI_EVAL_REPORT` | `scripts/ai-eval/`, `scripts/eval/` | Setting | Evaluation proxy target, the Biblical AI evaluation's own budget and its output paths |
+
 ## 2. GitHub Actions: secrets and variables by workflow
 
 Each workflow's secrets live in **its own GitHub environment**, not as repository secrets (private-repository

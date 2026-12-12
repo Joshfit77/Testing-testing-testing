@@ -1,13 +1,15 @@
 # Branch inventory and proposed structure
 
-Taken on 12 December 2026 from the 55 branches on GitHub (`git for-each-ref` after a full fetch). "Ahead / behind" counts
-commits against `main` (`f6b6c91a`). Nothing here has been deleted, renamed, merged or force-pushed: every change below is
+Taken on 12 December 2026 from the 55 branches on GitHub (`git for-each-ref` after a full fetch), and re-checked at the
+end of Phase 6 (`git ls-remote`): the same 55 branches, none added or removed. "Ahead / behind" counts commits against
+`main` (`f6b6c91a`). Nothing here has been deleted, renamed, merged or force-pushed: every change below is
 a **proposal** and needs the owner's approval first.
 
 ## Rules that stay in force
 
-- `136950aa` is the Phase 6 rollback point. It is the head of `claude/narrow-gate-biblical-ai` and an ancestor of the
-  development branch, so it is preserved by both.
+- Rollback points: `136950aa` (the start of Phase 6) and `2327d1d1` (the verified Phase 6 checkpoint). Both are
+  ancestors of the development and preview branches, so both are preserved. The proposed tags below make them
+  permanent.
 - No force-push, no history rewrite, no branch deletion and no merge into `main` without the owner's explicit approval.
 - The preview branch only moves forward (fast-forward), and only after CI and the iOS checks pass on the commit.
 - Dependabot pull requests are not merged (owner's rule).
@@ -18,8 +20,8 @@ a **proposal** and needs the owner's approval first.
 | Branch | Head | Role | Ahead / behind `main` |
 |---|---|---|---|
 | `main` | `f6b6c91a` | Default branch. Last updated by pull request 22 (engineering handoff) | 0 / 0 |
-| `claude/sharp-cray-8y0uuv` | `c9096a56` | Development and integration: Phase 6 work is committed here | +42 / -2 |
-| `claude/narrow-gate-biblical-ai` | `136950aa` | Codespaces preview; moved by fast-forward only after CI and iOS checks | +29 / -2 |
+| `claude/sharp-cray-8y0uuv` | moves with each push (`git log` is the record) | Development and integration: Phase 6 work is committed here | +49 or more / -2 |
+| `claude/narrow-gate-biblical-ai` | the last commit that passed CI and the iOS checks | Codespaces preview; moved by fast-forward only after CI and iOS checks | +49 or more / -2 |
 
 The development branch is "2 behind" only by `main`'s two merge commits (pull requests 14 and 22). Merging `main` into it
 produces exactly the development branch's own tree (checked with `git merge-tree`), so those commits carry nothing it
@@ -36,7 +38,7 @@ lacks.
 | Security fixes | `security/<topic>` | Short-lived, branched from `develop`, merged back by pull request |
 | Infrastructure | `infra/<topic>` | Short-lived (scheduler, staging, workflows), branched from `develop` |
 | Release candidates | `release/rc-YYYY-MM-DD` plus a tag `vX.Y.Z-rcN` | Cut from `develop` when a TestFlight build is made; only fixes go onto it |
-| Rollback points | tags `rollback/<name>` | For example `rollback/phase6-start` at `136950aa` |
+| Rollback points | tags `rollback/<name>` | `rollback/phase6-start` at `136950aa`, `rollback/phase6-checkpoint` at `2327d1d1` |
 
 Creating `develop`, `preview` and the tags adds references only; nothing is lost. The Codespaces preview and the CI
 workflows that name `claude/narrow-gate-biblical-ai` or `claude/sharp-cray-8y0uuv` must be updated in the same change.
@@ -126,6 +128,26 @@ major upgrades (`next` 16, `@testing-library/jest-dom` 8, `@capacitor/barcode-sc
 Pull requests 3 to 10 and 12 have head branches that are already fully in `main`, and they target old base branches.
 Recommended: close each with a note that the work reached `main` through the consolidation (pull requests 14 and 22).
 Pull request 8 is a draft for the 3D model; the app is 2D only.
+
+## Approval checklist (the plan is final; each step waits for the owner)
+
+Each step adds or removes references only. No commit is rewritten, and nothing in steps 1 to 3 can lose work.
+
+1. **Tags (adds only).** Create `rollback/phase6-start` (`136950aa`) and `rollback/phase6-checkpoint` (`2327d1d1`), and
+   an `archive/<branch>` tag at the head of every branch in tables A and B.
+2. **New names (adds only).** Create `develop` at the development head and `preview` at the preview head. In the same
+   change, point `.devcontainer`, `docs/PREVIEW.md` and the workflows that name the old branches at the new ones, and
+   confirm one green CI run and one iOS check on `develop`.
+3. **Move the unrelated projects.** Copy the three website branches in table B to their own private repositories (or
+   download them as archives) before anything else is removed.
+4. **Close pull requests** 3 to 10 and 12 with a note (table D). Dependabot pull requests stay open until the dependency
+   pass described in table C.
+5. **Delete, after approval only:** table A (36 branches, all fully in `main`), then table B once step 3 is done and a
+   reviewer agrees. The old `claude/` names for development and preview go last, after the new names have run for a
+   while.
+6. **After 30 days** without a problem, decide whether to keep the `archive/` tags.
+
+None of these steps was carried out in Phase 6.
 
 ## What was not checked
 

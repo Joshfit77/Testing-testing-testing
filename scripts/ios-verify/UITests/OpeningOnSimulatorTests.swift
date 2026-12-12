@@ -442,7 +442,16 @@ final class OpeningOnSimulatorTests: XCTestCase {
         let after = frames()
         // The frame right after the press: the door open with its light (the move has just begun), so the tap landed
         // while the button was there, not before the door opened and not after the opening moved on by itself.
-        XCTAssertTrue(after.first.map { gateOpen($0) } ?? false, "the door was not open with its light when Enter was pressed (the tap landed before the door opened, or after the opening moved on)")
+        // A busy simulator's first capture can return after the move into the light has begun (it starts 0.4 s after
+        // the press). That frame is the press working, not missing, provided it comes before the opening's own move
+        // could brighten the screen (3.9 s after the opening started); later light, or a dark frame, still fails.
+        let firstOK = after.first.map { f in
+            gateOpen(f) || (inTheLight(f) && f.at.timeIntervalSince(openingStart) <= 3.9)
+        } ?? false
+        if let f = after.first, !gateOpen(f), firstOK {
+            print(String(format: "GATECHECK the first frame after the press was already the light (%.1f s after the opening started, before its own move): the press worked", f.at.timeIntervalSince(openingStart)))
+        }
+        XCTAssertTrue(firstOK, "the door was not open with its light when Enter was pressed (the tap landed before the door opened, or after the opening moved on)")
         if let first = after.first { print("GATECHECK right after the press: \(enterButton(in: first) != nil ? "the door open with the button still showing" : gateOpen(first) ? "the door open" : "not the open door")") }
         // The light after the press proves the move only when it comes before the opening's own move could have
         // brightened the screen (its push starts at 3.85 s and its light at 4.1 s): a light frame within 3.9 s of
