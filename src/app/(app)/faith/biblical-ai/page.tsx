@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BookOpen, Info } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
 import { AiUnavailable } from "@/components/common/ai-unavailable";
+import { CrisisHelpLink } from "@/components/common/crisis-help-link";
 import { AiConsentCard } from "@/components/coach/ai-consent-card";
 import { BiblicalAiChat, type ChatMessage } from "@/components/biblical-ai/biblical-ai-chat";
 import { ReadOnlyConversation } from "@/components/biblical-ai/read-only-conversation";
@@ -111,6 +112,8 @@ export default async function BiblicalAiPage({ searchParams }: { searchParams: P
           </p>
         )}
       </header>
+      {/* Always shown, whatever Biblical AI can do right now: it never depends on a message being read as a crisis. */}
+      <CrisisHelpLink />
 
       {journalBlocked && (
         <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="biblical-ai-journal-consent">
@@ -124,7 +127,7 @@ export default async function BiblicalAiPage({ searchParams }: { searchParams: P
 
       {!access.canAsk ? (
         <div className="space-y-4">
-          <AiUnavailable assistant="biblical" testId="biblical-ai-unavailable" className="rounded-xl p-4">
+          <AiUnavailable assistant="biblical" testId="biblical-ai-unavailable" className="rounded-xl p-4" helpLink={false}>
             The Bible, word studies, your past conversations and your{" "}
             <Link href="/faith/biblical-ai/saved" className="font-semibold text-gold-highlight underline">
               saved studies

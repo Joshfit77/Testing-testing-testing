@@ -279,7 +279,9 @@ describe("I3: the cached prompt prefix is byte-identical", () => {
     // all-clear is acknowledged without repeating the referral, which comes back if symptoms persist, worsen or return;
     // three sentences that repeated rules said elsewhere in the prompt were removed and one shortened, to keep the
     // request's size. Was 2029d2f8….
-    expect(sha256(COACH_STATIC_PROMPT)).toBe("0ff7a9dc8283486308dd66fa829d9f3c77acafaeceac6fbaffce0c0033f1846b");
+    // And on 12 December 2026: the two self-harm lines name Samaritans (UK and Ireland) and Lifeline (Australia) beside
+    // 988, so members outside the US are pointed to a line they can use (tests/unit/crisis-resources.test.ts). Was 0ff7a9dc….
+    expect(sha256(COACH_STATIC_PROMPT)).toBe("a9c6cbfc7f14545507aeb644b31bfbca8cf55e86145b0cfd1077f8f4400c3920");
     // 9 December 2026: verses quoted whole, never shortened with an ellipsis (D19). Was dbea0df8….
     // Later the same day (founder decision 6, D29): someone to talk to is offered as a trusted pastor, someone from their
     // church or another trusted person, never assuming church membership or a religious background. Was 2bcfb08b….

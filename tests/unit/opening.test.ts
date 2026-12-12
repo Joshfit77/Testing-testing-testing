@@ -138,6 +138,10 @@ describe("opening: when it plays", () => {
     ["a launch that ends on onboarding (unfinished)", env("/onboarding", {}, false, true, true), "play"],
     ["a launch that ends on Home", env("/home", {}, false, true, true), "play"],
     ["a launch still stays off a live activity", env("/train/workout", {}, false, true, true), "off"],
+    // The crisis numbers page is never held up by the opening, not even when the app was just opened at it.
+    ["the crisis numbers page", env("/help/crisis"), "off"],
+    ["the crisis numbers page in the iPhone app", env("/help/crisis", {}, true, true), "off"],
+    ["a launch that ends on the crisis numbers page", env("/help/crisis", {}, false, true, true), "off"],
     ["a launch with a workout in progress", env("/home", { "ngf.workout.draft.user-1": "{\"name\":\"Day A\"}" }, false, true, true), "off"],
     ["a launch with the browser-test flag", env("/login", { [OPENING_TEST_FLAG]: "1" }, false, false, true), "off"],
   ];

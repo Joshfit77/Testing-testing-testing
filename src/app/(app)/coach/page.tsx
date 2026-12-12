@@ -24,6 +24,7 @@ import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 import { answerSourceFor } from "@/server/services/ai-live-testers";
 import { memberAiAvailability } from "@/server/ai-release";
 import { AiUnavailable } from "@/components/common/ai-unavailable";
+import { CrisisHelpLink } from "@/components/common/crisis-help-link";
 import { followUpsForMessages } from "@/server/coach-follow-ups";
 
 export const metadata = { title: "AI Coach" };
@@ -90,6 +91,7 @@ export default async function CoachPage({
     return (
       <div className="space-y-5">
         <PageHeader eyebrow="AI Coach" title="AI Coach" />
+        <CrisisHelpLink />
         <p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
           {usageOrError.message}
         </p>
@@ -180,6 +182,8 @@ export default async function CoachPage({
           ) : undefined
         }
       />
+      {/* Always shown, whatever the coach can do right now: it never depends on a message being read as a crisis. */}
+      <CrisisHelpLink className="-mt-2" />
       {budget && (
         <Notice tone="info">
           <span data-testid="demo-ai-live">
@@ -255,7 +259,7 @@ export default async function CoachPage({
         {needsConsent ? (
           <AiConsentCard />
         ) : !entitled && !selected && !available ? (
-          <AiUnavailable assistant="coach" testId="coach-not-open" className="text-muted-foreground" />
+          <AiUnavailable assistant="coach" testId="coach-not-open" className="text-muted-foreground" helpLink={false} />
         ) : !entitled && !selected ? (
           <CoachProCard
             examples={(suggestions ?? []).slice(0, 3)}

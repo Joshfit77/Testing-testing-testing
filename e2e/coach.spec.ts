@@ -407,6 +407,31 @@ test.describe("AI coach", () => {
     await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
   });
 
+  test("emergency and crisis numbers are one tap from the coach, on a page with no AI in it", async ({ page }) => {
+    const email = uniqueEmail("coach-help");
+    await signUpAndConfirm(page, email);
+    await completeOnboarding(page);
+    await page.goto("/coach");
+    // Whatever state the coach is in (open, closed to members or unavailable), the link is there exactly once.
+    await expect(page.getByRole("link", { name: /^Need help now\?/ })).toHaveCount(1);
+    await page.getByRole("link", { name: /^Need help now\?/ }).click();
+    await expect(page).toHaveURL(/\/help\/crisis$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Need help now?" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "988" }).first()).toHaveAttribute("href", "tel:988");
+    await expect(page.getByRole("link", { name: "116 123" }).first()).toHaveAttribute("href", "tel:116123");
+    await expect(page.getByRole("note")).toContainText("not an emergency service");
+  });
+
+  test("the emergency and crisis numbers page opens without signing in", async ({ page }) => {
+    await page.goto("/help/crisis");
+    await expect(page).toHaveURL(/\/help\/crisis$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Need help now?" })).toBeVisible();
+    for (const place of ["United States", "United Kingdom", "Ireland", "Australia", "Canada", "European Union"]) {
+      await expect(page.getByRole("heading", { level: 3, name: place })).toBeVisible();
+    }
+    await expect(page.getByText(/findahelpline\.com/)).toBeVisible();
+  });
+
   test("a link to a conversation older than the 30 in History still opens it (O-15)", async ({ page }) => {
     test.skip(!MOCK_PORT, "set E2E_ANTHROPIC_MOCK_PORT and start the app with ANTHROPIC_BASE_URL pointing at it");
     const email = uniqueEmail("coach-old-chat");

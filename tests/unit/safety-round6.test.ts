@@ -76,7 +76,8 @@ describe("round 6: emergencies the coach screen now treats as urgent", () => {
     for (const re of [/a seizure/, /a sudden change in vision/, /confusion or fogginess after a blow to the head/, /confusion in the heat or after drinking a great deal of water/, /dizziness with little or no urine/]) {
       expect(notice).toMatch(re);
     }
-    expect(notice).toMatch(/call 911 \(US\) or your local emergency number/);
+    // 12 December 2026: the UK, Australian and EU numbers are named beside 911 (was "call 911 (US) or your local ...").
+    expect(notice).toMatch(/call 911 \(US\), 999 \(UK\), 000 \(Australia\), 112 \(EU\) or your local emergency number/);
   });
 
   it("tells the coach and the small-model check about them", () => {

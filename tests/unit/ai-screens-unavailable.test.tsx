@@ -331,3 +331,56 @@ describe("one message for every assistant", () => {
     expect(aiNotOpenText("bible_helper")).toBe("The Bible study helper isn't open to members yet. Everything else in the app works normally.");
   });
 });
+
+describe("a way to emergency and crisis numbers on every assistant screen, in every state", () => {
+  /** Exactly one "Need help now?" link, to the static crisis page (src/app/help/crisis/page.tsx). */
+  function expectOneHelpLink(container: HTMLElement) {
+    const links = [...container.querySelectorAll('a[href="/help/crisis"]')];
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName("Need help now? Emergency and crisis numbers");
+  }
+  const earlier = { id: "0b0e7d2c-7c4a-4a35-9a8a-6c7e1b1d2a3f", title: "Squat form", updated_at: "2026-12-01T00:00:00Z", memory_off: false };
+  const states: [string, () => void][] = [
+    ["available, Free", () => undefined],
+    ["available, Pro", () => (state.plan = "pro")],
+    ["available, Pro, no AI data consent yet", () => Object.assign(state, { plan: "pro", consented: false })],
+    ["available, Free, an earlier chat open", () => (state.conversation = earlier)],
+    ...CLOSED.map(([why, close]): [string, () => void] => [`${why}, Free`, close]),
+    ...CLOSED.map(([why, close]): [string, () => void] => [`${why}, Pro`, () => (close(), (state.plan = "pro"))]),
+    ["the demo, Pro (the older helper refuses every question there)", () => Object.assign(state, { demo: true, plan: "pro" })],
+  ];
+  for (const [why, set] of states) {
+    it(`/coach, ${why}`, async () => {
+      set();
+      const { container } = render(await CoachPage({ searchParams: Promise.resolve(state.conversation ? { c: state.conversation.id } : {}) }));
+      expectOneHelpLink(container);
+    });
+    it(`/faith/biblical-ai, ${why}`, async () => {
+      set();
+      const { container } = render(await BiblicalAiPage({ searchParams: Promise.resolve({}) }));
+      expectOneHelpLink(container);
+    });
+    it(`/faith/ask, ${why}`, async () => {
+      set();
+      const { container } = render(await AskPage());
+      expectOneHelpLink(container);
+    });
+  }
+
+  // The other screens that show the shared unavailable state carry the link inside it.
+  for (const [why, close] of CLOSED) {
+    it(`the unavailable state on /coach/usage, /coach/memory and a new study, ${why}`, async () => {
+      close();
+      for (const [page, id] of [
+        [async () => AiUsagePage(), "ai-not-open"],
+        [async () => CoachMemoryPage(), "coach-memory-not-open"],
+        [async () => NewStudyPage({ searchParams: Promise.resolve({}) }), "biblical-ai-unavailable"],
+      ] as const) {
+        const { container } = render(await page());
+        expect(screen.getByTestId(id).querySelector('a[href="/help/crisis"]')).not.toBeNull();
+        expectOneHelpLink(container);
+        cleanup();
+      }
+    });
+  }
+});

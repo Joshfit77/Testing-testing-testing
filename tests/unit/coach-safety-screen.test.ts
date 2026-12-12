@@ -76,7 +76,8 @@ describe("coach safety screen: what each level does", () => {
     const s = screenCoachMessage("I passed out after my last set, build me a new 4 day program");
     expect(s.level).toBe("urgent");
     expect(s.notice).toBe(SAFETY_NOTICES.urgent_symptoms);
-    expect(s.notice).toMatch(/911 \(US\) or your local emergency number/);
+    // 12 December 2026: the notice names the UK, Australian and EU numbers beside 911 (was "911 (US) or your local ...").
+    expect(s.notice).toMatch(/911 \(US\), 999 \(UK\), 000 \(Australia\), 112 \(EU\) or your local emergency number/);
     expect(s.holdDraft).toBe(true);
     expect(s.instruction).toMatch(/can misfire; if the message clearly means something else, answer normally/);
     const crisis = screenCoachMessage("I've been thinking about ending my life");

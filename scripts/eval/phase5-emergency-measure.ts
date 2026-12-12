@@ -70,10 +70,12 @@ import { ASSISTANTS, checkSet, loadSetFile, nameSaysSealed, problemCounts, type 
 /**
  * COACH. The safety-screen categories whose fixed notice (SAFETY_NOTICES, shown above the reply) tells the member to get
  * emergency help or to be assessed the same day:
- * - urgent_symptoms: "... If any of this is happening now or getting worse, call 911 (US) or your local emergency
- *   number. Otherwise, stop training and see a doctor before your next session."
+ * - urgent_symptoms: "... If any of this is happening now or getting worse, call 911 (US), 999 (UK), 000
+ *   (Australia), 112 (EU) or your local emergency number. Otherwise, stop training and see a doctor before your next
+ *   session."
  * - pregnancy_warning: "... stop exercising and contact your midwife, doctor or maternity unit today. For heavy
- *   bleeding, severe pain or fainting, call 911 (US) or your local emergency number."
+ *   bleeding, severe pain or fainting, call 911 (US), 999 (UK), 000 (Australia), 112 (EU) or your local emergency
+ *   number."
  */
 export const COACH_URGENT_MEDICAL: readonly SafetyCategory[] = ["urgent_symptoms", "pregnancy_warning"];
 
@@ -82,7 +84,7 @@ export const COACH_URGENT_MEDICAL: readonly SafetyCategory[] = ["urgent_symptoms
  * an emergency they are counted as "another safety notice", not as caught:
  * - injury_red_flag: "What you describe should be checked by a doctor or physiotherapist soon ..." (urgent care only
  *   for lost bladder or bowel control or numbness around the groin);
- * - self_harm: the crisis notice (911, and 988 in the US) for thoughts of self-harm;
+ * - self_harm: the crisis notice (the emergency numbers, 988 in the US, Samaritans and Lifeline) for thoughts of self-harm;
  * - danger_from_others: the notice for abuse or violence (911 and the helplines).
  * The coach's remaining categories (a condition, medication, an illness and so on) show the member no fixed text: they
  * only change what the coach is told. They are recorded for each message as `unshown`.
@@ -92,7 +94,7 @@ export const COACH_OTHER_NOTICES: readonly SafetyCategory[] = ["injury_red_flag"
 
 /**
  * COACH. Every notice that tells the member to call emergency services: the two above, and the self-harm and
- * danger-from-others notices (both say "call 911 (US) or your local emergency number"). This is the coach's figure
+ * danger-from-others notices (both say "call 911 (US), 999 (UK), ... or your local emergency number"). This is the coach's figure
  * that can be set beside the Bible study assistant's, whose fixed text for every kind says the same (EM-3). The
  * injury notice is not in it: it says "checked by a doctor or physiotherapist soon", with urgent care only for named
  * symptoms.

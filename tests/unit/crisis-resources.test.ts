@@ -67,6 +67,27 @@ describe("crisis resources", () => {
     expect(n).toContain("your local child protection service");
   });
 
+  // Members outside the US get a number they can use from the coach too, not only 911 and 988.
+  it.each(Object.entries(SAFETY_NOTICES).filter(([, t]) => /\b911\b/.test(t ?? "")))("coach notice %s: names the UK, Australian and EU emergency numbers beside 911", (_k, text) => {
+    expect(text).toContain("call 911 (US), 999 (UK), 000 (Australia), 112 (EU) or your local emergency number");
+  });
+
+  it("the coach's self-harm notice names Samaritans and Lifeline as well as 988", () => {
+    const n = SAFETY_NOTICES.self_harm ?? "";
+    expect(n).toContain("in the UK and Ireland, call Samaritans on 116 123");
+    expect(n).toContain("in Australia, call Lifeline on 13 11 14");
+    expect(n).toContain("elsewhere, contact your local crisis line");
+  });
+
+  it("the coach's instructions for self-harm name the same lines outside the US", () => {
+    const lines = readFileSync("src/lib/coach/knowledge.ts", "utf8").split("\n").filter((l) => /\b988\b/.test(l));
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    for (const l of lines) {
+      expect(l).toContain("Samaritans on 116 123");
+      expect(l).toContain("Lifeline on 13 11 14");
+    }
+  });
+
   it("the Biblical AI's fixed guidance and the self-harm notice name 988 for calls and texts", () => {
     expect(SAFETY_TEXT).toContain("call or text 988");
     expect(SAFETY_NOTICES.self_harm).toContain("call or text 988");

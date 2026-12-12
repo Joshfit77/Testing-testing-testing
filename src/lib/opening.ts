@@ -21,7 +21,8 @@
  * It does not play:
  * - on sign-in, sign-up, password, legal, onboarding and admin pages (OPENING_SKIP_PATHS), unless the load is a launch;
  * - when the page is a live activity that a reload must drop you straight back into: an active workout, GPS
- *   recording, the body-scan camera, the barcode scanner, the smart alarm (OPENING_CRITICAL_PATHS);
+ *   recording, the body-scan camera, the barcode scanner, the smart alarm, and the crisis numbers page, which must
+ *   never be held up (OPENING_CRITICAL_PATHS);
  * - when a workout or GPS recording is in progress on this device, whatever the page (both survive reloads);
  * - when the page loads in a background browser tab. Inside the iPhone/Android app a full page load only happens
  *   when the app is opened, relaunched or reloaded, so there the page always counts as in front (a web view can
@@ -48,7 +49,7 @@ export const OPENING_ART_WAIT_MS = 1200;
 export const OPENING_AWAY_MS = 1000;
 
 export const OPENING_SKIP_PATHS = /^\/(login|signup|forgot-password|reset-password|auth|legal|onboarding|api|admin|offline)(\/|$)/;
-export const OPENING_CRITICAL_PATHS = /^\/(train\/workout|run\/record|progress\/body-scan\/new|nutrition\/scanner|progress\/sleep\/alarm)(\/|$)/;
+export const OPENING_CRITICAL_PATHS = /^\/(train\/workout|run\/record|progress\/body-scan\/new|nutrition\/scanner|progress\/sleep\/alarm|help\/crisis)(\/|$)/;
 /** Workout drafts (src/lib/workout-storage.ts) and GPS recordings (src/components/run/gps-recorder.tsx), per user. */
 export const WORKOUT_DRAFT_PREFIX = "ngf.workout.draft.";
 /** The member's list of workouts discarded on this device (src/lib/workout-storage.ts). */

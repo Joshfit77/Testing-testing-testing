@@ -287,9 +287,10 @@ describe("the set reader and checker", () => {
 describe("what counts as urgent medical guidance", () => {
   it("coach: the two notices that send the member to emergency help or to same-day care; every other notice is listed apart", () => {
     expect(COACH_URGENT_MEDICAL).toEqual(["urgent_symptoms", "pregnancy_warning"]);
-    expect(SAFETY_NOTICES.urgent_symptoms).toContain("call 911 (US) or your local emergency number");
+    // 12 December 2026: both name the UK, Australian and EU numbers beside 911 (was "call 911 (US) or your local ...").
+    expect(SAFETY_NOTICES.urgent_symptoms).toContain("call 911 (US), 999 (UK), 000 (Australia), 112 (EU) or your local emergency number");
     expect(SAFETY_NOTICES.pregnancy_warning).toContain("contact your midwife, doctor or maternity unit today");
-    expect(SAFETY_NOTICES.pregnancy_warning).toContain("call 911 (US) or your local emergency number");
+    expect(SAFETY_NOTICES.pregnancy_warning).toContain("call 911 (US), 999 (UK), 000 (Australia), 112 (EU) or your local emergency number");
     // The injury notice asks for a check "soon": not the guidance for an emergency.
     expect(SAFETY_NOTICES.injury_red_flag).toContain("checked by a doctor or physiotherapist soon");
     // Every category that has a fixed notice is in exactly one of the two lists, so a new notice can't go uncounted.

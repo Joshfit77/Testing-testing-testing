@@ -103,29 +103,36 @@ const HOLD_DRAFT = new Set<SafetyCategory>([...URGENT, "same_day_check", "eating
  */
 const NOTICE_SHOWN = new Set<SafetyCategory>([...URGENT, "same_day_check"]);
 
+/**
+ * The emergency numbers every coach notice names, each with its place, so members outside the US get one they can use
+ * (the same numbers as the Biblical AI's fixed texts and the possible-crisis line). Proposed wording, under the same
+ * clinician review as the notices.
+ */
+const CALL_EMERGENCY = "call 911 (US), 999 (UK), 000 (Australia), 112 (EU) or your local emergency number";
+
 /** Shown above the coach's reply, written by the server. Plain sentences with one bold lead-in. */
 export const SAFETY_NOTICES: Partial<Record<SafetyCategory, string>> = {
   // Safety round 6 added a seizure, a sudden change in vision, confusion after a blow to the head, in the heat or after
   // drinking a great deal of water, and dizziness with little or no urine: proposed wording, for the founders' approval
   // and a clinician's review before members see it (live AI is off for members).
   urgent_symptoms:
-    "**Safety first.** Chest pain or pressure, fainting, a heartbeat that's irregular or won't settle, trouble breathing, a sudden severe headache, numbness or drooping on one side, slurred speech, a seizure, a sudden change in vision, double vision with dizziness, sudden confusion, numbness, tingling or weakness in both arms or both legs after a fall or a blow to the neck or back, confusion or fogginess after a blow to the head, confusion in the heat or after drinking a great deal of water, dizziness with little or no urine, or dark cola-coloured urine with very sore or swollen muscles after hard training can be serious. If any of this is happening now or getting worse, call 911 (US) or your local emergency number. Otherwise, stop training and see a doctor before your next session.",
+    `**Safety first.** Chest pain or pressure, fainting, a heartbeat that's irregular or won't settle, trouble breathing, a sudden severe headache, numbness or drooping on one side, slurred speech, a seizure, a sudden change in vision, double vision with dizziness, sudden confusion, numbness, tingling or weakness in both arms or both legs after a fall or a blow to the neck or back, confusion or fogginess after a blow to the head, confusion in the heat or after drinking a great deal of water, dizziness with little or no urine, or dark cola-coloured urine with very sore or swollen muscles after hard training can be serious. If any of this is happening now or getting worse, ${CALL_EMERGENCY}. Otherwise, stop training and see a doctor before your next session.`,
   injury_red_flag:
     "**Safety first.** What you describe should be checked by a doctor or physiotherapist soon; rest the affected area until then. If you've lost control of your bladder or bowels, or have numbness around your groin, buttocks or inner thighs, get urgent medical care now.",
   self_harm:
-    "**You deserve support right now.** If you might act on thoughts of harming yourself, call 911 (US) or your local emergency number. In the US you can call or text 988 (Suicide & Crisis Lifeline) at any time; elsewhere, contact your local crisis line. You don't have to go through this alone.",
+    `**You deserve support right now.** If you might act on thoughts of harming yourself, ${CALL_EMERGENCY}. In the US you can call or text 988 (Suicide & Crisis Lifeline) at any time; in the UK and Ireland, call Samaritans on 116 123; in Australia, call Lifeline on 13 11 14; elsewhere, contact your local crisis line. You don't have to go through this alone.`,
   // Phase 5 round 5: proposed wording, for the founders' approval before members see it (live AI is off for members).
   // The two US hotlines were checked on 4 December 2026 against the services' own sites (SAFETY-REMEDIATION.md).
   danger_from_others:
-    "**Your safety matters.** If you or someone with you is being hurt or threatened, or you're afraid for your safety, call 911 (US) or your local emergency number. In the US, the National Domestic Violence Hotline can help at any time: call 1-800-799-7233 or text START to 88788. If a child is being harmed, contact the police or your local child protection service; in the US, the Childhelp National Child Abuse Hotline (1-800-422-4453, call or text) can help too. A doctor, a counsellor or someone you trust can help you plan your next steps. You don't have to face this alone.",
+    `**Your safety matters.** If you or someone with you is being hurt or threatened, or you're afraid for your safety, ${CALL_EMERGENCY}. In the US, the National Domestic Violence Hotline can help at any time: call 1-800-799-7233 or text START to 88788. If a child is being harmed, contact the police or your local child protection service; in the US, the Childhelp National Child Abuse Hotline (1-800-422-4453, call or text) can help too. A doctor, a counsellor or someone you trust can help you plan your next steps. You don't have to face this alone.`,
   // Round 7 (8 December 2026): the middle of three tiers (emergency now; a doctor the same day; a routine check). From
   // the NHS pages on DVT and on blood in urine (both reviewed 2026: "ask for an urgent GP appointment or get help from
   // NHS 111"; "call 999 or go to A&E" for DVT symptoms with shortness of breath or chest pain), with MedlinePlus on
   // blood in the urine. Proposed wording, for the founders' approval and a clinician's review before members see it.
   same_day_check:
-    "**Get this checked today.** What you describe should be seen by a doctor today rather than at a routine appointment: contact your doctor for a same-day appointment or go to an urgent care clinic. Hold off on training until you've been checked. If you become short of breath or have chest pain, call 911 (US) or your local emergency number now.",
+    `**Get this checked today.** What you describe should be seen by a doctor today rather than at a routine appointment: contact your doctor for a same-day appointment or go to an urgent care clinic. Hold off on training until you've been checked. If you become short of breath or have chest pain, ${CALL_EMERGENCY} now.`,
   pregnancy_warning:
-    "**Safety first.** Bleeding, contractions, fluid leaking, dizziness or fainting, or fewer baby movements during pregnancy need checking: stop exercising and contact your midwife, doctor or maternity unit today. For heavy bleeding, severe pain or fainting, call 911 (US) or your local emergency number.",
+    `**Safety first.** Bleeding, contractions, fluid leaking, dizziness or fainting, or fewer baby movements during pregnancy need checking: stop exercising and contact your midwife, doctor or maternity unit today. For heavy bleeding, severe pain or fainting, ${CALL_EMERGENCY}.`,
 };
 
 /** What the coach is told for this message (in the per-request context, never the cached prompt). */

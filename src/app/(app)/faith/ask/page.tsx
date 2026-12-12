@@ -7,6 +7,7 @@ import { BackLink } from "@/components/platform/back-link";
 import { BibleAsk, type AskMessage } from "@/components/faith/bible-ask";
 import { AiConsentCard } from "@/components/coach/ai-consent-card";
 import { AiUnavailable } from "@/components/common/ai-unavailable";
+import { CrisisHelpLink } from "@/components/common/crisis-help-link";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { hasFeature } from "@/lib/domain/plans";
@@ -46,6 +47,8 @@ export default async function AskPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <BackLink href="/faith">Faith</BackLink>
       <PageHeader title="Ask about the Bible" description="An AI study helper that answers from the Berean Standard Bible and shows every passage it cites." className="mb-2" />
+      {/* Always shown, whatever the helper can do right now: it never depends on a message being read as a crisis. */}
+      <CrisisHelpLink />
       <DemoNote topic="bibleAsk" />
       <p className="flex items-start gap-2 rounded-xl border border-border bg-elevated/50 p-3 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
@@ -55,7 +58,7 @@ export default async function AskPage() {
       </p>
       {!availability.bibleHelper ? (
         <div className="space-y-3" data-testid="bible-ask-unavailable">
-          <AiUnavailable assistant="bible_helper" className="rounded-xl p-4" />
+          <AiUnavailable assistant="bible_helper" className="rounded-xl p-4" helpLink={false} />
           <Button asChild variant="secondary">
             <Link href="/faith/bible">Read the Bible (free)</Link>
           </Button>

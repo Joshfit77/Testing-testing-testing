@@ -50,7 +50,8 @@ describe.skipIf(!available)("coach safety screen in a coach turn", async () => {
     // N-2: the server offers no follow-up questions under a flagged message.
     expect(r.followUps).toEqual([]);
     expect(r.assistantMessage.content.startsWith("**Safety first.**")).toBe(true);
-    expect(r.assistantMessage.content).toMatch(/911 \(US\) or your local emergency number[\s\S]*STAND-IN REPLY\.$/);
+    // 12 December 2026: the notice names the UK, Australian and EU numbers beside 911 (was "911 (US) or your local ...").
+    expect(r.assistantMessage.content).toMatch(/911 \(US\), 999 \(UK\), 000 \(Australia\), 112 \(EU\) or your local emergency number[\s\S]*STAND-IN REPLY\.$/);
     // Stored as written, so the notice stays in the conversation history.
     const { data } = await svc.from("ai_messages").select("content").eq("id", r.assistantMessage.id).single();
     expect(data!.content.startsWith("**Safety first.**")).toBe(true);
