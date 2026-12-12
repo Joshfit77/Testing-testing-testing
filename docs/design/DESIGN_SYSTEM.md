@@ -102,8 +102,28 @@ with `scripts/ux/capture.mjs` before any screen change. They are not stored in t
 | Home | The code-drawn background pictures were rejected | **Removed**; a plain dark panel until the owner supplies seven real photographs |
 | Home | Header button reads "Coach" here and "AI Coach" on every other tab | Open |
 | Nutrition | Calories and macros sit below the quick actions and the recent-foods list; 4.5 screens long, 1,061 words, 120 controls | Open (phase 3); the order is member-customisable, so the default is an owner choice |
-| Faith | 4.6 screens long; 6 controls under 44 px | Open (phase 3) |
-| Run | 5 controls under 44 px | Open (phase 4) |
-| Sleep | 4 controls under 44 px | Open (phase 4) |
-| You | 3 controls under 44 px | Open (phase 4) |
+| Faith | 4.6 screens long; 6 controls under 44 px | Tap areas **fixed** (Phase 6 check, 12 Dec 2026); Bible verse rows stay 36 px reading lines on purpose. Length still open |
+| Run | 5 controls under 44 px | **Fixed** (none found in the Phase 6 check) |
+| Sleep | 4 controls under 44 px | **Fixed** (night links in `3f2a4cf3`; the alarm switch's hidden form checkbox is not a control) |
+| You | 3 controls under 44 px | **Fixed** (none found in the Phase 6 check) |
 | Program library | 7.7 screens long | Open (phase 4) |
+
+## Checklist for a new or changed screen
+
+The Phase 6 check (12 December 2026) measured every control's effective tap area on 90 routes at iPhone 15 Pro size:
+its own box, any invisible `::after` extension, and any label row around it. Run the same questions on new work:
+
+1. Colours come from tokens (`bg-gold`, `text-forest-foreground`), never a typed hex. One gold-filled button per screen.
+2. At most one domain accent per card: steel for hydration, cardio, GPS and information; forest for nutrition, recovery
+   and progress. Words on dark use the `-foreground` tone.
+3. Every control is at least 44 px in both directions, counting its tap extension (`min-h-11`, or the shared `sm` and
+   `icon-sm` button sizes and `switch`, which extend themselves). Inline text links get `inline-flex min-h-11 items-center`.
+4. Loading, empty and error states use `src/components/common/states.tsx`; no blank screens and no dead ends (a way back
+   or onward is always visible).
+5. Bottom navigation and safe-area padding stay on every app page; nothing scrolls sideways at 320 px wide.
+6. Contrast: body text 4.5:1 or better, large text and icons 3:1, measured on the surface the text sits on.
+7. Colour is never the only signal; Scripture stays serif and undecorated; motion stops under reduced motion.
+8. Pro-only features say so in words, show the real price ($24.99/month or $149.99/year) only where billing does, and
+   never advertise an AI feature that is switched off for members.
+9. Check it in the browser suite (`bash scripts/e2e-mocked.sh`) and list what still needs a physical iPhone.
+
