@@ -466,12 +466,15 @@ function CompareDialog({ pair, units, onClose }: { pair: [ProgressPhotoView, Pro
 
 export function ProgressPhotos({
   photos,
+  olderHref = null,
   userId,
   units,
   today,
   canCompare,
 }: {
   photos: ProgressPhotoView[];
+  /** Where "Show older" loads the next page of photos; null when every photo is shown. */
+  olderHref?: string | null;
   userId: string;
   units: UnitSystem;
   today: string;
@@ -594,6 +597,15 @@ export function ProgressPhotos({
             </Button>
           }
         />
+      )}
+      {olderHref && photos.length > 0 && (
+        <div className="mt-3 flex justify-center">
+          <Button asChild variant="secondary">
+            <Link href={olderHref} scroll={false} data-testid="photos-show-older">
+              Show older photos
+            </Link>
+          </Button>
+        </div>
       )}
 
       <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} userId={userId} units={units} today={today} />

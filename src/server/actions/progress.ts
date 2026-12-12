@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { actionError, actionInvalid, actionOk, type ActionState } from "@/lib/action-state";
+import { isoDateInTz } from "@/lib/domain/dates";
 import { kgToLb, toCm, toKg } from "@/lib/domain/units";
 import { goalSchema, measurementSchema, weightEntrySchema } from "@/lib/validation/schemas";
 import { getProfile, requireUser } from "@/server/auth";
@@ -13,13 +14,16 @@ async function ctx() {
   const user = await requireUser();
   const profile = await getProfile(user.id);
   const supabase = await getServerSupabase();
-  return { user, units: profile?.unit_system ?? "imperial", supabase };
+  // The member's today, so entries can't be dated in the future (the date inputs stop at today too).
+  const today = isoDateInTz(new Date(), profile?.timezone || "UTC");
+  return { user, units: profile?.unit_system ?? "imperial", today, supabase };
 }
 
 export async function logWeightAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { user, units, supabase } = await ctx();
+  const { user, units, today, supabase } = await ctx();
   const parsed = weightEntrySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return actionInvalid(parsed.error);
+  if (parsed.data.recordedOn > today) return actionError("You can't log a weight for a future day.", { recordedOn: "Pick today or an earlier day" });
   const kg = toKg(parsed.data.weight, units);
   if (kg < 25 || kg > 400) return actionError("That weight looks out of range.", { weight: "Out of range" });
   const { error } = await supabase
@@ -69,10 +73,11 @@ export async function deleteMeasurementAction(formData: FormData): Promise<TapRe
 }
 
 export async function logMeasurementAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { user, units, supabase } = await ctx();
+  const { user, units, today, supabase } = await ctx();
   const parsed = measurementSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return actionInvalid(parsed.error);
   const v = parsed.data;
+  if (v.recordedOn > today) return actionError("You can't log measurements for a future day.", { recordedOn: "Pick today or an earlier day" });
   const c = (n: number | null) => (n == null ? null : toCm(n, units));
   if ([v.waist, v.chest, v.hips, v.arm, v.thigh, v.bodyFatPct].every((x) => x == null)) return actionError("Enter at least one measurement.");
   const { error } = await supabase.from("measurement_entries").insert({
@@ -136,15 +141,22 @@ export async function createGoalAction(_prev: ActionState, formData: FormData): 
   return actionOk("Goal added.");
 }
 
-export async function setGoalStatusAction(formData: FormData): Promise<void> {
+export async function setGoalStatusAction(formData: FormData): Promise<ActionState> {
   const { user, supabase } = await ctx();
   const id = z.string().uuid().safeParse(formData.get("id"));
   const status = z.enum(["active", "completed", "archived"]).safeParse(formData.get("status"));
-  if (!id.success || !status.success) return;
-  await supabase
+  if (!id.success || !status.success) return actionError("That goal couldn't be found.");
+  const { data, error } = await supabase
     .from("fitness_goals")
     .update({ status: status.data, completed_at: status.data === "completed" ? new Date().toISOString() : null })
     .eq("id", id.data)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("id");
+  if (error) {
+    logError("progress.goal.status", error);
+    return actionError("Couldn't update the goal. Please try again.");
+  }
+  if (!data?.length) return actionError("That goal couldn't be found. Refresh and try again.");
   revalidatePath("/progress", "layout");
+  return actionOk();
 }

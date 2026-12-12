@@ -59,12 +59,18 @@ export async function movePlannedSessionAction(input: { dayId: string; date: str
 }
 
 /** Put a moved session back on its default date. Allowed on every plan, so a downgrade never strands a move. */
-export async function resetPlannedSessionAction(formData: FormData): Promise<void> {
+export async function resetPlannedSessionAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const dayId = z.string().uuid().safeParse(formData.get("dayId"));
-  if (!dayId.success) return;
+  if (!dayId.success) return actionError("Refresh and try again.");
   const supabase = await getServerSupabase();
-  await supabase.from("planned_session_overrides").delete().eq("user_id", user.id).eq("program_day_id", dayId.data);
+  // Nothing to delete means it is already on its usual day, which is what was asked.
+  const { error } = await supabase.from("planned_session_overrides").delete().eq("user_id", user.id).eq("program_day_id", dayId.data);
+  if (error) {
+    logError("calendar.reset", error);
+    return actionError("Couldn't reset the session. Please try again.");
+  }
+  return actionOk();
 }
 
 /**

@@ -112,6 +112,20 @@ export async function saveChallengeCheckinAction(_prev: ActionState, formData: F
   const currentDay = challengeDayNumber(enrollment.started_on as string, today);
   if (!canCheckIn(v.dayNumber, currentDay)) return actionError(`Day ${v.dayNumber} hasn't started yet.`);
 
+  // Re-saving a day (a note added later) keeps the day it was checked in on, which Faith day counts use. Only a
+  // devotional ticked now for the first time moves it to today, the day it was actually done.
+  const { data: existing, error: readErr } = await supabase
+    .from("challenge_checkins")
+    .select("checked_on, devotional_done")
+    .eq("enrollment_id", v.enrollmentId)
+    .eq("day_number", v.dayNumber)
+    .eq("user_id", ctx.user.id)
+    .maybeSingle();
+  if (readErr) {
+    logError("challenge.checkin", readErr);
+    return actionError("Couldn't save your check-in. Please try again.");
+  }
+  const keepDate = existing && (existing.devotional_done || !v.devotionalDone);
   const { error } = await supabase.from("challenge_checkins").upsert(
     {
       enrollment_id: v.enrollmentId,
@@ -120,7 +134,7 @@ export async function saveChallengeCheckinAction(_prev: ActionState, formData: F
       devotional_done: v.devotionalDone,
       workout_done: v.workoutDone,
       note: v.note || null,
-      checked_on: today,
+      checked_on: keepDate ? (existing.checked_on as string) : today,
     },
     { onConflict: "enrollment_id,day_number" },
   );

@@ -18,10 +18,12 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { deleteMeasurementAction, deleteWeightAction, setGoalStatusAction } from "@/server/actions/progress";
 import { BIG_THREE, getNutritionDaily, getPersonalBests, getStrengthSeries, getTrainingBuckets } from "@/server/services/progress";
-import { listProgressPhotos } from "@/server/services/progress-photos";
+import { listProgressPhotos, PHOTO_PAGE_SIZE, photoShowCount } from "@/server/services/progress-photos";
 import { logError } from "@/server/log";
 import type { ProgressPhotoView } from "@/lib/domain/progress-photos";
 import { DEFAULT_STEP_GOAL, formatSteps, stepAverage } from "@/lib/domain/steps";
+import { formatPrDate } from "./format";
+import { loadGoalInputs } from "./goal-inputs";
 import { getStepsDaily, type StepsSummary } from "@/server/services/steps";
 
 export const metadata = { title: "Progress overview" };
@@ -39,7 +41,7 @@ function Locked({ title }: { title: string }) {
   );
 }
 
-export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ range?: string; ex?: string }> }) {
+export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ range?: string; ex?: string; photos?: string }> }) {
   const sp = await searchParams;
   const range: RangeKey = parseRange(sp.range);
   const { user, profile } = await requireOnboardedUser();
@@ -54,7 +56,9 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   const byMonth = range === "1y";
 
   // Photos are available on every plan. A failure here shouldn't take down the whole page.
-  const photosPromise: Promise<ProgressPhotoView[] | null> = listProgressPhotos(supabase, user.id).catch((err: unknown) => {
+  // The newest page first; "Show older" asks for more (?photos=), up to the 500-photo quota.
+  const photoCount = photoShowCount(sp.photos);
+  const photosPromise: Promise<{ photos: ProgressPhotoView[]; hasMore: boolean } | null> = listProgressPhotos(supabase, user.id, photoCount).catch((err: unknown) => {
     logError("progress.photos", err);
     return null;
   });
@@ -63,7 +67,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
     logError("progress.steps", err);
     return null;
   });
-  const [weightsRes, training, bests, goalsRes, exercisesRes, measurementsRes, photos, steps] = await Promise.all([
+  const [weightsRes, training, bests, goalsRes, exercisesRes, measurementsRes, photos, steps, goalInputs] = await Promise.all([
     supabase.from("weight_entries").select("id, recorded_on, weight_kg").eq("user_id", user.id).gte("recorded_on", start).order("recorded_on"),
     getTrainingBuckets(supabase, user.id, start, today, tz, byMonth),
     getPersonalBests(supabase, user.id),
@@ -73,6 +77,8 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
     supabase.from("measurement_entries").select("id, recorded_on, waist_cm, chest_cm, hips_cm, arm_cm, thigh_cm, body_fat_pct").eq("user_id", user.id).gte("recorded_on", start).order("recorded_on").order("created_at"),
     photosPromise,
     stepsPromise,
+    // Goals are measured the same way whatever range is selected.
+    loadGoalInputs(supabase, user.id, { today, tz, joinedOn: isoDateInTz(new Date(user.created_at), tz) }),
   ]);
   const exercises = exercisesRes.data ?? [];
   const exBySlug = new Map(exercises.map((e) => [e.slug as string, e]));
@@ -88,7 +94,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   // Averaged over the days that have a count: a day with nothing recorded is unknown, not zero steps.
   const stepsAvg = steps ? stepAverage(steps.days, steps.recordedDays) : null;
   const weights = (weightsRes.data ?? []).map((w) => ({ id: w.id as string, date: w.recorded_on as string, weight: displayWeight(Number(w.weight_kg), units) }));
-  const latestWeightKg = weightsRes.data?.length ? Number(weightsRes.data[weightsRes.data.length - 1]!.weight_kg) : null;
+  const { latestWeightKg } = goalInputs;
 
   const bigThreeDates = [...new Set([...strength.values()].flatMap((m: Map<string, number>) => [...m.keys()]))].sort();
   const bigThreeData = bigThreeDates.map((date) => {
@@ -137,7 +143,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
       const b = bests.find((x) => x.exerciseId === g.exercise_id);
       if (b?.e1rm) current = g.unit === "lb" ? kgToLb(b.e1rm) : b.e1rm;
     }
-    if (g.goal_type === "frequency") current = recentWorkoutsPerWeek;
+    if (g.goal_type === "frequency") current = goalInputs.workoutsPerWeek;
     if (current == null || target == null) return { current, pct: g.status === "completed" ? 100 : 0 };
     const startV = g.start_value == null ? null : Number(g.start_value);
     let pct: number;
@@ -308,12 +314,19 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
           decimals={0}
           valueSuffix=" steps"
           series={[{ key: "steps", label: "Steps" }]}
-          emptyMessage="Log your steps on Home, or sync them in the phone app."
+          emptyMessage="Log your steps on My Progress, or sync them in the phone app."
         />
       )}
 
       {photos ? (
-        <ProgressPhotos photos={photos} userId={user.id} units={units} today={today} canCompare={advanced} />
+        <ProgressPhotos
+          photos={photos.photos}
+          olderHref={photos.hasMore ? `/progress/overview?${new URLSearchParams({ range, ...(sp.ex ? { ex: sp.ex } : {}), photos: String(photoCount + PHOTO_PAGE_SIZE) })}` : null}
+          userId={user.id}
+          units={units}
+          today={today}
+          canCompare={advanced}
+        />
       ) : (
         <Notice tone="error">We couldn&apos;t load your progress photos right now. Please refresh to try again.</Notice>
       )}
@@ -505,7 +518,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
                     <td className="px-4 py-2.5 tabular-nums text-tone-text">{b.e1rm ? formatWeight(b.e1rm, units) : "—"}</td>
                     <td className="px-4 py-2.5 tabular-nums">{b.maxWeight ? formatWeight(b.maxWeight, units) : "—"}</td>
                     <td className="px-4 py-2.5 tabular-nums">{b.maxDuration ? formatDuration(b.maxDuration) : b.maxReps ? `${b.maxReps} reps` : "—"}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{new Date(b.lastAchieved).toLocaleDateString()}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">{formatPrDate(b.lastAchieved, tz)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -25,7 +25,8 @@ import { getWeeklyActivity, type WeeklyActivity } from "@/server/services/activi
 import { getDashboardData } from "@/server/services/dashboard";
 import { getActiveProgram } from "@/server/services/training";
 import { listSleepSessions } from "@/server/services/sleep";
-import { formatDuration, SLEEP_SOURCE_LABELS, summarizeNights } from "@/lib/domain/sleep";
+import { summarizeNights } from "@/lib/domain/sleep";
+import { homeSleepLine } from "@/app/(app)/progress/sleep/night-label";
 import { addDays, isoDateInTz } from "@/lib/domain/dates";
 import { loadProgramSchedule } from "@/server/services/schedule";
 import { buildWeeklyActivity } from "@/lib/domain/activity-week";
@@ -388,7 +389,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <span className="block text-base font-semibold">Sleep &amp; Recovery</span>
           <span className="block truncate text-sm text-muted-foreground">
             {lastNight
-              ? `Last night ${formatDuration(lastNight.asleepMinutes)}${lastNight.asleepEstimated ? " in bed" : " asleep"} · ${lastNight.sources.map((s) => SLEEP_SOURCE_LABELS[s]).join(", ")}`
+              ? homeSleepLine(lastNight, todayIso)
               : profile.wellness_consent_at
                 ? "Nothing for last night yet · sync your watch or log it by hand"
                 : "Sleep from your watch or by hand: scores, debt, schedule and energy"}

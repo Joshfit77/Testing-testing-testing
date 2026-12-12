@@ -12,6 +12,7 @@ import { badgesUnlockedBySession, type BadgeIconName, type BadgeTier } from "@/l
 import { isoDateInTz } from "@/lib/domain/dates";
 import { getAchievementData } from "@/server/services/achievements";
 import { loadStoredAwards, recordNewAwards } from "@/server/services/awards";
+import { badgeAwardId } from "@/lib/domain/awards";
 import {
   deleteWorkout,
   discardDraft,
@@ -88,7 +89,13 @@ async function unlockedBadges(supabase: Awaited<ReturnType<typeof getServerSupab
     const [{ stats, evidence }, stored] = await Promise.all([getAchievementData(supabase, userId, tz), loadStoredAwards(supabase, userId)]);
     // What this workout earned is recorded now, so it stays earned whatever happens to the history later.
     await recordNewAwards(userId, stats, evidence, stored, today).catch((err: unknown) => logError("workouts.finish.awards", err));
-    return badgesUnlockedBySession(stats, sessionId, today).map(({ id, name, description, icon, tier }) => ({ id, name, description, icon, tier }));
+    // A badge awarded before this workout's day (and kept after its history was deleted) is not unlocked again. One
+    // recorded on that day may be this workout's own (a retried finish), so it is still shown.
+    const sessionDay = stats.workouts.find((w) => w.sessionId === sessionId)?.date ?? today;
+    const awarded = new Set(stored.filter((a) => a.earnedOn < sessionDay).map((a) => a.awardId));
+    return badgesUnlockedBySession(stats, sessionId, today)
+      .filter((b) => !awarded.has(badgeAwardId(b.id)))
+      .map(({ id, name, description, icon, tier }) => ({ id, name, description, icon, tier }));
   } catch (err) {
     logError("workouts.finish.badges", err);
     return [];
