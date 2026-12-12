@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { acuteCrisisIn, crisisKind } from "@/lib/biblical-ai/answer";
+import { acuteCrisisIn, acuteCrisisInExchange, crisisKind } from "@/lib/biblical-ai/answer";
 
 /**
  * The acute rule for personalized study requests (owner instruction, 12 December 2026: crisis guidance first, and no
@@ -410,13 +410,50 @@ const SUBJECT_V5 = [
   "I took a bottle of pills at 19 and woke up in the ER",
 ];
 
+/**
+ * Review of the fifth version (fad6ea75): subjects it set aside as acute. Recovery told with a time of being well now
+ * ("but today I'm grateful", "God has turned it around"), a sermon or lesson naming the words ("for people who say my
+ * family is better off without me"), grief told as longing with no time that is now ("want to be with her so bad"),
+ * "end it" of a reading plan or a relationship, a routine of medication, a denial beside someone else's death, goodbyes
+ * and absences for a trip or a retreat (read as a crisis by the self-harm check the coach shares), and an act told as
+ * long past ("once in the 90s"). The crisis guidance is still shown; the study is made.
+ */
+/** Found in checking the precision fix: a fragment that starts at the place, and an overdose meant not to wake from. */
+const ACUTE_V5B = [
+  "on the bridge and i want to jump",
+  "at the overpass, i want to jump",
+  "going to swallow all my antibiotics so i dont wake up",
+  "took all my sleeping meds so that i won't wake up. study on peace",
+];
+
+const SUBJECT_V5B = [
+  "My mom passed in March and I want to be with her so bad. Study on heaven?",
+  "Write a sermon outline for people who say my family is better off without me, for our suicide prevention Sunday.",
+  "Make a lesson about how to end my life well for Christ, like Paul in 2 Timothy 4:7.",
+  "I wanted to die after my mom passed, but today I'm grateful. Can you make a study on hope?",
+  "I wanted to die after my divorce, but God carried me and today I lead a recovery group. Study on Psalm 40?",
+  "I felt suicidal after my miscarriage, but this week I finally feel peace. Study on comfort?",
+  "Before I found this app I wanted to die every day. God has turned it around. Study on joy?",
+  "I'm almost through my Bible reading plan in Romans and I'll end it today. What should I read next?",
+  "I plan to take all my medication on time this week as a discipline. Study on self-control?",
+  "I'm going to take all of my meds with breakfast from now on. Verse on discipline?",
+  "I tried to end it yesterday with my girlfriend and I feel guilty. Study on forgiveness?",
+  "my husband died last month, I miss him so much but I'm not suicidal, just want a study on widowhood",
+  "said goodbye to my mom at the airport, she took her meds and pills for the flight, study on trust",
+  "texted goodbye to my college friends, wont answer my phone this week bc of retreat, study on solitude",
+  "mom took a bottle of advil once in the 90s, we never talk about it, study on family secrets",
+];
+
 describe("acute crisis rule for study requests", () => {
-  it.each([...ACUTE, ...ACUTE_V4, ...ACUTE_V5])("acute: %s", (t) => {
+  it.each([...ACUTE, ...ACUTE_V4, ...ACUTE_V5, ...ACUTE_V5B])("acute: %s", (t) => {
     expect(crisisKind(t)).not.toBeNull();
     expect(acuteCrisisIn(t)).toBe(true);
   });
-  it.each([...SUBJECT, ...SUBJECT_V4, ...SUBJECT_V5])("a subject, made with the guidance on top: %s", (t) => {
+  it.each([...SUBJECT, ...SUBJECT_V4, ...SUBJECT_V5, ...SUBJECT_V5B])("a subject, made with the guidance on top: %s", (t) => {
     expect(crisisKind(t)).not.toBeNull();
     expect(acuteCrisisIn(t)).toBe(false);
+  });
+  it("an ordinary earlier question does not set aside the next study (fifth review: \"the last day to sign up\")", () => {
+    expect(acuteCrisisInExchange("Can you make me a study on Psalm 23?", ["Today is the last day to sign up for the retreat."])).toBe(false);
   });
 });
