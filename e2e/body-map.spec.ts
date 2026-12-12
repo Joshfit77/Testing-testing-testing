@@ -98,5 +98,17 @@ test.describe("Strength & Body Map", () => {
     // A shared link opens the same region.
     await page.goto("/progress/body-map?region=upper_back");
     await expect(page.getByTestId("region-detail").getByTestId("region-rank")).toHaveText("Silver");
+
+    // Changing the strength table refreshes the page; the address keeps the region on screen, not the one it opened with
+    // (the address used to fall back to ?region=upper_back here while the chest was shown).
+    await page.getByTestId("region-chest").click();
+    await expect(page.getByTestId("region-detail").getByRole("heading", { name: "Chest" })).toBeVisible();
+    await expect(page).toHaveURL(/region=chest/);
+    await page.getByTestId("standards-chooser").getByRole("button", { name: "Women's table" }).click();
+    await expect(page.getByTestId("standards-chooser")).toContainText("Comparing with the women's table.");
+    await expect(page.getByTestId("region-detail").getByRole("heading", { name: "Chest" })).toBeVisible();
+    await expect(page).toHaveURL(/region=chest/);
+    await page.reload();
+    await expect(page.getByTestId("region-detail").getByRole("heading", { name: "Chest" })).toBeVisible();
   });
 });

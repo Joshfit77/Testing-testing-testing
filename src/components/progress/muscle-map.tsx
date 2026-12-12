@@ -73,12 +73,14 @@ export function MuscleMap(props: MuscleMapProps) {
   const byRegion = useMemo(() => new Map(regions.map((r) => [r.region, r])), [regions]);
   const statsBy = useMemo(() => new Map(stats.map((s) => [s.region, s])), [stats]);
 
-  // Keep the selection in the address so it can be shared or survive a reload.
+  // Keep the selection in the address so it can be shared or survive a reload. The state is null on purpose: Next.js
+  // then records the new address in its router too (passing the current state, which carries Next's own marker, skips
+  // that), so a later router.refresh() — changing the strength table, for one — doesn't put the old address back.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (selected) url.searchParams.set("region", selected);
     else url.searchParams.delete("region");
-    window.history.replaceState(window.history.state, "", url);
+    window.history.replaceState(null, "", url);
   }, [selected]);
 
   const paint = useMemo(() => {
