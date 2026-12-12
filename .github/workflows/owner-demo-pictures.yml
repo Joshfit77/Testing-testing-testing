@@ -1,14 +1,13 @@
 name: Owner demo pictures
 
-# Manual only: copies the "preview-pictures" artifact of one preview-codespace-check run (pictures of the owner's demo,
+# Started by pushing docs/demo-2026-12/pictures-request.txt (one line: the run id) to the owner's demo branch only;
+# copies the "preview-pictures" artifact of one preview-codespace-check run (pictures of the owner's demo,
 # phone and laptop, Free and Pro) into docs/demo-2026-12/pictures on the branch it runs on, so they can be viewed
 # without the Actions page. No secrets, no deployment, no paid service.
 on:
-  workflow_dispatch:
-    inputs:
-      run_id:
-        description: "preview-codespace-check run whose pictures to copy"
-        required: true
+  push:
+    branches: ["claude/jolly-planck-rhqs7o"]
+    paths: ["docs/demo-2026-12/pictures-request.txt"]
 
 permissions:
   contents: write
@@ -20,15 +19,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Which run
+        id: req
+        run: |
+          id="$(tr -dc '0-9' < docs/demo-2026-12/pictures-request.txt)"
+          [ -n "$id" ] || { echo "::error::no run id in the request file"; exit 1; }
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: preview-pictures
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ steps.req.outputs.run_id }}
           github-token: ${{ github.token }}
           path: docs/demo-2026-12/pictures
       - name: Commit the pictures to this branch
         env:
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ steps.req.outputs.run_id }}
         run: |
           find docs/demo-2026-12/pictures -type f | sort | head -80
           git config user.name "github-actions[bot]"
