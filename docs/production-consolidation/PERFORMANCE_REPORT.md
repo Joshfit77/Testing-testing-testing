@@ -23,8 +23,8 @@ commit `8fa7c3b5`.
   - `/api/health`.
 - **Measurement:** one warm-up pass, then timed runs.
 - **Clean-up:** the synthetic members are deleted afterwards.
-- **Reads only.** Writes (logging sets, finishing workouts, AI calls) were not load-tested. AI calls go to Anthropic and
-  are bounded by the budgets, not by this server.
+- **Reads only in this first run.** Writes were measured separately on 11 December 2026 (see "Writes" below). AI calls
+  were not load-tested: they go to Anthropic and are bounded by the budgets, not by this server.
 
 ## Results
 
@@ -90,3 +90,43 @@ At these sizes the cost driver is AI usage (AI_COST_ANALYSIS.md), not hosting or
 | 2 | ~~O-12: parallelise the workout-finish reads~~ Done (one parallel round, T-15) | — |
 | 3 | O-17: watch the AI budget lock's wait time in production; switch to per-member reservation only if it shows | If AI use grows far beyond the measured 100× headroom |
 | 4 | Cache or parallelise the reads on `/faith` and `/nutrition` | If p95 above 1 s is seen in production |
+
+## Writes (11 December 2026, local)
+
+- **Script:** `npm run perf:write-load` (`scripts/perf/write-load-test.ts`). It calls the app's own save code
+  (`saveDraftSnapshot`, `finishWorkout`, `findOrCreateMeal` plus the meal item insert, `listHistory`) signed in as each
+  synthetic member. The database therefore sees the same queries, row-level security and triggers as in the app. It
+  leaves out the Next.js server-action layer in front of that code.
+- **Setup:** 50 synthetic members. Each was seeded with 200 completed workouts (4 exercises, 12 sets each).
+- **Mix:** in every 20 operations, 10 are set logs (draft saves), 2 workout finishes, 5 meal logs and 3 history reads.
+  Each worker keeps to its own members, as one member's phone would.
+- **Check:** after each run, every member's completed workouts and stored sets were counted against what the run
+  sent. All 50 members matched in all three runs: no finish was lost or saved twice.
+- **Cleanup:** all synthetic members were deleted (150 of 150).
+- **Machine:** the same machine ran the load generator, PostgREST, Auth and Postgres (Docker), on 4 CPUs. The figures are
+  this machine's ceiling, not a production figure.
+
+| Concurrent workers | Ops/s | Set log p50 / p95 / p99 ms | Meal log p50 / p95 / p99 ms | Finish p50 / p95 / p99 ms | History p50 / p95 / p99 ms | Errors |
+|---|---|---|---|---|---|---|
+| 10 | 590 | 14 / 22 / 31 | 12 / 19 / 23 | 53 / 73 / 84 | 7 / 12 / 15 | 0 of 35,426 |
+| 25 | 619 | 30 / 53 / 68 | 30 / 53 / 70 | 132 / 181 / 211 | 16 / 33 / 44 | 0 of 37,122 |
+| 50 | 651 | 58 / 97 / 155 | 58 / 98 / 157 | 239 / 353 / 452 | 30 / 51 / 88 | 0 of 39,055 |
+
+**Reading.**
+- Throughput stays near 600–650 writes a second while latency rises with concurrency. That means the machine is
+  saturated at about 10 workers.
+- A workout finish (claim, exercises, sets, records, release) is the heaviest write, at about 4 times a set log.
+- Even at 50 concurrent workers, a finish stays under half a second at p99, with no errors and no lost or duplicated
+  sets.
+- For scale: 600 writes a second is far above what the read-heavy app needs at the member counts in the capacity
+  estimates.
+
+**Not covered:**
+- Hosted Supabase (network distance, compute size, connection pooler).
+- The server-action layer.
+- AI calls.
+- Photo uploads.
+
+Run the same script against staging (`ALLOW_REMOTE_LOAD_TEST=1`, never production) before launch, and record the
+results here labelled as staging.
+

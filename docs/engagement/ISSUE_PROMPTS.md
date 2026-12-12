@@ -61,10 +61,11 @@ Done = all checks "ok", or each failure explained with the owner action it needs
 **Agent:** qa-testing + backend · **Needs:** the staging site and staging Supabase (no real members).
 
 ```
-Use the qa-testing agent. Extend scripts/perf/load-test.mjs with a write mix (log a set, finish a workout for a
-member with 200 seeded sessions, log a meal) using synthetic members only, keep the read routes, and run it against
-STAGING with ALLOW_REMOTE_LOAD_TEST=1 at 10, 25 and 50 concurrent for 60 s each. Report p50/p95/p99 per route, error
-counts and the Supabase CPU graph values the consultant reads off the dashboard. Compare with the local figures in
+Use the qa-testing agent. The write mix exists (npm run perf:write-load, scripts/perf/write-load-test.ts: set logs,
+finishes for members with 200 seeded workouts, meal logs, history reads; local results in the report). Run it and the
+read test (scripts/perf/load-test.mjs) against STAGING with ALLOW_REMOTE_LOAD_TEST=1 at 10, 25 and 50 concurrent for
+60 s each. Report p50/p95/p99 per operation and route, error counts, the script's workout and set count check, and the
+Supabase CPU graph values the consultant reads off the dashboard. Compare with the local figures in
 docs/production-consolidation/PERFORMANCE_REPORT.md and update that report (label staging results as staging).
 Delete every synthetic member afterwards. Done = report updated, cleanup confirmed.
 ```

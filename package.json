@@ -21,6 +21,7 @@
     "seed:generate": "tsx scripts/generate-seed.ts",
     "demo": "bash scripts/demo/run-demo.sh",
     "ops:isolation": "tsx --conditions=react-server scripts/ops/isolation-check.ts",
+    "perf:write-load": "tsx --conditions=react-server scripts/perf/write-load-test.ts",
     "demo:seed": "tsx --conditions=react-server scripts/demo/seed-demo.ts",
     "demo:reset": "bash scripts/demo/reset-demo.sh",
     "test:unit": "vitest run --project unit",
