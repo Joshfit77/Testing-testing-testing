@@ -240,13 +240,17 @@ describe.skipIf(!available)("Faith journeys: the daily Bible-and-prayer rule", (
     expect((await attempts(j))[0]).toMatchObject({ status: "completed", days_completed: days });
   });
 
-  it("a full 30-day run day by day, with the scheduled job running every night", async () => {
+  it("a full 30-day run day by day, with the nightly settle running every night", async () => {
     const j = await enroll(u, "2027-03-01", 30);
     for (let i = 0; i < 30; i++) {
       const d = new Date(Date.parse("2027-03-01T12:00:00Z") + i * 86_400_000).toISOString().slice(0, 10);
       expect((await checkIn(u, "reading", at(`${d} 07:00`, TZ))).day).toBe(i + 1);
       await checkIn(u, "prayer", at(`${d} 21:00`, TZ));
-      await svc.rpc("faith_journeys_settle_due", { p_now: at(`${d} 23:50`, TZ) });
+      // Settle only this journey. The app-wide job (faith_journeys_settle_due)
+      // settles every member's active plan, so calling it with a 2027 clock
+      // would interrupt real plans in a shared local database, including the
+      // demo member's. The job itself is covered above with past dates.
+      await settle(j, at(`${d} 23:50`, TZ));
     }
     expect(await journeyStatus(j)).toBe("completed");
   });

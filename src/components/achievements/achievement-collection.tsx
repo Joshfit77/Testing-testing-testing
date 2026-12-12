@@ -89,7 +89,8 @@ export function AchievementCollection({ items, categories }: { items: Achievemen
               <div className="space-y-2 rounded-xl border border-border bg-card p-3">
                 {open.earned ? (
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-tone-text">
-                    <CheckCircle2 className="size-4" aria-hidden /> Earned{open.earnedOn ? ` ${open.earnedOn}` : ""}
+                    <CheckCircle2 className="size-4" aria-hidden />
+                    {open.earnedOn ? `Earned ${open.earnedOn}` : "Earned"}
                   </p>
                 ) : (
                   <>
