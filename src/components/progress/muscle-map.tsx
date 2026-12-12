@@ -111,7 +111,7 @@ export function MuscleMap(props: MuscleMapProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="radiogroup" aria-label="Figure view" className="inline-flex rounded-xl border border-border bg-card p-1">
               {(["front", "back"] as const).map((v) => (
-                <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={cn("h-9 rounded-lg px-3 text-sm font-semibold", view === v ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}>
+                <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={cn("relative h-9 rounded-lg px-3 text-sm font-semibold after:absolute after:-inset-1 after:content-['']", view === v ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}>
                   {v === "front" ? "Front" : "Back"}
                 </button>
               ))}
@@ -123,7 +123,7 @@ export function MuscleMap(props: MuscleMapProps) {
                   ["sets", "Sets this week"],
                 ] as const
               ).map(([m, label]) => (
-                <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cn("h-9 rounded-lg px-3 text-sm font-semibold", mode === m ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}>
+                <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cn("relative h-9 rounded-lg px-3 text-sm font-semibold after:absolute after:-inset-1 after:content-['']", mode === m ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}>
                   {label}
                 </button>
               ))}
@@ -145,7 +145,7 @@ export function MuscleMap(props: MuscleMapProps) {
                       <button
                         onClick={() => select(r)}
                         aria-current={selected === r ? "true" : undefined}
-                        className={cn("flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm", selected === r ? "border-gold bg-gold/10" : "border-border bg-elevated/60 hover:border-gold-muted")}
+                        className={cn("flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm", selected === r ? "border-gold bg-gold/10" : "border-border bg-elevated/60 hover:border-gold-muted")}
                         data-testid={`region-${r}`}
                       >
                         <span className="size-3 shrink-0 rounded-sm border border-black/40" style={{ background: paint[r].hatched ? "repeating-linear-gradient(45deg,#1f1d19 0 3px,#4a4436 3px 5px)" : paint[r].fill }} aria-hidden />

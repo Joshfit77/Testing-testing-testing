@@ -7,7 +7,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 md:px-8">
-      <Link href="/" aria-label="Narrow Gate Fitness home">
+      <Link href="/" aria-label="Narrow Gate Fitness home" className="inline-flex min-h-11 items-center">
         <Logo />
       </Link>
       <div className="mt-6 rounded-xl border border-[#a8802f]/60 bg-[#a8802f]/10 px-4 py-3 text-sm" role="note">

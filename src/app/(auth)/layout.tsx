@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="hero-glow flex min-h-dvh flex-col">
       <header className="safe-top mx-auto flex h-20 w-full max-w-md items-center px-4">
-        <Link href="/" aria-label="Narrow Gate Fitness home">
+        <Link href="/" aria-label="Narrow Gate Fitness home" className="inline-flex min-h-11 items-center">
           <Logo />
         </Link>
       </header>

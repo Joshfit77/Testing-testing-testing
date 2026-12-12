@@ -132,7 +132,7 @@ export default async function SleepTrainingPage() {
                   return (
                     <tr key={n.nightOf} className="border-t border-border">
                       <td className="py-1.5">
-                        <Link href={`/progress/sleep/night/${n.nightOf}`} className="underline-offset-2 hover:underline">
+                        <Link href={`/progress/sleep/night/${n.nightOf}`} className="inline-flex min-h-11 items-center underline-offset-2 hover:underline">
                           {formatNightDate(n.nightOf)}
                         </Link>
                       </td>

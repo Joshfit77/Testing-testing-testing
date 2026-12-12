@@ -95,7 +95,7 @@ export default async function SleepDebtPage() {
                   {d.asleep === null ? (
                     <span className="text-muted-foreground">{formatNightDate(d.date)}</span>
                   ) : (
-                    <Link href={`/progress/sleep/night/${d.date}`} className="underline-offset-2 hover:underline">
+                    <Link href={`/progress/sleep/night/${d.date}`} className="inline-flex min-h-11 items-center underline-offset-2 hover:underline">
                       {formatNightDate(d.date)}
                     </Link>
                   )}

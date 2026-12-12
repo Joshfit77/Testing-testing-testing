@@ -275,7 +275,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
           </CardHeader>
           <CardContent className="space-y-2">
             <FilterResults results={filterResults} />
-            <Link href="/nutrition/scanner#my-filters" className="text-sm text-gold-highlight underline">
+            <Link href="/nutrition/scanner#my-filters" className="inline-flex min-h-11 items-center text-sm text-gold-highlight underline">
               Edit my filters
             </Link>
           </CardContent>

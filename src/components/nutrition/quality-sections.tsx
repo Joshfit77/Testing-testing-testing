@@ -331,7 +331,7 @@ export function AlternativesList({
             {reasons.join("; ")}. {sameCategory}
           </p>
           {canCompare && (
-            <Link href={`/nutrition/compare?a=${base.code}&b=${a.code}`} className="mt-1 inline-block text-sm font-semibold text-gold-highlight underline">
+            <Link href={`/nutrition/compare?a=${base.code}&b=${a.code}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
               Compare side by side
             </Link>
           )}

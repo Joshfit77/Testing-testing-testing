@@ -21,7 +21,7 @@ export function EntryList({ entries, action, noun }: { entries: Entry[]; action:
       <span className="shrink-0 text-muted-foreground">{e.date}</span>
       <span className="flex min-w-0 items-center gap-2 text-right">
         {e.value}
-        <ActionButton action={action} fields={{ id: e.id }} variant="ghost" size="icon-sm" aria-label={`Delete ${noun} for ${e.date}`} confirmMessage={`Delete the ${noun} for ${e.date}?`} confirmLabel="Delete">
+        <ActionButton action={action} fields={{ id: e.id }} variant="ghost" size="icon-sm" className="shrink-0" aria-label={`Delete ${noun} for ${e.date}`} confirmMessage={`Delete the ${noun} for ${e.date}?`} confirmLabel="Delete">
           <Trash2 className="size-3.5" />
         </ActionButton>
       </span>
