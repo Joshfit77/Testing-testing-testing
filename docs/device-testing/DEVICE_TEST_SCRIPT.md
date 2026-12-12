@@ -24,7 +24,7 @@ Found while checking the plan against the code. The cases below follow the code.
 | Document | Says | The code does |
 |---|---|---|
 | `IOS_DEVICE_TEST_PLAN.md` 5.3, `ANDROID_READINESS.md` item 7 | The rest timer is in-page only; no native notification | Schedules a native local notification for the end of each rest (`scheduleRestNotification`, `src/lib/native.ts`; called from `src/components/workout/workout-logger.tsx`). See §1. |
-| `IOS_DEVICE_TEST_PLAN.md` 2.1 | Profile → Steps → connect Apple Health | The Steps card with "Sync Apple Health" is on My Progress (`src/app/(app)/progress/page.tsx`, `src/components/steps/steps-card.tsx`) |
+| `IOS_DEVICE_TEST_PLAN.md` 2.1 | Profile → Steps → connect Apple Health | The Steps card with "Sync Apple Health" is on My Progress (`src/app/(app)/progress/(hub)/page.tsx`, `src/components/steps/steps-card.tsx`) |
 | `IOS_DEVICE_TEST_PLAN.md` 7.1 | Export "JSON download opens/shares on iOS" | The app adds no native download or share handling, so what iOS does with the download is not determined by the code (DT-EXP-01) |
 | `docs/MOBILE_BILLING.md` | Web subscribers see "Your subscription was purchased outside the App Store" | The text is "Your membership was purchased outside the App Store. Manage it where you subscribed; it works here too." (`src/components/profile/store-paywall.tsx`) |
 | `IOS_DEVICE_TEST_PLAN.md` 3.1 | "While Using" first, then "Always" | The plugin asks for Always and escalates from While Using (audit row "GPS: iOS permission prompts", remaining issue R1). DT-GPS-01 records what iOS really shows. |

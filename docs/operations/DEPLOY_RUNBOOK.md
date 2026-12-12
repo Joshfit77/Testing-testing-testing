@@ -58,16 +58,21 @@ Every deploy follows the same order:
 The database goes first because each new release's code needs that release's database objects, and the app's
 migrations are written to be safe under the *previous* code. The reverse is not true.
 
-### 2.1 The current release: migrations 114, 115 and 116
+### 2.1 The current release: migrations 114 to 118
 
 | Migration | New code against the old database | Old code against the new database | Order |
 |---|---|---|---|
 | 114 `ai_failed_request_protection` | **Fails.** The server passes the new `p_failure_kind` argument to `release_ai_usage`, which the old database does not have | Works, but sends **spurious budget alerts** (it reads the new outcome row as an alert) | **Code and migration ship together, database first.** Keep the gap between steps 2 and 4 short. With both assistants off for members, few or no AI requests run in that gap, so few or no spurious alerts are expected. That is reasoned, not measured. If alerts arrive in that window, they are this, not a budget problem (`docs/phase-5/FAILED-REQUEST-PROTECTION.md`, deploy note) |
 | 115 `ai_failure_pause_lift` | Works. The admin "lift a pause" form reports that the change could not be saved | Works. 114-era code ignores the extra `incident_signal` row | Database first |
 | 116 `readiness_check` | `/api/health/ready` answers 503 (not ready). That is safe: `/api/health` is unaffected | Works. Older code never calls it | Database first |
+| 117 `defence_in_depth_grants` | Works. The new code reads feature flags with the service key | **Older code can't read feature flags.** It read them as a signed-out visitor, which 117 stops. Unreadable flags fail closed: the AI switches (`ai_coach`, `ai_plan_generation`) and every strict feature (both assistants for members, Friends, accountability, meal photos, coach feedback) count as off. Two non-strict switches count as on: `signups` and `food_search`. If either is switched off on that deployment, it is open until the new code is live | Database first; keep the gap short. On a deployment where `signups` is switched off, deploy straight after the migration. Production does not exist yet, so its first deploy runs the new code only |
+| 118 `scheduled_jobs` | `/api/health/ready` answers 503 (its schema marker is missing). The `/api/maintenance/sessions` route reports a failure. Run records are skipped and logged as `jobs.record` | Works. Older code ignores `job_runs`. pg_cron starts expiring sessions in the database each night | Database first |
 
-So the safe order for this release is: migrate 114, 115 and 116 (in that order, as the workflow does), verify, then
-deploy the code that needs them. Never deploy this code to a database that does not have 114.
+So the safe order for this release is: migrate 114 to 118 (in that order, as the workflow does), verify, then deploy
+the code that needs them. Never deploy this code to a database that does not have 114 and 118.
+
+When a later release adds migrations, add a row here for each and update this heading.
+`tests/unit/docs-consistency.test.ts` fails while the newest migration is missing from this table.
 
 ### 2.2 Automatic deploys from the host must be off for production
 

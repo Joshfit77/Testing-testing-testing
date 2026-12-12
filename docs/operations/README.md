@@ -8,7 +8,10 @@ real names, addresses and phone numbers out of this public repository.
 
 | Document | Use it when |
 |---|---|
+| [PRODUCTION_SETUP_RUNBOOK.md](PRODUCTION_SETUP_RUNBOOK.md) | Standing up production the first time: database, host settings, first deploy, monitoring, the iPhone build |
 | [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) | Deploying: migrations before code, smoke checks, rolling back |
+| [EMAIL_AND_DOMAIN_RUNBOOK.md](EMAIL_AND_DOMAIN_RUNBOOK.md) | The domain, the email sender (SMTP, SPF, DKIM, DMARC) and Auth addresses and templates |
+| [ISOLATION_CHECK.md](ISOLATION_CHECK.md) | Proving with two accounts that one member cannot read or change another's data (`npm run ops:isolation`) |
 | [RELEASE_ROLLBACK_AND_INCIDENTS.md](RELEASE_ROLLBACK_AND_INCIDENTS.md) | First steps in any incident; rolling back a release (written for the first TestFlight build) |
 | [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md) | Backups, restoring into a separate project, the restore rehearsal |
 | [DATABASE_VERIFICATION.md](DATABASE_VERIFICATION.md) | Read-only database checks (`npm run db:verify`) |
@@ -23,6 +26,7 @@ real names, addresses and phone numbers out of this public repository.
 | Document | Use it when |
 |---|---|
 | [SUPPORT_RUNBOOK.md](SUPPORT_RUNBOOK.md) | Answering any member message: triage, cancellation, deletion, export, bug reports, templates |
+| [BILLING_GO_LIVE_RUNBOOK.md](BILLING_GO_LIVE_RUNBOOK.md) | Switching iPhone subscriptions from sandbox to real money: preconditions, store side, reconciliation, first purchase |
 | [REFUND_RUNBOOK.md](REFUND_RUNBOOK.md) | Refunds, double charges and disputes on Stripe, the App Store and Google Play |
 | [ACCOUNT_RECOVERY_RUNBOOK.md](ACCOUNT_RECOVERY_RUNBOOK.md) | Forgotten passwords, lost email access, suspected takeover, an admin's lost authenticator |
 | [ACCESS_REVIEW_RUNBOOK.md](ACCESS_REVIEW_RUNBOOK.md) | The quarterly review of admins, GitHub and provider dashboards; adding and removing people |

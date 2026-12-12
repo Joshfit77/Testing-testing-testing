@@ -324,7 +324,7 @@ Source: `insert into storage.buckets` in `20261016000003_storage.sql` and later 
 
 ## 6. Subscription entitlements
 
-### 6.1 Plans (`src/lib/domain/plans.ts`; the brief's `src/lib/plans.ts` does not exist)
+### 6.1 Plans (`src/lib/domain/plans.ts`; the brief's `lib/plans.ts` path does not exist)
 
 | Plan | Sold | Price | Features | AI allowance (per month) |
 |---|---|---|---|---|

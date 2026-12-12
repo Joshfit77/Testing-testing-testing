@@ -57,7 +57,7 @@ Some iOS versions keep web data under a different folder name, and Claude can ad
   `PAYMENTS_SANDBOX_VS_PRODUCTION.md` with a TestFlight build.
 
 **How to use it:**
-1. Open `ios/App/App.xcworkspace` in Xcode.
+1. Open `ios/App/App.xcodeproj` in Xcode (the project uses Swift Package Manager, so there is no workspace).
 2. Drag `NarrowGateFitness.storekit` from Finder into the project navigator. Untick "Add to targets": it must not ship
    inside the app.
 3. Go to Product, Scheme, Edit Scheme, then Run, then Options. Set StoreKit Configuration to `NarrowGateFitness.storekit`.
