@@ -217,7 +217,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
                     <NightBars slots={week} goalMinutes={goal} className="mt-2" />
                   </div>
                   <div className="mt-3 flex gap-2 text-sm" data-testid="sleep-insight">
-                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-steel-foreground" aria-hidden />
                     <p>
                       {insight.text}
                       {insight.href && (
@@ -250,7 +250,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
             {(tip || dismissed.length > 0) && (
               <section className={card} aria-labelledby="tips-title">
                 <h2 id="tips-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-                  <Lightbulb className="size-5 text-gold" aria-hidden /> One habit to try
+                  <Lightbulb className="size-5 text-steel-foreground" aria-hidden /> One habit to try
                 </h2>
                 {tip ? (
                   <ul className="mt-3 space-y-3">
@@ -330,14 +330,14 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
             <nav aria-label="More about your sleep" className="space-y-2">
               {links.map((l) => (
                 <Link key={l.href} href={l.href} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-gold">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-forest-foreground">
                     <l.icon className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{l.title}</span>
                     <span className="block text-sm text-muted-foreground">{l.body}</span>
                   </span>
-                  <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+                  <ChevronRight className="size-5 shrink-0 text-forest-foreground" aria-hidden />
                 </Link>
               ))}
             </nav>
@@ -345,7 +345,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
             <section className="space-y-3" aria-labelledby="recent-sleep-title">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="recent-sleep-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-                  <Moon className="size-5 text-gold" aria-hidden /> Recent entries
+                  <Moon className="size-5 text-forest-foreground" aria-hidden /> Recent entries
                 </h2>
                 {recent.length > 0 && (
                   <Link href="/progress/sleep/history" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight underline">

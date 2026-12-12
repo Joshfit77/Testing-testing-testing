@@ -366,7 +366,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
               )}
               {projected != null && !minor && (
                 <p className="mt-2 flex items-start gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-sm" data-testid="projection">
-                  <TrendingUp className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+                  <TrendingUp className="mt-0.5 size-4 shrink-0 text-forest-foreground" aria-hidden />
                   <span>
                     If every day were like today, you&apos;d weigh about <span className="font-semibold">{formatWeight(projected, units)}</span> in 5 weeks.
                     <span className="block text-xs text-muted-foreground">An estimate from today&apos;s food and exercise, not a prediction.</span>
@@ -480,7 +480,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       <Group key="weight" id="weight" title="Weight goal" hint={ctx?.goalWeightKg ? `${formatWeight(ctx.weightKg, units)} now · goal ${formatWeight(ctx.goalWeightKg, units)}` : ctx ? `${formatWeight(ctx.weightKg, units)} now` : "Log your bodyweight to start"}>
         <section aria-labelledby="weight-goal-title">
           <h3 id="weight-goal-title" className="mb-3 flex items-center gap-2 font-semibold">
-            <Scale className="size-4 text-gold" aria-hidden /> Weight goal
+            <Scale className="size-4 text-forest-foreground" aria-hidden /> Weight goal
           </h3>
           {ctx ? (
             ctx.goalWeightKg ? (
@@ -550,19 +550,19 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       <Group key="saved" id="saved" title="Saved meals, recipes & my foods" hint={`${templates.length} saved ${templates.length === 1 ? "meal" : "meals"} · ${myFoods.length} of my foods`}>
         <section aria-labelledby="saved-title">
           <h3 id="saved-title" className="mb-1 flex items-center gap-2 font-semibold">
-            <BookMarked className="size-5 text-gold" aria-hidden /> Saved meals
+            <BookMarked className="size-5 text-forest-foreground" aria-hidden /> Saved meals
           </h3>
           <p className="mb-3 text-xs text-muted-foreground">Save any logged meal above with “Save as meal”, then log or plan it for any date.</p>
           <Link href="/nutrition/saved-meals" className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-elevated/40 px-3 py-2 text-body hover:border-gold-muted">
             <span>
               {templates.length ? `${templates.length} saved ${templates.length === 1 ? "meal" : "meals"}` : "No saved meals yet"}
             </span>
-            <ChevronRight className="size-4 text-gold" aria-hidden />
+            <ChevronRight className="size-4 text-forest-foreground" aria-hidden />
           </Link>
           <Link href="/nutrition/recipes" className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-elevated/40 px-3 py-2 text-body hover:border-gold-muted">
             <span className="min-w-0 flex-1">Recipes: build from ingredients with servings</span>
             {!planningIncluded && <ProTag />}
-            <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 text-forest-foreground" aria-hidden />
           </Link>
           {upcoming.length > 0 && (
             <div className="mt-5">
@@ -584,7 +584,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         </section>
         <section aria-labelledby="foods-title" className="border-t border-border pt-4">
           <h3 id="foods-title" className="mb-3 flex items-center gap-2 font-semibold">
-            <Salad className="size-5 text-gold" aria-hidden /> My foods
+            <Salad className="size-5 text-forest-foreground" aria-hidden /> My foods
           </h3>
           <CustomFoodForm />
           {myFoods.length > 0 && (
@@ -617,12 +617,12 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
             className="col-span-2 flex min-h-14 items-center gap-3 rounded-xl border border-gold-muted/60 bg-elevated/40 px-3 py-2 hover:border-gold-muted"
             data-testid="food-iq-cta"
           >
-            <ScanBarcode className="size-5 shrink-0 text-gold" aria-hidden />
+            <ScanBarcode className="size-5 shrink-0 text-forest-foreground" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-body font-semibold">{NUTRITION_SCORE_LABEL}</span>
               <span className="block text-sm text-muted-foreground">Check a packaged food&apos;s label and ingredients. It reads the label; it doesn&apos;t test the food.</span>
             </span>
-            <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 text-forest-foreground" aria-hidden />
           </Link>
           {(
             [
@@ -634,7 +634,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
             ] as const
           ).map(([href, text, Icon, pro]) => (
             <Link key={href} href={href} className="flex min-h-12 items-center gap-2 rounded-xl border border-border bg-elevated/40 px-3 text-body font-medium hover:border-gold-muted">
-              <Icon className="size-4 shrink-0 text-gold" aria-hidden />
+              <Icon className="size-4 shrink-0 text-forest-foreground" aria-hidden />
               <span className="min-w-0 flex-1">{text}</span>
               {pro && <ProTag />}
             </Link>
@@ -927,7 +927,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         {planned.length > 0 && (
           <div className="rounded-2xl border border-dashed border-gold-muted/60 bg-card/60 p-4">
             <h3 className="mb-2 flex items-center gap-2 font-semibold">
-              <CalendarClock className="size-4 text-gold" aria-hidden /> Planned for this day
+              <CalendarClock className="size-4 text-forest-foreground" aria-hidden /> Planned for this day
             </h3>
             <ul className="space-y-2">
               {planned.map((m) => (

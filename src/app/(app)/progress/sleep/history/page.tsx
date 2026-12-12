@@ -224,7 +224,7 @@ export default async function SleepHistoryPage({ searchParams }: { searchParams:
                     <span className="block font-display text-2xl font-bold text-gold-highlight">{score.score}</span>
                     {score.partial ? <PartialTag className="px-1.5 py-0" /> : <span className="block text-xs text-muted-foreground">score</span>}
                   </span>
-                  <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+                  <ChevronRight className="size-5 shrink-0 text-forest-foreground" aria-hidden />
                 </Link>
               </li>
             );

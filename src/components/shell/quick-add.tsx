@@ -92,7 +92,7 @@ export function QuickAddButton({ userId, today, todayWorkout, className }: { use
               </span>
             </Link>
             <Link href="/nutrition?add=1" onClick={close} className={tile}>
-              <Utensils className="size-6 text-gold" aria-hidden /> Food
+              <Utensils className="size-6 text-forest-foreground" aria-hidden /> Food
             </Link>
             <form action={() => addWater(250)} className="contents">
               <SubmitButton variant="ghost" className={cn(tile, "h-auto whitespace-normal")} pendingLabel="Adding…" aria-label="Water: add 250 ml">
@@ -100,7 +100,7 @@ export function QuickAddButton({ userId, today, todayWorkout, className }: { use
               </SubmitButton>
             </form>
             <Link href="/run/record?kind=run" onClick={close} className={tile}>
-              <Footprints className="size-6 text-gold" aria-hidden /> Outdoor run
+              <Footprints className="size-6 text-steel-foreground" aria-hidden /> Outdoor run
             </Link>
             <Link href="/faith/journal/new?kind=daily" onClick={close} className={tile}>
               <HandHeart className="size-6 text-gold" aria-hidden /> Prayer

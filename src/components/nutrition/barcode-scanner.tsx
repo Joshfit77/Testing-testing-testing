@@ -338,7 +338,7 @@ export function BarcodeScanner({
 
       {!active && lookup.kind === "none" && (
         <div className="rounded-2xl border border-dashed border-border p-5 text-center">
-          <ScanBarcode className="mx-auto size-10 text-gold" aria-hidden />
+          <ScanBarcode className="mx-auto size-10 text-forest-foreground" aria-hidden />
           <p className="mt-2 text-sm font-semibold">Scan a packaged food</p>
           <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
             Point your camera at the barcode (EAN or UPC). Product data from{" "}

@@ -100,13 +100,13 @@ async function OutdoorTab({ userId, supabase }: { userId: string; supabase: Supa
   return (
     <div className="space-y-3" data-testid="run-start">
       {guided && (
-        <Link href={guided.href} className="flex items-center gap-3 rounded-2xl border border-gold-muted/60 bg-card-gradient p-4 hover:border-gold" data-testid="guided-run-card">
-          <LocateFixed className="size-6 shrink-0 text-gold" aria-hidden />
+        <Link href={guided.href} className="flex items-center gap-3 rounded-2xl border border-steel/60 bg-card-gradient p-4 hover:border-steel" data-testid="guided-run-card">
+          <LocateFixed className="size-6 shrink-0 text-steel-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Today: {guided.dayName}</span>
             <span className="block text-sm text-muted-foreground">{guided.programName} · guided with GPS, run/walk cues and splits</span>
           </span>
-          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+          <ChevronRight className="size-5 shrink-0 text-steel-foreground" aria-hidden />
         </Link>
       )}
       {/* The labels wrap (buttons default to one line): "Outdoor walk" with the PRO tag is wider than half a phone. */}
@@ -134,12 +134,12 @@ async function OutdoorTab({ userId, supabase }: { userId: string; supabase: Supa
         className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2 hover:border-gold-muted"
         data-testid="run-start-manual"
       >
-        <PenLine className="size-5 shrink-0 text-gold" aria-hidden />
+        <PenLine className="size-5 shrink-0 text-steel-foreground" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Treadmill or manual entry</span>
           <span className="block text-xs text-muted-foreground">Log a run or walk manually{gps ? "" : ": free on every plan"}</span>
         </span>
-        <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+        <ChevronRight className="size-4 shrink-0 text-steel-foreground" aria-hidden />
       </Link>
       <p className="text-xs text-muted-foreground" data-testid="run-privacy-note">
         {gps ? null : "Live GPS recording is included with Pro All Access. "}
@@ -252,7 +252,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
   });
   const programBySlug = new Map((programs ?? []).map((p) => [p.slug as string, p as { slug: string; name: string; tier: string }]));
 
-  const heading = "t-eyebrow text-gold";
+  const heading = "t-eyebrow text-steel-foreground";
   const plans = (
     <section aria-labelledby="run-plans" className="space-y-2">
       <h2 id="run-plans" className={heading}>
@@ -270,7 +270,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
                   </p>
                   <p className="text-xs text-muted-foreground">{p.blurb}</p>
                 </div>
-                <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+                <ChevronRight className="size-4 shrink-0 text-steel-foreground" aria-hidden />
               </Link>
             </li>
           );
@@ -281,7 +281,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
               <p className="font-semibold">Build a cardio plan around your goal</p>
               <p className="text-xs text-muted-foreground">Pick a goal such as your first 5K or 10K and your schedule.</p>
             </div>
-            <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 text-steel-foreground" aria-hidden />
           </Link>
         </li>
       </ul>
@@ -341,7 +341,7 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
               </li>
             </ul>
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
-              <Medal className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
+              <Medal className="mt-0.5 size-3.5 shrink-0 text-steel-foreground" aria-hidden />
               Best moving time from a run of that distance (up to 3% longer). Manual and treadmill times are self-reported, not measured by the app.
             </p>
           </CardContent>
@@ -445,7 +445,7 @@ function PeriodTable({ week, month, unit }: { week: PeriodSummary; month: Period
       <thead>
         <tr className="text-xs uppercase tracking-wider text-muted-foreground">
           <td className="w-[34%] pb-1" />
-          <th scope="col" className="pb-1 font-semibold text-gold">
+          <th scope="col" className="pb-1 font-semibold text-steel-foreground">
             This week
           </th>
           <th scope="col" className="pb-1 font-semibold">
@@ -539,7 +539,7 @@ async function HistoryTab({
       {weeks.length === 0 && <p className="text-sm text-muted-foreground">No activities in these weeks.</p>}
       {weeks.map((w) => (
         <section key={w.weekStart} aria-labelledby={`wk-${w.weekStart}`} className="space-y-2" data-testid={`week-${w.weekStart}`}>
-          <h2 id={`wk-${w.weekStart}`} className="t-eyebrow text-gold">
+          <h2 id={`wk-${w.weekStart}`} className="t-eyebrow text-steel-foreground">
             {weekLabel(w.weekStart)}
           </h2>
           <WeekTotalsLine totals={w} unit={unit} testId={w.weekStart === thisWeek ? "history-this-week" : undefined} />

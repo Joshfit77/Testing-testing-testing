@@ -143,7 +143,7 @@ export function ContentsBlock({
     <section aria-labelledby={`${id}-title`} className={`rounded-2xl border border-border bg-card p-3 ${className ?? ""}`} data-testid="whats-in-it">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 id={`${id}-title`} className="flex items-center gap-1.5 text-sm font-semibold">
-          <FlaskConical className="size-4 text-gold" aria-hidden /> What&apos;s in it
+          <FlaskConical className="size-4 text-forest-foreground" aria-hidden /> What&apos;s in it
         </h3>
         <p className="text-xs text-muted-foreground" data-testid="contents-summary">
           {contentsSummary(contents)}
@@ -320,7 +320,7 @@ export function WhatsInIt({
         className={`flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm hover:border-gold-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 ${className ?? ""}`}
         data-testid="whats-in-it-load"
       >
-        <FlaskConical className="size-5 shrink-0 text-gold" aria-hidden />
+        <FlaskConical className="size-5 shrink-0 text-forest-foreground" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">What&apos;s in it</span>
           <span className="block text-xs text-muted-foreground">Additives, added sugars, caffeine and allergens this product&apos;s data lists</span>

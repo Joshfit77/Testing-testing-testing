@@ -20,7 +20,7 @@ import { Notice } from "@/components/common/states";
 
 export const metadata = { title: "Activity" };
 
-const heading = "t-eyebrow text-gold";
+const heading = "t-eyebrow text-steel-foreground";
 
 export default async function ActivityDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { id } = await params;
@@ -68,7 +68,7 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
         </div>
         <p className="text-sm text-muted-foreground">{when}</p>
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="activity-private">
-          <Lock className="size-3.5 shrink-0 text-gold" aria-hidden /> Private to you
+          <Lock className="size-3.5 shrink-0 text-steel-foreground" aria-hidden /> Private to you
         </p>
       </header>
 

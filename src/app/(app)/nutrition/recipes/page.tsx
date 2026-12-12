@@ -59,7 +59,7 @@ export default async function RecipesPage() {
             {recipes.map((r) => (
               <li key={r.id}>
                 <Link href={`/nutrition/recipes/${r.id}`} className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted">
-                  <CookingPot className="size-5 shrink-0 text-gold" aria-hidden />
+                  <CookingPot className="size-5 shrink-0 text-forest-foreground" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{r.name}</span>
                     <span className="block text-sm text-muted-foreground">

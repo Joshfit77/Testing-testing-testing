@@ -93,7 +93,7 @@ export default async function SavedMealsPage() {
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-lg font-semibold">
-                      <BookMarked className="size-4 shrink-0 text-gold" aria-hidden /> {t.name}
+                      <BookMarked className="size-4 shrink-0 text-forest-foreground" aria-hidden /> {t.name}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       Per serving: {formatNutrient(per.calories, "calories")} · P {formatNutrient(per.protein_g, "protein_g")} · C {formatNutrient(per.carbs_g, "carbs_g")} · F{" "}

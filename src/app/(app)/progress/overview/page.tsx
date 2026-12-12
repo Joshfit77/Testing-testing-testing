@@ -424,7 +424,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
       <section id="goals" className="scroll-mt-24" aria-labelledby="goals-title">
         <h2 id="goals-title" className="mb-3 flex items-center gap-2 font-display text-2xl font-bold uppercase">
-          <Target className="size-5 text-gold" aria-hidden /> Goals
+          <Target className="size-5 text-forest-foreground" aria-hidden /> Goals
         </h2>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
           {goals.length ? (
@@ -480,7 +480,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
       <section id="records" className="scroll-mt-24" aria-labelledby="records-title">
         <h2 id="records-title" className="mb-3 flex items-center gap-2 font-display text-2xl font-bold uppercase">
-          <Trophy className="size-5 text-gold" aria-hidden /> Personal bests
+          <Trophy className="size-5 text-forest-foreground" aria-hidden /> Personal bests
         </h2>
         {bests.length ? (
           <div className="overflow-x-auto rounded-2xl border border-border bg-card">

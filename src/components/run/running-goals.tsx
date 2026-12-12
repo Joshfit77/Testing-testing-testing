@@ -62,7 +62,7 @@ export function RunningGoals({ goals, unit }: { goals: GoalView[]; unit: Distanc
               </div>
               {g.pct != null && (
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-background" role="img" aria-label={`${g.pct}% of the goal`}>
-                  <div className="h-full rounded-full bg-gold" style={{ width: `${g.pct}%` }} />
+                  <div className="h-full rounded-full bg-steel" style={{ width: `${g.pct}%` }} />
                 </div>
               )}
             </li>

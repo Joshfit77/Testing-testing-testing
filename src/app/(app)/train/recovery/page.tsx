@@ -47,7 +47,7 @@ export default async function RecoveryPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
         <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="checkin-title">
           <h2 id="checkin-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-            <HeartPulse className="size-5 text-gold" aria-hidden /> Daily check-in
+            <HeartPulse className="size-5 text-forest-foreground" aria-hidden /> Daily check-in
           </h2>
           <p className="mb-4 mt-1 text-xs text-muted-foreground">Takes 20 seconds. One check-in per day — submitting again updates today&apos;s.</p>
           <CheckinForm needsConsent={!profile.wellness_consent_at} />
@@ -61,7 +61,7 @@ export default async function RecoveryPage() {
             {latest && band ? (
               <>
                 <p className="mt-2">
-                  <span className="font-display text-5xl font-bold text-gold-highlight">{latest.readiness_score as number}</span>
+                  <span className="font-display text-5xl font-bold text-forest-foreground">{latest.readiness_score as number}</span>
                   <span className="text-muted-foreground"> / 100 · {latest.checked_on as string}</span>
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">{readinessNote(band)}</p>
@@ -92,7 +92,7 @@ export default async function RecoveryPage() {
 
           <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="routines-title">
             <h2 id="routines-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-              <Leaf className="size-5 text-gold" aria-hidden /> Mobility & low-impact routines
+              <Leaf className="size-5 text-forest-foreground" aria-hidden /> Mobility & low-impact routines
             </h2>
             <ul className="mt-3 space-y-2">
               {ROUTINES.map((r) => (

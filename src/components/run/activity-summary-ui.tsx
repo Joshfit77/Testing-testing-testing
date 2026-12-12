@@ -30,7 +30,7 @@ export function WeekTotalsLine({ totals, unit, testId }: { totals: WeekTotals; u
     <dl className="grid grid-cols-2 gap-2 text-sm" data-testid={testId}>
       <div className="rounded-xl bg-elevated px-3 py-2">
         <dt className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-          <Footprints className="size-3.5 text-gold" aria-hidden /> Running
+          <Footprints className="size-3.5 text-steel-foreground" aria-hidden /> Running
         </dt>
         <dd className="mt-0.5 font-semibold" data-testid={testId ? `${testId}-run` : undefined}>
           {kindLine(totals.run, "run", unit)}
@@ -38,7 +38,7 @@ export function WeekTotalsLine({ totals, unit, testId }: { totals: WeekTotals; u
       </div>
       <div className="rounded-xl bg-elevated px-3 py-2">
         <dt className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-          <PersonStanding className="size-3.5 text-gold" aria-hidden /> Walking
+          <PersonStanding className="size-3.5 text-steel-foreground" aria-hidden /> Walking
         </dt>
         <dd className="mt-0.5 font-semibold" data-testid={testId ? `${testId}-walk` : undefined}>
           {kindLine(totals.walk, "walk", unit)}
@@ -66,7 +66,7 @@ export function ActivityListItem({ a, unit, timeZone }: { a: ActivityLike; unit:
           {pace}
         </p>
       </div>
-      <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+      <ChevronRight className="size-4 shrink-0 text-steel-foreground" aria-hidden />
     </Link>
   );
 }

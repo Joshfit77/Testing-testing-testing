@@ -151,7 +151,7 @@ export function MuscleMap(props: MuscleMapProps) {
                         <span className="size-3 shrink-0 rounded-sm border border-black/40" style={{ background: paint[r].hatched ? "repeating-linear-gradient(45deg,#1f1d19 0 3px,#4a4436 3px 5px)" : paint[r].fill }} aria-hidden />
                         <span className="min-w-0 flex-1 font-medium">{BODY_REGION_LABELS[r]}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">{mode === "rank" ? levelLabel(rr.level) : `${st.setsThisWeek} set${st.setsThisWeek === 1 ? "" : "s"}`}</span>
-                        <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+                        <ChevronRight className="size-4 shrink-0 text-forest-foreground" aria-hidden />
                       </button>
                     </li>
                   );
@@ -489,7 +489,7 @@ function ScoringNote({ rulesVersion }: { rulesVersion: string }) {
   return (
     <Notice>
       <p className="flex items-start gap-2">
-        <Info className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+        <Info className="mt-0.5 size-4 shrink-0 text-steel-foreground" aria-hidden />
         <span>
           <span className="font-semibold">{rulesVersion}.</span> These ranks follow the app’s own provisional rules, set by hand to roughly match common strength tables; they are not validated standards. One-rep maxes are estimates. Each lift is compared only with its own table, and dumbbell and machine lifts aren’t ranked because their loads aren’t comparable. Ranks come only from your logged workouts, never from photos, and are separate from your 27 milestone badges.
         </span>

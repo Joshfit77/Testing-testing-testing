@@ -80,14 +80,14 @@ export default async function ProgressHubPage() {
       <nav aria-label="My Progress sections" className="space-y-2">
         {sections.map((s) => (
           <Link key={s.href} href={s.href} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-gold">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-forest-foreground">
               <s.icon className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{s.title}</span>
               <span className="block text-sm text-muted-foreground">{s.body}</span>
             </span>
-            <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+            <ChevronRight className="size-5 shrink-0 text-forest-foreground" aria-hidden />
           </Link>
         ))}
       </nav>

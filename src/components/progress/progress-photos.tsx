@@ -190,7 +190,7 @@ function UploadDialog({ open, onOpenChange, userId, units, today }: { open: bool
                 <img src={preview} alt="Selected photo preview" className="max-h-56 rounded-xl object-contain" />
               ) : (
                 <>
-                  <ImagePlus className="size-7 text-gold" aria-hidden />
+                  <ImagePlus className="size-7 text-forest-foreground" aria-hidden />
                   <span className="font-semibold text-foreground">Take or choose a photo</span>
                   <span className="text-xs">JPEG, PNG or WebP</span>
                 </>
@@ -502,7 +502,7 @@ export function ProgressPhotos({
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="photos-title" className="flex items-center gap-2 font-display text-2xl font-bold uppercase">
-            <Camera className="size-5 text-gold" aria-hidden /> Progress photos
+            <Camera className="size-5 text-forest-foreground" aria-hidden /> Progress photos
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Lock className="size-3.5 text-gold" aria-hidden /> Stored privately; only your account can open them.
