@@ -46,6 +46,7 @@ import { MEAL_TYPES } from "@/lib/domain/meals";
 import { exerciseForDay } from "@/lib/domain/exercise-energy";
 import { DayMarkControls } from "@/components/nutrition/day-mark";
 import { QuickRelog } from "@/components/nutrition/quick-relog";
+import { historyRowText, incompleteByDate, mealHeaderText } from "@/components/nutrition/macro-text";
 import { isMinor, NUTRITION_SECTIONS, parseLayoutPrefs, sectionLayout, type NutritionSection } from "@/lib/layout-prefs";
 
 export const metadata = { title: "Nutrition" };
@@ -148,7 +149,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
   const date = isValidIsoDate(sp.date) ? sp.date : today;
   const supabase = await getServerSupabase();
   const prevDate = addDays(date, -1);
-  const [mealsRes, goalsRes, waterRes, foodsRes, templatesRes, plannedRes, history, flag, commonRes, dietRes, prevRes, recentRes, workoutsRes, ctx, categories, favoritesRes, stepsRes, activitiesRes, markRes, planRes] = await Promise.all([
+  const [mealsRes, goalsRes, waterRes, foodsRes, templatesRes, plannedRes, history, flag, commonRes, dietRes, prevRes, recentRes, workoutsRes, ctx, categories, favoritesRes, stepsRes, activitiesRes, markRes, planRes, historyMissingRes] = await Promise.all([
     supabase
       .from("meals")
       .select("id, meal_type, status, name, meal_items(id, name, servings, calories, protein_g, carbs_g, fat_g, is_estimate, fiber_g, sugar_g, sodium_mg, grams, quantity, unit_label, amount_label, source, basis)")
@@ -203,6 +204,17 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       .lt("started_at", `${addDays(date, 2)}T00:00:00Z`),
     supabase.from("nutrition_day_marks").select("status").eq("user_id", user.id).eq("day", date).maybeSingle(),
     getUserPlan(user.id),
+    // Logged items in the history's 14 days whose source didn't list a macro, so those days' totals read "at least".
+    supabase
+      .from("meal_items")
+      .select("basis, meal:meals!inner(eaten_on, status, is_template)")
+      .eq("user_id", user.id)
+      .eq("meal.is_template", false)
+      .eq("meal.status", "logged")
+      .gte("meal.eaten_on", addDays(today, -13))
+      .lte("meal.eaten_on", today)
+      .not("basis->missing", "is", null)
+      .limit(1000),
   ]);
   // Only to label Pro tools ("Pro" tag) before the tap; each tool still enforces its own plan on the server.
   const planningIncluded = hasFeature(planRes, "meal_planning");
@@ -223,6 +235,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
   const nutrients = nutrientTotals(logged.flatMap((m) => m.meal_items));
   // Macros some logged item's source didn't list: their totals are minimums, not complete values.
   const incomplete = incompleteMacros(logged.flatMap((m) => m.meal_items));
+  const historyIncomplete = incompleteByDate((historyMissingRes.data ?? []) as unknown as { basis: unknown; meal: { eaten_on: string } }[]);
   const goals = goalsRes.data as { calories: number; protein_g: number; carbs_g: number; fat_g: number; water_ml: number; is_estimate: boolean } | null;
   const water = (waterRes.data ?? []).reduce((s, w) => s + (w.amount_ml as number), 0);
   const myFoods = (foodsRes.data ?? []) as MyFood[];
@@ -467,7 +480,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
                 <Link href={`/nutrition?date=${d.date}`} className="flex min-h-11 items-center justify-between rounded-lg px-2 hover:bg-elevated">
                   <span className="text-muted-foreground">{diaryDayLabel(d.date, today)}</span>
                   <span className="tabular-nums">
-                    {dayLogged(d) ? `${d.calories} kcal · P ${d.protein} · C ${d.carbs} · F ${d.fat}` : "—"}
+                    {dayLogged(d) ? historyRowText(d, historyIncomplete.get(d.date) ?? []) : "—"}
                   </span>
                 </Link>
               </li>
@@ -826,7 +839,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         {(
           [
             [`/nutrition?date=${date}&add=1&tab=favorites`, "Favorites", Star, false],
-            ["/nutrition/recipes", "Recipes", ChefHat, false],
+            ["/nutrition/recipes", "Recipes", ChefHat, !planningIncluded],
             ["/nutrition/planner", "Meal planner", CalendarDays, !planningIncluded],
             ["/nutrition/saved-meals", "Saved meals", BookMarked, false],
             ["/nutrition/scanner", "Food quality", ShieldCheck, false],
@@ -864,7 +877,6 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           const MealIcon: LucideIcon = { breakfast: Coffee, lunch: Sun, dinner: Moon, snack: Cookie }[type];
           const ms = logged.filter((m) => m.meal_type === type);
           const items = ms.flatMap((m) => m.meal_items);
-          const mt = sumMacros(items.map((i) => ({ calories: Number(i.calories), protein_g: Number(i.protein_g) })));
           const prevCount = prevCounts.get(type) ?? 0;
           return (
             <div key={type} className={`rounded-2xl border border-border bg-card ${items.length ? "p-4" : "px-4 py-3"}`} data-testid={`meal-${type}`}>
@@ -875,7 +887,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">{title}</h3>
                   <p className="text-sm tabular-nums text-muted-foreground">
-                    {items.length > 0 ? `${Math.round(mt.calories)} kcal · ${Math.round(mt.protein_g)}g protein` : "Nothing logged"}
+                    {items.length > 0 ? mealHeaderText(items) : "Nothing logged"}
                   </p>
                 </div>
               </div>
@@ -916,7 +928,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
                 <details className="mt-2 border-t border-border pt-1">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-tone-text [&::-webkit-details-marker]:hidden">Save as meal</summary>
                   <div className="pb-2">
-                    <SaveMealForm mealId={ms[0].id} defaultName={`${title}, ${monthDay(date)}`} />
+                    <SaveMealForm mealIds={ms.map((m) => m.id)} defaultName={`${title}, ${monthDay(date)}`} />
                   </div>
                 </details>
               )}

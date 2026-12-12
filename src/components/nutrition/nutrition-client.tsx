@@ -965,11 +965,15 @@ export function GoalsForm({ goals }: { goals: { calories: number; protein_g: num
   );
 }
 
-export function SaveMealForm({ mealId, defaultName }: { mealId: string; defaultName: string }) {
+/** Saves every diary meal on a card (`mealIds`; the first one names the fields) as one saved meal. */
+export function SaveMealForm({ mealIds, defaultName }: { mealIds: string[]; defaultName: string }) {
   const [state, action] = useActionState(saveMealTemplateAction, initialActionState);
+  const mealId = mealIds[0] ?? "meal";
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
-      <input type="hidden" name="mealId" value={mealId} />
+      {mealIds.map((id) => (
+        <input key={id} type="hidden" name="mealId" value={id} />
+      ))}
       <div className="min-w-40 flex-1 space-y-1">
         <Label htmlFor={`sm-${mealId}`} className="text-xs">
           Save as meal

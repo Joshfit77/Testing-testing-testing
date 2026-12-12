@@ -91,11 +91,12 @@ const quarter = (n: number) => Math.max(0.25, Math.round(n * 4) / 4);
 /** A combined amount in a readable unit for the person's unit system. */
 export function displayAmount(dim: UnitClass["dim"], base: number, units: UnitSystem, countLabel = "item"): { quantity: number; unit: string } {
   if (dim === "mass") {
+    // A tiny weight (a pinch of spice) shows the smallest step, never 0, so the line keeps an amount.
     if (units === "imperial") {
       const oz = base / GRAMS_PER_OZ;
-      return oz >= 16 ? { quantity: r1(base / GRAMS_PER_LB), unit: "lb" } : { quantity: r1(oz), unit: "oz" };
+      return oz >= 16 ? { quantity: r1(base / GRAMS_PER_LB), unit: "lb" } : { quantity: Math.max(0.1, r1(oz)), unit: "oz" };
     }
-    return base >= 1000 ? { quantity: r1(base / 1000), unit: "kg" } : { quantity: Math.round(base), unit: "g" };
+    return base >= 1000 ? { quantity: r1(base / 1000), unit: "kg" } : { quantity: Math.max(1, Math.round(base)), unit: "g" };
   }
   if (dim === "volume") {
     if (units === "imperial") {

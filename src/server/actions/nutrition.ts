@@ -262,17 +262,56 @@ export async function undoLoggedItemsAction(input: unknown): Promise<ActionState
   }
 }
 
+/**
+ * "Mark eaten" on a planned diary meal. When that date already has a logged meal of the same type, the planned items
+ * move into it (one update, so they all move or none do) and the emptied planned meal is removed; otherwise the
+ * planned meal itself becomes the logged one. Either way the day has one logged meal of that type, so its card and
+ * "Save as meal" cover everything in it.
+ */
 export async function markPlannedEatenAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   const user = await requireUser();
   const id = uuid.safeParse(formData.get("mealId"));
   if (!id.success) return { ok: false, error: "That meal wasn't found." };
   const supabase = await getServerSupabase();
-  const { error } = await supabase.from("meals").update({ status: "logged" }).eq("id", id.data).eq("user_id", user.id).eq("status", "planned");
-  if (error) {
-    logError("nutrition.mark_eaten", error);
+  const failed = (err: unknown) => {
+    logError("nutrition.mark_eaten", err);
     return { ok: false, error: "Couldn't mark that meal as eaten. Please try again." };
+  };
+  const { data: planned, error: readErr } = await supabase
+    .from("meals")
+    .select("id, eaten_on, meal_type")
+    .eq("id", id.data)
+    .eq("user_id", user.id)
+    .eq("status", "planned")
+    .eq("is_template", false)
+    .maybeSingle();
+  if (readErr) return failed(readErr);
+  if (planned) {
+    // The first logged meal of the type: the one the diary card's "Save as meal" starts from.
+    const { data: target, error: findErr } = await supabase
+      .from("meals")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("eaten_on", planned.eaten_on)
+      .eq("meal_type", planned.meal_type)
+      .eq("status", "logged")
+      .eq("is_template", false)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle();
+    if (findErr) return failed(findErr);
+    if (target) {
+      const { error: moveErr } = await supabase.from("meal_items").update({ meal_id: target.id }).eq("meal_id", planned.id).eq("user_id", user.id);
+      if (moveErr) return failed(moveErr);
+      // Removed only once nothing is left in it, so a failed move never takes items with it.
+      await removeEmptyMeals(supabase, user.id, [planned.id as string]);
+    } else {
+      const { error } = await supabase.from("meals").update({ status: "logged" }).eq("id", planned.id).eq("user_id", user.id).eq("status", "planned");
+      if (error) return failed(error);
+    }
   }
   revalidatePath("/nutrition");
+  revalidatePath("/home");
   return { ok: true };
 }
 
@@ -365,10 +404,11 @@ export async function saveMealTemplateAction(_prev: ActionState, formData: FormD
   try {
     const { user, supabase } = await nutritionCtx();
     const parsed = savedMealSchema.safeParse(Object.fromEntries(formData));
-    const mealId = uuid.safeParse(formData.get("mealId"));
+    // Every diary meal on the card (a day can hold more than one logged meal of a type), so the saved meal is all of it.
+    const mealIds = z.array(uuid).min(1).max(20).safeParse(formData.getAll("mealId"));
     if (!parsed.success) return actionInvalid(parsed.error);
-    if (!mealId.success) return actionError("Choose a meal to save.");
-    const { data: items } = await supabase.from("meal_items").select(ITEM_COLUMNS).eq("meal_id", mealId.data).eq("user_id", user.id);
+    if (!mealIds.success) return actionError("Choose a meal to save.");
+    const { data: items } = await supabase.from("meal_items").select(ITEM_COLUMNS).in("meal_id", mealIds.data).eq("user_id", user.id);
     if (!items?.length) return actionError("That meal has no items.");
     const { data: tpl, error } = await supabase
       .from("meals")

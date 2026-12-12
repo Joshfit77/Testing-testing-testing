@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { DraftRestoredNotice } from "@/components/drafts/draft-notice";
 import { FoodPickerDialog } from "@/components/nutrition/food-picker";
+import { proteinText } from "@/components/nutrition/macro-text";
 import { NutrientTable } from "@/components/nutrition/nutrient-table";
 import { SourceBadge } from "@/components/nutrition/source-badge";
 import type { MyFood } from "@/components/nutrition/nutrition-client";
@@ -131,7 +132,7 @@ export function RecipeEditor({ recipeId, initial, myFoods }: { recipeId?: string
                       {i.food.name} <SourceBadge source={i.food.key} isEstimate={Boolean(i.food.isEstimate)} />
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      {amount ? `${amount.amountLabel} · ${amount.nutrition.calories} kcal · P ${amount.nutrition.protein_g} g` : "Choose an amount"}
+                      {amount ? `${amount.amountLabel} · ${amount.nutrition.calories} kcal · ${proteinText(amount.nutrition.protein_g, i.food.basis)}` : "Choose an amount"}
                     </p>
                   </div>
                   <Button

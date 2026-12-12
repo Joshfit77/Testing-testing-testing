@@ -295,9 +295,11 @@ export async function deletePlanAction(formData: FormData): Promise<void> {
 export async function replacePlanIngredientAction(input: unknown): Promise<ActionState> {
   try {
     const { user, supabase } = await ctx();
-    const parsed = z.object({ entryId: uuid, ingredientIndex: z.number().int().min(0).max(59), pick: pickedFoodSchema }).safeParse(input);
+    const parsed = z
+      .object({ entryId: uuid, ingredientIndex: z.number().int().min(0).max(59), ingredientName: z.string().trim().min(1).max(200), pick: pickedFoodSchema })
+      .safeParse(input);
     if (!parsed.success) return actionError("Choose an ingredient and a replacement.");
-    const { entryId, ingredientIndex, pick } = parsed.data;
+    const { entryId, ingredientIndex, ingredientName, pick } = parsed.data;
     const found = await loadEntry(supabase, user.id, entryId);
     if (!found) return actionError("That meal couldn't be found. It may have been replaced by a new plan.");
     if (found.entry.logged_at) return actionError("This meal is already logged in your diary.");
@@ -316,6 +318,9 @@ export async function replacePlanIngredientAction(input: unknown): Promise<Actio
     if (!source) return actionError("That dish couldn't be found. Swap this meal for another one.");
     const old = source.ingredients[ingredientIndex];
     if (!old) return actionError("That ingredient isn't in this dish any more.");
+    // The planner lists the dish as it was planned; the index points into the dish as it is now. If the recipe was
+    // edited since, the same position can be another ingredient, so it must still be the one the member picked.
+    if (old.name.trim().toLowerCase() !== ingredientName.toLowerCase()) return actionError("This dish changed since you planned it, so nothing was replaced.");
     const r = await resolvePickedFood(supabase, user.id, pick);
     if (!r.ok) return actionError(r.error);
     const ingredients: Ing[] = source.ingredients.map((i, idx) =>

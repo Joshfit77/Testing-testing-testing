@@ -44,7 +44,12 @@ export function DayMarkControls({ date, mark, hasFood }: { date: string; mark: "
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-body">
             <CheckCircle2 className="size-4 text-success-foreground" aria-hidden />
-            {mark === "fasted" ? "Logged as a day you ate nothing (counts as 0 in insights)." : "Day marked complete."}
+            {/* Food logged after the fast mark: insights count that food, so the mark no longer means 0. */}
+            {mark === "fasted"
+              ? hasFood
+                ? "Marked as a day you ate nothing, but food is logged now. Insights count the food."
+                : "Logged as a day you ate nothing (counts as 0 in insights)."
+              : "Day marked complete."}
           </p>
           <Button type="button" size="sm" variant="ghost" className="min-h-11" disabled={pending} onClick={() => set(null)}>
             Undo

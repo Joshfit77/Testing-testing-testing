@@ -312,7 +312,7 @@ function MealRow({ label, meal, myFoods }: { label: string; meal: PlanMealView; 
           const index = replaceIndex;
           setReplaceIndex(null);
           if (index == null) return;
-          run(() => replacePlanIngredientAction({ entryId: meal.entryId, ingredientIndex: index, pick: logItemFor(food, quantity, unitId) }));
+          run(() => replacePlanIngredientAction({ entryId: meal.entryId, ingredientIndex: index, ingredientName: meal.ingredients[index] ?? "", pick: logItemFor(food, quantity, unitId) }));
         }}
       />
     </li>

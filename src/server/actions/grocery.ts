@@ -2,7 +2,9 @@
 
 import { z } from "zod";
 import { actionError, actionOk, type ActionState } from "@/lib/action-state";
+import { addDays, daysBetween } from "@/lib/domain/dates";
 import { mergeGroceries, type GroceryInput } from "@/lib/domain/grocery";
+import { entriesForWeek } from "@/lib/domain/meal-prep";
 import type { UnitSystem } from "@/lib/domain/types";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { assertFeature, EntitlementError, requireUser } from "@/server/auth";
@@ -39,12 +41,30 @@ export async function generateGroceryAction(input: unknown): Promise<ActionState
       .safeParse(input);
     if (!parsed.success) return actionError(parsed.error.issues[0]?.message ?? "Choose a date range.");
     const { from, to } = parsed.data;
-    const [{ data: entries, error }, { data: profile }] = await Promise.all([
-      supabase.from("meal_plan_entries").select("portion, ingredients").eq("user_id", user.id).gte("plan_date", from).lte("plan_date", to),
+    // Plans run 1–14 days, so any plan that reaches into the range started at most 13 days before it.
+    const [{ data: plans, error }, { data: profile }] = await Promise.all([
+      supabase
+        .from("meal_plans")
+        .select("start_date, days, meal_plan_entries(plan_date, portion, ingredients)")
+        .eq("user_id", user.id)
+        .gte("start_date", addDays(from, -13))
+        .lte("start_date", to),
       supabase.from("profiles").select("unit_system").eq("id", user.id).maybeSingle(),
     ]);
     if (error) throw error;
-    if (!entries?.length) return actionError("No planned meals in those dates. Generate a meal plan first, or pick dates your plan covers.");
+    // Plans can overlap (a new plan started inside an older one): each date takes its meals from the latest plan that
+    // covers it, as the planner and the prep page show them, so nothing is counted twice.
+    type PlanRow = { start_date: string; days: number; meal_plan_entries: { plan_date: string; portion: number | string; ingredients: unknown }[] | null };
+    const entries = entriesForWeek(
+      ((plans ?? []) as PlanRow[]).map((p) => ({
+        start_date: p.start_date,
+        days: Number(p.days),
+        entries: (p.meal_plan_entries ?? []).map((e) => ({ date: e.plan_date, portion: e.portion, ingredients: e.ingredients })),
+      })),
+      from,
+      daysBetween(from, to) + 1,
+    );
+    if (!entries.length) return actionError("No planned meals in those dates. Generate a meal plan first, or pick dates your plan covers.");
     const items: GroceryInput[] = entries.flatMap((e) =>
       ((e.ingredients ?? []) as GroceryIngredient[]).map((i) => ({ key: i.key, name: i.name, quantity: Number(i.quantity) * Number(e.portion), unitLabel: i.unitLabel, gramsPerUnit: i.gramsPerUnit ?? null })),
     );
