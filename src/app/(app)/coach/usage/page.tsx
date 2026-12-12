@@ -10,8 +10,8 @@ import { AiError, getAiUsage } from "@/server/services/ai-coach";
 import { globalBudgetStatus } from "@/server/services/ai-budget";
 import { logError } from "@/server/log";
 import { mealPhotoReleased } from "@/server/meal-photo";
-import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
-import { liveAiAllowed } from "@/server/services/ai-live-testers";
+import { AiUnavailable } from "@/components/common/ai-unavailable";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "AI usage" };
 
@@ -47,9 +47,10 @@ export default async function AiUsagePage() {
   }
 
   const entitled = Boolean(usage && usage.chatLimit > 0);
-  // While the AI Coach isn't open to this member (the founder-only live-AI rule, checked again on every request), a
-  // member without Pro reads what a Pro member reads on the coach, not an offer of Pro for AI they couldn't use.
-  const liveOpen = entitled || unavailable ? true : await liveAiAllowed(user.id);
+  // While the AI Coach is unavailable to members (the AI kill switch off, live AI not open to this member, or no AI
+  // provider: memberAiAvailability, checked again on every request), every plan reads the same unavailable state as on
+  // the coach, and a member without Pro gets no offer of Pro for AI that upgrading wouldn't open.
+  const available = (await memberAiAvailability(user.id)).coach;
   const left = usage ? Math.max(0, usage.chatLimit - usage.chatUsed) : 0;
   const advancedLeft = usage ? Math.max(0, usage.smartLimit - usage.smartUsed) : 0;
   const card = "rounded-2xl border border-border bg-card p-5";
@@ -61,13 +62,9 @@ export default async function AiUsagePage() {
 
       {unavailable && <p className={`${card} text-sm`}>{unavailable}</p>}
 
-      {!unavailable && !entitled && !liveOpen && (
-        <p role="status" className={`${card} text-sm`} data-testid="ai-not-open">
-          {LIVE_AI_NOT_OPEN}
-        </p>
-      )}
+      {!unavailable && !available && <AiUnavailable assistant="coach" testId="ai-not-open" />}
 
-      {!unavailable && !entitled && liveOpen && (
+      {!unavailable && !entitled && available && (
         <section className={`${card} space-y-3 text-sm`}>
           <p>AI features ({mealPhotoCopy(released).aiFeatures}) are included with Pro All Access.</p>
           <p className="text-muted-foreground">Everything else in Narrow Gate Fitness works without AI and stays available on Free.</p>

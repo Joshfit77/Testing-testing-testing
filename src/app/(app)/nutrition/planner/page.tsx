@@ -20,7 +20,7 @@ import { AiMealPlanPanel, type AiDraftView } from "@/components/nutrition/ai-mea
 import { getUserPlan } from "@/server/auth";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { draftView, loadDraft } from "@/server/services/ai-meal-plan";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Meal planner" };
 
@@ -129,8 +129,10 @@ export default async function PlannerPage() {
   ]);
   const myFoods = (foodRows ?? []) as MyFood[];
   // AI meal plans (Pro): the draft waiting for review, with every number computed now from the database values.
-  // "Draft with AI" is offered only while the AI Coach is released to this member (report 16, E-13a): hidden, not removed.
-  const aiRelease = await memberAiRelease(user.id);
+  // "Draft with AI" (and, for Free, its Pro offer) is shown only while the AI Coach is available to this member (report
+  // 16, E-13a): released to them AND the server has an AI provider (memberAiAvailability, the rule every AI screen uses).
+  // Hidden, not removed: no Pro offer for AI plans that couldn't be made.
+  const aiRelease = await memberAiAvailability(user.id);
   const aiEntitled = (await getAiAllowance(user.id, await getUserPlan(user.id))).chatLimit > 0;
   const draft = aiEntitled ? await loadDraft(supabase, user.id).catch(() => null) : null;
   const draftDays = draft ? draftView(draft, dishes) : [];

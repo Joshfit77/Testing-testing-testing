@@ -287,12 +287,15 @@ describe("onboarding and profile wording", () => {
 });
 
 describe("screens that read the switches", () => {
-  it("the Faith screen links the older Ask helper only while AI is released to the member", () => {
+  it("the Faith screen links the older Ask helper only while that helper is available to the member", () => {
     const faith = source("src/app/(app)/faith/page.tsx");
     expect(faith.match(/"\/faith\/ask"/g)?.length).toBe(1);
-    expect(faith).toMatch(/: aiRelease\.coach\s*\?\s*\{ href: "\/faith\/ask"/);
-    // The release comes from the shared, fail-closed helper (tests/unit/ai-release.test.ts), never a local copy.
-    expect(faith).toContain("memberAiRelease(user.id),");
+    // B-2 (review): the tile follows the helper's own availability (memberAiAvailability: released, an AI provider, not
+    // the demo), the rule /faith/ask itself uses, so it never links to a screen that says the helper is unavailable.
+    expect(faith).toMatch(/: aiRelease\.bibleHelper\s*\?\s*\{ href: "\/faith\/ask"/);
+    // The availability comes from the shared, fail-closed helper (tests/unit/ai-release.test.ts), never a local copy.
+    expect(faith).toContain("memberAiAvailability(user.id),");
+    expect(faith).not.toContain("memberAiRelease(");
     expect(faith).not.toMatch(
       /aiReleaseFrom\(|isFlagEnabled\(|liveAiAllowed\(|biblicalAiFlagOn\(/
     );
@@ -326,7 +329,7 @@ describe("screens that read the switches", () => {
       '{aiRelease.coach && " The AI Bible study helper is part of Pro."}'
     );
     expect(billing).toContain(
-      "const aiRelease = await memberAiRelease(user.id);"
+      "const aiRelease = await memberAiAvailability(user.id);"
     );
     expect(billing).not.toMatch(
       /aiReleaseFrom\(|isFlagEnabled\(|liveAiAllowed\(|biblicalAiFlagOn\(/
@@ -344,9 +347,11 @@ describe("screens that read the switches", () => {
     );
   });
   it("the callers pass the member's release to the sidebar, the questionnaire and the profile editor", () => {
-    expect(source("src/app/(app)/layout.tsx")).toMatch(
-      /aiCoach=\{aiRelease\.coach\}/
-    );
+    const layout = source("src/app/(app)/layout.tsx");
+    expect(layout).toMatch(/aiCoach=\{aiRelease\.coach\}/);
+    // B-2 (review): the shell's coach entry points follow the coach's availability, not the release alone.
+    expect(layout).toContain("memberAiAvailability(user.id)");
+    expect(layout).not.toContain("memberAiRelease(");
     expect(source("src/components/shell/app-shell.tsx")).toContain(
       "visibleSecondary({ isAdmin, aiCoach })"
     );
@@ -388,7 +393,9 @@ describe("screens that read the switches", () => {
       '...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach", tone: undefined }] : []),'
     );
     expect(home.match(/href: "\/coach"/g)?.length).toBe(1);
-    expect(home).toContain("memberAiRelease(user.id)");
+    // B-2 (review): the coach's availability (released AND an AI provider), the rule /coach itself uses.
+    expect(home).toContain("memberAiAvailability(user.id)");
+    expect(home).not.toContain("memberAiRelease(");
     const profile = source("src/app/(app)/profile/page.tsx");
     expect(profile).toContain(
       '...(ai.coach ? [{ href: "/coach/memory", icon: Brain, title: "AI Coach memory"'
@@ -430,9 +437,11 @@ describe("screens that read the switches", () => {
       "{canShare && (aiCoach || Boolean(entry?.share_with_coach)) ? ("
     );
     expect(forms).toContain('data-testid="journal-share-off"');
-    expect(source("src/app/(app)/nutrition/planner/page.tsx")).toContain(
-      "{targets && aiRelease.coach && ("
-    );
+    const planner = source("src/app/(app)/nutrition/planner/page.tsx");
+    expect(planner).toContain("{targets && aiRelease.coach && (");
+    // B-2 (review): the AI meal-plan card and its "Pro adds AI-arranged plans" offer follow the coach's availability.
+    expect(planner).toContain("const aiRelease = await memberAiAvailability(user.id);");
+    expect(planner).not.toContain("memberAiRelease(");
     const product = source("src/app/(app)/nutrition/product/[code]/page.tsx");
     expect(product).toContain(
       "const ai = aiRelease.coach && (await getAiAllowance(user.id, plan)).chatLimit > 0;"

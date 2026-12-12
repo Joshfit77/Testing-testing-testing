@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * members yet". Now `canAsk` also needs the live-AI rule for this member, and the screens show their existing
  * "Biblical AI is temporarily unavailable" state (the Bible, word studies, past conversations and saved studies stay).
  */
-const state = { killSwitch: true, liveOpen: true, configured: true };
+const state = { killSwitch: true, liveOpen: true, configured: true, demo: false };
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -21,6 +21,7 @@ vi.mock("@/server/auth", () => ({
   getUserPlan: async () => "pro",
 }));
 vi.mock("@/server/env", () => ({ isAiConfigured: () => state.configured }));
+vi.mock("@/lib/demo/mode", () => ({ demoModeOn: () => state.demo }));
 vi.mock("@/server/flags", () => ({ isFlagEnabled: async (key: string) => (key === "ai_coach" ? state.killSwitch : true), isFlagOn: async () => true }));
 vi.mock("@/server/services/ai-live-testers", () => ({ liveAiAllowed: async () => state.liveOpen }));
 vi.mock("@/server/services/biblical-ai", () => ({
@@ -31,7 +32,7 @@ vi.mock("@/server/services/biblical-ai", () => ({
 const { loadBiblicalAiAccess } = await import("@/server/biblical-ai-access");
 
 beforeEach(() => {
-  Object.assign(state, { killSwitch: true, liveOpen: true, configured: true });
+  Object.assign(state, { killSwitch: true, liveOpen: true, configured: true, demo: false });
 });
 
 describe("Biblical AI: questions can be asked only when every AI request would be let through", () => {
@@ -50,5 +51,11 @@ describe("Biblical AI: questions can be asked only when every AI request would b
     state.killSwitch = true;
     state.configured = false;
     expect((await loadBiblicalAiAccess()).canAsk).toBe(false);
+  });
+
+  it("the demo preview (simulated answers, live gate not applying) keeps questions open", async () => {
+    // In the demo the live-AI rule does not apply (liveAiAllowed is true) and isAiConfigured is true.
+    state.demo = true;
+    expect((await loadBiblicalAiAccess()).canAsk).toBe(true);
   });
 });

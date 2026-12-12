@@ -53,6 +53,28 @@ export function aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag }: { killSwit
   return { coach, biblical: coach && biblicalFlag };
 }
 
+/** Which AI assistants a member can use on their own screens right now (memberAiAvailability in src/server/ai-release.ts). */
+export interface AiAvailability {
+  /** The AI Coach (/coach and its usage and memory pages). */
+  coach: boolean;
+  /** Narrow Gate Biblical AI (/faith/biblical-ai and its pages). */
+  biblical: boolean;
+  /** The older Bible study helper (/faith/ask). */
+  bibleHelper: boolean;
+}
+
+/**
+ * An assistant is available to members only when its requests could be answered: it is released (aiReleaseFrom: the
+ * kill switch and the live-AI rule, plus the `biblical_ai` flag for Biblical AI) and the server has an AI provider
+ * (`configured`: isAiConfigured, true in the demo, whose answers are simulated). The older Bible study helper also
+ * refuses every question in the demo (answerBible in src/server/services/bible-ai.ts), so it is unavailable there.
+ * Unavailable, an AI screen shows aiNotOpenText for every plan and no offer of Pro (pure, unit-tested).
+ */
+export function aiAvailabilityFrom({ release, configured, demo }: { release: AiRelease; configured: boolean; demo: boolean }): AiAvailability {
+  const coach = release.coach && configured;
+  return { coach, biblical: release.biblical && configured, bibleHelper: coach && !demo };
+}
+
 /** Features whose rows describe generative AI: hidden while AI is not released. */
 const AI_FEATURES: ReadonlySet<Feature> = new Set<Feature>(["ai_coach", "ai_plan_generation", "ai_bible_study", "sleep_ai_coaching"]);
 

@@ -17,7 +17,7 @@ import { searchPersonal, type PersonalResults } from "@/server/services/personal
 import { searchBible } from "@/server/bible/text";
 import { bookById, chapterHref } from "@/lib/bible/books";
 import { mealPhotoFlagOn } from "@/server/meal-photo";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 import { MEAL_PHOTO_HREF, searchDestinations } from "./destinations";
 
 export const metadata = { title: "Search" };
@@ -90,7 +90,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     recipes = rankFoods(APP_RECIPES, query, (r) => prepareEntry(r.name), 4).map((r) => ({ href: `/nutrition/recipes/app/${r.slug}`, title: r.name }));
     // Meal photo is listed only while its feature flag is on (src/server/meal-photo.ts): a hidden screen isn't a search result.
     // The AI Coach and "Ask the Bible" are listed only while the coach is released to this member (./destinations.ts).
-    const [mealPhoto, aiRelease] = await Promise.all([mealPhotoFlagOn(), memberAiRelease(user.id)]);
+    const [mealPhoto, aiRelease] = await Promise.all([mealPhotoFlagOn(), memberAiAvailability(user.id)]);
     screens = rankFoods(searchDestinations(aiRelease).filter((s) => mealPhoto || s.href !== MEAL_PHOTO_HREF), query, (s) => prepareEntry(`${s.name} ${s.hint}`), 6).map((s) => ({ href: s.href, title: s.name, body: s.hint }));
     const hits = searchBible(query, { limit: 5 });
     bible = {

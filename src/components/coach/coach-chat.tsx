@@ -66,6 +66,11 @@ interface Props {
   feedbackEnabled?: boolean;
   /** The membership doesn't include the coach: an earlier chat can be read, but there's no box to type in. */
   readOnly?: boolean;
+  /**
+   * With `readOnly`: whether to link to the plans. False while the coach is unavailable to members (memberAiAvailability),
+   * when upgrading wouldn't open it.
+   */
+  offerPlans?: boolean;
 }
 
 /** Keeps a new chat on screen while it moves to its own URL; another chat, or "New chat", starts fresh (see chat-key). */
@@ -310,7 +315,7 @@ type StreamEvent =
   | { type: "done"; result: { conversationId: string; userMessage: ChatMessage; assistantMessage: ChatMessage; usage: { used: number; limit: number }; followUps?: string[] } }
   | { type: "error"; message?: string };
 
-function CoachChatView({ conversationId: initialId, initialMessages, initialFollowUps, initialQuestion, enabled, disabledReason, canGeneratePlans, usage: initialUsage, advanced, exerciseNames, suggestions, memory, feedbackEnabled, readOnly = false, onCreated }: Props & { onCreated: (id: string) => void }) {
+function CoachChatView({ conversationId: initialId, initialMessages, initialFollowUps, initialQuestion, enabled, disabledReason, canGeneratePlans, usage: initialUsage, advanced, exerciseNames, suggestions, memory, feedbackEnabled, readOnly = false, offerPlans = true, onCreated }: Props & { onCreated: (id: string) => void }) {
   const router = useRouter();
   const [conversationId, setConversationId] = useState(initialId);
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
@@ -622,10 +627,15 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialFoll
 
       {readOnly ? (
         <div className="border-t border-border p-3 text-sm text-muted-foreground">
-          {disabledReason}{" "}
-          <Link href="/profile/billing" className="inline-flex min-h-11 items-center font-semibold text-gold-highlight underline">
-            See plans
-          </Link>
+          {disabledReason}
+          {offerPlans && (
+            <>
+              {" "}
+              <Link href="/profile/billing" className="inline-flex min-h-11 items-center font-semibold text-gold-highlight underline">
+                See plans
+              </Link>
+            </>
+          )}
         </div>
       ) : (
       <div className="border-t border-border p-3">

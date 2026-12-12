@@ -7,7 +7,7 @@ import { WebMembership } from "@/components/profile/web-membership";
 import { intervalForProduct, type BillingSource } from "@/lib/billing/paywall";
 import { storeRowAsSubscription } from "@/lib/billing/revenuecat";
 import { membershipComparison, planHighlights } from "@/lib/domain/membership";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 import { mealPhotoReleased } from "@/server/meal-photo";
 import { APPROVED_PRO_PRICE_CENTS, getPlans, stripeSubscriptionOpen, subscriptionToShow, yearlySavingsCents, yearlySavingsPercent, type BillingInterval } from "@/lib/domain/plans";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -56,7 +56,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const ids = storeProductIds();
   // No row promises an AI feature while AI is not released to this member: the same switches every AI request
   // checks (the kill switch and the live-AI rule). Not knowing means not released (report 16, E-13a).
-  const aiRelease = await memberAiRelease(user.id);
+  const aiRelease = await memberAiAvailability(user.id);
   // No row promises Meal photo until it is released to members (founder approval A).
   const comparison = membershipComparison({ mealPhotoReleased: await mealPhotoReleased() }, aiRelease);
 

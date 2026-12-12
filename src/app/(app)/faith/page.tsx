@@ -32,7 +32,7 @@ import { ScriptureText } from "@/components/bible/scripture-text";
 import { DEVOTIONALS } from "@/data/devotionals";
 import { hasRedLetter, type TextPart } from "@/lib/bible/red-letter";
 import { BIBLICAL_AI_NAME, BIBLICAL_AI_SUBTITLE } from "@/lib/biblical-ai/config";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 /** Red-letter parts of the 40 devotional verses that contain words of Jesus (the rest are shown plain). */
 function devotionalRedLetter(): Record<number, TextPart[]> {
@@ -74,10 +74,11 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     loadActiveJourney(supabase, user.id, profile.timezone),
     loadDailyGoals(supabase, user.id, profile.timezone),
     loadReadingState(supabase, user.id),
-    // The switches every AI request checks (the kill switch, the live-AI rule and the Biblical AI flag), read once per
-    // request and shared with the layout: the Biblical AI card, its saved studies and the older "Ask" helper are linked
-    // only while they let this member use them. Not knowing means not linked.
-    memberAiRelease(user.id),
+    // Whether each assistant is available to this member (memberAiAvailability: the kill switch, the live-AI rule, the
+    // Biblical AI flag and an AI provider on this server; the older helper also not in the demo), the rule the AI
+    // screens themselves use: the Biblical AI card, its saved studies and the older "Ask" helper are linked only while
+    // their screen would answer. Not knowing means not linked.
+    memberAiAvailability(user.id),
     supabase.from("biblical_ai_conversations").select("id").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const lastStudy = aiRelease.biblical ? (lastConversation.data?.id as string | undefined) : undefined;
@@ -94,7 +95,8 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
 
   // Every part of Faith, one tap away, each with where the member stands. Asking a question is the Biblical AI card
   // above (shown once); its saved studies are here. When it is switched off the older "Ask" helper is here instead,
-  // but only while AI is released to this member (report 16, E-13b): with AI off, nothing here links to an AI helper.
+  // but only while that helper can answer this member (report 16, E-13b; memberAiAvailability's bibleHelper, which is
+  // off in the demo and without an AI provider): with it unavailable, nothing here links to an AI helper.
   const practiceCount = practiceData.practices.length;
   const destinations = [
     { href: "/faith/bible", label: "Bible", detail: reading ? `${reading.book.name} ${reading.chapter}` : "All 66 books", icon: BookOpen },
@@ -108,7 +110,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     { href: "/faith/studies", label: "Guided studies", detail: "At your own pace", icon: GraduationCap },
     aiRelease.biblical
       ? { href: "/faith/biblical-ai/saved", label: "Saved studies", detail: "From Biblical AI", icon: MessageCircleQuestion }
-      : aiRelease.coach
+      : aiRelease.bibleHelper
         ? { href: "/faith/ask", label: "Ask", detail: "About a passage", icon: MessageCircleQuestion }
         : null,
   ].filter((d) => d !== null);

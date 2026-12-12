@@ -11,8 +11,8 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { getPlans } from "@/lib/domain/plans";
 import { getNativePlatform } from "@/server/native";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
-import { isAiConfigured, isServiceRoleConfigured } from "@/server/env";
-import { COACH_FEEDBACK_FLAG, isFlagEnabled, isFlagOn } from "@/server/flags";
+import { isServiceRoleConfigured } from "@/server/env";
+import { COACH_FEEDBACK_FLAG, isFlagOn } from "@/server/flags";
 import { AiError, getAiUsage } from "@/server/services/ai-coach";
 import { suggestedQuestions } from "@/lib/coach/context";
 import { loadAthleteSnapshot } from "@/server/coach/snapshot";
@@ -21,7 +21,9 @@ import { aiBudgetConfig } from "@/server/services/ai-budget";
 import { usd } from "@/lib/domain/ai-economics";
 import { Notice } from "@/components/common/states";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
-import { answerSourceFor, liveAiAllowed } from "@/server/services/ai-live-testers";
+import { answerSourceFor } from "@/server/services/ai-live-testers";
+import { memberAiAvailability } from "@/server/ai-release";
+import { AiUnavailable } from "@/components/common/ai-unavailable";
 import { followUpsForMessages } from "@/server/coach-follow-ups";
 
 export const metadata = { title: "AI Coach" };
@@ -68,7 +70,7 @@ export default async function CoachPage({
   const native = await getNativePlatform();
   const supabase = await getServerSupabase();
   const plan = await getUserPlan(user.id);
-  const [convRes, exRes, flag, usageOrError] = await Promise.all([
+  const [convRes, exRes, availability, usageOrError] = await Promise.all([
     supabase
       .from("ai_conversations")
       .select("id, title, updated_at, memory_off")
@@ -76,7 +78,8 @@ export default async function CoachPage({
       .order("updated_at", { ascending: false })
       .limit(30),
     supabase.from("exercises").select("slug, name"),
-    isFlagEnabled("ai_coach"),
+    // Whether the coach is available to members at all (kill switch, live-AI rule, provider): one shared rule.
+    memberAiAvailability(user.id),
     // Not knowing the usage must read as "can't check right now", not as an error page.
     getAiUsage(user.id, plan).catch((e: unknown) => {
       if (e instanceof AiError) return e;
@@ -116,13 +119,14 @@ export default async function CoachPage({
   const entitled = usage.chatLimit > 0;
   // Server-side gating is unchanged (src/server/services/ai-coach.ts); this only chooses what the page says.
   const unavailable = "The coach is unavailable right now. Everything else in the app works normally.";
-  // Founder-only live testing (the server checks it again on every request). While the coach isn't open to this member,
-  // a member without Pro reads the same as a Pro member does, not an offer of Pro for a coach they couldn't use.
-  const liveOpen = await liveAiAllowed(user.id);
+  // While the coach is unavailable to members (the AI kill switch off, live AI not open to this member, or no AI
+  // provider: memberAiAvailability; the server checks each again on every request), every plan reads the same
+  // LIVE_AI_NOT_OPEN, with no offer of Pro for a coach that upgrading wouldn't open.
+  const available = availability.coach;
   let disabledReason: string | null = null;
-  if (!entitled) disabledReason = liveOpen ? "AI coaching is included with Pro All Access." : LIVE_AI_NOT_OPEN;
-  else if (!isAiConfigured() || !flag || !isServiceRoleConfigured()) disabledReason = unavailable;
-  else if (!liveOpen) disabledReason = LIVE_AI_NOT_OPEN;
+  if (!available) disabledReason = LIVE_AI_NOT_OPEN;
+  else if (!entitled) disabledReason = "AI coaching is included with Pro All Access.";
+  else if (!isServiceRoleConfigured()) disabledReason = unavailable;
   else if (usage.chatUsed >= usage.chatLimit)
     disabledReason = `You've used all ${usage.chatLimit} AI requests for this month. They renew on ${allowanceRenewsOn(new Date())}; everything else in the app keeps working.`;
 
@@ -250,10 +254,8 @@ export default async function CoachPage({
         </nav>
         {needsConsent ? (
           <AiConsentCard />
-        ) : !entitled && !selected && !liveOpen ? (
-          <p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground" data-testid="coach-not-open">
-            {LIVE_AI_NOT_OPEN}
-          </p>
+        ) : !entitled && !selected && !available ? (
+          <AiUnavailable assistant="coach" testId="coach-not-open" className="text-muted-foreground" />
         ) : !entitled && !selected ? (
           <CoachProCard
             examples={(suggestions ?? []).slice(0, 3)}
@@ -272,6 +274,7 @@ export default async function CoachPage({
             enabled={!disabledReason}
             disabledReason={disabledReason}
             readOnly={!entitled}
+            offerPlans={available}
             canGeneratePlans={usage.planLimit > 0}
             feedbackEnabled={entitled && (await isFlagOn(COACH_FEEDBACK_FLAG))}
             usage={{ used: usage.chatUsed, limit: usage.chatLimit }}

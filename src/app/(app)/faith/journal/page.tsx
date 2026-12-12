@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { JOURNAL_SELECT, type JournalRow } from "@/server/services/faith";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Prayer journal" };
 
@@ -22,7 +22,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const sharingOn = journalSharingAllowed(profile);
   // Sharing with the AI Coach is mentioned (header line, "Shared with coach" filter) only while the coach is released to
   // this member: hidden, not removed, so it comes back unchanged.
-  const aiRelease = await memberAiRelease(user.id);
+  const aiRelease = await memberAiAvailability(user.id);
   const supabase = await getServerSupabase();
   const filter = parseJournalFilter(sp.filter);
   const q = (sp.q ?? "").slice(0, 80);

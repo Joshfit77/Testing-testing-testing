@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Route, Search } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
 import { ChapterReader } from "@/components/bible/chapter-reader";
 import { safeBack } from "@/lib/biblical-ai/links";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 import { JourneyCheckIn } from "@/components/faith/journey-checkin";
 import { bookBySlug, chapterHref, chapterLabel, nextChapter, previousChapter } from "@/lib/bible/books";
 import { refsIncludeChapter } from "@/lib/faith/today-reading";
@@ -34,7 +34,7 @@ export default async function ChapterPage({ params, searchParams }: { params: Pr
     loadActiveJourney(supabase, user.id, profile.timezone ?? "UTC"),
     // The "Study … with Biblical AI" actions follow the full Biblical AI release (flag, kill switch and live-AI rule), not
     // the flag alone, so they never lead to a refusal (report 16, AIOFF-R2-6).
-    memberAiRelease(user.id),
+    memberAiAvailability(user.id),
   ]);
   // Opened from Biblical AI: a peek that doesn't move the reading position, with the way back to the study.
   const peek = aiRelease.biblical && sp.from === "ai";

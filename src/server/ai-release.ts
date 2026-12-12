@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import { aiReleaseFrom, type AiRelease } from "@/lib/domain/membership";
+import { aiAvailabilityFrom, aiReleaseFrom, type AiAvailability, type AiRelease } from "@/lib/domain/membership";
+import { demoModeOn } from "@/lib/demo/mode";
+import { isAiConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
 import { liveAiAllowed } from "@/server/services/ai-live-testers";
 import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
@@ -21,4 +23,13 @@ const readRelease = cache(async (userId: string): Promise<AiRelease> => {
 /** Which AI assistants this member can use (report 16, E-13a). Not knowing means not released. */
 export async function memberAiRelease(userId: string): Promise<AiRelease> {
   return readRelease(userId);
+}
+
+/**
+ * Which AI assistants this member can use on the AI screens themselves (/coach, /faith/biblical-ai, /faith/ask): the
+ * release above, the server's AI provider, and for the older Bible study helper not the demo. The one rule every AI
+ * screen uses to decide between its assistant and the shared unavailable state (no Pro offer while unavailable).
+ */
+export async function memberAiAvailability(userId: string): Promise<AiAvailability> {
+  return aiAvailabilityFrom({ release: await readRelease(userId), configured: isAiConfigured(), demo: demoModeOn() });
 }

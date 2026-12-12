@@ -25,7 +25,7 @@ interface AppShellProps {
   userId: string;
   displayName: string;
   isAdmin: boolean;
-  /** The AI Coach is released to this member (memberAiRelease). Off hides its sidebar link and header pill. */
+  /** The AI Coach is available to this member (memberAiAvailability). Off hides its sidebar link and header pill. */
   aiCoach?: boolean;
   plan: string;
   textSize: TextSize;

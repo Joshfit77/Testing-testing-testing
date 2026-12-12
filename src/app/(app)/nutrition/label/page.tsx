@@ -13,7 +13,7 @@ import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { isAiConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
 import { AiError, getAiUsage } from "@/server/services/ai-coach";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Check a label" };
 
@@ -24,7 +24,7 @@ export const metadata = { title: "Check a label" };
 export default async function LabelCheckPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const { user, profile } = await requireOnboardedUser();
   const supabase = await getServerSupabase();
-  const [plan, sp, flag, aiRelease] = await Promise.all([getUserPlan(user.id), searchParams, isFlagEnabled("ai_coach"), memberAiRelease(user.id)]);
+  const [plan, sp, flag, aiRelease] = await Promise.all([getUserPlan(user.id), searchParams, isFlagEnabled("ai_coach"), memberAiAvailability(user.id)]);
 
   // Whether this member can have a label read from a photo, and if not, why (typing always works).
   let photo: { available: true } | { available: false; reason: string } = { available: false, reason: "" };

@@ -6,14 +6,14 @@ import { DemoNote } from "@/components/demo/demo-note";
 import { BackLink } from "@/components/platform/back-link";
 import { BibleAsk, type AskMessage } from "@/components/faith/bible-ask";
 import { AiConsentCard } from "@/components/coach/ai-consent-card";
-import { BIBLE_AI_DISABLED } from "@/lib/bible/ai";
+import { AiUnavailable } from "@/components/common/ai-unavailable";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { hasFeature } from "@/lib/domain/plans";
 import { Button } from "@/components/ui/button";
 import { passageParts, passageText } from "@/server/bible/text";
 import { parseReference } from "@/lib/bible/reference";
-import { isFlagEnabled } from "@/server/flags";
+import { memberAiAvailability } from "@/server/ai-release";
 import { BIBLE_AI_PRO_ONLY, bibleAiRemainingToday } from "@/server/services/bible-ai";
 
 export const metadata = { title: "Ask about the Bible" };
@@ -35,8 +35,11 @@ export default async function AskPage() {
   }));
   const plan = await getUserPlan(user.id);
   const entitled = hasFeature(plan, "ai_bible_study");
-  const [remaining, aiOn] = await Promise.all([bibleAiRemainingToday(user.id, plan), isFlagEnabled("ai_coach")]);
-  // The same two conditions the server enforces before anything is sent (bibleAiBlocked in src/server/services/bible-ai.ts).
+  // Whether the helper can answer anyone: the AI kill switch, the live-AI rule, an AI provider, and not the demo (the
+  // same rules every question passes: answerBible and withAiRequest in src/server/services/bible-ai.ts). While it can't,
+  // every plan sees the shared unavailable state, with no offer of Pro and no question box.
+  const [remaining, availability] = await Promise.all([bibleAiRemainingToday(user.id, plan), memberAiAvailability(user.id)]);
+  // The member's own AI data-sharing consent, which the server also checks (bibleAiBlocked).
   const consented = Boolean(profile.ai_data_consent_at);
 
   return (
@@ -50,7 +53,14 @@ export default async function AskPage() {
           This is an AI, not a pastor, and it can be wrong: read the passages for yourself, and bring big questions to your church. Your question and the earlier messages in this thread are sent to our AI provider to be answered. This helper is never given your prayer journal or your notes.
         </span>
       </p>
-      {!entitled ? (
+      {!availability.bibleHelper ? (
+        <div className="space-y-3" data-testid="bible-ask-unavailable">
+          <AiUnavailable assistant="bible_helper" className="rounded-xl p-4" />
+          <Button asChild variant="secondary">
+            <Link href="/faith/bible">Read the Bible (free)</Link>
+          </Button>
+        </div>
+      ) : !entitled ? (
         <div className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm" data-testid="bible-ask-pro">
           <p>{BIBLE_AI_PRO_ONLY}</p>
           <div className="flex flex-wrap gap-2">
@@ -62,10 +72,6 @@ export default async function AskPage() {
             </Button>
           </div>
         </div>
-      ) : !aiOn ? (
-        <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="bible-ask-unavailable">
-          {BIBLE_AI_DISABLED}
-        </p>
       ) : !consented ? (
         <div className="space-y-3" data-testid="bible-ask-consent">
           <p className="rounded-xl border border-border bg-card p-4 text-sm">

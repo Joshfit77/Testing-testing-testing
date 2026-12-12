@@ -23,7 +23,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { rateLimit } from "@/server/rate-limit";
 import { getAiAllowance } from "@/server/services/ai-coach";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 import { getQualityProduct, searchCategory, type QualityLookup } from "@/server/services/food-quality";
 import { logError } from "@/server/log";
 
@@ -102,7 +102,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
   const goalAnalysis = hasFeature(plan, "food_goal_analysis");
   // "Ask AI about this food", its upsell and the pointer to it are shown only while the AI Coach is released to this
   // member (report 16, E-13a): hidden, not removed, so they come back unchanged.
-  const aiRelease = await memberAiRelease(user.id);
+  const aiRelease = await memberAiAvailability(user.id);
   const ai = aiRelease.coach && (await getAiAllowance(user.id, plan)).chatLimit > 0;
   const supabase = await getServerSupabase();
   const [{ data: prof }, goalRes, answersRes] = await Promise.all([

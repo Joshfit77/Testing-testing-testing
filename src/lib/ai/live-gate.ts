@@ -13,7 +13,25 @@
 
 export const REAL_PROVIDER_URL = "https://api.anthropic.com";
 
-export const LIVE_AI_NOT_OPEN = "The AI Coach isn't open to members yet. Everything else in the app works normally.";
+/** The member-facing AI assistants, each with its own unavailable state (src/server/ai-release.ts, memberAiAvailability). */
+export type AiAssistant = "coach" | "biblical" | "bible_helper";
+
+const ASSISTANT_NAMES: Record<AiAssistant, string> = {
+  coach: "The AI Coach",
+  biblical: "Biblical AI",
+  bible_helper: "The Bible study helper",
+};
+
+/**
+ * The one message an AI screen shows, for every plan, while its assistant is unavailable to members (the AI kill switch
+ * off, live AI not open to this member, no AI provider configured, or, for Biblical AI, its flag off). The same sentence
+ * for each assistant, with no offer of Pro: upgrading would not open it.
+ */
+export function aiNotOpenText(assistant: AiAssistant): string {
+  return `${ASSISTANT_NAMES[assistant]} isn't open to members yet. Everything else in the app works normally.`;
+}
+
+export const LIVE_AI_NOT_OPEN = aiNotOpenText("coach");
 
 export interface LiveGateInputs {
   /** The demo answers from a script; nothing reaches a provider. */

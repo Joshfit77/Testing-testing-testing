@@ -5,7 +5,7 @@ import { BackLink } from "@/components/platform/back-link";
 import { isoDateInTz } from "@/lib/domain/dates";
 import { JOURNAL_KIND_LABELS, JOURNAL_KINDS, type JournalKind, journalSharingAllowed } from "@/lib/domain/journal";
 import { requireOnboardedUser } from "@/server/auth";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "New prayer" };
 
@@ -14,7 +14,7 @@ export default async function NewJournalEntryPage({ searchParams }: { searchPara
   const sp = await searchParams;
   const { user, profile } = await requireOnboardedUser();
   // "Share with AI Coach" is offered only while the coach is released to this member (hidden, not removed).
-  const aiRelease = await memberAiRelease(user.id);
+  const aiRelease = await memberAiAvailability(user.id);
   const kind = sp.kind && (JOURNAL_KINDS as readonly string[]).includes(sp.kind) ? (sp.kind as JournalKind) : undefined;
   const fromJourney = sp.from === "journey";
   const returnTo = fromJourney ? "/faith/journey" : "/faith/journal";

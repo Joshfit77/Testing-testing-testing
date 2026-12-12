@@ -10,7 +10,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getProfile, requireUser } from "@/server/auth";
 import { isDemoMode } from "@/server/demo";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Get started" };
 
@@ -39,7 +39,7 @@ export default async function OnboardingPage() {
   // The AI Coach and Biblical AI are mentioned only when released to this member (kill switch, live-AI rule, flag).
   const [draftRes, aiRelease] = await Promise.all([
     supabase.from("onboarding_drafts").select("answers").eq("user_id", user.id).maybeSingle(),
-    memberAiRelease(user.id),
+    memberAiAvailability(user.id),
   ]);
   const savedDraft = readOnboardingDraft(draftRes.data?.answers);
 

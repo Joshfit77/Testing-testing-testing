@@ -15,7 +15,7 @@ import { requireOnboardedUser } from "@/server/auth";
 import { clearPrayerAnsweredAction, deleteJournalEntryAction, setJournalArchivedAction, setJournalShareAction } from "@/server/actions/faith";
 import { JOURNAL_SELECT, type JournalRow } from "@/server/services/faith";
 import { askHref } from "@/lib/biblical-ai/links";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Journal entry" };
 
@@ -32,7 +32,7 @@ export default async function JournalEntryPage({ params, searchParams }: { param
   // "Share with AI Coach" is offered only while the coach is released to this member (hidden, not removed); an entry
   // already shared keeps "Stop sharing", so sharing can always be turned off. "Ask Biblical AI" follows the full Biblical
   // AI release (flag, kill switch and live-AI rule), not the flag alone, so it never leads to a refusal.
-  const aiRelease = await memberAiRelease(user.id);
+  const aiRelease = await memberAiAvailability(user.id);
   // The separate journal permission (migration 080): without it no entry reaches the AI Coach, whatever its mark says.
   const canShare = journalSharingAllowed(profile);
   const shared = canShare && e.share_with_coach;

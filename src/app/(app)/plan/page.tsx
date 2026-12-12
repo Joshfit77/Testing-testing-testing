@@ -15,7 +15,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { getActiveProgram } from "@/server/services/training";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Your plan" };
 
@@ -40,7 +40,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     getActiveProgram(supabase, user.id),
     supabase.from("onboarding_answers").select("secondary_goal, experience, days_per_week, session_minutes, equipment").eq("user_id", user.id).maybeSingle(),
     // "Narrow Gate Biblical AI" is listed only on the full Biblical AI release (flag, kill switch and live-AI rule).
-    memberAiRelease(user.id),
+    memberAiAvailability(user.id),
   ]);
   const secondGoal = (secondRes.data?.secondary_goal as SecondaryGoal | null | undefined) ?? null;
   // Why this program: the answers it was built from, in the member's own terms.

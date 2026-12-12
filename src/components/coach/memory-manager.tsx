@@ -97,12 +97,15 @@ function MemoryForm({
 
 export function MemoryManager({
   entitled,
+  offerPlans = true,
   enabled,
   consentAt,
   wellnessConsent,
   memories,
 }: {
   entitled: boolean;
+  /** Whether a member without the coach is offered Pro: false while the coach is unavailable to members. */
+  offerPlans?: boolean;
   enabled: boolean;
   consentAt: string | null;
   wellnessConsent: boolean;
@@ -130,7 +133,9 @@ export function MemoryManager({
         <h2 id="memory-setting" className="flex items-center gap-2 text-lg font-semibold">
           <Brain className="size-5 text-gold" aria-hidden /> Memory is {enabled ? "on" : "off"}
         </h2>
-        {!entitled ? (
+        {!entitled && !offerPlans ? (
+          <p className="text-sm text-muted-foreground">You can still read and delete anything saved earlier.</p>
+        ) : !entitled ? (
           <>
             <p className="text-sm text-muted-foreground">Coaching memory is part of the AI Coach, included with Pro All Access. You can still read and delete anything saved earlier.</p>
             <Button asChild size="sm">

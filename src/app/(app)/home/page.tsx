@@ -44,7 +44,7 @@ import { LatinCross } from "@/components/icons/latin-cross";
 import { distanceUnitFor, formatDistance } from "@/lib/domain/activities";
 import { getMemberAwards } from "@/server/services/awards";
 import { loadPractices } from "@/server/services/faith";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Home" };
 
@@ -116,7 +116,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           })
       : null,
     // The "AI Coach" quick link is shown only while the coach is released to this member (hidden, not removed).
-    memberAiRelease(user.id),
+    // The AI Coach quick link only while the coach is available (released, and an AI provider): memberAiAvailability.
+    memberAiAvailability(user.id),
   ]);
   // Weekly report card: Pro sees the latest due report (built on open of the reports page); after Pro ends, past
   // reports stay readable, so the card stays while there are any. Nobody else sees an advert here.

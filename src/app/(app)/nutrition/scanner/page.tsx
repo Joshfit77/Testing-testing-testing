@@ -17,7 +17,7 @@ import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { rateLimit } from "@/server/rate-limit";
 import { searchProducts, type ProductSearchResult } from "@/server/services/food-quality";
 import { logError } from "@/server/log";
-import { memberAiRelease } from "@/server/ai-release";
+import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: NUTRITION_FEATURE_TITLE };
 
@@ -26,7 +26,7 @@ export default async function FoodIqPage({ searchParams }: { searchParams: Promi
   const q = ((await searchParams).q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   const plus = hasFeature(await getUserPlan(user.id), "food_comparisons");
   // "Ask AI about this food" is mentioned only while the AI Coach is released to this member (hidden, not removed).
-  const aiRelease = await memberAiRelease(user.id);
+  const aiRelease = await memberAiAvailability(user.id);
   const filters = plus ? sanitizeFilters((await (await getServerSupabase()).from("profiles").select("food_filters").eq("id", user.id).maybeSingle()).data?.food_filters) : null;
   const scoreOn = foodIqScoreEnabled();
 
