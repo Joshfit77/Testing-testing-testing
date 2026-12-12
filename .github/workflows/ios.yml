@@ -55,8 +55,8 @@ on:
   # counted at 10x on a private repository's allowance. Run the checks by hand: Run workflow, job = checks.
 
 concurrency:
-  # A push never cancels a TestFlight build.
-  group: ios-${{ github.ref }}-${{ inputs.job || 'checks' }}
+  # One run per branch and job: a new checks run replaces an older one; a TestFlight build is never cancelled.
+  group: ios-${{ github.ref }}-${{ inputs.job }}
   cancel-in-progress: ${{ inputs.job != 'testflight' }}
 
 permissions:
@@ -70,7 +70,7 @@ env:
 jobs:
   native-tests:
     name: Native unit tests (Swift run journal)
-    if: github.event_name == 'push' || inputs.job == 'checks'
+    if: inputs.job == 'checks'
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -82,7 +82,7 @@ jobs:
 
   compile:
     name: Compile check (offline edition, unsigned)
-    if: github.event_name == 'push' || inputs.job == 'checks'
+    if: inputs.job == 'checks'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -117,7 +117,7 @@ jobs:
     # archived unsigned and checked against what App Store Connect requires (scripts/ios-verify/check-archive.py).
     # Nothing is signed, kept or uploaded. The address is a reserved documentation domain: this build is never installed.
     name: Device archive check (online app, Release, unsigned)
-    if: github.event_name == 'push' || inputs.job == 'checks'
+    if: inputs.job == 'checks'
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -169,7 +169,7 @@ jobs:
 
   app-in-simulator:
     name: Full app in the iOS Simulator (opening)
-    if: github.event_name == 'push' || inputs.job == 'checks'
+    if: inputs.job == 'checks'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -313,7 +313,7 @@ jobs:
 
   webkit:
     name: Opening and navigation tests in WebKit (iPhone size)
-    if: github.event_name == 'push' || inputs.job == 'checks'
+    if: inputs.job == 'checks'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

@@ -7,7 +7,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        WebDataBackupExclusion.apply()
         return true
     }
 
@@ -17,8 +17,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {
-        // Use this method to release shared resources, save user data, invalidate timers, and store enough application state information to restore your application to its current state in case it is terminated later.
-        // If your application supports background execution, this method is called instead of applicationWillTerminate: when the user quits.
+        // The web view creates its folders the first time it stores something, which can be after launch: mark them again.
+        WebDataBackupExclusion.apply()
     }
 
     func applicationWillEnterForeground(_ application: UIApplication) {
@@ -40,5 +40,28 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         return config
+    }
+}
+
+/// Keeps the web view's stored data out of iCloud and computer backups (SEC-10). That data holds the member's sign-in
+/// session, unsent workout drafts and cached pages; a backup restored on another phone, or a computer backup someone
+/// else can read, would otherwise carry them. The cost: after restoring a backup the member signs in again, and an
+/// unsent draft that never reached the account stays on the old phone. Caches are already outside backups.
+enum WebDataBackupExclusion {
+    /// Folders under Library that WKWebView and its cookie store write to.
+    static let folders = ["WebKit", "Cookies"]
+
+    /// Marks each folder that exists; the ones that don't exist yet are marked on a later call. Never throws: a
+    /// folder that can't be marked is left as it is and tried again next time.
+    static func apply() {
+        guard let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else { return }
+        for name in folders {
+            var url = library.appendingPathComponent(name, isDirectory: true)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            if (try? url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup) == true { continue }
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? url.setResourceValues(values)
+        }
     }
 }

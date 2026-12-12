@@ -1,0 +1,84 @@
+{
+  "identifier" : "6A3F1C52-7B1E-4C1D-9E7A-2D5B8F4A1C01",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_applicationInternalID" : "",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "B4E2D7A1",
+      "localizations" : [
+
+      ],
+      "name" : "Pro All Access",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "24.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "C1A9E3F2",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Every Pro All Access feature, billed monthly.",
+              "displayName" : "Pro All Access (Monthly)",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "ngf_pro_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro All Access Monthly",
+          "subscriptionGroupID" : "B4E2D7A1",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "149.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "C1A9E3F3",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Every Pro All Access feature, billed yearly.",
+              "displayName" : "Pro All Access (Yearly)",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "ngf_pro_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pro All Access Yearly",
+          "subscriptionGroupID" : "B4E2D7A1",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

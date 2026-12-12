@@ -33,6 +33,16 @@ The CI workflow (`.github/workflows/ci.yml`) runs typecheck, lint, unit, build, 
 on every push. The Playwright suites are not in CI. They are run locally for each release, and their result is
 written into the readiness report.
 
+The iOS checks (`.github/workflows/ios.yml`) no longer run on push; they run only when started by hand. This keeps Mac
+minutes, which count ten times on a private repository's allowance. For every release candidate, start them once on
+the commit you will build:
+- GitHub, then Actions, then "iOS".
+- Choose "Run workflow", pick the release branch, and set job = `checks`.
+- This compiles the Swift code, makes an unsigned archive and runs the archive check, launches the app in the
+  Simulator, and runs the WebKit tests.
+- Record the run in the release record below. Start TestFlight (job = `testflight`) only after that run is green on
+  the same commit.
+
 ---
 
 ## Training
@@ -140,5 +150,6 @@ Copy this block into the readiness report for each release.
 | Commit | |
 | Unit / integration / prod e2e / demo e2e | |
 | CI run (URL and conclusion) | |
+| iOS checks run on the same commit (URL and conclusion) | |
 | iPhone checks run / passed (from TESTFLIGHT_ACCEPTANCE.md) | |
 | Open Critical / High | |
