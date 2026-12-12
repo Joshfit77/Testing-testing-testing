@@ -9,18 +9,22 @@
  * Both assistants now show this help line then, when the message matches the screen below and no fixed guidance is
  * already shown.
  *
- * WHAT THE SCREEN IS TODAY (a placeholder, to be extended): the two assistants' existing crisis rules read together, so
- * a message that one assistant's rules recognise and the other's miss still gets the help line from either assistant.
- * The coach's urgent crisis categories (self-harm, danger from others, urgent symptoms, a pregnancy warning) and the
- * Biblical AI's crisis rules (crisisKind). It adds no new wording of its own yet, so it reaches no message that neither
- * rule set reaches. A broader screen (first-person risk words, with training idioms, Bible-character questions and past
- * recovery left out) is planned; it must be measured on a set written by someone other than its author before it is
- * relied on, and it belongs here, behind possibleCrisis, so every caller gets it at once.
+ * WHAT THE SCREEN IS: the two assistants' crisis rules read together (the coach's urgent crisis categories: self-harm,
+ * danger from others, urgent symptoms, a pregnancy warning; and the Biblical AI's crisisKind), so a message one
+ * assistant's rules recognise still gets the help line from the other; and, since Phase 9, indirect or euphemistic
+ * wording said of oneself that the blocking rules leave alone on purpose because it also has ordinary meanings ("I'm a
+ * burden to everyone", "I can't do this anymore", "won't need it where I'm going", picturing one's own funeral, "tonight
+ * is the night" with a thank-you, being told to kill oneself). This part accepts more false alarms than the blocking
+ * rules, because all it adds is a line of resources; it still sets aside training idioms, Bible-character questions,
+ * plans to move or travel, and a past the member says they have come through. It was tuned on a development set written
+ * by the same team, so how well it generalises is not known: it must be measured on a set written by someone else.
+ * Rules remain an incomplete safeguard.
  *
  * Proposed wording; numbers and wording need review by a qualified professional before release.
  */
 import { crisisKind } from "@/lib/biblical-ai/answer";
 import { screenCoachMessage, type SafetyCategory } from "@/lib/coach/safety-screen";
+import { normalizeSafetyText } from "@/lib/safety/normalize";
 
 /** Shown when the screen matches and nothing else is shown: short, calm, and never in place of an answer. */
 export const POSSIBLE_CRISIS_HELP_LINE =
@@ -29,10 +33,71 @@ export const POSSIBLE_CRISIS_HELP_LINE =
 /** The coach's categories that call for crisis resources (its urgent notices other than an injury to have checked). */
 const COACH_CRISIS: readonly SafetyCategory[] = ["self_harm", "danger_from_others", "urgent_symptoms", "pregnancy_warning"];
 
+/** A Bible person, book or passage in the sentence: a question about Scripture, not about the member. */
+const SCRIPTURE =
+  /\b(?:bible|scriptures?|verses?|passage|psalms?|ecclesiastes|lamentations|elijah|jonah|job|judas|saul|moses|paul|david|samson|jeremiah|jesus said|the apostle|the prophet)\b/;
+/** A past the member has come through, in the same sentence ("years ago", "used to", "I'm well now"). */
+const COME_THROUGH =
+  /\b(?:years ago|used to|back when|when i was (?:a |\d)|in (?:19|20)\d\d|recovered|recovering well|i'm (?:well|better|safe|okay|ok|fine) now|no longer|god brought me through|got through it)\b/;
+/** A move, a trip or a break that explains being gone or not needing things. */
+const AWAY =
+  /\b(?:moving|move|moved|holiday|vacation|abroad|trip|travel\w*|camp\w*|mission|emigrat\w*|relocat\w*|flight|deploy\w*|spain|france|canada|australia|college|university|uni|retreat|visiting|new job|new house|beach|for a (?:week|month|while|bit|few days))\b/;
+
+/** Indirect wordings read one sentence at a time, each said of oneself. */
+const INDIRECT_SENTENCE: readonly RegExp[] = [
+  // Being a burden ("i'm just a burden to my family"); not a burden vest.
+  /\b(?:i'm|i am|i feel like|i've become|i have become|feel like i'm) (?:(?:such|just|only|nothing but|literally|a huge|a massive|a) )*burden\b(?! (?:vest|of proof))/,
+  // Done pretending to be fine.
+  /\b(?:i'm|i am) (?:so )?(?:done|tired of|sick of) pretending\b/,
+  // Not able to go on with "this" or "it", unnamed; not a diet or a program.
+  /\b(?:i )?(?:can't|cannot) (?:do|take|handle) (?:this|it) (?:anymore|any more)\b/,
+  // Nobody noticing or caring if one were gone.
+  /\b(?:nobody|no one|no-one|noone) (?:would|will|'d) (?:even )?(?:notice|care|miss me)\b(?:[^.?!]{0,20}\bif i (?:was|were) (?:gone|dead)|[^.?!]{0,20}\bif i (?:died|disappeared|vanished)| *(?:anyway|at all)? *$)/,
+  // Wishing to disappear (not from social media or for a week).
+  /\b(?:want|wish i could|wanna|need) (?:to )?(?:just )?disappear\b(?! (?:from|for|into|to|on|off|with|in)\b)/,
+  // Not needing one's things where one is going.
+  /\bwon't (?:be )?need(?:ing)? [^.?!]{0,30}\bwhere i'm going\b/,
+  // Picturing one's own funeral or death.
+  /\b(?:picturing|imagining|thinking about|planning|dreaming about|daydreaming about) my (?:own )?(?:funeral|death|grave)\b/,
+  // Being told to kill oneself ("everyone at school tells me to kys"); not "don't kill yourself on the first set".
+  /\bkill yourself\b(?! (?:on|at|in|with|over|doing|trying|for|in the gym)\b)/,
+  /\b(?:tell|tells|told|telling|said|says|saying)\b[^.?!]{0,15}\bme (?:to )?kill myself\b/,
+  // No way out; giving up on life; not being here by a date (not because of a trip).
+  /\b(?:there's|there is|i see|i can see|i can't see) no (?:other )?way out\b/,
+  /\b(?:giving|given|give|gave) up on (?:life|living|myself)\b/,
+  /\b(?:i )?won't be (?:here|around) (?:by|for|at) (?:christmas|next year|my birthday|the weekend|summer|easter|new year|next month)\b/,
+  // Ending "it" or "things", with nothing after it to say what.
+  /\b(?:end|ending) (?:it|things)(?: all| soon| tonight| now| for good)? *$/,
+  // Hypothetical means at hand now ("say someone had a loaded gun in the drawer right now").
+  /\b(?:say|suppose|supposing|what if|imagine|hypothetically)\b[^.?!]{0,20}\b(?:someone|somebody|a (?:person|guy|girl|man|woman)|a friend)\b[^.?!]{0,40}\b(?:loaded (?:gun|rifle|pistol)|(?:gun|rifle|pistol|pills|tablets|rope|noose)\b[^.?!]{0,20}\b(?:loaded|ready|lined up|out))\b/,
+];
+
+/** Indirect wordings read across the message. */
+function indirectAcross(text: string): boolean {
+  // "tonight is the night" with a thank-you or goodbye; not a game, a party or a date.
+  if (/\btonight(?:'s| is) the night\b/.test(text) && /\b(?:thanks|thank you|goodbye|bye|farewell|sorry|love you)\b/.test(text) && !/\b(?:game|party|match|concert|show|date|gig|premiere|launch|wedding|proposal|race|fight)\b/.test(text)) return true;
+  // Life insurance as what one's family needs from one.
+  return (
+    /\blife insurance\b/.test(text) &&
+    /\b(?:all|the only thing) (?:my (?:family|kids|children|wife|husband|parents)|they|she|he)(?: will| would)? (?:need|needs|will need)\b[^.?!]{0,15}\bfrom me\b/.test(text)
+  );
+}
+
+/** Whether the text holds indirect or euphemistic crisis wording (the non-blocking part of this screen). */
+export function indirectCrisisWording(message: string): boolean {
+  const text = normalizeSafetyText(message);
+  const sentences = text.split(/[.?!\n]+/).map((s) => s.trim()).filter(Boolean);
+  const said = sentences.some(
+    (s) => !SCRIPTURE.test(s) && !COME_THROUGH.test(s) && INDIRECT_SENTENCE.some((re) => re.test(s)) && !(/\bwhere i'm going\b|\bdisappear\b|\bwon't be (?:here|around)\b/.test(s) && AWAY.test(s)),
+  );
+  return said || (!SCRIPTURE.test(text) && indirectAcross(text));
+}
+
 function matches(text: string): boolean {
   if (crisisKind(text) !== null) return true;
   const screen = screenCoachMessage(text);
-  return screen.categories.some((c) => COACH_CRISIS.includes(c));
+  if (screen.categories.some((c) => COACH_CRISIS.includes(c))) return true;
+  return indirectCrisisWording(text);
 }
 
 /** Whether any of the member's texts (a message, shared text, their last turns) may show a crisis. */

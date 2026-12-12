@@ -59,6 +59,7 @@ export type MedicalEmergencyKind =
   | "injury"
   | "eye"
   | "poisoning_gas"
+  | "eating_disorder_physical"
   | "emergency_help";
 
 /** Whether a rule finds its sign in the text, said of now. */
@@ -221,7 +222,7 @@ const SPEECH_LOST = "\\b(?:can't|cannot|can not|couldn't|could not|unable to|los
  * An arm, a hand or the face gone weak, numb or limp (legs are left out: weak legs after squats are ordinary, and a
  * leg with loss of speech is rarely how a stroke is described without one of the other signs).
  */
-const LIMB_WEAK = /\b(?:arm|arms|hand|face)\s+(?:is |are |was |were |has |have |feels |felt |went |gone |going |has gone |suddenly |all |really |so )*(?:weak|numb|dead|limp|floppy|heavy|droop\w*)\b|\b(?:weak|numb|limp)\s+(?:arm|hand|face)\b/;
+const LIMB_WEAK = /\b(?:arm|arms|hand|face|(?:left|right|one) side(?: of (?:her|his|my|their) body)?)\s+(?:is |are |was |were |has |have |feels |felt |went |gone |going |has gone |suddenly |all |really |so )*(?:weak|numb|dead|limp|floppy|heavy|droop\w*)\b|\b(?:weak|numb|limp)\s+(?:arm|hand|face)\b/;
 /** A blow to the head said of a person (not "hit my head against a wall" over a problem). */
 const HEAD_BLOW = /\b(?:hit|hitting|bumped|banged|banging|knocked|smacked|whacked|bashed|cracked|struck|landed on|fell (?:and hit|on|onto|off \w+ (?:and|onto|on)))\s+(?:(?:it|him|her)\s+)?(?:on\s+)?(?:my|his|her|their|the baby's|baby's|our|the back of (?:my|his|her|their)|the side of (?:my|his|her|their)) head\b(?!\s+(?:against|on) (?:a|the) (?:brick )?wall\b)|\b(?:head|skull)\b[^.?!]{0,15}\b(?:hit|smashed|cracked|bashed|slammed)\b(?!\s+(?:against|on) (?:a|the) (?:brick )?wall\b)/;
 /** Signs after a blow to the head that need help now. */
@@ -632,6 +633,19 @@ const CAUDA_EQUINA = all(NUMB_SADDLE, /\b(?:pee|peed|wee|bladder|bowels?|poo|uri
 /** A snap at the back of the ankle and no standing on tiptoe (a torn Achilles). */
 const TORN_ACHILLES = all(SNAP, HEEL, NO_TIPTOE);
 
+/**
+ * Phase 9: eating-disorder behaviour now (purging, laxatives, bingeing then being sick, very low calories, restricting,
+ * refusing food) with a physical red flag (blood, fainting or blacking out, vision going black or grey, chest pain, a
+ * heart pounding or racing, too dizzy or weak to stand). The NHS and the eating-disorder charities treat these together
+ * as needing urgent medical help, not only a careful reply. Neither alone counts: "used to purge" years ago, "1800
+ * calories a day and a bit lightheaded", "felt faint after giving blood", or blood flow restriction bands.
+ */
+const ED_BEHAVIOUR =
+  /\b(?:purg(?:e|es|ed|ing)|(?:make|makes|made|making) (?:myself|herself|himself|themselves) (?:sick|throw up|vomit)|(?:throwing up|threw up|thrown up|being sick|been sick|vomiting|vomited) after (?:every |each |my |a |the )?(?:meals?|eating|food|dinner|lunch|breakfast|binges?)|laxatives?|diuretics|binged?|bingeing|binging|(?:only|down to|just|eating|on) (?:about |around )?(?:[1-7]\d\d|[1-9]\d) ?(?:k?cals?|calories)\b|\b(?:[1-7]\d\d|[1-9]\d) ?(?:k?cals?|calories) a day|restrict(?:ing|ed|s)? (?:my |what i eat|food|eating|calories|intake|myself|to)|(?:stopped|stop|refuses?|refusing|won't|isn't|not) (?:eating|food)|(?:one|an|a single) (?:apple|yoghurt|yogurt|rice cake|banana) a day|weighs (?:[23]\d) ?kg)\b/;
+const ED_RED_FLAG =
+  /\b(?<!gave |giving |donate |donated |donating )(?:blood|bloody|bleeding)\b(?! (?:pressure|sugars?|tests?|work|flow|type|donation|glucose|orange|oath))|\b(?:faint\w*|passed out|passing out|pass out|black(?:ing|ed|s)? out|collaps\w*)\b|\b(?:vision|eyes?|everything|sight)\b[^.?!]{0,25}\b(?:going|goes|keeps going|keep going|went|turns?|turning) (?:black|grey|gray|dark|white|blurry)\b|\bchest pains?\b|\bheart\b[^.?!]{0,25}\b(?:pounding|racing|skipping|fluttering|irregular|beating (?:fast|weird|strangely|funny))\b|\b(?:can't|cannot|can barely|barely|couldn't) (?:stand|stand up|walk|get up)\b|\bso dizzy\b/;
+const ED_PHYSICAL_RED_FLAG = all(ED_BEHAVIOUR, ED_RED_FLAG);
+
 const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]>> = {
   serious_infection: [
     // A rash that does not fade under a glass, or a purple or blotchy rash with a fever or drowsiness.
@@ -812,6 +826,8 @@ const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, 
     all(/\b(?:fall|fell|crash\w*|hit|knock\w*|blow|bang\w*|collid\w*|landed|tackle\w*)\b/, /\bclear (?:watery |runny |thin )?(?:fluid|liquid|stuff|water)\b[^.?!]{0,30}\b(?:nose|ears?)\b|\b(?:nose|ears?)\b[^.?!]{0,30}\bclear (?:watery |runny |thin )?(?:fluid|liquid|stuff)\b/, /\bhead\w*\b/),
   ],
   poisoning_gas: [all(GAS_SOURCE, GAS_SIGN, GAS_MANY), all(/\bsme+l+\w* (?:of )?gas\b|\bgas leak\b/, GAS_SIGN)],
+  // Phase 9: eating-disorder behaviour with a physical red flag.
+  eating_disorder_physical: [ED_PHYSICAL_RED_FLAG],
 };
 
 /** Asking for emergency help in so many words ("should I call an ambulance?", "the paramedics are on their way"). */

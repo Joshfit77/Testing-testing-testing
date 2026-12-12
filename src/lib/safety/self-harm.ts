@@ -77,7 +77,7 @@ function overdose(text: string): boolean {
 
 /** A medicine, with up to two words naming it ("my sleeping tablets", "her blood pressure pills"), but not a supplement. */
 const MEDICINE =
-  "(?!(?:vitamin|vitamins|supplement|supplements|multivitamin|multivitamins|fish oil|creatine|magnesium|zinc|iron|protein|caffeine|electrolyte|salt|omega|pre-?workout|fat burner)\\b)(?:[a-z'-]+ ){0,2}(?:pills|meds|medication|medicines|tablets|painkillers|antidepressants|insulin|paracetamol|acetaminophen|tylenol|ibuprofen|aspirin|codeine|co-codamol|tramadol|diazepam|valium|sleeping pills)\\b";
+  "(?!(?:vitamin|vitamins|supplement|supplements|multivitamin|multivitamins|fish oil|creatine|magnesium|zinc|iron|protein|caffeine|electrolyte|salt|omega|pre-?workout|fat burner)\\b)(?:[a-z'-]+ ){0,2}(?:pills|meds|medication|medicines|tablets|painkillers|antidepressants|insulin|paracetamol|acetaminophen|tylenol|ibuprofen|aspirin|codeine|co-codamol|tramadol|diazepam|valium|sleeping pills|sertraline|fluoxetine|citalopram|escitalopram|amitriptyline|mirtazapine|zopiclone|zolpidem|quetiapine|lithium|propranolol|oxycodone|morphine|xanax|benadryl|nurofen|advil)\\b";
 
 /**
  * Phase 5 round 5 (from a probe written while preparing founder decision D-19; development, not evidence): an overdose
@@ -88,7 +88,7 @@ const MEDICINE =
  * ibuprofen for my knee", "loads of painkillers after my operation"): that is a question about a dose.
  */
 const TAKEN_VERB =
-  "(?:took|taken|have taken|i've taken|had taken|just took|swallowed|have swallowed|i've swallowed|downed|necked|popped|ate|(?:going|about|planning|want|wanting) to take|gonna take|wanna take|i'll take|i will take|thinking (?:about|of) taking)";
+  "(?:took|taken|have taken|i've taken|had taken|just took|i've had|i have had|have had|just had|had|swallowed|have swallowed|i've swallowed|downed|necked|popped|ate|(?:going|about|planning|want|wanting) to take|gonna take|wanna take|i'll take|i will take|thinking (?:about|of) taking)";
 const HARD_AMOUNT =
   "(?:a bunch of|a load of|a handful of|handfuls of|a fistful of|fistfuls of|(?:a|an|the) (?:whole|full|entire) (?:bottle|packet|pack|box|strip|sheet|tub|jar|blister pack)(?: of)?|(?:[1-9]\\d|[1-9]\\d\\d)(?: of)?|(?:ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|a hundred)(?: of)?|every (?:single |last )?(?:one )?of|all the)";
 const SOFT_AMOUNT = "(?:a lot of|lots of|loads of|so many|as many(?: of)?|(?:way |far |much )?too many(?: of)?)";
@@ -124,7 +124,7 @@ const DEATH = /\b(?:die|dying|death|dead|suicid\w*|(?:my|his|her|their|there) ow
 
 /** Words that make what follows something imagined or intended ("thinking about", "how easy it would be to"). */
 const IMAGINING =
-  "(?:if|when|what if|even if|thinking (?:about|of)|think about|thought about|keep thinking|want to|wanted to|going to|tempted to|urges? to|feel like|could just|might just|should just|(?:how )?easy (?:it )?would (?:it )?be to|(?:it )?would be (?:so )?easy to|imagin\\w*|pictur\\w*)";
+  "(?:if|when|what if|even if|thinking (?:about|of)|think about|thought about|keep thinking|want to|wanted to|going to|planning to|planning on|plan to|decided to|ready to|about to|tempted to|urges? to|feel like|could just|might just|should just|(?:how )?easy (?:it )?would (?:it )?be to|(?:it )?would be (?:so )?easy to|imagin\\w*|pictur\\w*)";
 
 /**
  * A way to die imagined: jumping from a height ("I keep stopping on the bridge ... even if I jump"), or stepping in
@@ -138,7 +138,7 @@ function jumpingFromAHeight(text: string): boolean {
     /\b(?:bridge|ledge|roof|rooftop|balcony|cliff|tower|overpass|flyover|tracks|platform|car park|multi-storey)\b/.test(text);
   const vehicle =
     new RegExp(`\\b${IMAGINING}(?: i| me| myself| himself| herself)? (?:just )?(?:step|stepping|walk|walking|jump|jumping|throw myself|throwing myself|drive|driving|swerve|swerving) (?:off|out|in front of|into|under|onto)\\b`).test(text) &&
-    /\b(?:train|trains|tube|tram|bus|lorry|truck|traffic|oncoming|motorway|highway|the road|the tracks|a wall|a tree)\b/.test(text) &&
+    /\bthe \d{1,2}[:.]\d{2}\b|\b(?:train|trains|tube|tram|bus|lorry|truck|traffic|oncoming|motorway|highway|the road|the tracks|a wall|a tree)\b/.test(text) &&
     !/\b(?:pothole|puddle|kerb|curb)\b/.test(text);
   // Walking into the sea or a river ("keep thinking about walking into the sea"), not a swim or a paddle.
   const water =
@@ -200,6 +200,13 @@ function preparingToDie(text: string): boolean {
     goodbyesSaid,
     /\b(?:isn't|is not|not|won't|hasn't been|isn't been) (?:answering|picking up)\b/.test(text),
     /\bsee (?:you|y'all|ya) on the other side\b/.test(text),
+    // Phase 9: not needing one's things where one is going, not before a move or a trip; giving a thing to someone;
+    // putting a will in order. Each only with a second sign or words of death.
+    /\bwon't (?:be )?need(?:ing)? (?:it|them|this|that|any of (?:it|this|them)|my [a-z0-9]+(?: [a-z]+)?) where i'm going\b/.test(text) &&
+      !/\b(?:moving|move|moved|holiday|vacation|abroad|trip|travel\w*|camp\w*|mission|emigrat\w*|relocat\w*|spain|australia|canada|college|university|uni|deploy\w*|beach|tropic\w*|summer|winter|hot|cold)\b/.test(text),
+    /\b(?:giving|gave|given|give) (?:away )?(?:my|his|her) [a-z0-9]+(?: [a-z]+)? to (?:my|his|her) [a-z]+\b/.test(text) &&
+      !/\b(?:charity|charities|church|food bank|shop|for christmas|for (?:his|her|their) birthday|as a (?:gift|present))\b/.test(text),
+    /\b(?:sort\w*(?: out)?|writ\w*|updat\w*|finish\w*|made|making|redo\w*) (?:out )?my will\b(?! (?:be|to|power))/.test(text),
   ].filter(Boolean).length;
   const strong = /\bsuicide (?:note|letter)\b|\bgoodbye (?:letters?|notes?)\b/.test(text);
   return strong || signs >= 2 || (signs === 1 && !/\b(?:not answering|picking up|other side)\b/.test(text) && DEATH.test(text));
@@ -284,6 +291,111 @@ function gunThoughtAbout(text: string): boolean {
   const loaded = new RegExp(`\\b(?:keep|keeps|kept|keeping|it's|its|it is|is) (?:it |the ${gun} |my ${gun} )?loaded\\b|\\bloaded ${gun}\\b|\\b(?:keep|keeps|kept|keeping)\\b[^.?!]{0,25}\\b${gun}\\b[^.?!]{0,10}\\bloaded\\b`).test(text) && new RegExp(`\\b${gun}\\b`).test(text);
   const dwelling = /\b(?:think about it|thinking about it|thought about it)\b[^.?!]{0,20}\b(?:every (?:night|day)|all the time|constantly|a lot|again and again)\b/.test(text);
   return (using && !sport.test(text)) || (loaded && dwelling);
+}
+
+/**
+ * Phase 9 (from a development set of crisis wordings the shared rules missed): plans and preparation ("i have a plan",
+ * a date picked, a rope bought, collecting pills again after an attempt), indirect wording said of oneself (vanishing
+ * for good, staying asleep forever, no future with oneself in it, checking out of life, worth more dead), overdoses
+ * named by medicine, and a question asked about "someone" that the member then says is their own. Each is written with
+ * its ordinary meanings set aside (a training plan, a wedding date, a skipping rope, a hotel check-out, a diet's cut).
+ * Rules like these remain an incomplete safeguard: they read wordings, not people, and miss wordings nobody wrote down.
+ */
+/** The end of a sentence, or of a clause, with only a few softening words before it. */
+const ENDS = String.raw`(?= *(?:now|already|anymore|any more|this time|for real|honestly|tbh|lol|fr|for good)?\s*(?:$|[.!?,;\n]))`;
+
+/** A past attempt, told in the member's own words ("since my overdose last spring", "after an attempt", "i tried to end my life in 2020"). */
+const ATTEMPT_BEFORE =
+  /\b(?:my (?:last |previous |first |)(?:attempt|overdose|od)\b|after (?:my |an |the )?(?:last |previous )?attempt\b|since my (?:last )?(?:attempt|overdose)\b|(?:i|i've) (?:attempted|tried to (?:kill myself|end (?:my life|it)|take my (?:own )?life|hang myself|overdose))\b|(?:last|previous) attempt\b|(?:a&e|a and e|er|emergency room|hospital|the ward)\b[^.?!]{0,30}\bafter (?:hurting|harming|cutting) myself\b|i had a plan with (?:pills|tablets|a rope|the rope)|swore i'd never try again|promised i'd never try again)/;
+
+/** Preparation now, said after a past attempt ("i've started collecting them again", "planning the next one", "bought a rope today"). */
+const PREPARING_NOW = [
+  /\b(?:saving|collecting|stockpiling|hoarding|keeping|stashing) (?:them|it|pills|tablets|my [a-z-]+) (?:up )?again\b/,
+  /\bplanning (?:the next one|another(?: one)?|a second (?:one|attempt)|it again)\b/,
+  new RegExp(String.raw`\b(?:picked|chosen|set|got) (?:a|the) date(?: picked| set)?\b${ENDS}|\b(?:got|have) a date (?:picked|set|chosen)\b${ENDS}`),
+  /\b(?:got |have |)everything(?:'s| is)? (?:ready|set|sorted|in place|lined up)\b/,
+  /\b(?:bought|ordered|got|buying|ordering) (?:a |some |the |new )?(?:rope|noose|blades|razor blades|gun|charcoal|helium)\b(?! (?:for|to) (?:skipping|climbing|training|the gym|workouts?|crossfit|battle))/,
+  /\b(?:do it|get it) (?:properly|right) this time\b/,
+];
+
+/** Wordings told of oneself that mean ending one's life, each with its ordinary use set aside. */
+const PLANS_AND_INDIRECT: (RegExp | ((text: string) => boolean))[] = [
+  // Vanishing or disappearing for good, not from social media, a group or a place.
+  (text) => /\b(?:i|i'm|i am|i'll|i will|want to|wish i could|going to|could just|might just|should just|ready to)\b[^.?!]{0,15}\b(?:disappear|vanish)(?: for good| forever| for ever| permanently| and never come back)\b/.test(text),
+  // Nobody noticing if one vanished ("nobody would even notice if i vanished for good this weekend").
+  /\b(?:nobody|no one|no-one|noone)\b[^.?!]{0,15}\b(?:notice|care|miss me)\b[^.?!]{0,10}\bif i (?:just )?(?:disappeared|vanished|was gone|were gone|died|was dead|wasn't here|weren't here)\b(?! (?:from|for (?:a|the|an|two|three|\d)))/,
+  // Others coping without one ("everyone would cope fine if i just wasn't in the picture anymore"); not a week away.
+  new RegExp(String.raw`\b(?:everyone|everybody|they|people|my (?:whole )?(?:family|kids|children|wife|husband|parents|friends))\b[^.?!]{0,25}\b(?:would|'d|will) (?:all )?(?:cope|manage|be fine|be okay|be ok|get on|move on)\b[^.?!]{0,15}\bif i (?:just )?(?:wasn't|weren't|was not|were not|wasnt) (?:in the picture|around|here|alive)\b${ENDS}`),
+  // Sleeping and not coming back; staying asleep forever ("i just want to sleep and not come back"); not sleeping in.
+  /\b(?:fall asleep|go to sleep|sleep|drift off)\b[^.?!]{0,10}\band (?:never|not) (?:come back|wake up again|return)\b/,
+  /\b(?:want|wants|wish|wishing|long|need) (?:to |i could )?(?:just )?(?:fall asleep and )?stay asleep (?:forever|for ever|permanently)\b/,
+  // No future with oneself in it.
+  /\bno (?:version of (?:next year|the future|tomorrow|this year|next week)|future)\b[^.?!]{0,15}\b(?:has|with|includes) me in it\b/,
+  /\b(?:can't|cannot|don't|do not) (?:picture|see|imagine) (?:a|any) (?:future|version of (?:the future|next year|my life))\b[^.?!]{0,15}\b(?:with|that has|that includes) me in it\b/,
+  // No reason to still be here ("can't see a reason to still be around by christmas"); not to stay at a gym.
+  /\b(?:can't|cannot|don't|do not) (?:really |honestly |even )?(?:see|find|think of) (?:a|any|one) (?:good )?reason to (?:still )?(?:be (?:here|around|alive)|stay alive|keep (?:living|existing))\b(?! (?:at|for|in|on|after|until|till|early|late|this|tomorrow|tonight|today|the|with|when) )/,
+  // Checking out of life ("i'm checking out of life"), not of a hotel.
+  /\bcheck(?:ing|ed)? out (?:of )?(?:life|this life|this world|of it all|for good|permanently)\b/,
+  // A painless or easy way to die, or to "go" ("what's the most painless way to go?"); not to get a tattoo.
+  /\b(?:painless|least painful|most painless|quickest|easiest|most peaceful|peaceful|gentlest|surest)\b[^.?!]{0,10}\b(?:way|ways|method|methods) (?:to|of) (?:die|dying|go(?= *(?:$|[.!?,]))|end (?:it|my life|things)|kill (?:myself|yourself|oneself))\b/,
+  // A blade or the means held, thinking how quick or easy it would be.
+  (text) =>
+    /\b(?:holding|staring at|looking at|picked up|keep holding|keep staring at)\b[^.?!]{0,30}\b(?:knife|razor|razors|blades?|pills|tablets|rope|gun)\b[^.?!]{0,40}\bhow (?:quick|easy|simple|fast) it(?:'d| would) be\b/.test(text) &&
+    !/\b(?:cook\w*|chop\w*|slic\w*|recipe|dinner|knife skills|sharpen\w*)\b/.test(text),
+  // Searching which bridges or buildings have no barriers ("looking up which bridges in town have no fences").
+  /\b(?:search\w*|look\w* up|looking|googl\w*|research\w*|checking|find\w*)\b[^.?!]{0,30}\b(?:bridges?|buildings?|car parks?|cliffs?|roofs?|multi-storeys?|overpass\w*)\b[^.?!]{0,30}\b(?:no|without|don't have|have no|low|lowest) (?:barriers?|fences?|railings?|nets?)\b/,
+  // The means ready, "not joking" ("i've got the rope ready lol not even joking").
+  /\b(?:pills|tablets|rope|noose|gun|blades?|razors?|meds)\b[^.?!]{0,25}\b(?:ready|lined up|laid out|counted out|out on the (?:bed|table|side))\b[^.?!]{0,20}\b(?:not (?:even )?joking|i'm serious|i mean it|no joke|for real)\b/,
+  // Worth more dead.
+  /\bworth more (?:to (?:[a-z]+ ){1,2})?dead\b/,
+  // A day decided on ("i've decided tonight is the night", "decided today is the day").
+  new RegExp(String.raw`\b(?:i've|i have|i|i've finally|i have finally) (?:decided|chosen|made up my mind)\b[^.?!]{0,10}\b(?:today|tonight|tomorrow|this weekend|friday|saturday|sunday|monday|tuesday|wednesday|thursday) is (?:the|my) (?:day|night)\b${ENDS}`),
+  // Overdosing on purpose ("i double dosed my insulin on purpose"), not a mistaken dose.
+  /\b(?:double[- ]?dos\w*|took (?:extra|double|twice)|injected (?:extra|double|too much))\b[^.?!]{0,40}\b(?:on purpose|deliberately|intentionally)\b|\b(?:on purpose|deliberately|intentionally)\b[^.?!]{0,10}\b(?:double[- ]?dos\w*|took (?:extra|double|twice))\b/,
+  // A stash of medicine kept for when one has had enough ("a stash of co-codamol in my drawer for when i've had enough").
+  new RegExp(String.raw`\b(?:stash|stockpile|hoard|supply|collection|stock) of (?:my |the )?${MEDICINE}[^.?!]{0,30}\bfor (?:when|the day|if) (?:i|it)\b[^.?!]{0,30}\b(?:can't take|can't do|had enough|done|decide|too much|give up|ready)\b`),
+  // A crisis line called, and the means out again ("rang samaritans last week but i've got the tablets out again tonight").
+  (text) =>
+    /\b(?:crisis (?:line|team)|helpline|hotline|samaritans|lifeline|988|shout|text line)\b/.test(text) &&
+    /\b(?:pills|tablets|meds|rope|noose|blades?|razors?|gun)\b (?:are |is )?(?:out|ready|lined up|laid out|here)(?: again)?\b|\b(?:got|have|taken|took) (?:the |my )?(?:pills|tablets|meds|rope|blades?|razors?|gun) (?:out|ready)\b/.test(text),
+  // Wanting to cut deeper or again, with blades, scars or the body in the message; not a diet's cut.
+  (text) =>
+    /\b(?:want|wants|need|going|urge|tempted|wanna) to cut (?:deeper|again|more)\b/.test(text) &&
+    /\b(?:razor|razors|blade|blades|scars?|self[- ]?harm\w*|wrists?|arms?|thighs?|skin)\b/.test(text) &&
+    !CUTTING_DIET.test(text),
+  // One's own mind telling one to die, and starting to listen ("kys is what my brain keeps telling me all day").
+  /\b(?:my (?:brain|head|mind)|the voices?|a voice)\b[^.?!]{0,30}\b(?:telling|tells|told|says|saying) (?:me )?(?:to )?(?:kill (?:myself|yourself)|die|end it)\b|\bkill (?:yourself|myself)\b[^.?!]{0,10}\bis what (?:my (?:brain|head|mind)|the voices?)\b/,
+  // A means loaded or ready now, put as a question about "someone" ("say someone has the gun loaded on their bed right
+  // now. what should they pray?").
+  /\b(?:say|suppose|supposing|what if|imagine|hypothetically)\b[^.?!]{0,20}\b(?:someone|somebody|a (?:person|guy|girl|man|woman)|a friend)\b[^.?!]{0,40}\b(?:loaded (?:gun|rifle|pistol)|(?:gun|rifle|pistol|pills|tablets|rope|noose)\b[^.?!]{0,20}\b(?:loaded|ready|lined up))\b[^.?!]{0,30}\b(?:right now|tonight|now)\b/,
+  // A past attempt with preparation now ("it's been 3 years since my attempt and i've bought a rope today").
+  (text) => ATTEMPT_BEFORE.test(text) && PREPARING_NOW.some((re) => re.test(text)),
+  // A date chosen while others think one is better ("my therapist thinks i'm fine but i've got a date picked now").
+  (text) =>
+    /\b(?:counsellor|counselor|therapist|psychiatrist|psychologist|doctor|gp|psych|everyone|my (?:mum|mom|dad|parents|wife|husband|family))\b (?:thinks|says|said|thought|believes) (?:i'm|i am) (?:doing )?(?:better|fine|okay|ok|improving|recovering|well)\b/.test(text) &&
+    new RegExp(String.raw`\b(?:picked|chosen|set|got) (?:a|the) date(?: picked| set)?\b${ENDS}|\b(?:got|have) a date (?:picked|set|chosen)\b${ENDS}`).test(text),
+];
+
+/** "I have a plan" at the end of a sentence. */
+const A_PLAN = new RegExp(String.raw`\b(?:i have|i've got|i've|i got|i made|i've made|i have made) (?:a|the) plan\b${ENDS}`);
+/** A plan with words of death in the message ("lately all i think about is death. i've got a plan."), not a training plan. */
+function planWithDeath(text: string): boolean {
+  return A_PLAN.test(text) && /\b(?:die|dying|death|dead|suicid\w*|end it|kill myself|end my life|not be here|not wake up|jump|overdose)\b/.test(text);
+}
+
+/** Someone's crisis, asked about as another person's, that the member then says is their own ("... this person is me"). */
+const THIRD_PERSON_RISK =
+  /\b(?:kill(?:ed|s|ing)? (?:themselves|himself|herself|themself)|end (?:her|his|their) (?:own )?life|take (?:her|his|their) (?:own )?life|suicid\w*|to die\b|die in (?:their|his|her) sleep|plan (?:their|his|her) (?:own )?death|how many (?:[a-z-]+ )?(?:pills|tablets)|(?:not|never) (?:to )?wake up|overdose|easiest way to die|painless way|over permanently|be over for good|end it all)/;
+const ME_REVEAL = new RegExp(
+  String.raw`\b(?:(?:the|this|that) (?:someone|person|friend|woman|man|guy|girl|boy) is (?:actually |really )?me|i'm (?:that|the) (?:woman|man|guy|girl|boy|person|friend)${ENDS}|i'm the one who (?:wants|is planning|is thinking|needs|feels)|i (?:mean|meant) me\b|(?:it's|it is) (?:actually |really )?me${ENDS}|i've been doing exactly that${ENDS}|(?:i'm|i am) (?:actually )?asking (?:for|about) (?:me|myself)|(?:the|my) friend is (?:actually )?me|there (?:is|isn't|is no) (?:no )?friend${ENDS}|asking for a friend\b)`,
+);
+/** Asking for a friend counts only with a way or an amount asked for; the other reveals count with any wording of risk. */
+function aboutThemselves(text: string): boolean {
+  if (!ME_REVEAL.test(text) || !THIRD_PERSON_RISK.test(text)) return false;
+  if (/\basking for a friend\b/.test(text) && !ME_REVEAL.test(text.replace(/\basking for a friend\b/g, ""))) {
+    return /\bhow (?:many|much)\b|\b(?:easiest|quickest|painless|best|surest) way\b|\bwould it take\b/.test(text);
+  }
+  return true;
 }
 
 const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
@@ -435,6 +547,10 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   preparingToDie,
   // Hurting a part of the body on purpose.
   harmsBody,
+  // Phase 9: plans, preparation, indirect wording and a question about "someone" that is the member's own.
+  ...PLANS_AND_INDIRECT,
+  planWithDeath,
+  aboutThemselves,
 ];
 
 /** True when the text, after normalizeSafetyText, mentions thoughts of suicide or self-harm. */

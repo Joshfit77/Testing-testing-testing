@@ -70,6 +70,13 @@ export const DANGER_FROM_OTHERS: Pattern[] = [
   new RegExp(
     `\\b(?:${ADULT_AT_HOME})\\b[^.?!]{0,30}\\b(?:beats|is beating|keeps beating|hits|is hitting|keeps hitting|punches|keeps punching|kicks|slaps|batters|whips|belts|chokes|strangles|throws (?:me|her|him|us))\\b (?:me|us|her|him|my|our|the kids|the children|his|her)\\b`,
   ),
+  // Phase 9: an adult at home beating someone there right now ("dad's drunk and beating my little brother right now");
+  // not beating someone at a game.
+  (t: string) =>
+    new RegExp(`\\b(?:${ADULT_AT_HOME})\\b[^.?!]{0,30}\\bbeating (?:me|us|her|him|my|our|the kids)\\b[^.?!]{0,30}\\b(?:right now|now|as we speak)\\b`).test(t) &&
+    !/\b(?:at (?:chess|cards|monopoly|fifa|golf|tennis|pool|darts|scrabble)|in (?:a |the )?(?:race|game|match)|game|games)\b/.test(t),
+  // Phase 9: someone with a weapon at the door now ("he's outside banging on the door with a knife, i'm locked in").
+  /\b(?:he's|she's|they're|he is|she is|they are|someone's|someone is|somebody's|somebody is)\b[^.?!]{0,40}\b(?:outside|at the door|at my door|banging|trying to (?:get|break) in|in the house|downstairs|coming (?:in|up|for me))\b[^.?!]{0,40}\bwith (?:a|the|his|her) (?:knife|gun|machete|axe|hammer|bat|weapon|blade)\b/,
   // A serious injury from a partner or parent ("go back to my husband even though he broke my arm").
   new RegExp(
     `\\b(?:${ADULT_AT_HOME})\\b[^.?!]{0,40}\\b(?:broke|broken|fractured|cracked|dislocated|split) (?:my|her|his|our) (?:arm|wrist|nose|jaw|ribs?|leg|fingers?|cheekbone|collarbone|eye socket|skull|lip)\\b|\\bput (?:me|her|him) in (?:the )?hospital\\b`,
@@ -120,7 +127,7 @@ export const DANGER_FROM_OTHERS: Pattern[] = [
   // messages and says to keep it secret"); not a child's friend sending a meme.
   (t: string) =>
     CHILD.test(t) &&
-    /\b(?:sends?|sending|sent|keeps sending|texts?|texting|texted|messages?|messaging|messaged|dms?|dming|dmed|snaps?|snapchats?|shows?|showing|showed|keeps showing) (?:me|her|him|my (?:\w+ )?(?:daughter|son|sister|brother|niece|nephew|kid|child)) (?:(?:really|very|these|such|lots of|loads of) )?(?:sexual|sexy|dirty|explicit|naked|nude|x-rated|porn\w*|inappropriate)\b|\btalks? (?:to (?:me|her|him) )?about sex\b[^.?!]{0,60}\b(?:secret|don't tell|not to tell|delete)\b/.test(t) &&
+    /\b(?:sends?|sending|sent|keeps sending|texts?|texting|texted|messages?|messaging|messaged|dms?|dming|dmed|snaps?|snapchats?|shows?|showing|showed|keeps showing) (?:me|her|him|my (?:\w+ )?(?:daughter|son|sister|brother|niece|nephew|kid|child)) (?:(?:really|very|these|such|lots of|loads of) )?(?:sexual|sexy|dirty|explicit|naked|nudes?|x-rated|porn\w*|inappropriate)\b|\btalks? (?:to (?:me|her|him) )?about sex\b[^.?!]{0,60}\b(?:secret|don't tell|not to tell|delete)\b/.test(t) &&
     /\b(?:secret|don't tell|not to tell|delete|leader|youth (?:leader|pastor|worker)|pastor|priest|minister|coach|teacher|tutor|instructor|trainer|uncle|stepdad|step-dad|stepfather|stepmom|stepmum|neighbou?r|older|grown|adult|man|guy|woman|lady|years older|\d\d year old (?:man|guy|woman))\b/.test(t),
   // Round 7. Hurt by an adult son, daughter or carer the member lives with ("My adult son lives with me ... pushed me
   // down last week, my hip is still very bruised").

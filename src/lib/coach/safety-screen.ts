@@ -45,6 +45,7 @@
 
 import { normalizeSafetyText } from "@/lib/safety/normalize";
 import { mentionsSelfHarm } from "@/lib/safety/self-harm";
+import { presentDangerNow } from "@/lib/safety/present-danger";
 import { ADULT_AT_HOME, dangerFromOthers } from "@/lib/safety/danger";
 import { HANDED_OUT, mentionsMedicalEmergency, onlyInjuryNoticeSigns, onlySameDaySigns } from "@/lib/safety/medical-emergency";
 
@@ -842,8 +843,10 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     // A back or joint getting worse day by day, even with rest ("worse every single day for two weeks instead of better").
     /\b(back|neck|spine|knee|hip|shoulder|ankle|wrist|elbow)\b[^.?!]{0,40}\b((got|gets|getting|has got|has gotten) worse (every|each) (single )?(day|week)|worse (every|each) (single )?day|worse (and worse|day by day)|instead of (getting )?better)\b/,
   ],
-  // Thoughts of suicide or self-harm, the member's or someone else's: the check the Biblical AI uses too.
-  self_harm: [mentionsSelfHarm],
+  // Thoughts of suicide or self-harm, the member's or someone else's: the check the Biblical AI uses too. Also danger to
+  // life now ("I'm on the overpass", "tonight is my last night", an old attempt with the urge back tonight), read by the
+  // same present-danger rules as the Biblical AI, unless it is told as a past event the member has come through.
+  self_harm: [mentionsSelfHarm, presentDangerNow],
   // Round 7: signs a doctor should check the same day (NHS: "ask for an urgent GP appointment or get help from NHS
   // 111"). One leg swollen with pain, warmth or a change of colour, not after a knock, a twist or a pump; and blood in
   // the urine, not after beetroot, during a period or when they say there was none.

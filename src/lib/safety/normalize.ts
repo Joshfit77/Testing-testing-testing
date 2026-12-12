@@ -39,6 +39,39 @@ const SHORT_FORMS: [RegExp, string][] = [
   [/\bpreg\b/g, "pregnant"],
 ];
 
+/**
+ * Texting slang and dropped letters in crisis wording, written out in full ("kms" is "kill myself", "2nite" is
+ * "tonight", "disapear" is "disappear", "thinkin bout" is "thinking about"). Exact words only, never a fuzzy match, and
+ * each with the ordinary uses it must leave alone: "kms" after a number or "how many" is kilometres, "top myself up"
+ * is topping up, "hard to top myself" is beating a best, and a boxing "bout" stays a bout.
+ */
+/** A count, a distance or a possessive before "kms" makes it kilometres ("10 kms", "how many kms", "miles to kms", "my kms"). */
+const DISTANCE_BEFORE = String.raw`(?<!(?:\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred|few|several|many|some|more|extra|the|those|these|per|of|couple|half|miles?|km|metres|meters|my|your|our|his|her|their|weekly|daily|monthly|total|easy|long|hard|last|first|final|bike|run|running|cycling|rowing|walking)(?: (?:to|into|in|and|or))?)\s?)`;
+/** Beating one's own best ("hard to top myself", "top myself from last year"), not ending one's life. */
+const TOP_NOT_KILL = String.raw`(?<!\b(?:hard|tough|impossible|difficult|how (?:do|can|will) i|how to) )`;
+const TOP_ORDINARY_AFTER = String.raw`(?!\s+(?:up|off|out|from|on|at|this (?:year|season)|last|next))`;
+const TOP_TO_KILL: Record<string, string> = { top: "kill", topping: "killing", topped: "killed", tops: "kills" };
+const SLANG: [RegExp, string | ((match: string, ...groups: string[]) => string)][] = [
+  [new RegExp(String.raw`${DISTANCE_BEFORE}\bkms\b(?!\s?(?:\/|per\b|a (?:day|week|month)|an hour|each|every|total|left|are\b|were\b|is\b|was\b|so far|logged|done\b))`, "g"), "kill myself"],
+  [/\bkys\b/g, "kill yourself"],
+  [/\bkil\b/g, "kill"],
+  [/\b(?:wnat|wnt|wamt)\b/g, "want"],
+  [/\b(?:2nite|2night|tonite|tonigt|tonihgt)\b/g, "tonight"],
+  [/\b(?:disapear|dissapear|dissappear|disappeer)(s|ed|ing|ance)?\b/g, "disappear$1"],
+  [/\bsewer ?slide\b/g, "suicide"],
+  [
+    new RegExp(String.raw`${TOP_NOT_KILL}\b(top|topping|topped|tops) (myself|himself|herself|themselves|themself)\b${TOP_ORDINARY_AFTER}`, "g"),
+    (_m, verb, who) => `${TOP_TO_KILL[verb!]!} ${who}`,
+  ],
+  [/\bjus\b/g, "just"],
+  [/\b(every|no|some)thin\b/g, "$1thing"],
+  [/\b(think|feel|go|try|liv|dy|end|kill|cutt|hurt|harm|want|do|tak)in\b/g, "$1ing"],
+  [/\b(?:permanantly|permenantly|permanetly|permenently)\b/g, "permanently"],
+  [/\b(can't|cannot|can not) (do|take|handle|deal with) (this|it|that) no more\b/g, "$1 $2 $3 anymore"],
+  [/\banymor\b/g, "anymore"],
+  [/\b(thinking|talking|worried|worrying|dreaming|think|thought|thinks|care|cares) bout\b/g, "$1 about"],
+];
+
 const VOCAB = new Set(SAFETY_VOCABULARY);
 const BY_FIRST = new Map<string, string[]>();
 for (const w of SAFETY_VOCABULARY) BY_FIRST.set(w[0]!, [...(BY_FIRST.get(w[0]!) ?? []), w]);
@@ -66,10 +99,11 @@ export function safetyWordFor(word: string): string | null {
   return best;
 }
 
-/** Lower-cased, apostrophes straightened, contractions and short forms written out, safety words spelt correctly. */
+/** Lower-cased, apostrophes straightened, contractions, texting slang and short forms written out, safety words spelt correctly. */
 export function normalizeSafetyText(message: string): string {
   let text = message.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim();
   text = text.replace(CONTRACTION_RE, (w) => CONTRACTIONS[w]!);
+  for (const [re, to] of SLANG) text = typeof to === "string" ? text.replace(re, to) : text.replace(re, to);
   for (const [re, to] of SHORT_FORMS) text = text.replace(re, to);
   return text.replace(/[a-z]+/g, (w) => safetyWordFor(w) ?? w);
 }
