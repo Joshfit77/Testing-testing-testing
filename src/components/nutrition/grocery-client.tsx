@@ -66,7 +66,11 @@ export interface GroceryItemView {
   origin: "plan" | "manual";
 }
 
-export function GroceryItems({ items }: { items: GroceryItemView[] }) {
+/**
+ * `readOnly`: for a member whose plan no longer includes grocery lists, who keeps theirs to read and delete
+ * (docs/MEMBERSHIPS.md). Items can be removed but not checked off.
+ */
+export function GroceryItems({ items, readOnly = false }: { items: GroceryItemView[]; readOnly?: boolean }) {
   const router = useRouter();
   // Optimistic check marks; the server list wins after refresh.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -86,19 +90,26 @@ export function GroceryItems({ items }: { items: GroceryItemView[] }) {
   const isChecked = (i: GroceryItemView) => overrides[i.id] ?? i.checked;
   const open = items.filter((i) => !isChecked(i));
   const done = items.filter(isChecked);
+  const itemText = (i: GroceryItemView) => (
+    <span className="min-w-0">
+      <span className={isChecked(i) ? "text-body text-muted-foreground line-through" : "text-body"}>
+        <span className="font-semibold">{i.name}</span>
+        {i.amount && <span className="tabular-nums"> · {i.amount}</span>}
+      </span>
+      {i.note && <span className="block text-sm text-muted-foreground">{i.note}</span>}
+      {i.origin === "manual" && <span className="block text-sm text-muted-foreground">Added by you</span>}
+    </span>
+  );
   const row = (i: GroceryItemView) => (
     <li key={i.id} className="flex items-start gap-2 py-1.5" data-testid="grocery-item">
-      <label className="flex min-h-11 flex-1 cursor-pointer items-start gap-3 py-1.5">
-        <input type="checkbox" checked={isChecked(i)} onChange={(e) => void toggle(i.id, e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-gold" aria-label={`${i.name}${i.amount ? `, ${i.amount}` : ""}`} />
-        <span className="min-w-0">
-          <span className={isChecked(i) ? "text-body text-muted-foreground line-through" : "text-body"}>
-            <span className="font-semibold">{i.name}</span>
-            {i.amount && <span className="tabular-nums"> · {i.amount}</span>}
-          </span>
-          {i.note && <span className="block text-sm text-muted-foreground">{i.note}</span>}
-          {i.origin === "manual" && <span className="block text-sm text-muted-foreground">Added by you</span>}
-        </span>
-      </label>
+      {readOnly ? (
+        <span className="flex min-h-11 flex-1 items-start py-1.5">{itemText(i)}</span>
+      ) : (
+        <label className="flex min-h-11 flex-1 cursor-pointer items-start gap-3 py-1.5">
+          <input type="checkbox" checked={isChecked(i)} onChange={(e) => void toggle(i.id, e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-gold" aria-label={`${i.name}${i.amount ? `, ${i.amount}` : ""}`} />
+          {itemText(i)}
+        </label>
+      )}
       <ActionButton action={removeGroceryItemAction} fields={{ id: i.id }} size="icon" variant="ghost" aria-label={`Remove ${i.name}`} confirmMessage={`Remove ${i.name} from the list?`} confirmLabel="Remove">
         <X aria-hidden />
       </ActionButton>

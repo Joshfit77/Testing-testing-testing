@@ -93,7 +93,8 @@ presented as a measure of spiritual standing. No strict restart rule applies to 
 ## Access rules
 
 * New enrollment in any library program or habit program: Pro (`full_program_library`), enforced in the server actions
-  and in the database (`can_use_program`, habit-program RLS).
+  and in the database (`can_use_program`, habit-program RLS). A legacy Plus plan includes `full_program_library` but
+  not Pro-tier programs or habit programs (`canAccessTier`, `canUseHabitPrograms`; `has_plan('pro')` in the database).
 * A member already enrolled in, or who saved, a library program before this change keeps it, including after Pro ends
   (migration 065). Tested: a Free member cannot create that earlier-enrollment row themselves.
 * Switching programs pauses the current run; completed workouts keep their program and day links.

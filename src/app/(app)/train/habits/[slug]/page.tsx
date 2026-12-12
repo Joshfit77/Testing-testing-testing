@@ -6,8 +6,7 @@ import { HabitDay, HabitGoals, StopHabitProgram, type DayItem } from "@/componen
 import { StartHabitProgram } from "@/components/habits/start-habit";
 import { getHabitProgram } from "@/data/habit-programs";
 import { isValidTimeZone } from "@/lib/domain/dates";
-import { activitiesForDay, dailyDone, weekFor, weekOfDay, weeklyDone } from "@/lib/domain/habit-programs";
-import { hasFeature } from "@/lib/domain/plans";
+import { activitiesForDay, canUseHabitPrograms, dailyDone, weekFor, weekOfDay, weeklyDone } from "@/lib/domain/habit-programs";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { getHabitEnrollment, loadHabitView } from "@/server/services/habit-programs";
@@ -20,7 +19,7 @@ export default async function HabitProgramPage({ params, searchParams }: { param
   const program = getHabitProgram(slug);
   if (!program) notFound();
   const { user, profile } = await requireOnboardedUser();
-  const pro = hasFeature(await getUserPlan(user.id), "full_program_library");
+  const pro = canUseHabitPrograms(await getUserPlan(user.id));
   const supabase = await getServerSupabase();
   const tz = isValidTimeZone(profile.timezone) ? profile.timezone! : "UTC";
   const enrollment = await getHabitEnrollment(supabase, user.id, slug);

@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { Notice } from "@/components/common/states";
 import { BackLink } from "@/components/platform/back-link";
 import { NutrientTable } from "@/components/nutrition/nutrient-table";
-import { NutritionLocked, nutritionPageUser } from "@/components/nutrition/nutrition-page";
+import { KeptDataNotice, NutritionLocked, nutritionPageUser } from "@/components/nutrition/nutrition-page";
 import { RecipeLogForm } from "@/components/nutrition/recipe-log-form";
 import { SourceBadge } from "@/components/nutrition/source-badge";
 import { Button } from "@/components/ui/button";
@@ -21,11 +21,14 @@ export const metadata = { title: "Recipe" };
 export default async function RecipePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; makes?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const { user, profile, allowed } = await nutritionPageUser("meal_planning");
-  if (!allowed) return <NutritionLocked title="Recipe" description="Recipes are included with Pro All Access." />;
-  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await getServerSupabase();
-  const recipe = await loadRecipe(supabase, user.id, id);
-  if (!recipe) notFound();
+  const recipe = /^[0-9a-f-]{36}$/.test(id) ? await loadRecipe(supabase, user.id, id) : null;
+  // Without Pro, a recipe the member made earlier stays readable and deletable (docs/MEMBERSHIPS.md); anything else is
+  // the lock, as before.
+  if (!recipe) {
+    if (!allowed) return <NutritionLocked title="Recipe" description="Recipes are included with Pro All Access." />;
+    notFound();
+  }
   const today = isoDateInTz(new Date(), profile.timezone);
   // "Make N servings": the ingredient amounts and totals shown for a different batch size. Display only; the saved
   // recipe, its per-serving nutrition and anything already logged stay as they are.
@@ -43,11 +46,13 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
         description={`Makes ${recipe.servings} ${recipe.servings === 1 ? "serving" : "servings"} · ${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "ingredient" : "ingredients"}`}
         actions={
           <>
-            <Button asChild variant="secondary">
-              <Link href={`/nutrition/recipes/${recipe.id}/edit`}>
-                <Pencil aria-hidden /> Edit
-              </Link>
-            </Button>
+            {allowed && (
+              <Button asChild variant="secondary">
+                <Link href={`/nutrition/recipes/${recipe.id}/edit`}>
+                  <Pencil aria-hidden /> Edit
+                </Link>
+              </Button>
+            )}
             <ActionButton
               action={deleteRecipeAction}
               fields={{ id: recipe.id }}
@@ -63,17 +68,20 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
         }
       />
       {sp.saved && <Notice tone="success">Recipe saved.</Notice>}
+      {!allowed && <KeptDataNotice what="recipes" />}
 
-      <section aria-labelledby="log-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4">
-        <h2 id="log-title" className="mb-3 text-lg font-semibold">
-          Log a serving
-        </h2>
-        {recipe.ingredients.length ? (
-          <RecipeLogForm recipeId={recipe.id} perServing={recipe.perServing} today={today} />
-        ) : (
-          <p className="text-sm text-muted-foreground">Add ingredients before logging this recipe.</p>
-        )}
-      </section>
+      {allowed && (
+        <section aria-labelledby="log-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4">
+          <h2 id="log-title" className="mb-3 text-lg font-semibold">
+            Log a serving
+          </h2>
+          {recipe.ingredients.length ? (
+            <RecipeLogForm recipeId={recipe.id} perServing={recipe.perServing} today={today} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Add ingredients before logging this recipe.</p>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="nutrition-title" className="rounded-2xl border border-border bg-card p-4">
         <h2 id="nutrition-title" className="mb-2 text-lg font-semibold">

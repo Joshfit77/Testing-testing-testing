@@ -394,7 +394,40 @@ function SwapDialog({ open, onOpenChange, entryId, current, label }: { open: boo
   );
 }
 
-export function PlanDays({ days, target, myFoods = [] }: { days: PlanDayView[]; target: PlanNutrition; myFoods?: MyFood[] }) {
+/**
+ * A planned meal shown without its controls (portion, swap, replace, log): for a member whose plan no longer includes
+ * the meal planner, who keeps their plan to read and delete (docs/MEMBERSHIPS.md).
+ */
+function ReadOnlyMealRow({ label, meal }: { label: string; meal: PlanMealView }) {
+  const n = meal.nutrition;
+  return (
+    <li className="flex items-start justify-between gap-2 py-3" data-testid="plan-meal">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-tone-text">{label}</p>
+        <p className="text-body font-semibold" data-testid="plan-meal-name">
+          {meal.href && meal.origin === "recipe" ? (
+            <Link href={meal.href} className="hover:underline">
+              {meal.name}
+            </Link>
+          ) : (
+            meal.name
+          )}{" "}
+          <Badge variant="secondary">{ORIGIN_LABEL[meal.origin]}</Badge>
+        </p>
+        <p className="text-sm tabular-nums text-muted-foreground">
+          {fmtPortion(meal.portion)} · {n.calories} kcal{meal.complete ? "" : " (at least)"} · P {n.protein_g} · C {n.carbs_g} · F {n.fat_g}
+        </p>
+      </div>
+      {meal.logged && (
+        <Badge variant="success" className="shrink-0">
+          <Check className="size-3" aria-hidden /> Logged
+        </Badge>
+      )}
+    </li>
+  );
+}
+
+export function PlanDays({ days, target, myFoods = [], readOnly = false }: { days: PlanDayView[]; target: PlanNutrition; myFoods?: MyFood[]; readOnly?: boolean }) {
   return (
     <div className="space-y-4">
       {days.map((d) => (
@@ -404,7 +437,11 @@ export function PlanDays({ days, target, myFoods = [] }: { days: PlanDayView[]; 
           <ul className="mt-1 divide-y divide-border">
             {d.meals.map((m, i) =>
               m.meal ? (
-                <MealRow key={m.meal.entryId} label={m.label} meal={m.meal} myFoods={myFoods} />
+                readOnly ? (
+                  <ReadOnlyMealRow key={m.meal.entryId} label={m.label} meal={m.meal} />
+                ) : (
+                  <MealRow key={m.meal.entryId} label={m.label} meal={m.meal} myFoods={myFoods} />
+                )
               ) : (
                 <li key={`empty-${i}`} className="py-3 text-sm text-muted-foreground">
                   <span className="font-semibold text-tone-text">{m.label}</span>: nothing fits this meal with your settings.

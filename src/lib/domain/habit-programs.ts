@@ -1,4 +1,6 @@
 import { addDays, daysBetween } from "@/lib/domain/dates";
+import { canAccessTier } from "@/lib/domain/plans";
+import type { Plan } from "@/lib/domain/types";
 
 /**
  * Habit programs: nutrition, faith-and-fitness and lifestyle programs built from daily and weekly activities instead
@@ -89,6 +91,16 @@ export interface HabitProgram {
   needsProfessionalReview?: { who: string; why: string };
   /** Shown on faith programs: physical performance is never a measure of spiritual standing. */
   faithNote?: string;
+}
+
+/**
+ * Whether a member on `plan` may start a habit program or tick off its days: Pro only (docs/pro/PROGRAM_CATALOG.md,
+ * "Access rules"). Habit programs joined the Pro catalog on 2026-11-13, after Plus stopped being sold, so a legacy Plus
+ * plan, which keeps `full_program_library` for the programs it paid for, doesn't include them, like the library's other
+ * Pro-tier programs. The database checks the same: has_plan('pro') in migration 064's insert policies.
+ */
+export function canUseHabitPrograms(plan: Plan): boolean {
+  return canAccessTier(plan, "pro");
 }
 
 /** Day number (1-based) of `today` for an enrollment started on `startedOn`; 0 before it starts. */

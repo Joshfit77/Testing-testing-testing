@@ -4,6 +4,7 @@ import { PROGRAMS, programDayMinutes } from "@/data/programs";
 import { isListedProgram, programRetirement } from "@/data/program-retirements";
 import { EQUIPMENT_PHRASES, isExerciseAvailable } from "@/lib/domain/equipment-rule";
 import { canAccessTier, hasFeature } from "@/lib/domain/plans";
+import { canUseHabitPrograms } from "@/lib/domain/habit-programs";
 import { sessionLengthLabel, sessionMinutesRange } from "@/lib/domain/program-catalog";
 import { expandProgram } from "@/lib/domain/program-expansion";
 import { recommendPrograms, suitsLowImpact, type GeneratorAnswers } from "@/lib/domain/program-generator";
@@ -198,6 +199,8 @@ export function programRecommendationsForCoach(ctx: ProgramSuggestionContext) {
       days: h.days,
       schedule: h.schedule,
       ...(h.needsProfessionalReview ? { not_yet_reviewed_by: h.needsProfessionalReview.who } : {}),
+      // Habit programs are Pro only: a legacy Plus plan includes the library but not them (canUseHabitPrograms).
+      ...(pro && !canUseHabitPrograms(ctx.plan) ? { not_included_in_their_plan: true } : {}),
     })),
   };
 }

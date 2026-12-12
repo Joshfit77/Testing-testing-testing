@@ -46,7 +46,7 @@ or changed by this update; see `docs/pro/PRICING_UPDATE_2026-11-27.md` for the o
 | Full program library (strength, bodybuilding, powerlifting, athletic, combat sports, calisthenics, running) | — | ✓ | `canAccessTier`, `can_use_program()` |
 | Custom program builder | — | ✓ | `custom_program_builder`, database policy |
 | Strength progression, advanced analytics, muscle map | — | ✓ | `advanced_analytics` |
-| Adaptive training and deload guidance | — | ✓ | `advanced_recommendations` |
+| Adaptive training and deload guidance | — | ✓ | Pro's AI allowance (`getAiAllowance`), database `has_ai_coach()`; see note below |
 | Food diary, calories, macros, barcode scanning, food search, manual entry, saved meals, basic insights | ✓ | ✓ | `nutrition_tracking` |
 | Recipes, meal planning, grocery lists | — | ✓ | `meal_planning`, database policies |
 | Food comparisons and personal filters | — | ✓ | `food_comparisons` |
@@ -62,6 +62,12 @@ or changed by this update; see `docs/pro/PRICING_UPDATE_2026-11-27.md` for the o
 | Meal photo (built, **not released**: off for members until IP counsel clears it; not advertised) | — | Pro, when released | strict `meal_photo` flag, `mealPhotoReleased` |
 | Faith & Discipline: Bible reading, prayer journal, devotionals, reading journeys and challenges | ✓ | ✓ | never gated |
 | AI Bible study helper | — | ✓ | `ai_bible_study` |
+
+**Adaptive training note.** The training review (`/train/review`) is rule-based, not an AI call, but it is gated on the
+member having an AI allowance (`chatLimit > 0`, and `has_ai_coach()` for its tables), not on the
+`advanced_recommendations` key, which only labels the comparison row. With the approved defaults every Pro member has
+the allowance, so Pro gets the review; a legacy Plus subscription with a kept AI allowance gets it too. Setting
+`PLAN_PRO_AI_MONTHLY_LIMIT=0` would also close the review for Pro: hide that row before doing so (owner decision).
 
 **Nothing a member made or recorded is removed when they move to Free.** Templates, programs, recipes, plans, photos,
 scans, runs and routes stay theirs to view, edit, export and delete; only new paid-feature writes are refused. A live
@@ -95,6 +101,9 @@ GPS recording left unsaved on the phone stays there until it's saved (with Pro) 
 - **Plus subscriptions keep what they paid for**: the same features (including live GPS, which every plan had then),
   their recorded AI allowance (`legacy_plan_terms`), and their price, until the subscription ends or the owner changes
   its terms with notice. Plus is never offered to anyone else; a Plus member sees Pro All Access as an upgrade.
+  Programs added to the Pro catalog after Plus stopped being sold (the library's Pro-tier programs and the habit
+  programs) need Pro: a Plus member sees them locked with the upgrade (`canAccessTier`, `canUseHabitPrograms`, and
+  `has_plan('pro')` in the database).
 - **Earlier Pro subscriptions** keep their recorded allowance (400 requests, 20 plans) under the same rule.
 - **Earlier Stripe prices keep mapping to their plan**: list them in `STRIPE_PRICE_PLUS*` / `STRIPE_PRICE_*_LEGACY`.
   A renewal on a price the server doesn't recognise keeps the plan already stored, so a configuration change never

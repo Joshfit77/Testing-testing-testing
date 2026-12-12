@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { Notice } from "@/components/common/states";
 import { BackLink } from "@/components/platform/back-link";
 import { AddGroceryItemForm, GenerateGroceryForm, GroceryItems, type GroceryItemView } from "@/components/nutrition/grocery-client";
-import { FoodToolsNav, NutritionLocked, nutritionPageUser } from "@/components/nutrition/nutrition-page";
+import { FoodToolsNav, KeptDataNotice, NutritionLocked, nutritionPageUser } from "@/components/nutrition/nutrition-page";
 import { isoDateInTz } from "@/lib/domain/dates";
 import { formatLongDate } from "@/lib/domain/diary";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -18,7 +18,6 @@ const fmtQty = (q: number) => (Number.isInteger(q) ? String(q) : String(Math.rou
 
 export default async function GroceryPage() {
   const { user, profile, allowed } = await nutritionPageUser("meal_planning");
-  if (!allowed) return <NutritionLocked title="Grocery list" description="Turn your meal plan into a combined grocery list, check items off and add your own." />;
   const supabase = await getServerSupabase();
   const today = isoDateInTz(new Date(), profile.timezone);
   const [itemsRes, listRes, plan] = await Promise.all([
@@ -39,6 +38,10 @@ export default async function GroceryPage() {
     origin: i.origin as "plan" | "manual",
   }));
   const list = listRes.data;
+  // Without Pro, a list the member made earlier stays readable and removable (docs/MEMBERSHIPS.md); with none, the lock.
+  if (!allowed && !itemsRes.error && items.length === 0) {
+    return <NutritionLocked title="Grocery list" description="Turn your meal plan into a combined grocery list, check items off and add your own." />;
+  }
   const defaultFrom = plan ? (plan.start_date > today ? plan.start_date : today) : today;
   const defaultTo = plan ? addDaysIso(plan.start_date, plan.days - 1) : addDaysIso(today, 6);
 
@@ -46,25 +49,28 @@ export default async function GroceryPage() {
     <div className="space-y-6">
       <BackLink href="/nutrition">Food</BackLink>
       <PageHeader eyebrow="Food" title="Grocery list" description="Built from your meal plan for the dates you choose. The same ingredient across meals is combined when the units convert." />
-      <FoodToolsNav current="/nutrition/grocery" />
+      <FoodToolsNav current="/nutrition/grocery" planningIncluded={allowed} />
+      {!allowed && <KeptDataNotice what="grocery lists" />}
 
-      <section aria-labelledby="build-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4">
-        <h2 id="build-title" className="mb-3 text-lg font-semibold">
-          Build from your plan
-        </h2>
-        {plan ? (
-          <GenerateGroceryForm defaultFrom={defaultFrom < defaultTo ? defaultFrom : plan.start_date} defaultTo={defaultTo} />
-        ) : (
-          <p className="text-body text-muted-foreground">
-            No meal plan yet.{" "}
-            <Link href="/nutrition/planner" className="font-semibold text-tone-text underline">
-              Make a plan
-            </Link>{" "}
-            first, or add items by hand below.
-          </p>
-        )}
-        <p className="mt-2 text-sm text-muted-foreground">Building again replaces the items from the plan and keeps the ones you added.</p>
-      </section>
+      {allowed && (
+        <section aria-labelledby="build-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4">
+          <h2 id="build-title" className="mb-3 text-lg font-semibold">
+            Build from your plan
+          </h2>
+          {plan ? (
+            <GenerateGroceryForm defaultFrom={defaultFrom < defaultTo ? defaultFrom : plan.start_date} defaultTo={defaultTo} />
+          ) : (
+            <p className="text-body text-muted-foreground">
+              No meal plan yet.{" "}
+              <Link href="/nutrition/planner" className="font-semibold text-tone-text underline">
+                Make a plan
+              </Link>{" "}
+              first, or add items by hand below.
+            </p>
+          )}
+          <p className="mt-2 text-sm text-muted-foreground">Building again replaces the items from the plan and keeps the ones you added.</p>
+        </section>
+      )}
 
       <section aria-labelledby="list-title" className="rounded-2xl border border-border bg-card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -94,11 +100,13 @@ export default async function GroceryPage() {
         ) : items.length === 0 ? (
           <p className="text-body text-muted-foreground">Your grocery list is empty.</p>
         ) : (
-          <GroceryItems items={items} />
+          <GroceryItems items={items} readOnly={!allowed} />
         )}
-        <div className="mt-4 border-t border-border pt-4">
-          <AddGroceryItemForm />
-        </div>
+        {allowed && (
+          <div className="mt-4 border-t border-border pt-4">
+            <AddGroceryItemForm />
+          </div>
+        )}
       </section>
     </div>
   );

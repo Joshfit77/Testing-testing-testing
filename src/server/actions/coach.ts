@@ -18,7 +18,8 @@ import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { approvedChangeMemory, findDuplicateMemory, MEMORY_LIMIT, memoryInputSchema } from "@/lib/coach/memory";
 import { applyModification, trainingModifySchema } from "@/lib/domain/adaptive-training";
 import type { Plan, UnitSystem } from "@/lib/domain/types";
-import { canAccessTier, hasFeature } from "@/lib/domain/plans";
+import { canAccessTier } from "@/lib/domain/plans";
+import { canUseHabitPrograms } from "@/lib/domain/habit-programs";
 import { getHabitProgram } from "@/data/habit-programs";
 import { applyTrainingChange, TrainingChangeError } from "@/server/services/adaptive-training";
 import { programDays, programExercisesOnDays } from "@/server/services/training";
@@ -249,7 +250,7 @@ export async function applyCoachProposalAction(messageId: string, edited?: Recor
           await activateProgram(supabase, user.id, program.id as string);
           message = p.replaces ? `Started ${p.name}. ${p.replaces} is paused with all its history; you can switch back any time in Train → Programs.` : `Started ${p.name}.`;
         } else {
-          if (!hasFeature(plan, "full_program_library")) return { ok: false, error: "Structured programs are included with Pro." };
+          if (!canUseHabitPrograms(plan)) return { ok: false, error: "Structured programs are included with Pro." };
           const program = getHabitProgram(p.slug);
           if (!program) return { ok: false, error: "That program is no longer available." };
           const { data: prof } = await supabase.from("profiles").select("timezone").eq("id", user.id).maybeSingle();

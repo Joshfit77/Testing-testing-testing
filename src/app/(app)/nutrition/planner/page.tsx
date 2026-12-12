@@ -4,7 +4,7 @@ import { ActionButton } from "@/components/common/action-button";
 import { PageHeader } from "@/components/common/page-header";
 import { Notice } from "@/components/common/states";
 import { BackLink } from "@/components/platform/back-link";
-import { FoodToolsNav, NutritionLocked, nutritionPageUser } from "@/components/nutrition/nutrition-page";
+import { FoodToolsNav, KeptDataNotice, NutritionLocked, nutritionPageUser } from "@/components/nutrition/nutrition-page";
 import { GeneratePlanForm, PlanDays, PlannerSettingsForm, type PlanDayView } from "@/components/nutrition/planner-client";
 import { Button } from "@/components/ui/button";
 import { isoDateInTz } from "@/lib/domain/dates";
@@ -13,7 +13,7 @@ import { dayFit, eligibleCandidates, exclusionReason, slotsForMeals } from "@/li
 import { getServerSupabase } from "@/lib/supabase/server";
 import { deletePlanAction } from "@/server/actions/meal-plan";
 import { logError } from "@/server/log";
-import { loadCurrentPlan, loadPlannerPrefs, loadPlannerTargets, plannerSettings, planDays } from "@/server/services/meal-plan";
+import { loadCurrentPlan, loadPlannerPrefs, loadPlannerTargets, plannerSettings, planDays, type PlanRow } from "@/server/services/meal-plan";
 import { plannerDishes } from "@/server/services/recipes";
 import type { MyFood } from "@/components/nutrition/nutrition-client";
 import { AiMealPlanPanel, type AiDraftView } from "@/components/nutrition/ai-meal-plan";
@@ -29,11 +29,85 @@ const SUMMARY = "flex min-h-14 cursor-pointer list-none items-center justify-bet
 const dayTitle = (iso: string, today: string) =>
   `${iso === today ? "Today · " : ""}${new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}`;
 
+/** The plan's days as the planner shows them. */
+function planDayViews(plan: PlanRow, today: string): PlanDayView[] {
+  const specs = slotsForMeals(plan.settings.mealsPerDay);
+  return planDays(plan).map((d) => ({
+    date: d.date,
+    title: dayTitle(d.date, today),
+    fit: dayFit(d.meals, plan.targets.calories),
+    meals: d.entries.map((e, i) => ({
+      label: e?.label ?? specs[i]?.label ?? "Meal",
+      meal: e
+        ? {
+            entryId: e.id,
+            label: e.label,
+            name: e.name,
+            href: e.source_key.startsWith("recipe:") ? `/nutrition/recipes/${e.source_key.slice(7)}` : e.source_key.startsWith("app:") ? `/nutrition/recipes/app/${e.source_key.slice(4)}` : "/nutrition/saved-meals",
+            origin: e.source_key.startsWith("app:") ? "app" : e.source_key.startsWith("recipe:") ? "recipe" : "saved_meal",
+            portion: Number(e.portion),
+            nutrition: d.meals[i]!.nutrition,
+            complete: d.meals[i]!.complete,
+            logged: Boolean(e.logged_at),
+            ingredients: (e.ingredients ?? []).map((i) => i.name),
+          }
+        : null,
+    })),
+  }));
+}
+
+function DeletePlanButton({ planId }: { planId: string }) {
+  return (
+    <ActionButton
+      action={deletePlanAction}
+      fields={{ id: planId }}
+      size="sm"
+      variant="ghost"
+      confirmMessage="Delete this meal plan?"
+      confirmDetail="Meals you already logged stay in your diary."
+      confirmLabel="Delete"
+    >
+      <Trash2 aria-hidden /> Delete plan
+    </ActionButton>
+  );
+}
+
+/**
+ * A member whose plan no longer includes the meal planner keeps the plans they made (docs/MEMBERSHIPS.md): the current
+ * one is shown read-only with Delete, and nothing that generates, swaps or changes settings. With none, the lock.
+ */
+async function keptPlanView(userId: string, today: string) {
+  const supabase = await getServerSupabase();
+  const plan = await loadCurrentPlan(supabase, userId, today).catch((err) => {
+    logError("planner.kept_plan", err);
+    return null;
+  });
+  if (!plan) return <NutritionLocked title="Meal planner" description="Plan a week of meals around your calorie and macro targets, diet, allergies and budget, then build a grocery list." />;
+  return (
+    <div className="space-y-6">
+      <BackLink href="/nutrition">Food</BackLink>
+      <PageHeader eyebrow="Food" title="Meal planner" description="The meal plan you made with Pro." />
+      <FoodToolsNav current="/nutrition/planner" planningIncluded={false} />
+      <KeptDataNotice what="meal plans" />
+      <section aria-labelledby="plan-title" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="plan-title" className="text-lg font-semibold">
+            Week of {dayTitle(plan.start_date, "").trim()}
+          </h2>
+          <DeletePlanButton planId={plan.id} />
+        </div>
+        <p className="text-sm text-muted-foreground">Built for {plan.targets.calories.toLocaleString()} kcal a day. Meals you logged stay in your diary.</p>
+        <PlanDays days={planDayViews(plan, today)} target={plan.targets} readOnly />
+      </section>
+    </div>
+  );
+}
+
 export default async function PlannerPage() {
   const { user, profile, allowed } = await nutritionPageUser("meal_planning");
-  if (!allowed) return <NutritionLocked title="Meal planner" description="Plan a week of meals around your calorie and macro targets, diet, allergies and budget, then build a grocery list." />;
-  const supabase = await getServerSupabase();
   const today = isoDateInTz(new Date(), profile.timezone);
+  if (!allowed) return keptPlanView(user.id, today);
+  const supabase = await getServerSupabase();
   let failed = false;
   const [prefs, targets, plan] = await Promise.all([loadPlannerPrefs(supabase, user.id), loadPlannerTargets(supabase, user.id), loadCurrentPlan(supabase, user.id, today)]).catch((err) => {
     logError("planner.page", err);
@@ -81,33 +155,7 @@ export default async function PlannerPage() {
   const eligible = settings ? eligibleCandidates(dishes, settings) : [];
   const excluded = settings ? dishes.map((d) => exclusionReason(d, settings)).filter(Boolean).length : 0;
 
-  const days: PlanDayView[] = plan
-    ? planDays(plan).map((d) => {
-        const specs = slotsForMeals(plan.settings.mealsPerDay);
-        return {
-          date: d.date,
-          title: dayTitle(d.date, today),
-          fit: dayFit(d.meals, plan.targets.calories),
-          meals: d.entries.map((e, i) => ({
-            label: e?.label ?? specs[i]?.label ?? "Meal",
-            meal: e
-              ? {
-                  entryId: e.id,
-                  label: e.label,
-                  name: e.name,
-                  href: e.source_key.startsWith("recipe:") ? `/nutrition/recipes/${e.source_key.slice(7)}` : e.source_key.startsWith("app:") ? `/nutrition/recipes/app/${e.source_key.slice(4)}` : "/nutrition/saved-meals",
-                  origin: e.source_key.startsWith("app:") ? "app" : e.source_key.startsWith("recipe:") ? "recipe" : "saved_meal",
-                  portion: Number(e.portion),
-                  nutrition: d.meals[i]!.nutrition,
-                  complete: d.meals[i]!.complete,
-                  logged: Boolean(e.logged_at),
-                  ingredients: (e.ingredients ?? []).map((i) => i.name),
-                }
-              : null,
-          })),
-        };
-      })
-    : [];
+  const days: PlanDayView[] = plan ? planDayViews(plan, today) : [];
 
   return (
     <div className="space-y-6">
@@ -172,17 +220,7 @@ export default async function PlannerPage() {
               <Button asChild variant="secondary" size="sm">
                 <Link href="/nutrition/grocery">Grocery list</Link>
               </Button>
-              <ActionButton
-                action={deletePlanAction}
-                fields={{ id: plan.id }}
-                size="sm"
-                variant="ghost"
-                confirmMessage="Delete this meal plan?"
-                confirmDetail="Meals you already logged stay in your diary."
-                confirmLabel="Delete"
-              >
-                <Trash2 aria-hidden /> Delete plan
-              </ActionButton>
+              <DeletePlanButton planId={plan.id} />
             </div>
           </div>
           <p className="text-sm text-muted-foreground">

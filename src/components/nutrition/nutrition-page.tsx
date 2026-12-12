@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PlanLocked } from "@/components/common/plan-locked";
+import { Notice } from "@/components/common/states";
 import { ProTag } from "@/components/nutrition/pro-tag";
 import { hasFeature, type Feature } from "@/lib/domain/plans";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
@@ -18,6 +19,23 @@ export async function nutritionPageUser(feature: Feature = "nutrition_tracking")
 /** The honest locked state for a Pro food tool. */
 export function NutritionLocked({ title, description }: { title: string; description: string }) {
   return <PlanLocked back={{ href: "/nutrition", label: "Food" }} eyebrow="Food" title={title} description={description} />;
+}
+
+/**
+ * Shown above what a member made with Pro once their plan no longer includes it (docs/MEMBERSHIPS.md: nothing a member
+ * made is removed when they move to Free; it stays theirs to view and delete, and only new paid writes are refused).
+ */
+export function KeptDataNotice({ what }: { what: string }) {
+  return (
+    <Notice tone="info">
+      <span data-testid="kept-data-notice">
+        Your {what} from Pro stay here to view and delete. Creating, changing and planning are included with Pro All Access.{" "}
+        <Link href="/profile/billing" className="font-semibold text-tone-text underline-offset-4 hover:underline">
+          See plans
+        </Link>
+      </span>
+    </Notice>
+  );
 }
 
 /** Links between the Food tools, shown on each tool screen. */

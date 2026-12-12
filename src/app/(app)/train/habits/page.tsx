@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/common/page-header";
 import { BackLink } from "@/components/platform/back-link";
 import { HABIT_PROGRAMS, getHabitProgram } from "@/data/habit-programs";
-import { hasFeature } from "@/lib/domain/plans";
+import { canUseHabitPrograms } from "@/lib/domain/habit-programs";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { listHabitEnrollments } from "@/server/services/habit-programs";
@@ -13,7 +13,7 @@ const CATEGORY_LABEL = { nutrition: "Nutrition & habits", faith_fitness: "Faith 
 
 export default async function HabitProgramsPage() {
   const { user } = await requireOnboardedUser();
-  const pro = hasFeature(await getUserPlan(user.id), "full_program_library");
+  const pro = canUseHabitPrograms(await getUserPlan(user.id));
   const enrollments = await listHabitEnrollments(await getServerSupabase(), user.id);
   const active = enrollments.filter((e) => e.status === "active");
 

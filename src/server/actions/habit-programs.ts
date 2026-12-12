@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getHabitProgram } from "@/data/habit-programs";
 import { isoDateInTz, isValidTimeZone } from "@/lib/domain/dates";
-import { activitiesForDay, habitDayNumber, habitProgress } from "@/lib/domain/habit-programs";
-import { hasFeature } from "@/lib/domain/plans";
+import { activitiesForDay, canUseHabitPrograms, habitDayNumber, habitProgress } from "@/lib/domain/habit-programs";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getProfile, getUserPlan, requireUser } from "@/server/auth";
 import { logError } from "@/server/log";
@@ -25,7 +24,7 @@ export async function startHabitProgramAction(slug: string): Promise<Result> {
   const { user, tz, supabase } = await context();
   const program = getHabitProgram(slug);
   if (!program) return { ok: false, error: "That program doesn't exist." };
-  if (!hasFeature(await getUserPlan(user.id), "full_program_library")) return { ok: false, error: "Structured programs are included with Pro." };
+  if (!canUseHabitPrograms(await getUserPlan(user.id))) return { ok: false, error: "Structured programs are included with Pro." };
   const goals = Object.fromEntries(program.goalFields.map((g) => [g.key, g.default]));
   const { error } = await supabase.from("habit_program_enrollments").insert({ user_id: user.id, program_slug: slug, started_on: isoDateInTz(new Date(), tz), goals });
   if (error) {
