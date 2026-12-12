@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatPace, type ActivityLike } from "@/lib/domain/activities";
-import { averageRunPace, dashboardSince, longestRun, monthRange, periodSummary, recentActivities, runDashboard, weekRange } from "@/lib/domain/run-dashboard";
+import { averageRunPace, dashboardSince, longestRun, monthRange, periodSummary, recentActivities, runDashboard, weeklyRunPace, weekRange } from "@/lib/domain/run-dashboard";
 
 /**
  * The Run dashboard's figures on a hand-built month (finding R2). "Today" is Thursday 3 December 2026 in New York.
@@ -124,5 +124,23 @@ describe("recent activities and the longest run", () => {
     const first = act("2026-10-01T12:00:00Z", "run", 15000, 5000, { source: "gps" });
     const second = act("2026-11-01T12:00:00Z", "run", 15000, 4800);
     expect(longestRun([second, first])).toMatchObject({ activityId: first.id, selfReported: false });
+  });
+});
+
+describe("weekly running pace (the Run page's pace chart)", () => {
+  it("leaves a time-only run out, like the period table (TRAINING-2)", () => {
+    // Week of Monday 7 December: a 5 km run in 25:00 and a 30-minute run logged without a distance.
+    const week = [act("2026-12-08T12:00:00Z", "run", 5000, 1500), act("2026-12-09T12:00:00Z", "run", null, 1800)];
+    const [pace] = weeklyRunPace(week, NY, ["2026-12-07"], "km");
+    expect(pace).toBe(300);
+    expect(pace).toBe(averageRunPace(periodSummary(week, NY, weekRange("2026-12-08")), "km"));
+  });
+
+  it("matches the table's pace for every week, and is null for a week with no run distance", () => {
+    const weeks = ["2026-11-09", "2026-11-23", "2026-11-30", "2026-12-07"];
+    const paces = weeklyRunPace(activities, NY, weeks, "km");
+    expect(paces).toEqual(weeks.map((w) => averageRunPace(periodSummary(activities, NY, weekRange(w)), "km")));
+    expect(paces[3]).toBeNull();
+    expect(weeklyRunPace([act("2026-12-08T12:00:00Z", "run", null, 1800), act("2026-12-08T13:00:00Z", "walk", 3000, 1800)], NY, ["2026-12-07"], "km")).toEqual([null]);
   });
 });

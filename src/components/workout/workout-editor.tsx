@@ -11,7 +11,7 @@ import { Notice } from "@/components/common/states";
 import type { UnitSystem } from "@/lib/domain/types";
 import { formatDuration, formatWeight, formatVolume } from "@/lib/domain/units";
 import { formatDistance, usesDistance } from "@/lib/domain/exercise-tracking";
-import { createDraft, newId, workoutReducer, type DraftAction, type WorkoutDraft } from "@/lib/domain/workout-draft";
+import { createDraft, loggedSetLabels, newId, workoutReducer, type DraftAction, type WorkoutDraft } from "@/lib/domain/workout-draft";
 import { deleteWorkoutAction, editWorkoutAction } from "@/server/actions/workouts";
 import { ExerciseCard } from "./exercise-card";
 import { ExercisePicker, type CatalogItem } from "./exercise-picker";
@@ -209,9 +209,9 @@ export function WorkoutEditor({ session, catalog, units, timezone }: { session: 
               </div>
               {!e.skipped && (
                 <ol className="mt-2 space-y-1 text-sm">
-                  {e.sets.map((s, j) => (
+                  {e.sets.map((s, j, sets) => (
                     <li key={j} className="flex items-center justify-between rounded-lg bg-elevated/50 px-3 py-1.5">
-                      <span className="text-muted-foreground">{s.isWarmup ? "Warm-up" : s.isDrop ? "Drop set" : `Set ${j + 1}`}</span>
+                      <span className="text-muted-foreground">{loggedSetLabels(sets)[j]}</span>
                       <span className={s.completed ? "tabular-nums" : "tabular-nums text-muted-foreground line-through"}>
                         {e.isTimed
                           ? [s.weightKg != null && usesDistance(e.slug) ? formatWeight(s.weightKg, units) : null, s.distanceM != null ? formatDistance(s.distanceM, units) : null, formatDuration(s.durationSeconds ?? 0)].filter(Boolean).join(" · ")

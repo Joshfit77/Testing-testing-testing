@@ -220,7 +220,8 @@ async function seedTraining(userId: string) {
     status: "active",
     current_week: 3,
     current_day: 1,
-    started_at: at(dayOffset(-15), 6, 0).toISOString(),
+    // The Monday two weeks ago: the program's week 1 (below). Its session counts start here (completedProgramSessions).
+    started_at: at(dayOffset(-(isoDow(TODAY) - 1) - 14), 6, 0).toISOString(),
   });
   const foundations = await idsBySlug("training_programs", ["dumbbell-home-strength", "5k-training"]);
   await insert("user_programs", [...foundations.values()].map((program_id) => ({ user_id: userId, program_id, status: "saved" })));

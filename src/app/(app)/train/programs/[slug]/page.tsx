@@ -15,6 +15,8 @@ import type { ProgramRow } from "@/lib/types/db";
 import { cn, titleCase } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { logError } from "@/server/log";
+import { loggedProgramSessions } from "@/server/services/training";
 import { BackLink } from "@/components/platform/back-link";
 
 export const metadata = { title: "Program" };
@@ -80,10 +82,13 @@ export default async function ProgramDetailPage({
     program.category_id ? supabase.from("program_categories").select("name, slug").eq("id", program.category_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const userProgram = upRes.data;
-  // Completion progress: sessions logged against this program run.
-  const { count: loggedSessions } = userProgram
-    ? await supabase.from("workout_sessions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("user_program_id", userProgram.id).eq("status", "completed")
-    : { count: 0 };
+  // Completion progress: sessions logged in the current run of this program (a restart starts the count again).
+  const loggedSessions = userProgram
+    ? await loggedProgramSessions(supabase, user.id, userProgram.id as string).catch((err: unknown) => {
+        logError("program.logged_sessions", err);
+        return null;
+      })
+    : null;
   const { total: totalSessions, required: requiredCount } = requiredSessions(program.days_per_week, program.duration_weeks);
   const seed = program.source === "curated" ? getProgramSeed(program.slug) : undefined;
   // Retired from browsing in the 2026-11 clean-up: still fully usable here by members who started or saved it.
@@ -228,12 +233,12 @@ export default async function ProgramDetailPage({
             <Flag className="size-4 text-tone-text" aria-hidden /> To complete it
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">{completionText}</p>
-          {userProgram && (
+          {userProgram && loggedSessions !== null && (
             <p className="mt-2 flex items-center gap-1.5 text-sm" aria-live="polite">
-              {(loggedSessions ?? 0) >= requiredCount && <CheckCircle2 className="size-4 text-success" aria-hidden />}
+              {loggedSessions >= requiredCount && <CheckCircle2 className="size-4 text-success" aria-hidden />}
               <span>
-                You&apos;ve logged <strong>{loggedSessions ?? 0}</strong> of {totalSessions} sessions
-                {(loggedSessions ?? 0) >= requiredCount ? " — requirement met." : ` (${requiredCount} needed).`}
+                You&apos;ve logged <strong>{loggedSessions}</strong> of {totalSessions} sessions
+                {loggedSessions >= requiredCount ? " — requirement met." : ` (${requiredCount} needed).`}
               </span>
             </p>
           )}

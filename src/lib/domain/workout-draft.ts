@@ -374,7 +374,8 @@ function reduce(state: WorkoutDraft, action: DraftAction): WorkoutDraft {
       return { ...state, notes: action.notes.slice(0, 2000) };
     case "addExercise": {
       const target = action.target ?? null;
-      const setCount = Math.max(1, Math.min(10, target?.sets ?? 3));
+      // Up to 20 sets to start with: the most a template or a repeated workout keeps (workout-templates.ts).
+      const setCount = Math.max(1, Math.min(20, target?.sets ?? 3));
       const reps = parseTargetReps(target?.reps);
       const sets: DraftSet[] = Array.from({ length: setCount }, () => ({
         ...emptySet(),
@@ -538,8 +539,9 @@ function reduce(state: WorkoutDraft, action: DraftAction): WorkoutDraft {
       if (after?.isDrop && setPending(after)) return { ...toggled, rest: { endsAt: null, durationSeconds: 0, pausedRemaining: null } };
       const members = supersetMembers(toggled, action.exerciseKey).filter((m) => !m.skipped);
       if (members.length > 1) {
-        // Superset: no rest between exercises — rest once the whole round is done, for the longest member rest.
-        const roundDone = members.every((m) => !m.sets[round] || m.sets[round]!.completed);
+        // Superset: no rest between exercises — rest once the whole round is done (each set done or skipped), for the
+        // longest member rest.
+        const roundDone = members.every((m) => !m.sets[round] || !setPending(m.sets[round]!));
         if (!roundDone) return { ...toggled, rest: { endsAt: null, durationSeconds: 0, pausedRemaining: null } };
         rest = Math.max(...members.map((m) => m.restSeconds));
       }
@@ -556,7 +558,14 @@ function reduce(state: WorkoutDraft, action: DraftAction): WorkoutDraft {
         },
       };
     case "adjustRest": {
-      if (!state.rest.endsAt) return state;
+      if (!state.rest.endsAt) {
+        // Paused: the countdown is held in pausedRemaining, and -30s / +30s change that.
+        const held = state.rest.pausedRemaining;
+        if (!held) return state;
+        const remaining = held + action.deltaSeconds;
+        if (remaining <= 0) return { ...state, rest: { endsAt: null, durationSeconds: 0, pausedRemaining: null } };
+        return { ...state, rest: { ...state.rest, pausedRemaining: remaining, durationSeconds: Math.max(0, state.rest.durationSeconds + action.deltaSeconds) } };
+      }
       const endsAt = Date.parse(state.rest.endsAt) + action.deltaSeconds * 1000;
       if (endsAt <= Date.parse(action.now)) return { ...state, rest: { endsAt: null, durationSeconds: 0, pausedRemaining: null } };
       return {
@@ -718,6 +727,12 @@ export interface CurrentSetInfo {
   /** 1-based among its warm-up sets (null for a working set). */
   warmupNumber: number | null;
   warmupCount: number;
+}
+
+/** A saved workout's set labels, in order: "Warm-up", "Drop set", or "Set n" numbered among the working sets only. */
+export function loggedSetLabels(sets: { isWarmup: boolean; isDrop?: boolean | null }[]): string[] {
+  let working = 0;
+  return sets.map((s) => (s.isWarmup ? "Warm-up" : s.isDrop ? "Drop set" : `Set ${++working}`));
 }
 
 export function currentSetInfo(draft: Pick<WorkoutDraft, "exercises">): CurrentSetInfo | null {

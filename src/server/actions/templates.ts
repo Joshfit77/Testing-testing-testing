@@ -1,6 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { actionError, actionOk, type ActionState } from "@/lib/action-state";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { templateSchema } from "@/lib/validation/schemas";
 import { getPlans, hasFeature } from "@/lib/domain/plans";
@@ -60,15 +62,23 @@ export async function updateTemplateAction(id: unknown, input: unknown): Promise
   }
 }
 
-/** For ActionButton (confirm, then router.refresh()). */
-export async function deleteTemplateAction(formData: FormData): Promise<void> {
+/**
+ * For ActionButton (confirm, then router.refresh()). A failed delete is reported, so the member sees an error instead of
+ * a template that quietly comes back. One already deleted (in another tab) counts as deleted.
+ */
+export async function deleteTemplateAction(formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const id = z.string().uuid().safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return actionError("Invalid template");
   try {
     const supabase = await getServerSupabase();
     await deleteTemplate(supabase, user.id, id.data);
   } catch (err) {
-    logError("templates.delete", err);
+    if (!(err instanceof TemplateError && err.code === "not_found")) {
+      logError("templates.delete", err);
+      return actionError("We couldn't delete your workout template. Please try again.");
+    }
   }
+  revalidatePath("/train/templates");
+  return actionOk();
 }

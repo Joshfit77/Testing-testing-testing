@@ -76,6 +76,14 @@ export function averageRunPace(p: Pick<PeriodSummary, "paceDistanceM" | "paceMov
   return paceSecondsPer(p.paceDistanceM, p.paceMovingS, unit);
 }
 
+/**
+ * Average running pace (seconds per `unit`) of each week starting on the given Mondays, null for a week without one.
+ * Worked out like the period table's (time-only runs and walks left out), so the chart and the table agree.
+ */
+export function weeklyRunPace(activities: ActivityLike[], timeZone: string, weekStarts: string[], unit: DistanceUnit): (number | null)[] {
+  return weekStarts.map((w) => averageRunPace(periodSummary(activities, timeZone, weekRange(w)), unit));
+}
+
 export interface RunDashboard {
   week: PeriodSummary;
   month: PeriodSummary;

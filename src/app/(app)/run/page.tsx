@@ -20,14 +20,13 @@ import {
   fromMeters,
   isEligibleForDistance,
   localToUtcIso,
-  paceSecondsPer,
   personalBests,
   totalsForWeek,
   utcToLocalParts,
   weeklyTotals,
   type DistanceUnit,
 } from "@/lib/domain/activities";
-import { averageRunPace, longestRun, runDashboard, type PeriodSummary } from "@/lib/domain/run-dashboard";
+import { averageRunPace, longestRun, runDashboard, weeklyRunPace, type PeriodSummary } from "@/lib/domain/run-dashboard";
 import { addDays, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
 import { formatDuration } from "@/lib/domain/units";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -217,9 +216,10 @@ async function Overview({ userId, tz, unit, thisWeek, today, supabase }: { userI
     totals.map((w) => ({ weekStart: w.weekStart, distanceM: w.run.distanceM + w.walk.distanceM })),
     weekStarts,
   ).map((w) => ({ date: w.weekStart, distance: Math.round(fromMeters(w.distanceM, unit) * 10) / 10 }));
-  const paceSeries = weekStarts.map((w) => {
-    const t = totals.find((x) => x.weekStart === w)?.run;
-    const pace = t && t.distanceM > 0 ? paceSecondsPer(t.distanceM, t.movingS, unit) : null;
+  // Running pace as the table works it out: a run logged by time only has no distance and is left out.
+  const weeklyPace = weeklyRunPace(twelveWeeks, tz, weekStarts, unit);
+  const paceSeries = weekStarts.map((w, i) => {
+    const pace = weeklyPace[i];
     return { date: w, pace: pace ? Math.round((pace / 60) * 100) / 100 : null };
   });
   // Goals: this week's / month's distance, or the best qualifying time for a target-time goal.

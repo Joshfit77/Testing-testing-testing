@@ -146,20 +146,45 @@ export async function getActiveProgram(supabase: SupabaseClient, userId: string)
 }
 
 /**
- * How many of a program's sessions the member has actually finished (distinct program days with a completed workout).
- * The program's position can also move when missed sessions are skipped, so this is counted from workout history.
+ * When the member's current run of a program began. A restart reuses the same user_programs row (one per member and
+ * program, see activateProgram), so the earlier run's sessions stay linked to it: counts for the program only include
+ * sessions saved since this time. Compared with the session's created_at (server time) rather than its started_at,
+ * which comes from the device's clock.
+ */
+async function programRunStart(supabase: SupabaseClient, userId: string, userProgramId: string): Promise<string | null> {
+  const { data, error } = await supabase.from("user_programs").select("started_at").eq("id", userProgramId).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return (data?.started_at as string | null | undefined) ?? null;
+}
+
+/**
+ * How many of a program's sessions the member has actually finished in the current run (distinct program days with a
+ * completed workout). The program's position can also move when missed sessions are skipped, so this is counted from
+ * workout history.
  */
 export async function completedProgramSessions(supabase: SupabaseClient, userId: string, userProgramId: string): Promise<number> {
-  const { data, error } = await supabase
+  const since = await programRunStart(supabase, userId, userProgramId);
+  let query = supabase
     .from("workout_sessions")
     .select("program_day_id")
     .eq("user_id", userId)
     .eq("user_program_id", userProgramId)
     .eq("status", "completed")
-    .not("program_day_id", "is", null)
-    .limit(1000);
+    .not("program_day_id", "is", null);
+  if (since) query = query.gte("created_at", since);
+  const { data, error } = await query.limit(1000);
   if (error) throw error;
   return new Set((data ?? []).map((r) => r.program_day_id as string)).size;
+}
+
+/** How many completed workouts the member has logged against a program in the current run (every session, not distinct days). */
+export async function loggedProgramSessions(supabase: SupabaseClient, userId: string, userProgramId: string): Promise<number> {
+  const since = await programRunStart(supabase, userId, userProgramId);
+  let query = supabase.from("workout_sessions").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("user_program_id", userProgramId).eq("status", "completed");
+  if (since) query = query.gte("created_at", since);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
 }
 
 /** Move a user's program pointer to the next session after completing a program day. */
