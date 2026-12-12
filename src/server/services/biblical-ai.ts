@@ -927,8 +927,10 @@ function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan
  * topic, the member's whole message in the chat, or their earlier questions in that conversation) gets the fixed
  * guidance at the top of the study, and a study that can't be made (any refusal, including the switches, consent and the
  * plan) carries it first, as a question does. Owner instruction, 12 December 2026: during an ACUTE crisis the study is
- * not generated: when the member's own words (the message, or their earlier questions in the conversation; never the
- * topic alone, which names a subject) say that they or someone with them are in danger now (acuteCrisisInExchange), or
+ * not generated: when the member's own words (the message, or their earlier questions in the conversation; on the
+ * new-study page, where there is no message, the topic they typed) say that they or someone with them are in danger now
+ * (acuteCrisisInExchange: "I want to end my life" typed as a topic is acute; "What the Bible says about suicide" names
+ * a subject and is not), or
  * where it runs the small-model safety check reports risk to the member, the result is the fixed guidance and a gentle
  * line that the study can be asked for later (studyDeferred). A study about suicide, self-harm, an overdose or abuse
  * ("What the Bible says about suicide", "Elijah wanting to die") is not acute and is made, with the guidance at its top.
@@ -944,7 +946,9 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     const previous = earlierQuestions(await readConversation(input.userId, input.conversationId));
     Object.assign(held, studyRequestCare(topic, message, previous));
     // An acute crisis in the member's own words: the study is set aside before anything is checked, reserved or sent.
-    if (acuteCrisisInExchange(message, previous)) return studyDeferred(held.safetyText);
+    // In the chat the topic is taken from the message, so the message is read; on the new-study page (no message) the
+    // topic is what the member typed, so it is read the same way (owner instruction, 12 December 2026).
+    if (acuteCrisisInExchange(message ?? topic, previous)) return studyDeferred(held.safetyText);
     result = await createStudyPlan(input, held, { message, previous });
   } catch (err) {
     if (!held.crisis) throw err;

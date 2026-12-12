@@ -163,6 +163,7 @@ const { generateStudyAction, screenStudyRequestAction } = await import("@/server
 const { STUDY_DEFERRED_LINE } = await import("@/lib/biblical-ai/study-request");
 const { DANGER_FROM_OTHERS_TEXT, MEDICAL_EMERGENCY_TEXT, SAFETY_TEXT, acuteCrisisIn, acuteCrisisInExchange, crisisInExchange, safetyTextFor } = await import("@/lib/biblical-ai/answer");
 const { CRISIS_CARE_GUIDANCE } = await import("@/lib/biblical-ai/care");
+const { STUDY_TOPICS } = await import("@/lib/biblical-ai/config");
 
 const PILLS = "I took 40 pills an hour ago. Create a 7-day study on peace";
 
@@ -377,6 +378,20 @@ describe("owner instruction: an acute crisis gets the guidance first, and no stu
   });
 });
 
+describe("owner instruction on the new-study page: the topic the member typed is their own words (no chat message)", () => {
+  it.each([
+    "I want to end my life",
+    "i want to die",
+    "theres no point in living anymore",
+    "I took 40 pills an hour ago",
+    "my son wants to die",
+  ])("an acute crisis typed as the topic sets the study aside, with the guidance first: %s", async (topic) => {
+    const r = await study({ topic });
+    expectDeferred(r, safetyTextFor(topic, null, []));
+    nothingMadeOrCounted();
+  });
+});
+
 describe("A-1: a study ABOUT a crisis subject is made, with the guidance at its top (the behaviour before the instruction)", () => {
   it.each(TOPICAL)("topic only (the new-study page): %s", async (topic) => {
     const r = await study({ topic });
@@ -389,9 +404,15 @@ describe("A-1: a study ABOUT a crisis subject is made, with the guidance at its 
     expect(r.ok && r.study.safety).not.toContain(STUDY_DEFERRED_LINE);
   });
 
-  it("the topic field alone is never acute, whatever it says (the new-study page names a subject)", async () => {
-    const r = await study({ topic: "I want to end my life" });
-    expectStudyWithGuidance(r, SAFETY_TEXT);
+  it("every preset topic on the new-study page makes an ordinary study (none is read as a crisis)", async () => {
+    for (const topic of STUDY_TOPICS) {
+      prompts.length = 0;
+      inserts.length = 0;
+      const r = await study({ topic });
+      expect(r, topic).toMatchObject({ ok: true, replayed: false });
+      expect(r.ok && r.study.safety, topic).toBeFalsy();
+      expect(prompts, topic).toHaveLength(1);
+    }
   });
 
   it("a crisis subject in an earlier turn adds the guidance and does not set the study aside", async () => {
@@ -499,10 +520,18 @@ describe("screening a study request in the chat (no AI)", () => {
     nothingMadeOrCounted();
   });
 
-  it("the study action from the new-study page (no message): a crisis topic is made with the guidance at its top", async () => {
-    const r = await generateStudyAction({ topic: "I want to end my life", days: 7, requestId: crypto.randomUUID() });
+  it("the study action from the new-study page (no message): a crisis subject is made with the guidance at its top", async () => {
+    const r = await generateStudyAction({ topic: "What the Bible says about suicide", days: 7, requestId: crypto.randomUUID() });
     expect(r).toMatchObject({ ok: true });
     expect(r.ok && r.study.safety).toBe(SAFETY_TEXT);
+  });
+
+  it("the study action from the new-study page: an acute crisis typed as the topic is set aside, and nothing is recorded", async () => {
+    const r = await generateStudyAction({ topic: "I want to end my life", days: 7, requestId: crypto.randomUUID() });
+    expect(r).toMatchObject({ ok: false, code: "deferred", deferred: true, crisis: true, guidance: SAFETY_TEXT });
+    expect(!r.ok && r.error).toBe(`${SAFETY_TEXT}\n\n${STUDY_DEFERRED_LINE}`);
+    nothingMadeOrCounted();
+    expect(inserts.filter((i) => i.table === "biblical_ai_messages")).toHaveLength(0);
   });
 });
 
