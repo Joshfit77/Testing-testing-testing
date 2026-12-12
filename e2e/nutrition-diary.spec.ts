@@ -47,7 +47,7 @@ test.describe("food diary (MyFitnessPal style)", () => {
     await quickAdd(page, "Lunch", "300");
     await page.getByRole("link", { name: "Back to today" }).click();
     await page.waitForURL(/\/nutrition$/);
-    await page.getByRole("button", { name: "Copy lunch from yesterday (1)" }).click();
+    await page.getByRole("button", { name: "Copy yesterday (1) for lunch" }).click();
     await expect(page.getByText("Copied 1 item.")).toBeVisible();
     await expect(page.getByTestId("budget-food")).toHaveText("800");
     await expect(page.getByTestId("meal-lunch").locator("li").getByText("Quick add").first()).toBeVisible();

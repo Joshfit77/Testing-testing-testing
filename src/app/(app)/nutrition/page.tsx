@@ -921,7 +921,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
               <div className="mt-2 flex flex-wrap items-center gap-1">
                 <QuickAddDialog date={date} dayLabel={label} mealType={type} compact />
                 {prevCount > 0 && (
-                  <CopyMealButton fromDate={prevDate} toDate={date} mealType={type} label={`Copy ${title.toLowerCase()} from ${prevLabel} (${prevCount})`} shortLabel={`Copy ${prevLabel} (${prevCount})`} />
+                  <CopyMealButton fromDate={prevDate} toDate={date} mealType={type} label={`Copy ${prevLabel} (${prevCount}) for ${title.toLowerCase()}`} shortLabel={`Copy ${prevLabel} (${prevCount})`} />
                 )}
               </div>
               {ms[0] && items.length > 0 && (

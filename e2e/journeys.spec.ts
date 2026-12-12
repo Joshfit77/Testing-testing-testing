@@ -96,7 +96,7 @@ test.describe("Stage 1 journeys", () => {
     await page.keyboard.press("Escape");
     await page.getByRole("link", { name: "Back to today" }).click();
     await page.waitForURL(/\/nutrition$/);
-    await page.getByRole("button", { name: "Copy dinner from yesterday (1)" }).click();
+    await page.getByRole("button", { name: "Copy yesterday (1) for dinner" }).click();
     await expect(page.getByText("Copied 1 item.")).toBeVisible();
     await expect(page.getByTestId("budget-food")).toHaveText("305");
 

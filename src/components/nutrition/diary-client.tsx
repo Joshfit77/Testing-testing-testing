@@ -171,7 +171,16 @@ export function QuickAddDialog({
 }
 
 /** Copy one meal (or the whole day) from another day into this one. */
-/** `shortLabel` is what fits beside Quick add in a meal card; `label` stays the button's full name for screen readers. */
+/**
+ * `shortLabel` is what fits beside Quick add in a meal card; `label` then completes the button's name for screen readers.
+ * The name always starts with the visible words (WCAG 2.5.3, Label in Name: someone using voice control says what they
+ * see), so a `label` that doesn't start with `shortLabel` is joined after it.
+ */
+export function copyButtonName(label: string, shortLabel?: string): string | undefined {
+  if (!shortLabel) return undefined;
+  return label.toLowerCase().startsWith(shortLabel.toLowerCase()) ? label : `${shortLabel}, ${label}`;
+}
+
 export function CopyMealButton({ fromDate, toDate, mealType, label, shortLabel }: { fromDate: string; toDate: string; mealType?: string; label: string; shortLabel?: string }) {
   const [result, setResult] = useState<LogResult | null>(null);
   const [pending, start] = useTransition();
@@ -186,7 +195,7 @@ export function CopyMealButton({ fromDate, toDate, mealType, label, shortLabel }
         className="h-auto min-h-11 max-w-full whitespace-normal text-left"
         disabled={pending}
         aria-busy={pending}
-        aria-label={shortLabel ? label : undefined}
+        aria-label={copyButtonName(label, shortLabel)}
         onClick={() =>
           start(async () => {
             attempt.current ??= crypto.randomUUID();

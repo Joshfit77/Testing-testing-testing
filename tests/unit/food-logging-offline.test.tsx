@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const { QuickRelog } = await import("@/components/nutrition/quick-relog");
 const { RecipeLogForm } = await import("@/components/nutrition/recipe-log-form");
-const { CopyMealButton } = await import("@/components/nutrition/diary-client");
+const { CopyMealButton, copyButtonName } = await import("@/components/nutrition/diary-client");
 
 const offline = () => Promise.reject(new TypeError("Failed to fetch"));
 const food = (id: string, name: string) => ({ id, name, amountLabel: "1 cup", calories: 200, protein_g: 4, carbs_g: 40, fat_g: 1, count: 3 }) as never;
@@ -75,6 +75,15 @@ describe("a food log that never reaches the server", () => {
     const [first, second] = actions.logRecipeAction.mock.calls.map(([input]) => input as { clientId: string; servings: number });
     expect(first!.servings).toBe(1.5);
     expect(second!.clientId).toBe(first!.clientId);
+  });
+
+  it("a meal card's short copy button is named starting with the words it shows (WCAG 2.5.3, Label in Name)", () => {
+    render(<CopyMealButton fromDate="2026-11-08" toDate="2026-11-09" mealType="lunch" label="Copy yesterday (3) for lunch" shortLabel="Copy yesterday (3)" />);
+    const copy = screen.getByRole("button", { name: "Copy yesterday (3) for lunch" });
+    expect(copy).toHaveTextContent("Copy yesterday (3)");
+    // A full label that doesn't start with the visible words is joined after them, so the rule always holds.
+    expect(copyButtonName("Copy lunch from yesterday (3)", "Copy yesterday (3)")).toBe("Copy yesterday (3), Copy lunch from yesterday (3)");
+    expect(copyButtonName("Copy yesterday", undefined)).toBeUndefined();
   });
 
   it("copy a day: says so in place and reuses the id on the retry", async () => {
