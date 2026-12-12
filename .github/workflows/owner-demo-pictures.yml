@@ -1,0 +1,38 @@
+name: Owner demo pictures
+
+# Manual only: copies the "preview-pictures" artifact of one preview-codespace-check run (pictures of the owner's demo,
+# phone and laptop, Free and Pro) into docs/demo-2026-12/pictures on the branch it runs on, so they can be viewed
+# without the Actions page. No secrets, no deployment, no paid service.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "preview-codespace-check run whose pictures to copy"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: preview-pictures
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: docs/demo-2026-12/pictures
+      - name: Commit the pictures to this branch
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          find docs/demo-2026-12/pictures -type f | sort | head -80
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/demo-2026-12/pictures
+          git commit -m "Owner demo: pictures from preview-codespace-check run ${RUN_ID}"
+          git push
