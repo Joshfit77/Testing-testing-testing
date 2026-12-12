@@ -250,6 +250,11 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
   // are health data and someone else signing up in the same tab must never see them.
   const saving = useRef(true);
   const restored = useRef(false);
+  /**
+   * The step restored from this tab's copy, for the history entry written just below. The tab's copy can be a step
+   * ahead of the account's (that one is saved in the background), and `step` there still holds the account's.
+   */
+  const restoredStep = useRef<number | null>(null);
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
@@ -262,7 +267,10 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
         return;
       }
       if (p.answers && typeof p.answers === "object") setA((prev) => ({ ...prev, ...(p.answers as Partial<Answers>) }));
-      if (typeof p.step === "number" && p.step >= 0 && p.step <= lastStage) setStep(p.step);
+      if (typeof p.step === "number" && Number.isInteger(p.step) && p.step >= 0 && p.step <= lastStage) {
+        restoredStep.current = p.step;
+        setStep(p.step);
+      }
     } catch {
       /* unreadable or blocked storage: the account's copy (or a fresh start) is used */
     }
@@ -287,7 +295,8 @@ export function OnboardingQuestionnaire({ userId, initialName, savedDraft, welco
   // ---- The browser's Back and Forward move between steps (each step is a history entry with ?step=<id>).
   const stageAt = (i: number): OnboardingStageId => ONBOARDING_STAGES[Math.min(lastStage, Math.max(0, i))]!.id;
   useEffect(() => {
-    window.history.replaceState(null, "", `?step=${stageAt(step)}`);
+    // The step on screen: the tab's copy when it was restored above (it runs first), else the account's.
+    window.history.replaceState(null, "", `?step=${stageAt(restoredStep.current ?? step)}`);
     const onPop = () => {
       const id = new URLSearchParams(window.location.search).get("step");
       const i = ONBOARDING_STAGES.findIndex((s) => s.id === id);
