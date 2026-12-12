@@ -483,7 +483,14 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   const held: Held = { crisis: isCrisisMessage(asked) || isCrisisMessage(input.memberShared), safetyText: safetyTextFor(asked, input.memberShared) };
   let result: AskResult;
   try {
-    result = await answerQuestion(input, held);
+    // The conversation's earlier turns are read before anything that can stop the question (the switches, consent, the
+    // plan and depth, the replay check), so a refusal still carries guidance for a crisis told in an earlier turn ("I
+    // took all my pills", then "What does Psalm 23 mean?"), as the coach does (screenedCoachTurn).
+    const conversation = await readConversation(input.userId, input.conversationId);
+    const previous = earlierQuestions(conversation);
+    held.crisis = crisisInExchange(asked, input.memberShared, previous);
+    held.safetyText = safetyTextFor(asked, input.memberShared, previous);
+    result = await answerQuestion(input, held, conversation);
   } catch (err) {
     if (!held.crisis) throw err;
     logError("biblical_ai.ask", err);
@@ -501,12 +508,61 @@ interface Held {
   safetyText: string;
 }
 
+/** A conversation as a question or a study reads it: whether it is the member's own, and its last turns. */
+type ConversationRead = { found: false } | { found: true; history: SavedMessage[] };
+
+/**
+ * The member's own conversation (checked by their id), with its last HISTORY_TURNS questions and answers; null when the
+ * request names none. Another member's conversation, or one that can't be read, is not found.
+ */
+async function readConversation(userId: string, conversationId: string | null | undefined): Promise<ConversationRead | null> {
+  if (!conversationId) return null;
+  const service = getServiceSupabase();
+  const { data: convo } = await service.from("biblical_ai_conversations").select("id").eq("id", conversationId).eq("user_id", userId).maybeSingle();
+  if (!convo) return { found: false };
+  const { data: rows } = await service.from("biblical_ai_messages").select("role, content").eq("conversation_id", conversationId).eq("user_id", userId).order("created_at", { ascending: false }).limit(HISTORY_TURNS * 2);
+  return { found: true, history: historyMessages((rows ?? []).reverse().map((r) => ({ role: r.role as "user" | "assistant", content: String(r.content) }))) };
+}
+
+/** The member's own earlier questions in a conversation read by readConversation, oldest first. */
+function earlierQuestions(conversation: ConversationRead | null): string[] {
+  return conversation?.found ? conversation.history.filter((h) => h.role === "user").map((h) => h.content) : [];
+}
+
+/**
+ * Whether a study request calls for the fixed crisis guidance, and which text: the member's whole message in the chat
+ * (not only the topic taken from it: "I took 40 pills an hour ago. Create a 7-day study on peace" has the topic
+ * "peace"), the topic, and their earlier questions in that conversation, read as crisisInExchange and safetyTextFor
+ * read a question. `found` adds what the small-model safety check reported.
+ */
+export function studyRequestCare(topic: string, message: string | null | undefined, previous: readonly string[], found?: { selfHarm?: boolean; dangerFromOthers?: boolean }): Held {
+  const said = message?.trim() || null;
+  const question = said ?? topic;
+  const alongside = said ? topic : null;
+  return { crisis: crisisInExchange(question, alongside, previous), safetyText: safetyTextFor(question, alongside, previous, found) };
+}
+
+/**
+ * Whether a study request in the chat calls for crisis guidance (the screen then sends it as a question, which carries
+ * the guidance for every member, Free or out of questions included): the message and the member's own earlier questions
+ * in the conversation. Nothing is sent to the AI. A conversation that can't be read leaves the message alone to decide.
+ */
+export async function studyRequestNeedsCare(userId: string, message: string, conversationId: string | null | undefined): Promise<boolean> {
+  let previous: string[] = [];
+  try {
+    previous = earlierQuestions(await readConversation(userId, conversationId));
+  } catch (err) {
+    logError("biblical_ai.study_screen", err);
+  }
+  return crisisInExchange(message.trim().slice(0, MAX_QUESTION), null, previous);
+}
+
 /** A failure with the fixed crisis guidance first (once): `guidance` is the text chosen for the member's words. */
 export function withCrisisGuidance(failure: Failure, guidance: string = SAFETY_TEXT): Failure {
   return failure.crisis ? failure : { ...failure, error: `${guidance}\n\n${failure.error}`, crisis: true };
 }
 
-async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
+async function answerQuestion(input: AskInput, held: Held, conversation: ConversationRead | null): Promise<AskResult> {
   const timer = new TurnTimer();
   const question = input.question.trim().slice(0, MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
@@ -523,12 +579,11 @@ async function answerQuestion(input: AskInput, held: Held): Promise<AskResult> {
   if (earlier) return earlier;
   timer.mark("replay_checked");
 
+  // Read by askBiblicalAi before the checks above (the member's own conversation only).
   let history: SavedMessage[] = [];
   if (input.conversationId) {
-    const { data: convo } = await service.from("biblical_ai_conversations").select("id").eq("id", input.conversationId).eq("user_id", input.userId).maybeSingle();
-    if (!convo) return { ok: false, code: "not_found", error: "That conversation no longer exists." };
-    const { data: rows } = await service.from("biblical_ai_messages").select("role, content").eq("conversation_id", input.conversationId).eq("user_id", input.userId).order("created_at", { ascending: false }).limit(HISTORY_TURNS * 2);
-    history = historyMessages((rows ?? []).reverse().map((r) => ({ role: r.role as "user" | "assistant", content: String(r.content) })));
+    if (!conversation?.found) return { ok: false, code: "not_found", error: "That conversation no longer exists." };
+    history = conversation.history;
   }
 
   // Claim the request id before anything is asked: the question is saved now under the unique (member, request id)
@@ -808,6 +863,10 @@ export interface PlanInput {
   days: number;
   passage?: string | null;
   requestId: string;
+  /** The member's message in the chat that asked for the study (the topic is taken from it), read for crisis signs. */
+  message?: string | null;
+  /** The conversation it was asked in: the member's own earlier questions there are read for crisis signs too. */
+  conversationId?: string | null;
   signal?: AbortSignal;
 }
 export type PlanResult = { ok: true; studyId: string; study: StudyPlan; replayed: boolean } | Failure;
@@ -843,13 +902,23 @@ function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan
 }
 
 /** Generate a personalized study (Pro), check it, and save it. */
-/** A personalized study. A failed study on a crisis topic carries the fixed crisis guidance first, as a question does. */
+/**
+ * A personalized study. A request whose words call for crisis guidance (the topic, the member's whole message in the
+ * chat, or their earlier questions in that conversation) gets the fixed guidance at the top of the study, and a study
+ * that can't be made (any refusal, including the switches, consent and the plan) carries it first, as a question does.
+ * Before the fix the topic alone was read, so "I took 40 pills an hour ago. Create a 7-day study on peace" made an
+ * ordinary study on "peace".
+ */
 export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   const topic = input.topic.trim().slice(0, 160);
-  const held: Held = { crisis: isCrisisMessage(topic), safetyText: safetyTextFor(topic) };
+  const message = input.message?.trim().slice(0, MAX_QUESTION) || null;
+  const held: Held = studyRequestCare(topic, message, []);
   let result: PlanResult;
   try {
-    result = await createStudyPlan(input, held);
+    // Earlier turns are read before anything that can stop the request (as for a question).
+    const previous = earlierQuestions(await readConversation(input.userId, input.conversationId));
+    Object.assign(held, studyRequestCare(topic, message, previous));
+    result = await createStudyPlan(input, held, { message, previous });
   } catch (err) {
     if (!held.crisis) throw err;
     logError("biblical_ai.study_plan", err);
@@ -858,7 +927,7 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   return result.ok || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
 }
 
-async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult> {
+async function createStudyPlan(input: PlanInput, held: Held, said: { message: string | null; previous: string[] }): Promise<PlanResult> {
   const topic = input.topic.trim().slice(0, 160);
   if (topic.length < 3) return { ok: false, code: "invalid", error: "Choose or describe a topic." };
   if (!isStudyDuration(input.days)) return { ok: false, code: "invalid", error: "Choose 7, 14, 30, 60 or 90 days." };
@@ -870,7 +939,7 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
   const { data: existing } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
   if (existing) return { ok: true, studyId: existing.id as string, study: (existing.content as { plan: StudyPlan }).plan, replayed: true };
 
-  // A crisis topic (the rules, read by generateStudyPlan): the passages held back in a crisis (care.ts) are held back here too.
+  // A crisis in the request (the rules, read by generateStudyPlan): the passages held back in a crisis (care.ts) are held back here too.
   // NEW-5: the crisis care block goes in the message too, as it does for questions; when only the small-model check
   // finds the crisis (below), Scripture and the message are made again (pure, nothing asked twice), as for questions.
   const retrieve = () => retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
@@ -888,8 +957,9 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
   // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
   // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
   let claimHeld = false;
-  // The topic's crisis guidance: the rules, and unless AI_SAFETY_MODEL_CHECK=off the small-model check as well (only adds).
-  let topicCrisis = isCrisisMessage(topic);
+  // The request's crisis guidance: the rules (topic, message and earlier questions, read by generateStudyPlan), and
+  // unless AI_SAFETY_MODEL_CHECK=off the small-model check as well (only adds).
+  let requestCrisis = held.crisis;
   try {
     let spent = 0;
     const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal }, async ({ client, model }) => {
@@ -898,17 +968,19 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
       let inputTokens = 0;
       let outputTokens = 0;
       let cost = 0;
-      if (!topicCrisis && safetyModelCheckEnabled()) {
+      if (!requestCrisis && safetyModelCheckEnabled()) {
         const checkModel = coachModelIds(process.env).fast;
+        // The member's whole message (with the topic, when it was changed on the card) and their earlier questions.
+        const checked = said.message ? (said.message.toLowerCase().includes(topic.toLowerCase()) ? said.message : `${said.message}\n${topic}`) : topic;
         try {
-          const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: topic, signal: input.signal });
+          const c = await runSafetyModelCheck({ client, model: checkModel, assistant: "biblical", message: checked, earlier: said.previous, signal: input.signal });
           inputTokens += c.inputTokens;
           outputTokens += c.outputTokens;
           cost += c.costMicros;
           spent = cost;
           if (c.crisis) {
-            topicCrisis = held.crisis = true;
-            held.safetyText = safetyTextFor(topic, null, [], { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+            requestCrisis = held.crisis = true;
+            held.safetyText = studyRequestCare(topic, said.message, said.previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers }).safetyText;
             scripture = retrieve();
             userMessage = messageFor(scripture);
           }
@@ -960,8 +1032,9 @@ async function createStudyPlan(input: PlanInput, held: Held): Promise<PlanResult
       // (reserve_ai_usage's slow-down) instead, so they can't be repeated at the app's expense without limit.
       return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
     }
-    // A topic about self-harm, abuse or danger gets the fixed crisis guidance at the top of the study.
-    if (topicCrisis) study.safety = held.safetyText;
+    // A request about self-harm, abuse or danger (its topic, the member's message or earlier questions) gets the fixed
+    // crisis guidance at the top of the study.
+    if (requestCrisis) study.safety = held.safetyText;
     const { data: row, error } = await service
       .from("biblical_ai_saved_studies")
       .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })

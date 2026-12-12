@@ -13,7 +13,8 @@ import { HistoryPanel } from "@/components/biblical-ai/history-panel";
 import { StudyProgress } from "@/components/biblical-ai/study-progress";
 import { DEPTHS, MAX_QUESTION, type Depth, type StudyDuration } from "@/lib/biblical-ai/config";
 import { CHAT_PATH } from "@/lib/biblical-ai/links";
-import { parseStudyRequest } from "@/lib/biblical-ai/study-request";
+import { parseStudyRequest, type StudyRequest } from "@/lib/biblical-ai/study-request";
+import { screenStudyRequestAction } from "@/server/actions/biblical-ai";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +84,8 @@ export function BiblicalAiChat(props: {
   const [historyOpen, setHistoryOpen] = useState(false);
   /** A study request waiting for the member's confirmation (topic and length can be changed first). */
   const [studyOffer, setStudyOffer] = useState<{ id: string; message: string; days: StudyDuration | null; topic: string } | null>(null);
+  /** A study request is being screened for crisis signs before it is offered (a moment; nothing is sent to the AI). */
+  const [screening, setScreening] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement | null>(null);
   const input = useRef<HTMLTextAreaElement | null>(null);
@@ -254,17 +257,42 @@ export function BiblicalAiChat(props: {
     }
   }
 
+  /**
+   * A study request is offered for confirmation, unless the member's words (or their earlier questions in this
+   * conversation) call for crisis guidance: then it is sent as a question, whose answer, or refusal (a Free member, no
+   * questions left), carries the fixed guidance, for every member. The server screens a study again before making it.
+   */
+  async function offerStudy(q: string, study: StudyRequest) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setScreening(true);
+    let crisis = false;
+    try {
+      crisis = (await screenStudyRequestAction({ message: q, conversationId })).crisis;
+    } catch {
+      // Not reachable: the offer is shown, and generating the study screens the request on the server all the same.
+    } finally {
+      inFlight.current = false;
+      setScreening(false);
+    }
+    if (crisis) {
+      void send(q, crypto.randomUUID());
+      return;
+    }
+    setStudyOffer({ id: crypto.randomUUID(), message: q, days: study.days, topic: study.topic });
+    setAnnounce("A personalized study is ready to create. Check the topic and length.");
+  }
+
   function submit() {
     const q = question.trim();
-    if (q.length < 3 || pending || studyOffer) return;
+    if (q.length < 3 || pending || studyOffer || screening || inFlight.current) return;
     // Out of questions: only a study request (offered for confirmation, not counted here) can go ahead.
     if (left === 0 && !parseStudyRequest(q)) return;
     setQuestion("");
     // "Create a 14-day study on prayer": offered as a personalized study (confirmed first), not sent as a question.
     const study = parseStudyRequest(q);
     if (study) {
-      setStudyOffer({ id: crypto.randomUUID(), message: q, days: study.days, topic: study.topic });
-      setAnnounce("A personalized study is ready to create. Check the topic and length.");
+      void offerStudy(q, study);
       return;
     }
     // Sending a cancelled question again unchanged reuses its id: if the server had already saved it, that answer
@@ -297,11 +325,11 @@ export function BiblicalAiChat(props: {
     requestAnimationFrame(() => input.current?.focus());
   }
 
-  const empty = messages.length === 0 && !pending && !studyOffer;
+  const empty = messages.length === 0 && !pending && !studyOffer && !screening;
   // After an answer, a few ways to go on, offered as text for the composer (never sent by themselves). They are the
   // same for every answer: this is a prompt for the member, not something the model wrote.
   const last = messages[messages.length - 1];
-  const followUps = !pending && !studyOffer && last?.role === "assistant" && last.answer && left > 0 ? FOLLOW_UPS.filter((f) => !last.answer!.originalLanguage.length || !/original/i.test(f)) : [];
+  const followUps = !pending && !studyOffer && !screening && last?.role === "assistant" && last.answer && left > 0 ? FOLLOW_UPS.filter((f) => !last.answer!.originalLanguage.length || !/original/i.test(f)) : [];
   // The question box grows with what is typed, up to a few lines, and shrinks back when it is sent.
   useEffect(() => {
     const el = input.current;
@@ -528,7 +556,7 @@ export function BiblicalAiChat(props: {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
             }}
           />
-          <Button type="submit" size="icon" className="shrink-0" aria-label="Ask" disabled={Boolean(pending) || Boolean(studyOffer) || question.trim().length < 3 || (left === 0 && !parseStudyRequest(question))}>
+          <Button type="submit" size="icon" className="shrink-0" aria-label="Ask" disabled={Boolean(pending) || Boolean(studyOffer) || screening || question.trim().length < 3 || (left === 0 && !parseStudyRequest(question))}>
             <Send aria-hidden />
           </Button>
         </div>

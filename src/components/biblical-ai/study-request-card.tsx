@@ -13,6 +13,8 @@ export interface CreatedStudy {
   id: string;
   title: string;
   days: number;
+  /** The fixed crisis guidance, when the request called for it (it is also at the top of the study). */
+  safety?: string;
 }
 
 /**
@@ -53,7 +55,7 @@ export function StudyRequestCard(props: {
           requestId.current = crypto.randomUUID();
           return;
         }
-        props.onCreated({ id: r.studyId, title: r.study.title, days: r.study.durationDays }, r.conversationId ?? null);
+        props.onCreated({ id: r.studyId, title: r.study.title, days: r.study.durationDays, ...(r.study.safety ? { safety: r.study.safety } : {}) }, r.conversationId ?? null);
       },
       (message) => setError(message),
     );
@@ -142,6 +144,11 @@ export function StudyRequestCard(props: {
 export function CreatedStudyCard({ study }: { study: CreatedStudy }) {
   return (
     <div className="space-y-2" data-testid="biblical-ai-study-created">
+      {study.safety && (
+        <p role="alert" className="whitespace-pre-line rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium" data-testid="biblical-ai-study-crisis">
+          {study.safety}
+        </p>
+      )}
       <p className="flex items-center gap-2 font-semibold">
         <GraduationCap className="size-5 text-gold" aria-hidden /> {study.title}
       </p>

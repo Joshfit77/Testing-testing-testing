@@ -116,11 +116,13 @@ export default async function CoachPage({
   const entitled = usage.chatLimit > 0;
   // Server-side gating is unchanged (src/server/services/ai-coach.ts); this only chooses what the page says.
   const unavailable = "The coach is unavailable right now. Everything else in the app works normally.";
+  // Founder-only live testing (the server checks it again on every request). While the coach isn't open to this member,
+  // a member without Pro reads the same as a Pro member does, not an offer of Pro for a coach they couldn't use.
+  const liveOpen = await liveAiAllowed(user.id);
   let disabledReason: string | null = null;
-  if (!entitled) disabledReason = "AI coaching is included with Pro All Access.";
+  if (!entitled) disabledReason = liveOpen ? "AI coaching is included with Pro All Access." : LIVE_AI_NOT_OPEN;
   else if (!isAiConfigured() || !flag || !isServiceRoleConfigured()) disabledReason = unavailable;
-  // Founder-only live testing (the server checks it again on every request).
-  else if (!(await liveAiAllowed(user.id))) disabledReason = LIVE_AI_NOT_OPEN;
+  else if (!liveOpen) disabledReason = LIVE_AI_NOT_OPEN;
   else if (usage.chatUsed >= usage.chatLimit)
     disabledReason = `You've used all ${usage.chatLimit} AI requests for this month. They renew on ${allowanceRenewsOn(new Date())}; everything else in the app keeps working.`;
 
@@ -248,6 +250,10 @@ export default async function CoachPage({
         </nav>
         {needsConsent ? (
           <AiConsentCard />
+        ) : !entitled && !selected && !liveOpen ? (
+          <p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground" data-testid="coach-not-open">
+            {LIVE_AI_NOT_OPEN}
+          </p>
         ) : !entitled && !selected ? (
           <CoachProCard
             examples={(suggestions ?? []).slice(0, 3)}

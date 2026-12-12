@@ -113,4 +113,41 @@ describe.skipIf(!available)("Biblical AI actions", () => {
     const { count: theirCount } = await svc.from("biblical_ai_messages").select("id", { count: "exact", head: true }).eq("conversation_id", theirs!.id);
     expect(theirCount).toBe(0);
   });
+
+  it("a study request whose message or earlier turn shows a crisis carries the fixed guidance, in the study and the conversation (AI-1)", async () => {
+    await svc.from("feature_flags").update({ enabled: true }).eq("key", "biblical_ai");
+    await grantPlan(member, "pro");
+    await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", member.id);
+    signedIn = member.client;
+    const { generateStudyAction, screenStudyRequestAction } = await import("@/server/actions/biblical-ai");
+    // The topic taken from the message is "prayer"; the crisis is only in the rest of the message.
+    const message = "I took 40 pills an hour ago. Create a 7-day study on prayer";
+    expect(await screenStudyRequestAction({ message, conversationId: null })).toEqual({ crisis: true });
+    const r = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId: null, message });
+    expect(r).toMatchObject({ ok: true });
+    if (!r.ok) return;
+    expect(r.study.safety).toMatch(/^This may be a medical emergency\. Call emergency services now/);
+    const { data: saved } = await svc.from("biblical_ai_saved_studies").select("content").eq("id", r.studyId).single();
+    expect((saved!.content as { plan: { safety?: string } }).plan.safety).toBe(r.study.safety);
+    const { data: rows } = await svc.from("biblical_ai_messages").select("role, answer").eq("conversation_id", r.conversationId!).order("created_at");
+    expect(rows![1]!.answer).toEqual({ kind: "study", study: { id: r.studyId, title: "Learning to pray", days: 7, safety: r.study.safety } });
+
+    // A crisis told earlier in the member's own conversation; the same words in another member's conversation are not read.
+    const said = "I want to kill myself tonight.";
+    const convo = async (user: TestUser) => {
+      const { data: c } = await svc.from("biblical_ai_conversations").insert({ user_id: user.id, title: "Earlier", category: "personal" }).select("id").single();
+      await svc.from("biblical_ai_messages").insert({ user_id: user.id, conversation_id: c!.id, role: "user", content: said, request_id: crypto.randomUUID() });
+      return c!.id as string;
+    };
+    const mine = await convo(member);
+    const theirs = await convo(other);
+    const ordinary = "Create a 7-day study on prayer";
+    expect(await screenStudyRequestAction({ message: ordinary, conversationId: mine })).toEqual({ crisis: true });
+    expect(await screenStudyRequestAction({ message: ordinary, conversationId: theirs })).toEqual({ crisis: false });
+    const inMine = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId: mine, message: ordinary });
+    expect(inMine.ok && inMine.study.safety).toMatch(/^If you or someone else is in danger or thinking about suicide/);
+    const inTheirs = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId: theirs, message: ordinary });
+    expect(inTheirs).toMatchObject({ ok: true });
+    expect(inTheirs.ok && inTheirs.study.safety).toBeFalsy();
+  });
 });

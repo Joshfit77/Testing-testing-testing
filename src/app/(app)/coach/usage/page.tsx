@@ -10,6 +10,8 @@ import { AiError, getAiUsage } from "@/server/services/ai-coach";
 import { globalBudgetStatus } from "@/server/services/ai-budget";
 import { logError } from "@/server/log";
 import { mealPhotoReleased } from "@/server/meal-photo";
+import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
+import { liveAiAllowed } from "@/server/services/ai-live-testers";
 
 export const metadata = { title: "AI usage" };
 
@@ -45,6 +47,9 @@ export default async function AiUsagePage() {
   }
 
   const entitled = Boolean(usage && usage.chatLimit > 0);
+  // While the AI Coach isn't open to this member (the founder-only live-AI rule, checked again on every request), a
+  // member without Pro reads what a Pro member reads on the coach, not an offer of Pro for AI they couldn't use.
+  const liveOpen = entitled || unavailable ? true : await liveAiAllowed(user.id);
   const left = usage ? Math.max(0, usage.chatLimit - usage.chatUsed) : 0;
   const advancedLeft = usage ? Math.max(0, usage.smartLimit - usage.smartUsed) : 0;
   const card = "rounded-2xl border border-border bg-card p-5";
@@ -56,7 +61,13 @@ export default async function AiUsagePage() {
 
       {unavailable && <p className={`${card} text-sm`}>{unavailable}</p>}
 
-      {!unavailable && !entitled && (
+      {!unavailable && !entitled && !liveOpen && (
+        <p role="status" className={`${card} text-sm`} data-testid="ai-not-open">
+          {LIVE_AI_NOT_OPEN}
+        </p>
+      )}
+
+      {!unavailable && !entitled && liveOpen && (
         <section className={`${card} space-y-3 text-sm`}>
           <p>AI features ({mealPhotoCopy(released).aiFeatures}) are included with Pro All Access.</p>
           <p className="text-muted-foreground">Everything else in Narrow Gate Fitness works without AI and stays available on Free.</p>

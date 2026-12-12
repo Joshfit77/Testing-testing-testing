@@ -7,7 +7,7 @@ import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { STUDY_DURATIONS } from "@/lib/biblical-ai/config";
 import { getUserPlan, requireAdmin, requireUser } from "@/server/auth";
 import { logError, logInfo } from "@/server/log";
-import { biblicalAiFlagOn, biblicalAiLimits, generateStudyPlan, type PlanResult } from "@/server/services/biblical-ai";
+import { biblicalAiFlagOn, biblicalAiLimits, generateStudyPlan, studyRequestNeedsCare, type PlanResult } from "@/server/services/biblical-ai";
 
 /*
  * Biblical AI actions. Every one checks the signed-in member on the server and touches only that member's rows
@@ -200,19 +200,37 @@ export async function generateStudyAction(input: { topic: string; days: number; 
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid", error: "Choose a topic and a length." };
-  const { conversationId, message, ...plan } = parsed.data;
+  const { conversationId, message } = parsed.data;
   // Bounded below the page's 180 s limit, so the provider call stops (and isn't counted) before the request is cut off.
-  const result = await generateStudyPlan({ userId: user.id, plan: await getUserPlan(user.id), ...plan, signal: AbortSignal.timeout(170_000) });
+  // The member's whole message and their earlier questions in the conversation are read for crisis signs, not only the
+  // topic taken from the message (the service checks the conversation is the member's own).
+  const result = await generateStudyPlan({ userId: user.id, plan: await getUserPlan(user.id), ...parsed.data, signal: AbortSignal.timeout(170_000) });
   if (!result.ok) return result;
   revalidatePath("/faith/biblical-ai/saved");
   // Asked for in the chat: the request and the created study become part of the conversation (shown again when it is
   // reopened, and listed in History). A replay of the same request isn't recorded twice.
   if (message === undefined || message === null || result.replayed) return { ...result, conversationId: conversationId ?? null };
-  return { ...result, conversationId: await recordStudyInConversation(user.id, conversationId ?? null, message, { id: result.studyId, title: result.study.title, days: result.study.durationDays }) };
+  const study = { id: result.studyId, title: result.study.title, days: result.study.durationDays, ...(result.study.safety ? { safety: result.study.safety } : {}) };
+  return { ...result, conversationId: await recordStudyInConversation(user.id, conversationId ?? null, message, study) };
+}
+
+/**
+ * Before a study request in the chat is offered for confirmation: do the member's words, or their earlier questions in
+ * this conversation (their own only), call for crisis guidance? The screen then sends the message as a question, which
+ * shows the fixed guidance to every member (on Free, or with no questions left, too). Nothing is sent to the AI or
+ * counted. generateStudyPlan reads the same again on the server, so nothing depends on the screen asking.
+ */
+export async function screenStudyRequestAction(input: { message: string; conversationId?: string | null }): Promise<{ crisis: boolean }> {
+  const user = await requireUser();
+  // Read apart, so an unreadable conversation id still leaves the message itself screened.
+  const message = z.string().safeParse(input?.message);
+  if (!message.success) return { crisis: false };
+  const conversation = id.safeParse(input.conversationId);
+  return { crisis: await studyRequestNeedsCare(user.id, message.data.slice(0, 4000), conversation.success ? conversation.data : null) };
 }
 
 /** Adds a study request and its result to the member's conversation (a new one if needed); returns its id, or null. */
-async function recordStudyInConversation(userId: string, conversationId: string | null, message: string, study: { id: string; title: string; days: number }): Promise<string | null> {
+async function recordStudyInConversation(userId: string, conversationId: string | null, message: string, study: { id: string; title: string; days: number; safety?: string }): Promise<string | null> {
   const service = getServiceSupabase();
   let id = conversationId;
   if (id) {
