@@ -181,7 +181,7 @@ export function StepsCard({ today, goal, todaySteps, todaySource, week, recorded
     <Card className="flex flex-col">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2">
-          <Footprints className="size-4 text-gold" aria-hidden /> Steps
+          <Footprints className="size-4 text-steel-foreground" aria-hidden /> Steps
         </CardTitle>
         <Button type="button" variant="ghost" size="sm" onClick={() => setEditingGoal((v) => !v)} aria-expanded={editingGoal}>
           <Pencil aria-hidden /> {editingGoal ? "Close" : "Goal"}

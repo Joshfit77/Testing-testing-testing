@@ -17,14 +17,14 @@ export function VitalsCards({ vitals, deviceName, compact, className }: { vitals
       <dl className="grid grid-cols-3 gap-2">
         <div className={tile}>
           <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <HeartPulse className="size-3.5 text-gold" aria-hidden /> Heart rate
+            <HeartPulse className="size-3.5 text-forest-foreground" aria-hidden /> Heart rate
           </dt>
           <dd className={big}>{hr ? `${hr.avg}` : "—"}</dd>
           <dd className="text-xs text-muted-foreground">{hr ? `bpm average · ${hr.min}–${hr.max}` : "Not recorded"}</dd>
         </div>
         <div className={tile}>
           <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Activity className="size-3.5 text-gold" aria-hidden /> HRV
+            <Activity className="size-3.5 text-forest-foreground" aria-hidden /> HRV
           </dt>
           <dd className={big}>{hrv ? `${hrv.avgMs}` : "—"}</dd>
           <dd className="text-xs text-muted-foreground">{hrv ? `ms ${HRV_METHOD_LABEL[hrv.method]} · ${hrv.samples} reading${hrv.samples === 1 ? "" : "s"}` : "Not recorded"}</dd>
