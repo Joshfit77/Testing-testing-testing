@@ -46,10 +46,14 @@ test.describe("Faith first-time UX", () => {
       ["Guided studies", "/faith/studies"],
     ] as const;
     for (const [name, href] of places) await expect(tools.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
-    // The tenth is Biblical AI's saved studies where it is switched on, and the older "Ask" helper where it is not.
-    await expect(tools.getByRole("link")).toHaveCount(10);
+    // A tenth is Biblical AI's saved studies where it is available. The older "Ask" helper is never linked in the demo:
+    // it cannot answer there (src/server/services/bible-ai.ts), and no AI screen is linked while it is unavailable.
+    const biblicalAi = await page.getByTestId("biblical-ai-card").count();
+    await expect(tools.getByRole("link")).toHaveCount(9 + biblicalAi);
+    await expect(tools.getByRole("link", { name: /^Ask/ })).toHaveCount(0);
+    await expect(tools.getByRole("link", { name: /^Saved studies/ })).toHaveCount(biblicalAi);
     await expect(tools.getByRole("link", { name: /^Reading plan/ })).toContainText(/Day \d+ of \d+/);
-    await expect(page.getByRole("link", { name: "Ask a Biblical Question" })).toHaveCount(await page.getByTestId("biblical-ai-card").count());
+    await expect(page.getByRole("link", { name: "Ask a Biblical Question" })).toHaveCount(biblicalAi);
 
     // The challenge is one compact card: the 40 squares open with a tap.
     await expect(page.locator("#challenge")).toContainText(/\d+ of 40 days complete/);
