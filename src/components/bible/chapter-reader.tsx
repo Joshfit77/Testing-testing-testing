@@ -322,8 +322,17 @@ export function ChapterReader(props: {
         </section>
       )}
 
+      {redLetters && props.jesus && Object.keys(props.jesus).length > 0 && (
+        <p className="mx-auto mb-3 flex max-w-[38rem] items-center gap-2 text-xs text-muted-foreground" data-testid="red-letter-key">
+          <span aria-hidden className="h-3.5 w-1 rounded-full bg-[var(--red-letter)]" />
+          <span>
+            <span className="font-semibold text-red-letter">Words of Jesus</span> are shown in red. Turn this off in Reading display.
+          </span>
+        </p>
+      )}
+
       <div
-        className={cn("mx-auto max-w-[38rem] font-serif leading-[1.8]", pageTheme === "light" && "rounded-2xl bg-[var(--reader-page)] px-4 py-3 text-[var(--reader-text)]")}
+        className={cn("mx-auto max-w-[38rem] space-y-1 font-serif leading-[1.8]", pageTheme === "light" && "rounded-2xl bg-[var(--reader-page)] px-4 py-3 text-[var(--reader-text)]")}
         style={{ fontSize: `calc(1.125rem * ${scale})`, ...readingVars(pageTheme, redLetters) }}
         data-testid="bible-text"
         data-page-theme={pageTheme}

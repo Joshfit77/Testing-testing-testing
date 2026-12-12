@@ -12,7 +12,10 @@ import { parseReference } from "@/lib/bible/reference";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { toggleStudyLessonAction } from "@/server/actions/studies";
-import { getPassage, passageParts } from "@/server/bible/text";
+import { getPassage } from "@/server/bible/text";
+
+/** Verses of a cross-reference shown before "Show more". */
+const XREF_SHOWN = 3;
 
 export async function generateMetadata({ params }: { params: Promise<{ study: string; lesson: string }> }) {
   const p = await params;
@@ -66,22 +69,50 @@ export default async function LessonPage({ params }: { params: Promise<{ study: 
       </section>
 
       {lesson.crossReferences.length > 0 && (
-        <section aria-labelledby="xref-title">
-          <h2 id="xref-title" className="mb-2 font-semibold">
-            Cross-references
-          </h2>
+        <section aria-labelledby="xref-title" className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="xref-title" className="font-semibold">
+              Cross-references
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {lesson.crossReferences.length} passage{lesson.crossReferences.length === 1 ? "" : "s"} · Scripture, BSB
+            </span>
+          </div>
           <ul className="space-y-2">
             {lesson.crossReferences.map((x) => {
               const r = parseReference(x);
-              const parts = r ? passageParts(r) : null;
-              return r && parts ? (
-                <li key={x} className="rounded-xl border border-border bg-card p-3">
-                  <Link href={chapterHref(r.bookId, r.chapter, r.verseStart)} className="text-sm font-semibold text-gold-highlight hover:underline">
-                    {x}
-                  </Link>
-                  <p className="mt-0.5 line-clamp-4 font-serif text-body text-muted-foreground">
-                    <ScriptureText parts={parts} />
-                  </p>
+              const xv = r ? getPassage(r) : [];
+              // Longer passages show their first verses; the rest open in place, so the lesson stays easy to scan.
+              const shown = xv.length > XREF_SHOWN + 1 ? xv.slice(0, XREF_SHOWN) : xv;
+              const rest = xv.slice(shown.length);
+              const verse = (v: (typeof xv)[number]) => (
+                <span key={`${v.chapter}:${v.verse}`}>
+                  {xv.length > 1 && <sup className="mr-0.5 font-sans text-[0.7em] font-semibold text-gold">{r!.chapterEnd ? `${v.chapter}:${v.verse}` : v.verse}</sup>}
+                  <ScriptureText text={v.text} jesus={v.jesus} />{" "}
+                </span>
+              );
+              return r && xv.length ? (
+                <li key={x}>
+                  <figure className="rounded-xl border border-border border-l-2 border-l-gold-muted bg-card py-2 pr-2 pl-3">
+                    <blockquote className="font-serif text-[1.0625rem] leading-relaxed text-foreground/90">
+                      {shown.map(verse)}
+                      {rest.length > 0 && (
+                        <details className="group">
+                          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center font-sans text-sm font-semibold text-gold-highlight [&::-webkit-details-marker]:hidden">
+                            <span className="group-open:hidden">Show {rest.length} more verses</span>
+                            <span className="hidden group-open:inline">Showing all {xv.length} verses</span>
+                          </summary>
+                          {rest.map(verse)}
+                        </details>
+                      )}
+                    </blockquote>
+                    <figcaption className="mt-1 flex items-center justify-between gap-2">
+                      <cite className="text-sm font-semibold not-italic text-gold-highlight">{x}</cite>
+                      <Link href={chapterHref(r.bookId, r.chapter, r.verseStart)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-gold-highlight hover:bg-gold/10" aria-label={`Read ${x} in context`}>
+                        <BookOpen className="size-4" aria-hidden /> In context
+                      </Link>
+                    </figcaption>
+                  </figure>
                 </li>
               ) : null;
             })}

@@ -73,9 +73,24 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
         <>
           {ov.disputed && <p className="rounded-xl border border-gold-muted/60 bg-gold/5 p-3 text-sm" data-testid="words-disputed">{ov.disputed}</p>}
           {ov.hebrewReference && <p className="text-xs text-muted-foreground">In the Hebrew Bible this is {book.name} {ov.hebrewReference.replace(".", ":")}.</p>}
-          <p lang={lang} dir={rtl ? "rtl" : "ltr"} className="rounded-xl border border-border bg-card p-3 font-serif text-2xl leading-loose" data-testid="words-original">
-            {ov.words.map((w) => w.surface.replace(/\//g, "")).join(" ")}
-          </p>
+          {/* Word by word, in reading order: the word as written, how it sounds and a gloss beneath. */}
+          <section aria-label="Word by word" className="rounded-2xl border border-border bg-card p-3">
+            <p className="sr-only" lang={lang}>
+              {ov.words.map((w) => w.surface.replace(/\//g, "")).join(" ")}
+            </p>
+            <ol dir={rtl ? "rtl" : "ltr"} className="flex flex-wrap gap-x-4 gap-y-3" data-testid="words-original" aria-hidden>
+              {ov.words.map((w, i) => (
+                <li key={i} className="flex min-w-[3.5rem] flex-col items-center text-center">
+                  <span lang={w.language === "greek" ? "grc" : w.language === "aramaic" ? "arc" : "he"} className="font-serif text-2xl leading-snug text-foreground">
+                    {w.surface.replace(/\//g, "")}
+                  </span>
+                  <span dir="ltr" className="text-xs italic text-muted-foreground">{w.transliteration}</span>
+                  <span dir="ltr" className="max-w-[8rem] text-xs font-semibold text-gold-highlight">{w.gloss.replace(/\//g, " ")}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <h2 className="t-eyebrow pt-1 text-muted-foreground">Each word in detail</h2>
           <ol className="space-y-2" data-testid="words-list">
             {ov.words.map((w, i) => {
               const occ = occurrences(w.strong);
@@ -115,21 +130,20 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
                         <>
                           <dt className="text-muted-foreground">Occurs in</dt>
                           <dd>
-                            {occ.total} verse{occ.total === 1 ? "" : "s"}, including{" "}
-                            {occ.verses
-                              .filter((v) => v !== `${book.id} ${chapter}:${verse}`)
-                              .slice(0, 6)
-                              .map((v, j) => {
-                                const r = parseCompactReference(v);
-                                return r ? (
-                                  <span key={v}>
-                                    {j > 0 && ", "}
-                                    <Link href={`/faith/bible/words/${bookById(r.bookId)?.slug ?? slug}/${r.chapter}/${r.verseStart}${back ? `?back=${encodeURIComponent(back)}` : ""}`} className="text-gold-highlight hover:underline">
+                            {occ.total} verse{occ.total === 1 ? "" : "s"}, including:
+                            <span className="mt-1 flex flex-wrap gap-1.5">
+                              {occ.verses
+                                .filter((v) => v !== `${book.id} ${chapter}:${verse}`)
+                                .slice(0, 6)
+                                .map((v) => {
+                                  const r = parseCompactReference(v);
+                                  return r ? (
+                                    <Link key={v} href={`/faith/bible/words/${bookById(r.bookId)?.slug ?? slug}/${r.chapter}/${r.verseStart}${back ? `?back=${encodeURIComponent(back)}` : ""}`} className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-sm text-gold-highlight hover:border-gold-muted">
                                       {formatReference(r)}
                                     </Link>
-                                  </span>
-                                ) : null;
-                              })}
+                                  ) : null;
+                                })}
+                            </span>
                           </dd>
                         </>
                       )}
