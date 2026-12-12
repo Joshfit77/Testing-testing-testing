@@ -1,5 +1,6 @@
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { STUDY_STAGES, expectedWait, stageStates } from "@/components/biblical-ai/study-progress";
+import { STUDY_STAGES, StudyProgress, expectedWait, stageStates } from "@/components/biblical-ai/study-progress";
 
 describe("Biblical AI study progress", () => {
   it("lists the server's stages in the order it reports them", () => {
@@ -25,5 +26,15 @@ describe("Biblical AI study progress", () => {
     expect(expectedWait("deep")).toMatch(/20 to 30 seconds/);
     expect(expectedWait("standard")).toBeNull();
     expect(expectedWait("quick")).toBeNull();
+  });
+
+  it("renders each stage with its state for screen readers, and the deep-study wait", () => {
+    render(<StudyProgress status="checking" depth="deep" startedAt={Date.now()} />);
+    const list = screen.getByRole("list", { name: "Study progress" });
+    const items = list.querySelectorAll("li");
+    expect(items).toHaveLength(4);
+    expect(items[0]!.textContent).toContain("Finding passages in the Berean Standard Bible");
+    expect(items[2]!.getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("biblical-ai-progress").textContent).toContain("Deep studies usually take 20 to 30 seconds.");
   });
 });

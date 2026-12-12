@@ -57,7 +57,7 @@ export function StudyProgress({ status, depth, startedAt }: { status: string; de
         {STUDY_STAGES.map((stage, i) => {
           const state = states[i]!;
           return (
-            <li key={stage.id} className={cn("flex items-start gap-2 text-sm", state === "waiting" ? "text-muted-foreground/70" : state === "done" ? "text-muted-foreground" : "text-foreground")} data-state={state}>
+            <li key={stage.id} className={cn("flex items-start gap-2 text-sm", state === "current" ? "text-foreground" : "text-muted-foreground")} data-state={state} aria-current={state === "current" ? "step" : undefined}>
               <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center" aria-hidden>
                 {state === "done" ? <Check className="size-4 text-success" /> : state === "current" ? <Loader2 className="size-4 animate-spin text-gold motion-reduce:animate-none" /> : <span className="size-1.5 rounded-full bg-border" />}
               </span>
