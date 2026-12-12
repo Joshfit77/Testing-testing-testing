@@ -106,8 +106,9 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
 
   const attempt = await rateLimit(`delete-account:${user.id}`, 5, 15 * 60_000);
   if (!attempt.ok) return actionError("Too many attempts. Please wait a few minutes and try again.");
-  const check = await verifyPassword(user.email ?? "", password);
+  const check = await verifyPassword(user.email ?? "", password, captchaToken(formData));
   if (check === "wrong") return actionError("That password isn't right.", { password: "Incorrect password" });
+  if (check === "captcha") return actionError("Please complete the security check, then try again.");
   if (check === "error") return actionError("We couldn't check your password right now. Please try again.");
 
   const result = await deleteUserAccount(user.id, {
@@ -126,18 +127,29 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
   redirect("/?deleted=1");
 }
 
+/** The bot check's token from the delete form (F-7), as on the sign-in form; absent when no site key is configured. */
+function captchaToken(formData: FormData): string | undefined {
+  const t = formData.get("captchaToken");
+  return typeof t === "string" && t.length > 0 && t.length <= 4096 ? t : undefined;
+}
+
 /**
  * Confirms the password with a throwaway client that keeps no session, so the person's own cookies are
  * untouched. Accounts that sign in without a password (none today) would need another re-check.
+ * This is a password sign-in, so once CAPTCHA protection is on in Supabase it needs the bot check's token too (AUTH-1);
+ * a failed check is reported as such, never as a wrong password.
  */
-async function verifyPassword(email: string, password: string): Promise<"ok" | "wrong" | "error"> {
+async function verifyPassword(email: string, password: string, captchaToken?: string): Promise<"ok" | "wrong" | "captcha" | "error"> {
   if (!email) return "error";
   const client = createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
     global: serverSupabaseGlobal(),
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error) return error.status === 400 || /invalid login credentials/i.test(error.message) ? "wrong" : "error";
+  const { data, error } = await client.auth.signInWithPassword({ email, password, options: { captchaToken } });
+  if (error) {
+    if (error.code === "captcha_failed" || /captcha/i.test(error.message ?? "")) return "captcha";
+    return error.status === 400 || /invalid login credentials/i.test(error.message) ? "wrong" : "error";
+  }
   // End the extra session this check created.
   // "local" only drops this throwaway client's tokens; the default ("global") would sign the person out everywhere.
   if (data.session) await client.auth.signOut({ scope: "local" }).catch(() => null);

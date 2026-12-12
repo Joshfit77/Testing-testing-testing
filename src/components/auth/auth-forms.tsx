@@ -68,7 +68,7 @@ export function SignInForm({ next }: { next?: string }) {
           <FieldError id="password-error" message={state.fieldErrors?.password} />
         </div>
         <FormMessage state={state} />
-        <CaptchaField />
+        <CaptchaField resetKey={state} />
         <SubmitButton className="w-full" pendingLabel="Signing in…">
           Sign in
         </SubmitButton>
@@ -76,7 +76,7 @@ export function SignInForm({ next }: { next?: string }) {
       {state.fieldErrors?.unconfirmed && (
         <form action={resendAction} className="space-y-2 rounded-xl border border-border bg-elevated p-3">
           <input type="hidden" name="email" value={email} />
-          <CaptchaField />
+          <CaptchaField resetKey={resendState} />
           <SubmitButton variant="secondary" className="w-full" pendingLabel="Sending…">
             Resend confirmation email
           </SubmitButton>
@@ -158,7 +158,7 @@ export function SignUpForm({ defaultEmail = "" }: { defaultEmail?: string }) {
       </label>
       <FieldError id="risk-error" message={fe.riskAcknowledged} /> 
       <FormMessage state={state} />
-      <CaptchaField />
+      <CaptchaField resetKey={state} />
       <SubmitButton className="w-full" pendingLabel="Creating account…">
         Create account
       </SubmitButton>
@@ -176,7 +176,7 @@ export function ForgotPasswordForm() {
         <FieldError message={state.fieldErrors?.email} />
       </div>
       <FormMessage state={state} />
-      <CaptchaField />
+      <CaptchaField resetKey={state} />
       <SubmitButton className="w-full" pendingLabel="Sending…">
         Send reset link
       </SubmitButton>

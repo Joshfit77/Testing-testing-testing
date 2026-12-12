@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { FieldError, FormMessage, SubmitButton } from "@/components/common/form-status";
+import { CaptchaField } from "@/components/auth/captcha-field";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { confirmDialog } from "@/components/ui/confirm";
@@ -194,6 +195,8 @@ export function DeleteAccountForm() {
         </p>
       </div>
       <FormMessage state={state} />
+      {/* The password re-check is a Supabase sign-in, which needs the bot check once CAPTCHA protection is on (AUTH-1). */}
+      <CaptchaField resetKey={state} />
       <SubmitButton variant="destructive" pendingLabel="Deleting…">
         Delete my account
       </SubmitButton>
