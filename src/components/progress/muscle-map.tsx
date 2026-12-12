@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Info, Loader2 } from "lucide-react";
 import { BarSeriesChart, LineSeriesChart } from "@/components/charts/charts";
@@ -67,9 +67,14 @@ export interface MuscleMapProps {
 
 export function MuscleMap(props: MuscleMapProps) {
   const { regions, stats, overall, table, bodyweight, units } = props;
-  const [view, setView] = useState<FigureView>(props.initialRegion && !FRONT.includes(props.initialRegion) ? "back" : "front");
+  // The selection starts from the address as it is now, not only from what the server sent when the page first loaded:
+  // Back can restore this page from Next's in-memory cache with that older server value, which the effect below would
+  // then write over the region the member had picked.
+  const addressRegion = useSearchParams()?.get("region") ?? null;
+  const startRegion = addressRegion !== null ? (BODY_REGIONS.includes(addressRegion as BodyRegion) ? (addressRegion as BodyRegion) : null) : props.initialRegion;
+  const [view, setView] = useState<FigureView>(startRegion && !FRONT.includes(startRegion) ? "back" : "front");
   const [mode, setMode] = useState<"rank" | "sets">("rank");
-  const [selected, setSelected] = useState<BodyRegion | null>(props.initialRegion);
+  const [selected, setSelected] = useState<BodyRegion | null>(startRegion);
   const byRegion = useMemo(() => new Map(regions.map((r) => [r.region, r])), [regions]);
   const statsBy = useMemo(() => new Map(stats.map((s) => [s.region, s])), [stats]);
 

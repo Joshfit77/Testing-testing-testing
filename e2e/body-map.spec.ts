@@ -110,5 +110,16 @@ test.describe("Strength & Body Map", () => {
     await expect(page).toHaveURL(/region=chest/);
     await page.reload();
     await expect(page.getByTestId("region-detail").getByRole("heading", { name: "Chest" })).toBeVisible();
+
+    // Leaving with the app's own navigation and coming back with Back keeps the region the member picked (Back used to
+    // restore the page from Next's cache with the region it first loaded with, and the address and map fell back to it).
+    await page.goto("/progress/body-map");
+    await page.getByTestId("region-chest").click();
+    await expect(page).toHaveURL(/region=chest/);
+    await page.getByRole("navigation", { name: "Main sections" }).last().getByRole("link", { name: "Home" }).click();
+    await expect(page).not.toHaveURL(/body-map/);
+    await page.goBack();
+    await expect(page.getByTestId("region-detail").getByRole("heading", { name: "Chest" })).toBeVisible();
+    await expect(page).toHaveURL(/region=chest/);
   });
 });
