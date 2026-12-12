@@ -18,7 +18,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
 import { deleteMeasurementAction, deleteWeightAction, setGoalStatusAction } from "@/server/actions/progress";
 import { BIG_THREE, getNutritionDaily, getPersonalBests, getStrengthSeries, getTrainingBuckets } from "@/server/services/progress";
-import { listProgressPhotos, PHOTO_PAGE_SIZE, photoShowCount } from "@/server/services/progress-photos";
+import { listProgressPhotos, parsePhotoCursor, PHOTO_PAGE_SIZE, photoShowCount } from "@/server/services/progress-photos";
 import { logError } from "@/server/log";
 import type { ProgressPhotoView } from "@/lib/domain/progress-photos";
 import { DEFAULT_STEP_GOAL, formatSteps, stepAverage } from "@/lib/domain/steps";
@@ -41,7 +41,7 @@ function Locked({ title }: { title: string }) {
   );
 }
 
-export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ range?: string; ex?: string; photos?: string }> }) {
+export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ range?: string; ex?: string; photos?: string; photosBefore?: string }> }) {
   const sp = await searchParams;
   const range: RangeKey = parseRange(sp.range);
   const { user, profile } = await requireOnboardedUser();
@@ -57,8 +57,10 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
   // Photos are available on every plan. A failure here shouldn't take down the whole page.
   // The newest page first; "Show older" asks for more (?photos=), up to the 500-photo quota.
-  const photoCount = photoShowCount(sp.photos);
-  const photosPromise: Promise<{ photos: ProgressPhotoView[]; hasMore: boolean } | null> = listProgressPhotos(supabase, user.id, photoCount).catch((err: unknown) => {
+  // Past the quota (members who kept more photos from before it), "Show older" pages by position (?photosBefore=).
+  const photoCursor = parsePhotoCursor(sp.photosBefore);
+  const photoCount = photoCursor ? PHOTO_PAGE_SIZE : photoShowCount(sp.photos);
+  const photosPromise: Promise<{ photos: ProgressPhotoView[]; hasMore: boolean; olderCursor: string | null } | null> = listProgressPhotos(supabase, user.id, photoCount, photoCursor).catch((err: unknown) => {
     logError("progress.photos", err);
     return null;
   });
@@ -321,7 +323,14 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
       {photos ? (
         <ProgressPhotos
           photos={photos.photos}
-          olderHref={photos.hasMore ? `/progress/overview?${new URLSearchParams({ range, ...(sp.ex ? { ex: sp.ex } : {}), photos: String(photoCount + PHOTO_PAGE_SIZE) })}` : null}
+          olderHref={
+            photos.hasMore
+              ? `/progress/overview?${new URLSearchParams({ range, ...(sp.ex ? { ex: sp.ex } : {}), photos: String(photoCount + PHOTO_PAGE_SIZE) })}`
+              : photos.olderCursor
+                ? `/progress/overview?${new URLSearchParams({ range, ...(sp.ex ? { ex: sp.ex } : {}), photosBefore: photos.olderCursor })}`
+                : null
+          }
+          newerHref={photoCursor ? `/progress/overview?${new URLSearchParams({ range, ...(sp.ex ? { ex: sp.ex } : {}) })}#photos` : null}
           userId={user.id}
           units={units}
           today={today}

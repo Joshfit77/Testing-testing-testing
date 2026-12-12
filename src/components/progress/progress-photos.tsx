@@ -467,6 +467,7 @@ function CompareDialog({ pair, units, onClose }: { pair: [ProgressPhotoView, Pro
 export function ProgressPhotos({
   photos,
   olderHref = null,
+  newerHref = null,
   userId,
   units,
   today,
@@ -475,6 +476,8 @@ export function ProgressPhotos({
   photos: ProgressPhotoView[];
   /** Where "Show older" loads the next page of photos; null when every photo is shown. */
   olderHref?: string | null;
+  /** Back to the newest photos, when an older page (beyond the quota) is shown. */
+  newerHref?: string | null;
   userId: string;
   units: UnitSystem;
   today: string;
@@ -598,13 +601,22 @@ export function ProgressPhotos({
           }
         />
       )}
-      {olderHref && photos.length > 0 && (
-        <div className="mt-3 flex justify-center">
-          <Button asChild variant="secondary">
-            <Link href={olderHref} scroll={false} data-testid="photos-show-older">
-              Show older photos
-            </Link>
-          </Button>
+      {((olderHref && photos.length > 0) || newerHref) && (
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          {newerHref && (
+            <Button asChild variant="ghost">
+              <Link href={newerHref} data-testid="photos-show-newest">
+                Back to newest photos
+              </Link>
+            </Button>
+          )}
+          {olderHref && photos.length > 0 && (
+            <Button asChild variant="secondary">
+              <Link href={olderHref} scroll={false} data-testid="photos-show-older">
+                Show older photos
+              </Link>
+            </Button>
+          )}
         </div>
       )}
 
