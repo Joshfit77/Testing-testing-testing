@@ -39,3 +39,14 @@ export function demoAccount(): { email: string; password: string } | null {
 export function demoAiSimulated(): boolean {
   return isDemoMode();
 }
+
+/**
+ * The separate demo administrator's sign-in (server-only; written by the seed script when DEMO_ADMIN_ACCOUNT=on, never
+ * committed). Demo servers only. Signing in with it is only the first step: every admin screen and the database still
+ * require the authenticator code (requireAdmin, migration 085).
+ */
+export function demoAdminAccount(): { email: string; password: string } | null {
+  const email = process.env.DEMO_ADMIN_EMAIL ?? "";
+  const password = process.env.DEMO_ADMIN_PASSWORD ?? "";
+  return isDemoMode() && email && password ? { email, password } : null;
+}

@@ -17,6 +17,16 @@ import { plannerDishes, type GroceryIngredient } from "@/server/services/recipes
 const TZ = "America/New_York";
 const SAMPLE = "Sample data for the demo";
 
+/**
+ * The sample member's name. A private demo can greet its owner by name (DEMO_MEMBER_NAME, e.g. "Josh" in the owner's
+ * demo codespace); everywhere else, and for anything that isn't a short plain name, the fictional "Jordan Hayes".
+ */
+export const DEFAULT_SAMPLE_MEMBER_NAME = "Jordan Hayes";
+export function sampleMemberName(env: Record<string, string | undefined> = process.env): string {
+  const wanted = (env.DEMO_MEMBER_NAME ?? "").trim().replace(/\s+/g, " ");
+  return /^[\p{L}][\p{L}' .-]{0,39}$/u.test(wanted) ? wanted : DEFAULT_SAMPLE_MEMBER_NAME;
+}
+
 function fail(message: string): never {
   throw new Error(`seed-demo: ${message}`);
 }
@@ -91,7 +101,7 @@ export async function seedSampleProfile(id: string): Promise<void> {
     .from("profiles")
     .update({
       // A fictional sample member with an ordinary name, so the demo reads like a real account.
-      display_name: "Jordan Hayes",
+      display_name: sampleMemberName(),
       unit_system: "imperial",
       sex: "male",
       // 28 years old (fictional sample member).

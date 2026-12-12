@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PreviewVersion } from "@/components/demo/preview-version";
 import { GUIDE, GUIDE_SEPARATE_FLOWS, GUIDE_TAGS, type GuideTag } from "@/lib/demo/guide";
-import { isDemoMode } from "@/server/demo";
+import { demoAdminAccount, isDemoMode } from "@/server/demo";
 
 export const metadata = { title: "Test guide" };
 
@@ -78,6 +78,22 @@ export default function PreviewGuidePage() {
           </ul>
         </section>
       ))}
+      {demoAdminAccount() && (
+        <section aria-labelledby="guide-admin" className="space-y-2 rounded-2xl border border-border bg-card p-4" data-testid="guide-admin">
+          <h2 id="guide-admin" className="font-display text-lg font-bold uppercase text-gold">
+            Administrator (separate demo account)
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Signs you out of the sample member and into a separate demo administrator. Admin tools first ask for a code from an
+            authenticator app (Apple Passwords, Google Authenticator): the first time, scan the code shown there; after that,
+            enter the 6-digit code each time. Opening the preview&apos;s address again returns to the sample member.
+          </p>
+          {/* A plain link (a full page load): the address signs in on the server and is never prefetched. */}
+          <a href="/demo/enter-admin" className="inline-flex min-h-11 items-center font-semibold text-gold-highlight underline-offset-4 hover:underline" data-testid="guide-admin-link">
+            Open the admin dashboards as the demo administrator
+          </a>
+        </section>
+      )}
       <section aria-labelledby="guide-flows" className="space-y-2 rounded-2xl border border-border bg-card p-4">
         <h2 id="guide-flows" className="font-display text-lg font-bold uppercase text-gold">
           Onboarding and account creation

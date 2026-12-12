@@ -46,7 +46,8 @@ function keyIn(env: Env): string {
 
 /** Is live AI switched on in this preview (for the founder's account only)? */
 export function previewLiveAiOn(env: Env = process.env): boolean {
-  return demoModeOn(env) && env.PREVIEW_LIVE_AI === PREVIEW_LIVE_AI_SWITCH && keyIn(env) !== "" && ACCOUNT_ID.test(env.PREVIEW_LIVE_AI_USER_ID ?? "");
+  // PREVIEW_AI_SIMULATED_ONLY=1 (the owner's demo codespace) keeps every reply simulated whatever else is set.
+  return demoModeOn(env) && env.PREVIEW_AI_SIMULATED_ONLY !== "1" && env.PREVIEW_LIVE_AI === PREVIEW_LIVE_AI_SWITCH && keyIn(env) !== "" && ACCOUNT_ID.test(env.PREVIEW_LIVE_AI_USER_ID ?? "");
 }
 
 /** The preview's provider key: only while live AI is switched on, otherwise "". Server only. */

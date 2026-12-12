@@ -19,12 +19,15 @@ import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { signupAcceptances } from "@/lib/legal/versions";
-import { resetSampleAccount, seedSampleData, seedSampleProfile, setSeedClient } from "@/server/demo-seed";
+import { resetSampleAccount, sampleMemberName, seedSampleData, seedSampleProfile, setSeedClient } from "@/server/demo-seed";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const EMAIL = process.env.DEMO_ACCOUNT_EMAIL || "sample-member@demo.narrowgatefitness.invalid";
 const CREDENTIALS_FILE = process.env.DEMO_CREDENTIALS_FILE || ".demo-credentials.local";
+// The separate demo administrator (DEMO_ADMIN_ACCOUNT=on, the owner's demo codespace only): a demo account with the
+// admin role and no sample history. Admin tools still need its authenticator code (migration 085, /admin/mfa).
+const ADMIN_EMAIL = "demo-administrator@demo.narrowgatefitness.invalid";
 
 let db: SupabaseClient;
 
@@ -85,12 +88,30 @@ async function createMember(password: string): Promise<string> {
     password,
     email_confirm: true,
     app_metadata: { demo: true },
-    user_metadata: { display_name: "Jordan Hayes", legal_acceptances: signupAcceptances() },
+    user_metadata: { display_name: sampleMemberName(), legal_acceptances: signupAcceptances() },
   });
   if (error || !data.user) fail(`creating the demo account: ${error?.message}`);
   const id = data.user.id;
   await seedSampleProfile(id);
   return id;
+}
+
+// ---------- The demo administrator
+
+async function createAdministrator(password: string): Promise<void> {
+  const { data, error } = await db.auth.admin.createUser({
+    email: ADMIN_EMAIL,
+    password,
+    email_confirm: true,
+    app_metadata: { demo: true },
+    user_metadata: { display_name: "Demo Administrator", legal_acceptances: signupAcceptances() },
+  });
+  if (error || !data.user) fail(`creating the demo administrator: ${error?.message}`);
+  const { error: pErr } = await db
+    .from("profiles")
+    .update({ display_name: "Demo Administrator", role: "admin", timezone: "America/New_York", onboarding_completed_at: new Date().toISOString() })
+    .eq("id", data.user.id);
+  if (pErr) fail(`demo administrator profile: ${pErr.message}`);
 }
 
 async function main() {
@@ -121,9 +142,16 @@ async function main() {
   const password = process.env.DEMO_ACCOUNT_PASSWORD || `${randomBytes(18).toString("base64url")}aZ9`;
   const userId = await createMember(password);
   const { sessions, discipleship } = await seedSampleData(userId);
+  let adminLines = "";
+  if (process.env.DEMO_ADMIN_ACCOUNT === "on") {
+    const adminPassword = process.env.DEMO_ADMIN_PASSWORD || `${randomBytes(18).toString("base64url")}aZ9`;
+    await createAdministrator(adminPassword);
+    adminLines = `DEMO_ADMIN_EMAIL=${ADMIN_EMAIL}\nDEMO_ADMIN_PASSWORD=${adminPassword}\n`;
+    console.log("seed-demo: demo administrator ready (admin tools ask for an authenticator code first).");
+  }
   writeFileSync(
     CREDENTIALS_FILE,
-    `# Demo sign-in for the sample account (local file, never commit it). Created ${new Date().toISOString()}\nDEMO_ACCOUNT_EMAIL=${EMAIL}\nDEMO_ACCOUNT_PASSWORD=${password}\n`,
+    `# Demo sign-in for the sample account (local file, never commit it). Created ${new Date().toISOString()}\nDEMO_ACCOUNT_EMAIL=${EMAIL}\nDEMO_ACCOUNT_PASSWORD=${password}\n${adminLines}`,
     { mode: 0o600 },
   );
   // The private preview shows Biblical AI with simulated answers (demo mode never calls an AI provider). Only when the

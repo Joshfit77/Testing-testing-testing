@@ -52,7 +52,7 @@ async function setPlan(page: Page, plan: "free" | "pro") {
 
 test("the preview's address opens Home as the sample member, with no sign-in", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Jordan/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: JORDAN })).toBeVisible();
   // The test guide is one tap from every screen.
   await page.getByTestId("demo-guide-link").click();
   await page.waitForURL(/\/preview-guide/);
@@ -284,7 +284,9 @@ test("the AI coach answers a question, and says the answer is simulated", async 
  * Found in the owner's second and third use (2026-12-01): the preview opened on Create account with no way on to
  * Home. Every way of arriving that isn't a deliberate sign-out has to end on the sample member's Home.
  */
-const JORDAN = /^Good (morning|afternoon|evening), Jordan/;
+// The sample member's first name: "Jordan" unless the preview was given another (DEMO_MEMBER_NAME, the owner's demo).
+const SAMPLE_FIRST_NAME = (process.env.DEMO_MEMBER_NAME ?? "").trim().split(/\s+/)[0] || "Jordan";
+const JORDAN = new RegExp(`^Good (morning|afternoon|evening), ${SAMPLE_FIRST_NAME}`);
 async function onJordansHome(page: Page) {
   await page.waitForURL(/\/home/, { timeout: 30_000 });
   await page.waitForLoadState("load");

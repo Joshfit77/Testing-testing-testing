@@ -401,7 +401,7 @@ test.describe("demo flows", () => {
     await page.waitForURL(/\/login/);
     await page.getByRole("button", { name: "Explore with sample data" }).click();
     await page.waitForURL(/\/home/);
-    await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Jordan/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: new RegExp(`^Good (morning|afternoon|evening), ${(process.env.DEMO_MEMBER_NAME ?? "").trim().split(/\s+/)[0] || "Jordan"}`) })).toBeVisible();
   });
 
   test("Create account: the form registers a member, onboarding runs, and Home opens with their name", async ({ page }) => {

@@ -32,6 +32,12 @@ jobs:
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The owner's demo branch: the same settings as its codespace (.devcontainer/devcontainer.json containerEnv), so
+    # this check runs the demo exactly as the owner gets it (docs/demo-2026-12/OWNER_DEMO.md).
+    env:
+      DEMO_MEMBER_NAME: Josh
+      DEMO_ADMIN_ACCOUNT: "on"
+      PREVIEW_AI_SIMULATED_ONLY: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +65,15 @@ jobs:
           node scripts/preview/check-build.mjs .next --strict
           grep "build check:" .preview/build.log
           if grep -q "missing from a screen's list" .preview/build.log; then echo "::warning::The first build was faulty and the preview made it again by itself"; fi
+      - name: The owner's demo keeps every AI reply simulated
+        run: grep PREVIEW_AI_SIMULATED_ONLY .preview/live-ai
+      - name: The owner's demo (greeting by name, the separate demo administrator and its authenticator check, every admin dashboard)
+        env:
+          E2E_DEMO: "1"
+          E2E_PREVIEW: "1"
+          E2E_WEBKIT: "1"
+          E2E_BASE_URL: http://localhost:3500
+        run: npx playwright test e2e/owner-demo.spec.ts --project=mobile
       - name: Tour every screen and the main journeys (Chromium and WebKit at iPhone size)
         env:
           E2E_DEMO: "1"

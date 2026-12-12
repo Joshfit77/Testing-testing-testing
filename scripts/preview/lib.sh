@@ -175,6 +175,12 @@ preview_live_ai() {
     echo "off (simulated replies): not running in a codespace" > .preview/live-ai
     return 0
   fi
+  # The owner's demo codespace (.devcontainer/devcontainer.json on the demo branch) keeps every reply simulated, whatever
+  # secrets the codespace was given: no AI provider is called and nothing is spent.
+  if [ "${PREVIEW_AI_SIMULATED_ONLY:-}" = "1" ]; then
+    echo "off (simulated replies): this demo keeps every AI reply simulated (PREVIEW_AI_SIMULATED_ONLY)" > .preview/live-ai
+    return 0
+  fi
   if [ -z "$(printf '%s' "${PREVIEW_ANTHROPIC_API_KEY:-}" | tr -d '[:space:]')" ]; then
     echo "off (simulated replies): no PREVIEW_ANTHROPIC_API_KEY Codespaces secret in this codespace" > .preview/live-ai
     return 0
@@ -211,6 +217,11 @@ write_app_env() {
       echo "MEMORY_ENCRYPTION_KEY=$(cat .preview/memory.key)"
       echo "DEMO_ACCOUNT_EMAIL=${DEMO_ACCOUNT_EMAIL}"
       echo "DEMO_ACCOUNT_PASSWORD=${DEMO_ACCOUNT_PASSWORD}"
+      # The separate demo administrator, when the seed made one (DEMO_ADMIN_ACCOUNT=on): /demo/enter-admin uses it.
+      if [ -n "${DEMO_ADMIN_EMAIL:-}" ] && [ -n "${DEMO_ADMIN_PASSWORD:-}" ]; then
+        echo "DEMO_ADMIN_EMAIL=${DEMO_ADMIN_EMAIL}"
+        echo "DEMO_ADMIN_PASSWORD=${DEMO_ADMIN_PASSWORD}"
+      fi
       # The run map's street-map background, in the private preview only (docs/premium-ux/MAP-PROVIDERS.md: OpenFreeMap,
       # free and key-less; production needs the owner's approval). Unreachable, the route is still drawn.
       echo "NEXT_PUBLIC_MAP_STYLE_URL=${PREVIEW_MAP_STYLE_URL-https://tiles.openfreemap.org/styles/dark}"
