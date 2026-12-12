@@ -20,6 +20,8 @@ Prepared 10 December 2026 for the 12 December consultation with Todd and Jon. It
 | [FINANCIAL.md](./FINANCIAL.md) | What is paid today, unit costs (measured vs projected), store and payment fees, cost controls, projections |
 | [DEVELOPER_SETUP.md](./DEVELOPER_SETUP.md) | Run and test locally with isolated credentials |
 | [BRANCHES.md](./BRANCHES.md) | The 55 branches, the proposed structure (main, develop, preview, release candidates) and a cleanup plan awaiting approval |
+| [MIGRATIONS.md](./MIGRATIONS.md) | Every database migration in order with its purpose, and rules for applying them |
+| [ENVIRONMENT.md](./ENVIRONMENT.md) | Every environment variable the code reads (names only), whether it is secret, public or a setting, and where it is read |
 | [REPOSITORY_PRIVACY.md](./REPOSITORY_PRIVACY.md) | Making the repository private safely; whether the public sealed evaluation sets need replacing |
 | [CONSULTATION_AGENDA.md](./CONSULTATION_AGENDA.md) | The two-hour agenda, the ownership split and the 10 questions |
 
