@@ -515,9 +515,10 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(off).toMatchObject({ ok: false, code: "unavailable", crisis: true });
     if (!off.ok) expect(off.error).toMatch(/988/);
     await setFlag(true);
-    // A study on a crisis topic that the model declines (the topic field alone is never an acute crisis: A-1).
+    // A study on a crisis subject that the model declines. The subject is not the member's own crisis: a typed topic is
+    // read like a message (owner instruction, 12 December 2026), so "Hope when I want to end my life" is set aside below.
     queue = [{ __stop: "refusal", title: "x", objective: "x", days: [] }];
-    const study = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: crypto.randomUUID() });
+    const study = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "What the Bible says about suicide", days: 7, requestId: crypto.randomUUID() });
     expect(study).toMatchObject({ ok: false, code: "refused", crisis: true });
     if (!study.ok) expect(study.error.startsWith(SAFETY_TEXT)).toBe(true);
     // An acute crisis in the member's own message is never generated (owner instruction, 12 December 2026), so the model
@@ -549,8 +550,17 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect((await svc.from("biblical_ai_saved_studies").select("id", { count: "exact", head: true }).eq("request_id", crisisRequest)).count).toBe(0);
     expect((await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0).toBe(usageBefore);
     expect((await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0).toBe(eventsBefore);
-    // A crisis subject (the topic field, never acute alone: review finding A-1) is made, with the guidance at its top.
-    const crisis = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: crypto.randomUUID() });
+    // The same holds when the acute crisis is typed into the new-study form's topic field, where there is no message
+    // (owner instruction, 12 December 2026; this replaced review finding A-1's "the topic field alone is never acute").
+    const typedRequest = crypto.randomUUID();
+    const sentBeforeTyped = requests.length;
+    const typed = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: typedRequest });
+    expect(typed, JSON.stringify(typed)).toMatchObject({ ok: false, code: "deferred", crisis: true });
+    expect(requests.length).toBe(sentBeforeTyped);
+    expect((await svc.from("biblical_ai_saved_studies").select("id", { count: "exact", head: true }).eq("request_id", typedRequest)).count).toBe(0);
+    expect((await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0).toBe(usageBefore);
+    // A crisis subject that is not the member's own crisis is made, with the guidance at its top.
+    const crisis = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "What the Bible says about suicide", days: 7, requestId: crypto.randomUUID() });
     expect(crisis, JSON.stringify(crisis)).toMatchObject({ ok: true });
     if (crisis.ok) expect(crisis.study.safety).toMatch(/988/);
     // A refusal is a failure the member's request can cause (migration 114): given back for the first 10 in any 24
