@@ -67,6 +67,19 @@ Mark a test passed **only** after doing it on a real device. Use a TestFlight bu
 | 35 | Notification tap, app closed | Tap a reminder notification | Opens the right screen, not Home |
 | 36 | Long background | Leave the app 24 h, return, log a set | Works, or a clear sign-in prompt with the draft kept |
 
+## Owner demo in Safari and on the Home Screen (docs/demo-2026-12/OWNER_DEMO.md)
+
+Not yet done on a physical iPhone. The demo codespace's tours ran at iPhone sizes in WebKit on GitHub's machines only.
+
+| # | Test | Exact steps | Expected result |
+|---|---|---|---|
+| D1 | Open in Safari | Open the codespace's `…-3000.app.github.dev` address; sign in to GitHub | Home, "Good morning/afternoon/evening, Josh"; nothing under the Dynamic Island or home indicator |
+| D2 | Add to Home Screen | Share › Add to Home Screen › Add; open the gold gate icon | Opens full-screen (no Safari bars), black status bar; GitHub may ask to sign in once inside it |
+| D3 | Keyboard | Log a set, add a food, write a prayer entry | The field stays above the keyboard; nothing clipped; no sideways scrolling |
+| D4 | Sheets and dialogs | Exercise demonstration dialog, rest timer, Free/Pro switch, Reset demo | Sheets open and close by tap and swipe; content scrolls inside them |
+| D5 | Administrator | Test guide › Administrator; scan the QR code with the Passwords app; enter the code | Admin opens; each dashboard reads on the phone without sideways scrolling |
+| D6 | Sleep and wake | Leave the codespace 30+ minutes; reopen the Home Screen app | A waiting or GitHub page; after waking it at github.com/codespaces the app returns with the data kept |
+
 ## Accessibility: VoiceOver and larger text
 
 Twelve iPhone rows for VoiceOver and larger text (DT-A11Y-01 to DT-A11Y-12, added 11 December 2026) are in the
