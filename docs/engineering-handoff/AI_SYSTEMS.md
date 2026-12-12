@@ -487,6 +487,7 @@ flowchart TD
   CT --> G
   G --> OUT[Reply streamed sentence by sentence after checks; proposals need member confirmation]
   OUT --> SAVE[Save messages; finalize metering]
+  SAVE --> FU[Suggested follow-ups worked out on the server and sent with the reply; the rules safety screen never ships to the browser]
   MODE -->|plan| PD[Program draft on larger model, library-only exercises, reviewed plan card checked in code]
   PD --> SAVE
 ```

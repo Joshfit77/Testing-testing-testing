@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SAFETY_NOTICES } from "@/lib/coach/safety-screen";
+import { followUpsForMessages } from "@/server/coach-follow-ups";
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -28,6 +29,7 @@ const show = (messages: Message[]) =>
     <CoachChat
       conversationId="6f1c2a4e-0000-4000-8000-000000000099"
       initialMessages={messages}
+      initialFollowUps={followUpsForMessages(messages)}
       initialQuestion=""
       enabled
       disabledReason={null}
@@ -38,7 +40,8 @@ const show = (messages: Message[]) =>
   );
 
 /**
- * Suggested follow-ups in the chat (F-3): none while one of the member's two messages before the latest raised an urgent
+ * Suggested follow-ups in the chat, worked out on the server (N-2) as the coach page does for a reopened conversation
+ * (F-3): none while one of the member's two messages before the latest raised an urgent
  * or hold-draft topic, even when the latest reply carries no notice (a physical notice is shown once).
  */
 describe("coach chat follow-up suggestions after an earlier safety topic", () => {
@@ -63,5 +66,13 @@ describe("coach chat follow-up suggestions after an earlier safety topic", () =>
   it("an earlier allergy alone doesn't stop them", () => {
     show(chat(["I'm allergic to peanuts", "Noted."], ["How much protein should I eat?", "About 1.6 g per kg."]));
     expect(screen.getByTestId("coach-follow-ups")).toBeTruthy();
+  });
+
+  it("shows only what the server sent", () => {
+    const [asked, reply] = chat(["How should I progress my bench?", "Add 2.5 kg."]);
+    render(
+      <CoachChat conversationId="6f1c2a4e-0000-4000-8000-000000000099" initialMessages={[asked!, reply!]} initialFollowUps={["Server suggestion"]} initialQuestion="" enabled disabledReason={null} canGeneratePlans={false} usage={{ used: 1, limit: 100 }} exerciseNames={{}} />,
+    );
+    expect(screen.getByTestId("coach-follow-ups").textContent).toBe("Server suggestion");
   });
 });

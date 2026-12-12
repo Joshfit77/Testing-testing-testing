@@ -22,6 +22,7 @@ import { usd } from "@/lib/domain/ai-economics";
 import { Notice } from "@/components/common/states";
 import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 import { answerSourceFor, liveAiAllowed } from "@/server/services/ai-live-testers";
+import { followUpsForMessages } from "@/server/coach-follow-ups";
 
 export const metadata = { title: "AI Coach" };
 
@@ -260,6 +261,7 @@ export default async function CoachPage({
           <CoachChat
             conversationId={selected}
             initialMessages={(msgs ?? []) as ChatMessage[]}
+            initialFollowUps={followUpsForMessages((msgs ?? []) as ChatMessage[])}
             initialQuestion={selected ? "" : (sp.q ?? "").slice(0, 500)}
             enabled={!disabledReason}
             disabledReason={disabledReason}

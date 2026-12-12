@@ -24,6 +24,7 @@ import { getLegacyAiTerms } from "@/server/services/billing";
 import { isFlagEnabled } from "@/server/flags";
 import { rateLimit } from "@/server/rate-limit";
 import { logError, logInfo } from "@/server/log";
+import { followUpsAfterReply } from "@/server/coach-follow-ups";
 import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
 import { anthropicBaseUrl } from "@/server/test-overrides";
 import { addUsage, costMicros, EXPECTED_COST_MICROS, expectedCostMicros, noCacheCostMicros, receivedUsage, REQUEST_CEILING_MICROS, roundOutputBudget, tokenUsage, totalInputTokens, ZERO_USAGE, type ProviderUsage, type TokenUsage } from "@/lib/domain/ai-economics";
@@ -504,6 +505,11 @@ export interface CoachTurnResult {
   userMessage: CoachMessage;
   assistantMessage: CoachMessage;
   usage: { used: number; limit: number };
+  /**
+   * Suggested follow-up questions to show under the reply (N-2: worked out here, so the rule and the safety screen it
+   * reads stay on the server). Empty after a message the screen treats as careful, or under a reply with a notice.
+   */
+  followUps: string[];
 }
 
 /** Streamed progress for the chat UI. */
@@ -740,7 +746,7 @@ const REQUEST_ABANDONED_MS = 4 * 60_000;
  * is still being answered; a question left unanswered for longer than any request can run is removed, so the retry
  * is answered afresh (and charged once, as the abandoned attempt gave its reservation back or never made one).
  */
-async function replayRequest(supabase: SupabaseClient, userId: string, plan: Plan, requestId: string): Promise<CoachTurnResult | null> {
+async function replayRequest(supabase: SupabaseClient, userId: string, plan: Plan, requestId: string): Promise<Omit<CoachTurnResult, "followUps"> | null> {
   const columns = "id, role, content, proposal, proposal_status, created_at, conversation_id";
   const { data: rows, error } = await supabase.from("ai_messages").select(columns).eq("user_id", userId).eq("request_id", requestId);
   if (error) throw error;
@@ -838,7 +844,8 @@ export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResul
   const timer = new TurnTimer();
   const held = { screen: screenCoachMessage(params.message) };
   try {
-    return await screenedCoachTurn(params, held, timer);
+    const result = await screenedCoachTurn(params, held, timer);
+    return { ...result, followUps: await followUpsAfterReply(params.supabase, params.userId, result.conversationId, result.assistantMessage) };
   } catch (err) {
     throw turnError(err, held.screen.notice);
   }
@@ -860,7 +867,7 @@ export function turnError(err: unknown, notice: string | null): unknown {
   return new AiError("server", noticeThenError(notice, "Something went wrong. Please try again."));
 }
 
-async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }, timer: TurnTimer): Promise<CoachTurnResult> {
+async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }, timer: TurnTimer): Promise<Omit<CoachTurnResult, "followUps">> {
   const { supabase, userId, plan, message } = params;
   const requestId = params.requestId ?? null;
   const onEvent = params.onEvent ?? (() => {});

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { AlertTriangle, Bot, Check, CheckCircle2, ClipboardList, Copy, Loader2, RotateCcw, Search, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -35,7 +35,6 @@ export function newRequestId(): string {
 import { Markdown } from "./markdown";
 import { SuggestionCard } from "./suggestion-card";
 import { CoachFeedback } from "./coach-feedback";
-import { followUpSuggestions } from "@/lib/coach/follow-ups";
 
 export interface ChatMessage {
   id: string;
@@ -49,6 +48,8 @@ export interface ChatMessage {
 interface Props {
   conversationId: string | null;
   initialMessages: ChatMessage[];
+  /** Suggested follow-ups under the last reply, worked out on the server (N-2); each new reply brings its own. */
+  initialFollowUps?: string[];
   initialQuestion: string;
   enabled: boolean;
   disabledReason: string | null;
@@ -306,13 +307,15 @@ type StreamEvent =
   | { type: "tool"; name: string; label: string }
   | { type: "text"; delta: string }
   | { type: "reset" }
-  | { type: "done"; result: { conversationId: string; userMessage: ChatMessage; assistantMessage: ChatMessage; usage: { used: number; limit: number } } }
+  | { type: "done"; result: { conversationId: string; userMessage: ChatMessage; assistantMessage: ChatMessage; usage: { used: number; limit: number }; followUps?: string[] } }
   | { type: "error"; message?: string };
 
-function CoachChatView({ conversationId: initialId, initialMessages, initialQuestion, enabled, disabledReason, canGeneratePlans, usage: initialUsage, advanced, exerciseNames, suggestions, memory, feedbackEnabled, readOnly = false, onCreated }: Props & { onCreated: (id: string) => void }) {
+function CoachChatView({ conversationId: initialId, initialMessages, initialFollowUps, initialQuestion, enabled, disabledReason, canGeneratePlans, usage: initialUsage, advanced, exerciseNames, suggestions, memory, feedbackEnabled, readOnly = false, onCreated }: Props & { onCreated: (id: string) => void }) {
   const router = useRouter();
   const [conversationId, setConversationId] = useState(initialId);
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
+  // The server's suggestions for the latest reply (N-2): the rule reads the safety screen, which stays on the server.
+  const [serverFollowUps, setServerFollowUps] = useState<string[]>(initialFollowUps ?? []);
   // The unsent message is a draft on this device (per user and conversation): it survives tab switches,
   // reloads and failed sends (429/500/offline) until the coach has replied.
   const draftKey = `coach.input.${conversationId ?? "new"}`;
@@ -334,20 +337,14 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
   const [status, setStatus] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const starters = suggestions?.length ? suggestions : DEFAULT_SUGGESTIONS;
-  // Follow-ups under the latest reply only (a fixed rule, no AI call): none while sending, on error, or read-only, and
-  // none while the server's screen treats the turn as careful because of the member's latest message or the two before
-  // it (F-3). Worked out again when the messages change, not on every keystroke: the rule reads up to three messages.
-  const followUps = useMemo(() => {
-    const lastReply = messages.at(-1);
-    if (sending || error || !enabled || readOnly || lastReply?.role !== "assistant" || lastReply.id.startsWith("tmp-")) return [];
-    const asked = messages.filter((m) => m.role === "user").map((m) => m.content);
-    return followUpSuggestions({
-      userMessage: asked.at(-1) ?? "",
-      earlierMessages: asked.slice(-3, -1),
-      proposal: lastReply.proposal ? (isCoachProposal(lastReply.proposal) ? "change" : lastReply.proposal_status === "proposed" ? "plan" : null) : null,
-      reply: lastReply.content,
-    });
-  }, [messages, sending, error, enabled, readOnly]);
+  // Follow-ups under the latest reply only, as the server worked them out (none after a message its screen treats as
+  // careful, F-3): none while sending, on error, or read-only, and none once a drafted program under the reply has
+  // been applied or dismissed (they were about changing that draft).
+  const lastReply = messages.at(-1);
+  const followUps =
+    sending || error || !enabled || readOnly || lastReply?.role !== "assistant" || lastReply.id.startsWith("tmp-") || (lastReply.proposal && !isCoachProposal(lastReply.proposal) && lastReply.proposal_status !== "proposed")
+      ? []
+      : serverFollowUps;
   // The same rule the server uses, so the member sees what a program draft costs before sending one.
   const draftingProgram = canGeneratePlans && detectProgramRequest(input);
   const pendingKey = "coach.pending";
@@ -382,6 +379,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
     clearDraft(userId, pendingKey);
     retryRef.current = null;
     setMessages((m) => [...m.filter((x) => x.id !== optimisticId), json.userMessage, json.assistantMessage]);
+    setServerFollowUps(json.followUps ?? []);
     setUsage(json.usage);
     if (!conversationId) {
       setConversationId(json.conversationId);
@@ -399,6 +397,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialQues
     setDraft("");
     setNotice(null);
     setActivity([]);
+    setServerFollowUps([]);
     setStatus("Thinking…");
     const optimistic: ChatMessage = { id: `tmp-${Date.now()}`, role: "user", content: message, proposal: null, proposal_status: null, created_at: new Date().toISOString() };
     setMessages((m) => [...m, optimistic]);

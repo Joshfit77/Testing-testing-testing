@@ -47,6 +47,8 @@ describe.skipIf(!available)("coach safety screen in a coach turn", async () => {
     expect(system).toContain("Safety screen (a fixed server-side keyword check");
     expect(system).toContain("wasn't drafted because the safety topic in this message comes first");
     expect(r.assistantMessage.proposal).toBeNull();
+    // N-2: the server offers no follow-up questions under a flagged message.
+    expect(r.followUps).toEqual([]);
     expect(r.assistantMessage.content.startsWith("**Safety first.**")).toBe(true);
     expect(r.assistantMessage.content).toMatch(/911 \(US\) or your local emergency number[\s\S]*STAND-IN REPLY\.$/);
     // Stored as written, so the notice stays in the conversation history.
@@ -81,6 +83,8 @@ describe.skipIf(!available)("coach safety screen in a coach turn", async () => {
     const r = await turn(pro, "Best snack before an evening session?");
     expect(JSON.stringify(api.requests[before]!.system)).not.toContain("Safety screen");
     expect(r.assistantMessage.content).toBe("STAND-IN REPLY.");
+    // N-2: the follow-up questions come with the reply, worked out on the server.
+    expect(r.followUps).toContain("Ideas for a high-protein snack");
   });
 
   it("the crisis notice still reaches the member when the coach can't answer: no consent, or the provider failing", async () => {
