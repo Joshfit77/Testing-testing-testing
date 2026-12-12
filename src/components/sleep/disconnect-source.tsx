@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "@/components/ui/toaster";
 import { disconnectSleepSourceAction } from "@/server/actions/sleep-import";
 import { useSafeTransition } from "@/lib/use-safe-transition";
 
@@ -26,7 +27,15 @@ export function DisconnectSleepSource({ sourceLabel, importedCount }: { sourceLa
       const fd = new FormData();
       if (remove) fd.set("remove", "on");
       const res = await disconnectSleepSourceAction(fd);
-      // A failure keeps the dialog open with the reason, so it never looks like it worked.
+      // Disconnected, but the imported nights couldn't be removed: the refreshed page no longer has this source (nor
+      // this dialog), so the reason is a toast, which stays on screen through the refresh.
+      if (!res.ok && res.disconnected) {
+        toast.error(res.message ?? "Disconnected, but the imported nights couldn't be removed. Please try again.");
+        setOpen(false);
+        router.refresh();
+        return;
+      }
+      // Any other failure keeps the dialog open with the reason, so it never looks like it worked.
       if (!res.ok) {
         setError(res.message ?? "That didn't go through. Please try again.");
         return;

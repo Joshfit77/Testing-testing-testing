@@ -357,14 +357,21 @@ export function buildPrepPlan(entries: PrepEntry[], recipes: ReadonlyMap<string,
  * the one with the later start date wins (as on the planner screen), so a day's meals are never counted twice.
  */
 export function entriesForWeek<E extends { date: string }>(plans: { start_date: string; days: number; entries: E[] }[], weekStart: string, days = PREP_WEEK_DAYS): E[] {
-  const sorted = [...plans].sort((a, b) => (a.start_date < b.start_date ? 1 : a.start_date > b.start_date ? -1 : 0));
+  // Walks the plans' entries rather than the days, so the work grows with what is planned, not with the range asked for.
+  const sorted = [...plans]
+    .map((p) => ({ plan: p, end: addDays(p.start_date, p.days) }))
+    .sort((a, b) => (a.plan.start_date < b.plan.start_date ? 1 : a.plan.start_date > b.plan.start_date ? -1 : 0));
   const out: E[] = [];
-  for (let i = 0; i < days; i++) {
-    const date = addDays(weekStart, i);
-    const plan = sorted.find((p) => p.start_date <= date && date < addDays(p.start_date, p.days));
-    if (plan) out.push(...plan.entries.filter((e) => e.date === date));
+  for (const { plan } of sorted) {
+    for (const e of plan.entries) {
+      const offset = daysBetween(weekStart, e.date);
+      if (!(offset >= 0 && offset < days)) continue;
+      const covering = sorted.find((p) => p.plan.start_date <= e.date && e.date < p.end);
+      if (covering?.plan === plan) out.push(e);
+    }
   }
-  return out;
+  // By date; within a date, one plan contributes, in its own order (the sort is stable).
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
 /** Reads the `freeze` search parameter: comma-separated batch keys. */

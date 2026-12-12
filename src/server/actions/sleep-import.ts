@@ -322,8 +322,10 @@ export async function setSleepImportEnabledAction(formData: FormData): Promise<v
 /**
  * Disconnect the health source: imports stop and the connection status clears. With `remove` on, every imported
  * session goes too (hand-entered and timer entries always stay). The phone's own health records are never touched.
+ * `disconnected` on a failure says the source is disconnected all the same (only removing the nights failed), so the
+ * screen no longer shows the source and the dialog that asked goes with it.
  */
-export async function disconnectSleepSourceAction(formData: FormData): Promise<ActionState> {
+export async function disconnectSleepSourceAction(formData: FormData): Promise<ActionState & { disconnected?: boolean }> {
   const user = await requireUser();
   const supabase = await getServerSupabase();
   const { error } = await supabase.from("profiles").update({ sleep_import_enabled: false, sleep_import_source: null, sleep_import_connected_at: null }).eq("id", user.id);
@@ -336,7 +338,7 @@ export async function disconnectSleepSourceAction(formData: FormData): Promise<A
     if (delErr) {
       logError("sleep.import.disconnect_delete", delErr);
       refresh();
-      return actionError("Disconnected, but the imported nights couldn't be removed. Please try again.");
+      return { ...actionError("Disconnected, but the imported nights couldn't be removed. Please try again."), disconnected: true };
     }
   }
   refresh();

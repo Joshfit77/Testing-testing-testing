@@ -106,13 +106,14 @@ describe("sleep: disconnect the health source", () => {
     db.state.respond = failOn("profiles");
     const res = await sleepImport.disconnectSleepSourceAction(form({ remove: "on" }));
     expect(res).toMatchObject({ ok: false, message: "Couldn't disconnect. Please try again." });
+    expect(res).not.toHaveProperty("disconnected");
     expect(db.ops.some((o) => o.table === "sleep_sessions")).toBe(false);
   });
 
   it("says so when the source disconnected but the imported nights couldn't be removed", async () => {
     db.state.respond = failOn("sleep_sessions");
     const res = await sleepImport.disconnectSleepSourceAction(form({ remove: "on" }));
-    expect(res).toMatchObject({ ok: false, message: "Disconnected, but the imported nights couldn't be removed. Please try again." });
+    expect(res).toMatchObject({ ok: false, message: "Disconnected, but the imported nights couldn't be removed. Please try again.", disconnected: true });
   });
 
   it("succeeds when both steps succeed", async () => {

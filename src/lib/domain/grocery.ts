@@ -13,6 +13,12 @@ import type { UnitSystem } from "./types";
  * with a note saying so, instead of guessing a conversion.
  */
 
+/**
+ * The longest date range one grocery list is built for, in days counting both ends. Meal plans run 1–14 days and the
+ * form defaults to the current plan, so this leaves room for a few plans in a row while keeping a request bounded.
+ */
+export const GROCERY_MAX_DAYS = 62;
+
 export interface GroceryInput {
   /** Ingredient identity, e.g. "usda:171287" or "name:egg". */
   key: string;

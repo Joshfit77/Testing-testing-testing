@@ -6,6 +6,9 @@ import { PHOTO_LIMITS } from "@/lib/domain/progress-photos";
  * PROGRESS-1: the overview listed only the newest 120 photos, with no way to reach older ones, although a member may
  * keep up to 500. The list is now paged ("Show older"): the first page stays small, and each step loads more, up to
  * the 500 quota, so every photo can be seen, compared and deleted. Rows only (the list signs URLs for whatever exists).
+ *
+ * Follow-up: a member with more than 500 photos (kept from before the quota) saw "Show older photos" at the quota for
+ * ever, each click reloading the same 500. At the quota there is no "older" link.
  */
 const available = await stackAvailable();
 const TOTAL = 130;
@@ -46,5 +49,23 @@ describe.skipIf(!available)("progress photos are paged so older photos can be re
     expect(photoShowCount("-5")).toBe(PHOTO_PAGE_SIZE);
     expect(photoShowCount("121")).toBe(PHOTO_PAGE_SIZE * 2);
     expect(photoShowCount("99999")).toBe(PHOTO_LIMITS.total);
+  });
+
+  it("with more photos than the quota, the list stops offering older photos once it shows the quota", async () => {
+    // Up to 501 photos: the quota is enforced on uploads, so a member can hold more from before it existed.
+    const extra = Array.from({ length: PHOTO_LIMITS.total + 1 - TOTAL }, (_, k) => {
+      const i = TOTAL + k;
+      return { user_id: member.id, storage_path: `${member.id}/paging-${i}.jpg`, taken_on: dayBefore(i), pose: "front" };
+    });
+    const { error } = await member.client.from("progress_photos").insert(extra);
+    if (error) throw error;
+
+    const belowQuota = await listProgressPhotos(member.client, member.id, photoShowCount(String(PHOTO_PAGE_SIZE * 4)));
+    expect(belowQuota.photos).toHaveLength(PHOTO_PAGE_SIZE * 4);
+    expect(belowQuota.hasMore).toBe(true);
+
+    const atQuota = await listProgressPhotos(member.client, member.id, photoShowCount(String(PHOTO_PAGE_SIZE * 5)));
+    expect(atQuota.photos).toHaveLength(PHOTO_LIMITS.total);
+    expect(atQuota.hasMore).toBe(false);
   });
 });

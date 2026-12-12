@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { actionError, actionOk, type ActionState } from "@/lib/action-state";
 import { addDays, daysBetween } from "@/lib/domain/dates";
-import { mergeGroceries, type GroceryInput } from "@/lib/domain/grocery";
+import { GROCERY_MAX_DAYS, mergeGroceries, type GroceryInput } from "@/lib/domain/grocery";
 import { entriesForWeek } from "@/lib/domain/meal-prep";
 import type { UnitSystem } from "@/lib/domain/types";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -14,7 +14,10 @@ import type { GroceryIngredient } from "@/server/services/recipes";
 /** Grocery list: generated from planned meals in a date range, plus items added by hand. */
 
 const uuid = z.string().uuid();
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date range.")
+  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "Choose a date range.");
 
 async function ctx() {
   const user = await requireUser();
@@ -38,6 +41,7 @@ export async function generateGroceryAction(input: unknown): Promise<ActionState
     const parsed = z
       .object({ from: isoDate, to: isoDate })
       .refine((v) => v.from <= v.to, "The end date must be on or after the start date.")
+      .refine((v) => daysBetween(v.from, v.to) + 1 <= GROCERY_MAX_DAYS, `Choose a range of up to ${GROCERY_MAX_DAYS} days.`)
       .safeParse(input);
     if (!parsed.success) return actionError(parsed.error.issues[0]?.message ?? "Choose a date range.");
     const { from, to } = parsed.data;

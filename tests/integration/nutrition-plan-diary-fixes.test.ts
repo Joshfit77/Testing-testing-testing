@@ -81,6 +81,30 @@ describe.skipIf(!available)("nutrition planner, grocery and diary fixes", () => 
     ]);
   });
 
+  it("grocery list: a range longer than 62 days is refused; a 62-day range still builds (uses the two plans above)", async () => {
+    const { generateGroceryAction } = await import("@/server/actions/grocery");
+    const before = await member.client.from("grocery_lists").select("from_date, to_date").eq("user_id", member.id).single();
+
+    // Oct 1 – Dec 2 is 63 days counting both ends; a span of thousands of years used to be walked a day at a time.
+    for (const to of ["2026-12-02", "9999-12-31"]) {
+      const res = await generateGroceryAction({ from: "2026-10-01", to });
+      expect(res.ok).toBe(false);
+      expect(res.message).toBe("Choose a range of up to 62 days.");
+    }
+    const after = await member.client.from("grocery_lists").select("from_date, to_date").eq("user_id", member.id).single();
+    expect(after.data).toEqual(before.data);
+
+    // Oct 1 – Dec 1 is 62 days: Nov 2 from plan A, Nov 3–9 from plan B.
+    const ok = await generateGroceryAction({ from: "2026-10-01", to: "2026-12-01" });
+    expect(ok.ok, ok.message).toBe(true);
+    expect(ok.message).toMatch(/from 8 planned meals/);
+    const { data: items } = await member.client.from("grocery_items").select("name, quantity, unit").eq("origin", "plan").order("name");
+    expect(items).toEqual([
+      { name: "Oats", quantity: 50, unit: "g" },
+      { name: "Rice", quantity: 700, unit: "g" },
+    ]);
+  });
+
   it("'Mark eaten' moves a planned meal into the day's logged meal of that type", async () => {
     const { markPlannedEatenAction, saveMealTemplateAction } = await import("@/server/actions/nutrition");
     const c = member.client;

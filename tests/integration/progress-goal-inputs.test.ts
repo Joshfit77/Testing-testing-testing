@@ -7,6 +7,10 @@ import { addDays } from "@/lib/domain/dates";
  * member had selected. A weigh-in 10 days ago vanished on the 7-day tab (the bodyweight goal showed no value and 0%),
  * and a member three weeks in with a 4-a-week goal read about 0.2 a week on the 1-year tab. Goal inputs now ignore the
  * range: the latest weigh-in ever, and workouts per week over the last four weeks (or since sign-up, if sooner).
+ *
+ * Follow-up: "since sign-up" read history recorded before the account (the demo member's seeded eight weeks, imported
+ * workouts) as none: the demo showed "Train 4 days a week" at 0 while "Per week" said about 3.5. The window now starts
+ * at the earlier of sign-up and the first completed workout.
  */
 const available = await stackAvailable();
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -17,6 +21,7 @@ describe.skipIf(!available)("overview goal inputs do not depend on the chart ran
   const svc = serviceClient();
   let newcomer: TestUser;
   let regular: TestUser;
+  let imported: TestUser;
 
   const workouts = async (u: TestUser, days: string[]) => {
     const { error } = await svc.from("workout_sessions").insert(
@@ -26,7 +31,7 @@ describe.skipIf(!available)("overview goal inputs do not depend on the chart ran
   };
 
   beforeAll(async () => {
-    [newcomer, regular] = await Promise.all([createTestUser("goal-new"), createTestUser("goal-regular")]);
+    [newcomer, regular, imported] = await Promise.all([createTestUser("goal-new"), createTestUser("goal-regular"), createTestUser("goal-imported")]);
     // Newcomer: joined 20 days ago (three weeks including today), weighed in 10 days ago, 12 workouts since joining.
     const { error } = await newcomer.client.from("weight_entries").insert({ user_id: newcomer.id, recorded_on: addDays(TODAY, -10), weight_kg: 80 });
     if (error) throw error;
@@ -38,10 +43,12 @@ describe.skipIf(!available)("overview goal inputs do not depend on the chart ran
     ]);
     if (wErr) throw wErr;
     await workouts(regular, [...Array.from({ length: 8 }, (_, i) => addDays(TODAY, -3 * i)), ...Array.from({ length: 20 }, (_, i) => addDays(TODAY, -60 - 2 * i))]);
+    // Account made today, with eight weeks of history from before it: every other day, 14 of them in the last four weeks.
+    await workouts(imported, Array.from({ length: 28 }, (_, i) => addDays(TODAY, -1 - 2 * i)));
   });
   afterAll(async () => {
-    await svc.from("workout_sessions").delete().in("user_id", [newcomer.id, regular.id]);
-    await Promise.all([deleteTestUser(newcomer), deleteTestUser(regular)]);
+    await svc.from("workout_sessions").delete().in("user_id", [newcomer.id, regular.id, imported.id]);
+    await Promise.all([deleteTestUser(newcomer), deleteTestUser(regular), deleteTestUser(imported)]);
   });
 
   it("the latest weigh-in counts even when it is older than the selected range", async () => {
@@ -51,6 +58,10 @@ describe.skipIf(!available)("overview goal inputs do not depend on the chart ran
 
   it("workouts per week are measured over the time since sign-up, not a year the member wasn't here for", async () => {
     expect((await loadGoalInputs(newcomer.client, newcomer.id, { today: TODAY, tz: "UTC", joinedOn: addDays(TODAY, -20) })).workoutsPerWeek).toBe(4);
+  });
+
+  it("workouts recorded before the account was made count: the window starts at the first workout when that is earlier", async () => {
+    expect((await loadGoalInputs(imported.client, imported.id, { today: TODAY, tz: "UTC", joinedOn: TODAY })).workoutsPerWeek).toBe(3.5);
   });
 
   it("for a long-time member, workouts per week are over the last four weeks", async () => {

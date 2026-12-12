@@ -102,6 +102,17 @@ export function BiblicalAiChat(props: {
   const stopReason = useRef<"cancel" | "timeout" | "reset" | null>(null);
   /** Set synchronously while a request is being sent, so a double tap can't send it twice. */
   const inFlight = useRef(false);
+  /**
+   * Which study-request screening is current. Starting a new conversation or opening another one moves it on, so a
+   * screening that finishes afterwards is dropped instead of sending into, or offering a study in, the conversation
+   * the member left.
+   */
+  const screenToken = useRef(0);
+  const dropScreening = () => {
+    screenToken.current += 1;
+    inFlight.current = false;
+    setScreening(false);
+  };
   const back = conversationId ? `${CHAT_PATH}?c=${conversationId}` : CHAT_PATH;
 
   // Another conversation opened on this screen (History, Back or Forward): show it. The conversation this chat itself
@@ -117,6 +128,7 @@ export function BiblicalAiChat(props: {
       setFailed(null);
       setStudyOffer(null);
       cancelled.current = null;
+      if (screening) dropScreening();
     }
   }
 
@@ -266,15 +278,17 @@ export function BiblicalAiChat(props: {
     if (inFlight.current) return;
     inFlight.current = true;
     setScreening(true);
+    const token = ++screenToken.current;
     let crisis = false;
     try {
       crisis = (await screenStudyRequestAction({ message: q, conversationId })).crisis;
     } catch {
       // Not reachable: the offer is shown, and generating the study screens the request on the server all the same.
-    } finally {
-      inFlight.current = false;
-      setScreening(false);
     }
+    // The member moved to another conversation meanwhile: this request belonged to the one they left.
+    if (token !== screenToken.current) return;
+    inFlight.current = false;
+    setScreening(false);
     if (crisis) {
       void send(q, crypto.randomUUID());
       return;
@@ -308,6 +322,7 @@ export function BiblicalAiChat(props: {
       stopReason.current = "reset";
       abort.current.abort();
     }
+    if (screening) dropScreening();
     setMessages([]);
     setConversationId(null);
     setShownId(null);

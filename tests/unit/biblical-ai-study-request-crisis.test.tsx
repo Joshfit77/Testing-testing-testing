@@ -48,8 +48,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderChat(o: { canPlan: boolean; remainingToday: number; conversationId?: string | null }) {
-  render(
+function chat(o: { canPlan: boolean; remainingToday: number; conversationId?: string | null }) {
+  return (
     <BiblicalAiChat
       conversationId={o.conversationId ?? null}
       initialMessages={[]}
@@ -59,8 +59,12 @@ function renderChat(o: { canPlan: boolean; remainingToday: number; conversationI
       canPlan={o.canPlan}
       suggestions={[]}
       freePlan={!o.canPlan}
-    />,
+    />
   );
+}
+
+function renderChat(o: { canPlan: boolean; remainingToday: number; conversationId?: string | null }) {
+  return render(chat(o));
 }
 
 async function submit(text: string) {
@@ -103,5 +107,52 @@ describe("a study request in the chat is screened for crisis signs before it is 
     await submit("What does Romans 8:28 mean?");
     await waitFor(() => expect(asked).toHaveLength(1));
     expect(screenStudyRequestAction).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Review follow-up: the screening is awaited, and the member can start a new conversation or open another from History
+ * meanwhile. The result used to land in the conversation they had left (a crisis result sent the message as a question
+ * there; an ordinary one showed the study offer in the new conversation). Now a screening that finishes after the
+ * member moved on is dropped.
+ */
+describe("a study-request screening that finishes after the member moved to another conversation is dropped", () => {
+  const OLD = "8f1d0f5e-4a59-4d38-9a43-7f7a3e8c2b11";
+  const OTHER = "1b7c2e4a-9d3f-4c1e-8a6b-2f5d7e9c0a13";
+
+  function deferScreening() {
+    let resolve!: (v: { crisis: boolean }) => void;
+    screenStudyRequestAction.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    return (v: { crisis: boolean }) => act(async () => resolve(v));
+  }
+
+  it("New conversation during screening: a crisis result is not sent as a question into the old conversation", async () => {
+    const finish = deferScreening();
+    const view = renderChat({ canPlan: true, remainingToday: 5, conversationId: OLD });
+    await submit("I want to kill myself. Make me a 14-day study on hope");
+    expect(screenStudyRequestAction).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("biblical-ai-new"));
+      // New conversation replaces the address with the plain chat page (the mocked router doesn't re-render).
+      view.rerender(chat({ canPlan: true, remainingToday: 5, conversationId: null }));
+    });
+    await finish({ crisis: true });
+    expect(asked).toHaveLength(0);
+    expect(screen.queryByTestId("biblical-ai-study-offer")).not.toBeInTheDocument();
+    // The new conversation isn't left waiting on the dropped screening: a question goes out, in no conversation.
+    await submit("What does Romans 8:28 mean?");
+    await waitFor(() => expect(asked).toEqual([expect.objectContaining({ question: "What does Romans 8:28 mean?", conversationId: null })]));
+  });
+
+  it("another conversation opened from History during screening: the study offer is not shown there", async () => {
+    const finish = deferScreening();
+    const view = renderChat({ canPlan: true, remainingToday: 5, conversationId: OLD });
+    await submit("Create a 7-day study on peace");
+    await act(async () => {
+      view.rerender(chat({ canPlan: true, remainingToday: 5, conversationId: OTHER }));
+    });
+    await finish({ crisis: false });
+    expect(screen.queryByTestId("biblical-ai-study-offer")).not.toBeInTheDocument();
+    expect(asked).toHaveLength(0);
   });
 });

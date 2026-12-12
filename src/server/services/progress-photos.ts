@@ -26,7 +26,9 @@ export async function listProgressPhotos(supabase: SupabaseClient, userId: strin
     .order("id", { ascending: false })
     .limit(limit + 1);
   if (error) throw error;
-  const hasMore = (data?.length ?? 0) > limit;
+  // "Show older" goes no further than the quota (photoShowCount clamps to it), so at the quota there is nothing more to
+  // offer: a member who kept more photos from before the quota would otherwise reload the same page forever.
+  const hasMore = (data?.length ?? 0) > limit && limit < PHOTO_LIMITS.total;
   const rows = (data ?? []).slice(0, limit);
   if (!rows.length) return { photos: [], hasMore };
   const paths = rows.map((r) => r.storage_path as string);

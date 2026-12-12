@@ -349,6 +349,20 @@ describe("planned meals for the week across plans", () => {
     ]);
     expect(entriesForWeek([], MON)).toEqual([]);
   });
+
+  it("does work in proportion to the planned entries, not the length of the range", () => {
+    const a = { start_date: addDays(MON, -3), days: 7, entries: [entry(day(0), "app:a"), entry(day(3), "app:a")] };
+    const b = { start_date: day(1), days: 7, entries: [entry(day(5), "app:b"), entry(day(1), "app:b")] };
+    // A range of millions of days used to be walked one date at a time (seconds of work); now it is the 4 entries.
+    const started = performance.now();
+    const got = entriesForWeek([a, b], "2000-01-01", 5_000_000);
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(got.map((e) => [e.date, e.key])).toEqual([
+      [day(0), "app:a"],
+      [day(1), "app:b"],
+      [day(5), "app:b"],
+    ]);
+  });
 });
 
 describe("share text", () => {
