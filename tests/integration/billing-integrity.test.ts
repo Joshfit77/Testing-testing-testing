@@ -464,8 +464,17 @@ describe.skipIf(!available)("billing integrity: concurrency, retries, ordering, 
         expect((await call(method, auth)).status, `${method} ${JSON.stringify(auth)}`).toBe(401);
       }
     }
-    const ok = await call("POST", `Bearer ${secret}`);
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).not.toHaveProperty("error");
+    // The accepted call runs the app-wide job over every Pro member in the shared test database; with the AI part
+    // off it writes only rule-based reports, so it finishes inside the timeout however many other suites' members exist.
+    const previousAi = process.env.WEEKLY_REPORT_AI;
+    process.env.WEEKLY_REPORT_AI = "off";
+    try {
+      const ok = await call("POST", `Bearer ${secret}`);
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).not.toHaveProperty("error");
+    } finally {
+      if (previousAi === undefined) delete process.env.WEEKLY_REPORT_AI;
+      else process.env.WEEKLY_REPORT_AI = previousAi;
+    }
   });
 });

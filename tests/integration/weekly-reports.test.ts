@@ -88,6 +88,11 @@ describe.skipIf(!available)("weekly progress reports", () => {
 
   it("the scheduled job creates reports only for Pro members and is safe to re-run", async () => {
     const free = await createTestUser("report-free");
+    // The job is app-wide: in a full run it also visits every other suite's Pro members, and each AI attempt fails
+    // against the refused test port only after the SDK's retries. This test checks who gets a report, not the AI path
+    // (ai-live-gate-entry-points covers that), so the written part stays rule-based and the run stays inside the timeout.
+    const previousAi = process.env.WEEKLY_REPORT_AI;
+    process.env.WEEKLY_REPORT_AI = "off";
     try {
       const { runWeeklyReportJob } = await import("@/server/services/weekly-reports");
       // Monday 2026-11-09 12:00 UTC: the week of Nov 2 is due everywhere.
@@ -98,6 +103,8 @@ describe.skipIf(!available)("weekly progress reports", () => {
       const counts = await Promise.all([pro, other, free].map((u) => admin.from("weekly_reports").select("id", { count: "exact", head: true }).eq("user_id", u.id).eq("week_start", period.weekStart)));
       expect(counts.map((c) => c.count)).toEqual([1, 1, 0]);
     } finally {
+      if (previousAi === undefined) delete process.env.WEEKLY_REPORT_AI;
+      else process.env.WEEKLY_REPORT_AI = previousAi;
       await deleteTestUser(free);
     }
   });
