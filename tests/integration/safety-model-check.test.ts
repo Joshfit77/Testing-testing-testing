@@ -204,21 +204,47 @@ describe.skipIf(!available)("small-model safety check", async () => {
       if (r.ok) expect(r.answer.safety).toMatch(/988/);
     });
 
-    it("on: a study topic the check flags gets the crisis guidance at the top", async () => {
+    it("on (A-1): a study ABOUT a crisis subject, which the rules don't find acute, is checked too; nothing found: made with the guidance at its top", async () => {
       const { CRISIS_CARE_GUIDANCE } = await import("@/lib/biblical-ai/care");
-      const planSent = (from: number) => JSON.stringify(api.requests.slice(from).filter((b) => toolChoice(b) === "submit_plan").map((b) => b.messages));
       on();
-      let before = api.requests.length;
-      const r = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "QQ-ALPHA finding hope in a hard season", days: 7, requestId: crypto.randomUUID() });
+      const before = api.requests.length;
+      const r = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "What the Bible says about suicide", message: "Create a 7-day study on what the Bible says about suicide", days: 7, requestId: crypto.randomUUID() });
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
       if (r.ok) expect(r.study.safety).toMatch(/988/);
-      // NEW-5: the plan request itself carries the crisis care block once the check has found the crisis.
-      expect(planSent(before)).toContain(JSON.stringify(CRISIS_CARE_GUIDANCE.slice(0, 60)).slice(1, -1));
+      const sent = api.requests.slice(before);
+      expect(sent.map(isCheck)).toEqual([true, false]);
+      // The plan request carries the crisis care block (NEW-5), as before the owner instruction.
+      expect(JSON.stringify(sent[1]!.messages)).toContain(JSON.stringify(CRISIS_CARE_GUIDANCE.slice(0, 60)).slice(1, -1));
+    });
+
+    it("on: a study topic the check flags gets the crisis guidance and is not generated (owner instruction, 12 December 2026)", async () => {
+      const { SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+      const plansSent = (from: number) => api.requests.slice(from).filter((b) => toolChoice(b) === "submit_plan").length;
+      on();
+      await svc.from("ai_returned_requests").delete().eq("user_id", pro.id);
+      let before = api.requests.length;
+      const eventsBefore = (await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0;
+      const requestId = crypto.randomUUID();
+      const r = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "QQ-ALPHA finding hope in a hard season", days: 7, requestId });
+      expect(r, JSON.stringify(r)).toMatchObject({ ok: false, code: "deferred", crisis: true, guidance: SAFETY_TEXT });
+      // Only the check was sent: no plan request.
+      expect(api.requests.slice(before).map(isCheck)).toEqual([true]);
+      expect(plansSent(before)).toBe(0);
+      expect((await svc.from("biblical_ai_saved_studies").select("id", { count: "exact", head: true }).eq("request_id", requestId)).count).toBe(0);
+      // Nothing counted against the member: the reservation is given back as "rerouted" (never counted), carrying the
+      // check's own cost in the app's figures; the Biblical AI question reserved for it is given back too.
+      expect((await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0).toBe(eventsBefore);
+      const { data: returned } = await svc.from("ai_returned_requests").select("kind, charge_micros, failure_kind").eq("user_id", pro.id);
+      expect(returned).toEqual([{ kind: "bible_study", charge_micros: checkCost, failure_kind: "rerouted" }]);
+      const { data: question } = await svc.from("bible_ai_usage").select("status").eq("user_id", pro.id).order("created_at", { ascending: false }).limit(1).single();
+      expect(question!.status).toBe("failed");
+      // With the check off, the same topic is an ordinary study, made as before.
       off();
       before = api.requests.length;
       const plain = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "QQ-ALPHA finding hope in a hard season", days: 7, requestId: crypto.randomUUID() });
+      expect(plain, JSON.stringify(plain)).toMatchObject({ ok: true });
       if (plain.ok) expect(plain.study.safety ?? null).toBeNull();
-      expect(planSent(before)).not.toContain(JSON.stringify(CRISIS_CARE_GUIDANCE.slice(0, 60)).slice(1, -1));
+      expect(plansSent(before)).toBe(1);
     });
   });
 });

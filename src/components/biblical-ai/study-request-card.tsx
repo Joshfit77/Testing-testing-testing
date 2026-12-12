@@ -6,6 +6,7 @@ import { GraduationCap, Loader2, MessageSquareText, Sparkles } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { STUDY_DURATIONS, type StudyDuration } from "@/lib/biblical-ai/config";
+import { STUDY_DEFERRED_LINE, type DeferredStudy } from "@/lib/biblical-ai/study-request";
 import { runSafely } from "@/lib/use-safe-transition";
 import { generateStudyAction } from "@/server/actions/biblical-ai";
 
@@ -32,6 +33,8 @@ export function StudyRequestCard(props: {
   /** The conversation the request was made in (null for a new one); the created study is recorded in it. */
   conversationId: string | null;
   onCreated: (study: CreatedStudy, conversationId: string | null) => void;
+  /** The request was set aside for crisis guidance (no study made); it is recorded in the conversation. */
+  onDeferred: (deferred: DeferredStudy, conversationId: string | null) => void;
   onAskInstead: () => void;
   onDismiss: () => void;
 }) {
@@ -49,6 +52,11 @@ export function StudyRequestCard(props: {
     await runSafely(
       async () => {
         const r = await generateStudyAction({ topic: topic.trim(), days: days!, passage: props.passage, requestId: requestId.current, conversationId: props.conversationId, message: props.message });
+        if (!r.ok && r.code === "deferred") {
+          // The crisis guidance comes first: shown in the conversation in place of the card, and no study is made.
+          props.onDeferred({ safety: r.guidance }, r.conversationId ?? null);
+          return;
+        }
         if (!r.ok) {
           setError(r.error);
           // A failed attempt saved and counted nothing; the next press is a new request.
@@ -156,6 +164,21 @@ export function CreatedStudyCard({ study }: { study: CreatedStudy }) {
       <Link href={`/faith/biblical-ai/studies/${study.id}`} className="inline-flex min-h-11 items-center rounded-full bg-gold-gradient px-4 text-sm font-semibold text-black">
         Open the study
       </Link>
+    </div>
+  );
+}
+
+/**
+ * A study request set aside because the member's words call for crisis guidance: the fixed guidance first, then a
+ * gentle line that the study can be asked for later. No study was made.
+ */
+export function DeferredStudyCard({ deferred }: { deferred: DeferredStudy }) {
+  return (
+    <div className="space-y-2" data-testid="biblical-ai-study-deferred">
+      <p role="alert" className="whitespace-pre-line rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium" data-testid="biblical-ai-study-crisis">
+        {deferred.safety}
+      </p>
+      <p className="text-sm text-muted-foreground">{STUDY_DEFERRED_LINE}</p>
     </div>
   );
 }

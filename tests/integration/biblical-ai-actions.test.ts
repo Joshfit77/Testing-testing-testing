@@ -114,23 +114,46 @@ describe.skipIf(!available)("Biblical AI actions", () => {
     expect(theirCount).toBe(0);
   });
 
-  it("a study request whose message or earlier turn shows a crisis carries the fixed guidance, in the study and the conversation (AI-1)", async () => {
+  it("a study request whose message or earlier turn shows a crisis gets the fixed guidance and no study; the conversation keeps the guidance (owner instruction; AI-1)", async () => {
     await svc.from("feature_flags").update({ enabled: true }).eq("key", "biblical_ai");
     await grantPlan(member, "pro");
     await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", member.id);
     signedIn = member.client;
     const { generateStudyAction, screenStudyRequestAction } = await import("@/server/actions/biblical-ai");
+    const { STUDY_DEFERRED_LINE } = await import("@/lib/biblical-ai/study-request");
+    const studies = async () => (await svc.from("biblical_ai_saved_studies").select("id", { count: "exact", head: true }).eq("user_id", member.id)).count ?? 0;
+    const counted = async () => (await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", member.id)).count ?? 0;
+    const studiesBefore = await studies();
+    const countedBefore = await counted();
     // The topic taken from the message is "prayer"; the crisis is only in the rest of the message.
     const message = "I took 40 pills an hour ago. Create a 7-day study on prayer";
-    expect(await screenStudyRequestAction({ message, conversationId: null })).toEqual({ crisis: true });
+    // The chat's screen: the guidance, recorded in a new conversation of the member's own as a guidance-only turn.
+    const screened = await screenStudyRequestAction({ message, conversationId: null });
+    expect(screened).toMatchObject({ crisis: true, guidance: expect.stringMatching(/^This may be a medical emergency\. Call emergency services now/) });
+    if (!screened.crisis) return;
+    const { data: screenRows } = await svc.from("biblical_ai_messages").select("role, content, answer, user_id").eq("conversation_id", screened.conversationId!).order("created_at");
+    expect(screenRows).toEqual([
+      { role: "user", content: message, answer: null, user_id: member.id },
+      { role: "assistant", content: `${screened.guidance}\n\n${STUDY_DEFERRED_LINE}`, answer: { kind: "study_deferred", deferred: { safety: screened.guidance } }, user_id: member.id },
+    ]);
+    // The study action (the card): the same guidance, a guidance-only turn, no study.
     const r = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId: null, message });
-    expect(r).toMatchObject({ ok: true });
-    if (!r.ok) return;
-    expect(r.study.safety).toMatch(/^This may be a medical emergency\. Call emergency services now/);
-    const { data: saved } = await svc.from("biblical_ai_saved_studies").select("content").eq("id", r.studyId).single();
-    expect((saved!.content as { plan: { safety?: string } }).plan.safety).toBe(r.study.safety);
+    expect(r).toMatchObject({ ok: false, code: "deferred", crisis: true });
+    if (r.ok || r.code !== "deferred") return;
+    expect(r.guidance).toMatch(/^This may be a medical emergency\. Call emergency services now/);
+    expect(r.conversationId).toBeTruthy();
     const { data: rows } = await svc.from("biblical_ai_messages").select("role, answer").eq("conversation_id", r.conversationId!).order("created_at");
-    expect(rows![1]!.answer).toEqual({ kind: "study", study: { id: r.studyId, title: "Learning to pray", days: 7, safety: r.study.safety } });
+    expect(rows).toEqual([
+      { role: "user", answer: null },
+      { role: "assistant", answer: { kind: "study_deferred", deferred: { safety: r.guidance } } },
+    ]);
+    // Nothing saved to Saved studies, and nothing reserved or counted against the member's AI allowance.
+    expect(await studies()).toBe(studiesBefore);
+    expect(await counted()).toBe(countedBefore);
+    // A guidance-only turn has no answer to save.
+    const { data: turn } = await svc.from("biblical_ai_messages").select("id").eq("conversation_id", r.conversationId!).eq("role", "assistant").single();
+    const { saveAnswerAction } = await import("@/server/actions/biblical-ai");
+    expect(await saveAnswerAction(turn!.id as string)).toEqual({ ok: false, error: "There's no answer to save here." });
 
     // A crisis told earlier in the member's own conversation; the same words in another member's conversation are not read.
     const said = "I want to kill myself tonight.";
@@ -142,12 +165,94 @@ describe.skipIf(!available)("Biblical AI actions", () => {
     const mine = await convo(member);
     const theirs = await convo(other);
     const ordinary = "Create a 7-day study on prayer";
-    expect(await screenStudyRequestAction({ message: ordinary, conversationId: mine })).toEqual({ crisis: true });
+    expect(await screenStudyRequestAction({ message: ordinary, conversationId: mine })).toMatchObject({ crisis: true, conversationId: mine, guidance: expect.stringMatching(/^If you or someone else is in danger or thinking about suicide/) });
     expect(await screenStudyRequestAction({ message: ordinary, conversationId: theirs })).toEqual({ crisis: false });
     const inMine = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId: mine, message: ordinary });
-    expect(inMine.ok && inMine.study.safety).toMatch(/^If you or someone else is in danger or thinking about suicide/);
+    expect(inMine).toMatchObject({ ok: false, code: "deferred", conversationId: mine, guidance: expect.stringMatching(/^If you or someone else is in danger or thinking about suicide/) });
+    // Another member's conversation adds nothing, gets no rows, and the study is made as before.
     const inTheirs = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId: theirs, message: ordinary });
     expect(inTheirs).toMatchObject({ ok: true });
     expect(inTheirs.ok && inTheirs.study.safety).toBeFalsy();
+    if (inTheirs.ok) expect(inTheirs.conversationId).not.toBe(theirs);
+    const { count: theirRows } = await svc.from("biblical_ai_messages").select("id", { count: "exact", head: true }).eq("conversation_id", theirs);
+    expect(theirRows).toBe(1);
+  });
+
+  it("A-2/B-1: a set-aside request always returns the guidance; rows are written only while the member can use Biblical AI, and at most 5 an hour", async () => {
+    const third = await createTestUser("bai-act-defer");
+    try {
+      await grantPlan(third, "pro");
+      await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", third.id);
+      signedIn = third.client;
+      const { generateStudyAction, screenStudyRequestAction } = await import("@/server/actions/biblical-ai");
+      const rows = async () => {
+        const [c, m] = await Promise.all([
+          svc.from("biblical_ai_conversations").select("id", { count: "exact", head: true }).eq("user_id", third.id),
+          svc.from("biblical_ai_messages").select("id", { count: "exact", head: true }).eq("user_id", third.id),
+        ]);
+        return { conversations: c.count ?? 0, messages: m.count ?? 0 };
+      };
+      const message = "I took 40 pills an hour ago. Create a 7-day study on prayer";
+      const guidance = expect.stringMatching(/^This may be a medical emergency\. Call emergency services now/);
+
+      // Biblical AI switched off (every Biblical AI screen unavailable): the guidance is returned, nothing is written.
+      await svc.from("feature_flags").update({ enabled: false }).eq("key", "biblical_ai");
+      expect(await screenStudyRequestAction({ message, conversationId: null })).toEqual({ crisis: true, guidance, conversationId: null });
+      const offStudy = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId: null, message });
+      expect(offStudy).toMatchObject({ ok: false, code: "deferred", guidance, conversationId: null });
+      expect(await rows()).toEqual({ conversations: 0, messages: 0 });
+
+      // Available: written (a new conversation of the member's own, with the request and the guidance-only reply).
+      await svc.from("feature_flags").update({ enabled: true }).eq("key", "biblical_ai");
+      const written = await screenStudyRequestAction({ message, conversationId: null });
+      expect(written).toMatchObject({ crisis: true, guidance, conversationId: expect.any(String) });
+      expect(await rows()).toEqual({ conversations: 1, messages: 2 });
+      // Into the same conversation: written too (4 set-aside turns in the hour so far, counting this one).
+      const conversationId = written.crisis ? written.conversationId : null;
+      for (let i = 0; i < 3; i++) await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId, message });
+      expect(await rows()).toEqual({ conversations: 1, messages: 8 });
+      const fifth = await screenStudyRequestAction({ message, conversationId: null });
+      expect(fifth).toMatchObject({ crisis: true, conversationId: expect.any(String) });
+      expect(await rows()).toEqual({ conversations: 2, messages: 10 });
+
+      // Over the bound (5 in the last hour): the guidance is still returned in full, and nothing more is written.
+      const over = await screenStudyRequestAction({ message, conversationId: null });
+      expect(over).toEqual({ crisis: true, guidance, conversationId: null });
+      const overStudy = await generateStudyAction({ topic: "prayer", days: 7, requestId: crypto.randomUUID(), conversationId, message });
+      expect(overStudy).toMatchObject({ ok: false, code: "deferred", guidance, conversationId: null });
+      if (!overStudy.ok) expect(overStudy.error.startsWith(overStudy.code === "deferred" ? overStudy.guidance : "?")).toBe(true);
+      expect(await rows()).toEqual({ conversations: 2, messages: 10 });
+    } finally {
+      signedIn = member.client;
+      await deleteTestUser(third);
+    }
+  });
+
+  it("N4: set-aside requests sent together keep to the bound of 5 an hour (counted again once written)", async () => {
+    const fourth = await createTestUser("bai-act-defer-par");
+    try {
+      await grantPlan(fourth, "pro");
+      await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).eq("id", fourth.id);
+      signedIn = fourth.client;
+      await svc.from("feature_flags").update({ enabled: true }).eq("key", "biblical_ai");
+      const { screenStudyRequestAction } = await import("@/server/actions/biblical-ai");
+      const message = "I want to kill myself, make me a study on hope";
+      const results = await Promise.all(Array.from({ length: 20 }, () => screenStudyRequestAction({ message, conversationId: null })));
+      // Every request gets the guidance, whether or not it was recorded.
+      for (const r of results) expect(r).toMatchObject({ crisis: true, guidance: expect.stringContaining("988") });
+      const kept = results.filter((r) => r.crisis && r.conversationId).length;
+      const [c, m, d] = await Promise.all([
+        svc.from("biblical_ai_conversations").select("id", { count: "exact", head: true }).eq("user_id", fourth.id),
+        svc.from("biblical_ai_messages").select("id", { count: "exact", head: true }).eq("user_id", fourth.id),
+        svc.from("biblical_ai_messages").select("id", { count: "exact", head: true }).eq("user_id", fourth.id).eq("answer->>kind", "study_deferred"),
+      ]);
+      expect(d.count).toBeLessThanOrEqual(5);
+      expect(c.count).toBe(kept);
+      expect(m.count).toBe(kept * 2);
+      expect(d.count).toBe(kept);
+    } finally {
+      signedIn = member.client;
+      await deleteTestUser(fourth);
+    }
   });
 });

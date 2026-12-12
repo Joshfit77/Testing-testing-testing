@@ -82,7 +82,8 @@ export type AiErrorCode =
  * - The member's own request can cause: refused, truncated (cut off at the output limit), cancelled. Given back for the
  *   first 10 in any 24 hours; from the 11th each counts as an ordinary request (never refused), except during a
  *   provider incident an administrator declares. A deadline that passed is a timeout, never a cancel.
- * - rerouted: a coach draft answered in chat because of a safety topic; not a failure.
+ * - rerouted: a coach draft answered in chat because of a safety topic, or a Biblical AI study set aside for crisis
+ *   guidance found by the small-model check; not a failure.
  * The database makes the decision (release_ai_usage), under the member's lock.
  */
 export type FailureKind = "timeout" | "unreadable" | "invalid_output" | "provider_error" | "server_died" | "unknown" | "refused" | "truncated" | "cancelled" | "rerouted" | "provider_busy";

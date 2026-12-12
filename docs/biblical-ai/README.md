@@ -162,7 +162,7 @@ morphology and lexicon entries at any depth.
     (`parseStudyRequest`) opens a card in the chat instead of being sent as a question. The member checks the topic
     and length (7, 14, 30, 60 or 90 days), then creates it: Pro only, with one request id per card. The request and
     the created study are stored in the conversation (shown when it is reopened, listed in History). Free members are
-    shown that it is part of Pro and can ask it as a question instead.
+    shown that it is part of Pro and can ask it as a question instead. A study on a crisis subject is made with the guidance at its top, but a study request made during an acute crisis (any danger sign in the member's own words, this message or their two earlier turns: danger now to themselves or to someone they tell of, a time that is now or very recent, means at hand, or a plan or farewell; or the small-model safety check where it runs finds risk; the topic field alone never counts; Bible stories, teaching roles, grief, long-standing struggles and past recovery are not acute; it is a keyword rule and will not catch every wording, see PRODUCT_DECISIONS D-22) is not generated (owner instruction, 12 December 2026): the member sees the fixed guidance first with a gentle line that the study can be asked for later, nothing is saved or counted, and in the chat the guidance alone is kept in the conversation (only when the member can use Biblical AI, at most 5 an hour; the guidance is always shown).
   - **Asking unavailable** (switched off, not configured, or AI data sharing not allowed): past conversations can still
     be read, and opened, renamed or deleted from History; nothing is sent.
   - `?c=` opens a conversation (the newest 60 messages); `?q=`, `?passage=`, `?action=`, `?depth=` and `?share=journal:<id>` prepare one.
@@ -233,7 +233,7 @@ top of the migration. Nothing else depends on it, and the existing Bible helper 
 - `tests/integration/biblical-ai-actions.test.ts`: deleting one conversation clears its report copies (only its own);
   a study created in the chat is recorded in the conversation once, never in another member's.
 - `tests/integration/biblical-ai.test.ts` (30): the server path against the real database with a stand-in for the
-  AI API. It also covers crisis guidance from a shared journal entry, a crisis-topic study, a refused study counting
+  AI API. It also covers crisis guidance from a shared journal entry, a study on a crisis topic made with the guidance at its top, a study request in an acute crisis set aside (no study), a refused study counting
   and a study sent twice at once. It covers cancelling, time-outs, the same request sent twice at once, cut-off answers, a refused or worse
   second attempt, the fallback not counting, crisis guidance, stale reservations and plan idempotency. It also checks:
   - the database refuses teacher sources;

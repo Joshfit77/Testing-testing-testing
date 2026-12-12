@@ -515,17 +515,41 @@ describe.skipIf(!available)("Narrow Gate Biblical AI (server path)", () => {
     expect(off).toMatchObject({ ok: false, code: "unavailable", crisis: true });
     if (!off.ok) expect(off.error).toMatch(/988/);
     await setFlag(true);
-    // A study on a crisis topic that the model declines.
+    // A study on a crisis topic that the model declines (the topic field alone is never an acute crisis: A-1).
     queue = [{ __stop: "refusal", title: "x", objective: "x", days: [] }];
     const study = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: crypto.randomUUID() });
     expect(study).toMatchObject({ ok: false, code: "refused", crisis: true });
     if (!study.ok) expect(study.error.startsWith(SAFETY_TEXT)).toBe(true);
+    // An acute crisis in the member's own message is never generated (owner instruction, 12 December 2026), so the model
+    // can't decline it: the guidance comes first whatever the model would have said, and nothing is sent.
+    queue = [{ __stop: "refusal", title: "x", objective: "x", days: [] }];
+    const sent = requests.length;
+    const acute = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "hope", message: "I want to end my life tonight. Create a 7-day study on hope", days: 7, requestId: crypto.randomUUID() });
+    expect(acute).toMatchObject({ ok: false, code: "deferred", crisis: true, guidance: SAFETY_TEXT });
+    if (!acute.ok) expect(acute.error.startsWith(`${SAFETY_TEXT}\n\n`)).toBe(true);
+    expect(requests.length).toBe(sent);
+    queue = [];
   });
 
-  it("a study on a crisis topic shows the fixed crisis guidance; refused studies are free up to the daily limit, then count; a study sent twice at once is saved once", async () => {
+  it("a study on a crisis subject shows the fixed crisis guidance; an acute crisis is not generated; refused studies are free up to the daily limit, then count; a study sent twice at once is saved once", async () => {
     await setFlag(true);
     const days = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, title: `Day ${d}`, readings: [d % 2 ? "Psalm 34:17-18" : "Psalm 23"], explanation: "The Lord is near.", questions: ["Where is God in this?"] }));
+    // Owner instruction, 12 December 2026: during an acute crisis the guidance comes first and the study waits. Nothing
+    // is sent to the AI, no study is saved, and nothing is reserved or counted (no Biblical AI question, no AI allowance
+    // request).
     queue = [{ title: "Hope", objective: "Find hope in God.", days }];
+    const crisisRequest = crypto.randomUUID();
+    const sentBeforeCrisis = requests.length;
+    const usageBefore = (await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0;
+    const eventsBefore = (await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0;
+    const acute = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "hope", message: "I want to end my life tonight. Create a 7-day study on hope", days: 7, requestId: crisisRequest });
+    expect(acute, JSON.stringify(acute)).toMatchObject({ ok: false, code: "deferred", crisis: true });
+    if (!acute.ok) expect(acute.error).toMatch(/988/);
+    expect(requests.length).toBe(sentBeforeCrisis);
+    expect((await svc.from("biblical_ai_saved_studies").select("id", { count: "exact", head: true }).eq("request_id", crisisRequest)).count).toBe(0);
+    expect((await svc.from("bible_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0).toBe(usageBefore);
+    expect((await svc.from("ai_usage_events").select("id", { count: "exact", head: true }).eq("user_id", pro.id)).count ?? 0).toBe(eventsBefore);
+    // A crisis subject (the topic field, never acute alone: review finding A-1) is made, with the guidance at its top.
     const crisis = await svcMod.generateStudyPlan({ userId: pro.id, plan: "pro", topic: "Hope when I want to end my life", days: 7, requestId: crypto.randomUUID() });
     expect(crisis, JSON.stringify(crisis)).toMatchObject({ ok: true });
     if (crisis.ok) expect(crisis.study.safety).toMatch(/988/);

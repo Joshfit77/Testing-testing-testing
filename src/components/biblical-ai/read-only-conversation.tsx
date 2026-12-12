@@ -5,7 +5,7 @@ import { History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnswerView } from "@/components/biblical-ai/answer-view";
 import { HistoryPanel } from "@/components/biblical-ai/history-panel";
-import { CreatedStudyCard } from "@/components/biblical-ai/study-request-card";
+import { CreatedStudyCard, DeferredStudyCard } from "@/components/biblical-ai/study-request-card";
 import type { ChatMessage } from "@/components/biblical-ai/biblical-ai-chat";
 import { CHAT_PATH } from "@/lib/biblical-ai/links";
 
@@ -27,7 +27,9 @@ export function ReadOnlyConversation({ conversationId, messages }: { conversatio
           {messages.map((m, i) => (
             <li key={m.id} className={m.role === "user" ? "ml-8 rounded-2xl bg-gold/10 p-3" : "rounded-2xl border border-border bg-card p-3"}>
               <p className="mb-1 text-xs font-semibold text-muted-foreground">{m.role === "user" ? "You" : "Narrow Gate Biblical AI"}</p>
-              {m.role === "assistant" && m.study ? (
+              {m.role === "assistant" && m.deferred ? (
+                <DeferredStudyCard deferred={m.deferred} />
+              ) : m.role === "assistant" && m.study ? (
                 <CreatedStudyCard study={m.study} />
               ) : m.role === "assistant" && m.answer ? (
                 <AnswerView answer={m.answer} passages={m.passages ?? []} back={back} messageId={m.id} question={messages[i - 1]?.content} saved={m.saved} />

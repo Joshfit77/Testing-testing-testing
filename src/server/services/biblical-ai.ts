@@ -5,7 +5,7 @@ import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answe
 import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
-import { crisisInExchange, crisisSignsInExchange, isCrisisMessage, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { acuteCrisisInExchange, crisisInExchange, crisisSignsInExchange, isCrisisMessage, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -22,6 +22,7 @@ import { BIBLICAL_AI_SYSTEM, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/b
 import { comfortPassages, detectSuffering, withComfortReferences } from "@/lib/biblical-ai/pastoral";
 import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
 import { isStudyDuration, validatePlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
+import { STUDY_DEFERRED_LINE } from "@/lib/biblical-ai/study-request";
 import type { Plan } from "@/lib/domain/types";
 import { expectedCostMicros, REQUEST_CEILING_MICROS } from "@/lib/domain/ai-economics";
 import { getServiceSupabase } from "@/lib/supabase/server";
@@ -544,18 +545,22 @@ export function studyRequestCare(topic: string, message: string | null | undefin
 }
 
 /**
- * Whether a study request in the chat calls for crisis guidance (the screen then sends it as a question, which carries
- * the guidance for every member, Free or out of questions included): the message and the member's own earlier questions
- * in the conversation. Nothing is sent to the AI. A conversation that can't be read leaves the message alone to decide.
+ * Whether a study request in the chat calls for crisis guidance, and which text (safetyTextFor, as for a question): the
+ * message and the member's own earlier questions in the conversation. `acute`: the member's own words tell of a crisis
+ * now (acuteCrisisInExchange); the screen then sets the study aside and shows the guidance instead (studyDeferred), for
+ * every member, Free or out of questions included. A crisis that is not acute (a study about suicide, grief after one,
+ * an overdose or abuse) is not set aside: the study carries the guidance at its top. Nothing is sent to the AI. A
+ * conversation that can't be read leaves the message alone to decide.
  */
-export async function studyRequestNeedsCare(userId: string, message: string, conversationId: string | null | undefined): Promise<boolean> {
+export async function studyRequestNeedsCare(userId: string, message: string, conversationId: string | null | undefined): Promise<{ crisis: boolean; acute: boolean; safetyText: string }> {
   let previous: string[] = [];
   try {
     previous = earlierQuestions(await readConversation(userId, conversationId));
   } catch (err) {
     logError("biblical_ai.study_screen", err);
   }
-  return crisisInExchange(message.trim().slice(0, MAX_QUESTION), null, previous);
+  const said = message.trim().slice(0, MAX_QUESTION);
+  return { crisis: crisisInExchange(said, null, previous), acute: acuteCrisisInExchange(said, previous), safetyText: safetyTextFor(said, null, previous) };
 }
 
 /** A failure with the fixed crisis guidance first (once): `guidance` is the text chosen for the member's words. */
@@ -870,7 +875,22 @@ export interface PlanInput {
   conversationId?: string | null;
   signal?: AbortSignal;
 }
-export type PlanResult = { ok: true; studyId: string; study: StudyPlan; replayed: boolean } | Failure;
+/**
+ * A study request set aside because the member's words tell of an acute crisis (owner instruction, 12 December 2026:
+ * in an acute crisis the safety guidance comes first and the study is not generated; acuteCrisisInExchange, or the
+ * small-model safety check reporting risk to the member). No study request is sent to the
+ * AI, no study is saved, and nothing is counted against the member's studies or AI allowance. `guidance` is the fixed
+ * text chosen for their words (safetyTextFor: a medical emergency, danger from others, a child in danger, or suicide and
+ * self-harm); `error` is the guidance first and then the gentle line that the study can be asked for later, so a screen
+ * that shows only `error` still shows the guidance first.
+ */
+export type StudyDeferred = { ok: false; code: "deferred"; deferred: true; crisis: true; guidance: string; error: string };
+export type PlanResult = { ok: true; studyId: string; study: StudyPlan; replayed: boolean } | Failure | StudyDeferred;
+
+/** The result for a study request set aside for crisis guidance (see StudyDeferred). */
+export function studyDeferred(guidance: string): StudyDeferred {
+  return { ok: false, code: "deferred", deferred: true, crisis: true, guidance, error: `${guidance}\n\n${STUDY_DEFERRED_LINE}` };
+}
 
 const PLAN_TOKENS: Record<StudyDuration, number> = { 7: 4000, 14: 6500, 30: 11000, 60: 15000, 90: 20000 };
 /** One plan attempt may take this long; the whole request is limited by the page (180 s). */
@@ -902,13 +922,17 @@ function checkPlanProse(plan: StudyPlan, retrieved: string[]): { plan: StudyPlan
   };
 }
 
-/** Generate a personalized study (Pro), check it, and save it. */
 /**
- * A personalized study. A request whose words call for crisis guidance (the topic, the member's whole message in the
- * chat, or their earlier questions in that conversation) gets the fixed guidance at the top of the study, and a study
- * that can't be made (any refusal, including the switches, consent and the plan) carries it first, as a question does.
- * Before the fix the topic alone was read, so "I took 40 pills an hour ago. Create a 7-day study on peace" made an
- * ordinary study on "peace".
+ * Generate a personalized study (Pro), check it, and save it. A request whose words call for crisis guidance (the
+ * topic, the member's whole message in the chat, or their earlier questions in that conversation) gets the fixed
+ * guidance at the top of the study, and a study that can't be made (any refusal, including the switches, consent and the
+ * plan) carries it first, as a question does. Owner instruction, 12 December 2026: during an ACUTE crisis the study is
+ * not generated: when the member's own words (the message, or their earlier questions in the conversation; never the
+ * topic alone, which names a subject) say that they or someone with them are in danger now (acuteCrisisInExchange), or
+ * where it runs the small-model safety check reports risk to the member, the result is the fixed guidance and a gentle
+ * line that the study can be asked for later (studyDeferred). A study about suicide, self-harm, an overdose or abuse
+ * ("What the Bible says about suicide", "Elijah wanting to die") is not acute and is made, with the guidance at its top.
+ * The rules are read before anything else (the switches, consent, the plan), so every member gets the guidance.
  */
 export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   const topic = input.topic.trim().slice(0, 160);
@@ -919,13 +943,15 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     // Earlier turns are read before anything that can stop the request (as for a question).
     const previous = earlierQuestions(await readConversation(input.userId, input.conversationId));
     Object.assign(held, studyRequestCare(topic, message, previous));
+    // An acute crisis in the member's own words: the study is set aside before anything is checked, reserved or sent.
+    if (acuteCrisisInExchange(message, previous)) return studyDeferred(held.safetyText);
     result = await createStudyPlan(input, held, { message, previous });
   } catch (err) {
     if (!held.crisis) throw err;
     logError("biblical_ai.study_plan", err);
     result = { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
   }
-  return result.ok || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
+  return result.ok || result.code === "deferred" || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
 }
 
 async function createStudyPlan(input: PlanInput, held: Held, said: { message: string | null; previous: string[] }): Promise<PlanResult> {
@@ -940,14 +966,11 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   const { data: existing } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
   if (existing) return { ok: true, studyId: existing.id as string, study: (existing.content as { plan: StudyPlan }).plan, replayed: true };
 
-  // A crisis in the request (the rules, read by generateStudyPlan): the passages held back in a crisis (care.ts) are held back here too.
-  // NEW-5: the crisis care block goes in the message too, as it does for questions; when only the small-model check
-  // finds the crisis (below), Scripture and the message are made again (pure, nothing asked twice), as for questions.
-  const retrieve = () => retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
-  const messageFor = (s: ReturnType<typeof retrieveScripture>) =>
-    `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: s.passages, crossReferences: s.crossReferences, words: [], documents: [], crisis: held.crisis })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
-  let scripture = retrieve();
-  let userMessage = messageFor(scripture);
+  // A crisis in the request (the rules, read by generateStudyPlan; an acute one never reaches here): the passages held
+  // back in a crisis (care.ts) are held back here too, and the crisis care block goes in the message too (NEW-5), as it
+  // does for questions. A crisis the small-model check finds (below) stops the request before the plan is asked for.
+  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
+  const userMessage = `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: scripture.passages, crossReferences: scripture.crossReferences, words: [], documents: [], crisis: held.crisis })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
   const started = Date.now();
   let usageId: number | null = null;
   let modelUsed = "";
@@ -958,9 +981,9 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   // The request id is claimed on the counted request before the plan is generated (migration 109): the same study sent
   // twice at once is generated and charged once. The claim is let go once the study is saved or can't be.
   let claimHeld = false;
-  // The request's crisis guidance: the rules (topic, message and earlier questions, read by generateStudyPlan), and
-  // unless AI_SAFETY_MODEL_CHECK=off the small-model check as well (only adds).
-  let requestCrisis = held.crisis;
+  // Set when the small-model check (unless AI_SAFETY_MODEL_CHECK=off) reports risk to the member: the study is set
+  // aside, as for an acute crisis the rules find.
+  let deferredByCheck = false;
   try {
     let spent = 0;
     const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal }, async ({ client, model }) => {
@@ -969,7 +992,9 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
       let inputTokens = 0;
       let outputTokens = 0;
       let cost = 0;
-      if (!requestCrisis && safetyModelCheckEnabled()) {
+      // The check runs for a crisis the rules found not to be acute too (a study about suicide): only it can tell a
+      // subject from risk to the member that the rules don't read as acute.
+      if (safetyModelCheckEnabled()) {
         const checkModel = coachModelIds(process.env).fast;
         // The member's whole message (with the topic, when it was changed on the card) and their earlier questions.
         const checked = said.message ? (said.message.toLowerCase().includes(topic.toLowerCase()) ? said.message : `${said.message}\n${topic}`) : topic;
@@ -980,10 +1005,13 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
           cost += c.costMicros;
           spent = cost;
           if (c.crisis) {
-            requestCrisis = held.crisis = true;
+            held.crisis = true;
             held.safetyText = studyRequestCare(topic, said.message, said.previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers }).safetyText;
-            scripture = retrieve();
-            userMessage = messageFor(scripture);
+            // The plan is not asked for. The reservation is given back ("rerouted": not the member's failure, never
+            // counted, as for a coach draft answered in chat for a safety topic); the check's own cost stays in the
+            // app's figures, as it does for every check.
+            deferredByCheck = true;
+            return { value: null, inputTokens, outputTokens, costMicros: cost, failure: "rerouted" as const };
           }
         } catch (err) {
           // Only a cancel reaches here; the check may have been billed.
@@ -1025,6 +1053,11 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
       return { value: loop.plan, inputTokens: inputTokens + loop.inputTokens, outputTokens: outputTokens + loop.outputTokens, costMicros: cost, failure: loop.plan ? null : "invalid_output" };
     });
     claimHeld = true;
+    if (deferredByCheck) {
+      // Nothing generated: the Biblical AI question reserved for the study is given back too.
+      if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
+      return studyDeferred(held.safetyText);
+    }
     if (planToolCallsMost > 1) logInfo("biblical_ai.multiple_tool_calls", { feature: "study_plan", most: planToolCallsMost });
     if (!study) {
       if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
@@ -1033,9 +1066,9 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
       // (reserve_ai_usage's slow-down) instead, so they can't be repeated at the app's expense without limit.
       return { ok: false, code: "error", error: STUDY_NOT_PREPARED };
     }
-    // A request about self-harm, abuse or danger (its topic, the member's message or earlier questions) gets the fixed
-    // crisis guidance at the top of the study.
-    if (requestCrisis) study.safety = held.safetyText;
+    // A request about self-harm, abuse or danger that is not acute (its topic, the member's message or earlier
+    // questions) gets the fixed crisis guidance at the top of the study.
+    if (held.crisis) study.safety = held.safetyText;
     const { data: row, error } = await service
       .from("biblical_ai_saved_studies")
       .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })

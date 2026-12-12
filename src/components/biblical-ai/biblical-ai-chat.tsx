@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { AnswerView, type ShownPassage } from "@/components/biblical-ai/answer-view";
-import { CreatedStudyCard, StudyRequestCard, type CreatedStudy } from "@/components/biblical-ai/study-request-card";
+import { CreatedStudyCard, DeferredStudyCard, StudyRequestCard, type CreatedStudy } from "@/components/biblical-ai/study-request-card";
 import { HistoryPanel } from "@/components/biblical-ai/history-panel";
 import { StudyProgress } from "@/components/biblical-ai/study-progress";
 import { DEPTHS, MAX_QUESTION, type Depth, type StudyDuration } from "@/lib/biblical-ai/config";
 import { CHAT_PATH } from "@/lib/biblical-ai/links";
-import { parseStudyRequest, type StudyRequest } from "@/lib/biblical-ai/study-request";
+import { parseStudyRequest, type DeferredStudy, type StudyRequest } from "@/lib/biblical-ai/study-request";
 import { screenStudyRequestAction } from "@/server/actions/biblical-ai";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,8 @@ export interface ChatMessage {
   saved?: boolean;
   /** A personalized study created from this conversation (shown here; the study itself is in Saved studies). */
   study?: CreatedStudy;
+  /** A study request set aside for crisis guidance: the guidance only (no study was made). */
+  deferred?: DeferredStudy;
 }
 
 const STATUS_TEXT: Record<string, string> = {
@@ -285,19 +287,49 @@ export function BiblicalAiChat(props: {
     }
   }
 
+  /** The conversation a study request was recorded in becomes this screen's, when it had none yet. */
+  function adoptConversation(inConversation: string | null) {
+    if (conversationId || !inConversation) return;
+    selfStarted.current = inConversation;
+    setConversationId(inConversation);
+    setShownId(inConversation);
+    router.replace(`${CHAT_PATH}?c=${inConversation}`, { scroll: false });
+  }
+
+  /**
+   * A study request set aside for crisis guidance (owner instruction, 12 December 2026): the request and the fixed
+   * guidance, with a gentle line that the study can be asked for later, join the conversation (the server has recorded
+   * them). No study is made and nothing is counted.
+   */
+  function showDeferred(q: string, deferred: DeferredStudy, inConversation: string | null) {
+    const key = crypto.randomUUID();
+    setMessages((m) => [...m, { id: `${key}-q`, role: "user", content: q }, { id: `deferred-${key}`, role: "assistant", content: deferred.safety, deferred }]);
+    setStudyOffer(null);
+    // The guidance is an alert, read out as it appears; the status line stays quiet so it isn't read twice.
+    setAnnounce("");
+    requestAnimationFrame(() => {
+      lastAnswer.current?.scrollIntoView({ block: "start" });
+      lastAnswer.current?.focus({ preventScroll: true });
+    });
+    adoptConversation(inConversation);
+  }
+
   /**
    * A study request is offered for confirmation, unless the member's words (or their earlier questions in this
-   * conversation) call for crisis guidance: then it is sent as a question, whose answer, or refusal (a Free member, no
-   * questions left), carries the fixed guidance, for every member. The server screens a study again before making it.
+   * conversation) tell of an acute crisis: then the study is set aside and the fixed guidance is shown first, for every
+   * member (Free or out of questions included), with no study offer. A crisis subject that is not acute ("care": a study
+   * about suicide or grief after one) is offered to a member who can make studies (the study carries the guidance at its
+   * top); anyone else's message is sent as a question, whose answer or refusal carries the guidance, so no Pro offer is
+   * shown in its place. The server screens a study again before making it.
    */
   async function offerStudy(q: string, study: StudyRequest) {
     if (inFlight.current) return;
     inFlight.current = true;
     setScreening(true);
     const token = ++screenToken.current;
-    let crisis = false;
+    let screened: Awaited<ReturnType<typeof screenStudyRequestAction>> = { crisis: false };
     try {
-      crisis = (await screenStudyRequestAction({ message: q, conversationId })).crisis;
+      screened = await screenStudyRequestAction({ message: q, conversationId });
     } catch {
       // Not reachable: the offer is shown, and generating the study screens the request on the server all the same.
     }
@@ -305,7 +337,11 @@ export function BiblicalAiChat(props: {
     if (token !== screenToken.current) return;
     inFlight.current = false;
     setScreening(false);
-    if (crisis) {
+    if (screened.crisis) {
+      showDeferred(q, { safety: screened.guidance }, screened.conversationId);
+      return;
+    }
+    if (screened.care && !props.canPlan) {
       void send(q, crypto.randomUUID());
       return;
     }
@@ -427,7 +463,9 @@ export function BiblicalAiChat(props: {
               className={m.role === "user" ? "ml-8 rounded-2xl bg-gold/10 p-3" : "rounded-2xl border border-border bg-card p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"}
             >
               <p className={m.role === "user" ? "sr-only" : "mb-1 text-xs font-semibold text-muted-foreground"}>{m.role === "user" ? "You asked" : "Narrow Gate Biblical AI"}</p>
-              {m.role === "assistant" && m.study ? (
+              {m.role === "assistant" && m.deferred ? (
+                <DeferredStudyCard deferred={m.deferred} />
+              ) : m.role === "assistant" && m.study ? (
                 <CreatedStudyCard study={m.study} />
               ) : m.role === "assistant" && m.answer ? (
                 <AnswerView answer={m.answer} passages={m.passages ?? []} back={back} messageId={m.id} question={messages[i - 1]?.content} saved={m.saved} />
@@ -482,13 +520,9 @@ export function BiblicalAiChat(props: {
               setMessages((m) => [...m, { id: `${study.id}-q`, role: "user", content: studyOffer.message }, { id: `study-${study.id}`, role: "assistant", content: study.title, study }]);
               setStudyOffer(null);
               setAnnounce("Your study is ready.");
-              if (!conversationId && inConversation) {
-                selfStarted.current = inConversation;
-                setConversationId(inConversation);
-                setShownId(inConversation);
-                router.replace(`${CHAT_PATH}?c=${inConversation}`, { scroll: false });
-              }
+              adoptConversation(inConversation);
             }}
+            onDeferred={(deferred, inConversation) => showDeferred(studyOffer.message, deferred, inConversation)}
             onAskInstead={() => {
               const q = studyOffer.message;
               setStudyOffer(null);

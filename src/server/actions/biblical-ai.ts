@@ -5,8 +5,10 @@ import { z } from "zod";
 import { getServerSupabase, getServiceSupabase } from "@/lib/supabase/server";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { STUDY_DURATIONS } from "@/lib/biblical-ai/config";
+import { STUDY_DEFERRED_LINE, type DeferredStudy } from "@/lib/biblical-ai/study-request";
 import { getUserPlan, requireAdmin, requireUser } from "@/server/auth";
 import { logError, logInfo } from "@/server/log";
+import { memberAiAvailability } from "@/server/ai-release";
 import { biblicalAiFlagOn, biblicalAiLimits, generateStudyPlan, studyRequestNeedsCare, type PlanResult } from "@/server/services/biblical-ai";
 
 /*
@@ -85,8 +87,11 @@ export async function saveAnswerAction(messageId: string, bookmarked = false): P
   const service = getServiceSupabase();
   const { data: msg } = await service.from("biblical_ai_messages").select("id, conversation_id, answer").eq("id", messageId).eq("user_id", m.userId).eq("role", "assistant").maybeSingle();
   if (!msg?.answer) return { ok: false, error: "That answer no longer exists." };
-  // A personalized study recorded in the conversation is already in Saved studies.
-  if ((msg.answer as { kind?: string }).kind === "study") return { ok: false, error: "That study is already in your saved studies." };
+  // A personalized study recorded in the conversation is already in Saved studies; a request set aside for crisis
+  // guidance has no answer to save.
+  const kind = (msg.answer as { kind?: string }).kind;
+  if (kind === "study") return { ok: false, error: "That study is already in your saved studies." };
+  if (kind === "study_deferred") return { ok: false, error: "There's no answer to save here." };
   const { data: existing } = await service.from("biblical_ai_saved_studies").select("id").eq("user_id", m.userId).eq("message_id", messageId).maybeSingle();
   if (existing) {
     if (bookmarked) await service.from("biblical_ai_saved_studies").update({ bookmarked: true, updated_at: new Date().toISOString() }).eq("id", existing.id).eq("user_id", m.userId);
@@ -205,34 +210,113 @@ export async function generateStudyAction(input: { topic: string; days: number; 
   // The member's whole message and their earlier questions in the conversation are read for crisis signs, not only the
   // topic taken from the message (the service checks the conversation is the member's own).
   const result = await generateStudyPlan({ userId: user.id, plan: await getUserPlan(user.id), ...parsed.data, signal: AbortSignal.timeout(170_000) });
+  // Set aside for an acute crisis (no study made): the guidance is always returned. Asked in the chat, the request and
+  // the guidance alone become part of the conversation, so reopening it shows the guidance (recordDeferredInConversation
+  // says when that is written).
+  if (!result.ok && result.code === "deferred") return message ? { ...result, conversationId: await recordDeferredInConversation(user.id, conversationId ?? null, message, result.guidance) } : result;
   if (!result.ok) return result;
   revalidatePath("/faith/biblical-ai/saved");
   // Asked for in the chat: the request and the created study become part of the conversation (shown again when it is
   // reopened, and listed in History). A replay of the same request isn't recorded twice.
   if (message === undefined || message === null || result.replayed) return { ...result, conversationId: conversationId ?? null };
   const study = { id: result.studyId, title: result.study.title, days: result.study.durationDays, ...(result.study.safety ? { safety: result.study.safety } : {}) };
-  return { ...result, conversationId: await recordStudyInConversation(user.id, conversationId ?? null, message, study) };
+  return { ...result, conversationId: await recordInConversation(user.id, conversationId ?? null, message, { content: study.title.slice(0, 120) || "Personalized study", answer: { kind: "study", study } }) };
 }
 
 /**
  * Before a study request in the chat is offered for confirmation: do the member's words, or their earlier questions in
- * this conversation (their own only), call for crisis guidance? The screen then sends the message as a question, which
- * shows the fixed guidance to every member (on Free, or with no questions left, too). Nothing is sent to the AI or
- * counted. generateStudyPlan reads the same again on the server, so nothing depends on the screen asking.
+ * this conversation (their own only), tell of an acute crisis (acuteCrisisInExchange)? If they do, the study is set
+ * aside (owner instruction, 12 December 2026): the fixed guidance (safetyTextFor, as for a question) is always returned
+ * for the screen to show first, with a gentle line that the study can be asked for later, and the request and the
+ * guidance alone are recorded in the member's conversation (recordDeferredInConversation says when). This is the same
+ * for every member (on Free, or with no questions left, too). A crisis that is not acute (a study about suicide or
+ * grief after one) is `care`: the screen offers the study to a member who can make one (it carries the guidance at its
+ * top) and otherwise sends the message as a question, whose answer or refusal carries the guidance. Nothing is sent to
+ * the AI or counted. generateStudyPlan reads the same again on the server, so nothing depends on the screen asking.
  */
-export async function screenStudyRequestAction(input: { message: string; conversationId?: string | null }): Promise<{ crisis: boolean }> {
+export async function screenStudyRequestAction(input: { message: string; conversationId?: string | null }): Promise<{ crisis: false; care?: true } | { crisis: true; guidance: string; conversationId: string | null }> {
   const user = await requireUser();
   // Read apart, so an unreadable conversation id still leaves the message itself screened.
-  const message = z.string().safeParse(input?.message);
+  const message = z.string().trim().min(1).safeParse(input?.message);
   if (!message.success) return { crisis: false };
   const conversation = id.safeParse(input.conversationId);
-  return { crisis: await studyRequestNeedsCare(user.id, message.data.slice(0, 4000), conversation.success ? conversation.data : null) };
+  const said = message.data.slice(0, 4000);
+  const care = await studyRequestNeedsCare(user.id, said, conversation.success ? conversation.data : null);
+  if (!care.crisis) return { crisis: false };
+  if (!care.acute) return { crisis: false, care: true };
+  return { crisis: true, guidance: care.safetyText, conversationId: await recordDeferredInConversation(user.id, conversation.success ? conversation.data : null, said, care.safetyText) };
 }
 
-/** Adds a study request and its result to the member's conversation (a new one if needed); returns its id, or null. */
-async function recordStudyInConversation(userId: string, conversationId: string | null, message: string, study: { id: string; title: string; days: number; safety?: string }): Promise<string | null> {
+/** At most this many set-aside study requests are recorded for one member in an hour (each may start a conversation). */
+const DEFERRED_RECORDS_PER_HOUR = 5;
+
+/**
+ * A study request set aside for an acute crisis, recorded in the member's conversation: the guidance only, no study.
+ * The caller returns the guidance whatever happens here. Rows are written (with the service role) only while the member
+ * can use Biblical AI, by the rule the chat page itself uses (memberAiAvailability: the `biblical_ai` flag, the AI kill
+ * switch, the live-AI rule and an AI provider), and at most DEFERRED_RECORDS_PER_HOUR times an hour (counted before
+ * writing and again after, so requests sent together keep to it). Otherwise, or when
+ * that can't be read, nothing is written and null is returned (no conversation). Before, any signed-in member could
+ * write conversations and messages this way without limit, with every Biblical AI screen off.
+ */
+async function recordDeferredInConversation(userId: string, conversationId: string | null, message: string, guidance: string): Promise<string | null> {
+  if (!(await deferredRecordsUnder(userId, DEFERRED_RECORDS_PER_HOUR))) return null;
+  const deferred: DeferredStudy = { safety: guidance };
+  const written = await writeInConversation(userId, conversationId, message.slice(0, 4000), { content: `${guidance}\n\n${STUDY_DEFERRED_LINE}`, answer: { kind: "study_deferred", deferred } });
+  // Counted again once written, so requests sent together can't all pass the count above: a record that takes the
+  // member over the bound is taken back (its messages, and its conversation if this request started it). Of requests
+  // sent together, every one may be taken back, never more than the bound kept.
+  if (written.messageIds.length && !(await deferredRecordsUnder(userId, DEFERRED_RECORDS_PER_HOUR + 1))) {
+    await takeBack(userId, written);
+    return null;
+  }
+  return written.id;
+}
+
+/** Whether Biblical AI is open to the member and they have fewer than `limit` set-aside turns recorded in the last hour. */
+async function deferredRecordsUnder(userId: string, limit: number): Promise<boolean> {
+  try {
+    if (!(await memberAiAvailability(userId)).biblical) return false;
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { count, error } = await getServiceSupabase()
+      .from("biblical_ai_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("role", "assistant")
+      .eq("answer->>kind", "study_deferred")
+      .gte("created_at", since);
+    if (error) throw error;
+    return (count ?? limit) < limit;
+  } catch (err) {
+    logError("biblical_ai.study_deferred_record", err);
+    return false;
+  }
+}
+
+/** Removes a record written by writeInConversation: its two messages, and the conversation if it was started for it. */
+async function takeBack(userId: string, written: Written): Promise<void> {
+  const service = getServiceSupabase();
+  const { error } = await service.from("biblical_ai_messages").delete().in("id", written.messageIds).eq("user_id", userId);
+  if (error) logError("biblical_ai.study_deferred_take_back", error);
+  if (written.started && written.id) {
+    const { error: convError } = await service.from("biblical_ai_conversations").delete().eq("id", written.id).eq("user_id", userId);
+    if (convError) logError("biblical_ai.study_deferred_take_back", convError);
+  }
+}
+
+type Reply = { content: string; answer: { kind: "study"; study: { id: string; title: string; days: number; safety?: string } } | { kind: "study_deferred"; deferred: DeferredStudy } };
+/** What writeInConversation wrote: the conversation (null if none could be written), whether it started one, and the message ids. */
+type Written = { id: string | null; started: boolean; messageIds: string[] };
+
+/** Adds a study request and its outcome to the member's conversation (a new one if needed); returns its id, or null. */
+async function recordInConversation(userId: string, conversationId: string | null, message: string, reply: Reply): Promise<string | null> {
+  return (await writeInConversation(userId, conversationId, message, reply)).id;
+}
+
+async function writeInConversation(userId: string, conversationId: string | null, message: string, reply: Reply): Promise<Written> {
   const service = getServiceSupabase();
   let id = conversationId;
+  let started = false;
   if (id) {
     // Only the member's own conversation.
     const { data } = await service.from("biblical_ai_conversations").select("id").eq("id", id).eq("user_id", userId).maybeSingle();
@@ -242,17 +326,23 @@ async function recordStudyInConversation(userId: string, conversationId: string 
     const { data, error } = await service.from("biblical_ai_conversations").insert({ user_id: userId, title: message.slice(0, 120), category: "personal" }).select("id").single();
     if (error || !data) {
       logError("biblical_ai.study_conversation", error);
-      return conversationId;
+      return { id: conversationId, started: false, messageIds: [] };
     }
     id = data.id as string;
+    started = true;
   }
-  const { error } = await service.from("biblical_ai_messages").insert([
-    { user_id: userId, conversation_id: id, role: "user", content: message },
-    { user_id: userId, conversation_id: id, role: "assistant", content: study.title.slice(0, 120) || "Personalized study", answer: { kind: "study", study } },
-  ]);
+  // Explicit, distinct times, so the request is always read back before its reply (the guidance included).
+  const askedAt = new Date();
+  const { data: rows, error } = await service
+    .from("biblical_ai_messages")
+    .insert([
+      { user_id: userId, conversation_id: id, role: "user", content: message, created_at: askedAt.toISOString() },
+      { user_id: userId, conversation_id: id, role: "assistant", content: reply.content, answer: reply.answer, created_at: new Date(askedAt.getTime() + 1).toISOString() },
+    ])
+    .select("id");
   if (error) logError("biblical_ai.study_message", error);
   await service.from("biblical_ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", userId);
-  return id;
+  return { id, started, messageIds: Array.isArray(rows) ? (rows as { id: string }[]).map((r) => r.id) : [] };
 }
 
 /** Founders: the administrators allowed to approve third-party reference material (FOUNDER_USER_IDS, comma-separated). */

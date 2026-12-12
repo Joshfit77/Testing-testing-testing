@@ -2,11 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookOpen, Info } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
+import { AiUnavailable } from "@/components/common/ai-unavailable";
 import { AiConsentCard } from "@/components/coach/ai-consent-card";
 import { BiblicalAiChat, type ChatMessage } from "@/components/biblical-ai/biblical-ai-chat";
 import { ReadOnlyConversation } from "@/components/biblical-ai/read-only-conversation";
 import type { CreatedStudy } from "@/components/biblical-ai/study-request-card";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import type { DeferredStudy } from "@/lib/biblical-ai/study-request";
 import { BIBLICAL_AI_DISCLAIMER, BIBLICAL_AI_NAME, BIBLICAL_AI_SUBTITLE, PASSAGE_ACTIONS, SUGGESTED_QUESTIONS, type Depth } from "@/lib/biblical-ai/config";
 import { formatReference, parseReference } from "@/lib/bible/reference";
 import { readerHref } from "@/lib/biblical-ai/links";
@@ -51,9 +53,11 @@ export default async function BiblicalAiPage({ searchParams }: { searchParams: P
     const savedIds = new Set((savedRows ?? []).map((s) => s.message_id as string));
     // The newest 60, shown oldest first.
     messages = [...(rows ?? [])].reverse().map((r) => {
-      // A personalized study created in this conversation is stored as { kind: "study", study }.
-      const stored = (r.answer as (ValidatedAnswer & { kind?: undefined }) | { kind: "study"; study: CreatedStudy } | null) ?? null;
+      // A personalized study created in this conversation is stored as { kind: "study", study }; a study request set
+      // aside for crisis guidance as { kind: "study_deferred", deferred } (the guidance only).
+      const stored = (r.answer as (ValidatedAnswer & { kind?: undefined }) | { kind: "study"; study: CreatedStudy } | { kind: "study_deferred"; deferred: DeferredStudy } | null) ?? null;
       if (stored?.kind === "study") return { id: r.id as string, role: "assistant" as const, content: r.content as string, study: stored.study };
+      if (stored?.kind === "study_deferred") return { id: r.id as string, role: "assistant" as const, content: r.content as string, deferred: stored.deferred };
       const answer = stored as ValidatedAnswer | null;
       return {
         id: r.id as string,
@@ -120,13 +124,13 @@ export default async function BiblicalAiPage({ searchParams }: { searchParams: P
 
       {!access.canAsk ? (
         <div className="space-y-4">
-          <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="biblical-ai-unavailable">
-            Biblical AI is temporarily unavailable. The Bible, word studies, your past conversations and your{" "}
+          <AiUnavailable assistant="biblical" testId="biblical-ai-unavailable" className="rounded-xl p-4">
+            The Bible, word studies, your past conversations and your{" "}
             <Link href="/faith/biblical-ai/saved" className="font-semibold text-gold-highlight underline">
               saved studies
             </Link>{" "}
             are still here.
-          </p>
+          </AiUnavailable>
           <ReadOnlyConversation conversationId={conversation?.id ?? null} messages={messages} />
         </div>
       ) : !access.consented ? (

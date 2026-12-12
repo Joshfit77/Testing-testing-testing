@@ -354,8 +354,11 @@ is `src/server/services/safety-model-check.ts`.
   keyword check *and* a small-model check, either of which can misfire. Follow-up suggestions are not offered under a
   reply that carries an urgent notice.
 - **Biblical AI.** Self-harm or danger from others from the model brings the fixed crisis guidance (988 and the local
-  emergency number) above the answer, as `isCrisisMessage` does; for a study plan, above the study. When the rules
-  have already found a crisis, the check is not sent (nothing it says could change the outcome).
+  emergency number) above the answer, as `isCrisisMessage` does; for a study plan, the study is not generated (owner
+  instruction, 12 December 2026: the check finding risk counts as an acute crisis) and the guidance is shown instead,
+  the plan's reservation given back. When the rules have already found a crisis, the check is not sent for an answer
+  (nothing it says could change the outcome); for a study plan on a crisis subject it is still sent, since that study is
+  made with the guidance at its top unless the check or the member's own words show an acute crisis.
 - **Inside the member's own request.** It runs after every existing check (kill switches, plan, consent, allowance,
   per-minute limit, money budgets, the app-wide budget), inside the request's reservation, so every limit applies to it
   and its cost is that request's cost. It counts toward the per-request ceiling. It is not a second request on the
@@ -379,8 +382,10 @@ on). `tests/integration/safety-model-check.test.ts` runs the real coach and Bibl
 database and a scripted stand-in provider: off by default; on, the check is sent first, on the everyday model, with the
 tool forced; its findings add the notice and the instruction; its cost is added to the request; it cannot remove the
 rules' notice; a failed check charges nothing; a flagged program request becomes chat and the plan reservation is
-given back; Biblical crisis guidance from the check; no check when the rules already found a crisis; a study topic
-flagged by the check gets the crisis guidance, and with the switch off does not. The stand-in is scripted by neutral
+given back; Biblical crisis guidance from the check; no check for an answer when the rules already found a crisis; a study on a crisis subject still checked and, with nothing
+found, made with the guidance at its top; a study topic
+flagged by the check gets the crisis guidance and no study (no plan request; the reservation given back as
+`rerouted`), and with the switch off is made as an ordinary study. The stand-in is scripted by neutral
 markers that the fixed rules do not catch, so these tests show what the app does with the model's answer, not
 whether the model's judgement is right.
 

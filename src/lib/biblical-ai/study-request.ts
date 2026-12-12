@@ -38,3 +38,18 @@ export function parseStudyRequest(text: string): StudyRequest | null {
     .trim();
   return { days: (STUDY_DURATIONS as readonly number[]).includes(days ?? -1) ? (days as StudyDuration) : null, topic };
 }
+
+/**
+ * Said under the fixed crisis guidance when a study request is set aside because the member's own words tell of an
+ * acute crisis, or the small-model safety check reports risk to them (owner instruction, 12 December 2026: in an acute
+ * crisis, safety guidance comes first and the study is not generated). It is true of every such request: no study is
+ * made or saved, and nothing is counted against the member's studies, questions or AI allowance (a check that ran is
+ * the app's cost, given back as "rerouted"). A study ABOUT a crisis subject is not set aside and never shows this line.
+ */
+export const STUDY_DEFERRED_LINE = "Your study can wait, and nothing has been created or counted. When you're ready, you can ask for it again.";
+
+/** A study request set aside for an acute crisis, as the conversation stores it (no study, guidance only). */
+export interface DeferredStudy {
+  /** The fixed crisis guidance chosen for the member's words (safetyTextFor). */
+  safety: string;
+}

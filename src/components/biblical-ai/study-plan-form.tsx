@@ -7,6 +7,8 @@ import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
+import { DeferredStudyCard } from "@/components/biblical-ai/study-request-card";
+import type { DeferredStudy } from "@/lib/biblical-ai/study-request";
 import { generateStudyAction } from "@/server/actions/biblical-ai";
 
 /** Topic and length for a personalized study. One request id per study, so pressing again never makes two. */
@@ -19,6 +21,8 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
   const requestId = useRef<string | null>(null);
   // A failed study on a crisis topic: the fixed guidance stays on screen (a toast would close after a few seconds).
   const [guidance, setGuidance] = useState<string | null>(null);
+  // A request set aside for crisis guidance (no study made): the guidance is shown first, at the top of the form.
+  const [deferred, setDeferred] = useState<DeferredStudy | null>(null);
   const chosen = topic === "__custom" ? custom.trim() : topic;
   return (
     <form
@@ -28,10 +32,12 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
         if (chosen.length < 3) return;
         requestId.current ??= crypto.randomUUID();
         setGuidance(null);
+        setDeferred(null);
         start(async () => {
           const r = await generateStudyAction({ topic: chosen, days, passage, requestId: requestId.current! });
           if (!r.ok) {
-            if (r.crisis) setGuidance(r.error);
+            if (r.code === "deferred") setDeferred({ safety: r.guidance });
+            else if (r.crisis) setGuidance(r.error);
             else toast.error(r.error);
             // A new attempt after a failure is a new request (nothing was saved or counted for the failed one).
             requestId.current = null;
@@ -41,6 +47,12 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
         });
       }}
     >
+      {deferred && <DeferredStudyCard deferred={deferred} />}
+      {guidance && (
+        <p role="alert" className="whitespace-pre-line rounded-xl border border-destructive/50 bg-destructive/10 p-2 text-sm">
+          {guidance}
+        </p>
+      )}
       <label htmlFor="study-topic" className="block text-sm font-semibold">
         Topic
       </label>
@@ -76,11 +88,6 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />} {pending ? "Preparing and checking your study…" : "Create study"}
       </Button>
       {pending && days >= 30 && <p className="text-xs text-muted-foreground">Longer studies can take up to two minutes.</p>}
-      {guidance && (
-        <p role="alert" className="whitespace-pre-line rounded-xl border border-destructive/50 bg-destructive/10 p-2 text-sm">
-          {guidance}
-        </p>
-      )}
     </form>
   );
 }

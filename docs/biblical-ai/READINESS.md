@@ -102,7 +102,8 @@ regression test or is listed as accepted.
 **Second round: security and abuse (no critical or high findings)**
 
 - Crisis guidance looked only at the question. It now also looks at a shared journal entry and the member's recent
-  turns, and a study plan on a crisis topic shows it at the top.
+  turns, and a study plan on a crisis topic shows it at the top. (Changed on 12 December 2026: a study request made
+  during an acute crisis is no longer generated; the guidance is shown first with a line that the study can be asked for later.)
 - Quotations in « », „ ", ‹ ›, 「 」 and similar marks escaped the Scripture and teacher-quotation checks. Every kind
   of quotation mark is now checked.
 - The docs still described the earlier teacher rule. PRODUCT_DECISIONS D-13 and the README now describe the final

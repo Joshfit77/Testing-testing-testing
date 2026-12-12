@@ -27,7 +27,7 @@ Every billed AI request that does not give the member a usable answer is recorde
 |---|---|---|
 | **System**: the app or the provider failed | `timeout`, `unreadable`, `invalid_output`, `provider_error`, `server_died`, `unknown` | **Never.** |
 | **Member**: the member's own request can cause it | `refused` (the model declined), `truncated` (cut off at the output limit), `cancelled` (stopped by the member) | Free for the first **10 in any 24 hours**. From the 11th, each counts as one ordinary request. The member is never refused because of it. |
-| **None** | `rerouted` (a coach draft answered in chat because of a safety topic); `provider_busy` (the provider was overloaded, rate-limited or unreachable for the answer, after only the app's own small safety check was billed); `legacy` (rows given back before migration 114) | Never. None of them is the member's failure, and none counts toward the slow-down below. |
+| **None** | `rerouted` (a coach draft answered in chat because of a safety topic, or a Biblical AI study set aside for crisis guidance the small-model check found); `provider_busy` (the provider was overloaded, rate-limited or unreachable for the answer, after only the app's own small safety check was billed); `legacy` (rows given back before migration 114) | Never. None of them is the member's failure, and none counts toward the slow-down below. |
 
 Failures the provider never billed (unreachable, overloaded, an error before any charge) are not recorded at all and
 never count, as before. When the small safety check was already billed and the answer then hits an overloaded (529),
