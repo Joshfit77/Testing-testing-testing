@@ -171,14 +171,14 @@ sample_member_id() {
 # .preview/live-ai says which, in words (shown in the report at <address>/_preview/report).
 preview_live_ai() {
   : > .preview/live-ai-account
-  if [ -z "${CODESPACE_NAME:-}" ] && [ -z "${PREVIEW_LIVE_AI_ANYWHERE:-}" ]; then
-    echo "off (simulated replies): not running in a codespace" > .preview/live-ai
-    return 0
-  fi
   # The owner's demo codespace (.devcontainer/devcontainer.json on the demo branch) keeps every reply simulated, whatever
   # secrets the codespace was given: no AI provider is called and nothing is spent.
   if [ "${PREVIEW_AI_SIMULATED_ONLY:-}" = "1" ]; then
     echo "off (simulated replies): this demo keeps every AI reply simulated (PREVIEW_AI_SIMULATED_ONLY)" > .preview/live-ai
+    return 0
+  fi
+  if [ -z "${CODESPACE_NAME:-}" ] && [ -z "${PREVIEW_LIVE_AI_ANYWHERE:-}" ]; then
+    echo "off (simulated replies): not running in a codespace" > .preview/live-ai
     return 0
   fi
   if [ -z "$(printf '%s' "${PREVIEW_ANTHROPIC_API_KEY:-}" | tr -d '[:space:]')" ]; then
