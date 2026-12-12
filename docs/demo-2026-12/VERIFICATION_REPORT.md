@@ -48,7 +48,10 @@ data, Start as a new member, Create account through onboarding, Free/Pro, Reset 
 `preview-pictures` of the run); a killed and restarted codespace came back with its data. Step 3 (an out-of-date
 codespace updates itself) failed only because a newer commit (`75f25861`) was pushed to the branch during the run: the
 codespace updated itself to that newer commit instead of the run's own, which the step's exact-commit check counts as a
-failure. CODESPACE_RERUN
+failure. **Rerun 49023081953 (commit `eb292f22`, nothing pushed during it): every step
+passed**, including the out-of-date codespace updating itself (code, database, build; the owner's logged entry and an
+edited file kept), the app and the coach working on the database it kept, and the 1 December copy case.
+<https://github.com/Joshfit77/Testing-testing-testing/actions/runs/49023081953>
 <https://github.com/Joshfit77/Testing-testing-testing/actions/runs/49020412629>
 
 An earlier preview-check run (49020381379, commit `1a1ded51`) stopped at the new "simulated-only" step: outside a
@@ -109,7 +112,7 @@ in the demo but the answer is scripted (labelled on screen); **Device** = needs 
 - A Home Screen app keeps its own sign-ins: GitHub may ask you to sign in once inside it. Not yet tried on a physical
   iPhone.
 - The exercise demonstrations: some exercises use pose frames or a labelled placeholder (documented, not a defect).
-- No open defect was found by the runs above beyond what section 2a lists.
+- No open defect was found by the final runs (preview check 49020848822, codespace container 49023081953).
 
 ## 5. Native iOS and TestFlight
 
