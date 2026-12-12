@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, eachDay, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
 import { estimateOneRepMax } from "@/lib/domain/strength";
+import { fetchAll } from "@/server/fetch-all";
 
 export const BIG_THREE = [
   { slug: "back-squat", label: "Squat" },
@@ -17,15 +18,21 @@ export interface WeeklyPoint {
 
 /** Sessions in range bucketed by Monday-week (or by month for long ranges). */
 export async function getTrainingBuckets(supabase: SupabaseClient, userId: string, start: string, end: string, tz: string, byMonth: boolean) {
-  const { data, error } = await supabase
-    .from("workout_sessions")
-    .select("started_at, total_volume_kg")
-    .eq("user_id", userId)
-    .eq("status", "completed")
-    .gte("started_at", `${addDays(start, -1)}T00:00:00Z`)
-    .order("started_at");
-  if (error) throw error;
-  const rows = (data ?? [])
+  // Bounded on both sides (a day of slack each way for time zones) and paged: one request returns at most
+  // 1,000 rows, and a cut-off list would undercount a long range without any error.
+  const data = await fetchAll<{ started_at: string; total_volume_kg: number | string }>((from, to) =>
+    supabase
+      .from("workout_sessions")
+      .select("started_at, total_volume_kg")
+      .eq("user_id", userId)
+      .eq("status", "completed")
+      .gte("started_at", `${addDays(start, -1)}T00:00:00Z`)
+      .lt("started_at", `${addDays(end, 2)}T00:00:00Z`)
+      .order("started_at")
+      .order("id")
+      .range(from, to),
+  );
+  const rows = data
     .map((s) => ({ date: isoDateInTz(new Date(s.started_at as string), tz), volume: Number(s.total_volume_kg) }))
     .filter((r) => r.date >= start && r.date <= end);
   const keyOf = (d: string) => (byMonth ? `${d.slice(0, 7)}-01` : startOfWeek(d));
@@ -53,14 +60,18 @@ export async function getTrainingBuckets(supabase: SupabaseClient, userId: strin
 /** Best estimated 1RM per session date for the given exercises. */
 export async function getStrengthSeries(supabase: SupabaseClient, userId: string, exerciseIds: string[], start: string, tz: string) {
   if (!exerciseIds.length) return new Map<string, Map<string, number>>();
-  const { data, error } = await supabase
-    .from("workout_exercises")
-    .select("exercise_id, skipped, session:workout_sessions!inner(started_at, status), sets:workout_sets(reps, weight_kg, completed, is_warmup)")
-    .eq("user_id", userId)
-    .in("exercise_id", exerciseIds)
-    .eq("session.status", "completed")
-    .gte("session.started_at", `${addDays(start, -1)}T00:00:00Z`);
-  if (error) throw error;
+  // Paged for the same reason as the training buckets: a year of the big three can pass one request's 1,000 rows.
+  const data = await fetchAll<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("workout_exercises")
+      .select("id, exercise_id, skipped, session:workout_sessions!inner(started_at, status), sets:workout_sets(reps, weight_kg, completed, is_warmup)")
+      .eq("user_id", userId)
+      .in("exercise_id", exerciseIds)
+      .eq("session.status", "completed")
+      .gte("session.started_at", `${addDays(start, -1)}T00:00:00Z`)
+      .order("id")
+      .range(from, to),
+  );
   const out = new Map<string, Map<string, number>>();
   for (const row of (data ?? []) as unknown as {
     exercise_id: string;

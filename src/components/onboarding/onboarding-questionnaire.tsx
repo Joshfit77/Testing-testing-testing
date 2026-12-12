@@ -36,7 +36,7 @@ import {
   type OnboardingStageId,
   type TrainingPlace,
 } from "@/lib/domain/onboarding";
-import { SESSION_MINUTES } from "@/lib/domain/starter-program";
+import { SESSION_MINUTES } from "@/lib/domain/starter-program-basics";
 import {
   EQUIPMENT,
   EQUIPMENT_LABELS,

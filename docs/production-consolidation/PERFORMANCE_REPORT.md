@@ -130,3 +130,11 @@ At these sizes the cost driver is AI usage (AI_COST_ANALYSIS.md), not hosting or
 Run the same script against staging (`ALLOW_REMOTE_LOAD_TEST=1`, never production) before launch, and record the
 results here labelled as staging.
 
+## Browser JavaScript per route (12 December)
+
+`npm run build && npm run perf:bundle` lists each route's JavaScript (gzip); `--chunks /route` shows the chunks behind one route and `--budget N` fails when any route is over N KB. On the build of 12 December: 131 routes, median 141 KB. Onboarding fell from 340 KB to 226 KB after the program-type settings and starter-program helpers moved out of the program generator. The heaviest routes are now `/profile/preferences` (312 KB) and `/train/build` (260 KB), which build the program preview in the browser. No budget is enforced in CI yet; pick one after the preview moves to the server.
+
+## Progress reads (12 December)
+
+One database request returns at most 1,000 rows. The Progress overview's training totals and strength chart read in one request, so a member with more rows than that in the chosen range saw undercounted charts without an error (an integration test showed 998 of 1,190 sessions counted). Both now page through every row, and the training read is bounded by the range's end as well as its start (`tests/integration/progress-bounded-reads.test.ts`).
+

@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { ACTIVITY_LEVELS, WEEKLY_RATES_KG, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
-import { COMBINABLE_TYPES } from "@/lib/domain/custom-programs";
+import { COMBINABLE_TYPES } from "@/lib/domain/custom-program-types";
 import { DIET_TYPES, type DietType } from "@/lib/domain/diets";
 import { EQUIPMENT_PRESETS } from "@/lib/domain/equipment-presets";
 import { BIOLOGICAL_SEXES } from "@/lib/domain/nutrition";
-import { SESSION_MINUTES, STARTER_PROGRAM, starterWeek } from "@/lib/domain/starter-program";
+import { SESSION_MINUTES, STARTER_PROGRAM, starterWeek } from "@/lib/domain/starter-program-basics";
 import {
   EQUIPMENT,
   EXPERIENCE_LEVELS,

@@ -37,7 +37,7 @@ import { saveOnboardingAction } from "@/server/actions/onboarding";
 import { DIET_TYPES, DIETS, type DietType } from "@/lib/domain/diets";
 import { BIOLOGICAL_SEX_PURPOSE, isBiologicalSex, type BiologicalSex } from "@/lib/domain/nutrition";
 import { useSafeTransition } from "@/lib/use-safe-transition";
-import { lowImpactKeptNote } from "@/lib/domain/starter-program";
+import { lowImpactKeptNote } from "@/lib/domain/starter-program-basics";
 import { sexAiNote } from "./ai-copy";
 
 const DIET_LABELS: Record<DietaryPreference, string> = {

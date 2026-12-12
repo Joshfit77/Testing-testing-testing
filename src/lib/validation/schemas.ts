@@ -9,11 +9,11 @@ import {
   PROGRAM_TYPES,
   SECONDARY_GOALS,
 } from "@/lib/domain/types";
-import { CARDIO_MODALITIES, COMBINABLE_TYPES, CUSTOM_PROGRAM_TYPES, CUSTOM_TYPES, SHOW_DIVISIONS, weeksRange } from "@/lib/domain/custom-programs";
+import { CARDIO_MODALITIES, COMBINABLE_TYPES, CUSTOM_PROGRAM_TYPES, CUSTOM_TYPES, SHOW_DIVISIONS, weeksRange } from "@/lib/domain/custom-program-types";
 import { COMBINE_GOALS } from "@/lib/domain/combined-goals";
 import { ACTIVITY_LEVELS, isWeeklyRate } from "@/lib/domain/calorie-budget";
 import { isValidIsoDate } from "@/lib/domain/dates";
-import { SESSION_MINUTES } from "@/lib/domain/starter-program";
+import { SESSION_MINUTES } from "@/lib/domain/starter-program-basics";
 import { FAITH_REMINDER_KINDS } from "@/lib/faith-reminders";
 import { APP_REMINDER_KINDS, WATER_INTERVALS } from "@/lib/notifications/catalog";
 
