@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookMarked, History, Loader2, Plus, RotateCcw, Send, Square, X } from "lucide-react";
+import { BookMarked, History, Plus, RotateCcw, Send, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { AnswerView, type ShownPassage } from "@/components/biblical-ai/answer-view";
 import { CreatedStudyCard, StudyRequestCard, type CreatedStudy } from "@/components/biblical-ai/study-request-card";
 import { HistoryPanel } from "@/components/biblical-ai/history-panel";
+import { StudyProgress } from "@/components/biblical-ai/study-progress";
 import { DEPTHS, MAX_QUESTION, type Depth, type StudyDuration } from "@/lib/biblical-ai/config";
 import { CHAT_PATH } from "@/lib/biblical-ai/links";
 import { parseStudyRequest } from "@/lib/biblical-ai/study-request";
@@ -37,7 +38,7 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 /** `guidance`: the fixed crisis guidance, shown while the answer is still being written (the answer carries it too). */
-type Pending = { question: string; requestId: string; status: string; guidance?: string };
+type Pending = { question: string; requestId: string; status: string; depth: Depth; startedAt: number; guidance?: string };
 type Failed = { question: string; requestId: string; error: string; retryable: boolean };
 
 /**
@@ -137,7 +138,7 @@ export function BiblicalAiChat(props: {
     if (pending || inFlight.current) return;
     inFlight.current = true;
     setFailed(null);
-    setPending({ question: q, requestId, status: "sending" });
+    setPending({ question: q, requestId, status: "sending", depth, startedAt: Date.now() });
     setAnnounce("Studying your question…");
     const ctrl = new AbortController();
     abort.current = ctrl;
@@ -191,7 +192,10 @@ export function BiblicalAiChat(props: {
             | { type: "done"; result: { conversationId: string; messageId: string; answer: ValidatedAnswer; passages: ShownPassage[]; replayed: boolean } }
             | { type: "error"; code: string; error: string };
           void unused;
-          if (ev.type === "status") setPending((p) => (p ? { ...p, status: ev.status } : p));
+          if (ev.type === "status") {
+            setPending((p) => (p ? { ...p, status: ev.status } : p));
+            if (STATUS_TEXT[ev.status]) setAnnounce(STATUS_TEXT[ev.status]!);
+          }
           else if (ev.type === "crisis") setPending((p) => (p ? { ...p, guidance: ev.guidance } : p));
           else if (ev.type === "done") {
             finished = true;
@@ -387,10 +391,8 @@ export function BiblicalAiChat(props: {
               {pending.guidance}
             </p>
           )}
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3" data-testid="biblical-ai-status">
-            <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin text-gold" aria-hidden /> {STATUS_TEXT[pending.status] ?? STATUS_TEXT.answering}
-            </span>
+          <div className="flex items-start justify-between gap-2 rounded-2xl border border-border bg-card p-3" data-testid="biblical-ai-status">
+            <StudyProgress status={pending.status} depth={pending.depth} startedAt={pending.startedAt} />
             <Button
               type="button"
               variant="ghost"
