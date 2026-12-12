@@ -33,8 +33,10 @@ describe.skipIf(!available)("progress reads are complete past one page and bound
       const s = new Date(Date.parse(`${END}T08:00:00Z`) + (k + 3) * 86_400_000);
       sessions.push({ user_id: user.id, client_id: crypto.randomUUID(), name: "After range", status: "completed", started_at: s.toISOString(), ended_at: new Date(s.getTime() + 3_600_000).toISOString(), total_volume_kg: 100 });
     }
-    for (let i = 0; i < sessions.length; i += 500) {
-      const { data, error } = await svc.from("workout_sessions").insert(sessions.slice(i, i + 500)).select("id");
+    // Batches of 100: each insert runs per-row triggers under the API's 8 s statement limit, and 500-row batches
+    // went past it on a slower CI runner.
+    for (let i = 0; i < sessions.length; i += 100) {
+      const { data, error } = await svc.from("workout_sessions").insert(sessions.slice(i, i + 100)).select("id");
       if (error || !data) throw error ?? new Error("no rows");
       const wex = data.map((r) => ({ session_id: r.id, user_id: user.id, exercise_id: bench, position: 0 }));
       const { data: ex, error: exErr } = await svc.from("workout_exercises").insert(wex).select("id");
