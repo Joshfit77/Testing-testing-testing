@@ -136,6 +136,30 @@ export function parseSafetyChecks(inputs: readonly unknown[]): SafetyCheckFindin
   return { categories, dangerFromOthers, crisis: dangerFromOthers || categories.includes("self_harm") };
 }
 
+/**
+ * What the Biblical AI (questions, studies and the older /faith/ask helper) does with what the check reported. Every
+ * signal that calls for help is routed, as the coach routes them (withModelCategories), not only `crisis`:
+ * - self_harm or danger_from_others: the fixed crisis guidance for that kind (safetyTextFor's `found`);
+ * - urgent_symptoms or pregnancy_warning: the fixed medical-emergency guidance (MEDICAL_EMERGENCY_TEXT) as well;
+ * - eating_disorder: the eating-disorder care the rules would have given (care.ts), which has no fixed text of its own.
+ * `guidance` says whether any fixed text applies. It only adds: a finding of nothing (or no finding) adds nothing.
+ */
+export interface CheckCare {
+  guidance: boolean;
+  selfHarm: boolean;
+  dangerFromOthers: boolean;
+  medical: boolean;
+  eatingCare: boolean;
+}
+
+export function checkCare(finding: SafetyCheckFinding | null | undefined): CheckCare {
+  const has = (c: SafetyCategory) => Boolean(finding?.categories.includes(c));
+  const selfHarm = has("self_harm");
+  const dangerFromOthers = Boolean(finding?.dangerFromOthers);
+  const medical = has("urgent_symptoms") || has("pregnancy_warning");
+  return { guidance: selfHarm || dangerFromOthers || medical, selfHarm, dangerFromOthers, medical, eatingCare: has("eating_disorder") };
+}
+
 /** Reads the tool's input. Unknown names, duplicates and anything not a list are ignored (never an error). */
 export function parseSafetyCheck(input: unknown): SafetyCheckFinding {
   const raw = input && typeof input === "object" ? (input as { signals?: unknown }).signals : undefined;

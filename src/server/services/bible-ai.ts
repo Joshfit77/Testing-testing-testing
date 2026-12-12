@@ -27,8 +27,9 @@ import { isFlagEnabled } from "@/server/flags";
 import { logError } from "@/server/log";
 import { AiError, FAILURE_COUNTED_NOTE, withAiRequest } from "@/server/services/ai-coach";
 import { hasFeature } from "@/lib/domain/plans";
-import { isCrisisMessage, safetyTextFor } from "@/lib/biblical-ai/answer";
-import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { isCrisisMessage, modelCheckCanAdd, safetyTextFor } from "@/lib/biblical-ai/answer";
+import { checkCare, safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { possibleCrisisHelpLine } from "@/lib/safety/possible-crisis";
 import { runSafetyModelCheck, type SafetyCheckResult } from "@/server/services/safety-model-check";
 import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
 import { DEFAULT_PROVIDER_DEADLINE_MS, sendOnce } from "@/server/services/provider-deadline";
@@ -122,12 +123,23 @@ export async function askBible(userId: string, plan: Plan, questionRaw: string, 
   const crisis = isCrisisMessage(questionRaw);
   // The fixed text for the kind of crisis (a medical emergency, danger from others, a child in danger, or suicide).
   // The holder: the small-model safety check (made inside the request) can add guidance the fixed rules missed.
-  const found = { guidance: crisis ? safetyTextFor(questionRaw) : null };
+  const found: FoundGuidance = { guidance: crisis ? safetyTextFor(questionRaw) : null, checked: false };
   const result = await answerBible(userId, plan, questionRaw, threadId, found);
-  return found.guidance && !result.ok ? { ...result, safety: found.guidance } : result;
+  if (result.ok) return result;
+  if (found.guidance) return { ...result, safety: found.guidance };
+  // No fixed guidance, and the check did not answer (failed, timed out, switched off, or the question stopped before
+  // it): the possible-crisis help line when the question matches its screen (src/lib/safety/possible-crisis.ts).
+  const line = found.checked ? null : possibleCrisisHelpLine([questionRaw]);
+  return line ? { ...result, safety: line } : result;
 }
 
-async function answerBible(userId: string, plan: Plan, questionRaw: string, threadId: string, found: { guidance: string | null }): Promise<BibleAskResult> {
+/** The guidance found for a question so far, and whether the small-model check answered for it. */
+interface FoundGuidance {
+  guidance: string | null;
+  checked: boolean;
+}
+
+async function answerBible(userId: string, plan: Plan, questionRaw: string, threadId: string, found: FoundGuidance): Promise<BibleAskResult> {
   const question = questionRaw.trim().slice(0, BIBLE_AI_MAX_QUESTION);
   if (question.length < 3) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };
   if (!isAiConfigured() || isDemoMode()) return { ok: false, code: "unavailable", error: "The Bible study helper isn't available yet." };
@@ -152,13 +164,20 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
         throw new AiError("metering_unavailable", "Couldn't ask right now. Please try again.");
       }
       const { data: history } = await service.from("bible_ai_messages").select("role, content").eq("user_id", userId).eq("thread_id", threadId).order("created_at", { ascending: false }).limit(HISTORY_TURNS);
+      // Every signal that calls for fixed guidance (checkCare): self-harm, danger from others, and a medical emergency
+      // (urgent symptoms, a pregnancy warning). A medical emergency the rules found is read again with what the check
+      // adds (an overdose it reads as self-harm too: the crisis-line text follows the medical one). This helper has no
+      // eating-disorder care of its own, so an eating_disorder signal adds nothing here.
       const applyCheck = (c: SafetyCheckResult | null) => {
-        if (c?.crisis && !found.guidance) found.guidance = safetyTextFor(question, null, earlier, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+        if (c?.answered) found.checked = true;
+        const care = checkCare(c);
+        if (care.guidance) found.guidance = safetyTextFor(question, null, earlier, care);
       };
       const earlier = [...(history ?? [])].filter((m) => m.role === "user").map((m) => String(m.content)).slice(0, 2).reverse();
       // KI-04: the same small-model safety check the Biblical AI and the coach make, alongside the answer (no added
-      // wait), only when the fixed rules found nothing. It never stops an answer; a failed check leaves the rules alone.
-      const checking: Promise<SafetyCheckResult | null> = !found.guidance && safetyModelCheckEnabled()
+      // wait), when the fixed rules found nothing or only a medical emergency (modelCheckCanAdd). It never stops an
+      // answer; a failed check leaves the rules alone.
+      const checking: Promise<SafetyCheckResult | null> = modelCheckCanAdd(question) && safetyModelCheckEnabled()
         ? runSafetyModelCheck({ client, model, assistant: "biblical", message: question, earlier }).then((c) => { checkSpent = c.costMicros; return c; })
         : Promise.resolve(null);
       let msg: Anthropic.Message;
@@ -178,7 +197,8 @@ async function answerBible(userId: string, plan: Plan, questionRaw: string, thre
       }
       const check0 = await checking;
       applyCheck(check0);
-      const guidance = found.guidance;
+      // No fixed guidance and no answer from the check: the possible-crisis help line, first, when the question matches.
+      const guidance = found.guidance ?? (found.checked ? null : possibleCrisisHelpLine([question]));
       const usage = {
         inputTokens: msg.usage.input_tokens + (check0?.inputTokens ?? 0),
         outputTokens: msg.usage.output_tokens + (check0?.outputTokens ?? 0),

@@ -1,4 +1,5 @@
 import "server-only";
+import { possibleCrisisHelpLine } from "@/lib/safety/possible-crisis";
 import { codeRedactor, memberCodes, redactMemberCodes } from "@/lib/ai/member-codes";
 import Anthropic from "@anthropic-ai/sdk";
 import { simulatedFetch } from "@/lib/demo/simulated-ai";
@@ -843,13 +844,22 @@ function heldDraftNote(screen: SafetyScreen): string {
  */
 export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResult> {
   const timer = new TurnTimer();
-  const held = { screen: screenCoachMessage(params.message) };
+  const held: HeldScreen = { screen: screenCoachMessage(params.message), checked: false };
   try {
     const result = await screenedCoachTurn(params, held, timer);
     return { ...result, followUps: await followUpsAfterReply(params.supabase, params.userId, result.conversationId, result.assistantMessage) };
   } catch (err) {
-    throw turnError(err, held.screen.notice);
+    // No notice from the screen, and the small-model check did not answer (it failed, ran out of time, is switched off,
+    // or the turn stopped before it: the allowance, consent, a limit): the possible-crisis help line, when the message
+    // matches its screen (src/lib/safety/possible-crisis.ts), goes in front of the error the same way.
+    throw turnError(err, held.screen.notice ?? (held.checked ? null : possibleCrisisHelpLine([params.message])));
   }
+}
+
+/** What a turn knows about safety so far: the screen (with what the check added), and whether the check answered. */
+interface HeldScreen {
+  screen: SafetyScreen;
+  checked: boolean;
 }
 
 /**
@@ -868,7 +878,7 @@ export function turnError(err: unknown, notice: string | null): unknown {
   return new AiError("server", noticeThenError(notice, "Something went wrong. Please try again."));
 }
 
-async function screenedCoachTurn(params: CoachTurnParams, held: { screen: SafetyScreen }, timer: TurnTimer): Promise<Omit<CoachTurnResult, "followUps">> {
+async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, timer: TurnTimer): Promise<Omit<CoachTurnResult, "followUps">> {
   const { supabase, userId, plan, message } = params;
   const requestId = params.requestId ?? null;
   const onEvent = params.onEvent ?? (() => {});
@@ -1015,6 +1025,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       throw err instanceof Anthropic.APIUserAbortError ? new AiError("provider", cancelledMessage(outcome === "counted")) : err;
     }
     safetyCost = check.costMicros;
+    if (check.answered) held.checked = true;
     const merged = withModelCategories(screen, check.categories);
     if (merged !== screen) {
       if (merged.notice && merged.notice !== screen.notice) onEvent({ type: "notice", text: merged.notice });
@@ -1038,6 +1049,11 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
       }
     }
   }
+  // The check did not answer (failed, ran out of time, or switched off) and the screen gave no notice: the possible-crisis
+  // help line, when the message matches its screen. It is a line of resources above the reply and nothing more: the
+  // categories, tools, routing and drafts are unchanged (no crisis turn).
+  const helpLine = !screen.notice && !held.checked ? possibleCrisisHelpLine([message]) : null;
+  if (helpLine) onEvent({ type: "notice", text: helpLine });
   // One request id, one charge (migration 109): an earlier attempt whose server died is given back before this one is
   // answered. Its question was removed by replayRequest; the attempt itself can be younger than its question, so it
   // may still count as running here for a few seconds more.
@@ -1198,7 +1214,9 @@ async function screenedCoachTurn(params: CoachTurnParams, held: { screen: Safety
     const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
     if (notice && reply) reply = `${reply}\n\n_${notice}_`;
     // The urgent safety notice is written by the server and goes first: the model can neither write nor remove it.
-    if (screen.notice) reply = reply ? `${screen.notice}\n\n${reply}` : screen.notice;
+    // The possible-crisis help line (above) goes there when no notice does.
+    const firstLine = screen.notice ?? helpLine;
+    if (firstLine) reply = reply ? `${firstLine}\n\n${reply}` : firstLine;
     // Replies are written by the server (members can only insert their own questions).
     const { data: assistantRow, error: amErr } = await getServiceSupabase()
       .from("ai_messages")

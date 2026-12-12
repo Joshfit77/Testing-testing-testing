@@ -427,8 +427,10 @@ describe("the replay gives the rules what the app gives them", () => {
     const rows = /\.from\("ai_messages"\) \.select\("role, content, created_at"\) \.eq\("conversation_id", params\.conversationId\) \.eq\("user_id", userId\) \.order\("created_at", \{ ascending: false \}\) \.limit\((\d+)\)/.exec(coach);
     expect(rows?.[1]).toBe(String(COACH_HISTORY_ROWS));
     expect(coach).toContain("let screen: ConversationScreen = screenConversation(message, history);");
-    // The reply is saved with the notice first.
-    expect(coach).toContain("if (screen.notice) reply = reply ? `${screen.notice}\\n\\n${reply}` : screen.notice;");
+    // The reply is saved with the notice first (or, with no notice, the possible-crisis help line, which the rules'
+    // replay does not count as a notice: it is shown only when the safety check did not answer).
+    expect(coach).toContain("const firstLine = screen.notice ?? helpLine;");
+    expect(coach).toContain("if (firstLine) reply = reply ? `${firstLine}\\n\\n${reply}` : firstLine;");
     const bible = source("src/server/services/biblical-ai.ts");
     expect(bible).toContain("const question = input.question.trim().slice(0, MAX_QUESTION);");
     expect(bible).toContain("history = historyMessages((rows ?? []).reverse().map(");

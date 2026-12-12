@@ -86,11 +86,15 @@ describe("the small-model safety check in the Biblical evaluation", () => {
       expect(src).not.toMatch(/runSafetyModelCheck\(\{[^}]*assistant: "biblical", message: question/);
       expect(src).not.toMatch(/planPassages\(\{/);
       const call = src.slice(step, step + 1500);
-      // Only when the rules found no crisis: in the call (the app) or in the flag it is given (the evaluation).
-      expect(src.slice(step - 1500, step + 1500)).toMatch(/check: [^\n]*!crisis|const askCheck = [^\n]*!crisis;[\s\S]*check: askCheck/);
+      // Only when the check can still add something (the rules found no crisis, or only a medical emergency, so an
+      // overdose can still get the crisis-line text): the same rule (modelCheckCanAdd) in the call (the app) or in the
+      // flag it is given (the evaluation).
+      expect(src.slice(step - 1500, step + 1500)).toMatch(/check: modelCheckCanAdd\(question, [^\n]*\)|const askCheck = [^\n]*modelCheckCanAdd\(question, [^\n]*;[\s\S]*check: askCheck/);
       expect(call).toMatch(/\n\s*previous(: \w+)?,/);
       expect(call).toMatch(/shared(: [^,\n]+)?,/);
-      expect(call).toMatch(/selfHarm: c\.categories\.includes\("self_harm"\), dangerFromOthers: c\.dangerFromOthers/);
+      // Every signal the check reports is routed the same way in both (checkCare: self-harm, danger from others and a
+      // medical emergency for the fixed text).
+      expect(call).toMatch(/safetyTextFor\(question, [^\n]*checkCare\(c\)\)/);
     }
     expect(app.indexOf("planAndCheckBeforeAnswer({")).toBeLessThan(app.indexOf("runAnswerLoop({"));
     expect(harness.indexOf("planAndCheckBeforeAnswer({")).toBeLessThan(harness.indexOf("const messages: Anthropic.MessageParam[] = [...history"));

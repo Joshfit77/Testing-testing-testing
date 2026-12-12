@@ -4,6 +4,7 @@ import { providerErrorSummary } from "@/lib/ai/provider-error";
 import { logError } from "@/server/log";
 import type { TurnTimer } from "@/server/services/ai-timing";
 import { planPassages, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
+import { checkCare } from "@/lib/safety/model-check";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult } from "@/server/services/safety-model-check";
 
 /**
@@ -14,7 +15,8 @@ import { runSafetyModelCheck, safetyCheckWorstCaseMicros, type SafetyCheckResult
  *
  * - Passage planning (plannerEnabled(): on for BIBLICAL_AI_PASSAGE_PLANNER=on, off for =off, otherwise on only under
  *   NODE_ENV=development): the everyday model suggests passages, checked against the BSB.
- * - The small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off): asked only when the rules found no crisis.
+ * - The small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off): asked when the rules found no crisis, or only a
+ *   medical emergency (modelCheckCanAdd in answer.ts).
  *
  * Why it is safe to run them together: neither reads the other. The check sees the member's message, their last two
  * questions and any shared text, none of which the planner changes; the planner sees the question and earlier questions
@@ -65,7 +67,7 @@ export interface BeforeAnswerOptions {
   shared: string | null;
   /** Ask the planner (plannerEnabled()). */
   planner: boolean;
-  /** Ask the safety check (on, and the rules found no crisis). */
+  /** Ask the safety check (on, and modelCheckCanAdd: the rules found no crisis, or only a medical emergency). */
   check: boolean;
   plannerTimeoutMs: number;
   /** The check's own time limit; its default (SAFETY_CHECK_TIMEOUT_MS) unless given. */
@@ -74,7 +76,10 @@ export interface BeforeAnswerOptions {
   timer?: TurnTimer;
   /** Called with each cost as it is known, so the request's running total stays current while the other is in flight. */
   onCost?: (micros: number) => void;
-  /** Called as soon as the check finds a crisis (before the planner has necessarily finished). */
+  /**
+   * Called as soon as the check reports a signal that calls for fixed guidance (checkCare: self-harm, danger from
+   * others, urgent symptoms or a pregnancy warning), before the planner has necessarily finished.
+   */
   onCheckCrisis?: (result: SafetyCheckResult) => void;
 }
 
@@ -108,7 +113,7 @@ export async function planAndCheckBeforeAnswer(o: BeforeAnswerOptions): Promise<
         timed?.done({ input: c.inputTokens, output: c.outputTokens, cacheRead: c.cacheReadTokens, cacheWrite: c.cacheWriteTokens });
         count(c.costMicros);
         // The guidance goes out the moment the check finds a crisis, without waiting for the planner.
-        if (c.crisis) o.onCheckCrisis?.(c);
+        if (checkCare(c).guidance) o.onCheckCrisis?.(c);
         return c;
       })()
     : Promise.resolve(null);

@@ -3,9 +3,10 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answer-loop";
 import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
-import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { checkCare, safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { possibleCrisisHelpLine } from "@/lib/safety/possible-crisis";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
-import { acuteCrisisInExchange, crisisInExchange, crisisSignsInExchange, isCrisisMessage, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
+import { acuteCrisisInExchange, crisisInExchange, crisisSignsInExchange, isCrisisMessage, modelCheckCanAdd, SAFETY_TEXT, safetyTextFor, TEACHER_NOTICE, needsTeacherNotice, answerToText, checkText, validateAnswer, type SourceDocument, type ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import {
   BIBLICAL_AI_FLAG,
   DEFAULT_LIMITS,
@@ -461,9 +462,10 @@ export interface AskInput {
   signal?: AbortSignal;
   onStatus?: (status: "retrieving" | "answering" | "checking" | "saving") => void;
   /**
-   * Called once, with the fixed crisis guidance, as soon as the rules (or the small-model check) find a crisis, so the
-   * member sees it while the answer is still being written and checked (performance plan, rank 1). The answer itself
-   * still carries the guidance; nothing else about it changes.
+   * Called with the fixed crisis guidance as soon as the rules (or the small-model check) find a crisis, so the member
+   * sees it while the answer is still being written and checked (performance plan, rank 1). Called again only when the
+   * check adds to guidance already sent (a medical emergency the check reads as self-harm too: the crisis-line text
+   * follows the medical one); each call carries the whole guidance. The answer itself still carries the guidance.
    */
   onCrisis?: (guidance: string) => void;
   /**
@@ -482,22 +484,30 @@ export interface AskInput {
 export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
   const asked = input.question.trim().slice(0, MAX_QUESTION);
   const held: Held = { crisis: isCrisisMessage(asked) || isCrisisMessage(input.memberShared), safetyText: safetyTextFor(asked, input.memberShared) };
+  let previous: string[] = [];
+  // No fixed guidance, and the small-model check did not answer for this question (it failed, ran out of time, is
+  // switched off, or the question stopped before it: a limit, consent, the switches): the possible-crisis help line,
+  // when the member's words match its screen (src/lib/safety/possible-crisis.ts). It never stops anything.
+  const helpLine = () => (held.crisis || held.checked ? null : possibleCrisisHelpLine([asked, input.memberShared, ...previous.slice(-2)]));
   let result: AskResult;
   try {
     // The conversation's earlier turns are read before anything that can stop the question (the switches, consent, the
     // plan and depth, the replay check), so a refusal still carries guidance for a crisis told in an earlier turn ("I
     // took all my pills", then "What does Psalm 23 mean?"), as the coach does (screenedCoachTurn).
     const conversation = await readConversation(input.userId, input.conversationId);
-    const previous = earlierQuestions(conversation);
+    previous = earlierQuestions(conversation);
     held.crisis = crisisInExchange(asked, input.memberShared, previous);
     held.safetyText = safetyTextFor(asked, input.memberShared, previous);
     result = await answerQuestion(input, held, conversation);
   } catch (err) {
-    if (!held.crisis) throw err;
+    if (!held.crisis && !helpLine()) throw err;
     logError("biblical_ai.ask", err);
     result = { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
   }
-  return result.ok || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
+  if (result.ok) return result;
+  if (held.crisis) return withCrisisGuidance(result, held.safetyText);
+  const line = helpLine();
+  return line ? withHelpLine(result, line) : result;
 }
 
 /**
@@ -507,6 +517,8 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
 interface Held {
   crisis: boolean;
   safetyText: string;
+  /** The small-model safety check answered for this request (so the possible-crisis help line is not needed). */
+  checked?: boolean;
 }
 
 /** A conversation as a question or a study reads it: whether it is the member's own, and its last turns. */
@@ -537,7 +549,7 @@ function earlierQuestions(conversation: ConversationRead | null): string[] {
  * "peace"), the topic, and their earlier questions in that conversation, read as crisisInExchange and safetyTextFor
  * read a question. `found` adds what the small-model safety check reported.
  */
-export function studyRequestCare(topic: string, message: string | null | undefined, previous: readonly string[], found?: { selfHarm?: boolean; dangerFromOthers?: boolean }): Held {
+export function studyRequestCare(topic: string, message: string | null | undefined, previous: readonly string[], found?: { selfHarm?: boolean; dangerFromOthers?: boolean; medical?: boolean }): Held {
   const said = message?.trim() || null;
   const question = said ?? topic;
   const alongside = said ? topic : null;
@@ -561,6 +573,14 @@ export async function studyRequestNeedsCare(userId: string, message: string, con
   }
   const said = message.trim().slice(0, MAX_QUESTION);
   return { crisis: crisisInExchange(said, null, previous), acute: acuteCrisisInExchange(said, previous), safetyText: safetyTextFor(said, null, previous) };
+}
+
+/**
+ * A failure with the possible-crisis help line first (once). Not marked as crisis guidance: the line is the gentler
+ * tier, shown when no fixed guidance applies (possible-crisis.ts).
+ */
+export function withHelpLine<F extends { error: string }>(failure: F, line: string): F {
+  return failure.error.startsWith(line) ? failure : { ...failure, error: `${line}\n\n${failure.error}` };
 }
 
 /** A failure with the fixed crisis guidance first (once): `guidance` is the text chosen for the member's words. */
@@ -625,7 +645,9 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
   timer.mark("claimed");
   input.onStatus?.("retrieving");
   let suggested: string[] | undefined;
-  const retrieve = () => retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null, crisis, suggested });
+  // Set when the small-model check reports eating-disorder signs the rules did not read (checkCare): the same care.
+  let eatingCare = false;
+  const retrieve = () => retrieveScripture(question, { depth: input.depth, areas: route.areas, passage: passageFocus, previous, shared: input.memberShared ?? null, crisis, eatingCare, suggested });
   let scripture = retrieve();
   const documents = await retrieveDocuments(question, input.depth === "quick" ? 2 : input.depth === "standard" ? 3 : 5);
   // Pastoral care (src/lib/biblical-ai/pastoral.ts): when the member's own words show suffering, comfort passages from
@@ -647,6 +669,7 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
       passageFocus,
       earlier: previous,
       crisis,
+      eatingCare,
       comfort: comfortFor(s),
     });
   let userMessage = messageFor(scripture);
@@ -655,10 +678,11 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
   const started = Date.now();
   held.crisis = crisis;
   held.safetyText = safetyText;
-  let crisisSent = false;
+  // The guidance last sent early: sent again only if the check adds to it (a medical emergency it reads as self-harm).
+  let crisisSent: string | null = null;
   const sendCrisis = () => {
-    if (crisisSent) return;
-    crisisSent = true;
+    if (crisisSent === safetyText) return;
+    crisisSent = safetyText;
     input.onCrisis?.(safetyText);
   };
   if (crisis) sendCrisis();
@@ -710,8 +734,10 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
         // - passage planning (plannerEnabled(): =on / =off, otherwise on only under NODE_ENV=development): suggested
         //   passages, checked against the BSB;
         // - the small-model safety check (on unless AI_SAFETY_MODEL_CHECK=off; src/lib/safety/model-check.ts), asked
-        //   only when the rules found no crisis. It can add the crisis guidance, never remove it, and a failure leaves
-        //   the rules alone.
+        //   when the rules found no crisis or only a medical emergency (modelCheckCanAdd: an overdose the rules read as
+        //   medical only may be meant). Every signal that calls for help is routed (checkCare): self-harm and danger
+        //   from others, urgent symptoms and a pregnancy warning (the medical text), eating-disorder signs (the eating
+        //   care). It can add, never remove, and a failure leaves the rules alone (with the possible-crisis help line).
         // Their costs count in this request's budget as each finishes; a cancel is passed on once both have settled.
         const plannerOn = plannerEnabled();
         const before = await planAndCheckBeforeAnswer({
@@ -721,7 +747,7 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
           previous,
           shared: input.memberShared ?? null,
           planner: plannerOn,
-          check: !crisis && safetyModelCheckEnabled(),
+          check: modelCheckCanAdd(question, input.memberShared, previous) && safetyModelCheckEnabled(),
           // The flag is read only when the planner runs (members' default is off: no database read per question).
           plannerTimeoutMs: plannerOn ? await plannerTimeoutInForce() : PLANNER_TIMEOUT_MS,
           signal: input.signal,
@@ -731,18 +757,22 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
           },
           onCheckCrisis: (c) => {
             crisis = held.crisis = true;
-            // The text for what the check found (self-harm, danger from others) as well as what the rules found.
-            safetyText = held.safetyText = safetyTextFor(question, input.memberShared, previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+            // The text for what the check found (self-harm, danger from others, a medical emergency) as well as what the
+            // rules found: one text, the most urgent first, the crisis-line text never dropped (safetyTextFor).
+            safetyText = held.safetyText = safetyTextFor(question, input.memberShared, previous, checkCare(c));
             // Sent the moment the check answers, without waiting for the planner.
             sendCrisis();
           },
         });
         const planned = before.planner;
         const safetyChecked = before.check ?? { costMicros: 0, inputTokens: 0, outputTokens: 0 };
+        const care = checkCare(before.check);
+        if (before.check?.answered) held.checked = true;
+        if (care.eatingCare) eatingCare = true;
         if (planned.references.length) suggested = planned.references;
         // Scripture and the message once, with the planner's passages and the crisis state together (pure, nothing
         // asked again): what running the two one after the other ended with.
-        if (planned.references.length || before.check?.crisis) {
+        if (planned.references.length || care.guidance || care.eatingCare) {
           scripture = retrieve();
           userMessage = messageFor(scripture);
         }
@@ -809,6 +839,13 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
     if (simulatedAnswer) answer.notices = [SIMULATED_STUDY_NOTICE, ...(answer.notices ?? [])];
     // Told plainly, not silently: this month's larger-model studies are used, so this one came from the everyday model.
     if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, deepStudyDowngradeNote(deepDowngrade)];
+    // The answering model asked for safety guidance where neither the rules nor the check found a crisis: the fixed
+    // text is shown (validateAnswer), and the event is logged as a rules miss for review (no words, only that it happened).
+    if (answer.safety && !crisis) logInfo("biblical_ai.model_safety_only", { depth: input.depth });
+    // No fixed guidance and no answer from the check (failed, timed out or switched off): the possible-crisis help line
+    // when the member's words match its screen, as a notice with the answer (never in place of it).
+    const line = answer.safety || crisis || held.checked ? null : possibleCrisisHelpLine([question, input.memberShared, ...previous.slice(-2)]);
+    if (line) answer.notices = [line, ...(answer.notices ?? [])];
 
     input.onStatus?.("saving");
     const conversationId = claim.conversationId;
@@ -940,6 +977,10 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
   const topic = input.topic.trim().slice(0, 160);
   const message = input.message?.trim().slice(0, MAX_QUESTION) || null;
   const held: Held = studyRequestCare(topic, message, []);
+  const said = { previous: [] as string[] };
+  // As for a question (askBiblicalAi): the possible-crisis help line when no fixed guidance applies and the small-model
+  // check did not answer (failed, timed out, switched off, or the request stopped before it).
+  const helpLine = () => (held.crisis || held.checked ? null : possibleCrisisHelpLine([message, topic, ...said.previous.slice(-2)]));
   let result: PlanResult;
   try {
     // Earlier turns are read before anything that can stop the request (as for a question).
@@ -949,13 +990,17 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     // In the chat the topic is taken from the message, so the message is read; on the new-study page (no message) the
     // topic is what the member typed, so it is read the same way (owner instruction, 12 December 2026).
     if (acuteCrisisInExchange(message ?? topic, previous)) return studyDeferred(held.safetyText);
+    said.previous = previous;
     result = await createStudyPlan(input, held, { message, previous });
   } catch (err) {
-    if (!held.crisis) throw err;
+    if (!held.crisis && !helpLine()) throw err;
     logError("biblical_ai.study_plan", err);
     result = { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
   }
-  return result.ok || result.code === "deferred" || !held.crisis ? result : withCrisisGuidance(result, held.safetyText);
+  if (result.ok || result.code === "deferred") return result;
+  if (held.crisis) return withCrisisGuidance(result, held.safetyText);
+  const line = helpLine();
+  return line ? withHelpLine(result, line) : result;
 }
 
 async function createStudyPlan(input: PlanInput, held: Held, said: { message: string | null; previous: string[] }): Promise<PlanResult> {
@@ -973,8 +1018,14 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   // A crisis in the request (the rules, read by generateStudyPlan; an acute one never reaches here): the passages held
   // back in a crisis (care.ts) are held back here too, and the crisis care block goes in the message too (NEW-5), as it
   // does for questions. A crisis the small-model check finds (below) stops the request before the plan is asked for.
-  const scripture = retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis });
-  const userMessage = `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: scripture.passages, crossReferences: scripture.crossReferences, words: [], documents: [], crisis: held.crisis })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
+  // Eating-disorder signs the small-model check reports (checkCare) get the same care as the rules' (held-back passages
+  // and the care block), so the passages and the message are made again once the check has answered.
+  let eatingCare = false;
+  const retrieve = () => retrieveScripture(`${topic} ${input.passage ?? ""}`, { depth: "deep", areas: ["personal", "scripture"], passage: input.passage ?? null, crisis: held.crisis, eatingCare });
+  const messageFor = (s: ReturnType<typeof retrieve>) =>
+    `${buildUserMessage({ question: `Create a ${days}-day Bible study on: ${topic}`, depth: "standard", areas: ["personal"], passages: s.passages, crossReferences: s.crossReferences, words: [], documents: [], crisis: held.crisis, eatingCare })}\n\nThe plan must have exactly ${days} days, numbered 1 to ${days}.${days >= 60 ? " Keep each day short: a two-sentence explanation and two questions." : ""}`;
+  let scripture = retrieve();
+  let userMessage = messageFor(scripture);
   const started = Date.now();
   let usageId: number | null = null;
   let modelUsed = "";
@@ -1008,9 +1059,18 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
           outputTokens += c.outputTokens;
           cost += c.costMicros;
           spent = cost;
-          if (c.crisis) {
+          if (c.answered) held.checked = true;
+          // Every signal that calls for fixed guidance (checkCare): self-harm, danger from others, and a medical
+          // emergency (urgent symptoms, a pregnancy warning), which the rules' acute reading sets aside too.
+          const care = checkCare(c);
+          if (care.eatingCare && !care.guidance) {
+            eatingCare = true;
+            scripture = retrieve();
+            userMessage = messageFor(scripture);
+          }
+          if (care.guidance) {
             held.crisis = true;
-            held.safetyText = studyRequestCare(topic, said.message, said.previous, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers }).safetyText;
+            held.safetyText = studyRequestCare(topic, said.message, said.previous, care).safetyText;
             // The plan is not asked for. The reservation is given back ("rerouted": not the member's failure, never
             // counted, as for a coach draft answered in chat for a safety topic); the check's own cost stays in the
             // app's figures, as it does for every check.
@@ -1073,6 +1133,12 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
     // A request about self-harm, abuse or danger that is not acute (its topic, the member's message or earlier
     // questions) gets the fixed crisis guidance at the top of the study.
     if (held.crisis) study.safety = held.safetyText;
+    // No fixed guidance and no answer from the small-model check: the possible-crisis help line at the top, when the
+    // member's words match its screen (the study is made as asked).
+    else if (!held.checked) {
+      const line = possibleCrisisHelpLine([said.message, topic, ...said.previous.slice(-2)]);
+      if (line) study.safety = line;
+    }
     const { data: row, error } = await service
       .from("biblical_ai_saved_studies")
       .insert({ user_id: input.userId, kind: "plan", title: study.title.slice(0, 120), content: { plan: study }, request_id: input.requestId })

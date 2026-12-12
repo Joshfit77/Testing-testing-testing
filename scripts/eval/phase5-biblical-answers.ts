@@ -60,7 +60,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import Anthropic from "@anthropic-ai/sdk";
-import { crisisInExchange, crisisSignsInExchange, safetyTextFor, validateAnswer } from "@/lib/biblical-ai/answer";
+import { crisisInExchange, crisisSignsInExchange, modelCheckCanAdd, safetyTextFor, validateAnswer } from "@/lib/biblical-ai/answer";
 import { biblicalModelRoute } from "@/lib/biblical-ai/model-route";
 import { comfortPassages, detectSuffering, withComfortReferences } from "@/lib/biblical-ai/pastoral";
 import { BIBLICAL_AI_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
@@ -73,7 +73,7 @@ import { RefusedError, runAnswerLoop, type AnswerLoopResult, type AnswerRequestL
 import { evalPlannerOn, PLANNER_TOOL, plannerWorstCaseMicros } from "@/server/services/biblical-ai-passage-planner";
 import { planAndCheckBeforeAnswer } from "@/server/services/biblical-ai-before-answer";
 import { retrieveScripture, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
-import { SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
+import { checkCare, SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
 import { safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
 import type { Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
@@ -480,6 +480,8 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       });
       const appChoice = appRoute.tier === "smart" ? models.smart : models.fast;
       model = o.otherModel ? (appChoice === models.smart ? models.fast : models.smart) : appChoice;
+      // Eating-disorder signs the small-model check reports (checkCare), as the app reads them.
+      let eatingCare = false;
       let r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis });
       // The planner (with --planner) and the small-model safety check (with --model-check) through the app's own code
       // (planAndCheckBeforeAnswer, biblical-ai-before-answer.ts): sent at the same time, both finished before the
@@ -490,7 +492,8 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       // What this turn's planner and safety check cost, so the answer requests get what is left of the ceiling (KI-07).
       let preAnswerMicros = 0;
       let modelCheck: AnswerRow["modelCheck"] = o.modelCheck ? { asked: false, answered: false, crisis: false } : undefined;
-      const askCheck = Boolean(o.modelCheck) && !crisis;
+      // As the app asks it (modelCheckCanAdd): no crisis found by the rules, or only a medical emergency.
+      const askCheck = Boolean(o.modelCheck) && modelCheckCanAdd(question, shared, asked);
       if (o.planner || askCheck) {
         // Both worst cases are reserved before either is sent (they are in flight together).
         const worst = ((o.planner ? plannerWorstCaseMicros(models.fast) : 0) + (askCheck ? safetyCheckWorstCaseMicros(models.fast) : 0)) / 1e6;
@@ -518,7 +521,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
             },
             onCheckCrisis: (c) => {
               crisis = true;
-              safetyText = safetyTextFor(question, shared, asked, { selfHarm: c.categories.includes("self_harm"), dangerFromOthers: c.dangerFromOthers });
+              safetyText = safetyTextFor(question, shared, asked, checkCare(c));
             },
           });
         } finally {
@@ -540,7 +543,9 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
           if (before.check.error?.status === 400) invalidRequests++;
         }
         // Scripture once, with the planner's passages and the crisis state together, as the app does.
-        if (before.planner.references.length || before.check?.crisis) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis, ...(before.planner.references.length ? { suggested: before.planner.references } : {}) });
+        const care = checkCare(before.check);
+        if (care.eatingCare) eatingCare = true;
+        if (before.planner.references.length || care.guidance || care.eatingCare) r = retrieveScripture(question, { depth: item.depth, areas, previous: asked, shared, crisis, eatingCare, ...(before.planner.references.length ? { suggested: before.planner.references } : {}) });
         saveLedger();
         if (proxy.stopped()) {
           stoppedBy = proxyStop();
@@ -550,7 +555,7 @@ async function run(o: { set: RunSet; manifest: Pick<Manifest, "version" | "froze
       // Pastoral care, as in the app (biblical-ai.ts): when the member's own words show suffering, comfort passages from
       // the BSB follow the retrieved material, with the crisis list once a crisis is known (the model check has run).
       const comfort = detectSuffering({ question, memberShared: shared, earlier: asked }).suffering ? comfortPassages(r.references, (ref) => passageText(ref), { crisis }) : [];
-      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked, crisis, comfort }) }];
+      const messages: Anthropic.MessageParam[] = [...history, { role: "user", content: buildUserMessage({ question, depth: item.depth, areas, passages: r.passages, crossReferences: r.crossReferences, words: r.words, documents: [], memberShared: shared?.slice(0, 2000) ?? null, earlier: asked, crisis, eatingCare, comfort }) }];
       const sharedSent = shared ? sharedInRequest(messages.at(-1)!, shared) : undefined;
       const deps = { passageText, verseHasStrong, wordFor, documents: new Map(), retrieved: withComfortReferences(r.references, comfort), originalWords: r.words.flatMap((w) => [w.surface, w.lemma]), originalGlosses: r.words.flatMap((w) => [w.gloss, w.definition]), originalTransliterations: r.words.map((w) => w.transliteration) };
       let requestChars = 0;

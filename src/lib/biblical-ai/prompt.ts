@@ -126,6 +126,11 @@ export function buildUserMessage(input: {
   /** The member's words show a crisis (crisisInExchange, or the small-model check): the crisis care block is added. */
   crisis?: boolean;
   /**
+   * The small-model safety check reported possible eating-disorder signs that the rules (needsEatingCare) did not read:
+   * the eating-disorder care block is added as for the rules.
+   */
+  eatingCare?: boolean;
+  /**
    * Comfort passages for a member whose words show suffering (pastoral.ts: detectSuffering, comfortPassages), with their
    * BSB text. Empty or absent: no comfort block. They follow the retrieved material, which they never change.
    */
@@ -147,7 +152,7 @@ export function buildUserMessage(input: {
     areaGuidance(input.areas),
     input.passageFocus ? `The member is studying ${input.passageFocus}.` : "",
     input.crisis ? CRISIS_CARE_GUIDANCE : "",
-    needsEatingCare([input.question, input.memberShared, ...(input.earlier ?? []).slice(-2)]) ? EATING_CARE_GUIDANCE : "",
+    input.eatingCare || needsEatingCare([input.question, input.memberShared, ...(input.earlier ?? []).slice(-2)]) ? EATING_CARE_GUIDANCE : "",
     `<question>\n${data(input.question)}\n</question>`,
   ]
     .filter(Boolean)

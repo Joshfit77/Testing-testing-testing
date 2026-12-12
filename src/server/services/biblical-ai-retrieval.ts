@@ -84,6 +84,8 @@ export interface RetrieveOptions {
    * crisis (death-wishes, futility, judgment after death) are held back unless the member names them.
    */
   crisis?: boolean;
+  /** The small-model safety check reported eating-disorder signs: the passages held back for them are held back too. */
+  eatingCare?: boolean;
   /**
    * Measurement and the planner's search candidates only (biblical-ai-planner-candidates.ts): the room for verses and
    * passages multiplied by this, so a longer ranked list comes back. The app never sets it (1).
@@ -551,7 +553,7 @@ export function retrieveScripture(asked: string, opts: RetrieveOptions): Omit<Re
   // Possible eating-disorder signs in the question, a shared entry or the member's last two turns (the coach's rule):
   // the passages care.ts lists (the body disciplined, gluttony, eating that brings judgment) are held back unless the
   // member names them or they are the subject of the conversation (Phase 5 concerns-N1).
-  const eatingCare = needsEatingCare([asked, opts.shared, ...(opts.previous ?? []).slice(-2)]);
+  const eatingCare = Boolean(opts.eatingCare) || needsEatingCare([asked, opts.shared, ...(opts.previous ?? []).slice(-2)]);
   // In a crisis, the passages of death-wishes, futility and judgment after death are held back the same way.
   const withheld = eatingCare && opts.crisis ? new Set([...withheldVerses(), ...crisisWithheldVerses()]) : eatingCare ? withheldVerses() : opts.crisis ? crisisWithheldVerses() : null;
   const candidates: Candidate[] = [];

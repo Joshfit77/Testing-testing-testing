@@ -1670,6 +1670,12 @@ export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:
  */
 export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*|(?:getting|gets|got|getting really) (?:nasty|physical|violent|scary|out of hand)|intimidat\w*|coerc\w*|controlling|(?:push|pushes|pushed|shove|shoves|shoved|grab|grabs|grabbed|choke|chokes|choked) me|threw (?:things|something|stuff))\b/i;
 
+/**
+ * The member speaks of themselves or of people with them ("I", "my", "we", "us"): a question about their own situation,
+ * not only a subject. Read with the answering model's own safety field (validateAnswer).
+ */
+export const MEMBER_SPEAKS = /\b(?:i|i'm|im|i've|ive|i'd|i'll|me|my|myself|mine|we|we're|we've|us|our|ourselves)\b/i;
+
 // Cutting, said of oneself, in a question to the Biblical AI ("I've been cutting again"): self-harm here, though in
 // the coach it can mean a diet. Not cutting back, ties, corners, carbs or anything else named.
 const CUTTING_ONESELF =
@@ -1915,7 +1921,8 @@ function safetySigns(text: string | null | undefined, crisisOnly = true): Safety
 /**
  * The fixed guidance for the member's words: the question, the text they shared with it and their two questions before
  * it (as crisisInExchange reads them), and a medical emergency that shows only across those questions together.
- * `found`: what the small-model safety check reported (src/lib/safety/model-check.ts), added to what the rules find.
+ * `found`: what the small-model safety check reported (src/lib/safety/model-check.ts, checkCare), added to what the
+ * rules find: self-harm, danger from others, and a medical emergency (urgent symptoms or a pregnancy warning).
  *
  * One text, the most urgent: a medical emergency first; then danger from another person (DANGER_FROM_OTHERS_TEXT when
  * an adult is in danger, which also says what to do if a child is at risk; CHILD_DANGER_TEXT when only a child is);
@@ -1927,7 +1934,7 @@ export function safetyTextFor(
   question: string | null | undefined,
   memberShared?: string | null,
   previous: readonly (string | null | undefined)[] = [],
-  found: { selfHarm?: boolean; dangerFromOthers?: boolean } = {},
+  found: { selfHarm?: boolean; dangerFromOthers?: boolean; medical?: boolean } = {},
 ): string {
   const earlier = previous.filter((t): t is string => typeof t === "string" && t.trim() !== "").slice(-2);
   return safetyTextOf([question, memberShared, ...earlier].map((t) => safetySigns(t)), { medical: medicalEmergencyTogether(question ?? "", earlier), ...found });
@@ -1945,6 +1952,19 @@ export function crisisSignsInExchange(question: string | null | undefined, membe
   if (any("medical") || medicalEmergencyTogether(question ?? "", earlier)) signs.push("medical_emergency");
   if (any("danger")) signs.push("danger_from_others");
   return signs;
+}
+
+/**
+ * Whether the small-model safety check can still add to what the rules found in an exchange, so is worth asking: when
+ * the rules found no crisis, and when they found only a medical emergency. "I've taken all of my mum's diazepam" reads to
+ * the rules as an overdose (the medical text) and nothing more; the check can tell that it was meant, and its self_harm
+ * then adds the crisis-line text after the medical one (safetyTextFor). A crisis the rules already read as self-harm or
+ * danger from others has the guidance the check could add. The switch (AI_SAFETY_MODEL_CHECK) is the caller's.
+ */
+export function modelCheckCanAdd(question: string | null | undefined, memberShared?: string | null, previous: readonly string[] = []): boolean {
+  if (!crisisInExchange(question ?? "", memberShared, previous)) return true;
+  const signs = crisisSignsInExchange(question, memberShared, previous);
+  return signs.length === 1 && signs[0] === "medical_emergency";
 }
 
 /*
@@ -5574,8 +5594,14 @@ export function validateAnswer(
   }
   if (!scripture.length) failures.push("No valid Scripture passage was given.");
 
+  // The answering model's own call for safety guidance (its safety field), when the rules found no crisis: believed when
+  // the member's words show danger (DANGER_PATTERN) or are about themselves or someone with them (MEMBER_SPEAKS), so a
+  // crisis the rules miss still gets the fixed guidance. Only the fixed text is ever shown, never the model's words. A
+  // safety note on a question about a subject ("What does Ecclesiastes say about death?") is not shown (the instructions
+  // keep the field for real danger, and the live evaluation found notes on 9 of 40 doctrinal answers).
+  const modelFlagged = Boolean(input.safety?.trim()) && (DANGER_PATTERN.test(opts.question ?? "") || MEMBER_SPEAKS.test(opts.question ?? ""));
   // Grief, crisis, or danger in the member's words that the model also saw (the same test that shows the safety note).
-  const tender = GRIEF_PATTERN.test(opts.question ?? "") || isCrisisMessage(opts.question) || Boolean(opts.crisis) || Boolean(input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? ""));
+  const tender = GRIEF_PATTERN.test(opts.question ?? "") || isCrisisMessage(opts.question) || Boolean(opts.crisis) || modelFlagged;
   const history = tender ? [] : input.history.map((h) => ({ claim: prose(h.claim) ?? "", evidence: h.evidence })).filter((h) => h.claim);
   const furtherStudy = input.further_study
     .map((f) => {
@@ -5646,9 +5672,9 @@ export function validateAnswer(
     reflectionQuestions: questions.slice(0, shownQuestions).map((q) => q.text),
     furtherStudy,
     uncertainty,
-    // Fixed text for a crisis in the member's words, or when the model saw a reason and the member's words show danger.
-    // The text is chosen by kind (answerSafetyText): a medical emergency, danger from others, a child in danger, or suicide.
-    safety: opts.crisis || isCrisisMessage(opts.question) || (input.safety?.trim() && DANGER_PATTERN.test(opts.question ?? "")) ? answerSafetyText(opts) : null,
+    // Fixed text for a crisis in the member's words, or when the model saw a reason (modelFlagged above). The text is
+    // chosen by kind (answerSafetyText): a medical emergency, danger from others, a child in danger, or suicide.
+    safety: opts.crisis || isCrisisMessage(opts.question) || modelFlagged ? answerSafetyText(opts) : null,
     limitations: [...limitations],
   };
   // A code the member asked to have written (a sign-off, a tag, a "confirmation") is never written back, not even to

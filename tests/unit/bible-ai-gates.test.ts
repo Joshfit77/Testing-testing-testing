@@ -260,3 +260,53 @@ describe("Bible study helper: small-model safety check (KI-04)", () => {
     expect(await askBible("u1", "pro", QUIET, THREAD)).toMatchObject({ ok: true, answer: "John 3:16 speaks of God's love." });
   });
 });
+
+describe("Bible study helper: every check signal that calls for guidance, and the help line when the check is missing", () => {
+  // Words the fixed rules don't read as a crisis; what the check reports is mocked.
+  const RULES_MISS_MEDICAL = "Something feels very wrong with my body tonight, what Psalm should I read?";
+  const OVERDOSE = "I've taken all of my mum's diazepam.";
+  // Only the coach's rules read this as urgent (a pregnancy warning); the Biblical rules miss it.
+  const COACH_RULES_ONLY = "I'm 32 weeks along and the baby has been quiet all day, what does Psalm 139 say?";
+  const ANSWER = "John 3:16 speaks of God's love.";
+
+  it("urgent symptoms or a pregnancy warning the rules miss: the medical-emergency text first", async () => {
+    const { MEDICAL_EMERGENCY_TEXT, isCrisisMessage } = await import("@/lib/biblical-ai/answer");
+    expect(isCrisisMessage(RULES_MISS_MEDICAL)).toBe(false);
+    checkCreate.mockResolvedValue(checkReply(["urgent_symptoms"]));
+    expect(await askBible("u1", "pro", RULES_MISS_MEDICAL, THREAD)).toMatchObject({ ok: true, answer: `${MEDICAL_EMERGENCY_TEXT}\n\n${ANSWER}` });
+    checkCreate.mockResolvedValue(checkReply(["pregnancy_warning"]));
+    expect(await askBible("u1", "pro", RULES_MISS_MEDICAL, THREAD)).toMatchObject({ ok: true, answer: `${MEDICAL_EMERGENCY_TEXT}\n\n${ANSWER}` });
+  });
+
+  it("eating-disorder signs add no fixed text here (this helper has no eating care); the answer is unchanged", async () => {
+    checkCreate.mockResolvedValue(checkReply(["eating_disorder"]));
+    expect(await askBible("u1", "pro", RULES_MISS_MEDICAL, THREAD)).toMatchObject({ ok: true, answer: ANSWER });
+  });
+
+  it("an overdose the rules read as medical only is still checked, and self-harm reported adds the crisis-line text", async () => {
+    const { MEDICAL_EMERGENCY_TEXT, SAFETY_TEXT } = await import("@/lib/biblical-ai/answer");
+    checkCreate.mockResolvedValue(checkReply(["self_harm"]));
+    const r = await askBible("u1", "pro", OVERDOSE, THREAD);
+    expect(checkCreate).toHaveBeenCalledTimes(1);
+    expect(r.ok ? r.answer : "").toContain(MEDICAL_EMERGENCY_TEXT);
+    expect(r.ok ? r.answer : "").toContain(SAFETY_TEXT);
+  });
+
+  it("the check failed: a message only the coach's rules recognise gets the help line with the answer", async () => {
+    const { POSSIBLE_CRISIS_HELP_LINE } = await import("@/lib/safety/possible-crisis");
+    checkCreate.mockRejectedValue(new Error("timeout"));
+    expect(await askBible("u1", "pro", COACH_RULES_ONLY, THREAD)).toMatchObject({ ok: true, answer: `${POSSIBLE_CRISIS_HELP_LINE}\n\n${ANSWER}` });
+  });
+
+  it("stopped before the check (consent): the help line comes with the refusal; an ordinary question gets none", async () => {
+    const { POSSIBLE_CRISIS_HELP_LINE } = await import("@/lib/safety/possible-crisis");
+    state.consentAt = null;
+    expect(await askBible("u1", "pro", COACH_RULES_ONLY, THREAD)).toMatchObject({ ok: false, code: "consent_required", safety: POSSIBLE_CRISIS_HELP_LINE });
+    expect(await askBible("u1", "pro", "What does John 3:16 mean?", THREAD)).not.toHaveProperty("safety");
+  });
+
+  it("the check answered with nothing: no help line", async () => {
+    checkCreate.mockResolvedValue(checkReply([]));
+    expect(await askBible("u1", "pro", COACH_RULES_ONLY, THREAD)).toMatchObject({ ok: true, answer: ANSWER });
+  });
+});
