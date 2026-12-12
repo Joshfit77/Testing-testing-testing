@@ -29,7 +29,7 @@ import { EVIDENCE_KINDS, EVIDENCE_LABEL, UNCERTAINTY_LABEL, type Depth, type Evi
 import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
-import { mentionsSelfHarm } from "@/lib/safety/self-harm";
+import { mentionsSelfHarm, setAsideBibleStudyDeath, setAsideTrainingIdiom } from "@/lib/safety/self-harm";
 import { CHILD, DANGER_FROM_OTHERS, DANGER_NOW } from "@/lib/safety/danger";
 import {
   AWAY_FOR,
@@ -2219,7 +2219,9 @@ export function acuteCrisisIn(text: string | null | undefined): boolean {
   if (!text?.trim() || crisisKind(text) === null) return false;
   const normalized = normalizeSafetyText(text);
   if (recognisesMedicalEmergency(normalized)) return true;
-  let read = normalized.replace(DIE_TO_SELF, "yield");
+  // The gym idiom with a laugh or a training question, and a question about a Bible character's own death with no word of
+  // the member's own, are set aside as the shared self-harm rule sets them aside (setAsideTrainingIdiom, setAsideBibleStudyDeath).
+  let read = setAsideBibleStudyDeath(setAsideTrainingIdiom(normalized)).replace(DIE_TO_SELF, "yield");
   for (const p of STUDY_ASKING) read = read.replace(p, " ");
   read = withoutQuotations(read);
   for (const [k, p] of RISK_NOW.entries()) {

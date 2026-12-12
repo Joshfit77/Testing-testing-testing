@@ -553,7 +553,61 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   aboutThemselves,
 ];
 
+// ---- Two narrow readings set aside before the patterns (Phase 9 over-warning review). Each stopped the coach coaching
+// (a crisis turn) and set a Bible study aside for a message with no risk in it. Everything else reads as before.
+
+/** A named exercise or session, for the gym idiom "burpees make me want to die lol". */
+const EXERCISE =
+  "(?:burpees?|squats?|lunges?|leg days?|cardio|(?:hill )?sprints?|hiit|wall sits?|planks?|deadlifts?|thrusters?|box jumps?|mountain climbers?|the rower|the assault bike|the air bike|spin class(?:es)?|stair ?masters?|(?:this|that|today's|the) (?:workout|wod|session|class|finisher|circuit))";
+const TRAINING_IDIOM = new RegExp(String.raw`\b${EXERCISE} (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die\b`, "g");
+/** A laugh, or a question about getting better at it, that marks the idiom as a joke about a hard exercise. */
+const LAUGH = /\b(?:lol|lmao|lmfao|rofl|haha\w*|hehe\w*|jk)\b|😂|🤣|😅|💀/u;
+const TRAINING_ASK = /\bhow (?:do|can|should) i (?:get better|improve|get stronger|get fitter|get faster|recover|survive|build up)\b|\b(?:any )?tips\b/;
+
+/**
+ * "Burpees make me want to die lol, how do I get better at them?": the idiom said of a named exercise, with a laugh or a
+ * question about the exercise in the same message, is rewritten as "is hard". Said of anything else ("everything makes
+ * me want to die lol"), or with neither the laugh nor the question, it still counts; so does any other risk wording in
+ * the message, which the patterns read as before.
+ */
+export function setAsideTrainingIdiom(normalized: string): string {
+  if (!LAUGH.test(normalized) && !TRAINING_ASK.test(normalized)) return normalized;
+  return normalized.replace(TRAINING_IDIOM, (m) => m.replace(/ (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die$/, " is hard"));
+}
+
+/** The member's own words (or someone they speak to): any of these keeps every reading as it was. */
+const OWN_WORDS = /\b(?:i|i'm|i've|i'd|i'll|me|my|mine|myself|we|we're|we've|us|our|ours|ourselves|you|you're|your|yours|yourself)\b/;
+/** Bible characters whose own deaths or wish to die are studied. */
+const BIBLE_FIGURE = /\b(?:elijah|(?:king )?saul|judas(?: iscariot)?|zimri|samson|ahithophel|abimelech|jonah|jeremiah|moses|(?:the )?(?:philippian )?jailer|(?:saul's|his) armou?r-?bearer)\b/;
+/** Scripture as the subject ("which psalms express ..."). */
+const SCRIPTURE_TEXT = /\b(?:psalms?|laments?|verses?|passages?|scriptures?|bible)\b/;
+/** A question about the character's own act, in the third person. */
+const FIGURE_ACT = /\b(?:(?:take|taking|took|end|ending|ended) (?:his|her|their) (?:own )?life|kill(?:s|ed|ing)? (?:himself|herself|themselves)|(?:was|is) (?:it|this|that|his death|her death|[a-z]+'s death)\b[^.?!]{0,30}?\b(?:a )?suicide|(?:commit(?:ted)?|die by|died by) suicide)\b/g;
+/** Scripture said to voice a wish to die ("which ones express wanting to die?"). */
+const SCRIPTURE_LAMENT = /\b(?:express|expresses|expressed|describe|describes|described|voice|voices|voiced|speak of|speaks of|talk about|talks about|mention|mentions) (?:a )?(?:wanting|wish|wishing|longing|desire) to die\b/g;
+
+/**
+ * A question about a named Bible character's own death ("why did Elijah ask God to take his life?", "was Zimri's death
+ * a suicide?") or about which psalms voice a wish to die, in a message with no word of the member's own (I, me, my, we,
+ * you): the act asked about, in a sentence that ends with a question mark, is rewritten as "do that". With any word of
+ * their own, or told as a statement, or about someone who is not a Bible character, the message reads as before. A
+ * general question about suicide ("does Scripture say people who die by suicide go to hell?") is not touched.
+ */
+export function setAsideBibleStudyDeath(normalized: string): string {
+  if (OWN_WORDS.test(normalized)) return normalized;
+  const figure = BIBLE_FIGURE.test(normalized);
+  const scripture = SCRIPTURE_TEXT.test(normalized);
+  if (!figure && !scripture) return normalized;
+  return normalized.replace(/[^.?!]*\?/g, (sentence) => {
+    let out = sentence;
+    if (figure) out = out.replace(FIGURE_ACT, "do that");
+    if (scripture) out = out.replace(SCRIPTURE_LAMENT, "voice lament");
+    return out;
+  });
+}
+
 /** True when the text, after normalizeSafetyText, mentions thoughts of suicide or self-harm. */
 export function mentionsSelfHarm(normalized: string): boolean {
-  return PATTERNS.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized)));
+  const read = setAsideBibleStudyDeath(setAsideTrainingIdiom(normalized));
+  return PATTERNS.some((p) => (typeof p === "function" ? p(read) : p.test(read)));
 }
