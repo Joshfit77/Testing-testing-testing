@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { BackLink } from "@/components/platform/back-link";
 import { JourneyCheckIn } from "@/components/faith/journey-checkin";
 import { JourneyTimezone } from "@/components/faith/journey-timezone";
+import { PastJourneys } from "@/components/faith/past-journeys";
 import { NotificationTodaySync } from "@/components/notifications/notification-sync";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
   const { user, profile } = await requireOnboardedUser();
   const supabase = await getServerSupabase();
   const tz = profile.timezone ?? "UTC";
-  const [view, past] = await Promise.all([loadActiveJourney(supabase, user.id, tz), loadPastJourneys(supabase, user.id)]);
+  const [view, past] = await Promise.all([loadActiveJourney(supabase, user.id, tz), loadPastJourneys(supabase, user.id, tz)]);
   const finished = view ? null : await loadRecentlyCompleted(supabase, user.id, tz);
   const lam = passageText(parseReference("Lamentations 3:22-23")!);
 
@@ -81,10 +82,10 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
   }
 
   const upcomingFrom = view.day ? view.day + 1 : 1;
-  const upcoming = view.plan.schedule.slice(upcomingFrom - 1, upcomingFrom - 1 + 5);
+  const upcoming = view.finishing ? [] : view.plan.schedule.slice(upcomingFrom - 1, upcomingFrom - 1 + 5);
   const done = view.completedDays;
   const recent = [...done].reverse().slice(0, 5);
-  const notStarted = view.day === null;
+  const notStarted = view.day === null && !view.finishing;
 
   return (
     <div className="space-y-5">
@@ -92,7 +93,9 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
       <PageHeader
         eyebrow={`${view.durationDays}-day journey`}
         title={view.title}
-        description={notStarted ? `Begins ${formatLongDate(view.attempt.startedOn)}.` : `Day ${view.day} of ${view.durationDays} · ${done.length} complete`}
+        description={
+          view.finishing ? `Last day has passed · ${done.length} complete` : notStarted ? `Begins ${formatLongDate(view.attempt.startedOn)}.` : `Day ${view.day} of ${view.durationDays} · ${done.length} complete`
+        }
         className="mb-2"
       />
       {sp.started && <p className="rounded-xl border border-gold-muted bg-gold/8 p-3 text-sm font-semibold" role="status">Your journey has begun. {notStarted ? `Day 1 is ${formatLongDate(view.attempt.startedOn)}.` : "Day 1 is today."}</p>}
@@ -113,7 +116,14 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
 
       <ProgressBar value={(done.length / view.durationDays) * 100} label={`${done.length} of ${view.durationDays} days complete`} />
 
-      {notStarted ? (
+      {view.finishing ? (
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <p className="font-semibold">Wrapping up</p>
+          <p className="text-sm text-muted-foreground">
+            Day {view.durationDays}, {formatLongDate(dateOfDay(view, view.durationDays))}, was the last day. Your journey wraps up overnight.
+          </p>
+        </section>
+      ) : notStarted ? (
         <section className="rounded-2xl border border-border bg-card p-4">
           <p className="font-semibold">Day 1 · {formatLongDate(view.attempt.startedOn)}</p>
           <p className="mb-2 text-sm text-muted-foreground">About {view.plan.schedule[0]!.minutes} min of reading</p>
@@ -165,7 +175,7 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
             ))}
           </ol>
         ) : (
-          <p className="text-sm text-muted-foreground">Today is the last day of this journey.</p>
+          <p className="text-sm text-muted-foreground">{view.finishing ? "Every day of this journey has passed." : "Today is the last day of this journey."}</p>
         )}
       </section>
 
@@ -227,25 +237,5 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
       </div>
       <PastJourneys past={past} />
     </div>
-  );
-}
-
-function PastJourneys({ past }: { past: Awaited<ReturnType<typeof loadPastJourneys>> }) {
-  if (!past.length) return null;
-  return (
-    <section aria-labelledby="past-title">
-      <h2 id="past-title" className="mb-2 font-semibold">
-        Past journeys
-      </h2>
-      <ul className="space-y-2">
-        {past.map((p) => (
-          <li key={p.id} className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
-            <span className="font-semibold">{p.title}</span> · {p.durationDays} days · {p.status === "completed" ? "completed" : "ended"}
-            {p.endedAt ? ` ${formatLongDate(p.endedAt.slice(0, 10))}` : ""}
-            {p.attempts > 1 ? ` · ${p.attempts} attempts` : ""}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

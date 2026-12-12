@@ -37,7 +37,7 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
                 {journey.title}
               </h2>
               <span className="block text-sm text-muted-foreground">
-                {journey.day ? `Day ${journey.day} of ${journey.durationDays}` : `Begins ${formatLongDate(journey.attempt.startedOn)}`}
+                {journey.day ? `Day ${journey.day} of ${journey.durationDays}` : journey.finishing ? "Last day has passed · wrapping up" : `Begins ${formatLongDate(journey.attempt.startedOn)}`}
               </span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
@@ -66,6 +66,8 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
                 readingHref={first ? chapterHref(first.bookId, first.chapter, first.verseStart) : null}
               />
             </div>
+          ) : journey.finishing ? (
+            <p className="mt-3 text-sm text-muted-foreground">Every day of this journey has passed. It wraps up overnight.</p>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">Day 1&rsquo;s reading: {journey.plan.schedule[0]?.label}</p>
           )}

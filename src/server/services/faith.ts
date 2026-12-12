@@ -39,3 +39,16 @@ export interface JournalRow {
 }
 
 export const JOURNAL_SELECT = "id, entry_date, kind, theme, scripture_ref, title, body, answered_on, answered_note, share_with_coach, archived_at, updated_at";
+
+/**
+ * The Faith tab's journal card: the three latest entries and how many there are. Archived entries are left out of
+ * both, as in the journal's default view: archiving hides an entry until the member opens the Archived filter.
+ */
+export async function loadRecentJournal(supabase: SupabaseClient, userId: string): Promise<{ entries: JournalRow[]; count: number }> {
+  const [list, total] = await Promise.all([
+    supabase.from("faith_journal_entries").select(JOURNAL_SELECT).eq("user_id", userId).is("archived_at", null).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(3),
+    supabase.from("faith_journal_entries").select("id", { count: "exact", head: true }).eq("user_id", userId).is("archived_at", null),
+  ]);
+  const entries = (list.data ?? []) as unknown as JournalRow[];
+  return { entries, count: total.count ?? entries.length };
+}

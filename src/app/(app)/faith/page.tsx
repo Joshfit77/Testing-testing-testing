@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { getChallengeState } from "@/server/services/challenge";
-import { JOURNAL_SELECT, loadFaithReminders, loadPractices, type JournalRow } from "@/server/services/faith";
+import { loadFaithReminders, loadPractices, loadRecentJournal } from "@/server/services/faith";
 import { ScriptureNotice } from "@/components/faith/scripture-notice";
 import { TodayCard } from "@/components/faith/today-card";
 import { chapterHref } from "@/lib/bible/books";
@@ -65,9 +65,8 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
   const hidden = new Set<FaithSection>(parseLayoutPrefs(profile.layout_prefs).faith?.hidden ?? []);
   const show = (s: FaithSection) => !hidden.has(s);
 
-  const [journalRes, journalCountRes, practiceData, devotionalsRes, challenge, reminders, journey, goals, reading, aiRelease, lastConversation] = await Promise.all([
-    supabase.from("faith_journal_entries").select(JOURNAL_SELECT).eq("user_id", user.id).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(3),
-    supabase.from("faith_journal_entries").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+  const [recentJournal, practiceData, devotionalsRes, challenge, reminders, journey, goals, reading, aiRelease, lastConversation] = await Promise.all([
+    loadRecentJournal(supabase, user.id),
     loadPractices(supabase, user.id, startOfWeek(addDays(today, -6))),
     supabase.from("content_items").select("id, title, body, scripture_ref").eq("kind", "devotional").eq("is_published", true).order("published_at", { ascending: false }).limit(6),
     getChallengeState(supabase, user.id, profile.timezone),
@@ -82,8 +81,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     supabase.from("biblical_ai_conversations").select("id").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const lastStudy = aiRelease.biblical ? (lastConversation.data?.id as string | undefined) : undefined;
-  const journal = (journalRes.data ?? []) as unknown as JournalRow[];
-  const journalCount = journalCountRes.count ?? journal.length;
+  const { entries: journal, count: journalCount } = recentJournal;
   const remindersOn = reminders.filter((r) => r.enabled);
   // Today's journey passage first, then the last chapter opened, then John 1 for someone new (src/lib/faith/today-reading.ts).
   const read = todayReadingLink(journey, reading);
@@ -100,7 +98,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
   const practiceCount = practiceData.practices.length;
   const destinations = [
     { href: "/faith/bible", label: "Bible", detail: reading ? `${reading.book.name} ${reading.chapter}` : "All 66 books", icon: BookOpen },
-    { href: "/faith/journey", label: "Reading plan", detail: journey ? (journey.day ? `Day ${journey.day} of ${journey.durationDays}` : "Starts soon") : "Choose a plan", icon: Route },
+    { href: "/faith/journey", label: "Reading plan", detail: journey ? (journey.day ? `Day ${journey.day} of ${journey.durationDays}` : journey.finishing ? "Wrapping up" : "Starts soon") : "Choose a plan", icon: Route },
     { href: "/faith/journal", label: "Prayer journal", detail: journalCount ? `${journalCount} ${journalCount === 1 ? "entry" : "entries"}` : "Private to you", icon: NotebookPen },
     { href: "/faith/practices", label: "Practice history", detail: practiceCount ? `${practiceCount} chosen` : "Daily disciplines", icon: Sparkles },
     { href: "/faith/bible/history", label: "Reading history", detail: "Chapters opened", icon: History },

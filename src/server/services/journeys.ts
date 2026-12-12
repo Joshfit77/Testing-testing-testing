@@ -42,8 +42,13 @@ export interface JourneyView {
   timezone: string;
   /** A requested change that hasn't taken effect yet. */
   pendingTimezone: { timezone: string; switchAt: string } | null;
-  /** Today's schedule day in the current attempt (1…duration), or null before Day 1. */
+  /** Today's schedule day in the current attempt (1…duration), or null outside it (before Day 1, or `finishing`). */
   day: number | null;
+  /**
+   * The attempt's last day has passed but the daily rule hasn't settled it yet (it waits until 3 a.m. local for
+   * offline check-ins): the journey is about to complete or restart, and is not "not started".
+   */
+  finishing: boolean;
   todayPlan: PlanDay | null;
   reading: boolean;
   prayer: boolean;
@@ -120,6 +125,7 @@ async function buildView(supabase: SupabaseClient, row: JourneyRow, profileTimez
   const startedAt = attempt.startedOn;
   const dayNum = daysBetween(startedAt, today) + 1;
   const day = row.status === "active" && dayNum >= 1 && dayNum <= row.duration_days ? dayNum : null;
+  const finishing = row.status === "active" && dayNum > row.duration_days;
 
   const completedDays: number[] = [];
   for (const c of checkins) {
@@ -154,6 +160,7 @@ async function buildView(supabase: SupabaseClient, row: JourneyRow, profileTimez
     timezone,
     pendingTimezone: row.pending_timezone && row.timezone_switch_at && Date.now() < Date.parse(row.timezone_switch_at) ? { timezone: row.pending_timezone, switchAt: row.timezone_switch_at } : null,
     day,
+    finishing,
     todayPlan: day ? (plan.schedule[day - 1] ?? null) : null,
     reading,
     prayer,
@@ -183,13 +190,16 @@ export interface PastJourney {
   status: "completed" | "ended";
   startOn: string;
   endedAt: string | null;
+  /** The local date it ended, in the journey's own zone at that moment (the profile's for a journey without one). */
+  endedOn: string | null;
   attempts: number;
 }
 
-export async function loadPastJourneys(supabase: SupabaseClient, userId: string): Promise<PastJourney[]> {
+export async function loadPastJourneys(supabase: SupabaseClient, userId: string, profileTimezone = "UTC"): Promise<PastJourney[]> {
   const { data } = await supabase.from("faith_journeys").select(`${JOURNEY_COLS}, faith_journey_attempts(count)`).eq("user_id", userId).neq("status", "active").order("created_at", { ascending: false }).limit(20);
   return (data ?? []).map((r) => {
     const spec = validPlanSpec(r.plan_kind as string, r.plan_param as string | null);
+    const endedAt = r.ended_at ? new Date(r.ended_at as string) : null;
     return {
       id: r.id as string,
       title: spec ? planTitle(spec) : "Reading journey",
@@ -197,6 +207,7 @@ export async function loadPastJourneys(supabase: SupabaseClient, userId: string)
       status: r.status as PastJourney["status"],
       startOn: r.start_on as string,
       endedAt: (r.ended_at as string | null) ?? null,
+      endedOn: endedAt ? isoDateInTz(endedAt, journeyZoneAt(r as JourneyRow, endedAt, profileTimezone)) : null,
       attempts: ((r.faith_journey_attempts as { count: number }[] | null)?.[0]?.count as number) ?? 1,
     };
   });

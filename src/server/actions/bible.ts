@@ -7,7 +7,7 @@ import { formatReference, parseReference } from "@/lib/bible/reference";
 import { reviewOutcome, type ReviewResult } from "@/lib/faith/memory";
 import { isoDateInTz } from "@/lib/domain/dates";
 import { getProfile, requireUser } from "@/server/auth";
-import { lastVerse } from "@/server/bible/text";
+import { lastVerse, versesWithoutText } from "@/server/bible/text";
 import { logError } from "@/server/log";
 
 /*
@@ -51,16 +51,26 @@ export async function recordChapterViewAction(bookId: string, chapter: number, v
   return { ok: true };
 }
 
-/** Reading text size (0.8–1.8). Stored with the reading position. */
+/**
+ * Reading text size (0.8–1.8). Stored on the reading-position row, but it never moves the position: only
+ * recordChapterViewAction does that (a chapter peeked at from Biblical AI is not where the member is reading). The
+ * chapter on screen is stored only when the member has no row yet, since the row needs one.
+ */
 export async function setFontScaleAction(scale: number, bookId: string, chapter: number): Promise<BibleActionResult> {
   const user = await requireUser();
   const ref = chapterSchema.safeParse({ bookId, chapter });
   const s = z.number().min(0.8).max(1.8).safeParse(scale);
   if (!ref.success || !s.success) return fail("Invalid text size.");
   const supabase = await getServerSupabase();
-  const { error } = await supabase
-    .from("bible_reading_state")
-    .upsert({ user_id: user.id, book_id: bookId, chapter, font_scale: Math.round(s.data * 100) / 100, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  const size = { font_scale: Math.round(s.data * 100) / 100, updated_at: new Date().toISOString() };
+  const update = () => supabase.from("bible_reading_state").update(size).eq("user_id", user.id).select("user_id");
+  const first = await update();
+  let error = first.error;
+  if (!error && !first.data?.length) {
+    ({ error } = await supabase.from("bible_reading_state").insert({ user_id: user.id, book_id: bookId, chapter, ...size }));
+    // A unique violation means the row appeared meanwhile (another tab opened a chapter): set the size on it.
+    if (error?.code === "23505") ({ error } = await update());
+  }
   if (error) {
     logError("bible.font", error);
     return fail("Couldn't save the text size.");
@@ -193,6 +203,12 @@ export async function addMemoryVerseAction(bookId: string, chapter: number, vers
   const user = await requireUser();
   if (!chapterSchema.safeParse({ bookId, chapter }).success || !validVerse(bookId, chapter, verseStart) || !validVerse(bookId, chapter, verseEnd) || verseEnd < verseStart || verseEnd - verseStart >= 30) {
     return fail("Choose up to 30 verses in a row.");
+  }
+  // Verses the BSB keeps only in its footnotes (Acts 8:37, John 5:4…) have no text to learn: a passage made only of
+  // them would be a blank card that can't be practised.
+  const missing = new Set(versesWithoutText(bookId, chapter));
+  if (missing.size && Array.from({ length: verseEnd - verseStart + 1 }, (_, i) => verseStart + i).every((v) => missing.has(v))) {
+    return fail("That verse isn't in the BSB main text.");
   }
   const supabase = await getServerSupabase();
   const profile = await getProfile(user.id);

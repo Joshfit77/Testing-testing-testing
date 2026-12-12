@@ -14,9 +14,12 @@ import { dateOfDay, loadActiveJourney, type JourneyView } from "@/server/service
 
 export const metadata = { title: "Journey schedule" };
 
+/** A schedule day before today (every day, once the last one has passed). */
+const isPast = (view: JourneyView, day: number) => view.finishing || (view.day !== null && day < view.day);
+
 function ScheduleDay({ view, d, isDone }: { view: JourneyView; d: PlanDay; isDone: boolean }) {
   const isToday = view.day === d.day;
-  const state = isDone ? "Done" : isToday ? "Today" : view.day !== null && d.day < view.day ? "Not completed" : "Upcoming";
+  const state = isDone ? "Done" : isToday ? "Today" : isPast(view, d.day) ? "Not completed" : "Upcoming";
   return (
     <li id={`day-${d.day}`} className={cn("scroll-mt-20 rounded-2xl border bg-card p-3", isToday ? "border-gold" : isDone ? "border-gold-muted/60" : "border-border")}>
       <div className="flex items-start gap-3">
@@ -58,7 +61,7 @@ export default async function JourneySchedulePage() {
   const view = await loadActiveJourney(supabase, user.id, profile.timezone ?? "UTC");
   if (!view) redirect("/faith/journey");
   const done = new Set(view.completedDays);
-  const isFolded = (day: number) => view.day !== null && day < view.day && done.has(day);
+  const isFolded = (day: number) => isPast(view, day) && done.has(day);
   const folded = view.plan.schedule.filter((d) => isFolded(d.day));
   const rest = view.plan.schedule.filter((d) => !isFolded(d.day));
   const first = folded[0]?.day;
