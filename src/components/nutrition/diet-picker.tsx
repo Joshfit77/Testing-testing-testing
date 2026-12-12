@@ -27,7 +27,7 @@ export function DietPicker({ current }: { current: DietType | null }) {
               key={id}
               className={cn(
                 "lift rounded-2xl border bg-card",
-                isCurrent ? "border-gold bg-card-gradient" : "border-border"
+                isCurrent ? "border-tone-text/80 bg-card-gradient" : "border-border"
               )}
             >
               <button
@@ -61,13 +61,13 @@ export function DietPicker({ current }: { current: DietType | null }) {
                 <div className="animate-fade-up space-y-3 px-4 pb-4 text-sm">
                   <p>{d.description}</p>
                   {d.eatingWindow && (
-                    <p className="flex items-center gap-2 text-gold-highlight">
+                    <p className="flex items-center gap-2 text-tone-text">
                       <Clock className="size-4" aria-hidden /> {d.eatingWindow}
                     </p>
                   )}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-gold">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-tone-text">
                         Eat
                       </p>
                       <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
@@ -77,7 +77,7 @@ export function DietPicker({ current }: { current: DietType | null }) {
                       </ul>
                     </div>
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-gold">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-tone-text">
                         Limit
                       </p>
                       <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
@@ -88,7 +88,7 @@ export function DietPicker({ current }: { current: DietType | null }) {
                     </div>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-gold">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-tone-text">
                       A sample day
                     </p>
                     <ul className="mt-1 space-y-1 text-muted-foreground">
@@ -98,9 +98,9 @@ export function DietPicker({ current }: { current: DietType | null }) {
                     </ul>
                   </div>
                   {d.caution && (
-                    <p className="flex gap-2 rounded-xl border border-[#6b5a2a] bg-gold/5 p-3 text-xs">
+                    <p className="flex gap-2 rounded-xl border border-[#6b5a2a] bg-tone/5 p-3 text-xs">
                       <TriangleAlert
-                        className="mt-0.5 size-4 shrink-0 text-gold"
+                        className="mt-0.5 size-4 shrink-0 text-tone-text"
                         aria-hidden
                       />
                       {d.caution}

@@ -124,7 +124,7 @@ export function BodyScanDashboard({ scans, trends, units, savedId, canScan }: { 
 
       <Notice>
         <p className="flex items-start gap-2">
-          <Info className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+          <Info className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden />
           <span>
             Body Scan doesn&apos;t estimate body fat. A phone camera can&apos;t measure body fat or visceral fat, and no independently validated estimate is built in, so the app doesn&apos;t guess. Your photos, weight and tape measurements show change over time.
           </span>
@@ -133,7 +133,7 @@ export function BodyScanDashboard({ scans, trends, units, savedId, canScan }: { 
 
       <Card>
         <CardHeader className="flex-row items-center gap-3 space-y-0">
-          <ShieldCheck className="size-6 shrink-0 text-gold" aria-hidden />
+          <ShieldCheck className="size-6 shrink-0 text-tone-text" aria-hidden />
           <CardTitle className="text-base">Privacy</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -199,7 +199,7 @@ function Compare({ scans, units }: { scans: ScanSummary[]; units: UnitSystem }) 
         </div>
         <div role="radiogroup" aria-label="View" className="inline-flex rounded-xl border border-border bg-card p-1">
           {SCAN_POSES.map((p) => (
-            <button key={p} role="radio" aria-checked={pose === p} onClick={() => setPose(p)} className={cn("h-9 rounded-lg px-3 text-sm font-semibold", pose === p ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}>
+            <button key={p} role="radio" aria-checked={pose === p} onClick={() => setPose(p)} className={cn("h-9 rounded-lg px-3 text-sm font-semibold", pose === p ? "bg-elevated text-tone-text" : "text-muted-foreground")}>
               {SCAN_POSE_LABELS[p]}
             </button>
           ))}

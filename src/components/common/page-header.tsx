@@ -25,7 +25,12 @@ export function PageHeader({
             {back.label}
           </BackLink>
         )}
-        {eyebrow && <p className="mb-1 text-sm font-semibold text-gold">{eyebrow}</p>}
+        {eyebrow && (
+          <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-tone-text">
+            <span className="tone-rule" aria-hidden />
+            {eyebrow}
+          </p>
+        )}
         <h1 className="font-display text-[1.625rem] font-bold leading-tight tracking-tight md:text-[1.75rem]">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-body text-muted-foreground">{description}</p>}
       </div>

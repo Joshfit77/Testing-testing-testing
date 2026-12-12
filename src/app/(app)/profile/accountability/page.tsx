@@ -34,7 +34,7 @@ export default async function AccountabilityPage() {
 
       <section className={section} aria-labelledby="acc-privacy-title" data-testid="accountability-privacy">
         <h2 id="acc-privacy-title" className="mb-2 flex items-center gap-2 text-lg font-semibold">
-          <ShieldCheck className="size-5 text-gold" aria-hidden /> What a partner can see
+          <ShieldCheck className="size-5 text-tone-text" aria-hidden /> What a partner can see
         </h2>
         <p className="mb-2 text-sm text-muted-foreground">Only the items you switch on for that partner, as simple numbers:</p>
         <ul className="mb-3 list-disc space-y-1 pl-5 text-sm">
@@ -48,7 +48,7 @@ export default async function AccountabilityPage() {
           </li>
         </ul>
         <p className="mb-1 flex items-center gap-2 text-sm font-semibold">
-          <EyeOff className="size-4 text-gold" aria-hidden /> Never shared
+          <EyeOff className="size-4 text-tone-text" aria-hidden /> Never shared
         </p>
         <p className="text-sm text-muted-foreground">{NEVER_SHARED.join(" · ")}.</p>
       </section>

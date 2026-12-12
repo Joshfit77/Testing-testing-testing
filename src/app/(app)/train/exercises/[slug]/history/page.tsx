@@ -61,7 +61,7 @@ export default async function ExerciseHistoryPage({ params }: { params: Promise<
     <div className="space-y-5">
       <BackLink href={`/train/exercises/${ex.slug}`}>{ex.name as string}</BackLink>
       <header>
-        <p className="t-eyebrow text-gold">Your history</p>
+        <p className="t-eyebrow text-tone-text">Your history</p>
         <h1 className="mt-1 font-display text-3xl font-bold uppercase leading-tight">{ex.name as string}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {history.sessions.length} {history.sessions.length === 1 ? "session" : "sessions"} logged · completed working sets only
@@ -86,8 +86,8 @@ export default async function ExerciseHistoryPage({ params }: { params: Promise<
             (() => {
               const h = bestHeadline(history.best, units);
               return (
-                <section className="rounded-2xl border border-gold-muted/60 bg-gold/5 p-4" aria-labelledby="best-title">
-                  <h2 id="best-title" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-gold-highlight">
+                <section className="rounded-2xl border border-tone/40 bg-tone/5 p-4" aria-labelledby="best-title">
+                  <h2 id="best-title" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-tone-text">
                     <Trophy className="size-4" aria-hidden /> {h.title}
                   </h2>
                   <p className="mt-1 text-lg font-semibold" data-testid="best-set">
@@ -133,7 +133,7 @@ export default async function ExerciseHistoryPage({ params }: { params: Promise<
             <ul className="space-y-2">
               {history.sessions.slice(0, 20).map((s) => (
                 <li key={s.sessionId}>
-                  <Link href={`/train/history/${s.sessionId}`} className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-card p-3 hover:border-gold-muted">
+                  <Link href={`/train/history/${s.sessionId}`} className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-card p-3 hover:border-tone/60">
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{s.name}</span>
                       <span className="block text-xs text-muted-foreground">{fmtDate(s.date)}</span>

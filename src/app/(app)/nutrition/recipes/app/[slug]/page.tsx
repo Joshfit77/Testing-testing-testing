@@ -55,7 +55,7 @@ export default async function AppRecipePage({ params }: { params: Promise<{ slug
         </ol>
       </section>
       <p className="text-sm text-muted-foreground">
-        The <Link href="/nutrition/planner" className="font-semibold text-gold-highlight underline">meal planner</Link> uses these recipes alongside your own; log them from your plan.
+        The <Link href="/nutrition/planner" className="font-semibold text-tone-text underline">meal planner</Link> uses these recipes alongside your own; log them from your plan.
       </p>
     </div>
   );

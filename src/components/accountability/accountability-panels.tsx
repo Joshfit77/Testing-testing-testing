@@ -69,7 +69,7 @@ export function InviteCodes({ invites, full }: { invites: OpenInvite[]; full: bo
             <li key={i.id} className="rounded-xl border border-border bg-elevated/50 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono text-xl font-bold tracking-widest text-gold-highlight select-all" aria-label={`Invite code ${i.code.split("").join(" ")}`}>
+                  <p className="font-mono text-xl font-bold tracking-widest text-tone-text select-all" aria-label={`Invite code ${i.code.split("").join(" ")}`}>
                     {formatInviteCode(i.code)}
                   </p>
                   <p className="text-xs text-muted-foreground">One use · expires {dateFmt(i.expiresAt)}</p>
@@ -234,7 +234,7 @@ export function PartnerCard({ partner }: { partner: PartnerView }) {
           <p className="mb-1 text-xs font-semibold text-muted-foreground">From {name}</p>
           <ul className="space-y-1">
             {partner.received.slice(0, 3).map((n) => (
-              <li key={n.id} className="rounded-lg border border-gold/30 bg-gold/5 px-3 py-2 text-sm">
+              <li key={n.id} className="rounded-lg border border-tone/30 bg-tone/5 px-3 py-2 text-sm">
                 {NUDGE_MESSAGES[n.key]} <span className="text-xs text-muted-foreground">· {dateFmt(n.at)}</span>
               </li>
             ))}
@@ -257,7 +257,7 @@ export function PartnerCard({ partner }: { partner: PartnerView }) {
                   type="button"
                   disabled={pending}
                   onClick={() => nudge(k)}
-                  className="min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2 text-left text-sm hover:border-gold-muted disabled:opacity-50"
+                  className="min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2 text-left text-sm hover:border-tone/60 disabled:opacity-50"
                 >
                   {NUDGE_MESSAGES[k]}
                 </button>

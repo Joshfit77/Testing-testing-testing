@@ -596,7 +596,7 @@ export function GpsRecorder({
           </Notice>
         )}
         {guided && script && (
-          <section className="rounded-2xl border border-steel/60 bg-card p-4" aria-labelledby="guided-title">
+          <section className="rounded-2xl border border-tone/60 bg-card p-4" aria-labelledby="guided-title">
             <h2 id="guided-title" className="font-semibold">
               {guided.dayName} <span className="text-sm font-normal text-muted-foreground">· {guided.programName}</span>
             </h2>
@@ -620,7 +620,7 @@ export function GpsRecorder({
                 role="radio"
                 aria-checked={kind === k}
                 onClick={() => setKind(k)}
-                className={`rounded-2xl border p-4 text-left ${kind === k ? "border-steel bg-steel/10" : "border-border bg-card"}`}
+                className={`rounded-2xl border p-4 text-left ${kind === k ? "border-tone bg-tone/10" : "border-border bg-card"}`}
               >
                 <span className="block font-display text-xl font-bold uppercase">Outdoor {k}</span>
                 <span className="text-xs text-muted-foreground">{k === "run" ? "Distance, pace and splits" : "Distance, pace and your route"}</span>
@@ -631,7 +631,7 @@ export function GpsRecorder({
         {canRecord && (
           <ul className="space-y-1 text-sm text-muted-foreground">
             <li className="flex gap-2">
-              <LocateFixed className="mt-0.5 size-4 shrink-0 text-steel-foreground" aria-hidden /> {locationSourceLabel()}.{" "}
+              <LocateFixed className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden /> {locationSourceLabel()}.{" "}
               {!hasNativeBackgroundLocation() && "Browsers stop location updates when the screen locks; any time without a signal is kept as a gap, never guessed."}
             </li>
             <li>Location is used only while you record, and your route is private to you.</li>
@@ -823,7 +823,7 @@ export function GpsRecorder({
       )}
 
       {phase && (
-        <section className="rounded-2xl border border-steel/60 bg-card-gradient p-4 text-center" aria-live="polite" data-testid="guided-phase">
+        <section className="rounded-2xl border border-tone/60 bg-card-gradient p-4 text-center" aria-live="polite" data-testid="guided-phase">
           {phase.phase ? (
             <>
               <p className="font-display text-3xl font-bold uppercase">{phase.phase.label}</p>
@@ -865,7 +865,7 @@ export function GpsRecorder({
 
       {track.splits.length > 0 && (
         <section aria-labelledby="splits-title">
-          <h2 id="splits-title" className="t-eyebrow text-steel-foreground">
+          <h2 id="splits-title" className="t-eyebrow text-tone-text">
             Splits
           </h2>
           <ol className="mt-1 divide-y divide-border rounded-xl border border-border text-sm">

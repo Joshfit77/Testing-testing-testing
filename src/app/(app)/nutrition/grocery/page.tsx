@@ -48,7 +48,7 @@ export default async function GroceryPage() {
       <PageHeader eyebrow="Food" title="Grocery list" description="Built from your meal plan for the dates you choose. The same ingredient across meals is combined when the units convert." />
       <FoodToolsNav current="/nutrition/grocery" />
 
-      <section aria-labelledby="build-title" className="rounded-2xl border border-gold-muted/60 bg-card-gradient p-4">
+      <section aria-labelledby="build-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4">
         <h2 id="build-title" className="mb-3 text-lg font-semibold">
           Build from your plan
         </h2>
@@ -57,7 +57,7 @@ export default async function GroceryPage() {
         ) : (
           <p className="text-body text-muted-foreground">
             No meal plan yet.{" "}
-            <Link href="/nutrition/planner" className="font-semibold text-gold-highlight underline">
+            <Link href="/nutrition/planner" className="font-semibold text-tone-text underline">
               Make a plan
             </Link>{" "}
             first, or add items by hand below.

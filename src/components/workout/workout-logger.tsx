@@ -747,7 +747,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
 
   if (phase === "choose") {
     return (
-      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-gold-muted/60 bg-card p-6" data-testid="workout-chooser">
+      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-tone/40 bg-card p-6" data-testid="workout-chooser">
         <h1 className="font-display text-2xl font-bold uppercase">{choices.length > 1 ? "Unfinished workouts" : "Unfinished workout"}</h1>
         <p className="text-sm text-muted-foreground">
           {choices.length > 1
@@ -785,7 +785,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
   if (phase === "conflict" && pendingExisting) {
     const done = draftSummary(pendingExisting).completedSets;
     return (
-      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-gold-muted/60 bg-card p-6">
+      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-tone/40 bg-card p-6">
         <h1 className="font-display text-2xl font-bold uppercase">{staleHours !== null ? "Unfinished workout" : "Workout in progress"}</h1>
         <p className="text-sm text-muted-foreground">
           You have an unfinished workout, <strong className="text-foreground">{pendingExisting.name}</strong>
@@ -861,7 +861,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
           const prs = result.records.filter((r) => !r.first).length;
           const tile = (label: string, value: string, testId: string, Icon: typeof Clock3) => (
             <div className="flex min-h-[4.75rem] items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left" data-testid={testId}>
-              <Icon className="size-7 shrink-0 text-gold" aria-hidden />
+              <Icon className="size-7 shrink-0 text-tone-text" aria-hidden />
               <div className="min-w-0">
                 <dt className="text-sm text-muted-foreground">{label}</dt>
                 <dd className="truncate font-display text-[1.375rem] font-bold leading-tight tabular-nums">{value}</dd>
@@ -907,7 +907,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
         {result.records.some((r) => !r.first) && (
           <section className="card-gold-strong animate-card-in rounded-2xl p-4 text-left [animation-delay:250ms]" aria-labelledby="prs-title">
             <h2 id="prs-title" className="flex items-center gap-2 font-display text-lg font-bold text-gold-gradient">
-              <Trophy className="size-5 text-gold" aria-hidden /> New Personal Record!
+              <Trophy className="size-5 text-tone-text" aria-hidden /> New Personal Record!
             </h2>
             <ul className="mt-1 space-y-1 text-body">
               {result.records.filter((r) => !r.first).map((r, i) => (
@@ -924,13 +924,13 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
             <blockquote className="font-serif text-lg italic leading-relaxed text-foreground/95">
               <ScriptureText parts={result.reflection.parts} />
             </blockquote>
-            <p className="mt-1 text-sm text-gold-highlight">{result.reflection.reference} (BSB)</p>
+            <p className="mt-1 text-sm text-tone-text">{result.reflection.reference} (BSB)</p>
             <details className="mt-2 text-left">
               <summary className="min-h-11 cursor-pointer text-sm text-muted-foreground">Reflect on it (optional)</summary>
               <p className="mt-1 text-sm">{result.reflection.prompt}</p>
               <Link
                 href={`/faith/journal/new?kind=reflection&ref=${encodeURIComponent(result.reflection.reference)}`}
-                className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline-offset-4 hover:underline"
+                className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline-offset-4 hover:underline"
               >
                 Write a reflection
               </Link>
@@ -957,7 +957,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
             {result.next.programDone ? (
               <p className="mt-1 text-sm">
                 That was the last session of <strong>{result.next.programName}</strong>.{" "}
-                <Link href="/train/programs" className="font-semibold text-gold-highlight underline-offset-4 hover:underline">
+                <Link href="/train/programs" className="font-semibold text-tone-text underline-offset-4 hover:underline">
                   Choose your next program
                 </Link>
                 .
@@ -1002,7 +1002,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
             </h2>
             <ul className="space-y-2">
               {result.badges.map((b) => (
-                <li key={b.id} className="flex items-center gap-4 rounded-2xl border border-gold-muted bg-gold/5 p-4 motion-safe:animate-fade-up">
+                <li key={b.id} className="flex items-center gap-4 rounded-2xl border border-tone/60 bg-tone/5 p-4 motion-safe:animate-fade-up">
                   <BadgeMedallion icon={b.icon} tier={b.tier} earned />
                   <div>
                     <p className="font-semibold">{b.name}</p>
@@ -1011,7 +1011,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
                 </li>
               ))}
             </ul>
-            <Link href="/progress/badges" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline-offset-4 hover:underline">
+            <Link href="/progress/badges" className="inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline-offset-4 hover:underline">
               See all badges
             </Link>
           </section>
@@ -1024,7 +1024,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
             {templateState.savedId ? (
               <p className="mt-1 text-sm" role="status">
                 Saved to{" "}
-                <Link href="/train/templates" className="font-semibold text-gold-highlight underline-offset-4 hover:underline">
+                <Link href="/train/templates" className="font-semibold text-tone-text underline-offset-4 hover:underline">
                   My workouts
                 </Link>
                 . Start it again any time.
@@ -1063,10 +1063,10 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
           </section>
         )}
         <div className="flex flex-wrap justify-center gap-4 text-sm">
-          <Link href="/home" className="min-h-11 py-2 font-semibold text-gold-highlight underline-offset-4 hover:underline">
+          <Link href="/home" className="min-h-11 py-2 font-semibold text-tone-text underline-offset-4 hover:underline">
             Back to home
           </Link>
-          <Link href="/train/history" className="min-h-11 py-2 font-semibold text-gold-highlight underline-offset-4 hover:underline">
+          <Link href="/train/history" className="min-h-11 py-2 font-semibold text-tone-text underline-offset-4 hover:underline">
             View history
           </Link>
         </div>
@@ -1195,10 +1195,10 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
               maxLength={120}
             />
             <p className="flex items-center gap-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground">
-              <span className={cn("font-display text-base font-semibold tabular-nums", paused ? "text-gold" : "text-foreground")} aria-live="off">
+              <span className={cn("font-display text-base font-semibold tabular-nums", paused ? "text-tone-text" : "text-foreground")} aria-live="off">
                 {formatDuration(elapsed)}
               </span>
-              {paused && <span className="text-gold">Paused</span>}
+              {paused && <span className="text-tone-text">Paused</span>}
               <span aria-hidden>·</span>
               <span className="whitespace-nowrap">
                 {summary.completedSets}/{summary.totalSets - summary.skippedSets} sets
@@ -1222,7 +1222,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
                   </>
                 ) : sync === "local" ? (
                   <>
-                    <CloudOff className="size-3.5 text-gold" aria-hidden /> <span className="sr-only">Saved on device</span>
+                    <CloudOff className="size-3.5 text-tone-text" aria-hidden /> <span className="sr-only">Saved on device</span>
                   </>
                 ) : null}
               </span>
@@ -1254,14 +1254,14 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
         )}
 
         {(rest > 0 || draft.rest.pausedRemaining) && !cardVisible && (
-          <div className="mt-3 flex items-center gap-3 rounded-xl border border-gold-muted/60 bg-gold/10 px-3 py-2" role="timer" aria-label="Rest timer" data-testid="header-rest">
-            <Timer className="size-5 text-gold" aria-hidden />
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-tone/40 bg-tone/10 px-3 py-2" role="timer" aria-label="Rest timer" data-testid="header-rest">
+            <Timer className="size-5 text-tone-text" aria-hidden />
             <div className="flex-1">
-              <p className="font-display text-2xl font-bold tabular-nums text-gold-highlight">
+              <p className="font-display text-2xl font-bold tabular-nums text-tone-text">
                 {formatDuration(rest)}
               </p>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-elevated">
-                <div className="h-full bg-gold-gradient transition-[width] duration-1000" style={{ width: `${draft.rest.durationSeconds ? (rest / draft.rest.durationSeconds) * 100 : 0}%` }} />
+                <div className="h-full bg-tone-gradient transition-[width] duration-1000" style={{ width: `${draft.rest.durationSeconds ? (rest / draft.rest.durationSeconds) * 100 : 0}%` }} />
               </div>
             </div>
             <Button size="icon-sm" variant="ghost" onClick={() => dispatch({ type: "adjustRest", deltaSeconds: -30, now: new Date().toISOString() })} aria-label="Subtract 30 seconds">
@@ -1277,9 +1277,9 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
         )}
       </div>
 
-      {notice && <p className="rounded-xl border border-gold-muted/50 bg-gold/5 px-4 py-3 text-sm">{notice}</p>}
+      {notice && <p className="rounded-xl border border-tone/35 bg-tone/5 px-4 py-3 text-sm">{notice}</p>}
       {deload && (
-        <p data-testid="deload-notice" className="rounded-xl border border-gold-muted/50 bg-gold/5 px-4 py-3 text-sm">
+        <p data-testid="deload-notice" className="rounded-xl border border-tone/35 bg-tone/5 px-4 py-3 text-sm">
           Deload week: lighter on purpose. Last time&apos;s weights aren&apos;t filled in; use about 60% of your recent working loads.
         </p>
       )}
@@ -1400,7 +1400,7 @@ export function WorkoutLogger({ userId, units, catalog, alternatives, serverDraf
       <details className="group rounded-2xl border border-border bg-card" data-testid="workout-more">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-4 text-body font-semibold [&::-webkit-details-marker]:hidden">
           <span>More: rest alerts, notes, discard</span>
-          <ChevronDown className="size-5 text-gold transition-transform group-open:rotate-180" aria-hidden />
+          <ChevronDown className="size-5 text-tone-text transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <div className="space-y-4 px-4 pb-4">
           <section className="rounded-2xl border border-border bg-card p-4" aria-labelledby="rest-alerts-title">

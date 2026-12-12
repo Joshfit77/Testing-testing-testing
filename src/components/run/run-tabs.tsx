@@ -24,7 +24,7 @@ export function RunTabs({ active }: { active: RunTab }) {
           aria-current={active === t.id ? "page" : undefined}
           className={cn(
             "flex min-h-11 items-center justify-center rounded-lg px-1 text-center text-[0.8125rem] font-semibold leading-tight transition-colors",
-            active === t.id ? "bg-gold-gradient text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            active === t.id ? "bg-tone-gradient text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {t.label}

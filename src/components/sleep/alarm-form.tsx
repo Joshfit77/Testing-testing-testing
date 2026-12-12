@@ -58,7 +58,7 @@ export function SleepAlarmForm({ config }: { config: AlarmConfig }) {
     <form action={action} className="space-y-5">
       <div className="flex min-h-11 items-center justify-between gap-4">
         <Label htmlFor="alarm-enabled" className="flex items-center gap-2 text-sm font-semibold">
-          <AlarmClock className="size-4 text-gold" aria-hidden /> Wake me up
+          <AlarmClock className="size-4 text-tone-text" aria-hidden /> Wake me up
         </Label>
         <Switch id="alarm-enabled" name="enabled" checked={enabled} onCheckedChange={setEnabled} />
       </div>
@@ -80,7 +80,7 @@ export function SleepAlarmForm({ config }: { config: AlarmConfig }) {
                   aria-hidden
                   className={cn(
                     "flex min-h-11 items-center justify-center rounded-xl border border-border bg-elevated/50 text-xs font-semibold text-muted-foreground transition-colors",
-                    "peer-checked:border-gold peer-checked:bg-gold/15 peer-checked:text-gold-highlight peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight",
+                    "peer-checked:border-tone-text/80 peer-checked:bg-tone/15 peer-checked:text-tone-text peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight",
                   )}
                 >
                   {WEEKDAY_LABELS[d].short}
@@ -108,8 +108,8 @@ export function SleepAlarmForm({ config }: { config: AlarmConfig }) {
       <SubmitButton pendingLabel="Saving…">Save alarm</SubmitButton>
 
       {device === "web" && (
-        <div className="flex gap-3 rounded-xl border border-gold-muted/50 bg-gold/5 p-4 text-sm">
-          <Smartphone className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
+        <div className="flex gap-3 rounded-xl border border-tone/35 bg-tone/5 p-4 text-sm">
+          <Smartphone className="mt-0.5 size-5 shrink-0 text-tone-text" aria-hidden />
           <p>Saved to your account only. A web browser can&apos;t wake you: the alarm sounds from the Narrow Gate phone app, which picks these settings up the next time you open it with notifications allowed, or when you save them there.</p>
         </div>
       )}
@@ -119,7 +119,7 @@ export function SleepAlarmForm({ config }: { config: AlarmConfig }) {
             This alarm is a notification: Silent mode and Focus can mute it, and it rings once, then again after your snooze time if you haven&apos;t tapped I&apos;m up. For a morning you can&apos;t miss, set your phone&apos;s Clock alarm too.
           </p>
           {deviceStatus && (
-            <p role={deviceStatus.tone === "error" ? "alert" : "status"} className={deviceStatus.tone === "ok" ? "text-success" : deviceStatus.tone === "warn" ? "text-gold-highlight" : "text-destructive-foreground"}>
+            <p role={deviceStatus.tone === "error" ? "alert" : "status"} className={deviceStatus.tone === "ok" ? "text-success" : deviceStatus.tone === "warn" ? "text-tone-text" : "text-destructive-foreground"}>
               {deviceStatus.text}
             </p>
           )}
@@ -127,7 +127,7 @@ export function SleepAlarmForm({ config }: { config: AlarmConfig }) {
             <p className="text-muted-foreground">{pendingCount === 0 ? "No alarm is scheduled on this phone yet. Save to schedule it." : `${pendingCount} alarm notification${pendingCount === 1 ? "" : "s"} pending on this phone.`}</p>
           )}
           {deviceStatus?.tone === "warn" && (
-            <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline" onClick={() => void requestExactAlarms().then((ok) => ok && setDeviceStatus({ tone: "ok", text: "Exact alarms allowed. Save again to reschedule at the exact minute." }))}>
+            <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline" onClick={() => void requestExactAlarms().then((ok) => ok && setDeviceStatus({ tone: "ok", text: "Exact alarms allowed. Save again to reschedule at the exact minute." }))}>
               Allow exact alarms
             </button>
           )}

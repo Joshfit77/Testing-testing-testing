@@ -111,7 +111,7 @@ export function MuscleMap(props: MuscleMapProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="radiogroup" aria-label="Figure view" className="inline-flex rounded-xl border border-border bg-card p-1">
               {(["front", "back"] as const).map((v) => (
-                <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={cn("relative h-9 rounded-lg px-3 text-sm font-semibold after:absolute after:-inset-1 after:content-['']", view === v ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}>
+                <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={cn("relative h-9 rounded-lg px-3 text-sm font-semibold after:absolute after:-inset-1 after:content-['']", view === v ? "bg-elevated text-tone-text" : "text-muted-foreground")}>
                   {v === "front" ? "Front" : "Back"}
                 </button>
               ))}
@@ -123,7 +123,7 @@ export function MuscleMap(props: MuscleMapProps) {
                   ["sets", "Sets this week"],
                 ] as const
               ).map(([m, label]) => (
-                <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cn("relative h-9 rounded-lg px-3 text-sm font-semibold after:absolute after:-inset-1 after:content-['']", mode === m ? "bg-elevated text-gold-highlight" : "text-muted-foreground")}>
+                <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cn("relative h-9 rounded-lg px-3 text-sm font-semibold after:absolute after:-inset-1 after:content-['']", mode === m ? "bg-elevated text-tone-text" : "text-muted-foreground")}>
                   {label}
                 </button>
               ))}
@@ -145,13 +145,13 @@ export function MuscleMap(props: MuscleMapProps) {
                       <button
                         onClick={() => select(r)}
                         aria-current={selected === r ? "true" : undefined}
-                        className={cn("flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm", selected === r ? "border-gold bg-gold/10" : "border-border bg-elevated/60 hover:border-gold-muted")}
+                        className={cn("flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm", selected === r ? "border-tone-text/80 bg-tone/10" : "border-border bg-elevated/60 hover:border-tone/60")}
                         data-testid={`region-${r}`}
                       >
                         <span className="size-3 shrink-0 rounded-sm border border-black/40" style={{ background: paint[r].hatched ? "repeating-linear-gradient(45deg,#1f1d19 0 3px,#4a4436 3px 5px)" : paint[r].fill }} aria-hidden />
                         <span className="min-w-0 flex-1 font-medium">{BODY_REGION_LABELS[r]}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">{mode === "rank" ? levelLabel(rr.level) : `${st.setsThisWeek} set${st.setsThisWeek === 1 ? "" : "s"}`}</span>
-                        <ChevronRight className="size-4 shrink-0 text-forest-foreground" aria-hidden />
+                        <ChevronRight className="size-4 shrink-0 text-tone-text" aria-hidden />
                       </button>
                     </li>
                   );
@@ -190,7 +190,7 @@ function StandardsChooser({ table }: { table: StandardsTable | null }) {
     </div>
   );
   return (
-    <div className={cn("space-y-2 rounded-2xl border p-4", table ? "border-border bg-card" : "border-gold-muted/60 bg-gold/5")} data-testid="standards-chooser">
+    <div className={cn("space-y-2 rounded-2xl border p-4", table ? "border-border bg-card" : "border-tone/40 bg-tone/5")} data-testid="standards-chooser">
       {table ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm">
@@ -221,7 +221,7 @@ function OverallCard({ overall, table, bodyweight, staleBodyweightDate, units }:
         <StrengthRankEmblem level={overall.level} className="size-16" />
         <div className="min-w-0 space-y-1">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Overall strength rank</p>
-          <p className="font-display text-2xl uppercase text-gold-highlight">{levelLabel(overall.level)}</p>
+          <p className="font-display text-2xl uppercase text-tone-text">{levelLabel(overall.level)}</p>
           <p className="text-sm text-muted-foreground">{overall.explanation}</p>
           <p className="text-sm text-muted-foreground">
             {bodyweight ? (
@@ -289,7 +289,7 @@ function RegionDetail({ rank, stats, table, bodyweight, units }: { rank: RegionR
           <StrengthRankEmblem level={rank.level} />
           <div className="min-w-0">
             <CardTitle id="region-detail-title">{rank.label}</CardTitle>
-            <p className="text-sm text-gold-highlight" data-testid="region-rank">
+            <p className="text-sm text-tone-text" data-testid="region-rank">
               {levelLabel(rank.level)}
             </p>
           </div>
@@ -489,7 +489,7 @@ function ScoringNote({ rulesVersion }: { rulesVersion: string }) {
   return (
     <Notice>
       <p className="flex items-start gap-2">
-        <Info className="mt-0.5 size-4 shrink-0 text-steel-foreground" aria-hidden />
+        <Info className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden />
         <span>
           <span className="font-semibold">{rulesVersion}.</span> These ranks follow the app’s own provisional rules, set by hand to roughly match common strength tables; they are not validated standards. One-rep maxes are estimates. Each lift is compared only with its own table, and dumbbell and machine lifts aren’t ranked because their loads aren’t comparable. Ranks come only from your logged workouts, never from photos, and are separate from your 27 milestone badges.
         </span>

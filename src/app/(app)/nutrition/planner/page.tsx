@@ -150,7 +150,7 @@ export default async function PlannerPage() {
 
       {/* One primary action: generate a week. The AI draft and the settings open on demand. */}
       {targets && (
-        <section aria-labelledby="generate-title" className="rounded-2xl border border-gold-muted/60 bg-card-gradient p-4">
+        <section aria-labelledby="generate-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4">
           <h2 id="generate-title" className="mb-3 text-lg font-semibold">
             {plan ? "Plan another week" : "Make a plan"}
           </h2>
@@ -200,7 +200,7 @@ export default async function PlannerPage() {
               <span className="block font-semibold">{aiEntitled ? "Draft with AI instead" : "Draft with AI"}</span>
               <span className="block text-sm text-muted-foreground">{aiDraft ? "A draft is waiting for your review" : aiEntitled ? "You review it before anything is saved" : "Pro adds AI-arranged plans"}</span>
             </span>
-            <ChevronDown className="size-5 shrink-0 text-gold transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+            <ChevronDown className="size-5 shrink-0 text-tone-text transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
           </summary>
           <div className="border-t border-border p-3">
             <AiMealPlanPanel entitled={aiEntitled} defaultStart={today} draft={aiDraft} />
@@ -219,7 +219,7 @@ export default async function PlannerPage() {
               {prefs.allergies.length ? ` · ${prefs.allergies.length} ${prefs.allergies.length === 1 ? "allergy" : "allergies"}` : ""}
             </span>
           </span>
-          <ChevronDown className="size-5 shrink-0 text-gold transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+          <ChevronDown className="size-5 shrink-0 text-tone-text transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
         </summary>
         <div className="border-t border-border p-4">
           <PlannerSettingsForm prefs={prefs} />

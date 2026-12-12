@@ -75,7 +75,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <>
           {[...groups].map(([month, list]) => (
             <section key={month} aria-labelledby={`m-${month}`}>
-              <h2 id={`m-${month}`} className="mb-2 t-eyebrow text-gold">
+              <h2 id={`m-${month}`} className="mb-2 t-eyebrow text-tone-text">
                 {month}
               </h2>
               <ul className="space-y-2">
@@ -83,7 +83,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                   const dur = w.ended_at ? (Date.parse(w.ended_at) - Date.parse(w.started_at)) / 1000 - w.paused_seconds : 0;
                   return (
                     <li key={w.id}>
-                      <Link href={`/train/history/${w.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted">
+                      <Link href={`/train/history/${w.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 hover:border-tone/60">
                         <div className="min-w-0">
                           <p className="truncate font-semibold">{w.name}</p>
                           <p className="text-xs text-muted-foreground">
@@ -91,7 +91,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                             {formatDuration(dur)} · {w.exercise_count} exercises · {formatVolume(w.total_volume_kg, units)}
                           </p>
                         </div>
-                        <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+                        <ChevronRight className="size-4 shrink-0 text-tone-text" aria-hidden />
                       </Link>
                     </li>
                   );

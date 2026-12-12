@@ -30,7 +30,7 @@ export function SleepTimerCard({ running, timezone, disabled }: { running: Sleep
   return (
     <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="sleep-timer-title">
       <h2 id="sleep-timer-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-        <Moon className="size-5 text-gold" aria-hidden /> Sleep timer
+        <Moon className="size-5 text-tone-text" aria-hidden /> Sleep timer
       </h2>
       {running ? (
         <>

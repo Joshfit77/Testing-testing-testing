@@ -89,11 +89,11 @@ export default async function NightReportPage({ params }: { params: Promise<{ da
         description={night ? `${night.sources.map((s) => SLEEP_SOURCE_LABELS[s]).join(", ")}. Figures are what you recorded; anything not entered shows as not recorded.` : "No sleep was logged for this night."}
         actions={
           <div className="flex gap-2">
-            <Link href={`/progress/sleep/night/${addDays(date, -1)}`} className="flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 text-sm font-semibold hover:border-gold-muted" aria-label="Previous night">
+            <Link href={`/progress/sleep/night/${addDays(date, -1)}`} className="flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 text-sm font-semibold hover:border-tone/60" aria-label="Previous night">
               <ChevronLeft className="size-4" aria-hidden /> Previous
             </Link>
             {date < today && (
-              <Link href={`/progress/sleep/night/${addDays(date, 1)}`} className="flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 text-sm font-semibold hover:border-gold-muted" aria-label="Next night">
+              <Link href={`/progress/sleep/night/${addDays(date, 1)}`} className="flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 text-sm font-semibold hover:border-tone/60" aria-label="Next night">
                 Next <ChevronRight className="size-4" aria-hidden />
               </Link>
             )}
@@ -111,7 +111,7 @@ export default async function NightReportPage({ params }: { params: Promise<{ da
               <RecordedBadge recorded={night.recorded} deviceName={night.deviceName} />
             </div>
             <p className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-5xl font-bold text-gold-highlight">{formatDuration(night.asleepMinutes)}</span>
+              <span className="font-display text-5xl font-bold text-tone-text">{formatDuration(night.asleepMinutes)}</span>
               <span className="text-sm text-muted-foreground">{night.asleepEstimated ? "taken as time in bed" : night.recorded ? "recorded by your device" : "your estimate"}</span>
             </p>
             {pct !== null && (
@@ -154,7 +154,7 @@ export default async function NightReportPage({ params }: { params: Promise<{ da
             {!analytics ? (
               <p className="mt-2 text-sm text-muted-foreground">
                 Pro All Access compares each night with your own last two weeks: average time asleep and how far the night was from your usual bedtime and wake time.{" "}
-                <Link href="/profile/billing" className="font-semibold text-gold-highlight underline">
+                <Link href="/profile/billing" className="font-semibold text-tone-text underline">
                   See plans
                 </Link>
               </p>
@@ -190,7 +190,7 @@ export default async function NightReportPage({ params }: { params: Promise<{ da
                 </dl>
                 <StageBar totals={totals} className="mt-3" />
                 <details className="mt-3 text-sm">
-                  <summary className="cursor-pointer font-semibold text-gold-highlight">Every interval</summary>
+                  <summary className="cursor-pointer font-semibold text-tone-text">Every interval</summary>
                   <ol className="mt-2 space-y-1" aria-label="Stage intervals">
                     {stages.map((s, i) => (
                       <li key={`${s.session_id}-${i}`} className="flex justify-between gap-3">
@@ -234,7 +234,7 @@ export default async function NightReportPage({ params }: { params: Promise<{ da
             ) : (
               <p className="mt-2 text-sm text-muted-foreground">No check-in for this day.</p>
             )}
-            <Link href={`/progress/sleep/checkin?day=${date}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
+            <Link href={`/progress/sleep/checkin?day=${date}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline">
               {checkinRows.length ? "Edit check-in" : "Add a check-in"}
             </Link>
           </section>
@@ -259,7 +259,7 @@ export default async function NightReportPage({ params }: { params: Promise<{ da
         <section className={card}>
           <p className="text-sm text-muted-foreground">
             Nothing logged for the night of {formatNightDate(date)}.{" "}
-            <Link href="/progress/sleep/log" className="font-semibold text-gold-highlight underline">
+            <Link href="/progress/sleep/log" className="font-semibold text-tone-text underline">
               Enter it by hand
             </Link>{" "}
             if you remember it; otherwise it stays a gap, which is more honest than a guess.

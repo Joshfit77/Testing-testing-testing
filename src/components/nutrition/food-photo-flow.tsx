@@ -342,7 +342,7 @@ export function FoodPhotoFlow({ date: initialDate, defaultMeal, myFoods, extras,
         <>
           <div className="rounded-2xl border border-[#a8802f]/60 bg-[#a8802f]/10 p-4 text-sm" data-testid="food-photo-estimate-note">
             <p className="flex items-start gap-2 font-semibold">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden /> Estimated from a photo, not measured
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden /> Estimated from a photo, not measured
             </p>
             <p className="mt-1 text-muted-foreground">
               Check and correct every item. Foods matched to the USDA database use its measured values; the amounts are still estimated from the photo. Ingredients, additives and allergens can&apos;t be seen in a photo, so none are listed.
@@ -502,13 +502,13 @@ export function FoodPhotoFlow({ date: initialDate, defaultMeal, myFoods, extras,
                     ))}
                   </div>
                   {i.notEstimated.length > 0 && (
-                    <p id={id("not-estimated")} className="text-xs text-gold" role="note" data-testid="food-photo-not-estimated">
+                    <p id={id("not-estimated")} className="text-xs text-tone-text" role="note" data-testid="food-photo-not-estimated">
                       Not estimated: the analysis gave no usable value for {i.notEstimated.map((f) => ESTIMATE_FIELD_LABELS[f]).join(", ")}. Enter {i.notEstimated.length === 1 ? "it" : "them"} yourself or use a
                       database food. Nothing is counted as zero.
                     </p>
                   )}
                   {mismatch && (
-                    <p className="text-xs text-gold" role="note">
+                    <p className="text-xs text-tone-text" role="note">
                       The calories don&apos;t match the macros (about {Math.round(macroCalories(v.protein_g, v.carbs_g, v.fat_g))} kcal from protein, carbs and fat). Check them.
                     </p>
                   )}

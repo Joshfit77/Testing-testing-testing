@@ -88,7 +88,7 @@ export function ExercisePicker({
         </label>
         {!q && suggested.length > 0 && (
           <>
-            <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-gold">Suggested alternatives</p>
+            <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-tone-text">Suggested alternatives</p>
             <ul className="mb-3">
               {suggested.map((s) => (
                 <Row key={s.id} item={s} />

@@ -43,10 +43,62 @@
   --steel-foreground: #7ba3c9;
   --forest: #356b50;
   --forest-foreground: #6fae8c;
+  /* Expanded palette (Phase 6, 12 December 2026). Black and gold stay the brand; each major section carries one of
+     these as its identity (see "Section tones" below and docs/design/DESIGN_SYSTEM.md). Text shades are the -foreground
+     values; every one reads at 4.5:1 or better on the page, cards and tinted cards (tests/unit/section-tones.test.ts). */
+  --emerald: #4caf82;
+  --ice: #7baad4;
+  --purple: #9278b5;
+  --purple-foreground: #a893c7;
+  --orange: #c98248;
+  --amber: #d9a441;
+  --premium: #e4c783;
+  /* The current section's tone: gold until a section sets one. hi/text/lo are the light, readable and deep shades. */
+  --tone: var(--gold);
+  --tone-hi: var(--champagne);
+  --tone-text: var(--gold);
+  --tone-lo: var(--bronze);
   /* Words of Jesus in Scripture ("red letter"). At least 4.5:1 on the page, cards and every highlight colour. */
   --red-letter: #f0736a;
   /* Radii: 12px cards, 10px inputs, full pills. */
   --radius: 0.75rem;
+}
+
+/*
+ * Section tones. `data-tone` on any element (the shell sets it on <main> from the route; Home sets it per card) gives
+ * that area its colour: icons, eyebrows, rings, bars, charts and selected controls use --tone*, and cards and borders
+ * inside pick up a faint tint of it. Primary buttons, focus rings and Scripture stay gold everywhere.
+ */
+[data-tone] {
+  --card: color-mix(in srgb, var(--tone) 7%, #101010);
+  --border: color-mix(in srgb, var(--tone) 30%, #292929);
+}
+[data-tone="faith"] {
+  --tone: #c9a45c; --tone-hi: #f1dfa8; --tone-text: #c9a45c; --tone-lo: #8c6a2f;
+}
+[data-tone="premium"] {
+  --tone: #e4c783; --tone-hi: #f6e7bd; --tone-text: #e4c783; --tone-lo: #a8873f;
+}
+[data-tone="nutrition"] {
+  --tone: #356b50; --tone-hi: #8fc4a6; --tone-text: #6fae8c; --tone-lo: #356b50;
+}
+[data-tone="progress"] {
+  --tone: #4caf82; --tone-hi: #8fd3b2; --tone-text: #5fc49a; --tone-lo: #2f7d59;
+}
+[data-tone="train"] {
+  --tone: #527fa8; --tone-hi: #9dbbd8; --tone-text: #7ba3c9; --tone-lo: #3d6488;
+}
+[data-tone="hydration"] {
+  --tone: #7baad4; --tone-hi: #b3cfe8; --tone-text: #7baad4; --tone-lo: #4f7ea8;
+}
+[data-tone="sleep"] {
+  --tone: #9278b5; --tone-hi: #c6b6dc; --tone-text: #a893c7; --tone-lo: #6a5390;
+}
+[data-tone="energy"] {
+  --tone: #c98248; --tone-hi: #e3b48c; --tone-text: #c98248; --tone-lo: #8f5a2c;
+}
+[data-tone="streak"] {
+  --tone: #d9a441; --tone-hi: #f0cf86; --tone-text: #d9a441; --tone-lo: #9c7426;
 }
 
 /*
@@ -90,6 +142,17 @@
   --color-forest: var(--forest);
   --color-forest-foreground: var(--forest-foreground);
   --color-red-letter: var(--red-letter);
+  --color-emerald: var(--emerald);
+  --color-ice: var(--ice);
+  --color-purple: var(--purple);
+  --color-purple-foreground: var(--purple-foreground);
+  --color-orange: var(--orange);
+  --color-amber: var(--amber);
+  --color-premium: var(--premium);
+  --color-tone: var(--tone);
+  --color-tone-hi: var(--tone-hi);
+  --color-tone-text: var(--tone-text);
+  --color-tone-lo: var(--tone-lo);
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--gold);
@@ -359,6 +422,18 @@ html[data-text-size="xlarge"] {
   .bg-gold-gradient {
     background: linear-gradient(180deg, var(--champagne) 0%, var(--gold) 55%, var(--bronze) 130%);
   }
+  /* The section's fill: progress bars, the selected pill of a segmented control. */
+  .bg-tone-gradient {
+    background: linear-gradient(180deg, var(--tone-hi) 0%, var(--tone-text) 55%, var(--tone-lo) 130%);
+  }
+  /* A thin bar in the section's colour beside a heading or page eyebrow. */
+  .tone-rule {
+    display: inline-block;
+    width: 1.5rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, var(--tone-text), var(--tone-lo));
+  }
   .shadow-bronze {
     box-shadow: var(--bronze-shadow);
   }
@@ -378,6 +453,16 @@ html[data-text-size="xlarge"] {
       linear-gradient(180deg, #1a160e 0%, #121009 100%) padding-box,
       linear-gradient(135deg, #f1dfa8 0%, #C9A45C 45%, #8c6a2f 100%) border-box;
     box-shadow: 0 14px 40px -24px rgba(201, 165, 76, 0.7);
+  }
+  /* The lead card of a section, in that section's tone (gold outside a section). */
+  .card-tone {
+    /* Hints stay at 4.5:1 on the brighter top of this card. */
+    --subtle-foreground: #939393;
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--tone) 14%, #0d0d0d) 0%, color-mix(in srgb, var(--tone) 6%, #0b0b0b) 100%) padding-box,
+      linear-gradient(135deg, var(--tone-hi) 0%, var(--tone) 45%, var(--tone-lo) 100%) border-box;
+    box-shadow: 0 14px 40px -24px color-mix(in srgb, var(--tone) 70%, transparent);
   }
   .card-gold-strong {
     border: 2px solid transparent;

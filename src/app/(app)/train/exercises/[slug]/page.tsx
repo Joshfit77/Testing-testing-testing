@@ -115,7 +115,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
       <BackLink href={fromWorkout ? "/train/workout" : "/train/exercises"}>{fromWorkout ? "Back to workout" : "Exercise library"}</BackLink>
 
       <header>
-        <p className="t-eyebrow text-gold">{titleCase(ex.category)}</p>
+        <p className="t-eyebrow text-tone-text">{titleCase(ex.category)}</p>
         <h1 className="mt-1 font-display text-4xl font-bold uppercase md:text-5xl">{ex.name}</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">{ex.description}</p>
         {!ex.is_published && (
@@ -145,7 +145,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
             <div className="space-y-3 p-3">
               {mediaFigure(lead)}
               <details className="rounded-xl border border-border">
-                <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-gold-highlight">
+                <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-tone-text">
                   {demo ? "Rendered demo" : readiness === "animated" ? "Animated demo" : "Demonstration"}
                 </summary>
                 {builtInDemo(cn(builtInClass, "rounded-b-xl"))}
@@ -163,7 +163,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
                   {builtInReview.reviewed && <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
                   {builtInReview.text}
                 </span>
-                {EXERCISE_REVIEW_NOTES[ex.slug] && <span className="mt-1 block text-gold-highlight">{EXERCISE_REVIEW_NOTES[ex.slug]}</span>}
+                {EXERCISE_REVIEW_NOTES[ex.slug] && <span className="mt-1 block text-tone-text">{EXERCISE_REVIEW_NOTES[ex.slug]}</span>}
                 {EXERCISE_DRAWING_LIMITS[ex.slug] && (
                   <span className="mt-1 block text-foreground" data-testid="demo-limit">
                     <span className="font-semibold">What this drawing cannot show: </span>
@@ -213,7 +213,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
               <ul className="mt-2 space-y-1.5">
                 {alts.map((a) => (
                   <li key={a.slug}>
-                    <Link href={`/train/exercises/${a.slug}`} className="inline-flex min-h-11 items-center text-sm text-gold-highlight hover:underline">
+                    <Link href={`/train/exercises/${a.slug}`} className="inline-flex min-h-11 items-center text-sm text-tone-text hover:underline">
                       {a.name}
                     </Link>{" "}
                     <span className="text-xs text-muted-foreground">· {titleCase(a.difficulty)}</span>
@@ -229,14 +229,14 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
 
       <Link
         href={`/train/exercises/${ex.slug}/history`}
-        className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted"
+        className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-tone/60"
       >
-        <BarChart3 className="size-5 shrink-0 text-gold" aria-hidden />
+        <BarChart3 className="size-5 shrink-0 text-tone-text" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Your history</span>
           <span className="block text-xs text-muted-foreground">Heaviest lift, estimated 1RM trend and your last sessions</span>
         </span>
-        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+        <ChevronRight className="size-5 shrink-0 text-tone-text" aria-hidden />
       </Link>
 
       <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="how-title">
@@ -257,7 +257,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
         <ol className="mt-3 space-y-3">
           {ex.instructions.map((step, i) => (
             <li key={i} className="flex gap-3 text-sm">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gold/15 font-display font-semibold text-gold-highlight">{i + 1}</span>
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tone/15 font-display font-semibold text-tone-text">{i + 1}</span>
               <span className="pt-1">{step}</span>
             </li>
           ))}
@@ -295,7 +295,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
       <div className="grid gap-4 md:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="cues-title" hidden={ex.form_cues.length === 0}>
           <h2 id="cues-title" className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-            <Lightbulb className="size-4 text-gold" aria-hidden /> Form cues
+            <Lightbulb className="size-4 text-tone-text" aria-hidden /> Form cues
           </h2>
           <ul className="mt-3 space-y-2">
             {ex.form_cues.map((c) => (
@@ -307,7 +307,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
         </section>
         <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="mistakes-title" hidden={ex.common_mistakes.length === 0}>
           <h2 id="mistakes-title" className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-            <AlertTriangle className="size-4 text-gold" aria-hidden /> Common mistakes
+            <AlertTriangle className="size-4 text-tone-text" aria-hidden /> Common mistakes
           </h2>
           <ul className="mt-3 space-y-2">
             {ex.common_mistakes.map((c) => (

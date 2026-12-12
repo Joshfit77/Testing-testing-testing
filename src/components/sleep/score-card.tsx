@@ -16,7 +16,7 @@ export function SleepScoreCard({ score, breakdown, compact }: { score: SleepScor
   return (
     <div>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className={compact ? "font-display text-3xl font-bold text-gold-highlight" : "font-display text-5xl font-bold text-gold-highlight"}>{score.score}</span>
+        <span className={compact ? "font-display text-3xl font-bold text-tone-text" : "font-display text-5xl font-bold text-tone-text"}>{score.score}</span>
         <span className="text-sm text-muted-foreground">/ 100 · {SCORE_BAND_TEXT[score.band]}</span>
         {score.partial && <PartialTag />}
       </p>
@@ -58,7 +58,7 @@ export function SleepScoreCard({ score, breakdown, compact }: { score: SleepScor
         ) : (
           <p className="mt-3 rounded-xl border border-border bg-elevated p-3 text-sm text-muted-foreground">
             Pro All Access shows how this score was built, part by part, and compares the night with your own history.{" "}
-            <Link href="/profile/billing" className="font-semibold text-gold-highlight underline">
+            <Link href="/profile/billing" className="font-semibold text-tone-text underline">
               See plans
             </Link>
           </p>

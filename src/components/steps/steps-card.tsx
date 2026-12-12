@@ -45,12 +45,12 @@ function WeekBars({ week, goal, today, recordedDays }: { week: StepsCardProps["w
         </span>
       </figcaption>
       <div className="relative h-24" aria-hidden>
-        <div className="absolute inset-x-0 border-t border-dashed border-gold-muted/60" style={{ bottom: `${goalPct}%` }} />
+        <div className="absolute inset-x-0 border-t border-dashed border-tone/40" style={{ bottom: `${goalPct}%` }} />
         <div className="absolute inset-0 flex items-end gap-1.5">
           {week.map((d) => (
             <div key={d.day} className="flex h-full flex-1 items-end">
               <div
-                className={cn("w-full rounded-t-md transition-[height] duration-700", d.steps >= goal ? "bg-gold-gradient" : "bg-gold/35", d.steps === 0 && "bg-elevated")}
+                className={cn("w-full rounded-t-md transition-[height] duration-700", d.steps >= goal ? "bg-tone-gradient" : "bg-tone/35", d.steps === 0 && "bg-elevated")}
                 style={{ height: `${d.steps > 0 ? Math.max(3, (d.steps / max) * 100) : 3}%` }}
               />
             </div>
@@ -59,7 +59,7 @@ function WeekBars({ week, goal, today, recordedDays }: { week: StepsCardProps["w
       </div>
       <div className="mt-1 flex gap-1.5 text-center text-xs uppercase tracking-wider text-muted-foreground @container" aria-hidden>
         {week.map((d) => (
-          <span key={d.day} className={cn("min-w-0 flex-1", d.day === today && "font-semibold text-gold-highlight")}>
+          <span key={d.day} className={cn("min-w-0 flex-1", d.day === today && "font-semibold text-tone-text")}>
             <span className="@[16rem]:hidden">{weekday(d.day).slice(0, 1)}</span>
             <span className="hidden @[16rem]:inline">{weekday(d.day)}</span>
           </span>
@@ -181,7 +181,7 @@ export function StepsCard({ today, goal, todaySteps, todaySource, week, recorded
     <Card className="flex flex-col">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2">
-          <Footprints className="size-4 text-steel-foreground" aria-hidden /> Steps
+          <Footprints className="size-4 text-tone-text" aria-hidden /> Steps
         </CardTitle>
         <Button type="button" variant="ghost" size="sm" onClick={() => setEditingGoal((v) => !v)} aria-expanded={editingGoal}>
           <Pencil aria-hidden /> {editingGoal ? "Close" : "Goal"}

@@ -92,7 +92,7 @@ export function SleepSourceCard({ status, variant = "card" }: { status: SleepSou
     };
   }, [status.importEnabled, status.lastSync, sync]);
 
-  const card = "rounded-2xl border border-gold-muted/60 bg-card-gradient p-4";
+  const card = "rounded-2xl border border-tone/40 bg-card-gradient p-4";
   const connected = Boolean(status.source && status.importEnabled);
   const sourceName = status.source ? IMPORT_SOURCE_LABEL[status.source] : null;
   const deviceLine = status.deviceName ?? status.lastSync?.device ?? null;
@@ -117,7 +117,7 @@ export function SleepSourceCard({ status, variant = "card" }: { status: SleepSou
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="sleep-source">
         <p className="flex min-w-0 flex-1 basis-48 items-start gap-2 text-muted-foreground">
-          <Icon className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+          <Icon className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden />
           <span>
             <span className="font-semibold text-foreground">{connected ? `${deviceLine ?? "Wearable"} via ${sourceName}` : platform ? `${HEALTH_APP_NAME[platform]} not connected` : "Watch sleep arrives through the phone app"}</span>
             {syncLine ? ` · ${syncLine}` : ""}
@@ -129,7 +129,7 @@ export function SleepSourceCard({ status, variant = "card" }: { status: SleepSou
               {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />} {connected ? "Sync now" : `Connect ${HEALTH_APP_NAME[platform]}`}
             </Button>
           )}
-          <Link href="/progress/sleep/settings#devices" className="inline-flex min-h-11 items-center font-semibold text-gold-highlight underline">
+          <Link href="/progress/sleep/settings#devices" className="inline-flex min-h-11 items-center font-semibold text-tone-text underline">
             {connected ? "Manage" : "Connection settings"}
           </Link>
         </div>
@@ -152,8 +152,8 @@ export function SleepSourceCard({ status, variant = "card" }: { status: SleepSou
   return (
     <section className={card} aria-labelledby="source-title" data-testid="sleep-source">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-gold-muted/60 bg-elevated">
-          {platform ? <Watch className="size-5 text-gold" aria-hidden /> : <Smartphone className="size-5 text-gold" aria-hidden />}
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-tone/40 bg-elevated">
+          {platform ? <Watch className="size-5 text-tone-text" aria-hidden /> : <Smartphone className="size-5 text-tone-text" aria-hidden />}
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="source-title" className="font-display text-base font-bold uppercase">

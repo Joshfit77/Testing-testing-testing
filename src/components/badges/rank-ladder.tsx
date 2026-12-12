@@ -54,7 +54,7 @@ export function RankGrid({ progress, onOpen }: { progress: CategoryProgress; onO
                 onClick={() => onOpen(r)}
                 className={cn(
                   "group flex h-full w-full flex-col items-center gap-1 rounded-xl border p-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight",
-                  current ? "border-gold bg-gold/10 shadow-[0_0_24px_-10px_rgba(201,165,76,0.9)]" : r.earned ? "border-gold-muted/60 bg-card" : "border-border bg-card/60",
+                  current ? "border-tone-text/80 bg-tone/10 shadow-[0_0_24px_-10px_rgba(201,165,76,0.9)]" : r.earned ? "border-tone/40 bg-card" : "border-border bg-card/60",
                 )}
               >
                 <span className="relative block w-full overflow-hidden rounded-lg">
@@ -74,7 +74,7 @@ export function RankGrid({ progress, onOpen }: { progress: CategoryProgress; onO
                     />
                   ) : null}
                   {r.earned ? (
-                    <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-gold text-black">
+                    <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-tone-text text-black">
                       <Check className="size-3.5" aria-hidden />
                     </span>
                   ) : (
@@ -93,7 +93,7 @@ export function RankGrid({ progress, onOpen }: { progress: CategoryProgress; onO
                 </span>
                 {next && (
                   <span className="mt-0.5 block h-1 w-full overflow-hidden rounded-full bg-elevated" aria-hidden>
-                    <span className="block h-full rounded-full bg-gold-gradient" style={{ width: `${progress.percentToNext}%` }} />
+                    <span className="block h-full rounded-full bg-tone-gradient" style={{ width: `${progress.percentToNext}%` }} />
                   </span>
                 )}
               </button>

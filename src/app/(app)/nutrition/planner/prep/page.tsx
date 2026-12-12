@@ -101,7 +101,7 @@ function PrepContent({ plan, week, freeze, today }: { plan: PrepPlan; week: stri
         <h2 className="text-lg font-semibold">Nothing to prep this week</h2>
         <p className="text-body text-muted-foreground">
           There are no planned meals left in these dates.{" "}
-          <Link href="/nutrition/planner" className="font-semibold text-gold-highlight underline">
+          <Link href="/nutrition/planner" className="font-semibold text-tone-text underline">
             Make or open a plan
           </Link>{" "}
           to get a prep plan for it.
@@ -122,8 +122,8 @@ function PrepContent({ plan, week, freeze, today }: { plan: PrepPlan; week: stri
           </h2>
           <ol className="space-y-3">
             {plan.sessions.map((s) => (
-              <li key={s.index} className="rounded-2xl border border-gold-muted/60 bg-card-gradient p-4" data-testid="prep-session">
-                <p className="text-sm font-semibold text-gold">{s.prepDate === today ? "Today" : prepDayLabel(s.prepDate)}</p>
+              <li key={s.index} className="rounded-2xl border border-tone/40 bg-card-gradient p-4" data-testid="prep-session">
+                <p className="text-sm font-semibold text-tone-text">{s.prepDate === today ? "Today" : prepDayLabel(s.prepDate)}</p>
                 <h3 className="text-[1.0625rem] font-semibold">Prep for {range(s.from, s.to)}</h3>
                 <ul className="mt-2 space-y-1 text-body">
                   {s.cooks.map((c) => (
@@ -178,7 +178,7 @@ function PrepContent({ plan, week, freeze, today }: { plan: PrepPlan; week: stri
         </h2>
         <p className="mb-3 text-sm text-muted-foreground">
           Build the{" "}
-          <Link href="/nutrition/grocery" className="font-semibold text-gold-highlight underline">
+          <Link href="/nutrition/grocery" className="font-semibold text-tone-text underline">
             grocery list
           </Link>{" "}
           for these dates: every planned meal&apos;s ingredients, combined. It replaces the items from your plan and keeps the ones you added.
@@ -232,7 +232,7 @@ function BatchCard({ batch: b, week, freeze, today }: { batch: PrepBatch; week: 
               {prepDayLabel(m.date)} · {m.label} · {servingsText(m.portion)}
               {m.storage === "freezer" && (
                 <>
-                  <Snowflake className="ml-1 inline size-3 text-gold" aria-hidden />
+                  <Snowflake className="ml-1 inline size-3 text-tone-text" aria-hidden />
                   <span className="sr-only"> (from the freezer)</span>
                 </>
               )}
@@ -257,8 +257,8 @@ function BatchCard({ batch: b, week, freeze, today }: { batch: PrepBatch; week: 
                 <li key={idx} className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1">{i.name}</span>
                   <span className="font-semibold tabular-nums">{i.amountLabel}</span>
-                  {i.data === "none" && <span className="w-full text-xs text-gold">No nutrition data for this ingredient; its amount is scaled from the recipe as written.</span>}
-                  {i.data === "partial" && <span className="w-full text-xs text-gold">Its source doesn&apos;t list {MACRO_MISSING(i.missing)}.</span>}
+                  {i.data === "none" && <span className="w-full text-xs text-tone-text">No nutrition data for this ingredient; its amount is scaled from the recipe as written.</span>}
+                  {i.data === "partial" && <span className="w-full text-xs text-tone-text">Its source doesn&apos;t list {MACRO_MISSING(i.missing)}.</span>}
                 </li>
               ))}
             </ul>
@@ -278,7 +278,7 @@ function BatchCard({ batch: b, week, freeze, today }: { batch: PrepBatch; week: 
           <Link
             href={prepHref(week, toggleFreeze(freeze, b.key))}
             scroll={false}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-gold-highlight hover:underline"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-tone-text hover:underline"
             data-testid="prep-freeze-toggle"
           >
             <Snowflake className="size-4" aria-hidden />

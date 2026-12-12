@@ -100,7 +100,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
 
       {loadError && <Notice tone="error">Some of this week couldn&apos;t be loaded. Refresh the page to try again.</Notice>}
 
-      <section aria-labelledby="avg-title" className="rounded-2xl border border-gold-muted/60 bg-card-gradient p-4" data-testid="insights-average">
+      <section aria-labelledby="avg-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4" data-testid="insights-average">
         <h2 id="avg-title" className="text-lg font-semibold">
           Daily average
         </h2>
@@ -156,7 +156,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             const pct = goals ? Math.min(100, pctOfTarget(d.totals.calories, goals.calories) ?? 0) : 0;
             return (
               <li key={d.date}>
-                <Link href={`/nutrition?date=${d.date}`} className="block rounded-2xl border border-border bg-card p-3 hover:border-gold-muted" data-testid={`insights-day-${d.date}`}>
+                <Link href={`/nutrition?date=${d.date}`} className="block rounded-2xl border border-border bg-card p-3 hover:border-tone/60" data-testid={`insights-day-${d.date}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">{dayLabel(d.date)}</span>
                     <StateBadge d={d} />
@@ -174,7 +174,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                       </p>
                       {goals && (
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-elevated" aria-hidden>
-                          <div className="h-full rounded-full bg-gold" style={{ width: `${pct}%` }} />
+                          <div className="h-full rounded-full bg-tone-text" style={{ width: `${pct}%` }} />
                         </div>
                       )}
                     </>
@@ -212,7 +212,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-elevated" aria-hidden>
-                      <div className="h-full rounded-full bg-gold-muted" style={{ width: `${s.share}%` }} />
+                      <div className="h-full rounded-full bg-tone-lo" style={{ width: `${s.share}%` }} />
                     </div>
                   </li>
                 ))}

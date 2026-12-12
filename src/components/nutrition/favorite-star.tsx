@@ -61,8 +61,8 @@ export function FavoriteStar({
         aria-label={on ? `Remove ${food.name} from favorites` : `Add ${food.name} to favorites`}
         title={error ?? (on ? "Favorite" : "Add to favorites")}
         className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-gold-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
-          on && "text-gold",
+          "flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-tone-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
+          on && "text-tone-text",
           className,
         )}
       >

@@ -25,7 +25,7 @@ export default async function HabitProgramsPage() {
         <section aria-labelledby="active-title" className="space-y-2">
           <h2 id="active-title" className="font-display text-lg font-bold uppercase">In progress</h2>
           {active.map((e) => (
-            <Link key={e.id} href={`/train/habits/${e.program_slug}`} className="block min-h-11 rounded-2xl border border-gold/50 bg-card p-4">
+            <Link key={e.id} href={`/train/habits/${e.program_slug}`} className="block min-h-11 rounded-2xl border border-tone/50 bg-card p-4">
               <span className="font-semibold">{getHabitProgram(e.program_slug)?.name ?? e.program_slug}</span>
               <span className="block text-sm text-muted-foreground">Started {e.started_on} · Resume</span>
             </Link>
@@ -41,7 +41,7 @@ export default async function HabitProgramsPage() {
             <ul className="grid gap-2 sm:grid-cols-2">
               {list.map((p) => (
                 <li key={p.slug}>
-                  <Link href={`/train/habits/${p.slug}`} className="block h-full min-h-11 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted" data-testid={`habit-card-${p.slug}`}>
+                  <Link href={`/train/habits/${p.slug}`} className="block h-full min-h-11 rounded-2xl border border-border bg-card p-4 hover:border-tone/60" data-testid={`habit-card-${p.slug}`}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-semibold">{p.name}</span>
                       {!pro && <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs text-gold-highlight">Pro</span>}
@@ -60,7 +60,7 @@ export default async function HabitProgramsPage() {
       })}
       <p className="text-xs text-muted-foreground">
         The 40-day discipline challenge, with its own daily rules, is on the{" "}
-        <Link href="/faith" className="text-gold-highlight underline-offset-4 hover:underline">
+        <Link href="/faith" className="text-tone-text underline-offset-4 hover:underline">
           Faith
         </Link>{" "}
         tab.

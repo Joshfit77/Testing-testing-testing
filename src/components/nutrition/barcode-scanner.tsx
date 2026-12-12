@@ -295,15 +295,15 @@ export function BarcodeScanner({
   return (
     <div className="space-y-3">
       {/* The video element stays mounted so the stream can attach before the scanner state flips. */}
-      <div className={active ? "relative overflow-hidden rounded-2xl border border-gold-muted bg-black" : "hidden"}>
+      <div className={active ? "relative overflow-hidden rounded-2xl border border-tone/60 bg-black" : "hidden"}>
         <video ref={videoRef} muted playsInline autoPlay className="aspect-[4/3] w-full object-cover" aria-label="Camera preview for barcode scanning" />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
           <div className="relative h-1/3 w-4/5 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
-            <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-xl border-l-4 border-t-4 border-gold" />
-            <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-xl border-r-4 border-t-4 border-gold" />
-            <span className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-xl border-b-4 border-l-4 border-gold" />
-            <span className="absolute bottom-0 right-0 h-6 w-6 rounded-br-xl border-b-4 border-r-4 border-gold" />
-            <span className="absolute inset-x-3 top-1/2 h-px bg-gold/70" />
+            <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-xl border-l-4 border-t-4 border-tone-text/80" />
+            <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-xl border-r-4 border-t-4 border-tone-text/80" />
+            <span className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-xl border-b-4 border-l-4 border-tone-text/80" />
+            <span className="absolute bottom-0 right-0 h-6 w-6 rounded-br-xl border-b-4 border-r-4 border-tone-text/80" />
+            <span className="absolute inset-x-3 top-1/2 h-px bg-tone/70" />
           </div>
         </div>
         {camera.kind === "starting" && (
@@ -338,7 +338,7 @@ export function BarcodeScanner({
 
       {!active && lookup.kind === "none" && (
         <div className="rounded-2xl border border-dashed border-border p-5 text-center">
-          <ScanBarcode className="mx-auto size-10 text-forest-foreground" aria-hidden />
+          <ScanBarcode className="mx-auto size-10 text-tone-text" aria-hidden />
           <p className="mt-2 text-sm font-semibold">Scan a packaged food</p>
           <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
             Point your camera at the barcode (EAN or UPC). Product data from{" "}
@@ -452,7 +452,7 @@ export function BarcodeScanner({
       {!active && (
         <div>
           {!showTyped ? (
-            <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm text-gold-highlight hover:underline" onClick={() => setShowTyped(true)}>
+            <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm text-tone-text hover:underline" onClick={() => setShowTyped(true)}>
               <Keyboard className="size-4" aria-hidden /> Type the barcode instead
             </button>
           ) : (

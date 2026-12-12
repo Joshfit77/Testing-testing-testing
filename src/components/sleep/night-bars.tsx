@@ -10,7 +10,7 @@ export function NightBars({ slots, goalMinutes, className }: { slots: NightSlot[
   return (
     <div className={className}>
       <div className="relative">
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-gold/60" style={{ bottom: `calc(1.25rem + ${goalPx}px)` }} />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-tone/60" style={{ bottom: `calc(1.25rem + ${goalPx}px)` }} />
         <ol className="flex items-end justify-between gap-1" aria-label="Time asleep by night">
         {slots.map((s) => {
           const minutes = s.night?.asleepMinutes ?? null;
@@ -21,9 +21,9 @@ export function NightBars({ slots, goalMinutes, className }: { slots: NightSlot[
                 {name}: {minutes === null ? "not logged" : `${formatDuration(minutes)}${s.night?.asleepEstimated ? " in bed" : " asleep"}${minutes >= goalMinutes ? ", goal reached" : ""}`}
               </span>
               <span aria-hidden className={cn("flex h-14 w-3 flex-col-reverse overflow-hidden rounded-full", minutes === null ? "border border-dashed border-border" : "bg-elevated")}>
-                {minutes !== null && <span className={cn("w-full", minutes >= goalMinutes ? "bg-gold-gradient" : "bg-champagne")} style={{ height: `${Math.min(100, (minutes / top) * 100)}%` }} />}
+                {minutes !== null && <span className={cn("w-full", minutes >= goalMinutes ? "bg-tone-gradient" : "bg-tone/45")} style={{ height: `${Math.min(100, (minutes / top) * 100)}%` }} />}
               </span>
-              <span aria-hidden className={cn("text-xs", s.isToday ? "font-bold text-gold-highlight" : "text-muted-foreground")}>
+              <span aria-hidden className={cn("text-xs", s.isToday ? "font-bold text-tone-text" : "text-muted-foreground")}>
                 {s.label}
               </span>
             </li>

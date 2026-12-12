@@ -180,12 +180,12 @@ function FitLine({ fit, target }: { fit: DayFit; target: PlanNutrition }) {
           <span className="font-semibold">{fit.totals.calories.toLocaleString()}</span> of {target.calories.toLocaleString()} kcal ({sign}
           {Math.abs(fit.calorieDiff)})
         </span>
-        <span className={fit.status === "close" ? "text-success-foreground" : "text-gold"}>
+        <span className={fit.status === "close" ? "text-success-foreground" : "text-tone-text"}>
           {fit.status === "close" ? "Close to target" : fit.status === "under" ? `${fit.percentOff}% under` : `${fit.percentOff}% over`}
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-elevated" role="img" aria-label={`${pct}% of the calorie target`}>
-        <div className="h-full rounded-full bg-gold" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-tone-text" style={{ width: `${pct}%` }} />
       </div>
       <p className="text-sm tabular-nums text-muted-foreground">
         Protein {fit.totals.protein_g}/{target.protein_g} g · Carbs {fit.totals.carbs_g}/{target.carbs_g} g · Fat {fit.totals.fat_g}/{target.fat_g} g
@@ -212,7 +212,7 @@ function MealRow({ label, meal, myFoods }: { label: string; meal: PlanMealView; 
     <li className="space-y-2 py-3" data-testid="plan-meal">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-gold">{label}</p>
+          <p className="text-sm font-semibold text-tone-text">{label}</p>
           <p className="text-body font-semibold" data-testid="plan-meal-name">
             {meal.href ? (
               <Link href={meal.href} className="hover:underline">
@@ -407,7 +407,7 @@ export function PlanDays({ days, target, myFoods = [] }: { days: PlanDayView[]; 
                 <MealRow key={m.meal.entryId} label={m.label} meal={m.meal} myFoods={myFoods} />
               ) : (
                 <li key={`empty-${i}`} className="py-3 text-sm text-muted-foreground">
-                  <span className="font-semibold text-gold">{m.label}</span>: nothing fits this meal with your settings.
+                  <span className="font-semibold text-tone-text">{m.label}</span>: nothing fits this meal with your settings.
                 </li>
               ),
             )}

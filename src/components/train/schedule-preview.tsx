@@ -86,15 +86,15 @@ export function SchedulePreview({ answers, catalog, current, suggestedDays }: { 
           </NativeSelect>
         </div>
       </div>
-      <div className="rounded-xl border border-gold-muted/50 bg-gold/5 p-3" aria-live="polite" data-testid="schedule-preview">
-        <p className="text-xs font-semibold uppercase tracking-wider text-gold">{current ? `Compared with ${current.name}` : "Your rebuilt plan"}</p>
+      <div className="rounded-xl border border-tone/35 bg-tone/5 p-3" aria-live="polite" data-testid="schedule-preview">
+        <p className="text-xs font-semibold uppercase tracking-wider text-tone-text">{current ? `Compared with ${current.name}` : "Your rebuilt plan"}</p>
         {changes.length ? (
           <ul className="mt-1.5 space-y-1 text-sm">
             {changes.map((c) => (
               <li key={c.key} className="flex flex-wrap items-center justify-between gap-x-3">
                 <span className="text-muted-foreground">{c.label}</span>
                 <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
-                  {c.before} <ArrowRight className="size-3.5 text-gold" aria-label="to" /> <span className="text-gold-highlight">{c.after}</span>
+                  {c.before} <ArrowRight className="size-3.5 text-tone-text" aria-label="to" /> <span className="text-tone-text">{c.after}</span>
                 </span>
               </li>
             ))}

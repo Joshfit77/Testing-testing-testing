@@ -70,7 +70,7 @@ export default async function SleepHistoryPage({ searchParams }: { searchParams:
 
       <nav aria-label="Range" className="flex flex-wrap gap-2">
         {(Object.keys(RANGES) as RangeKey[]).map((k) => (
-          <Link key={k} href={`/progress/sleep/history?range=${k}`} aria-current={k === range ? "page" : undefined} className={cn("min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold", k === range ? "border-gold bg-gold/15 text-gold-highlight" : "border-border bg-card hover:border-gold-muted")}>
+          <Link key={k} href={`/progress/sleep/history?range=${k}`} aria-current={k === range ? "page" : undefined} className={cn("min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold", k === range ? "border-tone-text/80 bg-tone/15 text-tone-text" : "border-border bg-card hover:border-tone/60")}>
             {RANGES[k].label}
           </Link>
         ))}
@@ -92,7 +92,7 @@ export default async function SleepHistoryPage({ searchParams }: { searchParams:
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl bg-elevated p-3">
                 <dt className="text-xs text-muted-foreground">{k}</dt>
-                <dd className="font-display text-xl font-bold text-gold-highlight">{v}</dd>
+                <dd className="font-display text-xl font-bold text-tone-text">{v}</dd>
               </div>
             ))}
           </dl>
@@ -140,7 +140,7 @@ export default async function SleepHistoryPage({ searchParams }: { searchParams:
             <Lock className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
             <p className="text-muted-foreground">
               Included with Pro All Access: your typical bedtime, wake time and time asleep on weekday nights next to weekend nights, and how far they shift.{" "}
-              <Link href="/profile/billing" className="font-semibold text-gold-highlight underline">
+              <Link href="/profile/billing" className="font-semibold text-tone-text underline">
                 See plans
               </Link>
             </p>
@@ -221,10 +221,10 @@ export default async function SleepHistoryPage({ searchParams }: { searchParams:
                     </p>
                   </div>
                   <span className="flex flex-col items-end text-right">
-                    <span className="block font-display text-2xl font-bold text-gold-highlight">{score.score}</span>
+                    <span className="block font-display text-2xl font-bold text-tone-text">{score.score}</span>
                     {score.partial ? <PartialTag className="px-1.5 py-0" /> : <span className="block text-xs text-muted-foreground">score</span>}
                   </span>
-                  <ChevronRight className="size-5 shrink-0 text-forest-foreground" aria-hidden />
+                  <ChevronRight className="size-5 shrink-0 text-tone-text" aria-hidden />
                 </Link>
               </li>
             );

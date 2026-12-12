@@ -54,7 +54,7 @@ export function AiMealPlanPanel({ entitled, defaultStart, draft }: { entitled: b
     return (
       <section aria-labelledby="ai-plan-title" className="rounded-2xl border border-border bg-card p-4">
         <h2 id="ai-plan-title" className="flex items-center gap-2 text-lg font-semibold">
-          <Sparkles className="size-5 text-gold" aria-hidden /> AI meal plans
+          <Sparkles className="size-5 text-tone-text" aria-hidden /> AI meal plans
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Pro adds AI-arranged plans for 1, 3 or 7 days around a focus (high protein, weight loss, muscle gain, maintenance) and your notes, built only from dishes with database nutrition.
@@ -67,9 +67,9 @@ export function AiMealPlanPanel({ entitled, defaultStart, draft }: { entitled: b
   }
 
   return (
-    <section aria-labelledby="ai-plan-title" className="space-y-3 rounded-2xl border border-gold-muted/60 bg-card-gradient p-4">
+    <section aria-labelledby="ai-plan-title" className="space-y-3 rounded-2xl border border-tone/40 bg-card-gradient p-4">
       <h2 id="ai-plan-title" className="flex items-center gap-2 text-lg font-semibold">
-        <Sparkles className="size-5 text-gold" aria-hidden /> AI meal plan
+        <Sparkles className="size-5 text-tone-text" aria-hidden /> AI meal plan
       </h2>
       <p className="text-sm text-muted-foreground">
         The AI arranges dishes from your recipes, saved meals and the app&apos;s recipes; the app works out every number from the food database. You review the draft before anything is saved. Uses one of your monthly AI messages.
@@ -153,7 +153,7 @@ export function AiMealPlanPanel({ entitled, defaultStart, draft }: { entitled: b
                 {d.meals.map((m, i) => (
                   <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
                     <span>
-                      <span className="text-gold">{m.label}:</span> {m.meal ? `${m.meal.name} × ${m.meal.portion}` : "nothing fits"}
+                      <span className="text-tone-text">{m.label}:</span> {m.meal ? `${m.meal.name} × ${m.meal.portion}` : "nothing fits"}
                       {m.meal?.by === "planner" && <span className="text-xs text-muted-foreground"> (filled by the planner)</span>}
                     </span>
                     {m.meal && (

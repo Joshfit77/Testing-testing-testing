@@ -13,9 +13,9 @@ export function FoodPhotoConsentCard() {
   const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   return (
-    <section className="space-y-4 rounded-2xl border border-gold-muted/60 bg-card p-5" aria-labelledby="photo-consent-title" data-testid="food-photo-consent">
+    <section className="space-y-4 rounded-2xl border border-tone/40 bg-card p-5" aria-labelledby="photo-consent-title" data-testid="food-photo-consent">
       <h2 id="photo-consent-title" className="flex items-center gap-2 text-lg font-semibold">
-        <ShieldCheck className="size-5 text-gold" aria-hidden /> Before you send a food photo
+        <ShieldCheck className="size-5 text-tone-text" aria-hidden /> Before you send a food photo
       </h2>
       <ul className="list-disc space-y-1.5 pl-5 text-sm">
         <li>Each meal or food-label photo you choose to send goes, over an encrypted connection, to Anthropic&apos;s Claude AI, to estimate what&apos;s on the plate or to read the label&apos;s text.</li>

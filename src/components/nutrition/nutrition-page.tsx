@@ -41,8 +41,8 @@ export function FoodToolsNav({ current, planningIncluded = true }: { current: st
               aria-current={t.href === current ? "page" : undefined}
               className={
                 t.href === current
-                  ? "inline-flex min-h-11 items-center gap-2 rounded-full border border-gold bg-gold/10 px-4 text-sm font-semibold text-gold-highlight"
-                  : "inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm text-muted-foreground hover:border-gold-muted hover:text-foreground"
+                  ? "inline-flex min-h-11 items-center gap-2 rounded-full border border-tone-text/80 bg-tone/10 px-4 text-sm font-semibold text-tone-text"
+                  : "inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm text-muted-foreground hover:border-tone/60 hover:text-foreground"
               }
             >
               {t.label}

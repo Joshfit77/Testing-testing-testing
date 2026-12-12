@@ -30,7 +30,7 @@ export function MilestoneCelebration({ milestones }: { milestones: ReachedMilest
               <strong className="block truncate">{m.name}</strong>
               <span className="block text-xs text-muted-foreground">{m.what}</span>
             </span>
-            <span className="shrink-0 font-display text-lg font-bold tabular-nums text-gold-highlight">{m.value}</span>
+            <span className="shrink-0 font-display text-lg font-bold tabular-nums text-tone-text">{m.value}</span>
           </li>
         ))}
       </ul>

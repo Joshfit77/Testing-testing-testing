@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Circle, Dumbbell, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Circle, Dumbbell, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { ActionButton } from "@/components/common/action-button";
 import { JourneyCheckIn } from "@/components/faith/journey-checkin";
 import { NotificationTodaySync } from "@/components/notifications/notification-sync";
@@ -84,8 +84,15 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
         </div>
       )}
 
-      <div className="mt-4 space-y-2 border-t border-border pt-3">
-        <p className="t-eyebrow text-muted-foreground">Optional today</p>
+      {/* Folded: the journey's two required steps above stay on the first screen; these open with one tap. */}
+      <details className="group mt-4 space-y-2 border-t border-border pt-1" data-testid="optional-today">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+          <span className="t-eyebrow text-muted-foreground">Optional today</span>
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-tone-text">
+            {Number(goals.challenge.done) + Number(fitDone)} of 2 done
+            <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+          </span>
+        </summary>
         <div className={cn("rounded-2xl border p-3", goals.challenge.done ? "border-gold-muted bg-gold/8" : "border-border bg-elevated/50")}>
           <div className="flex items-start gap-3">
             <Sparkles className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
@@ -140,7 +147,7 @@ export function TodayCard({ userId, journey, goals }: { userId: string; journey:
           </div>
         </div>
         <p className="text-xs text-muted-foreground">These two are optional and tracked on their own: they never restart your reading journey.</p>
-      </div>
+      </details>
     </section>
   );
 }

@@ -54,11 +54,11 @@ export default async function SavedMealsPage() {
       <FoodToolsNav current="/nutrition/saved-meals" planningIncluded={planningIncluded} />
       <p className="text-body text-muted-foreground">
         To save a meal, log it in the{" "}
-        <Link href="/nutrition" className="font-semibold text-gold-highlight underline">
+        <Link href="/nutrition" className="font-semibold text-tone-text underline">
           diary
         </Link>{" "}
         and use <span className="font-semibold text-foreground">Save as meal</span> under it. To build something from ingredients with servings, use{" "}
-        <Link href="/nutrition/recipes" className="font-semibold text-gold-highlight underline">
+        <Link href="/nutrition/recipes" className="font-semibold text-tone-text underline">
           Recipes
         </Link>
         .
@@ -93,7 +93,7 @@ export default async function SavedMealsPage() {
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-lg font-semibold">
-                      <BookMarked className="size-4 shrink-0 text-forest-foreground" aria-hidden /> {t.name}
+                      <BookMarked className="size-4 shrink-0 text-tone-text" aria-hidden /> {t.name}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       Per serving: {formatNutrient(per.calories, "calories")} · P {formatNutrient(per.protein_g, "protein_g")} · C {formatNutrient(per.carbs_g, "carbs_g")} · F{" "}

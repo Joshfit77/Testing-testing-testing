@@ -35,7 +35,7 @@ const GRADE_STYLE: Record<Grade, string> = {
   d: "bg-[#d9772f] text-black",
   e: "bg-[#c6452c] text-white",
 };
-const LEVEL_STYLE: Record<Level, string> = { low: "text-success-foreground", medium: "text-gold", high: "text-destructive-foreground" };
+const LEVEL_STYLE: Record<Level, string> = { low: "text-success-foreground", medium: "text-tone-text", high: "text-destructive-foreground" };
 
 /**
  * The Open Food Facts credit shown under product data, with links to the database, its licence and the app's
@@ -68,7 +68,7 @@ export function Unavailable() {
 function Explain({ what, limits }: { what: string; limits: string }) {
   return (
     <details className="mt-2 text-sm text-muted-foreground">
-      <summary className="cursor-pointer text-gold-highlight">What this means and its limits</summary>
+      <summary className="cursor-pointer text-tone-text">What this means and its limits</summary>
       <p className="mt-1">{what}</p>
       <p className="mt-1">{limits}</p>
     </details>
@@ -254,7 +254,7 @@ export function AllergensSection({ p }: { p: QualityProduct }) {
         {p.traces.length ? p.traces.map(allergenLabel).join(", ") : noData ? "no information" : "none declared in the data"}
       </p>
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-        <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
+        <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-tone-text" aria-hidden />
         Allergen data comes from volunteers and may be incomplete. Missing information doesn&apos;t mean a product is free of an allergen; this app can&apos;t guarantee allergen safety. Always read the label.
       </p>
       <p className="text-sm">
@@ -275,7 +275,7 @@ export function AllergensSection({ p }: { p: QualityProduct }) {
 }
 
 const STATUS_ICON = { conflict: XCircle, caution: AlertTriangle, unknown: CircleHelp, not_declared: Info, ok: CheckCircle2 } as const;
-const STATUS_STYLE = { conflict: "text-destructive-foreground", caution: "text-gold", unknown: "text-muted-foreground", not_declared: "text-muted-foreground", ok: "text-success-foreground" } as const;
+const STATUS_STYLE = { conflict: "text-destructive-foreground", caution: "text-tone-text", unknown: "text-muted-foreground", not_declared: "text-muted-foreground", ok: "text-success-foreground" } as const;
 const STATUS_SR = { conflict: "Doesn't match: ", caution: "Caution: ", unknown: "Unknown: ", not_declared: "Not declared: ", ok: "Matches: " } as const;
 
 export function FilterResults({ results }: { results: FilterResult[] }) {
@@ -331,7 +331,7 @@ export function AlternativesList({
             {reasons.join("; ")}. {sameCategory}
           </p>
           {canCompare && (
-            <Link href={`/nutrition/compare?a=${base.code}&b=${a.code}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
+            <Link href={`/nutrition/compare?a=${base.code}&b=${a.code}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline">
               Compare side by side
             </Link>
           )}

@@ -8,18 +8,19 @@ interface ProgressRingProps {
   sublabel?: React.ReactNode;
   className?: string;
   ariaLabel: string;
-  /** Gold by default. Domain accents: "steel" for hydration and cardio, "forest" for nutrition, recovery and progress. */
-  tone?: "gold" | "steel" | "forest";
+  /** "section" (default): the colour of the section it sits in (gold where none is set). Or a fixed tone. */
+  tone?: "section" | "gold" | "steel" | "forest";
 }
 
 const RING_STOPS = {
+  section: ["var(--tone-hi)", "var(--tone-text)", "var(--tone-lo)"],
   gold: ["#F1DFA8", "#C9A45C", "#8C6A2F"],
   steel: ["#9DBBD8", "#7BA3C9", "#527FA8"],
   forest: ["#8FC4A6", "#6FAE8C", "#356B50"],
 } as const;
 
 /** Progress ring (SVG): a gold gradient, or a domain accent when `tone` is set. */
-export function ProgressRing({ value, size = 112, stroke = 10, label, sublabel, className, ariaLabel, tone = "gold" }: ProgressRingProps) {
+export function ProgressRing({ value, size = 112, stroke = 10, label, sublabel, className, ariaLabel, tone = "section" }: ProgressRingProps) {
   const clamped = Math.max(0, Math.min(100, value));
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -30,9 +31,9 @@ export function ProgressRing({ value, size = 112, stroke = 10, label, sublabel, 
       <svg width={size} height={size} data-tone={tone} role="img" aria-label={`${ariaLabel}: ${Math.round(clamped)}%`} className="-rotate-90">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={RING_STOPS[tone][0]} />
-            <stop offset="60%" stopColor={RING_STOPS[tone][1]} />
-            <stop offset="100%" stopColor={RING_STOPS[tone][2]} />
+            <stop offset="0%" style={{ stopColor: RING_STOPS[tone][0] }} />
+            <stop offset="60%" style={{ stopColor: RING_STOPS[tone][1] }} />
+            <stop offset="100%" style={{ stopColor: RING_STOPS[tone][2] }} />
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} stroke="#262626" strokeWidth={stroke} fill="none" />

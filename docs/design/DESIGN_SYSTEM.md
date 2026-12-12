@@ -28,13 +28,17 @@ surfaces.
 | Error text (softer) | `destructive-foreground` | `#f08a8a` | |
 | Steel blue accent (fills, bars, icons) / its text tone | `steel` / `steel-foreground` | `#527fa8` / `#7ba3c9` | 4.7 / 4.5 / 4.2; text 7.6 / 7.2 / 6.8 |
 | Forest green accent (fills, tracks) / its text tone | `forest` / `forest-foreground` | `#356b50` / `#6fae8c` | 3.2 / 3.1 / 2.9; text 7.7 / 7.4 / 6.9; white on fill 6.2 |
+| Section tone (set by `data-tone`) | `tone` / `tone-text` / `tone-hi` / `tone-lo` | per section, see rule 8 | text 4.5:1 or more on every surface, tested |
+| Extra palette accents | `emerald`, `ice`, `purple`, `orange`, `amber`, `premium` | `#4caf82`, `#7baad4`, `#9278b5`, `#c98248`, `#d9a441`, `#e4c783` | |
 | Words of Jesus | `red-letter` | `#f0736a` | |
 
 Adjusted from the brief for accessibility: the brief's tertiary grey `#737373` reads at 4.2 / 4.0 / 3.8, below the
 4.5:1 needed for text, so `subtle-foreground` is `#858585`. The brief's error red `#e05a5a` is too light to carry white
 button text (3.6:1), so solid error buttons keep `#b93a3a`. The steel and forest base tones are too dark for body text
 on black, so each has a lighter `-foreground` tone for words; the base forest tone is for filled areas only, never a
-thin line on a raised surface (2.9:1).
+thin line on a raised surface (2.9:1). Inside a section, cards are tinted 7% toward the section tone with a 30% border;
+a section's lead card (`card-tone`) is tinted up to 14%, and there hint text uses `#939393` so it stays at 4.5:1
+(`tests/unit/section-tones.test.ts`).
 
 Left unchanged on purpose: app icons and brand illustrations in `public/`, the native splash colour in
 `capacitor.config.ts`, the exercise-demonstration athlete artwork, the Bible highlight colours a member chooses, and the
@@ -57,12 +61,30 @@ Motion: `fade-in` 0.2 s, `pop-in` 0.26 s, `sheet-in` 0.32 s, `page-in` 0.32 s; a
 5. **Touch targets are 44 px** (`min-h-11`, button `h-11`). Compact buttons keep a 44 px hit area.
 6. **Colour is never the only signal.** Success, error and Pro states carry an icon or words.
 7. **Scripture is serif, calm, and never decorated.**
-8. **Black and gold are the identity; blue and green only mark a domain.** Steel blue marks hydration, cardio (steps,
-   running), GPS location and informational notes (`Badge variant="info"`, `ProgressRing tone="steel"`). Forest green
-   marks nutrition, recovery and progress (`Badge variant="progress"`, `ProgressRing tone="forest"`). Use one accent per
-   card at most, on the metric or icon that names the domain, never on headings, page backgrounds or primary buttons
-   (those stay gold). Running routes stay gold as the hero line; the live position and its accuracy circle are steel.
-   Green for "success" keeps its own `success` token so a nutrition card and a saved confirmation do not look alike.
+8. **Black and gold are the identity; each section has its own tone.** The expanded palette (12 December 2026) gives
+   every major area a recognisable colour, set once with `data-tone` (the shell sets it on `<main>` from the route via
+   `sectionTone()` in `src/components/shell/nav-config.ts`; Home sets it per card). Inside a tone, `text-tone-text`,
+   `bg-tone/NN`, `bg-tone-gradient`, `.tone-rule`, `ProgressRing`, `ProgressBar`, `StatTile`, `Segmented`, `Switch`,
+   `Tabs`, outline buttons and single-series charts follow it, and cards and borders take a faint (5% / 22%) tint.
+   Primary buttons, focus rings, the Pro badge, achievement medals and Scripture stay gold everywhere.
+
+   | Tone (`data-tone`) | Base | Text shade | Used for |
+   | --- | --- | --- | --- |
+   | `faith` | `#C9A45C` champagne gold | `#C9A45C` | Faith, Scripture, branding |
+   | `premium` | `#E4C783` premium gold | `#E4C783` | Plans & billing, premium highlights |
+   | `nutrition` | `#356B50` forest green | `#6FAE8C` | Nutrition, healthy habits |
+   | `progress` | `#4CAF82` emerald | `#5FC49A` | My Progress, achievements, positive progress |
+   | `train` | `#527FA8` steel blue | `#7BA3C9` | Train, running, cardio, GPS |
+   | `hydration` | `#7BAAD4` ice blue | `#7BAAD4` | Water, steps and activity tracking |
+   | `sleep` | `#9278B5` muted purple | `#A893C7` | Sleep & Recovery, recovery check-in |
+   | `energy` | `#C98248` burnt orange | `#C98248` | Calories, energy, challenges |
+   | `streak` | `#D9A441` amber | `#D9A441` | Streaks, milestones, accountability |
+   | (none) | gold | gold | Home, calendar, plan, friends, settings |
+
+   Errors and negative trends stay red (`#E05A5A`, `destructive`). Every text shade reads at 4.5:1 or better on the
+   page, cards, raised surfaces, the tab bar and its own tinted card, and black labels on each selected pill read at
+   4.5:1 (`tests/unit/section-tones.test.ts`). Use one tone per card; nest `data-tone` only to mark a different domain
+   inside a card (water on the Nutrition summary, calories on Home). No gradients beyond the shade ramp of one tone.
 
 ## Shared components (`src/components/ui/`)
 
@@ -114,8 +136,8 @@ The Phase 6 check (12 December 2026) measured every control's effective tap area
 its own box, any invisible `::after` extension, and any label row around it. Run the same questions on new work:
 
 1. Colours come from tokens (`bg-gold`, `text-forest-foreground`), never a typed hex. One gold-filled button per screen.
-2. At most one domain accent per card: steel for hydration, cardio, GPS and information; forest for nutrition, recovery
-   and progress. Words on dark use the `-foreground` tone.
+2. Colour by section, not by hand: rely on the route's tone, or set `data-tone` on a card that belongs to another
+   section; use `text-tone-text` / `bg-tone/NN` rather than a named colour. One tone per card.
 3. Every control is at least 44 px in both directions, counting its tap extension (`min-h-11`, or the shared `sm` and
    `icon-sm` button sizes and `switch`, which extend themselves). Inline text links get `inline-flex min-h-11 items-center`.
 4. Loading, empty and error states use `src/components/common/states.tsx`; no blank screens and no dead ends (a way back

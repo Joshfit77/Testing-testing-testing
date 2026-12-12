@@ -171,7 +171,8 @@ export function QuickAddDialog({
 }
 
 /** Copy one meal (or the whole day) from another day into this one. */
-export function CopyMealButton({ fromDate, toDate, mealType, label }: { fromDate: string; toDate: string; mealType?: string; label: string }) {
+/** `shortLabel` is what fits beside Quick add in a meal card; `label` stays the button's full name for screen readers. */
+export function CopyMealButton({ fromDate, toDate, mealType, label, shortLabel }: { fromDate: string; toDate: string; mealType?: string; label: string; shortLabel?: string }) {
   const [result, setResult] = useState<LogResult | null>(null);
   const [pending, start] = useTransition();
   // One id per attempt: a retry after a dropped connection reuses it, so the meals can't be copied twice.
@@ -185,6 +186,7 @@ export function CopyMealButton({ fromDate, toDate, mealType, label }: { fromDate
         className="h-auto min-h-11 max-w-full whitespace-normal text-left"
         disabled={pending}
         aria-busy={pending}
+        aria-label={shortLabel ? label : undefined}
         onClick={() =>
           start(async () => {
             attempt.current ??= crypto.randomUUID();
@@ -198,7 +200,7 @@ export function CopyMealButton({ fromDate, toDate, mealType, label }: { fromDate
           })
         }
       >
-        {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Copy aria-hidden />} {label}
+        {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Copy aria-hidden />} {shortLabel ?? label}
       </Button>
       <LoggedUndo result={result} />
     </span>

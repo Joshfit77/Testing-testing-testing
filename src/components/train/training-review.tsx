@@ -47,14 +47,14 @@ function RecommendationCard({ rec, units, onDone }: { rec: Recommendation; units
   };
 
   return (
-    <li className="rounded-2xl border border-gold-muted/60 bg-[#141210] p-4" data-testid="training-recommendation">
+    <li className="rounded-2xl border border-tone/40 bg-[#141210] p-4" data-testid="training-recommendation">
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-semibold">{rec.title}</h3>
         <Badge variant="secondary">{CONFIDENCE[rec.confidence]}</Badge>
       </div>
       <p className="mt-1 text-sm">{rec.summary}</p>
       <details className="mt-2 text-sm" open>
-        <summary className="cursor-pointer text-xs font-semibold uppercase tracking-widest text-gold">Why</summary>
+        <summary className="cursor-pointer text-xs font-semibold uppercase tracking-widest text-tone-text">Why</summary>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
           {rec.why.map((w, i) => (
             <li key={i}>{w}</li>
@@ -207,7 +207,7 @@ export function TrainingReviewView({
 
       <section aria-labelledby="consistency" className="rounded-2xl border border-border bg-card p-4">
         <h2 id="consistency" className="flex items-center gap-2 font-semibold">
-          <Activity className="size-4 text-gold" aria-hidden /> Consistency
+          <Activity className="size-4 text-tone-text" aria-hidden /> Consistency
         </h2>
         <p className="mt-1 text-sm" data-testid="review-consistency">
           {consistencyText(c, today, programName)}
@@ -254,8 +254,8 @@ export function TrainingReviewView({
                     </span>
                   </div>
                   <div className="relative mt-1 h-2 rounded-full bg-elevated" aria-hidden>
-                    <div className="absolute inset-y-0 rounded-full bg-gold/25" style={{ left: `${(v.range![0] / max) * 100}%`, width: `${((v.range![1] - v.range![0]) / max) * 100}%` }} />
-                    <div className="absolute inset-y-0 left-0 rounded-full bg-gold" style={{ width: `${Math.min(100, (v.setsPerWeek / max) * 100)}%`, opacity: 0.85 }} />
+                    <div className="absolute inset-y-0 rounded-full bg-tone/25" style={{ left: `${(v.range![0] / max) * 100}%`, width: `${((v.range![1] - v.range![0]) / max) * 100}%` }} />
+                    <div className="absolute inset-y-0 left-0 rounded-full bg-tone-text" style={{ width: `${Math.min(100, (v.setsPerWeek / max) * 100)}%`, opacity: 0.85 }} />
                   </div>
                 </li>
               );
@@ -275,7 +275,7 @@ export function TrainingReviewView({
           {review.recovery.avgReadiness7 != null ? `Average readiness ${review.recovery.avgReadiness7}/100 this week` : "No check-ins this week"}
           {review.recovery.rpeDrift != null ? `; logged effort ${review.recovery.rpeDrift >= 0 ? "+" : ""}${review.recovery.rpeDrift} RPE versus plan` : ""}.
         </p>
-        <Link href="/train/recovery" className="mt-1 inline-flex min-h-11 items-center text-sm text-gold-highlight underline">
+        <Link href="/train/recovery" className="mt-1 inline-flex min-h-11 items-center text-sm text-tone-text underline">
           Log a recovery check-in
         </Link>
       </section>

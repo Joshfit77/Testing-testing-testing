@@ -119,12 +119,12 @@ export function FaithChallenge({ today, rotatingDay, enrollment, currentDay, che
       {/* Challenge (enrolled members): where the member stands, in one compact card. The 40 squares, and restarting or
           leaving, are one tap away; "Read today's devotional" above already opens today. */}
       {enrollment && currentDay && (
-        <section id="challenge" className="rounded-2xl border border-border bg-card p-4 md:p-5" aria-labelledby="challenge-title">
+        <section id="challenge" data-tone="energy" className="rounded-2xl border border-border bg-card p-4 md:p-5" aria-labelledby="challenge-title">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 id="challenge-title" className="t-card-title text-lg">
               {CHALLENGE_NAME}
             </h2>
-            <span className="text-sm font-semibold text-gold-highlight">
+            <span className="text-sm font-semibold text-tone-text">
               Day {currentDay} of {CHALLENGE_DAYS}
             </span>
           </div>

@@ -64,7 +64,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
       />
       {sp.saved && <Notice tone="success">Recipe saved.</Notice>}
 
-      <section aria-labelledby="log-title" className="rounded-2xl border border-gold-muted/60 bg-card-gradient p-4">
+      <section aria-labelledby="log-title" className="rounded-2xl border border-tone/40 bg-card-gradient p-4">
         <h2 id="log-title" className="mb-3 text-lg font-semibold">
           Log a serving
         </h2>
@@ -80,7 +80,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
           Nutrition
         </h2>
         <NutrientTable totals={totals} perServing={recipe.perServing} servings={factor === 1 ? recipe.servings : makes!} />
-        {recipe.anyEstimate && <p className="mt-2 text-sm text-gold">Includes estimated values (marked “Estimate” below).</p>}
+        {recipe.anyEstimate && <p className="mt-2 text-sm text-tone-text">Includes estimated values (marked “Estimate” below).</p>}
       </section>
 
       <section aria-labelledby="ingredients-title" className="space-y-2">
@@ -109,7 +109,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
         {factor !== 1 && (
           <p className="text-sm text-muted-foreground" data-testid="scaled-note">
             Amounts scaled from {recipe.servings} to {makes} servings for shopping and cooking. The saved recipe isn&apos;t changed.{" "}
-            <Link href={`/nutrition/recipes/${recipe.id}`} className="font-semibold text-gold-highlight underline-offset-4 hover:underline">
+            <Link href={`/nutrition/recipes/${recipe.id}`} className="font-semibold text-tone-text underline-offset-4 hover:underline">
               Back to {recipe.servings}
             </Link>
           </p>

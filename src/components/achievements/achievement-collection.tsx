@@ -65,7 +65,7 @@ export function AchievementCollection({ items, categories }: { items: Achievemen
                     <span className={cn("text-[0.6875rem] font-semibold leading-tight", b.earned ? "text-foreground" : "text-muted-foreground")}>{b.name}</span>
                     {!b.earned && (
                       <span className="block h-1 w-full max-w-12 overflow-hidden rounded-full bg-elevated" aria-hidden>
-                        <span className="block h-full rounded-full bg-gold-gradient" style={{ width: `${b.percent}%` }} />
+                        <span className="block h-full rounded-full bg-tone-gradient" style={{ width: `${b.percent}%` }} />
                       </span>
                     )}
                   </button>
@@ -88,7 +88,7 @@ export function AchievementCollection({ items, categories }: { items: Achievemen
               </div>
               <div className="space-y-2 rounded-xl border border-border bg-card p-3">
                 {open.earned ? (
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-gold-highlight">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-tone-text">
                     <CheckCircle2 className="size-4" aria-hidden /> Earned{open.earnedOn ? ` ${open.earnedOn}` : ""}
                   </p>
                 ) : (
@@ -97,7 +97,7 @@ export function AchievementCollection({ items, categories }: { items: Achievemen
                       <span className="flex items-center gap-1.5 text-muted-foreground">
                         <Lock className="size-3.5" aria-hidden /> {open.progressText}
                       </span>
-                      <span className="font-semibold text-gold-highlight">{Math.floor(open.percent)}%</span>
+                      <span className="font-semibold text-tone-text">{Math.floor(open.percent)}%</span>
                     </p>
                     <ProgressBar value={open.percent} label={`${open.name} progress`} />
                     <p className="text-sm font-medium">{open.remainingText}</p>

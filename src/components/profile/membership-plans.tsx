@@ -6,8 +6,19 @@ import { Badge } from "@/components/ui/badge";
 import { AI_OFF, AI_PROMISE, comparisonPromisesAi, planHighlights, type ComparisonSection } from "@/lib/domain/membership";
 import type { Plan } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
+import type { SectionTone } from "@/components/shell/nav-config";
 
 export type BillingInterval = "month" | "year";
+
+/** The section a plan line or comparison group belongs to, so it carries that section's colour (rule 8). */
+export function featureTone(text: string): SectionTone {
+  if (/\bAI\b|coach/i.test(text)) return "premium";
+  if (/bible|prayer|devotional|faith|scripture/i.test(text)) return "faith";
+  if (/calorie|macro|meal|nutrition|food|diet/i.test(text)) return "nutrition";
+  if (/sleep|recovery/i.test(text)) return "sleep";
+  if (/progress|analytics|body scan|badge|weight/i.test(text)) return "progress";
+  return "train";
+}
 
 /** The prices to show. On the website they come from Stripe; in the app from the App Store or Google Play. */
 export interface MembershipPrices {
@@ -138,8 +149,8 @@ export function MembershipPlans({
           <p className="mt-1 text-sm text-muted-foreground">Build your foundation.</p>
           <ul className="mt-5 space-y-2 text-sm">
             {freeHighlights.map((h) => (
-              <li key={h} className="flex gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden /> {h}
+              <li key={h} className="flex gap-2" data-tone={featureTone(h)}>
+                <Check className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden /> {h}
               </li>
             ))}
           </ul>
@@ -148,8 +159,9 @@ export function MembershipPlans({
 
         <article
           aria-labelledby="plan-pro-title"
-          className="card-gold relative order-1 flex flex-col overflow-hidden rounded-2xl p-6"
+          className="card-tone relative order-1 flex flex-col overflow-hidden rounded-2xl p-6"
           data-testid="plan-pro"
+          data-tone="premium"
         >
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold-highlight to-transparent" />
           <div className="flex items-center justify-between gap-2">
@@ -168,8 +180,11 @@ export function MembershipPlans({
           <p className="mt-2 font-display text-sm font-semibold uppercase tracking-[0.18em] text-gold">One membership. Every premium feature.</p>
           <ul className="mt-5 grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-2">
             {proHighlights.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-2">
-                <Icon className="size-4 shrink-0 text-gold" aria-hidden /> {text}
+              <li key={text} className="flex items-center gap-2.5" data-tone={featureTone(text)}>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-tone/15 text-tone-text">
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                {text}
               </li>
             ))}
           </ul>
@@ -200,9 +215,9 @@ export function MembershipPlans({
               </tr>
             </thead>
             {comparison.map((section) => (
-              <tbody key={section.title}>
+              <tbody key={section.title} data-tone={featureTone(section.title)}>
                 <tr>
-                  <th scope="colgroup" colSpan={3} className="bg-elevated/60 px-4 py-2 text-left text-xs font-semibold uppercase tracking-widest text-gold">
+                  <th scope="colgroup" colSpan={3} className="border-l-2 border-tone bg-tone/10 px-4 py-2 text-left text-xs font-semibold uppercase tracking-widest text-tone-text">
                     {section.title}
                   </th>
                 </tr>

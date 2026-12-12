@@ -78,7 +78,7 @@ export default async function WordsPage({ params, searchParams }: { params: Prom
             <p className="sr-only" lang={lang}>
               {ov.words.map((w) => w.surface.replace(/\//g, "")).join(" ")}
             </p>
-            <ol dir={rtl ? "rtl" : "ltr"} className="flex flex-wrap gap-x-4 gap-y-3" data-testid="words-original" aria-hidden>
+            <ol lang={lang} dir={rtl ? "rtl" : "ltr"} className="flex flex-wrap gap-x-4 gap-y-3" data-testid="words-original" aria-hidden>
               {ov.words.map((w, i) => (
                 <li key={i} className="flex min-w-[3.5rem] flex-col items-center text-center">
                   <span lang={w.language === "greek" ? "grc" : w.language === "aramaic" ? "arc" : "he"} className="font-serif text-2xl leading-snug text-foreground">

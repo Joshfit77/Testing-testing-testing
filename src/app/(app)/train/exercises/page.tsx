@@ -40,7 +40,7 @@ function libraryHref(f: { q?: string; category?: string; difficulty?: string; eq
 const chip = (active: boolean) =>
   cn(
     "inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-body font-semibold transition-colors",
-    active ? "bg-gold-gradient text-black shadow-bronze" : "border border-border bg-[#101010] text-foreground/85 hover:text-foreground",
+    active ? "bg-tone-gradient text-black shadow-[0_8px_20px_-14px_var(--tone-lo)]" : "border border-border bg-[#101010] text-foreground/85 hover:text-foreground",
   );
 
 /**
@@ -109,7 +109,7 @@ export default async function ExercisesPage({
               const poses = demoReadiness(e.slug as string) === "poses";
               return (
                 <li key={e.slug as string} className="min-w-0">
-                  <Link href={`/train/exercises/${e.slug}`} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-1.5 hover:border-gold-muted">
+                  <Link href={`/train/exercises/${e.slug}`} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-1.5 hover:border-tone/60">
                     <div className="relative h-11 w-14 shrink-0 overflow-hidden rounded-md border border-border" aria-hidden>
                       <ExerciseThumb
                         slug={e.slug as string}
@@ -158,7 +158,7 @@ export default async function ExercisesPage({
         {/* Category, difficulty and equipment are the less common filters: one tap away, applied together. */}
         <details className="rounded-2xl border border-border bg-card" open={moreFilters > 0}>
           <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-semibold">
-            <SlidersHorizontal className="size-4 text-gold" aria-hidden /> More filters{moreFilters > 0 ? ` (${moreFilters})` : ""}
+            <SlidersHorizontal className="size-4 text-tone-text" aria-hidden /> More filters{moreFilters > 0 ? ` (${moreFilters})` : ""}
           </summary>
           <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3">
             <NativeSelect name="category" defaultValue={category} aria-label="Category">
@@ -257,7 +257,7 @@ export default async function ExercisesPage({
           </p>
           {startHere.length > 0 && (
             <section aria-labelledby="start-here" className="space-y-2" data-testid="exercises-start-here">
-              <h2 id="start-here" className="text-sm font-semibold uppercase tracking-wider text-gold">
+              <h2 id="start-here" className="text-sm font-semibold uppercase tracking-wider text-tone-text">
                 Start here: the core lifts
               </h2>
               <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">{startHere.map(renderItem)}</ul>

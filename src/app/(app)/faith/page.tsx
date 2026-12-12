@@ -269,7 +269,8 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
               All entries{journalCount ? ` (${journalCount})` : ""} <ChevronRight className="size-4" aria-hidden />
             </Link>
           </div>
-          <ul className="grid gap-2 md:grid-cols-3">
+          {/* Two on a phone (All entries has the rest), three across on wider screens. */}
+          <ul className="grid gap-2 md:grid-cols-3 [&>li:nth-child(3)]:hidden md:[&>li:nth-child(3)]:block">
             {journal.map((j) => (
               <li key={j.id} className="min-w-0">
                 <JournalEntryCard entry={j} sharingOn={journalSharingAllowed(profile)} />

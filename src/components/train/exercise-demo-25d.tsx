@@ -421,7 +421,7 @@ export function ExerciseDemo25D({ slug, name, asset, className, controls = true,
   };
 
   const ctl = "min-h-9 rounded-md px-2.5 text-xs font-semibold text-foreground/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
-  const on = "bg-gold/20 text-gold-highlight";
+  const on = "bg-tone/20 text-tone-text";
   const badge = STATUS_LABEL[asset.status];
   const moves = demoMoves(asset);
   const fit = controls ? "object-contain" : "object-cover object-[50%_15%]";
@@ -536,13 +536,13 @@ export function ExerciseDemo25D({ slug, name, asset, className, controls = true,
             className="absolute inset-0 flex items-center justify-center bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             aria-label="Replay the demonstration"
           >
-            <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-gold/70 bg-black/70 px-4 text-sm font-semibold text-gold-highlight">
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-tone/70 bg-black/70 px-4 text-sm font-semibold text-tone-text">
               <RotateCcw className="size-4" aria-hidden /> Replay
             </span>
           </button>
         )}
         {controls && badge && (
-          <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-gold-highlight">{badge}</span>
+          <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-tone-text">{badge}</span>
         )}
         {interactive && !playing && !ended && (
           <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-foreground/90">
@@ -670,7 +670,7 @@ export function ExerciseDemo25D({ slug, name, asset, className, controls = true,
           )}
           {asset.highlighted.length > 0 && (
             <>
-              Highlighted: <span className="text-gold-highlight">{asset.highlighted.join(", ")}</span>
+              Highlighted: <span className="text-tone-text">{asset.highlighted.join(", ")}</span>
             </>
           )}
         </p>

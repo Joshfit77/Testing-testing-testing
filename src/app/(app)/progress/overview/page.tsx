@@ -28,7 +28,7 @@ export const metadata = { title: "Progress overview" };
 
 function Locked({ title }: { title: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-gold-muted/50 bg-card/60 p-6 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tone/35 bg-card/60 p-6 text-center">
       <Lock className="size-5 text-gold" aria-hidden />
       <p className="font-semibold">{title}</p>
       <p className="text-xs text-muted-foreground">Advanced analytics are included with Pro All Access.</p>
@@ -169,7 +169,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             aria-current={r === range ? "page" : undefined}
             className={cn(
               "flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold transition-colors",
-              r === range ? "bg-gold-gradient text-black shadow-bronze" : "text-foreground/85 hover:text-foreground",
+              r === range ? "bg-tone-gradient text-black shadow-[0_8px_20px_-14px_var(--tone-lo)]" : "text-foreground/85 hover:text-foreground",
             )}
           >
             {RANGES[r].label}
@@ -189,7 +189,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
         const delta = trend.change ?? 0;
         const unit = weightUnit(units);
         return (
-          <section className="card-gold rounded-2xl p-4" aria-label="Strength trend" data-testid="strength-trend">
+          <section className="card-tone rounded-2xl p-4" aria-label="Strength trend" data-testid="strength-trend">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold">{pick.name} (estimated 1RM)</p>
@@ -235,7 +235,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
               <span className="font-medium">{label}</span>
               <span className="flex items-center gap-3">
                 {d != null && d !== 0 && (
-                  <span className={cn("flex items-center gap-0.5 text-sm font-semibold tabular-nums", d < 0 ? "text-[#58d68d]" : "text-gold-highlight")}>
+                  <span className={cn("flex items-center gap-0.5 text-sm font-semibold tabular-nums", d < 0 ? "text-[#58d68d]" : "text-tone-text")}>
                     {d < 0 ? "▼" : "▲"} {Math.abs(d).toFixed(decimals)} {unit}
                   </span>
                 )}
@@ -424,7 +424,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
       <section id="goals" className="scroll-mt-24" aria-labelledby="goals-title">
         <h2 id="goals-title" className="mb-3 flex items-center gap-2 font-display text-2xl font-bold uppercase">
-          <Target className="size-5 text-forest-foreground" aria-hidden /> Goals
+          <Target className="size-5 text-tone-text" aria-hidden /> Goals
         </h2>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
           {goals.length ? (
@@ -480,7 +480,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
       <section id="records" className="scroll-mt-24" aria-labelledby="records-title">
         <h2 id="records-title" className="mb-3 flex items-center gap-2 font-display text-2xl font-bold uppercase">
-          <Trophy className="size-5 text-forest-foreground" aria-hidden /> Personal bests
+          <Trophy className="size-5 text-tone-text" aria-hidden /> Personal bests
         </h2>
         {bests.length ? (
           <div className="overflow-x-auto rounded-2xl border border-border bg-card">
@@ -498,11 +498,11 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
                 {bests.map((b) => (
                   <tr key={b.exerciseId} className="border-t border-border">
                     <td className="px-4 py-2.5 font-semibold">
-                      <Link href={`/train/exercises/${b.slug}`} className="inline-flex min-h-11 items-center hover:text-gold-highlight">
+                      <Link href={`/train/exercises/${b.slug}`} className="inline-flex min-h-11 items-center hover:text-tone-text">
                         {b.exercise}
                       </Link>
                     </td>
-                    <td className="px-4 py-2.5 tabular-nums text-gold-highlight">{b.e1rm ? formatWeight(b.e1rm, units) : "—"}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-tone-text">{b.e1rm ? formatWeight(b.e1rm, units) : "—"}</td>
                     <td className="px-4 py-2.5 tabular-nums">{b.maxWeight ? formatWeight(b.maxWeight, units) : "—"}</td>
                     <td className="px-4 py-2.5 tabular-nums">{b.maxDuration ? formatDuration(b.maxDuration) : b.maxReps ? `${b.maxReps} reps` : "—"}</td>
                     <td className="px-4 py-2.5 text-muted-foreground">{new Date(b.lastAchieved).toLocaleDateString()}</td>

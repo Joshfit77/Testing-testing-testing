@@ -128,7 +128,7 @@ export function TemplateEditor({ templateId, initial, catalog, units }: { templa
                 >
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      {e.supersetGroup != null && <p className="text-xs font-semibold uppercase tracking-wider text-gold">Superset {supersetLetter(e.supersetGroup)}</p>}
+                      {e.supersetGroup != null && <p className="text-xs font-semibold uppercase tracking-wider text-tone-text">Superset {supersetLetter(e.supersetGroup)}</p>}
                       <p className="font-semibold leading-tight">
                         {i + 1}. {e.name}
                       </p>
@@ -164,7 +164,7 @@ export function TemplateEditor({ templateId, initial, catalog, units }: { templa
                             onClick={() => updateEx(e.key, { target: t })}
                             className={cn(
                               "min-h-11 rounded-lg border text-xs font-semibold capitalize",
-                              e.target === t ? "border-gold bg-gold/10 text-gold-highlight" : "border-border text-muted-foreground",
+                              e.target === t ? "border-tone-text/80 bg-tone/10 text-tone-text" : "border-border text-muted-foreground",
                             )}
                           >
                             {t}
@@ -203,7 +203,7 @@ export function TemplateEditor({ templateId, initial, catalog, units }: { templa
                     type="button"
                     onClick={() => toggleSuperset(i)}
                     aria-pressed={linkedNext}
-                    className={cn("mx-auto my-1 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold", linkedNext ? "text-gold-highlight" : "text-muted-foreground hover:text-foreground")}
+                    className={cn("mx-auto my-1 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold", linkedNext ? "text-tone-text" : "text-muted-foreground hover:text-foreground")}
                   >
                     <Link2 className="size-3.5" aria-hidden /> {linkedNext ? `Superset with ${nextEx.name} — tap to split` : `Superset with ${nextEx.name}`}
                   </button>

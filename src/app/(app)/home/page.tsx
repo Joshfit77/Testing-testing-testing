@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { TodaysRemindersSection } from "@/components/notifications/todays-reminders-section";
-import { BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ChevronRight, FileText, Footprints, HandHeart, HeartPulse, Moon, ScanBarcode, SlidersHorizontal, Sparkles, Trophy, Utensils, Wand2 } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, CheckCircle2, ChevronRight, FileText, Flame, Footprints, HandHeart, HeartPulse, Moon, ScanBarcode, SlidersHorizontal, Sparkles, Trophy, Utensils, Wand2 } from "lucide-react";
 import { DailyHero, DailyTheme } from "@/components/home/daily-hero";
 import { LogoMark } from "@/components/common/logo";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -166,8 +166,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const modules: Record<HomeModule, React.ReactNode> = {
     workout: (
-      <section key="workout" className="space-y-3" aria-labelledby="today-title" data-testid="home-workout">
-        <div className="card-gold rounded-2xl p-4">
+      <section key="workout" className="space-y-3" aria-labelledby="today-title" data-testid="home-workout" data-tone="train">
+        <div className="card-tone rounded-2xl p-4">
           <Link href={active ? `/train/programs/${active.programSlug}` : "/train"} className="block min-w-0 rounded-xl hover:bg-white/5">
             <span className="flex items-center gap-2">
               <h2 id="today-title" className="t-card-title">
@@ -226,23 +226,23 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           )}
         </div>
         <div className="grid grid-cols-2 gap-3" aria-label="Recovery and progress">
-          <StatTile icon={HeartPulse} accent="forest" label="Recovery" value={readinessLabel} tone={readinessLabel === "Ready" ? "good" : "default"} href="/train/recovery" testId="home-recovery" />
-          <StatTile icon={BarChart3} accent="forest" label="Week streak" value={data.weekStreak === 1 ? "1 week" : `${data.weekStreak} weeks`} tone={data.weekStreak > 0 ? "good" : "default"} href="/progress" testId="home-progress" />
+          <StatTile section="sleep" icon={HeartPulse} label="Recovery" value={readinessLabel} tone={readinessLabel === "Ready" ? "good" : "default"} href="/train/recovery" testId="home-recovery" />
+          <StatTile section="streak" icon={Flame} label="Week streak" value={data.weekStreak === 1 ? "1 week" : `${data.weekStreak} weeks`} tone={data.weekStreak > 0 ? "good" : "default"} href="/progress" testId="home-progress" />
         </div>
       </section>
     ),
     nutrition: (
-      <section key="nutrition" className={`${card} p-4`} aria-labelledby="home-nutrition" data-testid="home-nutrition-card">
+      <section key="nutrition" className={`${card} p-4`} aria-labelledby="home-nutrition" data-testid="home-nutrition-card" data-tone="nutrition">
         <div className="flex items-center justify-between gap-2">
           <h2 id="home-nutrition" className="t-label flex items-center gap-2">
-            <Utensils className="size-4 text-forest-foreground" aria-hidden /> Today&apos;s nutrition
+            <Utensils className="size-4 text-tone-text" aria-hidden /> Today&apos;s nutrition
           </h2>
-          <Link href="/nutrition" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight hover:underline">
+          <Link href="/nutrition" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-tone-text hover:underline">
             Nutrition <ChevronRight className="size-4" aria-hidden />
           </Link>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-3">
-          <div>
+          <div data-tone="energy">
             <p className="text-xl font-bold tabular-nums">
               {Math.round(data.nutrition.calories).toLocaleString()}
               {data.nutrition.goalCalories ? <span className="text-sm font-medium text-muted-foreground"> / {data.nutrition.goalCalories.toLocaleString()}</span> : null}
@@ -260,26 +260,26 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
         </div>
         {!data.nutrition.goalCalories && <p className="mt-1 text-xs text-muted-foreground">No daily target set: log what you like, or set targets in Nutrition.</p>}
-        <div className="mt-3 border-t border-border pt-3">
+        <div className="mt-3 border-t border-border pt-3" data-tone="hydration">
           <WaterQuick date={todayIso} totalMl={water} goalMl={waterGoal} />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Link href="/nutrition?add=1" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gold/70 bg-gold/10 text-sm font-semibold text-gold-highlight hover:bg-gold/15">
+          <Link href="/nutrition?add=1" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-tone-text/70 bg-tone/15 text-sm font-semibold text-tone-text hover:bg-tone/25">
             <Utensils className="size-4" aria-hidden /> Log food
           </Link>
-          <Link href="/nutrition/scanner" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-elevated/60 text-sm font-semibold hover:border-gold-muted">
-            <ScanBarcode className="size-4 text-gold" aria-hidden /> Scan barcode
+          <Link href="/nutrition/scanner" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-elevated/60 text-sm font-semibold hover:border-tone/60">
+            <ScanBarcode className="size-4 text-tone-text" aria-hidden /> Scan barcode
           </Link>
         </div>
       </section>
     ),
     faith: (
-      <section key="faith" className={`${card} p-4`} aria-labelledby="home-faith" data-testid="home-faith-card">
+      <section key="faith" className={`${card} p-4`} aria-labelledby="home-faith" data-testid="home-faith-card" data-tone="faith">
         <h2 id="home-faith" className="t-label flex items-center gap-2">
-          <LatinCross className="size-4 text-gold" aria-hidden /> Faith today
+          <LatinCross className="size-4 text-tone-text" aria-hidden /> Faith today
         </h2>
         <Link href={read.href} className="mt-2 flex min-h-14 items-center gap-3 rounded-xl hover:bg-elevated/50" data-testid="home-reading-link">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-gold">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-tone-text">
             <BookOpen className="size-6" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
@@ -291,11 +291,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <ChevronRight className="size-5 shrink-0 text-subtle-foreground" aria-hidden />
         </Link>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <Link href="/faith#todays-devotional" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-elevated/60 text-sm font-semibold hover:border-gold-muted">
-            <Sparkles className="size-4 text-gold" aria-hidden /> Today&apos;s devotional
+          <Link href="/faith#todays-devotional" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-elevated/60 text-sm font-semibold hover:border-tone/60">
+            <Sparkles className="size-4 text-tone-text" aria-hidden /> Today&apos;s devotional
           </Link>
-          <Link href="/faith/journal/new?kind=daily" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-elevated/60 text-sm font-semibold hover:border-gold-muted">
-            <HandHeart className="size-4 text-gold" aria-hidden /> Pray
+          <Link href="/faith/journal/new?kind=daily" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-elevated/60 text-sm font-semibold hover:border-tone/60">
+            <HandHeart className="size-4 text-tone-text" aria-hidden /> Pray
           </Link>
         </div>
       </section>
@@ -303,19 +303,19 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     quick: (
       <nav key="quick" aria-label="Quick actions" className={`grid ${aiRelease.coach ? "grid-cols-3" : "grid-cols-2"} gap-2`}>
         {[
-          { href: "/run/record?kind=run", icon: Footprints, label: "Run", tint: "text-steel" },
-          { href: "/nutrition?add=1", icon: Utensils, label: "Log food", tint: "text-forest-foreground" },
-          ...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach", tint: "text-gold" }] : []),
+          { href: "/run/record?kind=run", icon: Footprints, label: "Run", tone: "train" },
+          { href: "/nutrition?add=1", icon: Utensils, label: "Log food", tone: "nutrition" },
+          ...(aiRelease.coach ? [{ href: "/coach", icon: Bot, label: "AI Coach", tone: undefined }] : []),
         ].map((l) => (
-          <Link key={l.href} href={l.href} className={`${card} flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-sm font-semibold hover:border-gold-muted`}>
-            <l.icon className={`size-5 shrink-0 ${l.tint}`} aria-hidden /> {l.label}
+          <Link key={l.href} href={l.href} data-tone={l.tone} className={`${card} flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-sm font-semibold hover:border-tone/60`}>
+            <l.icon className="size-5 shrink-0 text-tone-text" aria-hidden /> {l.label}
           </Link>
         ))}
       </nav>
     ),
     verse: null,
     week: (
-      <section key="week" className={`${card} p-4`} aria-labelledby="home-week" data-testid="home-week">
+      <section key="week" className={`${card} p-4`} aria-labelledby="home-week" data-testid="home-week" data-tone="progress">
         <Link href="/progress" className="flex items-center justify-between gap-3 rounded-xl hover:bg-elevated/40">
           <span className="min-w-0">
             <h2 id="home-week" className="t-card-title">
@@ -327,7 +327,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               {data.weekStreak > 0 ? <span className="text-muted-foreground"> · {data.weekStreak} week streak</span> : null}
             </span>
           </span>
-          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-gold-highlight">
+          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-tone-text">
             My Progress <ChevronRight className="size-5" aria-hidden />
           </span>
         </Link>
@@ -336,8 +336,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </section>
     ),
     run: (
-      <Link key="run" href="/run" className={row} data-testid="home-run-card">
-        <Footprints className="size-5 shrink-0 text-steel" aria-hidden />
+      <Link key="run" href="/run" className={row} data-testid="home-run-card" data-tone="train">
+        <Footprints className="size-5 shrink-0 text-tone-text" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Running</span>
           <span className="block truncate text-sm text-muted-foreground">
@@ -350,8 +350,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </Link>
     ),
     achievements: awards ? (
-      <Link key="achievements" href="/progress/badges" className={row} data-testid="home-achievements-card">
-        <Trophy className="size-5 shrink-0 text-gold" aria-hidden />
+      <Link key="achievements" href="/progress/badges" className={row} data-testid="home-achievements-card" data-tone="progress">
+        <Trophy className="size-5 shrink-0 text-tone-text" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-base font-semibold">Achievements</span>
@@ -368,8 +368,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </Link>
     ) : null,
     habits: practices ? (
-      <Link key="habits" href="/faith#practices" className={row} data-testid="home-habits-card">
-        <CheckCircle2 className="size-5 shrink-0 text-gold" aria-hidden />
+      <Link key="habits" href="/faith#practices" className={row} data-testid="home-habits-card" data-tone="faith">
+        <CheckCircle2 className="size-5 shrink-0 text-tone-text" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Habits today</span>
           <span className="block truncate text-sm text-muted-foreground">
@@ -382,8 +382,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </Link>
     ) : null,
     sleep: (
-      <Link key="sleep" href="/progress/sleep" className={row} data-testid="home-sleep-card">
-        <Moon className="size-5 text-forest-foreground" aria-hidden />
+      <Link key="sleep" href="/progress/sleep" className={row} data-testid="home-sleep-card" data-tone="sleep">
+        <Moon className="size-5 text-tone-text" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Sleep &amp; Recovery</span>
           <span className="block truncate text-sm text-muted-foreground">
@@ -399,8 +399,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     ),
     report:
       reportsPro || latestReport ? (
-        <Link key="report" href={latestReport?.week_start === duePeriod.weekStart ? `/progress/reports/${duePeriod.weekStart}` : "/progress/reports"} className={row} data-testid="home-report-card">
-          <FileText className="size-5 text-muted-foreground" aria-hidden />
+        <Link key="report" href={latestReport?.week_start === duePeriod.weekStart ? `/progress/reports/${duePeriod.weekStart}` : "/progress/reports"} className={row} data-testid="home-report-card" data-tone="progress">
+          <FileText className="size-5 text-tone-text" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-base font-semibold">Weekly report</span>
             <span className="block truncate text-sm text-muted-foreground">

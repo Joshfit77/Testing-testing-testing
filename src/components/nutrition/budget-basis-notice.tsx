@@ -11,10 +11,10 @@ export function BudgetBasisNotice({ budget, className }: { budget: Pick<CalorieB
   if (!budget || budget.basis !== "midpoint" || !budget.maintenanceRange) return null;
   const [low, high] = budget.maintenanceRange;
   return (
-    <p data-testid="budget-basis-notice" className={cn("rounded-xl border border-gold-muted/50 bg-gold/5 px-3 py-2 text-sm", className)}>
+    <p data-testid="budget-basis-notice" className={cn("rounded-xl border border-tone/35 bg-tone/5 px-3 py-2 text-sm", className)}>
       Your biological sex isn&apos;t on your account, so this estimate is a midpoint: maintenance is somewhere between about{" "}
       <span className="font-semibold tabular-nums">{low.toLocaleString("en-US")}</span> and <span className="font-semibold tabular-nums">{high.toLocaleString("en-US")}</span> kcal a day.{" "}
-      <Link href="/profile/preferences" className="font-semibold text-gold-highlight underline underline-offset-4">
+      <Link href="/profile/preferences" className="font-semibold text-tone-text underline underline-offset-4">
         Add it in Training preferences
       </Link>{" "}
       for an estimate that fits you.

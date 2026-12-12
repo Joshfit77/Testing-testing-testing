@@ -12,14 +12,14 @@ function Track({ milestone, name, testId }: { milestone: MeasuredMilestone; name
             {milestone.bestLabel}
           </p>
           <p className="flex items-baseline gap-1.5 text-lg font-semibold tabular-nums">
-            <Trophy className="size-4 self-center text-gold" aria-hidden />
+            <Trophy className="size-4 self-center text-tone-text" aria-hidden />
             {milestone.currentLabel}
             {milestone.bestDetail && <span className="text-sm font-normal text-muted-foreground">{milestone.bestDetail}</span>}
           </p>
         </div>
         <div className="shrink-0 text-right">
           <p className="text-xs text-muted-foreground">Next</p>
-          <p className="font-display text-2xl font-bold tabular-nums text-gold-highlight" data-testid={testId === "milestone-primary" ? "milestone-target" : `${testId}-target`}>
+          <p className="font-display text-2xl font-bold tabular-nums text-tone-text" data-testid={testId === "milestone-primary" ? "milestone-target" : `${testId}-target`}>
             {milestone.targetLabel}
           </p>
         </div>
@@ -62,7 +62,7 @@ export function ExerciseMilestoneCard({
   if (milestone.kind === "first") {
     return (
       <section aria-labelledby={headingId} data-testid={testId} className={cn("card-gold rounded-2xl p-4", className)}>
-        <h2 id={headingId} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold-highlight">
+        <h2 id={headingId} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-tone-text">
           <Target className="size-4" aria-hidden /> {title === "Next milestone" ? "First milestone" : title}
         </h2>
         <p className="mt-1 font-semibold">Set your starting point</p>
@@ -74,7 +74,7 @@ export function ExerciseMilestoneCard({
   const date = new Date(milestone.bestDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone });
   return (
     <section aria-labelledby={headingId} data-testid={testId} className={cn("card-gold rounded-2xl p-4", className)}>
-      <h2 id={headingId} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold-highlight">
+      <h2 id={headingId} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-tone-text">
         <Target className="size-4" aria-hidden /> {title}
       </h2>
       <Track milestone={milestone} name={name} testId="milestone-primary" />
@@ -87,7 +87,7 @@ export function ExerciseMilestoneCard({
         </p>
       )}
       {milestone.secondary && (
-        <div className="mt-4 border-t border-gold-muted/40 pt-3">
+        <div className="mt-4 border-t border-tone/30 pt-3">
           <Track milestone={milestone.secondary} name={name} testId="milestone-secondary" />
           <p className="mt-2 text-sm">{milestone.secondary.message}</p>
         </div>

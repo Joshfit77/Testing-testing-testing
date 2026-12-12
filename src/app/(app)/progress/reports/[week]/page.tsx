@@ -30,7 +30,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   return (
     <div className="min-w-0 rounded-xl bg-elevated p-3">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="font-display text-2xl font-bold text-gold-highlight">{value}</p>
+      <p className="font-display text-2xl font-bold text-tone-text">{value}</p>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
     </div>
   );
@@ -70,7 +70,7 @@ export default async function WeeklyReportPage({ params }: { params: Promise<{ w
       <BackLink href="/progress/reports">Weekly reports</BackLink>
       <PageHeader eyebrow="Weekly report" title={formatWeek(m.period.weekStart, m.period.weekEnd)} description={`From your own logs, prepared ${new Date(report.generated_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: report.time_zone })}. Anything logged later isn't included.`} />
 
-      <section className="bg-card-gradient rounded-2xl border border-gold/40 p-5" data-testid="report-analysis">
+      <section className="bg-card-gradient rounded-2xl border border-tone/40 p-5" data-testid="report-analysis">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="font-display text-lg font-bold uppercase">Your week</h2>
           <span className="text-xs text-muted-foreground" data-testid="analysis-source">

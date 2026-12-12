@@ -20,7 +20,7 @@ import { Notice } from "@/components/common/states";
 
 export const metadata = { title: "Activity" };
 
-const heading = "t-eyebrow text-steel-foreground";
+const heading = "t-eyebrow text-tone-text";
 
 export default async function ActivityDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { id } = await params;
@@ -68,7 +68,7 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
         </div>
         <p className="text-sm text-muted-foreground">{when}</p>
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="activity-private">
-          <Lock className="size-3.5 shrink-0 text-steel-foreground" aria-hidden /> Private to you
+          <Lock className="size-3.5 shrink-0 text-tone-text" aria-hidden /> Private to you
         </p>
       </header>
 
@@ -164,7 +164,7 @@ export default async function ActivityDetailPage({ params, searchParams }: { par
                         {row.best && <Badge>Best</Badge>}
                       </span>
                     </th>
-                    <td className={`py-2 text-right ${row.best ? "font-semibold text-gold-highlight" : ""}`}>{formatDuration(row.seconds)}</td>
+                    <td className={`py-2 text-right ${row.best ? "font-semibold text-tone-text" : ""}`}>{formatDuration(row.seconds)}</td>
                     <td className="py-2 text-right text-muted-foreground">{formatPace(row.paceSeconds, row.unit)}</td>
                   </tr>
                 ))}

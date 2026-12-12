@@ -25,7 +25,7 @@ export function BodyScanConsentCard() {
   return (
     <Card data-testid="body-scan-consent">
       <CardHeader className="flex-row items-center gap-3 space-y-0">
-        <ShieldCheck className="size-7 shrink-0 text-gold" aria-hidden />
+        <ShieldCheck className="size-7 shrink-0 text-tone-text" aria-hidden />
         <CardTitle>Before your first scan</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

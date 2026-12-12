@@ -112,7 +112,7 @@ export function ExplainProduct({ code }: { code: string }) {
             role="radio"
             aria-checked={focus === f}
             onClick={() => setFocus(f)}
-            className={cn("min-h-9 rounded-full border px-3 text-sm", focus === f ? "border-gold bg-gold/15 text-champagne" : "border-border text-muted-foreground hover:text-foreground")}
+            className={cn("min-h-9 rounded-full border px-3 text-sm", focus === f ? "border-tone-text/80 bg-tone/15 text-champagne" : "border-border text-muted-foreground hover:text-foreground")}
           >
             {FOCUS_LABEL[f]}
           </button>
@@ -139,8 +139,8 @@ export function ExplainProduct({ code }: { code: string }) {
         </p>
       )}
       {result && (
-        <div className="space-y-2 rounded-xl border border-gold-muted/50 bg-gold/5 p-3 text-sm" data-testid="product-explanation">
-          <p className="text-xs uppercase tracking-wide text-gold">AI explanation · based only on the data shown, may be incomplete</p>
+        <div className="space-y-2 rounded-xl border border-tone/35 bg-tone/5 p-3 text-sm" data-testid="product-explanation">
+          <p className="text-xs uppercase tracking-wide text-tone-text">AI explanation · based only on the data shown, may be incomplete</p>
           <p>{result.summary}</p>
           {result.fits.length > 0 && (
             <div>

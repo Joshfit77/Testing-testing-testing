@@ -47,7 +47,7 @@ export default async function SleepTrainingPage() {
         <section className="bg-card-gradient rounded-2xl border border-border p-5">
           <h2 className="font-display text-xl font-bold uppercase">This week</h2>
           <p className="mt-2 text-sm">
-            <span className="font-display text-3xl font-bold text-gold-highlight">{week.length ? formatDuration(Math.round(week.reduce((a, n) => a + n.asleepMinutes, 0) / week.length)) : "—"}</span>{" "}
+            <span className="font-display text-3xl font-bold text-tone-text">{week.length ? formatDuration(Math.round(week.reduce((a, n) => a + n.asleepMinutes, 0) / week.length)) : "—"}</span>{" "}
             <span className="text-muted-foreground">average asleep over {week.length} logged {week.length === 1 ? "night" : "nights"}</span>
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -77,7 +77,7 @@ export default async function SleepTrainingPage() {
           ) : (
             <p className="mt-2 text-sm text-muted-foreground">Nothing sleep-related to suggest right now.</p>
           )}
-          <Link href="/train/review" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
+          <Link href="/train/review" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline">
             Open the training review
           </Link>
           <p className="mt-1 text-xs text-muted-foreground">Suggestions with a change attached wait for your Accept there; the rest are advice only.</p>

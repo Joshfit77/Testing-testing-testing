@@ -22,7 +22,7 @@ export function SleepSessionList({ sessions, emptyText }: { sessions: SleepSessi
               <p className="font-semibold">
                 {formatNightDate(s.nightOf)}
                 {s.kind === "nap" && <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">Nap</span>}
-                {!s.endedAt && <span className="ml-2 rounded-full border border-gold/50 px-2 py-0.5 text-xs font-medium text-gold-highlight">Running</span>}
+                {!s.endedAt && <span className="ml-2 rounded-full border border-tone/50 px-2 py-0.5 text-xs font-medium text-tone-text">Running</span>}
               </p>
               <p className="text-sm text-muted-foreground">
                 {formatClock(clockMinutesInTz(s.startedAt, s.timezone))}

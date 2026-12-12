@@ -53,7 +53,7 @@ export default async function TemplatesPage() {
         <p className="text-sm text-muted-foreground" data-testid="template-limit">
           {templates.length} of {limit} saved workouts on Free.{" "}
           {atLimit ? "Delete one to save another, or " : ""}
-          <Link href="/profile/billing" className="text-gold underline-offset-4 hover:underline">
+          <Link href="/profile/billing" className="text-tone-text underline-offset-4 hover:underline">
             {atLimit ? "upgrade to Pro All Access" : "Pro All Access"}
           </Link>{" "}
           {atLimit ? "for unlimited workouts." : "keeps unlimited workouts."}
@@ -91,7 +91,7 @@ export default async function TemplatesPage() {
                 {t.exercises.map((e, i) => (
                   <li key={i} className="flex justify-between gap-3">
                     <span className="min-w-0 truncate">
-                      {e.supersetGroup != null && <span className="mr-1 font-semibold text-gold">{supersetLetter(e.supersetGroup)}</span>}
+                      {e.supersetGroup != null && <span className="mr-1 font-semibold text-tone-text">{supersetLetter(e.supersetGroup)}</span>}
                       {e.name}
                     </span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">{prescriptionText(e, (m) => formatDistance(m, units), formatDuration)}</span>

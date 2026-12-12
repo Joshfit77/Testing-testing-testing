@@ -60,6 +60,8 @@ test.describe("Faith discipleship", () => {
     await page.goto("/faith");
     const card = page.getByRole("region", { name: "The Gospels" });
     await expect(card.getByText("Day 1 of 30")).toBeVisible();
+    // Folded under "Optional today" so the journey's own steps stay on the first screen.
+    await card.getByTestId("optional-today").locator("summary").click();
     await card.getByRole("button", { name: "Mark done" }).first().click();
     await expect(card.getByRole("button", { name: "Done" }).first()).toBeVisible();
     await expect(card.getByText("These two are optional and tracked on their own: they never restart your reading journey.")).toBeVisible();

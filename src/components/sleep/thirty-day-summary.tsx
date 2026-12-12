@@ -28,28 +28,28 @@ export function ThirtyDaySummaryCard({ summary, goalMinutes }: { summary: Thirty
           <dl className="mt-3 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-elevated p-3">
               <dt className="text-xs text-muted-foreground">Average a night</dt>
-              <dd className="font-display text-2xl font-bold text-gold-highlight">{formatDuration(summary.averageAsleep)}</dd>
+              <dd className="font-display text-2xl font-bold text-tone-text">{formatDuration(summary.averageAsleep)}</dd>
               <dd className="text-xs text-muted-foreground">
                 {formatDuration(summary.shortest)} – {formatDuration(summary.longest)}
               </dd>
             </div>
             <div className="rounded-xl bg-elevated p-3">
               <dt className="text-xs text-muted-foreground">At your {formatDuration(goalMinutes)} goal</dt>
-              <dd className="font-display text-2xl font-bold text-gold-highlight">
+              <dd className="font-display text-2xl font-bold text-tone-text">
                 {summary.nightsAtGoal} of {summary.nightsLogged}
               </dd>
               <dd className="text-xs text-muted-foreground">logged nights</dd>
             </div>
             <div className="rounded-xl bg-elevated p-3">
               <dt className="text-xs text-muted-foreground">Nights logged</dt>
-              <dd className="font-display text-2xl font-bold text-gold-highlight">{summary.nightsLogged} / 30</dd>
+              <dd className="font-display text-2xl font-bold text-tone-text">{summary.nightsLogged} / 30</dd>
               <dd className="text-xs text-muted-foreground">
                 {summary.recordedNights} recorded · {summary.selfReportedNights} by hand
               </dd>
             </div>
             <div className="rounded-xl bg-elevated p-3">
               <dt className="text-xs text-muted-foreground">Typical night</dt>
-              <dd className="font-display text-2xl font-bold text-gold-highlight">{summary.typicalBed !== null ? formatClock(summary.typicalBed) : "—"}</dd>
+              <dd className="font-display text-2xl font-bold text-tone-text">{summary.typicalBed !== null ? formatClock(summary.typicalBed) : "—"}</dd>
               <dd className="text-xs text-muted-foreground">{summary.typicalWake !== null ? `up ${formatClock(summary.typicalWake)}` : "not enough nights"}</dd>
             </div>
           </dl>
@@ -73,7 +73,7 @@ export function ThirtyDaySummaryCard({ summary, goalMinutes }: { summary: Thirty
           )}
         </>
       )}
-      <Link href="/progress/sleep/history?range=30d" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight underline">
+      <Link href="/progress/sleep/history?range=30d" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-tone-text underline">
         Every night in the last 30 days <ChevronRight className="size-4" aria-hidden />
       </Link>
     </section>

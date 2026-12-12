@@ -59,7 +59,7 @@ function Group({ id, title, hint, children, open = false }: { id: string; title:
           <span className="block text-lg font-semibold">{title}</span>
           {hint && <span className="block truncate text-sm text-muted-foreground">{hint}</span>}
         </span>
-        <ChevronDown className="size-5 shrink-0 text-gold transition-transform group-open:rotate-180" aria-hidden />
+        <ChevronDown className="size-5 shrink-0 text-tone-text transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="space-y-4 border-t border-border p-4">{children}</div>
     </details>
@@ -316,8 +316,8 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
   const groups: Partial<Record<NutritionSection, React.ReactNode>> = {
     budget: (
       <Group key="budget" id="budget" title="Calories remaining & today's estimate" hint={goals && remaining != null ? `${goals.calories} goal · ${food} food · ${exercise} exercise (est.)` : "Set daily targets to see this"}>
-        <section aria-labelledby="budget-strip-title" className="rounded-xl border border-gold-muted/60 bg-card-gradient p-4">
-          <h3 id="budget-strip-title" className="text-sm font-semibold text-gold">
+        <section aria-labelledby="budget-strip-title" className="rounded-xl border border-tone/40 bg-card-gradient p-4">
+          <h3 id="budget-strip-title" className="text-sm font-semibold text-tone-text">
             Calories remaining
           </h3>
           {goals && remaining != null ? (
@@ -339,7 +339,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
                 </div>
                 <span className="text-muted-foreground" aria-hidden>=</span>
                 <div>
-                  <p className={`font-display text-xl font-bold tabular-nums sm:text-2xl ${remaining < 0 ? "text-destructive-foreground" : "text-gold-highlight"}`} data-testid="budget-remaining">
+                  <p className={`font-display text-xl font-bold tabular-nums sm:text-2xl ${remaining < 0 ? "text-destructive-foreground" : "text-tone-text"}`} data-testid="budget-remaining">
                     {remaining}
                   </p>
                   <p className="text-xs text-muted-foreground">Remaining</p>
@@ -366,7 +366,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
               )}
               {projected != null && !minor && (
                 <p className="mt-2 flex items-start gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-sm" data-testid="projection">
-                  <TrendingUp className="mt-0.5 size-4 shrink-0 text-forest-foreground" aria-hidden />
+                  <TrendingUp className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden />
                   <span>
                     If every day were like today, you&apos;d weigh about <span className="font-semibold">{formatWeight(projected, units)}</span> in 5 weeks.
                     <span className="block text-xs text-muted-foreground">An estimate from today&apos;s food and exercise, not a prediction.</span>
@@ -441,7 +441,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           </dl>
           <p className="text-xs text-muted-foreground">
             Averages count only days with food logged ({summary.daysLogged} of the last 7).{" "}
-            <Link href="/nutrition/insights" className="font-semibold text-gold-highlight underline">
+            <Link href="/nutrition/insights" className="font-semibold text-tone-text underline">
               Full weekly insights
             </Link>
           </p>
@@ -480,7 +480,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       <Group key="weight" id="weight" title="Weight goal" hint={ctx?.goalWeightKg ? `${formatWeight(ctx.weightKg, units)} now · goal ${formatWeight(ctx.goalWeightKg, units)}` : ctx ? `${formatWeight(ctx.weightKg, units)} now` : "Log your bodyweight to start"}>
         <section aria-labelledby="weight-goal-title">
           <h3 id="weight-goal-title" className="mb-3 flex items-center gap-2 font-semibold">
-            <Scale className="size-4 text-forest-foreground" aria-hidden /> Weight goal
+            <Scale className="size-4 text-tone-text" aria-hidden /> Weight goal
           </h3>
           {ctx ? (
             ctx.goalWeightKg ? (
@@ -550,19 +550,19 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       <Group key="saved" id="saved" title="Saved meals, recipes & my foods" hint={`${templates.length} saved ${templates.length === 1 ? "meal" : "meals"} · ${myFoods.length} of my foods`}>
         <section aria-labelledby="saved-title">
           <h3 id="saved-title" className="mb-1 flex items-center gap-2 font-semibold">
-            <BookMarked className="size-5 text-forest-foreground" aria-hidden /> Saved meals
+            <BookMarked className="size-5 text-tone-text" aria-hidden /> Saved meals
           </h3>
           <p className="mb-3 text-xs text-muted-foreground">Save any logged meal above with “Save as meal”, then log or plan it for any date.</p>
-          <Link href="/nutrition/saved-meals" className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-elevated/40 px-3 py-2 text-body hover:border-gold-muted">
+          <Link href="/nutrition/saved-meals" className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-elevated/40 px-3 py-2 text-body hover:border-tone/60">
             <span>
               {templates.length ? `${templates.length} saved ${templates.length === 1 ? "meal" : "meals"}` : "No saved meals yet"}
             </span>
-            <ChevronRight className="size-4 text-forest-foreground" aria-hidden />
+            <ChevronRight className="size-4 text-tone-text" aria-hidden />
           </Link>
-          <Link href="/nutrition/recipes" className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-elevated/40 px-3 py-2 text-body hover:border-gold-muted">
+          <Link href="/nutrition/recipes" className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-elevated/40 px-3 py-2 text-body hover:border-tone/60">
             <span className="min-w-0 flex-1">Recipes: build from ingredients with servings</span>
             {!planningIncluded && <ProTag />}
-            <ChevronRight className="size-4 shrink-0 text-forest-foreground" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 text-tone-text" aria-hidden />
           </Link>
           {upcoming.length > 0 && (
             <div className="mt-5">
@@ -584,7 +584,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         </section>
         <section aria-labelledby="foods-title" className="border-t border-border pt-4">
           <h3 id="foods-title" className="mb-3 flex items-center gap-2 font-semibold">
-            <Salad className="size-5 text-forest-foreground" aria-hidden /> My foods
+            <Salad className="size-5 text-tone-text" aria-hidden /> My foods
           </h3>
           <CustomFoodForm />
           {myFoods.length > 0 && (
@@ -614,15 +614,15 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           {/* The Nutrition Score analyser: one row. Logging a barcode is the Scan barcode tile at the top. */}
           <Link
             href="/nutrition/scanner"
-            className="col-span-2 flex min-h-14 items-center gap-3 rounded-xl border border-gold-muted/60 bg-elevated/40 px-3 py-2 hover:border-gold-muted"
+            className="col-span-2 flex min-h-14 items-center gap-3 rounded-xl border border-tone/40 bg-elevated/40 px-3 py-2 hover:border-tone/60"
             data-testid="food-iq-cta"
           >
-            <ScanBarcode className="size-5 shrink-0 text-forest-foreground" aria-hidden />
+            <ScanBarcode className="size-5 shrink-0 text-tone-text" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-body font-semibold">{NUTRITION_SCORE_LABEL}</span>
               <span className="block text-sm text-muted-foreground">Check a packaged food&apos;s label and ingredients. It reads the label; it doesn&apos;t test the food.</span>
             </span>
-            <ChevronRight className="size-4 shrink-0 text-forest-foreground" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 text-tone-text" aria-hidden />
           </Link>
           {(
             [
@@ -633,20 +633,20 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
               ["/nutrition/supplements", "Supplements", Pill, false],
             ] as const
           ).map(([href, text, Icon, pro]) => (
-            <Link key={href} href={href} className="flex min-h-12 items-center gap-2 rounded-xl border border-border bg-elevated/40 px-3 text-body font-medium hover:border-gold-muted">
-              <Icon className="size-4 shrink-0 text-forest-foreground" aria-hidden />
+            <Link key={href} href={href} className="flex min-h-12 items-center gap-2 rounded-xl border border-border bg-elevated/40 px-3 text-body font-medium hover:border-tone/60">
+              <Icon className="size-4 shrink-0 text-tone-text" aria-hidden />
               <span className="min-w-0 flex-1">{text}</span>
               {pro && <ProTag />}
             </Link>
           ))}
         </nav>
-        <Link href="/nutrition/diets" className="lift flex min-h-14 items-center justify-between gap-3 rounded-xl border border-gold-muted/60 bg-card-gradient p-4">
+        <Link href="/nutrition/diets" className="lift flex min-h-14 items-center justify-between gap-3 rounded-xl border border-tone/40 bg-card-gradient p-4">
           <span>
-            <span className="text-sm font-semibold text-gold">Your diet</span>
+            <span className="text-sm font-semibold text-tone-text">Your diet</span>
             <span className="mt-1 block text-lg font-semibold">{diet.name}</span>
             <span className="block text-sm text-muted-foreground">{diet.eatingWindow ?? diet.tagline}</span>
           </span>
-          <span className="shrink-0 text-sm font-semibold text-gold-highlight">Change</span>
+          <span className="shrink-0 text-sm font-semibold text-tone-text">Change</span>
         </Link>
       </Group>
     ),
@@ -676,7 +676,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         <div className="min-w-32 text-center">
           <p className="font-display text-xl font-bold">{label}</p>
           {date !== today && (
-            <Link href="/nutrition" className="inline-flex min-h-11 items-center text-sm text-gold-highlight hover:underline">
+            <Link href="/nutrition" className="inline-flex min-h-11 items-center text-sm text-tone-text hover:underline">
               Back to today
             </Link>
           )}
@@ -694,9 +694,8 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         <h2 id="totals-title" className="sr-only">
           Daily totals
         </h2>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4" data-tone="energy">
           <ProgressRing
-            tone="forest"
             size={132}
             stroke={11}
             ariaLabel="Calories eaten of daily goal"
@@ -723,7 +722,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
             </div>
             <div className="flex items-baseline justify-between gap-2 pt-2">
               <dt className="text-muted-foreground">{exercise ? "Exercise (est.)" : "Remaining"}</dt>
-              <dd className={`font-display text-xl font-bold tabular-nums ${exercise ? "" : remaining != null && remaining < 0 ? "text-destructive-foreground" : "text-gold-highlight"}`} data-testid="summary-third">
+              <dd className={`font-display text-xl font-bold tabular-nums ${exercise ? "" : remaining != null && remaining < 0 ? "text-destructive-foreground" : "text-tone-text"}`} data-testid="summary-third">
                 {exercise ? `+${exercise.toLocaleString()}` : remaining != null ? remaining.toLocaleString() : "—"}{" "}
                 {(exercise || remaining != null) && <span className="text-xs font-medium text-muted-foreground">kcal</span>}
               </dd>
@@ -734,11 +733,11 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           <p className="mt-3 text-sm text-muted-foreground">
             {exercise ? (
               <>
-                <span className={`font-semibold tabular-nums ${remaining < 0 ? "text-destructive-foreground" : "text-gold-highlight"}`}>{Math.abs(remaining).toLocaleString()}</span> kcal{" "}
+                <span className={`font-semibold tabular-nums ${remaining < 0 ? "text-destructive-foreground" : "text-tone-text"}`}>{Math.abs(remaining).toLocaleString()}</span> kcal{" "}
                 {remaining < 0 ? "over" : "left"} after {exercise.toLocaleString()} from exercise.{" "}
               </>
             ) : null}
-            <a href="#budget" className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-gold">
+            <a href="#budget" className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-tone-text">
               How this is worked out
             </a>
           </p>
@@ -746,9 +745,9 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         <dl className="mt-4 grid grid-cols-3 gap-3" data-testid="summary-macros">
           {(
             [
-              ["Protein", totals.protein_g, goals?.protein_g, "protein_g", "bg-[#5aa9ff]"],
-              ["Carbs", totals.carbs_g, goals?.carbs_g, "carbs_g", "bg-gold-gradient"],
-              ["Fat", totals.fat_g, goals?.fat_g, "fat_g", "bg-[#b48cff]"],
+              ["Protein", totals.protein_g, goals?.protein_g, "protein_g", "bg-ice"],
+              ["Carbs", totals.carbs_g, goals?.carbs_g, "carbs_g", "bg-amber"],
+              ["Fat", totals.fat_g, goals?.fat_g, "fat_g", "bg-purple"],
             ] as const
           ).map(([l, v, g, key, bar]) => (
             <div key={l} className="min-w-0">
@@ -774,14 +773,14 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         {!goals && (
           <p className="mt-2 text-sm text-muted-foreground">
             No daily target set: log food without counting, or set one under{" "}
-            <a href="#targets" className="font-semibold text-gold-highlight underline">
+            <a href="#targets" className="font-semibold text-tone-text underline">
               Targets &amp; calorie budget
             </a>
             .
           </p>
         )}
         {nutritionSections.includes("water") && (
-          <div className="mt-4 border-t border-border pt-4" aria-labelledby="water-title" role="group">
+          <div className="mt-4 border-t border-border pt-4" aria-labelledby="water-title" role="group" data-tone="hydration">
             <h3 id="water-title" className="sr-only">
               Water
             </h3>
@@ -812,7 +811,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           scanTile
         />
         {mealPhoto && (
-          <Button asChild variant="secondary" className="relative h-auto min-h-[4.75rem] flex-col gap-1.5 whitespace-normal rounded-2xl border-border bg-card px-1 py-3 text-center text-sm hover:border-gold-muted [&_svg]:size-6 [&_svg]:text-gold">
+          <Button asChild variant="secondary" className="relative h-auto min-h-[4.75rem] flex-col gap-1.5 whitespace-normal rounded-2xl border-border bg-card px-1 py-3 text-center text-sm hover:border-tone/60 [&_svg]:size-6 [&_svg]:text-tone-text">
             <Link href={`/nutrition/photo?date=${date}`} data-testid="meal-photo-tile">
               <Camera aria-hidden /> Meal photo
               {!photoIncluded && <ProTag className="absolute right-1.5 top-1.5" />}
@@ -837,7 +836,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           <Link
             key={href}
             href={href}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:border-gold-muted"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:border-tone/60"
           >
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             {text}
@@ -870,7 +869,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           return (
             <div key={type} className={`rounded-2xl border border-border bg-card ${items.length ? "p-4" : "px-4 py-3"}`} data-testid={`meal-${type}`}>
               <div className={`flex items-center gap-3 ${items.length ? "mb-2" : ""}`}>
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold" aria-hidden>
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-tone/10 text-tone-text" aria-hidden>
                   <MealIcon className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -910,12 +909,12 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
               <div className="mt-2 flex flex-wrap items-center gap-1">
                 <QuickAddDialog date={date} dayLabel={label} mealType={type} compact />
                 {prevCount > 0 && (
-                  <CopyMealButton fromDate={prevDate} toDate={date} mealType={type} label={`Copy ${title.toLowerCase()} from ${prevLabel} (${prevCount})`} />
+                  <CopyMealButton fromDate={prevDate} toDate={date} mealType={type} label={`Copy ${title.toLowerCase()} from ${prevLabel} (${prevCount})`} shortLabel={`Copy ${prevLabel} (${prevCount})`} />
                 )}
               </div>
               {ms[0] && items.length > 0 && (
                 <details className="mt-2 border-t border-border pt-1">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-gold-highlight [&::-webkit-details-marker]:hidden">Save as meal</summary>
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-tone-text [&::-webkit-details-marker]:hidden">Save as meal</summary>
                   <div className="pb-2">
                     <SaveMealForm mealId={ms[0].id} defaultName={`${title}, ${monthDay(date)}`} />
                   </div>
@@ -925,9 +924,9 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           );
         })}
         {planned.length > 0 && (
-          <div className="rounded-2xl border border-dashed border-gold-muted/60 bg-card/60 p-4">
+          <div className="rounded-2xl border border-dashed border-tone/40 bg-card/60 p-4">
             <h3 className="mb-2 flex items-center gap-2 font-semibold">
-              <CalendarClock className="size-4 text-forest-foreground" aria-hidden /> Planned for this day
+              <CalendarClock className="size-4 text-tone-text" aria-hidden /> Planned for this day
             </h3>
             <ul className="space-y-2">
               {planned.map((m) => (

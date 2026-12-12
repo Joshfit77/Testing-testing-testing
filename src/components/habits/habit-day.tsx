@@ -48,7 +48,7 @@ export function HabitDay({ enrollmentId, day, items, editable }: { enrollmentId:
               aria-label={item.title}
               disabled={!editable || item.auto || pending}
               onClick={() => toggle(item)}
-              className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border-2 after:absolute after:-inset-2 relative", item.done ? "border-gold bg-gold text-black" : "border-gold/60")}
+              className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border-2 after:absolute after:-inset-2 relative", item.done ? "border-tone-text/80 bg-tone-text text-black" : "border-tone/60")}
             >
               {item.done && <Check className="size-4" aria-hidden />}
             </button>
@@ -59,9 +59,9 @@ export function HabitDay({ enrollmentId, day, items, editable }: { enrollmentId:
                 {item.weekly && <span className="ml-2 text-xs font-normal text-muted-foreground">This week</span>}
               </p>
               {item.detail && <p className="text-sm text-muted-foreground">{item.detail}</p>}
-              {item.auto && <p className="text-xs text-gold-highlight">Done: found in your logs</p>}
+              {item.auto && <p className="text-xs text-tone-text">Done: found in your logs</p>}
               {item.href && (
-                <Link href={item.href} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline-offset-4 hover:underline">
+                <Link href={item.href} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline-offset-4 hover:underline">
                   Open
                 </Link>
               )}

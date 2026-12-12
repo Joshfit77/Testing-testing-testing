@@ -112,7 +112,7 @@ function Stepper({
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}
-          className="h-14 w-full min-w-0 rounded-xl border border-border bg-elevated text-center font-display text-3xl font-bold tabular-nums text-foreground focus-visible:border-gold-muted focus-visible:outline-none"
+          className="h-14 w-full min-w-0 rounded-xl border border-border bg-elevated text-center font-display text-3xl font-bold tabular-nums text-foreground focus-visible:border-tone/60 focus-visible:outline-none"
         />
         <Button type="button" variant="secondary" size="icon" className="size-12 shrink-0" onClick={() => bump(1)} aria-label={`More ${label.toLowerCase()}`} data-testid={`${testId}-more`}>
           <Plus aria-hidden />
@@ -137,7 +137,7 @@ function RestRing({ remaining, total }: { remaining: number; total: number }) {
         fill="none"
         strokeWidth="4"
         strokeLinecap="round"
-        className="stroke-gold transition-[stroke-dashoffset] duration-1000 ease-linear"
+        className="stroke-tone-text transition-[stroke-dashoffset] duration-1000 ease-linear"
         strokeDasharray={c}
         strokeDashoffset={c * (1 - frac)}
       />
@@ -270,7 +270,7 @@ export function CurrentSetCard({
     // The countdown big in the middle, pause under it, then the adjustments: what the member is looking at while resting.
     <div
       ref={restRef}
-      className="scroll-mt-20 space-y-3 rounded-2xl border border-gold-muted/50 bg-[#0e0c08] p-4"
+      className="scroll-mt-20 space-y-3 rounded-2xl border border-tone/35 bg-[#0e0c08] p-4"
       role={restElsewhere ? undefined : "timer"}
       aria-label={restElsewhere ? undefined : "Rest timer"}
       aria-hidden={restElsewhere || undefined}
@@ -282,7 +282,7 @@ export function CurrentSetCard({
           <RestRing remaining={rest} total={restTotal} />
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             {/* The time comes first in the DOM (what assistive tech and the tests read); the label sits above it visually. */}
-            <span className="order-2 font-display text-[2.5rem] font-bold leading-none tabular-nums text-gold-highlight" data-testid="rest-remaining">
+            <span className="order-2 font-display text-[2.5rem] font-bold leading-none tabular-nums text-tone-text" data-testid="rest-remaining">
               {formatDuration(rest)}
             </span>
             <span className="order-1 t-eyebrow text-muted-foreground">Rest</span>
@@ -379,7 +379,7 @@ export function CurrentSetCard({
   // Everything done: say so, keep the rest timer, and offer Finish.
   if (!info) {
     return (
-      <section className="card-gold space-y-3 rounded-2xl p-4" aria-label="Current set" data-testid="current-set-card">
+      <section className="card-tone space-y-3 rounded-2xl p-4" aria-label="Current set" data-testid="current-set-card">
         <p className="font-display text-xl font-bold">Every planned set is done</p>
         <p className="text-sm text-muted-foreground">Add another set or exercise below, or finish and see your summary.</p>
         {undoRow}
@@ -446,7 +446,7 @@ export function CurrentSetCard({
   };
 
   return (
-    <section className="card-gold space-y-4 rounded-2xl p-4" aria-label="Current set" data-testid="current-set-card">
+    <section className="card-tone space-y-4 rounded-2xl p-4" aria-label="Current set" data-testid="current-set-card">
       {/* Wraps under the picture at large text sizes so the name never squeezes to one letter per line. */}
       <div className="flex flex-wrap items-start gap-3">
         <button
@@ -458,20 +458,20 @@ export function CurrentSetCard({
           <ExerciseDemo slug={exercise.slug} name={exercise.name} muscles={form ? { primary: form.primary, secondary: form.secondary } : undefined} controls={false} className="pointer-events-none h-full w-full" />
         </button>
         <div className="min-w-[8rem] flex-1 basis-[8rem]">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold">
+          <p className="text-xs font-semibold uppercase tracking-widest text-tone-text">
             Exercise {info.exerciseNumber} of {info.exerciseCount}
             {exercise.supersetId ? " · superset" : ""}
           </p>
           <h2 className="line-clamp-3 break-words font-display text-[1.75rem] font-bold leading-tight [text-wrap:balance]" data-testid="current-exercise">
             {exercise.name}
           </h2>
-          {target && <p className="text-sm text-gold-highlight">{target}</p>}
+          {target && <p className="text-sm text-tone-text">{target}</p>}
           {lastTime && <p className="text-sm text-foreground/85" data-testid="current-last-time">{lastTime}</p>}
           {/* Setup, form cues and common mistakes live in one place: the info sheet (also opened by the picture). */}
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
-            className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-gold-highlight underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-tone-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             data-testid="exercise-info-button"
           >
             <Info className="size-4" aria-hidden /> Exercise info
@@ -490,12 +490,12 @@ export function CurrentSetCard({
       {/* While resting, the countdown comes first: it is what the member is looking at. */}
       {restRow}
       {!resting && restOver && set && (
-        <p className="flex items-center gap-2 rounded-xl border border-gold-muted/60 bg-gold/10 px-3 py-2 font-semibold text-gold-highlight" role="status" data-testid="rest-over">
+        <p className="flex items-center gap-2 rounded-xl border border-tone/40 bg-tone/10 px-3 py-2 font-semibold text-tone-text" role="status" data-testid="rest-over">
           <BellRing className="size-4" aria-hidden /> Rest over. {setLabel} is ready.
         </p>
       )}
 
-      <p className={cn("text-center font-display text-lg font-semibold", info.warmup ? "text-gold" : "text-muted-foreground")} aria-live="polite" data-testid="current-set-label">
+      <p className={cn("text-center font-display text-lg font-semibold", info.warmup ? "text-tone-text" : "text-muted-foreground")} aria-live="polite" data-testid="current-set-label">
         {setLabel}
       </p>
 
@@ -561,7 +561,7 @@ export function CurrentSetCard({
         </Button>
       )}
       {askWeight && needsWeightFirst(exercise, set ?? { weightKg: 1, completed: true }, loaded) && (
-        <div className="space-y-2 rounded-xl border border-gold-muted bg-gold/10 p-3" role="alert" data-testid="weight-first">
+        <div className="space-y-2 rounded-xl border border-tone/60 bg-tone/10 p-3" role="alert" data-testid="weight-first">
           <p className="font-semibold">How much weight?</p>
           <p className="text-sm">Enter the weight above, then complete the set. We never guess a weight for you.</p>
           <Button
@@ -584,7 +584,7 @@ export function CurrentSetCard({
         </div>
       )}
       {blocked && (
-        <p className="text-sm text-gold" role="alert">
+        <p className="text-sm text-tone-text" role="alert">
           {exercise.isTimed ? "Enter the time you held it for, then complete the set." : loaded ? "Enter your reps, then complete the set." : "Enter your reps, then complete the set. Leave the weight empty for bodyweight."}
         </p>
       )}
@@ -611,7 +611,7 @@ export function CurrentSetCard({
                   key={row.id}
                   className={cn(
                     "flex min-h-11 items-center gap-3 rounded-xl px-3 text-body",
-                    active ? "bg-gold-gradient font-semibold text-black shadow-bronze" : row.completed ? "bg-[#101010] text-foreground" : "bg-[#101010] text-muted-foreground",
+                    active ? "bg-tone-gradient font-semibold text-black shadow-[0_8px_20px_-14px_var(--tone-lo)]" : row.completed ? "bg-[#101010] text-foreground" : "bg-[#101010] text-muted-foreground",
                     row.skipped && !active && "line-through opacity-60",
                   )}
                   aria-current={active ? "step" : undefined}
@@ -620,7 +620,7 @@ export function CurrentSetCard({
                   <span className={cn("w-7 text-sm font-semibold tabular-nums", active ? "text-black/70" : "text-muted-foreground")}>{row.isWarmup ? `W${n}` : row.isDrop ? "D" : n}</span>
                   <span className="min-w-0 flex-1 truncate tabular-nums">{nums || (row.skipped ? "Skipped" : active ? "Enter your numbers" : "—")}</span>
                   {row.completed ? (
-                    <span className={cn("flex size-6 items-center justify-center rounded-full", active ? "bg-black/15 text-black" : "bg-gold/20 text-gold-highlight")} aria-label="Done">
+                    <span className={cn("flex size-6 items-center justify-center rounded-full", active ? "bg-black/15 text-black" : "bg-tone/20 text-tone-text")} aria-label="Done">
                       <Check className="size-4" aria-hidden />
                     </span>
                   ) : (

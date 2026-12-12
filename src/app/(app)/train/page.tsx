@@ -99,16 +99,16 @@ export default async function TrainPage() {
         />
       )}
 
-      <section aria-labelledby="today-title" className={`${card} overflow-hidden`}>
+      <section aria-labelledby="today-title" className="card-tone overflow-hidden rounded-2xl">
         <div className="px-4 pt-4">
-          <h2 id="today-title" className="t-label">
+          <h2 id="today-title" className="t-label !text-tone-text">
             Today&apos;s workout
           </h2>
         </div>
         {today ? (
           <>
             <div className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gold/12 text-gold">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-tone/12 text-tone-text">
                 <Dumbbell className="size-6" aria-hidden />
               </span>
               <span className="min-w-0">
@@ -124,7 +124,7 @@ export default async function TrainPage() {
                 <p className="pt-2 text-center text-sm text-muted-foreground">
                   Planned for {plannedLabel}
                   {plannedLater.moved ? " (moved)" : ""} ·{" "}
-                  <Link href={`/calendar?day=${plannedLater.date}`} className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-gold-highlight underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-highlight">
+                  <Link href={`/calendar?day=${plannedLater.date}`} className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-tone-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-highlight">
                     Open calendar
                   </Link>
                 </p>
@@ -133,7 +133,7 @@ export default async function TrainPage() {
             <details className="group mt-2 border-t border-border">
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                 <span>{today.exercises.length} exercises in this session</span>
-                <ChevronDown className="size-5 text-gold transition-transform group-open:rotate-180" aria-hidden />
+                <ChevronDown className="size-5 text-tone-text transition-transform group-open:rotate-180" aria-hidden />
               </summary>
               <ul className="divide-y divide-border border-t border-border" aria-label="Exercises">
                 {today.exercises.map((e, i) => (
@@ -148,7 +148,7 @@ export default async function TrainPage() {
                           {e.sets} {e.sets === 1 ? "set" : "sets"} × {e.reps ? `${e.reps} reps` : e.duration_seconds ? formatDuration(e.duration_seconds) : "—"}
                         </span>
                       </span>
-                      <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+                      <ChevronRight className="size-4 shrink-0 text-tone-text" aria-hidden />
                     </Link>
                   </li>
                 ))}
@@ -190,7 +190,7 @@ export default async function TrainPage() {
                 {active.isDeload ? " · Deload" : ""}
               </span>
             </span>
-            <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+            <ChevronRight className="size-5 shrink-0 text-tone-text" aria-hidden />
           </Link>
           <ProgressBar className="mt-2" value={progress.percent} label="Program progress" />
           <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
@@ -220,7 +220,7 @@ export default async function TrainPage() {
             </div>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-x-2">
-            <Link href="/calendar" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-gold-highlight hover:underline">
+            <Link href="/calendar" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-tone-text hover:underline">
               <CalendarDays className="size-4" aria-hidden /> Calendar
             </Link>
             {today && (
@@ -243,8 +243,8 @@ export default async function TrainPage() {
               // An odd tile out at the end takes the whole row on a phone rather than leaving a gap.
               const wide = i === all.length - 1 && all.length % 2 === 1;
               return (
-                <Link key={x} href={t.href} className={cn(card, "flex min-h-14 items-center gap-2.5 px-3 py-2 hover:border-gold-muted", wide && "col-span-2 lg:col-span-1")}>
-                  <t.icon className="size-5 shrink-0 text-gold" aria-hidden />
+                <Link key={x} href={t.href} className={cn(card, "flex min-h-14 items-center gap-2.5 px-3 py-2 hover:border-tone/60", wide && "col-span-2 lg:col-span-1")}>
+                  <t.icon className="size-5 shrink-0 text-tone-text" aria-hidden />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{t.label}</span>
                     <span className="block truncate text-xs text-muted-foreground">{t.detail}</span>
@@ -258,12 +258,12 @@ export default async function TrainPage() {
       <details className={`group ${card}`} data-testid="train-tools">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-4 text-body font-semibold [&::-webkit-details-marker]:hidden">
           <span>More training tools</span>
-          <ChevronDown className="size-5 text-gold transition-transform group-open:rotate-180" aria-hidden />
+          <ChevronDown className="size-5 text-tone-text transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <nav aria-label="Training tools" className="grid grid-cols-2 gap-2 px-3 pb-3">
           {tools.map((t) => (
-            <Link key={t.href} href={t.href} className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-elevated/50 px-3 py-2 text-body font-medium leading-tight hover:border-gold-muted">
-              <t.icon className="size-5 shrink-0 text-gold" aria-hidden />
+            <Link key={t.href} href={t.href} className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-elevated/50 px-3 py-2 text-body font-medium leading-tight hover:border-tone/60">
+              <t.icon className="size-5 shrink-0 text-tone-text" aria-hidden />
               <span className="min-w-0 flex-1">{t.label}</span>
             </Link>
           ))}

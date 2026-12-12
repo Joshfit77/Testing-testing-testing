@@ -183,19 +183,19 @@ function UploadDialog({ open, onOpenChange, userId, units, today }: { open: bool
             />
             <label
               htmlFor={`${ids}-file`}
-              className="flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-gold-muted/60 bg-elevated/60 p-3 text-center text-sm text-muted-foreground transition-colors hover:border-gold peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight"
+              className="flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-tone/40 bg-elevated/60 p-3 text-center text-sm text-muted-foreground transition-colors hover:border-tone-text/80 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight"
             >
               {preview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={preview} alt="Selected photo preview" className="max-h-56 rounded-xl object-contain" />
               ) : (
                 <>
-                  <ImagePlus className="size-7 text-forest-foreground" aria-hidden />
+                  <ImagePlus className="size-7 text-tone-text" aria-hidden />
                   <span className="font-semibold text-foreground">Take or choose a photo</span>
                   <span className="text-xs">JPEG, PNG or WebP</span>
                 </>
               )}
-              {preview && <span className="text-xs text-gold-highlight">Tap to change</span>}
+              {preview && <span className="text-xs text-tone-text">Tap to change</span>}
             </label>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -226,7 +226,7 @@ function UploadDialog({ open, onOpenChange, userId, units, today }: { open: bool
                   key={p}
                   className={cn(
                     "flex h-11 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-highlight",
-                    pose === p ? "border-gold bg-gold/10 text-gold-highlight" : "border-border text-muted-foreground hover:text-foreground",
+                    pose === p ? "border-tone-text/80 bg-tone/10 text-tone-text" : "border-border text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <input type="radio" name="pose" value={p} checked={pose === p} onChange={() => setPose(p)} disabled={busy} className="sr-only" />
@@ -353,10 +353,10 @@ function AlignmentGuides() {
   return (
     <span aria-hidden className="pointer-events-none absolute inset-0" data-testid="photo-guides">
       {[33.333, 66.666].map((y) => (
-        <span key={`h${y}`} className="absolute inset-x-0 border-t border-dashed border-gold/60" style={{ top: `${y}%` }} />
+        <span key={`h${y}`} className="absolute inset-x-0 border-t border-dashed border-tone/60" style={{ top: `${y}%` }} />
       ))}
       {[33.333, 50, 66.666].map((x) => (
-        <span key={`v${x}`} className={cn("absolute inset-y-0 border-l border-dashed", x === 50 ? "border-gold" : "border-gold/60")} style={{ left: `${x}%` }} />
+        <span key={`v${x}`} className={cn("absolute inset-y-0 border-l border-dashed", x === 50 ? "border-tone-text/80" : "border-tone/60")} style={{ left: `${x}%` }} />
       ))}
     </span>
   );
@@ -399,7 +399,7 @@ function CompareDialog({ pair, units, onClose }: { pair: [ProgressPhotoView, Pro
               </label>
             </div>
             {differentPose && (
-              <p className="text-xs text-gold">
+              <p className="text-xs text-tone-text">
                 These photos are different poses ({cmp.before.pose} and {cmp.after.pose}), so they won&apos;t line up.
               </p>
             )}
@@ -448,7 +448,7 @@ function CompareDialog({ pair, units, onClose }: { pair: [ProgressPhotoView, Pro
                       {guides && <AlignmentGuides />}
                     </span>
                     <figcaption className="text-center text-xs sm:text-sm">
-                      <span className="block font-semibold uppercase tracking-wider text-gold-highlight">{label}</span>
+                      <span className="block font-semibold uppercase tracking-wider text-tone-text">{label}</span>
                       <span className="block text-muted-foreground">{formatDate(p.takenOn)}</span>
                       <span className="block text-muted-foreground">{p.weightKg != null ? formatWeight(p.weightKg, units) : "No weight"}</span>
                     </figcaption>
@@ -502,7 +502,7 @@ export function ProgressPhotos({
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="photos-title" className="flex items-center gap-2 font-display text-2xl font-bold uppercase">
-            <Camera className="size-5 text-forest-foreground" aria-hidden /> Progress photos
+            <Camera className="size-5 text-tone-text" aria-hidden /> Progress photos
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Lock className="size-3.5 text-gold" aria-hidden /> Stored privately; only your account can open them.
@@ -530,7 +530,7 @@ export function ProgressPhotos({
       </div>
 
       {comparing && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-muted/60 bg-gold/5 p-3" role="status">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tone/40 bg-tone/5 p-3" role="status">
           <p className="text-sm">
             Select two photos to compare <span className="text-muted-foreground">({selected.length}/2)</span>
           </p>
@@ -559,7 +559,7 @@ export function ProgressPhotos({
                   aria-label={`${comparing ? (isSelected ? "Deselect" : "Select") : "View"} ${p.pose} photo from ${formatDate(p.takenOn)}`}
                   className={cn(
                     "group relative block aspect-[3/4] w-full overflow-hidden rounded-xl border bg-elevated transition-[border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight active:scale-[0.98]",
-                    isSelected ? "border-gold ring-2 ring-gold" : "border-border hover:border-gold-muted",
+                    isSelected ? "border-tone-text/80 ring-2 ring-gold" : "border-border hover:border-tone/60",
                   )}
                 >
                   <PhotoImage photo={p} alt="" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
@@ -572,7 +572,7 @@ export function ProgressPhotos({
                       aria-hidden
                       className={cn(
                         "absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full border text-xs font-bold",
-                        isSelected ? "border-gold bg-gold text-black" : "border-white/70 bg-black/50 text-transparent",
+                        isSelected ? "border-tone-text/80 bg-tone-text text-black" : "border-white/70 bg-black/50 text-transparent",
                       )}
                     >
                       {isSelected ? order + 1 : <Check className="size-3" />}

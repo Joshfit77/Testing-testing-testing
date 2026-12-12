@@ -123,7 +123,7 @@ export function ChoiceRow({
       <button type="button" className="min-w-0 flex-1 rounded-xl px-3 py-2 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40" onClick={() => onPick(food)}>
         <span className="block text-sm font-semibold">
           {food.name}
-          {food.isEstimate && <span className="ml-1 text-xs font-normal text-gold">(typical values)</span>} <SourceBadge source={food.key} isEstimate={Boolean(food.isEstimate)} />
+          {food.isEstimate && <span className="ml-1 text-xs font-normal text-tone-text">(typical values)</span>} <SourceBadge source={food.key} isEstimate={Boolean(food.isEstimate)} />
           {badge}
         </span>
         {food.detail && <span className="block text-xs text-muted-foreground">{food.detail}</span>}
@@ -153,7 +153,7 @@ const TAB_IDS = ["recent", "search", "scan", "saved", "favorites", "mine", "manu
 const TAB_CLASS = "grow shrink-0";
 /** The big logging tiles on the diary's first screen. */
 const TILE_CLASS =
-  "h-auto min-h-[4.75rem] w-full flex-col gap-1.5 whitespace-normal rounded-2xl border-border bg-card px-1 py-3 text-center text-sm hover:border-gold-muted [&_svg]:size-6 [&_svg]:text-gold";
+  "h-auto min-h-[4.75rem] w-full flex-col gap-1.5 whitespace-normal rounded-2xl border-border bg-card px-1 py-3 text-center text-sm hover:border-tone/60 [&_svg]:size-6 [&_svg]:text-tone-text";
 
 export function AddFoodDialog({
   date,
@@ -583,7 +583,7 @@ export function AddFoodDialog({
                         ))}
                       </ul>
                       <p className="mt-2 text-xs text-muted-foreground">One tap adds one serving to the meal chosen above.</p>
-                      <Link href="/nutrition/saved-meals" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
+                      <Link href="/nutrition/saved-meals" className="inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline">
                         More servings, another day, or manage saved meals
                       </Link>
                     </section>
@@ -681,7 +681,7 @@ export function AddFoodDialog({
                       <details className="group rounded-xl border border-border" data-testid="browse-by-type">
                         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                           Browse by type
-                          <ChevronDown className="size-4 shrink-0 text-gold transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+                          <ChevronDown className="size-4 shrink-0 text-tone-text transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
                         </summary>
                         <section aria-label="Browse by type" className="flex flex-wrap gap-1.5 border-t border-border p-3">
                           {categories.map((c, i) => (
@@ -693,7 +693,7 @@ export function AddFoodDialog({
                                 setQ("");
                                 setResults([]);
                               }}
-                              className="min-h-11 rounded-full border border-border bg-elevated/60 px-3 py-1.5 text-sm hover:border-gold-muted hover:text-gold-highlight"
+                              className="min-h-11 rounded-full border border-border bg-elevated/60 px-3 py-1.5 text-sm hover:border-tone/60 hover:text-tone-text"
                             >
                               {c}
                             </button>
@@ -802,7 +802,7 @@ export function AddFoodDialog({
                         </div>
                       ))}
                     </div>
-                    {mismatch && <p className="text-xs text-gold">Heads up: these macros add up to about {macroCalories} kcal.</p>}
+                    {mismatch && <p className="text-xs text-tone-text">Heads up: these macros add up to about {macroCalories} kcal.</p>}
                     <label className="flex items-center gap-2 text-sm">
                       <input type="checkbox" checked={manual.isEstimate} onChange={(e) => setManual({ ...manual, isEstimate: e.target.checked })} className="size-5 accent-gold" />
                       These values are my estimate (not from a label)
@@ -890,7 +890,7 @@ export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: nu
   return (
     <div className="space-y-3">
       <p className="flex items-baseline gap-2 text-body">
-        <Droplets className="size-5 shrink-0 self-center text-steel" aria-hidden />
+        <Droplets className="size-5 shrink-0 self-center text-tone-text" aria-hidden />
         <span className="font-semibold">Water</span>
         <span className="ml-auto font-display text-xl font-bold tabular-nums" data-testid="water-total">
           {water.total} <span className="text-sm font-medium text-muted-foreground">{goalMl ? `of ${water.goal} L` : "L"}</span>
@@ -898,7 +898,7 @@ export function WaterCard({ date, totalMl, goalMl }: { date: string; totalMl: nu
       </p>
       {goalMl ? (
         <div role="progressbar" aria-label="Water intake" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-elevated">
-          <div className="h-full rounded-full bg-steel transition-[width]" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-tone transition-[width]" style={{ width: `${pct}%` }} />
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
@@ -928,7 +928,7 @@ export function GoalsForm({ goals }: { goals: { calories: number; protein_g: num
   const g = goals ?? { calories: 2200, protein_g: 140, carbs_g: 230, fat_g: 70, water_ml: 2500, is_estimate: true };
   return (
     <form action={action} className="space-y-3" key={JSON.stringify(goals)}>
-      {goals?.is_estimate && <p className="text-xs text-gold">These targets are estimates based on bodyweight and goal — adjust them to suit you.</p>}
+      {goals?.is_estimate && <p className="text-xs text-tone-text">These targets are estimates based on bodyweight and goal — adjust them to suit you.</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {(
           [

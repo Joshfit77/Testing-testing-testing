@@ -32,7 +32,7 @@ export default async function HabitProgramPage({ params, searchParams }: { param
       <BackLink href="/train/habits">Habit programs</BackLink>
       <PageHeader eyebrow={`${program.days} days · ${program.schedule}`} title={program.name} description={program.summary} />
       {program.needsProfessionalReview && (
-        <p className="rounded-xl border border-gold/40 p-3 text-sm" data-testid="review-flag">
+        <p className="rounded-xl border border-tone/40 p-3 text-sm" data-testid="review-flag">
           Not yet reviewed by a {program.needsProfessionalReview.who.toLowerCase()}. {program.needsProfessionalReview.why}
         </p>
       )}
@@ -75,7 +75,7 @@ export default async function HabitProgramPage({ params, searchParams }: { param
         ) : (
           <div className={card} data-testid="habit-locked">
             <p className="font-semibold">Included with Pro All Access</p>
-            <Link href="/profile/billing" className="mt-2 inline-flex min-h-11 items-center font-semibold text-gold-highlight underline-offset-4 hover:underline">
+            <Link href="/profile/billing" className="mt-2 inline-flex min-h-11 items-center font-semibold text-tone-text underline-offset-4 hover:underline">
               See plans
             </Link>
           </div>
@@ -100,13 +100,13 @@ export default async function HabitProgramPage({ params, searchParams }: { param
   return (
     <div className="space-y-5">
       {header}
-      <section className="bg-card-gradient rounded-2xl border border-gold/40 p-5" data-testid="habit-progress">
+      <section className="bg-card-gradient rounded-2xl border border-tone/40 p-5" data-testid="habit-progress">
         <p className="text-sm text-muted-foreground">
           Day {day} of {program.days} · Week {week.week}: {week.title}
         </p>
-        <p className="mt-1 font-display text-2xl font-bold text-gold-highlight">{pct}% of activities so far</p>
+        <p className="mt-1 font-display text-2xl font-bold text-tone-text">{pct}% of activities so far</p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-elevated" aria-hidden>
-          <span className="block h-full bg-gold" style={{ width: `${pct}%` }} />
+          <span className="block h-full bg-tone-text" style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-2 text-sm">{week.objective}</p>
       </section>

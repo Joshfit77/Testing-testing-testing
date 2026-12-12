@@ -86,7 +86,9 @@ export function MainHeader({ title, subtitle, right, className }: { title: React
           <ProfileButton className="hidden md:inline-flex" />
         </div>
       </div>
-      {subtitle && <div className="mt-0.5 text-body text-muted-foreground">{subtitle}</div>}
+      {/* The section's colour under the title: steel for Train, green for Nutrition, gold for Faith and Home. */}
+      <span className="tone-rule mt-1 block w-10" aria-hidden data-testid="section-rule" />
+      {subtitle && <div className="mt-1.5 text-body text-muted-foreground">{subtitle}</div>}
     </header>
   );
 }

@@ -170,7 +170,7 @@ export function FoodPickerDialog({
             </TabsContent>
             <TabsContent value="mine">
               {manualHint && (
-                <p role="status" className="mb-2 rounded-xl border border-gold-muted/60 bg-card px-3 py-2 text-sm">
+                <p role="status" className="mb-2 rounded-xl border border-tone/40 bg-card px-3 py-2 text-sm">
                   To use a food that isn&apos;t in the database, save it under My foods on the Food screen (with the values from its label), then pick it here.
                 </p>
               )}

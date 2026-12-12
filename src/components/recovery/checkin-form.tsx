@@ -24,7 +24,7 @@ export function CheckinForm({ needsConsent }: { needsConsent: boolean }) {
             {[1, 2, 3, 4, 5].map((n) => (
               <label key={n} className="cursor-pointer">
                 <input type="radio" name={s.name} value={n} defaultChecked={n === 3} className="peer sr-only" />
-                <span className="flex h-11 items-center justify-center rounded-xl border border-border bg-elevated text-sm font-semibold peer-checked:border-gold peer-checked:bg-gold/15 peer-checked:text-gold-highlight peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
+                <span className="flex h-11 items-center justify-center rounded-xl border border-border bg-elevated text-sm font-semibold peer-checked:border-tone-text/80 peer-checked:bg-tone/15 peer-checked:text-tone-text peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
                   {n}
                 </span>
               </label>

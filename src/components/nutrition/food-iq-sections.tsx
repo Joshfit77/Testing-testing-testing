@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const BAND_STYLE: Record<Band, string> = {
   excellent: "text-success-foreground border-success-foreground/60",
   good: "text-[#9fd68a] border-[#9fd68a]/60",
-  moderate: "text-gold border-gold/60",
+  moderate: "text-tone-text border-tone/60",
   poor: "text-[#e9a066] border-[#e9a066]/60",
   very_poor: "text-destructive-foreground border-destructive-foreground/60",
 };
@@ -80,14 +80,14 @@ export function FoodIqSummary({
   unknown?: string[];
 }) {
   return (
-    <section aria-labelledby="fiq-title" className="space-y-3 rounded-2xl border border-gold-muted/60 bg-card-gradient p-4" data-testid="food-iq-summary">
+    <section aria-labelledby="fiq-title" className="space-y-3 rounded-2xl border border-tone/40 bg-card-gradient p-4" data-testid="food-iq-summary">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* With the rating switched off, the heading says what is shown (strengths and what to watch), not a score. */}
-        <h2 id="fiq-title" className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.14em] text-gold">
+        <h2 id="fiq-title" className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.14em] text-tone-text">
           {enabled ? NUTRITION_FEATURE_TITLE : "At a glance"}
         </h2>
         {enabled && score.status === "scored" && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-gold-muted/60 px-2 py-0.5 text-xs font-semibold text-champagne" data-testid="food-iq-experimental">
+          <span className="inline-flex items-center gap-1 rounded-full border border-tone/40 px-2 py-0.5 text-xs font-semibold text-champagne" data-testid="food-iq-experimental">
             <FlaskConical className="size-3" aria-hidden /> Experimental · not yet reviewed
           </span>
         )}
@@ -165,7 +165,7 @@ export function FoodIqBreakdown({ score }: { score: FoodIqScore }) {
           ))}
         </ul>
         {score.assumptions.length > 0 && (
-          <ul className="space-y-1 text-xs text-gold" data-testid="food-iq-assumptions">
+          <ul className="space-y-1 text-xs text-tone-text" data-testid="food-iq-assumptions">
             {score.assumptions.map((a) => (
               <li key={a}>{a}</li>
             ))}
@@ -182,7 +182,7 @@ export function FoodIqBreakdown({ score }: { score: FoodIqScore }) {
 const EVIDENCE_STYLE: Record<EvidenceClass, string> = {
   regulatory: "border-destructive-foreground/60 text-destructive-foreground",
   established: "border-[#e9a066]/60 text-[#e9a066]",
-  mixed: "border-gold/60 text-gold",
+  mixed: "border-tone/60 text-tone-text",
   no_concern: "border-success-foreground/60 text-success-foreground",
   insufficient: "border-border text-muted-foreground",
 };
@@ -216,7 +216,7 @@ export function IngredientAlertsSection({
   source?: "product" | "label";
 }) {
   return (
-    <section aria-labelledby="alerts-title" className="space-y-3 rounded-2xl border border-gold-muted/60 bg-card p-4" data-testid="ingredient-alerts">
+    <section aria-labelledby="alerts-title" className="space-y-3 rounded-2xl border border-tone/40 bg-card p-4" data-testid="ingredient-alerts">
       <h2 id="alerts-title" className="font-display text-lg">
         Ingredients worth knowing about
       </h2>
@@ -269,7 +269,7 @@ export function IngredientAlertsSection({
               </p>
               {(a.regulatory || a.concern || a.affected || a.dose || a.sources.length > 0) && (
                 <details className="mt-1 text-sm" open>
-                  <summary className="cursor-pointer text-gold-highlight">What regulators and the evidence say</summary>
+                  <summary className="cursor-pointer text-tone-text">What regulators and the evidence say</summary>
                   <dl className="mt-1 space-y-1">
                     {a.regulatory && (
                       <div>
@@ -379,14 +379,14 @@ export function MacroAnalysis({ p, classes }: { p: QualityProduct; classes: Nutr
 /** Pro: the product against the member's own targets, separate from the general rating. */
 export function FitsYourGoals({ fit, allowed, hasAi, scoreShown = true }: { fit: GoalFit | null; allowed: boolean; hasAi: boolean; /** The 0–100 rating is shown on this page. */ scoreShown?: boolean }) {
   return (
-    <section aria-labelledby="fits-title" className="space-y-3 rounded-2xl border border-gold-muted/60 bg-card p-4" data-testid="fits-your-goals">
-      <h2 id="fits-title" className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.14em] text-gold">
+    <section aria-labelledby="fits-title" className="space-y-3 rounded-2xl border border-tone/40 bg-card p-4" data-testid="fits-your-goals">
+      <h2 id="fits-title" className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.14em] text-tone-text">
         <Target className="size-4" aria-hidden /> Fits your goals
       </h2>
       {!allowed || !fit ? (
         <p className="text-sm text-muted-foreground">
           See how a serving counts toward your own calorie, protein, carb, fat, fibre and sodium targets, and whether it suits your diet style. Included with Pro.{" "}
-          <Link href="/profile/billing" className="font-semibold text-gold-highlight underline">
+          <Link href="/profile/billing" className="font-semibold text-tone-text underline">
             See plans
           </Link>
         </p>
@@ -406,7 +406,7 @@ export function FitsYourGoals({ fit, allowed, hasAi, scoreShown = true }: { fit:
                   </p>
                   {r.pct != null && (
                     <div className="mt-1 h-1.5 rounded-full bg-elevated" aria-hidden>
-                      <div className={cn("h-1.5 rounded-full", r.key === "sodium" ? "bg-[#e9a066]" : "bg-gold")} style={{ width: `${Math.min(100, r.pct)}%` }} />
+                      <div className={cn("h-1.5 rounded-full", r.key === "sodium" ? "bg-[#e9a066]" : "bg-tone-text")} style={{ width: `${Math.min(100, r.pct)}%` }} />
                     </div>
                   )}
                 </div>

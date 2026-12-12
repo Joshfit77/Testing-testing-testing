@@ -57,7 +57,7 @@ export default async function SleepEnergyPage() {
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Nothing to estimate from yet: no night is logged for this morning and there is no typical or chosen wake time. Log last night, or set a wake time under{" "}
-            <Link href="/progress/sleep/schedule" className="font-semibold text-gold-highlight underline">
+            <Link href="/progress/sleep/schedule" className="font-semibold text-tone-text underline">
               Sleep schedule
             </Link>
             , and the hour-by-hour estimate appears here. A curve drawn from an assumed wake time would be a guess, not an estimate from your data.
@@ -83,7 +83,7 @@ export default async function SleepEnergyPage() {
                 {formatClock(p.minute)}: {p.level === null ? "asleep" : `${p.level} out of 100`}
               </span>
               <span aria-hidden className="flex w-full flex-1 items-end">
-                <span data-testid="energy-bar" className={cn("w-full rounded-t", p.level === null ? "bg-elevated" : p.level >= 80 ? "bg-gold-gradient" : p.level >= 65 ? "bg-champagne" : "bg-bronze")} style={{ height: `${p.level === null ? 4 : Math.max(6, p.level)}%` }} />
+                <span data-testid="energy-bar" className={cn("w-full rounded-t", p.level === null ? "bg-elevated" : p.level >= 80 ? "bg-tone-gradient" : p.level >= 65 ? "bg-tone/45" : "bg-bronze")} style={{ height: `${p.level === null ? 4 : Math.max(6, p.level)}%` }} />
               </span>
               <span aria-hidden className="h-3 whitespace-nowrap text-[0.625rem] leading-3 text-muted-foreground">
                 {p.minute % 360 === 0 ? formatClock(p.minute).replace(":00", "") : ""}
@@ -117,11 +117,11 @@ export default async function SleepEnergyPage() {
           {reported.map(([k, v]) => (
             <div key={k} className="rounded-xl bg-elevated p-3">
               <dt className="text-xs text-muted-foreground">{RATING_LABELS[k].label}</dt>
-              <dd className="font-display text-2xl font-bold text-gold-highlight">{v === null ? "—" : `${v}/5`}</dd>
+              <dd className="font-display text-2xl font-bold text-tone-text">{v === null ? "—" : `${v}/5`}</dd>
             </div>
           ))}
         </dl>
-        <Link href={`/progress/sleep/checkin?day=${today}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
+        <Link href={`/progress/sleep/checkin?day=${today}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline">
           Update today&apos;s check-in
         </Link>
       </section>

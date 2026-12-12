@@ -9,8 +9,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-gold-gradient text-primary-foreground shadow-bronze hover:brightness-105",
-        secondary: "bg-elevated text-foreground border border-border hover:border-gold-muted hover:bg-[#252525]",
-        outline: "border border-gold/80 text-gold-highlight hover:bg-gold/10",
+        secondary: "bg-elevated text-foreground border border-border hover:border-tone/60 hover:bg-[#252525]",
+        outline: "border border-tone-text/80 text-tone-text hover:bg-tone/10",
         ghost: "text-muted-foreground hover:bg-elevated hover:text-foreground",
         destructive: "bg-destructive-solid text-white hover:brightness-110",
         link: "text-gold-highlight underline-offset-4 hover:underline px-0",

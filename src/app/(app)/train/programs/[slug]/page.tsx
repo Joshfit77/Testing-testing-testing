@@ -139,7 +139,7 @@ export default async function ProgramDetailPage({
       )}
 
       <header className="bg-card-gradient rounded-3xl border border-border p-5 md:p-8">
-        <p className="text-sm font-semibold text-gold">
+        <p className="text-sm font-semibold text-tone-text">
           {(categoryRes.data?.name as string) ?? (program.source === "ai" ? "AI-generated" : "Personal program")}
         </p>
         <h1 className="mt-2 font-display text-4xl font-bold uppercase leading-none md:text-5xl">{program.name}</h1>
@@ -151,7 +151,7 @@ export default async function ProgramDetailPage({
               <p>{lead}</p>
               {rest && (
                 <details className="group">
-                  <summary className="inline-flex min-h-11 cursor-pointer list-none items-center font-semibold text-gold-highlight [&::-webkit-details-marker]:hidden">
+                  <summary className="inline-flex min-h-11 cursor-pointer list-none items-center font-semibold text-tone-text [&::-webkit-details-marker]:hidden">
                     <span className="group-open:hidden">More</span>
                     <span className="hidden group-open:inline">Less</span>
                   </summary>
@@ -191,7 +191,7 @@ export default async function ProgramDetailPage({
       {retirement && replacement && (
         <Notice>
           <strong>Retired from the library:</strong>{" "}
-          <Link href={`/train/programs/${replacement.slug}`} className="font-semibold text-gold-highlight underline underline-offset-4">
+          <Link href={`/train/programs/${replacement.slug}`} className="font-semibold text-tone-text underline underline-offset-4">
             {replacement.name}
           </Link>{" "}
           covers {retirement.reason}{" "}
@@ -201,7 +201,7 @@ export default async function ProgramDetailPage({
 
       {program.needs_specialist_review && (
         <Notice tone="warning">
-          <ShieldAlert className="mr-1 inline size-4 text-gold" aria-hidden /> <strong>Not yet reviewed by a qualified coach.</strong> This is specialist
+          <ShieldAlert className="mr-1 inline size-4 text-tone-text" aria-hidden /> <strong>Not yet reviewed by a qualified coach.</strong> This is specialist
           programming ({program.low_impact ? "active aging" : "competition or combat preparation"}). It follows published methods but hasn&apos;t been checked
           by a qualified coach{program.low_impact ? " or physiotherapist" : ""} yet — work with one if you can.
         </Notice>
@@ -210,7 +210,7 @@ export default async function ProgramDetailPage({
       <section className="grid gap-4 md:grid-cols-2" aria-label="Equipment and completion">
         <div className="rounded-2xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-            <Dumbbell className="size-4 text-gold" aria-hidden /> Equipment needed
+            <Dumbbell className="size-4 text-tone-text" aria-hidden /> Equipment needed
           </h2>
           {program.equipment.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{equipmentSummary(program.equipment)}</p>}
           {program.equipment.length > 0 && (
@@ -225,7 +225,7 @@ export default async function ProgramDetailPage({
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-            <Flag className="size-4 text-gold" aria-hidden /> To complete it
+            <Flag className="size-4 text-tone-text" aria-hidden /> To complete it
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">{completionText}</p>
           {userProgram && (
@@ -250,13 +250,13 @@ export default async function ProgramDetailPage({
       <section className="grid gap-4 md:grid-cols-3" aria-label="Program guidance">
         <div className="rounded-2xl border border-border bg-card p-5 md:col-span-1">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-            <TrendingUp className="size-4 text-gold" aria-hidden /> Progression
+            <TrendingUp className="size-4 text-tone-text" aria-hidden /> Progression
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">{program.progression}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-            <Flame className="size-4 text-gold" aria-hidden /> Warm-up
+            <Flame className="size-4 text-tone-text" aria-hidden /> Warm-up
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {program.warmup.map((w) => (
@@ -266,7 +266,7 @@ export default async function ProgramDetailPage({
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-            <Snowflake className="size-4 text-gold" aria-hidden /> Cooldown
+            <Snowflake className="size-4 text-tone-text" aria-hidden /> Cooldown
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {program.cooldown.map((w) => (
@@ -281,7 +281,7 @@ export default async function ProgramDetailPage({
           {seed?.instructions?.length ? (
             <div className="rounded-2xl border border-border bg-card p-5">
               <h2 className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-                <CheckCircle2 className="size-4 text-gold" aria-hidden /> Before you start
+                <CheckCircle2 className="size-4 text-tone-text" aria-hidden /> Before you start
               </h2>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                 {seed.instructions.map((i) => (
@@ -293,7 +293,7 @@ export default async function ProgramDetailPage({
           {seed?.milestones?.length ? (
             <div className="rounded-2xl border border-border bg-card p-5">
               <h2 className="flex items-center gap-2 font-display text-lg font-semibold uppercase">
-                <Flag className="size-4 text-gold" aria-hidden /> Weekly milestones
+                <Flag className="size-4 text-tone-text" aria-hidden /> Weekly milestones
               </h2>
               <ol className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {seed.milestones.map((m, i) => (
@@ -330,7 +330,7 @@ export default async function ProgramDetailPage({
                 className={cn(
                   // relative: keeps the sr-only "Week" inside the scrolling bar (an absolute box placed by the page widened it).
                   "relative flex size-11 shrink-0 items-center justify-center rounded-xl border text-sm font-semibold",
-                  w.week_number === weekNumber ? "border-gold bg-gold/10 text-gold-highlight" : "border-border text-muted-foreground hover:text-foreground",
+                  w.week_number === weekNumber ? "border-tone-text/80 bg-tone/10 text-tone-text" : "border-border text-muted-foreground hover:text-foreground",
                 )}
               >
                 <span className="sr-only">Week </span>
@@ -345,10 +345,10 @@ export default async function ProgramDetailPage({
             const exs = exercisesByDay.get(d.id) ?? [];
             const isNext = isActive && userProgram?.current_week === weekNumber && userProgram?.current_day === d.day_number;
             return (
-              <li key={d.id} className={cn("rounded-2xl border bg-card p-5", isNext ? "border-gold-muted" : "border-border")}>
+              <li key={d.id} className={cn("rounded-2xl border bg-card p-5", isNext ? "border-tone/60" : "border-border")}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-gold">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-tone-text">
                       Day {d.day_number}
                       {isNext && " · Up next"}
                     </p>
@@ -371,10 +371,10 @@ export default async function ProgramDetailPage({
                     {exs.map((e) => (
                       <li key={e.id} className="py-3">
                         <div className="flex items-start justify-between gap-3">
-                          <Link href={`/train/exercises/${e.exercise?.slug}`} className="-my-2.5 inline-block py-2.5 font-semibold hover:text-gold-highlight">
+                          <Link href={`/train/exercises/${e.exercise?.slug}`} className="-my-2.5 inline-block py-2.5 font-semibold hover:text-tone-text">
                             {e.exercise?.name}
                           </Link>
-                          <span className="shrink-0 font-display text-base font-semibold text-gold-highlight">
+                          <span className="shrink-0 font-display text-base font-semibold text-tone-text">
                             {e.sets} × {e.reps ?? (e.duration_seconds ? formatDuration(e.duration_seconds) : "")}
                           </span>
                         </div>

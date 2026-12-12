@@ -58,8 +58,8 @@ export default async function RecipesPage() {
           <ul className="space-y-2">
             {recipes.map((r) => (
               <li key={r.id}>
-                <Link href={`/nutrition/recipes/${r.id}`} className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted">
-                  <CookingPot className="size-5 shrink-0 text-forest-foreground" aria-hidden />
+                <Link href={`/nutrition/recipes/${r.id}`} className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-tone/60">
+                  <CookingPot className="size-5 shrink-0 text-tone-text" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{r.name}</span>
                     <span className="block text-sm text-muted-foreground">
@@ -86,7 +86,7 @@ export default async function RecipesPage() {
         <ul className="grid gap-2 sm:grid-cols-2">
           {app.map((r) => (
             <li key={r.slug}>
-              <Link href={`/nutrition/recipes/app/${r.slug}`} className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted">
+              <Link href={`/nutrition/recipes/app/${r.slug}`} className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-tone/60">
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
                     {r.name} <Badge variant="secondary">App-made</Badge>

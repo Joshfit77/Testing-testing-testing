@@ -67,7 +67,7 @@ function NumberCell({
         if (n != null || next === "") onCommit(n);
       }}
       className={cn(
-        "h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-2 text-center text-base font-semibold tabular-nums focus-visible:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
+        "h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-2 text-center text-base font-semibold tabular-nums focus-visible:border-tone-text/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40",
         className,
       )}
     />
@@ -90,7 +90,7 @@ function Stopwatch({ onStop, label }: { onStop: (seconds: number) => void; label
         onStop(elapsed);
         setStartedAt(null);
       }}
-      className="flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-gold/15 text-sm font-semibold tabular-nums text-gold-highlight"
+      className="flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-tone/15 text-sm font-semibold tabular-nums text-tone-text"
       aria-label={`Stop timer for ${label} at ${elapsed} seconds`}
     >
       <Pause className="size-3.5" aria-hidden /> {formatDuration(elapsed)}
@@ -190,14 +190,14 @@ function SetRow({
     >
       {set.isDrop ? (
         // A drop set stays a drop set (removing it is in the set menu); it is never turned into a warm-up.
-        <span className="flex h-11 items-center justify-center text-sm font-bold text-gold" aria-label={`${label}: drop set`} title="Drop set: no rest after the set before it">
+        <span className="flex h-11 items-center justify-center text-sm font-bold text-tone-text" aria-label={`${label}: drop set`} title="Drop set: no rest after the set before it">
           D
         </span>
       ) : (
         <button
           type="button"
           onClick={() => update({ isWarmup: !set.isWarmup })}
-          className={cn("h-11 rounded-lg text-sm font-bold", set.isWarmup ? "text-gold" : "text-muted-foreground")}
+          className={cn("h-11 rounded-lg text-sm font-bold", set.isWarmup ? "text-tone-text" : "text-muted-foreground")}
           aria-label={set.isWarmup ? `${label}: warm-up set. Mark as working set` : `${label}: working set. Mark as warm-up`}
           title="Tap to toggle warm-up"
         >
@@ -274,7 +274,7 @@ function SetRow({
           title={!set.completed && !setCanComplete(exercise, set) ? `Enter ${exercise.usesDistance ? "the distance" : exercise.isTimed ? "the seconds" : "reps"} first` : undefined}
           className={cn(
             "flex size-11 items-center justify-center rounded-lg border transition-colors",
-            set.completed ? "border-success bg-success text-white" : "border-border bg-elevated text-muted-foreground hover:border-gold-muted",
+            set.completed ? "border-success bg-success text-white" : "border-border bg-elevated text-muted-foreground hover:border-tone/60",
             !set.completed && !setCanComplete(exercise, set) && "opacity-40",
           )}
         >
@@ -359,12 +359,12 @@ export function ExerciseCard({
   const inSuperset = Boolean(superset?.letter);
   return (
     <section
-      className={cn("rounded-2xl border border-border bg-card p-4", inSuperset && "border-l-4 border-l-gold", current && "border-gold-muted")}
+      className={cn("rounded-2xl border border-border bg-card p-4", inSuperset && "border-l-4 border-l-gold", current && "border-tone/60")}
       aria-labelledby={`ex-${exercise.id}`}
       data-superset={superset?.letter ?? undefined}
     >
       {inSuperset && (
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-tone-text">
           Superset {superset!.letter} · {superset!.position + 1} of {superset!.size}
           <span className="font-normal normal-case tracking-normal text-muted-foreground"> — alternate sets, rest after each round</span>
         </p>
@@ -373,23 +373,23 @@ export function ExerciseCard({
         <ExerciseDemoMini slug={exercise.slug} name={exercise.name} animate={current} className="h-[60px] w-20" />
         <div className="min-w-0 flex-1">
           <h3 id={`ex-${exercise.id}`} className="font-display text-lg font-semibold uppercase leading-tight [overflow-wrap:anywhere]">
-            <Link href={`/train/exercises/${exercise.slug}?from=workout`} className="hover:text-gold-highlight">
+            <Link href={`/train/exercises/${exercise.slug}?from=workout`} className="hover:text-tone-text">
               {exercise.name}
             </Link>
           </h3>
           {exercise.substitutedFromName && <p className="text-xs text-muted-foreground">Substituted for {exercise.substitutedFromName}</p>}
           <p className="text-xs text-muted-foreground">
-            {targetText && <span className="text-gold-highlight">Target {targetText} · </span>}
+            {targetText && <span className="text-tone-text">Target {targetText} · </span>}
             {done}/{exercise.sets.length} sets · rest {exercise.restSeconds}s{inSuperset && superset!.position < superset!.size - 1 ? " after the round" : ""}
           </p>
           {lastTime && (
             <p className="mt-0.5 flex items-center gap-1 text-xs text-foreground/85" data-testid="last-time">
-              <History className="size-3.5 shrink-0 text-gold" aria-hidden /> {lastTime}
+              <History className="size-3.5 shrink-0 text-tone-text" aria-hidden /> {lastTime}
             </p>
           )}
           {coachTarget && (
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-gold-highlight" data-testid="coach-target">
-              <Crosshair className="size-3.5 shrink-0 text-gold" aria-hidden /> {coachTarget}
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-tone-text" data-testid="coach-target">
+              <Crosshair className="size-3.5 shrink-0 text-tone-text" aria-hidden /> {coachTarget}
             </p>
           )}
           {firstTime && !coachTarget && !lastTime && <p className="mt-0.5 text-xs text-foreground/85" data-testid="first-time-tip">{firstTimeTip(exercise)}</p>}
@@ -457,7 +457,7 @@ export function ExerciseCard({
           <Fragment key={s.id}>
             <SetRow exercise={exercise} set={s} index={i} units={units} dispatch={dispatch} showComplete={showComplete} isNext={s.id === nextSetId} />
             {loaded && weightAsk === s.id && !s.completed && !exercise.noWeightConfirmed && (
-              <li className="space-y-2 rounded-xl border border-gold-muted bg-gold/10 p-3 text-sm" role="alert" data-testid="weight-first-row">
+              <li className="space-y-2 rounded-xl border border-tone/60 bg-tone/10 p-3 text-sm" role="alert" data-testid="weight-first-row">
                 <p>
                   <span className="font-semibold">How much weight?</span> Enter it for this set, then tick it done. We never guess a weight for you.
                 </p>

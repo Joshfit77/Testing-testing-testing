@@ -74,7 +74,7 @@ export default async function CompareProductsPage({ searchParams }: { searchPara
           <Notice tone={cmp.ok ? "info" : "warning"}>{cmp.reason}</Notice>
           <CompareTable a={pa.quality} b={pb.quality} scores={foodIqScoreEnabled() ? [scoreFoodIq(pa.quality), scoreFoodIq(pb.quality)] : undefined} />
           <p className="text-sm">
-            <Link href={`/nutrition/product/${pb.quality.code}`} className="text-gold-highlight underline">
+            <Link href={`/nutrition/product/${pb.quality.code}`} className="text-tone-text underline">
               Open {pb.quality.name}
             </Link>
           </p>

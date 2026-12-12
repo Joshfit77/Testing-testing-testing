@@ -17,7 +17,7 @@ function Rating({ name, value }: { name: RatingField; value: number | null }) {
           <label key={n} className="cursor-pointer">
             <input type="radio" name={name} value={n} defaultChecked={value === n} className="peer sr-only" />
             {n === 1 ? <span className="sr-only">({r.low}) </span> : n === 5 ? <span className="sr-only">({r.high}) </span> : null}
-            <span className="flex h-11 items-center justify-center rounded-xl border border-border bg-elevated text-sm font-semibold peer-checked:border-gold peer-checked:bg-gold/15 peer-checked:text-gold-highlight peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
+            <span className="flex h-11 items-center justify-center rounded-xl border border-border bg-elevated text-sm font-semibold peer-checked:border-tone-text/80 peer-checked:bg-tone/15 peer-checked:text-tone-text peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
               {n}
             </span>
           </label>
@@ -39,7 +39,7 @@ function YesNo({ name, label, value }: { name: string; label: string; value: boo
         {(["yes", "no"] as const).map((v) => (
           <label key={v} className="cursor-pointer">
             <input type="radio" name={name} value={v} defaultChecked={value === (v === "yes")} className="peer sr-only" />
-            <span className="flex h-10 min-w-14 items-center justify-center rounded-xl border border-border bg-elevated px-3 text-sm font-semibold capitalize peer-checked:border-gold peer-checked:bg-gold/15 peer-checked:text-gold-highlight peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
+            <span className="flex h-10 min-w-14 items-center justify-center rounded-xl border border-border bg-elevated px-3 text-sm font-semibold capitalize peer-checked:border-tone-text/80 peer-checked:bg-tone/15 peer-checked:text-tone-text peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
               {v}
             </span>
           </label>
@@ -72,7 +72,7 @@ export function SleepCheckinForm({ day, checkin, returnTo }: { day: string; chec
         <input type="hidden" name="stress" value={checkin?.stress ?? ""} />
         <p className="text-sm text-muted-foreground" data-testid="from-daily-checkin">
           Sleep quality, morning energy and stress come from your{" "}
-          <a href="/train/recovery" className="font-semibold text-gold-highlight underline-offset-4 hover:underline">
+          <a href="/train/recovery" className="font-semibold text-tone-text underline-offset-4 hover:underline">
             daily check-in
           </a>
           {checkin?.sleep_quality ? `: sleep ${checkin.sleep_quality}/5${checkin.energy_morning ? `, energy ${checkin.energy_morning}/5` : ""}${checkin.stress ? `, stress ${checkin.stress}/5` : ""}.` : "."}
@@ -132,7 +132,7 @@ export function SleepCheckinForm({ day, checkin, returnTo }: { day: string; chec
           <legend className="mb-2 text-sm font-semibold">Anything that disturbed you</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {DISTURBANCES.map((d) => (
-              <label key={d} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-elevated px-3 text-sm has-[:checked]:border-gold has-[:checked]:bg-gold/15">
+              <label key={d} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-elevated px-3 text-sm has-[:checked]:border-tone-text/80 has-[:checked]:bg-tone/15">
                 <input type="checkbox" name="disturbances" value={d} defaultChecked={checkin?.disturbances.includes(d) ?? false} className="size-4 accent-gold" />
                 {DISTURBANCE_LABELS[d]}
               </label>

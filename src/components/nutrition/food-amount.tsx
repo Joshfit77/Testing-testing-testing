@@ -225,7 +225,7 @@ export function AmountPicker({
           </p>
         )}
       </section>
-      {food.note && <p className="text-xs text-gold">{food.note}</p>}
+      {food.note && <p className="text-xs text-tone-text">{food.note}</p>}
       {food.kind === "off" && (
         <p className="text-xs text-muted-foreground" data-testid="off-amount-credit">
           Product data from{" "}

@@ -48,7 +48,7 @@ function Segmented<T extends string>({
             key={o.value}
             className={cn(
               "flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-highlight",
-              value === o.value ? "bg-gold-gradient text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              value === o.value ? "bg-tone-gradient text-primary-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />
@@ -158,7 +158,7 @@ export function ActivityForm({ mode, initial, today }: { mode: "create" | "edit"
                 type="button"
                 aria-pressed={unit === u}
                 onClick={() => setUnit(u)}
-                className={cn("relative min-h-9 min-w-11 rounded-lg px-2 text-sm font-semibold after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']", unit === u ? "bg-gold-gradient text-primary-foreground" : "text-muted-foreground")}
+                className={cn("relative min-h-9 min-w-11 rounded-lg px-2 text-sm font-semibold after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']", unit === u ? "bg-tone-gradient text-primary-foreground" : "text-muted-foreground")}
               >
                 {u}
               </button>
@@ -209,7 +209,7 @@ export function ActivityForm({ mode, initial, today }: { mode: "create" | "edit"
 
       <p className="rounded-xl border border-border bg-elevated px-4 py-3 text-sm" aria-live="polite" data-testid="pace-preview">
         <span className="text-muted-foreground">Average moving pace: </span>
-        <span className="font-semibold text-gold-highlight">{preview ?? "enter a distance and time"}</span>
+        <span className="font-semibold text-tone-text">{preview ?? "enter a distance and time"}</span>
       </p>
 
       <div className="space-y-1.5">

@@ -148,13 +148,13 @@ export function ExerciseIllustration({
       {state === "error" &&
         (controls ? (
           <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center" data-testid="demo-error">
-            <TriangleAlert className="size-6 text-gold" aria-hidden />
+            <TriangleAlert className="size-6 text-tone-text" aria-hidden />
             <p className="m-0 text-sm font-semibold text-foreground">The demonstration could not be loaded</p>
             <p className="m-0 max-w-[32ch] text-xs text-muted-foreground">Check your connection and try again. The written steps, form cues and common mistakes still apply.</p>
             <button
               type="button"
               onClick={() => setAttempt((n) => n + 1)}
-              className="mt-1 inline-flex min-h-11 items-center rounded-full border border-gold-muted px-4 text-sm font-semibold text-gold-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              className="mt-1 inline-flex min-h-11 items-center rounded-full border border-tone/60 px-4 text-sm font-semibold text-tone-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
               data-testid="demo-retry"
             >
               Try again
@@ -226,7 +226,7 @@ export function ExercisePoseFrames({ slug, name, meta, muscles, className, contr
             role="img"
             aria-label={`${name}, ${p.label.toLowerCase()} position`}
           />
-          <figcaption className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-widest text-gold-highlight">
+          <figcaption className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-widest text-tone-text">
             {p.label}
           </figcaption>
         </figure>
@@ -253,7 +253,7 @@ export function DemoPlaceholder({ name, className, compact = false }: { name: st
       role="img"
       aria-label={`${name}: demonstration in progress. Follow the written steps for now.`}
     >
-      <Hourglass className={cn("text-gold", compact ? "size-4" : "size-6")} aria-hidden />
+      <Hourglass className={cn("text-tone-text", compact ? "size-4" : "size-6")} aria-hidden />
       {compact ? (
         <span className="text-xs font-semibold uppercase leading-tight tracking-widest text-muted-foreground">Demo soon</span>
       ) : (
@@ -320,7 +320,7 @@ export function ExerciseDemoMini({
           <ExerciseThumb slug={slug} name={name} meta={meta} muscles={muscles} className="pointer-events-none h-full w-full" />
         )}
         <span
-          className="absolute bottom-0.5 right-0.5 rounded bg-black/60 p-0.5 text-gold-highlight opacity-80 group-hover:opacity-100"
+          className="absolute bottom-0.5 right-0.5 rounded bg-black/60 p-0.5 text-tone-text opacity-80 group-hover:opacity-100"
           aria-hidden
         >
           <Maximize2 className="size-3" />

@@ -73,7 +73,7 @@ export function SupplementsClient({ today, stack, takenToday, dietId, dietName }
 
   return (
     <div className="space-y-6">
-      <section className="bg-card-gradient rounded-2xl border border-gold-muted/60 p-5" aria-labelledby="stack-title">
+      <section className="bg-card-gradient rounded-2xl border border-tone/40 p-5" aria-labelledby="stack-title">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 id="stack-title" className="font-display text-xl font-bold uppercase">
             My stack today
@@ -101,11 +101,11 @@ export function SupplementsClient({ today, stack, takenToday, dietId, dietName }
                     onClick={() => run(`toggle:${s.id}`, () => toggleTakenAction({ supplementId: s.id, date: today }))}
                     className={cn(
                       "flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors",
-                      done ? "border-gold-muted/70 bg-gold/10" : "border-border bg-elevated/60 hover:border-gold-muted",
+                      done ? "border-tone/45 bg-tone/10" : "border-border bg-elevated/60 hover:border-tone/60",
                     )}
                   >
                     <span
-                      className={cn("flex size-7 shrink-0 items-center justify-center rounded-full border", done ? "border-gold bg-gold text-primary-foreground" : "border-border text-muted-foreground")}
+                      className={cn("flex size-7 shrink-0 items-center justify-center rounded-full border", done ? "border-tone-text/80 bg-tone-text text-primary-foreground" : "border-border text-muted-foreground")}
                       aria-hidden
                     >
                       {busy ? <Loader2 className="size-4 animate-spin" /> : done ? <Check className="size-4" /> : <Circle className="size-3" />}
@@ -144,7 +144,7 @@ export function SupplementsClient({ today, stack, takenToday, dietId, dietName }
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 id={`sup-${s.id}`} className="flex items-center gap-2 font-display text-lg font-semibold uppercase leading-tight">
-                    <Pill className="size-4 shrink-0 text-gold" aria-hidden /> {s.name}
+                    <Pill className="size-4 shrink-0 text-tone-text" aria-hidden /> {s.name}
                   </h3>
                   <p className="mt-1 text-sm text-muted-foreground">{s.purpose}</p>
                 </div>
@@ -153,7 +153,7 @@ export function SupplementsClient({ today, stack, takenToday, dietId, dietName }
                 </Badge>
               </div>
               {note && (
-                <p className="flex items-start gap-1.5 text-sm text-gold">
+                <p className="flex items-start gap-1.5 text-sm text-tone-text">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {note}
                 </p>
               )}
@@ -161,7 +161,7 @@ export function SupplementsClient({ today, stack, takenToday, dietId, dietName }
               <details className="group rounded-xl border border-border" data-testid="supplement-details">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                   Dose, timing and cautions
-                  <ChevronDown className="size-4 shrink-0 text-gold transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+                  <ChevronDown className="size-4 shrink-0 text-tone-text transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
                 </summary>
                 <div className="space-y-2 border-t border-border p-3">
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">

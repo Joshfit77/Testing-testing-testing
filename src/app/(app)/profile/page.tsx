@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sectionTone } from "@/components/shell/nav-config";
 import { Award, BellRing, Brain, Camera, ChevronRight, CreditCard, Download, HandHeart, HeartPulse, KeyRound, LayoutGrid, LogOut, MapPin, Moon, ScanLine, ShieldCheck, Target, TrendingUp, UserPlus, Users } from "lucide-react";
 import { MainHeader } from "@/components/shell/main-header";
 import { DisplaySettings } from "@/components/profile/display-settings";
@@ -23,13 +24,13 @@ const h2 = "t-section mb-3";
 
 function Row({ href, icon: Icon, title, body }: { href: string; icon: typeof ChevronRight; title: string; body: string }) {
   return (
-    <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-elevated/50">
-      <Icon className="size-5 shrink-0 text-gold" aria-hidden />
+    <Link href={href} data-tone={sectionTone(href.split(/[?#]/)[0]!)} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-elevated/50">
+      <Icon className="size-5 shrink-0 text-tone-text" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         <span className="block text-sm text-muted-foreground">{body}</span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+      <ChevronRight className="size-4 shrink-0 text-tone-text" aria-hidden />
     </Link>
   );
 }
@@ -120,13 +121,13 @@ export default async function ProfilePage() {
         <ul className="divide-y divide-border">
           {privacyLinks(aiRelease).map(({ href, icon: Icon, title, body }) => (
             <li key={href}>
-              <Link href={href} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-elevated/50">
-                <Icon className="size-4 shrink-0 text-gold" aria-hidden />
+              <Link href={href} data-tone={sectionTone(href.split(/[?#]/)[0]!)} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-elevated/50">
+                <Icon className="size-4 shrink-0 text-tone-text" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{title}</span>
                   <span className="block text-xs text-muted-foreground">{body}</span>
                 </span>
-                <ChevronRight className="size-4 shrink-0 text-gold" aria-hidden />
+                <ChevronRight className="size-4 shrink-0 text-tone-text" aria-hidden />
               </Link>
             </li>
           ))}

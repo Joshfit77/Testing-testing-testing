@@ -36,39 +36,45 @@ export default async function ProgressHubPage() {
       href: "/progress/overview",
       icon: LineChart,
       title: "Overview",
+      tone: "progress" as const,
       body: `${data.workoutsTotal} workout${data.workoutsTotal === 1 ? "" : "s"} · records and trends`,
     },
     {
       href: "/progress/reports",
       icon: CalendarCheck,
       title: "Weekly reports",
+      tone: "progress" as const,
       body: hasFeature(plan, "weekly_reports") ? "Your week every Sunday evening, with next steps" : "Pro: your week every Sunday, with next steps",
     },
     {
       href: "/progress/sleep",
       icon: Moon,
       title: "Sleep & Recovery",
+      tone: "sleep" as const,
       body: "Last night, trends and schedule",
     },
     {
       href: "/progress/body-map",
       icon: PersonStanding,
       title: "Strength & Body Map",
+      tone: "train" as const,
       body: hasFeature(plan, "advanced_analytics") ? "Strength ranks by muscle group" : "Pro: strength ranks by muscle",
     },
     {
       href: "/progress/body-scan",
       icon: ScanLine,
       title: "Body Scan",
+      tone: "train" as const,
       body: canUseBodyScan(plan) ? "Guided photos and measurements" : "Pro: guided photos and measurements",
     },
     {
       href: "/progress/badges",
       icon: Award,
       title: "Badges",
+      tone: "streak" as const,
       body: "Milestones earned and what's next",
     },
-    { href: "/train/history", icon: History, title: "History", body: "Every completed workout" },
+    { href: "/train/history", icon: History, title: "History", tone: "train" as const, body: "Every completed workout" },
   ];
 
   return (
@@ -79,21 +85,21 @@ export default async function ProgressHubPage() {
 
       <nav aria-label="My Progress sections" className="space-y-2">
         {sections.map((s) => (
-          <Link key={s.href} href={s.href} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-forest-foreground">
+          <Link key={s.href} href={s.href} data-tone={s.tone} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-tone/60">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-tone-text">
               <s.icon className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{s.title}</span>
               <span className="block text-sm text-muted-foreground">{s.body}</span>
             </span>
-            <ChevronRight className="size-5 shrink-0 text-forest-foreground" aria-hidden />
+            <ChevronRight className="size-5 shrink-0 text-tone-text" aria-hidden />
           </Link>
         ))}
       </nav>
 
       {steps && (
-        <div id="steps" className="scroll-mt-4">
+        <div id="steps" className="scroll-mt-4" data-tone="hydration">
           <StepsCard
             today={today}
             goal={profile.step_goal ?? DEFAULT_STEP_GOAL}

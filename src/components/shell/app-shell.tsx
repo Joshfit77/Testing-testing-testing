@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronsLeft, ChevronsRight, LogOut } from "lucide-react";
 import { Logo, LogoMark } from "@/components/common/logo";
 import { cn } from "@/lib/utils";
-import { MAIN_TABS, isActive, isSidebarTabActive, isTabActive, visibleSecondary } from "./nav-config";
+import { MAIN_TABS, isActive, isSidebarTabActive, isTabActive, sectionTone, visibleSecondary } from "./nav-config";
 import { ActiveWorkoutPill } from "./active-workout-pill";
 import { ActiveRunPill } from "./active-run-pill";
 import { NavigationPlaceholder, NavigationProgress, usePendingPath } from "./navigation-progress";
@@ -105,7 +105,7 @@ export function AppShell({ children, userId, displayName, isAdmin, aiCoach = fal
   const sideLink = (active: boolean) =>
     cn(
       "group flex h-11 items-center gap-3 rounded-xl px-3 text-body font-semibold transition-colors",
-      active ? "bg-gold/12 text-gold-highlight" : "text-muted-foreground hover:bg-elevated hover:text-foreground",
+      active ? "bg-tone/12 text-tone-text" : "text-muted-foreground hover:bg-elevated hover:text-foreground",
       collapsed && "justify-center px-0",
     );
 
@@ -133,10 +133,10 @@ export function AppShell({ children, userId, displayName, isAdmin, aiCoach = fal
             {MAIN_TABS.map((item) => {
               const active = isSidebarTabActive(navPath, item, secondary);
               return (
-                <Link key={item.href} href={tabHrefs[item.href] ?? item.href} {...restoreScroll} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={sideLink(active)}>
-                  <item.icon className={cn("size-5 shrink-0", active && "text-gold")} aria-hidden />
+                <Link key={item.href} href={tabHrefs[item.href] ?? item.href} {...restoreScroll} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={sideLink(active)} data-tone={item.tone}>
+                  <item.icon className={cn("size-5 shrink-0", active && "text-tone-text")} aria-hidden />
                   {collapsed ? <span className="sr-only">{item.label}</span> : <span>{item.label}</span>}
-                  {active && !collapsed && <span className="ml-auto h-5 w-1 rounded-full bg-gold-gradient" aria-hidden />}
+                  {active && !collapsed && <span className="ml-auto h-5 w-1 rounded-full bg-tone-gradient" aria-hidden />}
                 </Link>
               );
             })}
@@ -144,8 +144,8 @@ export function AppShell({ children, userId, displayName, isAdmin, aiCoach = fal
             {secondary.map((item) => {
               const active = isActive(navPath, item.href);
               return (
-                <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={sideLink(active)}>
-                  <item.icon className={cn("size-5 shrink-0", active && "text-gold")} aria-hidden />
+                <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={sideLink(active)} data-tone={item.tone}>
+                  <item.icon className={cn("size-5 shrink-0", active && "text-tone-text")} aria-hidden />
                   {collapsed ? <span className="sr-only">{item.label}</span> : <span>{item.label}</span>}
                 </Link>
               );
@@ -182,7 +182,7 @@ export function AppShell({ children, userId, displayName, isAdmin, aiCoach = fal
 
         <div className={cn("transition-[padding] duration-300", collapsed ? "md:pl-20" : "md:pl-64")}>
           <OfflineBanner />
-          <main id="main" className="mx-auto w-full max-w-6xl px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+0.25rem)] md:px-8 md:pb-12 md:pt-8">
+          <main id="main" data-tone={sectionTone(navPath)} className="mx-auto w-full max-w-6xl px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+0.25rem)] md:px-8 md:pb-12 md:pt-8">
             {children}
           </main>
         </div>
@@ -200,17 +200,19 @@ export function AppShell({ children, userId, displayName, isAdmin, aiCoach = fal
             {MAIN_TABS.map((item) => {
               const active = isTabActive(navPath, item);
               return (
-                <li key={item.href} className="min-w-0">
+                <li key={item.href} className="min-w-0" data-tone={item.tone}>
                   <Link
                     href={tabHrefs[item.href] ?? item.href}
                     {...restoreScroll}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap text-xs font-semibold transition-colors duration-200 active:scale-95",
-                      active ? "text-gold-highlight" : "text-foreground/80 hover:text-foreground",
+                      "relative flex h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap text-xs font-semibold transition-colors duration-200 active:scale-95",
+                      active ? "text-tone-text" : "text-foreground/80 hover:text-foreground",
                     )}
                   >
-                    <item.icon className={cn("size-[1.625rem] transition-colors", active && "text-gold")} strokeWidth={active ? 2 : 1.5} aria-hidden />
+                    {/* The selected tab: a short bar in its section's colour along the top edge. */}
+                    {active && <span className="absolute inset-x-[30%] top-0 h-[3px] rounded-b-full bg-tone-gradient" aria-hidden />}
+                    <item.icon className={cn("size-[1.625rem] transition-colors", active && "text-tone-text")} strokeWidth={active ? 2 : 1.5} aria-hidden />
                     <span className="max-w-full truncate [font-size:clamp(0.625rem,3vw,0.75rem)]">{item.label}</span>
                   </Link>
                 </li>

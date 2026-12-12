@@ -5,8 +5,10 @@
  * validated (dataviz validate_palette.js, dark mode on #171717): lightness band, chroma,
  * CVD separation, normal-vision floor and contrast all pass. Assign in this fixed order.
  */
-export const SERIES_GOLD = "#C9A45C";
-export const CATEGORICAL = ["#B08D3A", "#527FA8", "#C46658"] as const;
+/** One series: the section's colour (gold where none is set). Recharts writes it as an SVG attribute, which resolves var(). */
+export const SERIES_GOLD = "var(--tone-text, #C9A45C)";
+/** Several series: champagne gold, ice blue, burnt orange, muted purple, emerald (the Phase 6 palette; each 5:1+ on cards). */
+export const CATEGORICAL = ["#C9A45C", "#7BAAD4", "#C98248", "#9278B5", "#5FC49A"] as const;
 
 export const AXIS = { stroke: "#6b6b6b", fontSize: 12, tickLine: false, axisLine: false } as const;
 export const GRID = "#262626";

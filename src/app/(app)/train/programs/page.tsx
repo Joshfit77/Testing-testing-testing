@@ -120,7 +120,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
   const chip = (active: boolean) =>
     cn(
       "inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-body font-semibold transition-colors",
-      active ? "bg-gold-gradient text-black shadow-bronze" : "border border-border bg-[#101010] text-foreground/85 hover:text-foreground",
+      active ? "bg-tone-gradient text-black shadow-[0_8px_20px_-14px_var(--tone-lo)]" : "border border-border bg-[#101010] text-foreground/85 hover:text-foreground",
     );
   const mine = (mineRes.data ?? []) as unknown as {
     id: string;
@@ -130,8 +130,8 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
   }[];
 
   const builder = (
-    <Link href="/train/build" className="group flex items-center gap-3 rounded-2xl border border-gold-muted/60 bg-gold/5 p-4 hover:border-gold">
-      <span className="rounded-xl bg-gold-gradient p-2.5 text-primary-foreground">
+    <Link href="/train/build" className="group flex items-center gap-3 rounded-2xl border border-tone/40 bg-tone/5 p-4 hover:border-tone-text/80">
+      <span className="rounded-xl bg-tone-gradient p-2.5 text-primary-foreground">
         <Wand2 className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
@@ -141,7 +141,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
           {canBuild ? "" : "Included with Pro All Access."}
         </span>
       </span>
-      <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+      <ChevronRight className="size-5 shrink-0 text-tone-text" aria-hidden />
     </Link>
   );
 
@@ -162,7 +162,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
               (m) =>
                 m.program && (
                   <li key={m.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 pl-4">
-                    <Link href={`/train/programs/${m.program.slug}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center hover:text-gold-highlight">
+                    <Link href={`/train/programs/${m.program.slug}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center hover:text-tone-text">
                       <p className="truncate font-semibold">{m.program.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {titleCase(m.status)}
@@ -200,7 +200,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
           </div>
           <details className="rounded-2xl border border-border bg-card" open={nFilters > 0}>
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-semibold">
-              <SlidersHorizontal className="size-4 text-gold" aria-hidden /> Filters{nFilters > 0 ? ` (${nFilters})` : ""}
+              <SlidersHorizontal className="size-4 text-tone-text" aria-hidden /> Filters{nFilters > 0 ? ` (${nFilters})` : ""}
             </summary>
             <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3 lg:grid-cols-7">
               <label className="space-y-1 text-xs font-semibold text-muted-foreground">
@@ -331,12 +331,14 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                   <h3 id={`cat-${c.id}`} className="mb-2 font-display text-lg font-bold uppercase leading-tight">
                     {c.label}
                   </h3>
-                  <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                  {/* Phones: one row per category that scrolls sideways (snapping to each card), so the library is a
+                      few screens tall rather than a dozen. Wider screens keep the grid. */}
+                  <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-2 md:overflow-visible md:px-0 xl:grid-cols-3" data-testid={`library-row-${c.id}`}>
                     {shown.map((p) => {
                       const locked = !canAccessTier(plan, p.tier);
                       return (
-                        <li key={p.id} className="min-w-0">
-                          <Link href={`/train/programs/${p.slug}`} className="card-gold flex h-full min-w-0 flex-col rounded-2xl p-4 hover:brightness-110">
+                        <li key={p.id} className="w-[84%] min-w-0 max-w-[21rem] shrink-0 snap-start md:w-auto md:max-w-none">
+                          <Link href={`/train/programs/${p.slug}`} className="card-tone flex h-full min-w-0 flex-col rounded-2xl p-4 hover:brightness-110">
                             <div className="flex items-start justify-between gap-2">
                               <h4 className="font-display text-xl font-bold leading-tight">{p.name}</h4>
                               {locked ? (
@@ -348,15 +350,15 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                               )}
                             </div>
                             <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.summary}</p>
-                            <p className="mt-2 text-sm font-semibold text-gold-highlight">
+                            <p className="mt-2 text-sm font-semibold text-tone-text">
                               {titleCase(p.difficulty)} • {p.days_per_week} days/week • {p.duration_weeks} {p.duration_weeks === 1 ? "week" : "weeks"} • {p.sessionLength}
                             </p>
                             <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                              <Dumbbell className="size-3.5 shrink-0 text-gold" aria-label="Equipment" />
+                              <Dumbbell className="size-3.5 shrink-0 text-tone-text" aria-label="Equipment" />
                               <span className="truncate">{equipmentSummary(p.equipment)}</span>
                             </p>
                             {p.needs_specialist_review && (
-                              <p className="mt-2 flex items-center gap-1.5 text-xs text-gold-highlight">
+                              <p className="mt-2 flex items-center gap-1.5 text-xs text-tone-text">
                                 <ShieldAlert className="size-3.5 shrink-0" aria-hidden /> Not yet reviewed by a qualified coach
                               </p>
                             )}
@@ -368,7 +370,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                   {shown.length < items.length && (
                     <Link
                       href={`/train/programs${catalogQuery({ ...filters, category: c.id })}#library`}
-                      className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight underline-offset-4 hover:underline"
+                      className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-tone-text underline-offset-4 hover:underline"
                       data-testid={`see-all-${c.id}`}
                     >
                       See all {items.length}
@@ -390,12 +392,12 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
           More ways to train
         </h2>
         {builder}
-        <Link href="/train/habits" className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted" data-testid="habit-programs-link">
+        <Link href="/train/habits" className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-tone/60" data-testid="habit-programs-link">
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Nutrition, faith & habit programs</span>
             <span className="block text-sm text-muted-foreground">Daily and weekly habits: nutrition foundations, fat-loss and muscle-gain habits, meal prep, faith and fitness.</span>
           </span>
-          <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+          <ChevronRight className="size-5 shrink-0 text-tone-text" aria-hidden />
         </Link>
       </section>
     </div>

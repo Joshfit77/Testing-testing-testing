@@ -122,7 +122,7 @@ export function ScanCapture({ userId, units, previous, lastWeight }: { userId: s
   const progress = (
     <ol className="flex gap-1.5" aria-label="Scan steps">
       {ORDER.map((s) => (
-        <li key={s} className={cn("h-1.5 flex-1 rounded-full", ORDER.indexOf(s) <= ORDER.indexOf(step) ? "bg-gold" : "bg-elevated")} aria-current={s === step ? "step" : undefined}>
+        <li key={s} className={cn("h-1.5 flex-1 rounded-full", ORDER.indexOf(s) <= ORDER.indexOf(step) ? "bg-tone-text" : "bg-elevated")} aria-current={s === step ? "step" : undefined}>
           <span className="sr-only">{s === "prepare" ? "Set up" : s === "details" ? "Measurements" : `${SCAN_POSE_LABELS[s]} photo`}</span>
         </li>
       ))}
@@ -140,7 +140,7 @@ export function ScanCapture({ userId, units, previous, lastWeight }: { userId: s
           <CardContent className="space-y-4">
             {SCAN_GUIDANCE.map((g) => (
               <section key={g.title}>
-                <h3 className="text-sm font-semibold text-gold-highlight">{g.title}</h3>
+                <h3 className="text-sm font-semibold text-tone-text">{g.title}</h3>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
                   {g.points.map((p) => (
                     <li key={p}>{p}</li>
@@ -353,7 +353,7 @@ function PoseStep({ pose, shot, ghost, onShot, onNext, optional }: { pose: ScanP
               )}
               <PoseOutline pose={pose} className="absolute inset-0 size-full p-2" />
               {count != null && (
-                <span className="absolute inset-0 flex items-center justify-center font-display text-7xl text-gold-highlight drop-shadow" aria-live="assertive">
+                <span className="absolute inset-0 flex items-center justify-center font-display text-7xl text-tone-text drop-shadow" aria-live="assertive">
                   {count}
                 </span>
               )}
@@ -421,7 +421,7 @@ function PoseStep({ pose, shot, ghost, onShot, onNext, optional }: { pose: ScanP
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <label className="flex items-center gap-2">
                 <input type="checkbox" className="size-4 accent-[#cfa53e]" checked={useTimer} onChange={(e) => setUseTimer(e.target.checked)} />
-                <Timer className="size-4 text-gold" aria-hidden /> {SCAN_TIMER_SECONDS}-second timer
+                <Timer className="size-4 text-tone-text" aria-hidden /> {SCAN_TIMER_SECONDS}-second timer
               </label>
               {ghost && (
                 <label className="flex items-center gap-2">

@@ -81,7 +81,7 @@ export function ExerciseInfoDialog({
             <button
               type="button"
               onClick={() => setFull((f) => !f)}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-elevated text-foreground hover:border-gold-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-elevated text-foreground hover:border-tone/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
               aria-label={full ? "Exit full screen" : "Full screen"}
               aria-pressed={full}
             >
@@ -116,11 +116,11 @@ export function ExerciseInfoDialog({
                 lists[tab].map((line, i) => (
                   <li key={line} className="flex gap-3">
                     {tab === "setup" ? (
-                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xs font-bold text-gold-highlight tabular-nums" aria-hidden>
+                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-tone/15 text-xs font-bold text-tone-text tabular-nums" aria-hidden>
                         {i + 1}
                       </span>
                     ) : (
-                      <Icon className={cn("mt-0.5 size-5 shrink-0", tab === "mistakes" ? "text-[#e0a05a]" : "text-gold")} aria-hidden />
+                      <Icon className={cn("mt-0.5 size-5 shrink-0", tab === "mistakes" ? "text-[#e0a05a]" : "text-tone-text")} aria-hidden />
                     )}
                     <span>{line}</span>
                   </li>

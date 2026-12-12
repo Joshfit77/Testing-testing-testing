@@ -76,7 +76,7 @@ export function RecipeLogForm({ recipeId, perServing, today }: { recipeId: strin
         <p role={result.ok ? "status" : "alert"} className={result.ok ? "text-sm text-success-foreground" : "text-sm text-destructive-foreground"}>
           {result.message}{" "}
           {result.ok && result.date && (
-            <Link href={`/nutrition?date=${result.date}`} className="font-semibold text-gold-highlight underline">
+            <Link href={`/nutrition?date=${result.date}`} className="font-semibold text-tone-text underline">
               View diary
             </Link>
           )}

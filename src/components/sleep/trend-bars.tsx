@@ -11,7 +11,7 @@ export function TrendBars({ points, goalMinutes, unit, className }: { points: Tr
   return (
     <div className={className}>
       <div className="relative">
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-gold/60" style={{ bottom: `calc(1.25rem + ${goalPx}px)` }} />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-tone/60" style={{ bottom: `calc(1.25rem + ${goalPx}px)` }} />
         <ol className="flex items-end justify-between gap-1" aria-label={`Average time asleep by ${unit}`}>
         {points.map((p, i) => (
           <li key={p.start} className="flex min-w-0 flex-1 flex-col items-center gap-1">
@@ -19,7 +19,7 @@ export function TrendBars({ points, goalMinutes, unit, className }: { points: Tr
               {unit === "week" ? `Week from ${p.label}` : p.label}: {p.avgAsleep === null ? "nothing logged" : `${formatDuration(p.avgAsleep)} on average over ${p.nights} night${p.nights === 1 ? "" : "s"}, ${p.atGoal} at goal`}
             </span>
             <span aria-hidden className={cn("flex h-14 w-3 flex-col-reverse overflow-hidden rounded-full", p.avgAsleep === null ? "border border-dashed border-border" : "bg-elevated")}>
-              {p.avgAsleep !== null && <span className={cn("w-full", p.avgAsleep >= goalMinutes ? "bg-gold-gradient" : "bg-champagne")} style={{ height: `${Math.min(100, (p.avgAsleep / top) * 100)}%` }} />}
+              {p.avgAsleep !== null && <span className={cn("w-full", p.avgAsleep >= goalMinutes ? "bg-tone-gradient" : "bg-tone/45")} style={{ height: `${Math.min(100, (p.avgAsleep / top) * 100)}%` }} />}
             </span>
             <span aria-hidden className={cn("truncate text-xs text-muted-foreground", many && i % 2 === 1 && "invisible")}>
               {p.label}

@@ -43,13 +43,13 @@ export default async function SleepSchedulePage() {
           </h2>
           {w.bedWindow ? (
             <>
-              <p className="mt-2 font-display text-3xl font-bold text-gold-highlight">{win(w.bedWindow)}</p>
+              <p className="mt-2 font-display text-3xl font-bold text-tone-text">{win(w.bedWindow)}</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 For {formatDuration(goal)} asleep by {formatClock(w.anchorWake!)}, allowing {formatDuration(w.latencyMinutes)} to fall asleep{w.latencyMinutes === 15 && !nights.some((n) => n.latencyMinutes !== null) ? " (a default; enter when you fall asleep for a better figure)" : " (your typical)"}.
               </p>
               <p className="mt-2 text-sm">
                 Start winding down around <strong>{formatClock(windDownStart(w.bedWindow))}</strong>.{" "}
-                <Link href="/profile/notifications" className="inline-flex min-h-11 items-center font-semibold text-gold-highlight underline">
+                <Link href="/profile/notifications" className="inline-flex min-h-11 items-center font-semibold text-tone-text underline">
                   Set a wind-down reminder
                 </Link>
               </p>
@@ -64,7 +64,7 @@ export default async function SleepSchedulePage() {
           </h2>
           {w.wakeWindow ? (
             <>
-              <p className="mt-2 font-display text-3xl font-bold text-gold-highlight">{win(w.wakeWindow)}</p>
+              <p className="mt-2 font-display text-3xl font-bold text-tone-text">{win(w.wakeWindow)}</p>
               <p className="mt-1 text-sm text-muted-foreground">{w.anchorSource === "target" ? "Around the wake time you chose." : `Around your typical wake time over ${w.nights} nights.`}</p>
             </>
           ) : (
@@ -88,7 +88,7 @@ export default async function SleepSchedulePage() {
         {w.consistency !== null ? (
           <>
             <p className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-4xl font-bold text-gold-highlight">{w.consistency}</span>
+              <span className="font-display text-4xl font-bold text-tone-text">{w.consistency}</span>
               <span className="text-sm text-muted-foreground">/ 100 over {w.nights} nights</span>
             </p>
             <p className="mt-1 text-sm text-muted-foreground">

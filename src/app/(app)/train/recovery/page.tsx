@@ -47,7 +47,7 @@ export default async function RecoveryPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
         <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="checkin-title">
           <h2 id="checkin-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-            <HeartPulse className="size-5 text-forest-foreground" aria-hidden /> Daily check-in
+            <HeartPulse className="size-5 text-tone-text" aria-hidden /> Daily check-in
           </h2>
           <p className="mb-4 mt-1 text-xs text-muted-foreground">Takes 20 seconds. One check-in per day — submitting again updates today&apos;s.</p>
           <CheckinForm needsConsent={!profile.wellness_consent_at} />
@@ -61,7 +61,7 @@ export default async function RecoveryPage() {
             {latest && band ? (
               <>
                 <p className="mt-2">
-                  <span className="font-display text-5xl font-bold text-forest-foreground">{latest.readiness_score as number}</span>
+                  <span className="font-display text-5xl font-bold text-tone-text">{latest.readiness_score as number}</span>
                   <span className="text-muted-foreground"> / 100 · {latest.checked_on as string}</span>
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">{readinessNote(band)}</p>
@@ -92,12 +92,12 @@ export default async function RecoveryPage() {
 
           <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="routines-title">
             <h2 id="routines-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-              <Leaf className="size-5 text-forest-foreground" aria-hidden /> Mobility & low-impact routines
+              <Leaf className="size-5 text-tone-text" aria-hidden /> Mobility & low-impact routines
             </h2>
             <ul className="mt-3 space-y-2">
               {ROUTINES.map((r) => (
                 <li key={r.slug}>
-                  <Link href={`/train/programs/${r.slug}`} className="block rounded-xl border border-border bg-elevated/50 p-3 hover:border-gold-muted">
+                  <Link href={`/train/programs/${r.slug}`} className="block rounded-xl border border-border bg-elevated/50 p-3 hover:border-tone/60">
                     <span className="font-semibold">{r.title}</span>
                     <span className="block text-xs text-muted-foreground">{r.body}</span>
                   </Link>
@@ -112,10 +112,10 @@ export default async function RecoveryPage() {
       <details className="group rounded-2xl border border-border bg-card" data-testid="recovery-guides">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-5 font-display text-lg font-bold uppercase [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-2">
-            <BookOpen className="size-5 text-gold" aria-hidden /> Guides
+            <BookOpen className="size-5 text-tone-text" aria-hidden /> Guides
             <span className="font-sans text-sm font-normal normal-case text-muted-foreground">rest days, warm-up, cooldown, modifications</span>
           </span>
-          <ChevronDown className="size-5 shrink-0 text-gold transition-transform group-open:rotate-180" aria-hidden />
+          <ChevronDown className="size-5 shrink-0 text-tone-text transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <div className="space-y-6 px-5 pb-5">
           <section aria-labelledby="rest-title">
@@ -127,7 +127,7 @@ export default async function RecoveryPage() {
                 <li key={a.title} className="rounded-2xl border border-border bg-card p-4">
                   <p className="font-semibold">{a.title}</p>
                   {a.minutes > 0 && (
-                    <p className="mt-1 flex items-center gap-1 text-xs text-gold">
+                    <p className="mt-1 flex items-center gap-1 text-xs text-tone-text">
                       <Clock className="size-3" aria-hidden /> {a.minutes} min
                     </p>
                   )}
@@ -162,7 +162,7 @@ export default async function RecoveryPage() {
 
           <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="mods-title">
             <h2 id="mods-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-              <ShieldAlert className="size-5 text-gold" aria-hidden /> Exercise modifications
+              <ShieldAlert className="size-5 text-tone-text" aria-hidden /> Exercise modifications
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               You can skip any exercise that causes pain — the workout logger has a &ldquo;Causes pain&rdquo; skip option. These suggestions are not a

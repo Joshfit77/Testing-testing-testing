@@ -44,7 +44,7 @@ export default async function SleepDebtPage() {
         ) : (
           <>
             <p className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-5xl font-bold text-gold-highlight">{formatDuration(debt.debtMinutes)}</span>
+              <span className="font-display text-5xl font-bold text-tone-text">{formatDuration(debt.debtMinutes)}</span>
               <span className="text-sm text-muted-foreground">behind, estimated</span>
             </p>
             <p className="mt-1 text-sm text-muted-foreground">{DEBT_BAND_TEXT[debt.band]}</p>

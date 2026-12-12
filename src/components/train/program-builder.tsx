@@ -153,7 +153,7 @@ function Choice({
       onClick={onClick}
       className={cn(
         "flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-sm font-medium transition-colors",
-        selected ? "border-gold bg-gold/12 text-gold-highlight" : "border-border bg-elevated text-foreground hover:border-gold-muted",
+        selected ? "border-tone-text/80 bg-tone/12 text-tone-text" : "border-border bg-elevated text-foreground hover:border-tone/60",
         className,
       )}
     >
@@ -431,12 +431,12 @@ export function ProgramBuilder({
           <span>
             Step {stepIndex + 1} of {steps.length}
           </span>
-          <span className="text-gold">{STEP_LABELS[step]}</span>
+          <span className="text-tone-text">{STEP_LABELS[step]}</span>
         </div>
         <ProgressBar value={((stepIndex + 1) / steps.length) * 100} label="Program builder progress" />
         <ol className="mt-3 hidden gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:flex" aria-label="Steps">
           {steps.map((s, i) => (
-            <li key={s} aria-current={i === stepIndex ? "step" : undefined} className={cn("flex-1 truncate", i === stepIndex && "text-gold-highlight", i < stepIndex && "text-foreground/80")}>
+            <li key={s} aria-current={i === stepIndex ? "step" : undefined} className={cn("flex-1 truncate", i === stepIndex && "text-tone-text", i < stepIndex && "text-foreground/80")}>
               {i + 1}. {STEP_LABELS[s]}
             </li>
           ))}
@@ -457,7 +457,7 @@ export function ProgramBuilder({
           <div className="space-y-6" role="group" aria-label="Program type">
             {DISCIPLINES.filter((dsc) => dsc.customTypes.length > 0).map((dsc) => (
               <section key={dsc.id} aria-labelledby={`pb-dsc-${dsc.id}`}>
-                <h3 id={`pb-dsc-${dsc.id}`} className="text-xs font-semibold uppercase tracking-widest text-gold">
+                <h3 id={`pb-dsc-${dsc.id}`} className="text-xs font-semibold uppercase tracking-widest text-tone-text">
                   {dsc.label}
                 </h3>
                 <p className="mb-2 mt-0.5 text-xs text-muted-foreground">{dsc.whoFor}</p>
@@ -474,10 +474,10 @@ export function ProgramBuilder({
                         onClick={() => chooseType(t)}
                         className={cn(
                           "flex min-h-20 items-start gap-3 rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5",
-                          selected ? "border-gold bg-gold/10 shadow-[0_8px_24px_-16px_rgba(201,165,76,0.8)]" : "border-border bg-elevated hover:border-gold-muted",
+                          selected ? "border-tone-text/80 bg-tone/10 shadow-[0_8px_24px_-16px_rgba(201,165,76,0.8)]" : "border-border bg-elevated hover:border-tone/60",
                         )}
                       >
-                        <span className={cn("rounded-xl p-2.5", selected ? "bg-gold text-primary-foreground" : "bg-gold/10 text-gold")}>
+                        <span className={cn("rounded-xl p-2.5", selected ? "bg-tone-text text-primary-foreground" : "bg-tone/10 text-tone-text")}>
                           <Icon className="size-5" aria-hidden />
                         </span>
                         <span className="min-w-0">
@@ -693,7 +693,7 @@ export function ProgramBuilder({
                   </div>
                   {s.mode === "set" && e1rmKg != null && (
                     <p className="text-xs text-muted-foreground" aria-live="polite">
-                      Estimated 1RM: <span className="font-semibold text-gold-highlight">{displayWeight(e1rmKg, units, 0)} {unit}</span> (Epley formula)
+                      Estimated 1RM: <span className="font-semibold text-tone-text">{displayWeight(e1rmKg, units, 0)} {unit}</span> (Epley formula)
                     </p>
                   )}
                 </fieldset>
@@ -788,7 +788,7 @@ export function ProgramBuilder({
             {preview ? (
               <>
                 <div>
-                  <p className="t-eyebrow text-gold">{cfg?.label}</p>
+                  <p className="t-eyebrow text-tone-text">{cfg?.label}</p>
                   <p className="mt-1 font-display text-2xl font-bold uppercase leading-tight">{preview.name}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{preview.summary}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -799,7 +799,7 @@ export function ProgramBuilder({
                   </div>
                 </div>
 
-                <section aria-labelledby="pb-changes" className="rounded-xl border border-gold-muted/50 bg-gold/5 p-4">
+                <section aria-labelledby="pb-changes" className="rounded-xl border border-tone/35 bg-tone/5 p-4">
                   <h3 id="pb-changes" className="text-sm font-semibold">
                     {current ? "What changes from your current program" : "Your new plan"}
                   </h3>
@@ -811,14 +811,14 @@ export function ProgramBuilder({
                         <li key={c.key} className="flex flex-wrap justify-between gap-x-3">
                           <span className="text-muted-foreground">{c.label}</span>
                           <span className="font-semibold tabular-nums">
-                            {c.before} → <span className="text-gold-highlight">{c.after}</span>
+                            {c.before} → <span className="text-tone-text">{c.after}</span>
                           </span>
                         </li>
                       ))}
                     </ul>
                   )}
                   {preview.sessionMinutes > minutes && (
-                    <p className="mt-2 text-xs text-gold-highlight">
+                    <p className="mt-2 text-xs text-tone-text">
                       The shortest version of these sessions takes about {preview.sessionMinutes} minutes, more than the {minutes} you chose. Choose a longer
                       session or a lighter style.
                     </p>
@@ -837,7 +837,7 @@ export function ProgramBuilder({
                           aria-label={`Week ${i + 1}: ${w.focus}`}
                           className={cn(
                             "flex min-h-11 w-full flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-center",
-                            previewWeek === i + 1 ? "border-gold bg-gold/12" : w.isDeload ? "border-dashed border-border bg-elevated/40" : "border-border bg-elevated",
+                            previewWeek === i + 1 ? "border-tone-text/80 bg-tone/12" : w.isDeload ? "border-dashed border-border bg-elevated/40" : "border-border bg-elevated",
                           )}
                         >
                           <span className="text-xs font-semibold">W{i + 1}</span>

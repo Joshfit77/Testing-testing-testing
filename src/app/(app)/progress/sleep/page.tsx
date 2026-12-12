@@ -191,7 +191,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
               {lastNight ? (
                 <>
                   <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-display text-5xl font-bold text-gold-highlight">{formatDuration(lastNight.asleepMinutes)}</span>
+                    <span className="font-display text-5xl font-bold text-tone-text">{formatDuration(lastNight.asleepMinutes)}</span>
                     <span className="text-sm text-muted-foreground">{asleepLabel}</span>
                   </p>
                   <p className="text-sm text-muted-foreground">
@@ -204,7 +204,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
                         <SleepScoreCard score={lastScore} breakdown={false} compact />
                       </div>
                     )}
-                    <Link href={`/progress/sleep/night/${lastNight.nightOf}`} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-gold-highlight underline">
+                    <Link href={`/progress/sleep/night/${lastNight.nightOf}`} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-tone-text underline">
                       Nightly report <ChevronRight className="size-4" aria-hidden />
                     </Link>
                   </div>
@@ -217,13 +217,13 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
                     <NightBars slots={week} goalMinutes={goal} className="mt-2" />
                   </div>
                   <div className="mt-3 flex gap-2 text-sm" data-testid="sleep-insight">
-                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-steel-foreground" aria-hidden />
+                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden />
                     <p>
                       {insight.text}
                       {insight.href && (
                         <>
                           {" "}
-                          <Link href={insight.href} className="font-semibold text-gold-highlight underline">
+                          <Link href={insight.href} className="font-semibold text-tone-text underline">
                             {insight.linkLabel}
                           </Link>
                         </>
@@ -237,7 +237,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
               ) : (
                 <p className="mt-2 text-sm text-muted-foreground">
                   No sleep logged in the last 30 days. Tonight, tap <strong className="text-foreground">Going to bed</strong> on the sleep timer below, or{" "}
-                  <Link href="/progress/sleep/log" className="font-semibold text-gold-highlight underline">
+                  <Link href="/progress/sleep/log" className="font-semibold text-tone-text underline">
                     enter last night by hand
                   </Link>
                   . Stages and overnight heart rate come from a watch, connected in the phone app.
@@ -250,7 +250,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
             {(tip || dismissed.length > 0) && (
               <section className={card} aria-labelledby="tips-title">
                 <h2 id="tips-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-                  <Lightbulb className="size-5 text-steel-foreground" aria-hidden /> One habit to try
+                  <Lightbulb className="size-5 text-tone-text" aria-hidden /> One habit to try
                 </h2>
                 {tip ? (
                   <ul className="mt-3 space-y-3">
@@ -261,7 +261,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
                 )}
                 {moreTips.length > 0 && (
                   <details className="mt-3">
-                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-gold-highlight">More habits ({moreTips.length})</summary>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-tone-text">More habits ({moreTips.length})</summary>
                     <ul className="mt-2 space-y-3">
                       {moreTips.map((t) => (
                         <TipItem key={t.key} tip={t} />
@@ -300,12 +300,12 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
                     <dl className="mt-3 grid grid-cols-2 gap-3">
                       <div className="rounded-xl bg-elevated p-3">
                         <dt className="text-xs text-muted-foreground">Typical bedtime</dt>
-                        <dd className="font-display text-2xl font-bold text-gold-highlight">{formatClock(schedule.typicalBed!)}</dd>
+                        <dd className="font-display text-2xl font-bold text-tone-text">{formatClock(schedule.typicalBed!)}</dd>
                         <dd className="text-xs text-muted-foreground">moves ±{schedule.bedSpread} min</dd>
                       </div>
                       <div className="rounded-xl bg-elevated p-3">
                         <dt className="text-xs text-muted-foreground">Typical wake time</dt>
-                        <dd className="font-display text-2xl font-bold text-gold-highlight">{formatClock(schedule.typicalWake!)}</dd>
+                        <dd className="font-display text-2xl font-bold text-tone-text">{formatClock(schedule.typicalWake!)}</dd>
                         <dd className="text-xs text-muted-foreground">moves ±{schedule.wakeSpread} min</dd>
                       </div>
                     </dl>
@@ -329,15 +329,15 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
 
             <nav aria-label="More about your sleep" className="space-y-2">
               {links.map((l) => (
-                <Link key={l.href} href={l.href} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-gold-muted">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-forest-foreground">
+                <Link key={l.href} href={l.href} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-tone/60">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-tone-text">
                     <l.icon className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{l.title}</span>
                     <span className="block text-sm text-muted-foreground">{l.body}</span>
                   </span>
-                  <ChevronRight className="size-5 shrink-0 text-forest-foreground" aria-hidden />
+                  <ChevronRight className="size-5 shrink-0 text-tone-text" aria-hidden />
                 </Link>
               ))}
             </nav>
@@ -345,10 +345,10 @@ export default async function SleepPage({ searchParams }: { searchParams: Promis
             <section className="space-y-3" aria-labelledby="recent-sleep-title">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="recent-sleep-title" className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-                  <Moon className="size-5 text-forest-foreground" aria-hidden /> Recent entries
+                  <Moon className="size-5 text-tone-text" aria-hidden /> Recent entries
                 </h2>
                 {recent.length > 0 && (
-                  <Link href="/progress/sleep/history" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gold-highlight underline">
+                  <Link href="/progress/sleep/history" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-tone-text underline">
                     All nights <ChevronRight className="size-4" aria-hidden />
                   </Link>
                 )}

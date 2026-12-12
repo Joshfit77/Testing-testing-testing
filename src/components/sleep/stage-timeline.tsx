@@ -12,7 +12,7 @@ const STAGE_FILL: Record<StageKey, string> = {
   awake: "stage-awake",
   rem: "stage-rem",
   light: "stage-light",
-  asleep: "bg-gold/60",
+  asleep: "bg-tone/60",
   unknown: "bg-elevated",
   deep: "stage-deep",
 };

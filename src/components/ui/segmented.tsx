@@ -12,7 +12,7 @@ export interface SegmentedItem {
 }
 
 /**
- * A row of pills in a dark track with the active one filled gold: the period picker on Progress, the technique tabs
+ * A row of pills in a dark track with the active one filled in the section's colour (gold where none is set): the period picker on Progress, the technique tabs
  * of a demonstration, the Bible / Prayer / Plans switch on Faith, the category filter on Programs.
  * Links get aria-current; buttons get role="tab" + aria-selected when `tabs` is set, else aria-pressed.
  */
@@ -35,11 +35,11 @@ export function Segmented({
     cn(
       "flex min-w-0 flex-1 items-center justify-center rounded-full px-3 text-center font-semibold transition-colors",
       size === "sm" ? "min-h-11 text-sm" : "min-h-11 text-body",
-      active ? "bg-gold-gradient text-black shadow-bronze" : "text-foreground/85 hover:text-foreground",
+      active ? "bg-tone-gradient text-black shadow-[0_8px_20px_-14px_var(--tone-lo)]" : "text-foreground/85 hover:text-foreground",
       disabled && "opacity-50",
     );
   return (
-    <div role={tabs ? "tablist" : "group"} aria-label={label} className={cn("flex gap-1 rounded-full border border-border bg-[#101010] p-1", className)}>
+    <div role={tabs ? "tablist" : "group"} aria-label={label} className={cn("flex gap-1 rounded-full border border-border bg-[#0d0d0d] p-1", className)}>
       {items.map((it) =>
         it.href ? (
           <Link key={it.key} href={it.href} aria-current={it.active ? "page" : undefined} className={pill(it.active)} data-testid={it.testId}>

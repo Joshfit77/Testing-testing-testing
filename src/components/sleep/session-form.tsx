@@ -64,7 +64,7 @@ export function SleepSessionForm({ session, timezone, defaults, returnTo }: { se
           {(["night", "nap"] as const).map((k) => (
             <label key={k} className="cursor-pointer">
               <input type="radio" name="kind" value={k} defaultChecked={(session?.kind ?? "night") === k} onChange={() => onKind(k)} className="peer sr-only" />
-              <span className="flex h-11 items-center justify-center rounded-xl border border-border bg-elevated text-sm font-semibold capitalize peer-checked:border-gold peer-checked:bg-gold/15 peer-checked:text-gold-highlight peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
+              <span className="flex h-11 items-center justify-center rounded-xl border border-border bg-elevated text-sm font-semibold capitalize peer-checked:border-tone-text/80 peer-checked:bg-tone/15 peer-checked:text-tone-text peer-focus-visible:ring-2 peer-focus-visible:ring-gold-highlight">
                 {k === "night" ? "A night's sleep" : "A nap"}
               </span>
             </label>

@@ -46,7 +46,7 @@ export default async function WeeklyReportsPage() {
         <section className="rounded-2xl border border-gold/40 bg-card p-5" data-testid="reports-locked">
           <h2 className="font-display text-lg font-bold uppercase">Included with Pro All Access</h2>
           <p className="mt-1 text-sm text-muted-foreground">New weekly reports are part of Pro. {reports.length ? "Your earlier reports stay here for you to read or delete." : ""}</p>
-          <Link href="/profile/billing" className="mt-3 inline-flex min-h-11 items-center font-semibold text-gold-highlight underline-offset-4 hover:underline">
+          <Link href="/profile/billing" className="mt-3 inline-flex min-h-11 items-center font-semibold text-tone-text underline-offset-4 hover:underline">
             See plans
           </Link>
         </section>
@@ -64,10 +64,10 @@ export default async function WeeklyReportsPage() {
         <ul className="space-y-3" data-testid="reports-list">
           {reports.map((r) => (
             <li key={r.id}>
-              <Link href={`/progress/reports/${r.week_start}`} className="block min-h-11 rounded-2xl border border-border bg-card p-4 hover:border-gold-muted">
+              <Link href={`/progress/reports/${r.week_start}`} className="block min-h-11 rounded-2xl border border-border bg-card p-4 hover:border-tone/60">
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{formatWeek(r.metrics.period.weekStart, r.metrics.period.weekEnd)}</span>
-                  {!r.read_at && <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs text-gold-highlight">New</span>}
+                  {!r.read_at && <span className="rounded-full bg-tone/20 px-2 py-0.5 text-xs text-tone-text">New</span>}
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {r.metrics.training.workouts} workout{r.metrics.training.workouts === 1 ? "" : "s"}

@@ -84,10 +84,10 @@ export default async function ProductQualityPage({ params, searchParams }: { par
               </Link>
             </Button>
           )}
-          <Link href="/nutrition/label" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
+          <Link href="/nutrition/label" className="inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline">
             Check its ingredient label instead
           </Link>
-          <Link href="/nutrition?add=1" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-highlight underline">
+          <Link href="/nutrition?add=1" className="inline-flex min-h-11 items-center text-sm font-semibold text-tone-text underline">
             Add it in the food diary
           </Link>
         </div>
@@ -200,7 +200,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
       {(!p.ingredientsText || p.incomplete.includes("ingredients")) && (
         <p className="text-sm text-muted-foreground" data-testid="label-check-link">
           Have the package?{" "}
-          <Link href="/nutrition/label" className="font-semibold text-gold-highlight underline">
+          <Link href="/nutrition/label" className="font-semibold text-tone-text underline">
             Check its ingredient label
           </Link>{" "}
           for additives, added sugars and allergens.
@@ -275,7 +275,7 @@ export default async function ProductQualityPage({ params, searchParams }: { par
           </CardHeader>
           <CardContent className="space-y-2">
             <FilterResults results={filterResults} />
-            <Link href="/nutrition/scanner#my-filters" className="inline-flex min-h-11 items-center text-sm text-gold-highlight underline">
+            <Link href="/nutrition/scanner#my-filters" className="inline-flex min-h-11 items-center text-sm text-tone-text underline">
               Edit my filters
             </Link>
           </CardContent>

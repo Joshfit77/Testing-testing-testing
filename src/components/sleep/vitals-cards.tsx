@@ -11,27 +11,27 @@ export function VitalsCards({ vitals, deviceName, compact, className }: { vitals
   const hrv = vitals?.hrv ?? null;
   const rr = vitals?.respiratoryRate ?? null;
   const tile = cn("rounded-xl bg-elevated p-3", compact && "p-2.5");
-  const big = cn("font-display font-bold text-gold-highlight", compact ? "text-xl" : "text-2xl");
+  const big = cn("font-display font-bold text-tone-text", compact ? "text-xl" : "text-2xl");
   return (
     <div className={className}>
       <dl className="grid grid-cols-3 gap-2">
         <div className={tile}>
           <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <HeartPulse className="size-3.5 text-forest-foreground" aria-hidden /> Heart rate
+            <HeartPulse className="size-3.5 text-tone-text" aria-hidden /> Heart rate
           </dt>
           <dd className={big}>{hr ? `${hr.avg}` : "—"}</dd>
           <dd className="text-xs text-muted-foreground">{hr ? `bpm average · ${hr.min}–${hr.max}` : "Not recorded"}</dd>
         </div>
         <div className={tile}>
           <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Activity className="size-3.5 text-forest-foreground" aria-hidden /> HRV
+            <Activity className="size-3.5 text-tone-text" aria-hidden /> HRV
           </dt>
           <dd className={big}>{hrv ? `${hrv.avgMs}` : "—"}</dd>
           <dd className="text-xs text-muted-foreground">{hrv ? `ms ${HRV_METHOD_LABEL[hrv.method]} · ${hrv.samples} reading${hrv.samples === 1 ? "" : "s"}` : "Not recorded"}</dd>
         </div>
         <div className={tile}>
           <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Wind className="size-3.5 text-gold" aria-hidden /> Breathing
+            <Wind className="size-3.5 text-tone-text" aria-hidden /> Breathing
           </dt>
           <dd className={big}>{rr ? `${rr.avg}` : "—"}</dd>
           <dd className="text-xs text-muted-foreground">{rr ? `per min · ${rr.min}–${rr.max}` : "Not recorded"}</dd>
@@ -51,7 +51,7 @@ export function VitalsCards({ vitals, deviceName, compact, className }: { vitals
 /** "Recorded by Apple Watch" or "Entered by hand": the one label that tells a measurement from an entry. */
 export function RecordedBadge({ recorded, deviceName, className }: { recorded: boolean; deviceName: string | null; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold", recorded ? "border-gold-muted/70 text-gold-highlight" : "border-border text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold", recorded ? "border-tone/45 text-tone-text" : "border-border text-muted-foreground", className)}>
       {recorded ? `Recorded by ${deviceName ?? "your device"}` : "Entered by hand"}
     </span>
   );
@@ -100,7 +100,7 @@ export function VitalsTrend({ nights, className }: { nights: VitalsNight[]; clas
             {r.points.map((p) => {
               const span = r.hi - r.lo;
               const h = p.value === null ? 0 : span === 0 ? 60 : 20 + ((p.value - r.lo) / span) * 80;
-              return <span key={p.nightOf} aria-hidden className={cn("flex-1 rounded-t-sm", p.value === null ? "bg-transparent" : "bg-gold/80")} style={{ height: `${h}%` }} title={p.value === null ? undefined : `${p.nightOf}: ${p.value} ${r.unit}`} />;
+              return <span key={p.nightOf} aria-hidden className={cn("flex-1 rounded-t-sm", p.value === null ? "bg-transparent" : "bg-tone/80")} style={{ height: `${h}%` }} title={p.value === null ? undefined : `${p.nightOf}: ${p.value} ${r.unit}`} />;
             })}
           </div>
         </figure>

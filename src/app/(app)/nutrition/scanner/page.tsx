@@ -52,7 +52,7 @@ export default async function FoodIqPage({ searchParams }: { searchParams: Promi
         description="Scan or search a packaged food to see its nutritional quality, the ingredients worth knowing about, a protein, carb and fat breakdown, better alternatives, and how it fits your goals."
       />
 
-      <Card className="border-gold-muted/60">
+      <Card className="border-tone/40">
         <CardHeader>
           <CardTitle className="text-base">Scan a barcode</CardTitle>
           <p className="text-sm text-muted-foreground">Point your camera at the barcode, or type the number under it.</p>
@@ -61,7 +61,7 @@ export default async function FoodIqPage({ searchParams }: { searchParams: Promi
           <QualityScanner />
           <p className="text-sm text-muted-foreground">
             No barcode, or the product isn&apos;t found?{" "}
-            <Link href="/nutrition/label" className="font-semibold text-gold-highlight underline" data-testid="label-check-link">
+            <Link href="/nutrition/label" className="font-semibold text-tone-text underline" data-testid="label-check-link">
               Check its ingredient label
             </Link>
           </p>
@@ -87,7 +87,7 @@ export default async function FoodIqPage({ searchParams }: { searchParams: Promi
               <ul className="space-y-2" data-testid="search-results" aria-label={`Results for ${q}`}>
                 {results.products.map((p) => (
                   <li key={p.code}>
-                    <Link href={`/nutrition/product/${p.code}`} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-2 hover:border-gold-muted">
+                    <Link href={`/nutrition/product/${p.code}`} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-2 hover:border-tone/60">
                       {p.imageUrl ? <ProductImage src={p.imageUrl} alt="" small /> : null}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.name}</span>

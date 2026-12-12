@@ -25,7 +25,7 @@ export function sourceKind(source: string | null | undefined, isEstimate: boolea
 const INFO: Record<SourceKind, { label: string; title: string; className: string }> = {
   usda: { label: "USDA", title: "Published values from USDA FoodData Central", className: "border-[#2f4f6b] text-[#9cc3e6]" },
   label: { label: "Label", title: "From a product label (Open Food Facts community data or your own entry). Check the package.", className: "border-[#2f5a3d] text-[#8fd3a5]" },
-  estimate: { label: "Estimate", title: "Typical values or your own estimate, not a label or database value", className: "border-gold-muted/60 text-gold" },
+  estimate: { label: "Estimate", title: "Typical values or your own estimate, not a label or database value", className: "border-tone/40 text-tone-text" },
   calculated: { label: "Calculated", title: "Added up from the ingredients' USDA and label values", className: "border-border text-muted-foreground" },
   own: { label: "Your entry", title: "Numbers you typed in yourself, not from a label or a database", className: "border-border text-muted-foreground" },
   corrected: { label: "Corrected by you", title: "You replaced the source's values with your own for this entry", className: "border-border text-muted-foreground" },

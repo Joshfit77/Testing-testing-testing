@@ -342,7 +342,7 @@ export function RunMapGl({ lines, unit, current, live, styleUrl, raster, visible
   }, [routeKey, live, ready, fit]);
 
   const zoom = (by: number) => mapRef.current?.easeTo({ zoom: (mapRef.current.getZoom() ?? LIVE_ZOOM) + by, duration: 250 });
-  const control = "flex size-11 items-center justify-center rounded-xl border border-border bg-background/90 text-foreground shadow-md backdrop-blur transition-colors hover:border-gold-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight [&_svg]:size-5";
+  const control = "flex size-11 items-center justify-center rounded-xl border border-border bg-background/90 text-foreground shadow-md backdrop-blur transition-colors hover:border-tone/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight [&_svg]:size-5";
 
   return (
     <div className="ngf-run-map absolute inset-0" style={{ visibility: visible ? "visible" : "hidden" }} data-testid={visible ? "route-interactive" : undefined} aria-hidden={visible ? undefined : true}>

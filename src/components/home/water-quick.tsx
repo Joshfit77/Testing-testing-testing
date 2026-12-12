@@ -10,7 +10,7 @@ export function WaterQuick({ date, totalMl, goalMl }: { date: string; totalMl: n
   const pct = goalMl ? Math.min(100, Math.round((totalMl / goalMl) * 100)) : 0;
   return (
     <div className="flex items-center gap-3" data-testid="home-water">
-      <Droplets className="size-5 shrink-0 text-steel" aria-hidden />
+      <Droplets className="size-5 shrink-0 text-tone-text" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm">
           <span className="font-semibold">Water</span>{" "}
@@ -19,7 +19,7 @@ export function WaterQuick({ date, totalMl, goalMl }: { date: string; totalMl: n
           </span>
         </p>
         <div role="progressbar" aria-label="Water today" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-1 h-1.5 overflow-hidden rounded-full bg-elevated">
-          <div className="h-full rounded-full bg-steel transition-[width]" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-tone transition-[width]" style={{ width: `${pct}%` }} />
         </div>
         {state.message && !state.ok && (
           <p className="mt-1 text-xs text-destructive-foreground" role="alert">

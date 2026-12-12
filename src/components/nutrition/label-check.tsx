@@ -164,7 +164,7 @@ export function LabelCheck({ photo, date: initialDate, defaultMeal }: { photo: {
           {fromPhoto && (
             <div role="note" className="rounded-xl border border-[#a8802f]/60 bg-[#a8802f]/10 p-3 text-sm" data-testid="label-photo-note">
               <p className="flex items-start gap-2 font-semibold">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden /> Read from your photo by AI: check every word against the label
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-tone-text" aria-hidden /> Read from your photo by AI: check every word against the label
               </p>
               {LEGIBILITY_NOTE[fromPhoto] && <p className="mt-1 text-muted-foreground">{LEGIBILITY_NOTE[fromPhoto]}</p>}
             </div>
@@ -216,7 +216,7 @@ export function LabelCheck({ photo, date: initialDate, defaultMeal }: { photo: {
             </p>
           )}
           {unreadableParts(`${ingredients} ${statement}`) > 0 && (
-            <p role="note" className="text-sm text-gold" data-testid="label-unreadable">
+            <p role="note" className="text-sm text-tone-text" data-testid="label-unreadable">
               The text still has parts that couldn&apos;t be read ([?] or [...]). Fix them from the package: anything unreadable can&apos;t be checked.
             </p>
           )}
@@ -257,7 +257,7 @@ export function LabelCheck({ photo, date: initialDate, defaultMeal }: { photo: {
               {result.allergens.mayContain.length ? result.allergens.mayContain.map(allergenLabel).join(", ") : "none recognised in the text"}
             </p>
             <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-tone-text" aria-hidden />
               Found by matching English words in the text you checked. A missed or misspelt word, or another language, can hide an allergen, so &ldquo;none recognised&rdquo; is not proof that a food is free of it. Always read the package.
             </p>
           </section>
@@ -273,7 +273,7 @@ export function LabelCheck({ photo, date: initialDate, defaultMeal }: { photo: {
                   <p role="status" className="flex items-center gap-2 font-semibold text-success-foreground">
                     <Check className="size-4" aria-hidden /> {saved}
                   </p>
-                  <Link href={`/nutrition?date=${date}`} className="text-sm font-semibold text-gold-highlight underline">
+                  <Link href={`/nutrition?date=${date}`} className="text-sm font-semibold text-tone-text underline">
                     Go to my diary
                   </Link>
                 </div>
