@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookMarked, History, Plus, RotateCcw, Send, Square, X } from "lucide-react";
@@ -113,6 +113,19 @@ export function BiblicalAiChat(props: {
     inFlight.current = false;
     setScreening(false);
   };
+  /**
+   * Counts conversation switches that cancelled a screening during render. Render must not touch refs (React can throw
+   * a render away), so the render only changes state; the token moves on in the layout effect below, which runs only
+   * for a render that was committed.
+   */
+  const [screeningDrops, setScreeningDrops] = useState(0);
+  const committedDrops = useRef(0);
+  useLayoutEffect(() => {
+    if (committedDrops.current === screeningDrops) return;
+    committedDrops.current = screeningDrops;
+    screenToken.current += 1;
+    inFlight.current = false;
+  }, [screeningDrops]);
   const back = conversationId ? `${CHAT_PATH}?c=${conversationId}` : CHAT_PATH;
 
   // Another conversation opened on this screen (History, Back or Forward): show it. The conversation this chat itself
@@ -128,7 +141,10 @@ export function BiblicalAiChat(props: {
       setFailed(null);
       setStudyOffer(null);
       cancelled.current = null;
-      if (screening) dropScreening();
+      if (screening) {
+        setScreening(false);
+        setScreeningDrops((n) => n + 1);
+      }
     }
   }
 

@@ -91,6 +91,16 @@ describe.skipIf(!available)("nutrition planner, grocery and diary fixes", () => 
       expect(res.ok).toBe(false);
       expect(res.message).toBe("Choose a range of up to 62 days.");
     }
+    // Dates with the right shape that don't exist (they would roll over into the next month) are refused before
+    // anything is written, so the list's items and dates stay as they were.
+    const itemsBefore = await member.client.from("grocery_items").select("name, quantity, unit").eq("origin", "plan").order("name");
+    for (const range of [{ from: "2026-02-30", to: "2026-03-05" }, { from: "2026-04-01", to: "2026-04-31" }, { from: "2026-13-01", to: "2026-13-05" }]) {
+      const res = await generateGroceryAction(range);
+      expect(res.ok, JSON.stringify(range)).toBe(false);
+      expect(res.message).toBe("Choose a date range.");
+    }
+    const itemsAfter = await member.client.from("grocery_items").select("name, quantity, unit").eq("origin", "plan").order("name");
+    expect(itemsAfter.data).toEqual(itemsBefore.data);
     const after = await member.client.from("grocery_lists").select("from_date, to_date").eq("user_id", member.id).single();
     expect(after.data).toEqual(before.data);
 

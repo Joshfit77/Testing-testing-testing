@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { actionError, actionOk, type ActionState } from "@/lib/action-state";
-import { addDays, daysBetween } from "@/lib/domain/dates";
+import { addDays, daysBetween, isValidIsoDate } from "@/lib/domain/dates";
 import { GROCERY_MAX_DAYS, mergeGroceries, type GroceryInput } from "@/lib/domain/grocery";
 import { entriesForWeek } from "@/lib/domain/meal-prep";
 import type { UnitSystem } from "@/lib/domain/types";
@@ -14,10 +14,8 @@ import type { GroceryIngredient } from "@/server/services/recipes";
 /** Grocery list: generated from planned meals in a date range, plus items added by hand. */
 
 const uuid = z.string().uuid();
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date range.")
-  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "Choose a date range.");
+// A real calendar date: "2026-02-30" has the right shape but would roll over to 2 March.
+const isoDate = z.string().refine((v) => isValidIsoDate(v), "Choose a date range.");
 
 async function ctx() {
   const user = await requireUser();
