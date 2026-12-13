@@ -223,6 +223,8 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     await seed("ai_message_feedback", { user_id: u, message_id: reply.id, rating: "partially", comment: "Private feedback" });
     await seed("ai_usage_events", { user_id: u, kind: "chat" });
     await seed("ai_returned_requests", { user_id: u, kind: "food_explain", charge_micros: 900 });
+    // A password change (migration 120 records each one; the service role writes it here).
+    await seed("password_change_events", { user_id: u });
     await seed("coach_memories", { user_id: u, category: "schedule", content: "Trains at 6am", source: "member" });
     await seed("weekly_reports", { user_id: u, week_start: "2026-10-05", time_zone: "UTC", metrics: { workouts: 1 }, analysis: { summary: "Private week" }, analysis_source: "rules" });
     const habit = await seed("habit_program_enrollments", { user_id: u, program_slug: "closure-habit", started_on: "2026-10-01" });
