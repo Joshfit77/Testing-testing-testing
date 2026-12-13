@@ -74,9 +74,15 @@ export function contentSecurityPolicy({
   // Read from the environment when not given (the middleware doesn't pass it), so switching raster tiles on needs no
   // other change; tileConfigFromEnv reads the variables by their literal names, which Next.js inlines.
   mapTileUrl = tileConfigFromEnv()?.url ?? null,
+  nativeApp = false,
 }: SecurityHeaderOptions & {
   nonce?: string;
   captcha?: boolean;
+  /**
+   * The request comes from the iPhone or Android app shell (its user agent, src/lib/native-platform.ts). The app never
+   * draws a video player's frame (src/components/train/embedded-video.tsx), so its pages allow none.
+   */
+  nativeApp?: boolean;
   /** NEXT_PUBLIC_MAP_STYLE_URL: when the owner has switched the map background on, its one host may be connected to. */
   mapStyleUrl?: string;
   /** NEXT_PUBLIC_MAP_TILE_URL: the raster tiles the route map draws as images (src/components/run/route-map.tsx). */
@@ -110,8 +116,10 @@ export function contentSecurityPolicy({
     "media-src": list("'self'", "blob:", supabase),
     // The map background's host (style, tiles, fonts and icons are fetched by the map library) only when configured.
     "connect-src": list("'self'", supabase, supabaseWs, "https://*.supabase.co", "wss://*.supabase.co", mapHost),
-    // The bot check (Cloudflare Turnstile) draws in its own frame, only when a site key is configured (F-7).
-    "frame-src": list("https://www.youtube-nocookie.com https://player.vimeo.com", captcha && "https://challenges.cloudflare.com"),
+    // The bot check (Cloudflare Turnstile) draws in its own frame, only when a site key is configured (F-7). The video
+    // players are allowed in a web browser only: in the phone app a frame shares the web view with the app's native
+    // features, and the app shows a link to the video instead.
+    "frame-src": list(!nativeApp && "https://www.youtube-nocookie.com https://player.vimeo.com", captcha && "https://challenges.cloudflare.com") || "'none'",
     // (blob: also covers the map library's worker, which it starts from a blob; nothing was added for the map here.)
     "worker-src": "'self' blob:",
     "manifest-src": "'self'",

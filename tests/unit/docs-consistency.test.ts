@@ -67,3 +67,13 @@ describe("maintained documents", () => {
     expect(runbook).toMatch(new RegExp(`### 2\\.1 The current release: migrations \\d+ to ${number}\\b`));
   });
 });
+
+describe("the phone checklists", () => {
+  it("number each test once, so a result or a reference names one row", () => {
+    for (const file of ["docs/production-consolidation/ANDROID_DEVICE_TESTING.md", "docs/production-consolidation/IPHONE_DEVICE_TESTING.md"]) {
+      const numbers = [...read(file).matchAll(/^\| (\d+[a-z]?) \|/gm)].map((m) => m[1]!);
+      expect(numbers.length, file).toBeGreaterThan(10);
+      expect(numbers.filter((n, i) => numbers.indexOf(n) !== i), file).toEqual([]);
+    }
+  });
+});

@@ -141,6 +141,6 @@ fix; drop anything you can't trace. I will decide which to fix; then implement t
 **Agent:** native-mobile · **Needs:** an Android 15/16 phone, the APK from the "Android APK" workflow.
 
 ```
-Use the native-mobile agent. Here are my results for ANDROID_DEVICE_TESTING.md (tests 1-15, including 6a and 6b): <table>. For each failure
+Use the native-mobile agent. Here are my results for ANDROID_DEVICE_TESTING.md (tests 1-19, including 6a and 6b): <table>. For each failure
 follow P-02. For test 3 (edge-to-edge) include screenshots with gesture and 3-button navigation.
 ```

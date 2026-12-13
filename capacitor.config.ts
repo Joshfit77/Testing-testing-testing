@@ -88,7 +88,7 @@ const config: CapacitorConfig = {
     // on these updates. The legacy bridge answers calls from every frame in the web view, not only the app's own
     // page, which is one reason the app never draws another site's frame inside the phone app
     // (src/components/train/embedded-video.tsx). Removing it needs a phone test first (docs/production-consolidation/
-    // ANDROID_DEVICE_TESTING.md).
+    // ANDROID_DEVICE_TESTING.md, row 19).
     useLegacyBridge: true,
   },
   plugins: {

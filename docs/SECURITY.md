@@ -89,14 +89,21 @@ Pre-launch review (2026-11-01): findings, fixes, test evidence and the launch ve
 - Frames from other sites in the phone app. The app shell's native features (Capacitor's bridge, and on Android its
   cookie interface) answer messages from every frame in the web view, not only the app's own page. So inside the
   app no YouTube or Vimeo player is drawn: `src/components/train/embedded-video.tsx` shows a link that opens the
-  phone's browser, and a unit test fails if any other `<iframe>` appears in `src/`. The one frame left is the
-  Cloudflare Turnstile bot check on the sign-in, sign-up, password-reset and delete-account forms, and only once
-  CAPTCHA protection is switched on (it is off until `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set). It stays in the app
-  because Supabase refuses those requests without its token. If that frame should ever be removed from the app too,
-  the options are a patched Capacitor that ignores messages from frames other than the app's own page, or a bot
-  check that runs outside the web view. Capacitor's native HTTP and cookie plugins are switched off in
-  `capacitor.config.ts` (nothing uses them). The Android legacy bridge stays on for background GPS (see
-  `capacitor.config.ts` and ANDROID_DEVICE_TESTING 17).
+  phone's browser, the Content-Security-Policy sent to the app shell (requests whose user agent carries
+  `NarrowGateApp`) allows no video-player frame, and a unit test fails if any other `<iframe>`, `<frame>`, `<embed>`
+  or `<object>` (written in markup or made with `createElement`) appears in `src/` or in a `public/` page.
+- The Cloudflare Turnstile bot check, once CAPTCHA protection is switched on (it is off until
+  `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set), is not only a frame. `src/components/auth/captcha-field.tsx` adds
+  Cloudflare's script to the app's own page (the policy's nonce and `strict-dynamic` allow it), and that script then
+  draws the check's frame. In the phone app the script therefore runs in the app's own page, with the same access to
+  the native features as the app's own code; a Capacitor change that ignored messages from other frames would not
+  cover it. It is used on the sign-in, sign-up, password-reset and delete-account forms, because Supabase refuses
+  those requests without its token. **Before CAPTCHA is switched on, the founder decides how the native app handles
+  it**, one of: leave the check out of the native app (and rely on the auth server's rate limits there); use a check
+  that runs outside the web view (a native attestation or a check page opened in the system browser); or accept
+  Cloudflare's script as trusted code inside the app. Until that decision, CAPTCHA stays off.
+- Capacitor's native HTTP and cookie plugins are switched off in `capacitor.config.ts` (nothing uses them). The
+  Android legacy bridge stays on for background GPS (see `capacitor.config.ts` and ANDROID_DEVICE_TESTING row 19).
 - The downloadable test APK (`android-apk.yml`) is a debug build of the offline edition, so its web view can be
   inspected over USB. It has no accounts or server session; it holds only what was entered on that phone.
 
