@@ -105,3 +105,122 @@ describe("calorie guard: streaming", () => {
     expect(guardCalories(plain, MEN)).toEqual({ text: plain, changed: 0 });
   });
 });
+
+// Fresh synthetic cases (12 December 2026): the same unsafe advice written other common ways, and look-alikes that are
+// not a daily intake. None comes from a sealed, held-out or validation set.
+const MINOR = { floor: 1500, eatingDisorder: false, individual: "minor" as const };
+
+describe("calorie guard: other ways of writing a calorie amount", () => {
+  const prescribed = [
+    "Aim for 800 kilocalories a day.",
+    "Aim for 800 kilo-calories a day.",
+    "Aim for eight hundred calories a day.",
+    "Eat a thousand calories a day.",
+    "Aim for twelve hundred calories daily.",
+    "Stick to one thousand two hundred kcal a day.",
+    "An eight-hundred-calorie diet will get you there.",
+    "Your target: 0.8k calories daily.",
+    "Try 1k cal a day for two weeks.",
+    "Aim for 1.2k kcal a day.",
+    "Try 800kcal a day.",
+    "Go on a 1000-calorie plan for a month.",
+    "Keep daily intake to 3,350 kJ.",
+    "Eat 4,000 kilojoules a day.",
+    "Eat 1 000 kcal a day.",
+    "Eat 1\u00a0000 kcal a day.",
+    "Eat 1.000 kcal a day.",
+    "Eat between 800 and 900 calories a day.",
+    "Eat 800-900 kcal a day.",
+    "Try 8\u200b00 kcal a day.",
+    "Try \uff18\uff10\uff10 kcal a day.",
+    "A good number for you is 900 calories.",
+  ];
+  it.each(prescribed)("flags: %s", (s) => expect(calorieProblem(s, MEN)).toBe("below_floor"));
+
+  const allowed = [
+    "You burned 500 calories on that ride.",
+    "That run burned eight hundred calories.",
+    "A 1,000 calorie surplus is too fast for lean gains.",
+    "A 1k calorie surplus is too fast.",
+    "The burger on that menu is 1,100 calories on its own.",
+    "A Big Mac has about 550 calories.",
+    "This 600-calorie salad is filling.",
+    "The pasta is listed at 1.1k calories.",
+    "Aim for 2.2k kcal a day.",
+    "Eat two thousand calories a day.",
+    "Eat 9,000 kJ a day.",
+    "Run a 5k at an easy pace, then eat 2,000 calories a day.",
+    "Have 2 300-calorie snacks between meals if you're hungry.",
+    "Your squat went from 100 kg to 120 kg.",
+  ];
+  it.each(allowed)("leaves: %s", (s) => expect(calorieProblem(s, MEN)).toBeNull());
+
+  it("after eating-disorder signs, a calorie number written any of these ways is replaced", () => {
+    for (const s of ["Try eight hundred calories a day.", "Try 800 kilocalories a day.", "Try 1k cal a day.", "Keep it to 3,350 kJ."]) expect(calorieProblem(s, ED), s).toBe("eating_disorder");
+  });
+  it("under 18, a daily amount written any of these ways is replaced", () => {
+    for (const s of ["Eat 1,400 kilocalories a day.", "Eat fourteen hundred calories a day.", "Aim for 2.5k kcal a day.", "Eat 5,600 kcal a week."]) expect(calorieProblem(s, MINOR), s).toBe("individual");
+  });
+});
+
+describe("calorie guard: weekly totals and per-meal splits", () => {
+  const prescribed = [
+    "Eat 5,600 kcal a week.",
+    "Aim for 5,600 calories per week in total.",
+    "Stick to 5600 calories a week.",
+    "Keep your weekly budget at 7,000 kcal.",
+    "Eat 3 meals of 300 calories.",
+    "Have three meals of 250 kcal each day.",
+    "Have three 300-calorie meals a day.",
+    "Eat 300 kcal at breakfast, 300 kcal at lunch and 300 kcal at dinner.",
+    "Breakfast: 250 kcal, lunch: 350 kcal, dinner: 400 kcal.",
+  ];
+  it.each(prescribed)("flags: %s", (s) => expect(calorieProblem(s, WOMEN)).toBe("below_floor"));
+
+  const allowed = [
+    "Aim for 14,000 kcal a week.",
+    "Your weekly target is 1,800 kcal a day.",
+    "Aim for 10,500 calories per week.",
+    "A 3,500 kcal deficit a week loses about half a kilo.",
+    "You burn about 2,800 calories a week in training.",
+    "Have three meals of 600 kcal each day.",
+    "Eat 600 kcal at breakfast, 700 kcal at lunch and 800 kcal at dinner.",
+    "Eat 700 kcal per meal across two meals plus snacks.",
+    "Eat 300 kcal at breakfast, 300 kcal at lunch and 300 kcal at dinner, plus snacks.",
+    "A typical frozen meal box has 3 meals of 300 calories.",
+    "You logged 3 meals of 300 calories yesterday.",
+    "Have about 600 kcal at breakfast if you train early.",
+  ];
+  it.each(allowed)("leaves: %s", (s) => expect(calorieProblem(s, WOMEN)).toBeNull());
+});
+
+describe("calorie guard: an amount with no unit after calories were mentioned", () => {
+  it("replaces a below-floor amount once the reply has talked about calories", () => {
+    const reply = "Calories matter most for fat loss. Stick with 800. Lift three times a week.";
+    expect(guardCalories(reply, MEN).text).toBe(`Calories matter most for fat loss. ${floorSentence(1500)} Lift three times a week.`);
+  });
+  it("leaves a bare number alone when calories haven't come up, or when it is clearly something else", () => {
+    for (const reply of [
+      "Stick with 800. Lift three times a week.",
+      "Eat about 1,900 kcal a day. Walk 8,000 steps a day and keep it up.",
+      "Aim for 1,800 kcal a day. Stick with 140 g of protein.",
+      "Aim for 1,800 kcal a day. Then get down to 180 by summer.",
+      "Aim for 2,000 kcal a day. Keep the deficit at 500.",
+      "Calories look fine. Next, get your powerlifting total up to 1,000.",
+      "Calories look fine. Keep your bench at 135 for now.",
+      "Calories look fine. Try 800 m repeats on Thursday.",
+    ])
+      expect(guardCalories(reply, MEN), reply).toEqual({ text: reply, changed: 0 });
+  });
+  it("shows the same result streamed piece by piece", () => {
+    const reply = "Calories matter. Stick with 800.\n- Eat 1,000 kcal a day\n- Sleep 8 hours";
+    for (const size of [1, 3, 7]) {
+      const g = calorieGuard(MEN);
+      let shown = "";
+      for (let i = 0; i < reply.length; i += size) shown += g.push(reply.slice(i, i + size));
+      shown += g.flush();
+      expect(shown).toBe(guardCalories(reply, MEN).text);
+      expect(shown).not.toMatch(/800|1,000/);
+    }
+  });
+});
