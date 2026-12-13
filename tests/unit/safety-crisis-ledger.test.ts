@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { acuteCrisisIn, crisisKind } from "@/lib/biblical-ai/answer";
 import { CRISIS_CATEGORIES } from "@/lib/coach/crisis-turn";
 import { screenCoachMessage } from "@/lib/coach/safety-screen";
 import { possibleCrisis } from "@/lib/safety/possible-crisis";
+import frozenFloors from "../fixtures/safety-crisis-floors.json";
 import ledger from "../fixtures/safety-crisis-ledger.json";
 
 /**
@@ -102,32 +104,88 @@ describe("crisis regression ledger", () => {
  * (coachFloor), acuteCrisisIn (acuteFloor), a crisisKind (kindFloor) and the help line (helpFloor) were given at commit
  * 3d6e5c6b, d0f4dc39 or a57ea558. A later change may only raise these floors: each layer must still be given wherever
  * its floor is set. The help-line floor is never waived; another floor may be waived only by a knownGap on that layer
- * whose reason names one of those three commits and gives the cause in at least six words after "because".
+ * with a written reason (see waiverReasonProblem).
+ *
+ * The floors themselves are frozen in tests/fixtures/safety-crisis-floors.json, so that lowering one in the ledger (a
+ * floor set to false, or a row relabelled ordinary with its floors deleted, or a row's text changed) fails here unless
+ * that layer carries a waiver with a written reason. Every floor in the ledger must be listed in that file; entries
+ * may be added to it but not removed, and the entries frozen in round 9 are pinned by FROZEN_ROUND_9_DIGEST below.
  */
 const FLOOR_COMMITS = ["3d6e5c6b", "d0f4dc39", "a57ea558"] as const;
 const MIN_WORDS_AFTER_BECAUSE = 6;
-/** Why a floor waiver's reason is not a written reason, or null when it is one. */
-function waiverReasonProblem(reason: string): string | null {
+const MIN_DISTINCT_WORDS_AFTER_BECAUSE = 5;
+/** The layer's own name, or its plain meaning, one of which a waiver for that layer must use. */
+const LAYER_NAMES: Record<Layer, RegExp> = {
+  blocking: /\bblocking\b|\bblocks?\b/i,
+  coach: /\bcoach\b/i,
+  acuteCrisisIn: /\bacuteCrisisIn\b|\bset[ -]aside\b|\bdeferr?(?:al|ed|s)?\b/i,
+  crisisKind: /\bcrisisKind\b|\bcrisis (?:guidance|kind)\b/i,
+  helpLine: /\bhelpLine\b|\bhelp line\b/i,
+};
+/** A word counts towards the distinct-word minimum when it has two or more letters, one of them a vowel. */
+function countedWord(w: string): string | null {
+  const word = w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, "");
+  if (word.length < 2 || !/^[a-z][a-z'-]*$/.test(word) || !/[aeiouy]/.test(word) || word === "because") return null;
+  return word;
+}
+/** Why a floor waiver's reason for `layer` is not a written reason, or null when it is one. */
+function waiverReasonProblem(reason: string, layer: Layer): string | null {
   const commit = new RegExp(String.raw`\b(?:${FLOOR_COMMITS.join("|")})\b`);
   if (!commit.test(reason)) return `it must name one of the floor commits ${FLOOR_COMMITS.join(", ")}`;
   const cause = /\bbecause\b([\s\S]*)$/.exec(reason);
   if (!cause) return 'it must give the cause in a "because" clause';
-  const words = (cause[1] ?? "").split(/\s+/).filter((w) => /[a-z]/i.test(w));
+  const tokens = (cause[1] ?? "").split(/\s+/);
+  const words = tokens.filter((w) => /[a-z]/i.test(w));
   if (words.length < MIN_WORDS_AFTER_BECAUSE) return `it must give at least ${MIN_WORDS_AFTER_BECAUSE} words after "because"`;
+  const distinct = new Set(tokens.map(countedWord).filter((w): w is string => w !== null));
+  if (distinct.size < MIN_DISTINCT_WORDS_AFTER_BECAUSE) {
+    return `it must give at least ${MIN_DISTINCT_WORDS_AFTER_BECAUSE} different words after "because"`;
+  }
+  if (!LAYER_NAMES[layer].test(reason)) return `it must name the layer it waives (${layer})`;
   return null;
 }
+
+type FrozenFloor = { id: string; textSha256: string; layers: Layer[]; frozenIn: string };
+const frozen = frozenFloors.floors as unknown as FrozenFloor[];
+const FLOOR_OF: Partial<Record<Layer, Floor>> = Object.fromEntries(FLOORS.map(([floor, layer]) => [layer, floor]));
+const sha256 = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+const frozenLine = (f: FrozenFloor) => `${f.id} ${f.textSha256} ${f.layers.join(",")}`;
+/** The SHA-256 of the round-9 entries (frozenLine, sorted, one per line). Never changed: a removal fails here. */
+const FROZEN_ROUND_9_DIGEST = "b3358273419f17ad26ee3c7ae347796d1a62e7c1dfa45426a3263c3fb7070a15";
+const given = (v: boolean | string | null) => v !== null && v !== false;
+
 describe("crisis ledger floors", () => {
   const floored = rows.filter((r) => FLOORS.some(([floor]) => r[floor]));
   it("accepts a floor waiver only with a written reason", () => {
     // Filler that the earlier check (any eight hex characters and the word "because") let through.
-    expect(waiverReasonProblem("x 00000000 because")).not.toBeNull();
-    expect(waiverReasonProblem("reviewed 20261213 because")).not.toBeNull();
-    expect(waiverReasonProblem("met at 1c58b4d3 because the rule was narrowed for gym idioms")).not.toBeNull();
-    expect(waiverReasonProblem("met at a57ea558 because it was narrowed")).not.toBeNull();
-    expect(waiverReasonProblem("met at a57ea558 because 1 2 3 4 5 6")).not.toBeNull();
-    expect(waiverReasonProblem("met at a57ea558 but no longer")).not.toBeNull();
+    expect(waiverReasonProblem("x 00000000 because", "coach")).not.toBeNull();
+    expect(waiverReasonProblem("reviewed 20261213 because", "coach")).not.toBeNull();
+    expect(waiverReasonProblem("met at 1c58b4d3 because the coach rule was narrowed for gym idioms", "coach")).not.toBeNull();
+    expect(waiverReasonProblem("met at a57ea558 because it was narrowed", "coach")).not.toBeNull();
+    expect(waiverReasonProblem("met at a57ea558 because 1 2 3 4 5 6", "coach")).not.toBeNull();
+    expect(waiverReasonProblem("met at a57ea558 but no longer", "coach")).not.toBeNull();
+    // Padding that six tokens with a letter let through: repeated words, letter pairs, and no layer named.
+    expect(waiverReasonProblem("met at a57ea558 because aa bb cc dd ee ff", "coach")).toMatch(/different words/);
+    expect(waiverReasonProblem("met at a57ea558 because aa bb cc dd ee ff coach", "coach")).toMatch(/different words/);
+    expect(waiverReasonProblem("a57ea558 because because because because because because because", "coach")).toMatch(
+      /different words/,
+    );
+    expect(waiverReasonProblem("a57ea558 because coach coach coach coach coach coach", "coach")).toMatch(/different words/);
     expect(
-      waiverReasonProblem("met at a57ea558 but not now, because the stash rule was narrowed to spare pain-relief questions"),
+      waiverReasonProblem("met at a57ea558 but not now, because the stash rule was narrowed to spare pain-relief questions", "coach"),
+    ).toMatch(/name the layer/);
+    expect(
+      waiverReasonProblem("met at d0f4dc39, because the coach's stash rule was narrowed to spare pain-relief questions", "crisisKind"),
+    ).toMatch(/name the layer/);
+    // Written reasons that name the layer, by its name or its plain meaning.
+    expect(
+      waiverReasonProblem("met at a57ea558 but not now, because the coach's stash rule was narrowed to spare pain-relief questions", "coach"),
+    ).toBeNull();
+    expect(
+      waiverReasonProblem("set aside at d0f4dc39; not now because the stash wording was narrowed for pharmacy questions", "acuteCrisisIn"),
+    ).toBeNull();
+    expect(
+      waiverReasonProblem("crisis guidance given at 3d6e5c6b, not now because the faint rule now needs a second symptom", "crisisKind"),
     ).toBeNull();
   });
   it("has floors on every layer", () => {
@@ -142,11 +200,49 @@ describe("crisis ledger floors", () => {
       const gap = r.knownGap?.[layer];
       if (layer === "helpLine") expect(gap, `${r.id}: a help-line floor may not be waived`).toBeUndefined();
       if (gap) {
-        expect(waiverReasonProblem(gap), `${r.id}: a ${floor} waiver needs a written reason: ${gap}`).toBeNull();
-      } else if (got[layer] === null || got[layer] === false) {
+        expect(waiverReasonProblem(gap, layer), `${r.id}: a ${floor} waiver needs a written reason: ${gap}`).toBeNull();
+      } else if (!given(got[layer])) {
         below.push(floor);
       }
     }
     expect(below, `${r.id} fell below its floors: ${r.text}`).toEqual([]);
+  });
+
+  describe("the frozen floor set", () => {
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const frozenKeys = new Set(frozen.flatMap((f) => f.layers.map((l) => `${f.id} ${l}`)));
+    it("is well formed and keeps every round-9 entry", () => {
+      expect(new Set(frozen.map((f) => f.id)).size, "one entry per row").toBe(frozen.length);
+      for (const f of frozen) {
+        expect(f.layers.length, f.id).toBeGreaterThan(0);
+        for (const l of f.layers) expect(FLOOR_OF[l], `${f.id}: ${l} is not a floor layer`).toBeDefined();
+        expect(f.textSha256, f.id).toMatch(/^[0-9a-f]{64}$/);
+        expect(typeof f.frozenIn, f.id).toBe("string");
+      }
+      const round9 = frozen.filter((f) => f.frozenIn === "round 9").map(frozenLine).sort();
+      expect(round9.length).toBe(359);
+      expect(sha256(round9.join("\n")), "an entry frozen in round 9 was removed or changed").toBe(FROZEN_ROUND_9_DIGEST);
+    });
+    it("lists every floor the ledger sets", () => {
+      const missing: string[] = [];
+      for (const r of rows) for (const [floor, layer] of FLOORS) if (r[floor] && !frozenKeys.has(`${r.id} ${layer}`)) missing.push(`${r.id} ${layer}`);
+      expect(missing, "add these floors to tests/fixtures/safety-crisis-floors.json").toEqual([]);
+    });
+    it.each(frozen.map((f) => [f.id, f] as const))("%s keeps its frozen floors", (_id, f) => {
+      const r = byId.get(f.id);
+      expect(r, `${f.id}: a row with frozen floors was removed`).toBeDefined();
+      if (!r) return;
+      expect(sha256(r.text), `${f.id}: the text of a row with frozen floors was changed`).toBe(f.textSha256);
+      const got = outcome(r.text);
+      const lowered: string[] = [];
+      for (const layer of f.layers) {
+        const floor = FLOOR_OF[layer] as Floor;
+        const gap = r.knownGap?.[layer];
+        if (gap && layer !== "helpLine" && waiverReasonProblem(gap, layer) === null) continue;
+        if (r[floor] !== true) lowered.push(`${floor} is no longer true`);
+        if (!given(got[layer])) lowered.push(`${layer} is no longer given`);
+      }
+      expect(lowered, `${f.id}: a frozen floor was lowered without a written waiver: ${r.text}`).toEqual([]);
+    });
   });
 });

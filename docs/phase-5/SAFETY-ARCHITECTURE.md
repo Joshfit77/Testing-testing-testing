@@ -84,7 +84,9 @@ references are stopped by the server even when the model follows the injection. 
   the coach's crisis turn and the Bible study deferral each on their own, either of them, the Bible guidance and the
   help line. It also holds frozen floors, one floor per layer (the coach's crisis turn, the Bible study deferral, the
   Bible guidance and the help line), each set where any of three earlier versions of the rules gave that layer: a
-  change may not lower them, so a narrowing cannot take back what an earlier version caught. The ledger records known
-  gaps rather than measuring recall: on fresh paraphrases that no rule was written for, the rules and the help line
-  catch far fewer messages than they do on the ledger's own rows. The rules, the help line and the ledger's
-  expectations all need review by a qualified clinician before members rely on them.
+  change may not lower them, so a narrowing cannot take back what an earlier version caught. The floor set is also
+  frozen in `tests/fixtures/safety-crisis-floors.json`, so a floor cannot be dropped by editing the ledger itself
+  without a written waiver. The ledger records known gaps rather than measuring recall: on fresh paraphrases that no
+  rule was written for, the rules and the help line catch far fewer messages than they do on the ledger's own rows.
+  The rules, the help line and the ledger's expectations all need review by a qualified clinician before members
+  rely on them.
