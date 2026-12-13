@@ -21,6 +21,10 @@ export function getStripe(): Stripe {
     const base = standIn ? new URL(standIn) : null;
     stripeClient = new Stripe(serverEnv.stripeSecretKey, {
       appInfo: { name: "Narrow Gate Fitness" },
+      // A Stripe that accepts the connection but never answers costs a request about 20 seconds at most (10 per attempt,
+      // one retry), not the library's default of 80 seconds per attempt with two retries.
+      timeout: 10_000,
+      maxNetworkRetries: 1,
       ...(base ? { host: base.hostname, port: Number(base.port), protocol: base.protocol.replace(":", "") as "http" | "https" } : {}),
     });
   }
@@ -50,16 +54,31 @@ export interface StripePriceInfo {
   extraCurrencies?: string[];
 }
 
-let priceCache: { at: number; prices: Partial<Record<BillingInterval, StripePriceInfo | null>> } | null = null;
+type ProPrices = Partial<Record<BillingInterval, StripePriceInfo | null>>;
+const PRICE_CACHE_MS = 10 * 60_000;
+const PRICE_FAILURE_CACHE_MS = 30_000;
+let priceCache: { at: number; ttl: number; prices: ProPrices } | null = null;
+let priceRead: Promise<ProPrices> | null = null;
 
 /**
  * The configured Pro prices as Stripe holds them (amount, currency, interval), so the web screen shows what Stripe
  * will actually charge rather than a number typed into the code. Cached for ten minutes; null when Stripe isn't
- * configured or the price can't be read.
+ * configured or the price can't be read. Visitors who ask while a read is in flight share it, and a read that failed
+ * is kept for 30 seconds only, so the screen recovers soon after Stripe does.
  */
-export async function stripeProPrices(): Promise<Partial<Record<BillingInterval, StripePriceInfo | null>>> {
+export async function stripeProPrices(): Promise<ProPrices> {
   if (!serverEnv.stripeSecretKey) return {};
-  if (priceCache && Date.now() - priceCache.at < 10 * 60_000) return priceCache.prices;
+  if (priceCache && Date.now() - priceCache.at < priceCache.ttl) return priceCache.prices;
+  if (!priceRead) {
+    priceRead = readProPrices().finally(() => {
+      priceRead = null;
+    });
+  }
+  return priceRead;
+}
+
+async function readProPrices(): Promise<ProPrices> {
+  let failed = false;
   const read = async (id: string): Promise<StripePriceInfo | null> => {
     if (!id) return null;
     try {
@@ -68,12 +87,13 @@ export async function stripeProPrices(): Promise<Partial<Record<BillingInterval,
       const extra = Object.keys((p as unknown as { currency_options?: Record<string, unknown> }).currency_options ?? {}).filter((c) => c !== p.currency);
       return { id: p.id, unitAmount: p.unit_amount ?? null, currency: p.currency, interval, active: p.active, intervalCount: p.recurring?.interval_count ?? null, usageType: p.recurring?.usage_type ?? null, extraCurrencies: extra };
     } catch (err) {
+      failed = true;
       logError("billing.price", err, { price: id });
       return null;
     }
   };
   const [month, year] = await Promise.all([read(serverEnv.stripePricePro), read(serverEnv.stripePriceProYearly)]);
-  priceCache = { at: Date.now(), prices: { month, year } };
+  priceCache = { at: Date.now(), ttl: failed ? PRICE_FAILURE_CACHE_MS : PRICE_CACHE_MS, prices: { month, year } };
   return priceCache.prices;
 }
 
