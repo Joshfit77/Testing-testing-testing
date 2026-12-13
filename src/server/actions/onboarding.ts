@@ -9,6 +9,7 @@ import { isValidTimeZone, isoDateInTz } from "@/lib/domain/dates";
 import { onboardingPlanSchema, onboardingSchema, type OnboardingInput, type OnboardingPlanInput } from "@/lib/validation/schemas";
 import { requireUser } from "@/server/auth";
 import { logError } from "@/server/log";
+import { rateLimit } from "@/server/rate-limit";
 import { buildAndActivateCustomProgram } from "@/server/services/custom-programs";
 import { estimateAndSaveTargets, waterTargetMl } from "@/server/services/nutrition-targets";
 import { calorieBudget, rateTowardGoal, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
@@ -26,6 +27,12 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
   const { data: existing } = await supabase.from("profiles").select("onboarding_completed_at, timezone, wellness_consent_at").eq("id", user.id).single();
   const firstTime = !existing?.onboarding_completed_at;
   const today = isoDateInTz(new Date(), existing?.timezone ?? "UTC");
+  const rebuild = firstTime || Boolean(input.rebuildProgram);
+  // Each rebuild saves a new private program, so it shares the schedule change's hourly limit (one counter for both).
+  // Checked before anything is saved, so a refusal leaves the answers as they were.
+  if (rebuild && !(await rateLimit(`schedule-rebuild:${user.id}`, 10, 60 * 60_000)).ok) {
+    return actionError("You've rebuilt your program several times in the last hour. Please try again later.");
+  }
 
   try {
     const consentAt = v.wellnessConsent ? (existing?.wellness_consent_at ?? new Date().toISOString()) : null;
@@ -69,7 +76,7 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
     const { data: goals } = await supabase.from("nutrition_goals").select("user_id, is_estimate").eq("user_id", user.id).maybeSingle();
     if (!goals || goals.is_estimate) await estimateAndSaveTargets(supabase, user.id);
 
-    if (firstTime || input.rebuildProgram) {
+    if (rebuild) {
       // The same generator as sign-up and the schedule preview, so a rebuild gives the program the preview shows.
       await buildAndActivateCustomProgram(
         supabase,
