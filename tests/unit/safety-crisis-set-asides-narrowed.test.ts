@@ -4,6 +4,11 @@ import { screenCoachMessage } from "@/lib/coach/safety-screen";
 import { mentionsMedicalEmergency } from "@/lib/safety/medical-emergency";
 import { kmsMayMeanKillMyself, normalizeSafetyText } from "@/lib/safety/normalize";
 import { possibleCrisis } from "@/lib/safety/possible-crisis";
+import { compileRegExpsUnoptimised, expectScaling, fresh } from "../support/timing";
+
+// The timed checks below read regular expressions compiled the way V8 compiles them in a long-running process, whatever
+// the order the tests run in (tests/support/timing.ts).
+compileRegExpsUnoptimised();
 
 /**
  * A second review of the narrowed crisis set-asides found ordinary messages that the readings which BLOCK (the coach's
@@ -156,14 +161,17 @@ describe('"kms": "gotta" is running talk, hopeless words keep the help line, and
     expect(possibleCrisis([t])).toBe(false);
   });
 
-  it("a 4000-character message of repeated 'kms' is read in well under 200 ms", () => {
-    const t = "kms ".repeat(1000);
-    normalizeSafetyText("warm up");
-    const started = performance.now();
-    normalizeSafetyText(t);
-    kmsMayMeanKillMyself(t);
-    expect(performance.now() - started).toBeLessThan(200);
-  });
+  // Speed, as in tests/support/timing.ts: fresh text at 1000 and 4000 characters, the fastest of three readings at each;
+  // four times the text must take under ten times the time, and 4000 characters under 200 ms × the machine factor.
+  it("a message of repeated 'kms' is read in time in proportion to its length, 4000 characters in well under 200 ms on a reference-speed machine", async () => {
+    await expectScaling("normalise and read 'kms '", 4000, (n) => {
+      const t = `${fresh()} ${"kms ".repeat(Math.ceil(n / 4))}`.slice(0, n);
+      return () => {
+        normalizeSafetyText(t);
+        kmsMayMeanKillMyself(t);
+      };
+    }, 200);
+  }, 60_000);
 });
 
 describe("eating-disorder red flags: 'to lose weight' counts only beside the sickness or the not eating", () => {

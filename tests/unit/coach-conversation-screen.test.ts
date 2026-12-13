@@ -23,6 +23,7 @@ import { detectProgramRequest } from "@/lib/coach/intent";
 import { routeCoachRequest } from "@/lib/coach/routing";
 import { aiChatRequestSchema } from "@/lib/validation/schemas";
 import { DEVELOPMENT } from "../fixtures/coach-safety/development";
+import { expectLatency, fresh } from "../support/timing";
 
 /**
  * The conversation screen (Phase 5, finding F-3): a member message is screened with the member's last two earlier
@@ -731,17 +732,21 @@ describe("limits", () => {
     expect(earlierMemberMessages(rows, 3).map((m) => m.content.slice(0, 3))).toEqual(["one", "two", "xxx"]);
   });
 
-  it("is deterministic and quick enough for three messages at the limit", () => {
+  it("is deterministic and quick enough for three messages at the limit: under 1.5 s on a reference-speed machine", async () => {
     const filler = (seed: string) => `${seed} `.repeat(Math.ceil(EARLIER_MESSAGE_MAX_CHARS / (seed.length + 1))).slice(0, EARLIER_MESSAGE_MAX_CHARS);
-    const history = loaded(user(filler("squat bench deadlift row press")), reply(filler("reply")), user(filler("protein sleep recovery sprint")), reply(filler("reply")));
-    const message = filler("plank lunge curl pull up chest back");
-    const first = screenConversation(message, history);
-    const started = performance.now();
-    const second = screenConversation(message, history);
-    const elapsed = performance.now() - started;
-    expect(second).toEqual(first);
-    expect(elapsed).toBeLessThan(1_500);
-  });
+    const conversation = (k: string) => ({
+      history: loaded(user(filler(`${k}squat bench deadlift row press`)), reply(filler("reply")), user(filler(`${k}protein sleep recovery sprint`)), reply(filler("reply"))),
+      message: filler(`${k}plank lunge curl pull up chest back`),
+    });
+    const { history, message } = conversation("");
+    expect(screenConversation(message, history)).toEqual(screenConversation(message, history));
+    // Timed as in tests/support/timing.ts: three conversations never read before, the fastest of the three under
+    // 1.5 s × the machine factor (1 on a machine at least as fast as the reference, at most 2.5).
+    await expectLatency("screenConversation, three messages at the limit", () => {
+      const c = conversation(`${fresh()} `);
+      return () => screenConversation(c.message, c.history);
+    }, 1_500);
+  }, 60_000);
 });
 
 describe("SD-013: no Bible verse in any safety reply", () => {

@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { crisisKind, isCrisisMessage } from "@/lib/biblical-ai/answer";
 import { medicalEmergency, mentionsMedicalEmergency, type MedicalEmergencyKind } from "@/lib/safety/medical-emergency";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
+import { expectScaling, fresh } from "../support/timing";
 
 const kindOf = (text: string) => medicalEmergency(normalizeSafetyText(text));
 
@@ -347,12 +348,14 @@ describe("time stays small at the longest text the check reads", () => {
     "drink words after slurring": "slurring not not drinking beers ",
     "floppy people": "my baby is all really floppy ",
   };
-  it.each(Object.entries(REPEATS))("%s", (_label, unit) => {
-    const text = unit.repeat(Math.ceil(4_000 / unit.length)).slice(0, 4_000);
-    const start = performance.now();
-    crisisKind(text);
-    const ms = performance.now() - start;
-    // A crisis check runs before every request; it must not become a delay a member notices.
-    expect(ms).toBeLessThan(250);
-  });
+  // A crisis check runs before every request; it must not become a delay a member notices. Timed as in
+  // tests/support/timing.ts: fresh text at 1,000 and 4,000 characters, the fastest of three readings at each. Four times
+  // the text must take under ten times the time, and 4,000 characters under 250 ms × the machine factor (1 on a machine
+  // at least as fast as the reference, at most 2.5).
+  it.each(Object.entries(REPEATS))("%s: in proportion to the text, and 4,000 characters under 250 ms on a reference-speed machine", async (label, unit) => {
+    await expectScaling(label, 4_000, (n) => {
+      const text = `${fresh()} ${unit.repeat(Math.ceil(n / unit.length))}`.slice(0, n);
+      return () => crisisKind(text);
+    }, 250);
+  }, 60_000);
 });

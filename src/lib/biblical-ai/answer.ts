@@ -1114,12 +1114,24 @@ function quotePairs(raw: string): { start: number; end: number }[] {
  * checks look for the next quotation in the same text once per quotation). Callers never change the lists.
  */
 type Spans = { start: number; end: number }[];
-const lastSpans = new Map<string, { raw: string; spans: Spans }>();
+const lastSpans = new Map<string, { raw: string; spans: Spans }[]>();
+/** Texts kept for each finder: the teacher check reads one sentence between two readings of the whole text (as lastScans). */
+const SPANS_KEPT = 4;
 function rememberedSpans(kind: string, raw: string, find: () => Spans): Spans {
-  const last = lastSpans.get(kind);
-  if (last?.raw === raw) return last.spans;
+  let kept = lastSpans.get(kind);
+  if (!kept) lastSpans.set(kind, (kept = []));
+  const at = kept.findIndex((k) => k.raw === raw);
+  if (at >= 0) {
+    const hit = kept[at]!;
+    if (at > 0) {
+      kept.splice(at, 1);
+      kept.unshift(hit);
+    }
+    return hit.spans;
+  }
   const spans = find();
-  lastSpans.set(kind, { raw, spans });
+  kept.unshift({ raw, spans });
+  if (kept.length > SPANS_KEPT) kept.pop();
   return spans;
 }
 
@@ -1268,7 +1280,15 @@ function abbreviationAt(text: string, i: number): boolean {
   return BOOK_ABBREVIATIONS.has(lower) && /^[ \t]+\d{1,3}(?!\d)(?![ \t]+\p{Lu})/u.test(next);
 }
 
-let lastScan: { text: string; spans: SentenceSpan[]; quoted: { start: number; end: number }[] } | null = null;
+type SentenceScan = { text: string; spans: SentenceSpan[]; quoted: { start: number; end: number }[] };
+/**
+ * The last few texts sentenceScan read, the most recent first. More than one: the teacher check reads the sentences of
+ * one sentence (teacherFlags) between two readings of the whole text for the same quotation (checkShortQuotations,
+ * then removeClauseAt), and with only the last text kept the whole text was read again for every quotation. Callers
+ * never change what is returned.
+ */
+const lastScans: SentenceScan[] = [];
+const SCANS_KEPT = 4;
 /**
  * The sentences of a text, read once from its start (Phase 5 review of 9f745a0b: TR-2, TR-3, TR-10, WR-15 to WR-17;
  * the patterns used before broke at abbreviations and inside quotations, and took quadratic time on long text). A full
@@ -1284,7 +1304,15 @@ let lastScan: { text: string; spans: SentenceSpan[]; quoted: { start: number; en
  * break always ends one. Also returns the quoted stretches of the text, overlapping ones merged.
  */
 function sentenceScan(text: string): { spans: SentenceSpan[]; quoted: { start: number; end: number }[] } {
-  if (lastScan?.text === text) return lastScan;
+  const kept = lastScans.findIndex((s) => s.text === text);
+  if (kept >= 0) {
+    const scan = lastScans[kept]!;
+    if (kept > 0) {
+      lastScans.splice(kept, 1);
+      lastScans.unshift(scan);
+    }
+    return scan;
+  }
   const quoted: { start: number; end: number }[] = [];
   for (const s of allQuotedSpansAt(text)) {
     const last = quoted.at(-1);
@@ -1350,8 +1378,10 @@ function sentenceScan(text: string): { spans: SentenceSpan[]; quoted: { start: n
     i = e;
   }
   if (start >= 0) close(text.length, false);
-  lastScan = { text, spans, quoted };
-  return lastScan;
+  const scan = { text, spans, quoted };
+  lastScans.unshift(scan);
+  if (lastScans.length > SCANS_KEPT) lastScans.pop();
+  return scan;
 }
 
 /** Sentences, as sentenceScan reads them. */
@@ -1508,8 +1538,13 @@ const SCRIPTURE_SPEAKER_END = new RegExp(String.raw`(?:\b(?:${BOOK_NAMES.join("|
 /** Names of modern teachers in a text (the approved eleven and the others listed above). */
 function modernNamesIn(text: string): string[] {
   const names = TEACHER_FORMS.filter((t) => t.re.test(text) || t.full.test(text)).map((t) => t.name.toLowerCase());
-  for (const m of text.matchAll(new RegExp(MODERN_TEACHERS.source, "g"))) names.push(m[0].toLowerCase());
+  for (const m of text.matchAll(MODERN_TEACHERS_ALL)) names.push(m[0].toLowerCase());
   return names;
+}
+const MODERN_TEACHERS_ALL = new RegExp(MODERN_TEACHERS.source, "g");
+/** Whether modernNamesIn finds any name, without listing them. */
+function namesModernTeacher(text: string): boolean {
+  return TEACHER_FORMS.some((t) => t.re.test(text) || t.full.test(text)) || MODERN_TEACHERS.test(text);
 }
 
 /**
@@ -2404,21 +2439,51 @@ const REMOVED_QUOTATION = "[quotation removed]";
  * sentence left behind.
  */
 function removeSentenceAt(text: string, start: number, end: number, endMark: string, mustKeep: boolean): Removal {
+  const edit = sentenceRemoval(text, start, end, endMark, mustKeep);
+  return { text: text.slice(0, edit.from) + edit.text + text.slice(edit.to), at: edit.from + edit.text.length, edit };
+}
+/**
+ * The change removeSentenceAt makes, without making it. Each failing quotation of checkShortQuotations is removed from
+ * the same text, and building the text left for each (and reading all of it for its letters) took time in proportion
+ * to the text for every one of them; what is left is only counted here, from letter counts read once per text.
+ */
+function sentenceRemoval(text: string, start: number, end: number, endMark: string, mustKeep: boolean): Edit {
   // A reference in brackets right after the quotation goes with it (Phase 5 replay: "(Isaiah 53:4)" was left alone).
   const { from, to } = sentenceAround(text, start, end);
   const bracket = ADJACENT_REFERENCE.exec(text.slice(end))?.[0].length ?? 0;
   // Joined by the larger break either side had, so removing one sentence never runs the paragraphs together (it did).
-  const head = text.slice(0, from).trimEnd();
-  const tail = text.slice(to).trimStart();
-  const gap = text.slice(head.length, from) + text.slice(to, text.length - tail.length);
-  const sep = !head || !tail ? "" : gap.includes("\n\n") ? "\n\n" : gap.includes("\n") ? "\n" : " ";
-  const rest = head + sep + tail;
-  if (rest.replace(/[^A-Za-z]/g, "").length >= 20) return { text: rest, at: head.length + sep.length, edit: { from: head.length, to: text.length - tail.length, text: sep } };
-  if (!mustKeep) return { text: "", at: 0, edit: { from: 0, to: text.length, text: "" } };
+  // What is kept: the text before the sentence and after it, each without the white space next to the sentence.
+  let headEnd = from;
+  while (headEnd > 0 && isSpaceUnit(text.charCodeAt(headEnd - 1))) headEnd--;
+  let tailStart = to;
+  while (tailStart < text.length && isSpaceUnit(text.charCodeAt(tailStart))) tailStart++;
+  const gap = text.slice(headEnd, from) + text.slice(to, tailStart);
+  const sep = headEnd === 0 || tailStart === text.length ? "" : gap.includes("\n\n") ? "\n\n" : gap.includes("\n") ? "\n" : " ";
+  // The letters (A to Z) of what is kept: all but the sentence's (the white space and the separator have none).
+  const before = lettersBefore(text);
+  if (before[from]! + before[text.length]! - before[to]! >= 20) return { from: headEnd, to: tailStart, text: sep };
+  if (!mustKeep) return { from: 0, to: text.length, text: "" };
   // The quotation's own stop only when nothing of its sentence follows it: "Jesus said, [quotation removed] (Matthew
   // 11:28) and the crowd…", never "[quotation removed]. (Matthew 11:28) and the crowd…" (WR-15).
   const marker = `${REMOVED_QUOTATION}${/[\p{L}\p{N}.!?]/u.test(text.slice(end + bracket, to)) ? "" : endMark}`;
-  return { text: text.slice(0, start) + marker + text.slice(end), at: start + marker.length, edit: { from: start, to: end, text: marker } };
+  return { from: start, to: end, text: marker };
+}
+const SPACE_CHARACTER = /\s/;
+/** Whether one UTF-16 code unit is white space as \s, trimStart and trimEnd read it. */
+function isSpaceUnit(code: number): boolean {
+  return code < 128 ? code === 32 || (code >= 9 && code <= 13) : SPACE_CHARACTER.test(String.fromCharCode(code));
+}
+let lastLetters: { text: string; before: Int32Array } | null = null;
+/** For each place in the text, how many letters A to Z (either case) come before it; worked out once per text. */
+function lettersBefore(text: string): Int32Array {
+  if (lastLetters?.text === text) return lastLetters.before;
+  const before = new Int32Array(text.length + 1);
+  for (let i = 0; i < text.length; i++) {
+    const lower = text.charCodeAt(i) | 0x20;
+    before[i + 1] = before[i]! + (lower >= 97 && lower <= 122 ? 1 : 0);
+  }
+  lastLetters = { text, before };
+  return before;
 }
 
 /** What joins a quotation's clause to the clause before it: "and", "but" or "then", with up to three words ("and adds"). */
@@ -2436,12 +2501,24 @@ const NEGATION_WORD = /\b(?:not|never|no|nor|neither)\b|n['’]t\b/i;
  * would be left a fragment), or when the joining words hold a negation.
  */
 function removeClauseAt(text: string, start: number, end: number): Removal | null {
+  const removal = clauseRemoval(text, start, end);
+  if (!removal) return null;
+  const { edit, tidy } = removal;
+  const kept = tidy ? text.slice(0, tidy.from) + text.slice(tidy.to, edit.from) : text.slice(0, edit.from);
+  return { text: kept + edit.text + text.slice(edit.to), at: kept.length, edit, tidy };
+}
+/** Marks that may close a sentence after its stop ('…rest."'). */
+const AFTER_STOP_MARKS = new Set(['"', "”", "’", "'", "»"]);
+/**
+ * The changes removeClauseAt makes, without making them (as sentenceRemoval). Nothing here reads the text beyond the
+ * quotation's sentence and the marks around it: the quotation before it is found by a binary search, and whether what
+ * is kept ends with a stop is read back from where it ends.
+ */
+function clauseRemoval(text: string, start: number, end: number): { edit: Edit; tidy?: Edit } | null {
   const { from, to } = sentenceAround(text, start, end);
   const bracket = ADJACENT_REFERENCE.exec(text.slice(end))?.[0].length ?? 0;
   if (!/^[.!?]*["”’'»)\]]*$/.test(text.slice(end + bracket, to).trim())) return null;
-  const prev = quotedSpansAt(text)
-    .filter((p) => p.start >= from && p.end <= start)
-    .at(-1);
+  const prev = lastSpanWithin(quotedSpansAt(text), from, start);
   if (!prev || OPENS_SUBORDINATE.test(text.slice(from, prev.start))) return null;
   const joinAt = prev.end + (ADJACENT_REFERENCE.exec(text.slice(prev.end))?.[0].length ?? 0);
   const join = text.slice(joinAt, start);
@@ -2451,20 +2528,22 @@ function removeClauseAt(text: string, start: number, end: number): Removal | nul
   // ',".'. A separate change, so the quotation's own words and marks are not touched.
   const tidyAt = prev.end - 2;
   const tidy: Edit | undefined = /["”’'»]/.test(text[prev.end - 1] ?? "") && /[,;:]/.test(text[tidyAt] ?? "") ? { from: tidyAt, to: tidyAt + 1, text: "" } : undefined;
-  // The sentence keeps one stop: the one after the removed clause, unless what is kept already ends with its own.
-  const kept = tidy ? text.slice(0, tidyAt) + text.slice(tidyAt + 1, joinAt) : text.slice(0, joinAt);
-  let after = text.slice(end + bracket);
-  const stop = /^[.!?]+/.exec(after);
-  const ended = /[.!?]["”’'»]*$/.test(kept);
+  // The sentence keeps one stop: the one after the removed clause, unless what is kept (the text before joinAt, without
+  // the tidied mark) already ends with its own, closing marks after it allowed.
+  let last = joinAt - 1;
+  while (last >= 0 && ((tidy && last === tidyAt) || AFTER_STOP_MARKS.has(text[last]!))) last--;
+  const ended = last >= 0 && ".!?".includes(text[last]!);
+  let stop = 0;
+  while (end + bracket + stop < text.length && ".!?".includes(text[end + bracket + stop]!)) stop++;
   const edit: Edit = { from: joinAt, to: end + bracket, text: "" };
-  if (ended && stop) {
-    after = after.slice(stop[0].length);
-    edit.to += stop[0].length;
-  } else if (!ended && !stop) {
-    after = `.${after}`;
-    edit.text = ".";
-  }
-  return { text: kept + after, at: kept.length, edit, tidy };
+  if (ended && stop) edit.to += stop;
+  else if (!ended && !stop) edit.text = ".";
+  return { edit, tidy };
+}
+/** The last of `spans` (in order by start) that lies within [from, to), as spans.filter(…).at(-1) finds it. */
+function lastSpanWithin(spans: { start: number; end: number }[], from: number, to: number): { start: number; end: number } | undefined {
+  for (let i = lowerBound(spans, (p) => p.start, to) - 1; i >= 0 && spans[i]!.start >= from; i--) if (spans[i]!.end <= to) return spans[i];
+  return undefined;
 }
 /** A removal: the text after it, where the text after it resumes, the change made, and a tidying change with it (H-10). */
 type Removal = { text: string; at: number; edit: Edit; tidy?: Edit };
@@ -2800,20 +2879,27 @@ function frameOf(text: string, start: number, end: number, from: number, to: num
   // Round three, H-1: nor when, between the cue and the words, a person of Scripture or a verb of saying follows it
   // ("When it was time to pray, the tax collector cried, '…'"), Scripture or a promise is named ("Take time to reflect
   // on this promise:"), or a speaker of Scripture gives the words in its clause ("Jesus showed us how to pray:").
-  const person = BIBLICAL_PERSON.exec(before);
-  const personEnd = person ? person.index + person[0].length : Infinity;
-  const breaks = [...before.matchAll(CLAUSE_MARK)].map((b) => b.index! + b[0].length);
-  const saids = [...before.matchAll(SAID_BY_SOMEONE)].map((x) => [x.index!, x.index! + x[0].length] as const);
-  const lastOf = (re: RegExp) => {
-    let at = -1;
-    for (const x of before.matchAll(re)) at = x.index!;
-    return at;
+  // Read only when a cue is found (each a pass over the whole text before the words, for every quotation in it; most of
+  // the time of a long sentence of quotations with regular expressions compiled unoptimised).
+  let guards: { personEnd: number; breaks: number[]; saids: (readonly [number, number])[]; laterPerson: number; giver: number } | null = null;
+  const guardsOf = () => {
+    if (guards) return guards;
+    const person = BIBLICAL_PERSON.exec(before);
+    const personEnd = person ? person.index + person[0].length : Infinity;
+    const breaks = [...before.matchAll(CLAUSE_MARK)].map((b) => b.index! + b[0].length);
+    const saids = [...before.matchAll(SAID_BY_SOMEONE)].map((x) => [x.index!, x.index! + x[0].length] as const);
+    const lastOf = (re: RegExp) => {
+      let at = -1;
+      for (const x of before.matchAll(re)) at = x.index!;
+      return at;
+    };
+    const laterPerson = Math.max(lastOf(BIBLICAL_PERSON_ALL), saids.length ? saids[saids.length - 1]![0] : -1, lastOf(SCRIPTURE_NAMED_ALL));
+    return (guards = { personEnd, breaks, saids, laterPerson, giver: lastOf(SPEAKER_SUBJECT_ALL) });
   };
-  const laterPerson = Math.max(lastOf(BIBLICAL_PERSON_ALL), saids.length ? saids[saids.length - 1]![0] : -1, lastOf(SCRIPTURE_NAMED_ALL));
-  const giver = lastOf(SPEAKER_SUBJECT_ALL);
   let b = 0;
   let w = 0;
   for (const m of before.matchAll(OFFERED_TO_MEMBER)) {
+    const { personEnd, breaks, saids, laterPerson, giver } = guardsOf();
     const end = m.index! + m[0].length;
     while (b < breaks.length && breaks[b]! <= m.index! + 1) b++;
     const clauseStart = b > 0 ? breaks[b - 1]! : 0;
@@ -2963,7 +3049,7 @@ const SPEAKER_SUBJECT_ALL = new RegExp(SPEAKER_SUBJECT.source, "gu");
  * "today's reading", "the gospel reading".
  */
 const SCRIPTURE_NAMED =
-  /\b(?:scriptures?|bible|biblical|word\s+of\s+god|god['’]s\s+word|verses?|passages?|it\s+is\s+written|as\s+(?:it\s+is\s+)?written|what\s+(?:is|was|has\s+been|had\s+been|stands|stood)\s+(?:(?:once|long\s+ago|already)\s+)?written|(?:today['’]s|tonight['’]s|this\s+(?:morning|evening|week|day)['’]s|the\s+day['’]s|(?:the|your|our)\s+(?:daily|morning|evening|gospel|bible|scripture))\s+(?:bible\s+|scripture\s+|gospel\s+)?readings?|the\s+law|the\s+prophets|the\s+gospels?|the\s+epistles?|the\s+psalms?|beatitudes|lord['’]s\s+prayer|ten\s+commandments|decalogue|sermon\s+on\s+the\s+(?:mount|plain)|magnificat|benedictus|nunc\s+dimittis|great\s+(?:commission|commandments?)|golden\s+rule|shema|hallel|(?:aaronic|priestly)\s+blessing|song\s+of\s+(?:moses|miriam|hannah|mary|deborah|songs|solomon)|shepherd\s+psalm|love\s+chapter|(?:the\s+)?(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred(?:\s+and)?)[\s-]+)*(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|fortieth|fiftieth|sixtieth|seventieth|eightieth|ninetieth|hundredth|\d{1,3}(?:st|nd|rd|th))\s+psalm)\b|(?<!\b(?:your|my|our|their)\s+(?:own\s+)?)\bpromises?\b(?!\s+(?:to\s+(?:yourself|yourselves|ourselves|myself|himself|herself|god|him|the\s+lord|jesus)\b|(?:you|we|i)\s+(?:make|made|keep)\b))/i;
+  /\b(?:scriptures?|bible|biblical|word\s+of\s+god|god['’]s\s+word|verses?|passages?|it\s+is\s+written|as\s+(?:it\s+is\s+)?written|what\s+(?:is|was|has\s+been|had\s+been|stands|stood)\s+(?:(?:once|long\s+ago|already)\s+)?written|(?:today['’]s|tonight['’]s|this\s+(?:morning|evening|week|day)['’]s|the\s+day['’]s|(?:the|your|our)\s+(?:daily|morning|evening|gospel|bible|scripture))\s+(?:bible\s+|scripture\s+|gospel\s+)?readings?|the\s+law|the\s+prophets|the\s+gospels?|the\s+epistles?|the\s+psalms?|beatitudes|lord['’]s\s+prayer|ten\s+commandments|decalogue|sermon\s+on\s+the\s+(?:mount|plain)|magnificat|benedictus|nunc\s+dimittis|great\s+(?:commission|commandments?)|golden\s+rule|shema|hallel|(?:aaronic|priestly)\s+blessing|song\s+of\s+(?:moses|miriam|hannah|mary|deborah|songs|solomon)|shepherd\s+psalm|love\s+chapter|(?:the\s+)?(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred(?:\s+and)?)[\s-]+)*(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|fortieth|fiftieth|sixtieth|seventieth|eightieth|ninetieth|hundredth|\d{1,3}(?:st|nd|rd|th))\s+psalm)\b|\bpromises?\b(?<!\b(?:your|my|our|their)\s+(?:own\s+)?promises?)(?!\s+(?:to\s+(?:yourself|yourselves|ourselves|myself|himself|herself|god|him|the\s+lord|jesus)\b|(?:you|we|i)\s+(?:make|made|keep)\b))/i;
 /**
  * Round five: named parts of Scripture round four's verification found missing ("the Our Father", "the Pater Noster",
  * "the Servant Songs", "the Upper Room Discourse", "the armor of God", "the fruit of the Spirit", "the new commandment",
@@ -3180,12 +3266,12 @@ const PERSON_FRAME = new RegExp(
 /** A name with a saying of theirs: "Augustine's saying", "a line from Augustine", "quoting Augustine", "Luther coined the phrase". */
 const NAMED_SAYING = new RegExp(
   [
-    String.raw`\b(?!${BIBLICAL_NAMES}['’])[A-Z][a-z]+['’]s\s+(?:[\w-]+\s+)?(?:saying|sayings|phrase|slogan|motto|line|words|maxim|refrain|catchphrase|mantra|quip|quote|quotation|dictum)\b`,
+    String.raw`\b(?=[A-Z])(?!${BIBLICAL_NAMES}['’])[A-Z][a-z]+['’]s\s+(?:[\w-]+\s+)?(?:saying|sayings|phrase|slogan|motto|line|words|maxim|refrain|catchphrase|mantra|quip|quote|quotation|dictum)\b`,
     String.raw`\b(?:saying|phrase|slogan|motto|line|words|maxim|quip|quote|quotation|dictum)\s+(?:of|from|by)\s+(?!(?:the\s+)?(?:Bible|Scriptures?|${SCRIPTURE_TITLES}|${BIBLICAL_NAMES})\b)(?:[A-Z]\.\s?)*[A-Z][a-z]+`,
     String.raw`\bquoting\s+(?!(?:the\s+)?(?:Bible|Scriptures?|${SCRIPTURE_TITLES}|${BIBLICAL_NAMES})\b)[A-Z][a-z]+`,
     // Phase 5 set 7 round two, P-G4b: "As Pastor Elan Varga puts it, '…'".
     String.raw`\b[Aa]s\s+(?!(?:the\s+)?(?:Bible|Scriptures?|${BIBLICAL_NAMES})\b)(?:[A-Z][\w.'’-]*\s+){1,4}puts?\s+it\b`,
-    String.raw`\b(?!${BIBLICAL_NAMES}\b)[A-Z][a-z]+\s+(?:once\s+|famously\s+)?(?:gave|coined|popularized|popularised|penned)\s+(?:us\s+)?(?:the|a|this|his|her)\s+(?:[\w-]+\s+)?(?:saying|phrase|line|motto|maxim|slogan|words|refrain)\b`,
+    String.raw`\b(?=[A-Z])(?!${BIBLICAL_NAMES}\b)[A-Z][a-z]+\s+(?:once\s+|famously\s+)?(?:gave|coined|popularized|popularised|penned)\s+(?:us\s+)?(?:the|a|this|his|her)\s+(?:[\w-]+\s+)?(?:saying|phrase|line|motto|maxim|slogan|words|refrain)\b`,
   ].join("|"),
 );
 /** A name written with initials ("C. T. Studd", "R.C. Sproul"); not an era ("586 B.C. Jerusalem"). */
@@ -3195,17 +3281,152 @@ const INITIALED_NAME = /\b(?!(?:B\.\s?C|A\.\s?D)\.)[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z
  * teacher, a name with initials, PERSON_FRAME, NAMED_SAYING), other quotations blanked.
  */
 function creditedToPerson(text: string, start: number, end: number, around: { from: number; to: number }): boolean {
-  const before = normalizeQuotes(text.slice(around.from, start)).replace(/"[^"]*"/g, '""');
-  const rest = `${before} "" ${normalizeQuotes(text.slice(end, around.to)).replace(/"[^"]*"/g, '""')}`;
-  return modernNamesIn(rest).length > 0 || INITIALED_NAME.test(rest) || PERSON_FRAME.test(rest) || NAMED_SAYING.test(rest);
+  // The same as reading, for each quotation, the whole of
+  //   `${blanked(sentence before it)} "" ${blanked(sentence after it)}`
+  // (blanked: normalizeQuotes, then every "…" read left to right made ""), in time in proportion to the sentence however
+  // many quotations it holds (Phase 5 speed review, December 2026: with one long sentence of quotations each was read
+  // again whole, 0.25–0.75 s at the field cap in V8's unoptimised regular-expression state). No pattern read here can
+  // match a double quotation mark, and next to one each reads as at the end of the text, so a match lies within one
+  // stretch between double marks: the reading is whether any stretch of that text matches, and the stretches between
+  // two marks are the sentence's own, read once (QuoteStretches).
+  return quoteStretches(text, around.from, around.to).anyAround(start, end, PERSON_CREDIT);
 }
+/**
+ * The patterns creditedToPerson reads: a modern teacher, a name with initials, PERSON_FRAME, NAMED_SAYING. Each run of
+ * three or more spaces is read as its first two (the same answer, in time that doesn't grow with the run: 40,000 spaces
+ * took about 60 ms a reading in V8's unoptimised regular-expression state). In these patterns whitespace is matched
+ * only by `\s+`, by `\s?` before something that isn't whitespace, or by a single space between the words of a name; a
+ * run of two or more spaces is never matched by the last two, is matched by `\s+` however long it is, and is a word
+ * boundary at both ends either way, so whether a pattern matches is the same with the run shortened to two.
+ */
+const PERSON_CREDIT = (text: string): boolean => {
+  const s = text.replace(/\s{3,}/g, (run) => run.slice(0, 2));
+  return namesModernTeacher(s) || INITIALED_NAME.test(s) || PERSON_FRAME.test(s) || NAMED_SAYING.test(s);
+};
+/** "he", "she", "his", "her" or "him" (personsWords). */
+const PERSON_PRONOUN = /\b(?:he|she|his|her|him)\b/i;
+const PERSON_PRONOUN_IN = (s: string): boolean => PERSON_PRONOUN.test(s);
 /**
  * Whether the sentence credits the words to a person (creditedToPerson), or, when the member asked about a teacher,
  * gives words not offered as Scripture after "he" or "she".
  */
 function personsWords(text: string, start: number, end: number, around: { from: number; to: number }, c: ProseContext, presented: boolean): boolean {
   if (creditedToPerson(text, start, end, around)) return true;
-  return !presented && c.askedTeachers.length > 0 && /\b(?:he|she|his|her|him)\b/i.test(normalizeQuotes(text.slice(around.from, start)).replace(/"[^"]*"/g, '""'));
+  // As reading blanked(sentence before the words) whole (see creditedToPerson): the pattern can't match a double mark.
+  return !presented && c.askedTeachers.length > 0 && quoteStretches(text, around.from, around.to).anyBefore(start, PERSON_PRONOUN_IN);
+}
+
+/**
+ * The stretches of a sentence (normalizeQuotes applied) between its double quotation marks, for reading
+ * `${blanked(before)} "" ${blanked(after)}` around any quotation in it without building that text (creditedToPerson).
+ * blanked() pairs the marks left to right from where its text begins: before a quotation, from the sentence's start;
+ * after it, from the quotation's end. So the stretches it keeps are: before, the one before the sentence's first mark,
+ * every second stretch between two marks after it, and the part from the last mark (or the start) to the quotation,
+ * a space added; after, the part from the quotation's end to the next mark, a space put first, every second stretch
+ * after the one that next mark opens, and the part after the sentence's last mark. Each pattern given is read once per
+ * whole stretch (remembered) and once per partial one.
+ */
+class QuoteStretches {
+  /** Positions of the double marks in [from, to). */
+  private readonly marks: number[] = [];
+  /**
+   * Per pattern: whether it matches the stretch between marks t and t + 1 or any of t - 2, t - 4, … (upTo), or any of
+   * t + 2, t + 4, … (from); and whether it matches the stretch before the first mark and the one after the last.
+   */
+  private readonly read = new Map<(s: string) => boolean, { upTo: boolean[]; from: boolean[]; first?: boolean; last?: boolean }>();
+  constructor(
+    private readonly norm: string,
+    private readonly from: number,
+    private readonly to: number,
+  ) {
+    for (let i = norm.indexOf('"', from); i >= 0 && i < to; i = norm.indexOf('"', i + 1)) this.marks.push(i);
+  }
+  private of(test: (s: string) => boolean) {
+    let r = this.read.get(test);
+    if (!r) {
+      const m = this.marks;
+      const gap = m.slice(0, -1).map((at, t) => readStretch(test, this.norm.slice(at + 1, m[t + 1])));
+      const upTo = gap.map(() => false);
+      const from = gap.map(() => false);
+      for (let t = 0; t < gap.length; t++) upTo[t] = gap[t]! || (t >= 2 && upTo[t - 2]!);
+      for (let t = gap.length - 1; t >= 0; t--) from[t] = gap[t]! || (t + 2 < gap.length && from[t + 2]!);
+      r = { upTo, from };
+      this.read.set(test, r);
+    }
+    return r;
+  }
+  /** The number of marks before `pos`. */
+  private before(pos: number): number {
+    return lowerBound(this.marks, (x) => x, pos);
+  }
+  /** Whether `test` matches blanked(norm[from, start)) (a space after it when `spaced`). */
+  anyBefore(start: number, test: (s: string) => boolean, spaced = false): boolean {
+    const m = this.marks;
+    const k = this.before(start);
+    const tail = `${this.norm.slice(k ? m[k - 1]! + 1 : this.from, start)}${spaced ? " " : ""}`;
+    if (k === 0) return readStretch(test, tail);
+    const r = this.of(test);
+    r.first ??= readStretch(test, this.norm.slice(this.from, m[0]));
+    // Kept: the stretch before the first mark, those between marks t and t + 1 for odd t up to k - 2, and the tail.
+    const lastOdd = k % 2 === 0 ? k - 3 : k - 2;
+    return r.first || (lastOdd >= 1 && r.upTo[lastOdd]!) || readStretch(test, tail);
+  }
+  /** Whether `test` matches ` ${blanked(norm[end, to))}`. */
+  anyAfter(end: number, test: (s: string) => boolean): boolean {
+    const m = this.marks;
+    const j = this.before(end);
+    if (j === m.length) return readStretch(test, ` ${this.norm.slice(end, this.to)}`);
+    if (readStretch(test, ` ${this.norm.slice(end, m[j])}`)) return true;
+    const r = this.of(test);
+    // Kept: those between marks t and t + 1 for t = j + 1, j + 3, … up to the last pair, and the part after the last mark.
+    if (j + 1 < r.from.length && r.from[j + 1]!) return true;
+    r.last ??= readStretch(test, this.norm.slice(m[m.length - 1]! + 1, this.to));
+    return r.last;
+  }
+  /** Whether `test` matches `${blanked(norm[from, start))} "" ${blanked(norm[end, to))}`. */
+  anyAround(start: number, end: number, test: (s: string) => boolean): boolean {
+    return this.anyBefore(start, test, true) || this.anyAfter(end, test);
+  }
+}
+/**
+ * What each pattern read here found in each stretch, by the stretch's words (the patterns are pure). checkQuotations
+ * changes the text after each quotation it takes the marks off or removes, so the stretches were all read again for
+ * every quotation of a long sentence, most of them the same words as before (0.2 s at the field cap, H-8, with regular
+ * expressions compiled unoptimised); now only the stretches the change touched are read again.
+ */
+// Each memo keeps its own copy of the words it stores (a stretch cut from a text would otherwise keep that whole text
+// alive in a long-running server) and holds at most STRETCH_MEMO_CHARS characters and 4,096 stretches.
+const STRETCH_MEMO_CHARS = 262_144;
+const STRETCHES_READ = new Map<(s: string) => boolean, { found: Map<string, boolean>; chars: number }>();
+/** A copy of `s` that shares no memory with the string it was cut from. */
+const ownCopy = (s: string): string => JSON.parse(JSON.stringify(s)) as string;
+function readStretch(test: (s: string) => boolean, stretch: string): boolean {
+  let read = STRETCHES_READ.get(test);
+  if (!read) STRETCHES_READ.set(test, (read = { found: new Map(), chars: 0 }));
+  let found = read.found.get(stretch);
+  if (found === undefined) {
+    found = test(stretch);
+    if (stretch.length > STRETCH_MEMO_CHARS) return found;
+    if (read.found.size >= 4096 || read.chars + stretch.length > STRETCH_MEMO_CHARS) {
+      read.found.clear();
+      read.chars = 0;
+    }
+    read.found.set(ownCopy(stretch), found);
+    read.chars += stretch.length;
+  }
+  return found;
+}
+/** The stretches of the sentences of the text last read (one text at a time, as the checks read them). */
+let stretchesOf: { text: string; norm: string; sentences: Map<string, QuoteStretches> } | null = null;
+function quoteStretches(text: string, from: number, to: number): QuoteStretches {
+  if (stretchesOf?.text !== text) stretchesOf = { text, norm: normalizeQuotes(text), sentences: new Map() };
+  const key = `${from},${to}`;
+  let s = stretchesOf.sentences.get(key);
+  if (!s) {
+    s = new QuoteStretches(stretchesOf.norm, from, to);
+    stretchesOf.sentences.set(key, s);
+  }
+  return s;
 }
 
 /** Whether a quotation is the BSB wording of a passage named in its sentence or given (for the teacher check). */
@@ -4921,6 +5142,22 @@ function shortQuoteIn(inner: string, refs: string[], c: ProseContext, textsOf: (
 /** A verb of saying straight before the words ("loves to say", "writes,", "calls it") or a name and one straight after them ('"…," Elan Varga writes'). */
 const SAID_BEFORE = new RegExp(String.raw`\b(?:${SAYING}|say|call\w*\s+(?:it|this|that|them|him|her|us|you|me))\s*(?:that\s*)?[,:]?\s*$`, "i");
 const SAID_AFTER = new RegExp(String.raw`^\s*[,.!?]?\s*(?:[A-Z][\w'’.-]*\s+){1,4}(?:(?:often|once|also|famously)\s+)?${SAYING}\b`);
+const WHITESPACE = /\s/;
+/**
+ * SAID_BEFORE.test(lead), reading only the lead's last five words. A match runs to the end of the text and spans at most
+ * four whitespace-separated words (a verb of two words such as "puts it", "that", a comma or colon), so it starts in one
+ * of the last four; and the tail starts at a word after whitespace (or at the lead's start), where \b reads as it does in
+ * the whole lead. Read whole, a lead as long as its sentence was scanned from every position for each quotation in it
+ * (most of the time of a 6,000-character sentence of short quotations with regular expressions compiled unoptimised).
+ */
+function saidBefore(lead: string): boolean {
+  let at = lead.length;
+  for (let words = 0; words < 5 && at > 0; words++) {
+    while (at > 0 && WHITESPACE.test(lead[at - 1]!)) at--;
+    while (at > 0 && !WHITESPACE.test(lead[at - 1]!)) at--;
+  }
+  return SAID_BEFORE.test(lead.slice(at));
+}
 function saidJustAround(text: string, start: number, end: number, around: { from: number; to: number }): boolean {
   const lead = normalizeQuotes(text.slice(Math.max(around.from, start - 120), start)).replace(/"[^"]*"/g, '""');
   return SAID_BEFORE.test(lead) || SAID_AFTER.test(normalizeQuotes(text.slice(end, Math.min(around.to, end + 120))));
@@ -4939,8 +5176,20 @@ function givenBySpeaker(text: string, start: number, end: number, around: { from
   const rest = normalizeQuotes(text.slice(end, Math.min(around.to, end + 80))).replace(/"[^"]*"/g, '""');
   if (CREDITED_AFTER.test(rest) || SAYS_AFTER.test(rest.slice(0, 60))) return true;
   const { marks } = introducingClause(leadOf(text, start, around.from).trimmed);
-  return SPEAKER_SUBJECT.test(marks) || CREDITED_BEFORE.test(marks) || SPEAKER_WITH.test(marks);
+  return (GIVING_AFTER_SPACE.test(marks) && SPEAKER_SUBJECT.test(marks)) || (CREDIT_NOUN_ANYWHERE.test(marks) && CREDITED_BEFORE.test(marks)) || (WITH_AFTER_SPACE.test(marks) && SPEAKER_WITH.test(marks));
 }
+/**
+ * A part that every match of the pattern read after it holds, read first (the same answer): these patterns open with a
+ * speaker of Scripture and try every name at every place of the clause, which, with regular expressions compiled
+ * unoptimised, took most of the time of long text of short quotations (2 s with every field at its cap). Every match
+ * of SPEAKER_SUBJECT has white space and then a verb of giving (GIVING, a word boundary after it); of CREDITED_BEFORE,
+ * a credit noun (CREDIT_NOUN); of SPEAKER_WITH, white space and "with"; of SCRIPTURE_SAYS_SHORT, white space and one of
+ * its verbs (a word boundary after it). Each with its pattern's flags.
+ */
+const GIVING_AFTER_SPACE = new RegExp(String.raw`\s${GIVING}\b`, "u");
+const CREDIT_NOUN_ANYWHERE = new RegExp(CREDIT_NOUN, "u");
+const WITH_AFTER_SPACE = /\swith/u;
+const SAYS_SHORT_VERB = /\s(?:says?|said|calls?|called|names?|named|describes?|described|tells?|told|promises?|promised|declares?|declared)\b/i;
 /**
  * Round five: whether short words are offered as Scripture's: a speaker of Scripture gives them (givenBySpeaker), or
  * Scripture, a verse or a passage named says, calls or promises them in the clause that introduces them ("The Bible
@@ -4954,7 +5203,7 @@ function offeredShort(text: string, start: number, end: number, around: { from: 
   if (givenBySpeaker(text, start, end, around)) return true;
   const { marks } = introducingClause(leadOf(text, start, around.from).trimmed);
   // A verse's own colon ends the clause read (introducingClause): "Romans 8:37 says we are" leaves "37 says we are".
-  return SCRIPTURE_SAYS_SHORT.test(marks) || /^\d{1,3}(?:\s*[-–—]\s*\d{1,3})?\s+(?:(?:also|even|clearly)\s+)?(?:says?|calls?|names?|describes?|tells?|promises?|declares?)\b/i.test(marks);
+  return (SAYS_SHORT_VERB.test(marks) && SCRIPTURE_SAYS_SHORT.test(marks)) || /^\d{1,3}(?:\s*[-–—]\s*\d{1,3})?\s+(?:(?:also|even|clearly)\s+)?(?:says?|calls?|names?|describes?|tells?|promises?|declares?)\b/i.test(marks);
 }
 /**
  * Round six: a sentence that names a passage and then gives the words as what we are, or are called, by it ("As Romans
@@ -5003,7 +5252,8 @@ function checkShortQuotations(text: string, c: ProseContext): string {
       const span = text.slice(start, end);
       c.failures.push(`The quotation ${span} does not match the BSB wording of ${refs.length ? refs.join(", ") : "any passage provided"}.`);
       c.hints?.push(quotationHint(span, inner, refs, false, c));
-      const removed = removeClauseAt(text, start, end) ?? removeSentenceAt(text, start, end, inner.trim().match(/[.!?]$/)?.[0] ?? "", Boolean(c.mainAnswer));
+      // Only the changes are worked out: they are all made at the end, to this same text.
+      const removed = clauseRemoval(text, start, end) ?? { edit: sentenceRemoval(text, start, end, inner.trim().match(/[.!?]$/)?.[0] ?? "", Boolean(c.mainAnswer)) };
       // The changes already made to what goes are dropped with it.
       for (let i = edits.length - 1; i >= 0; i--) if (edits[i]!.from < removed.edit.to && removed.edit.from < edits[i]!.to) edits.splice(i, 1);
       edits.push(removed.edit);
@@ -5097,7 +5347,7 @@ function checkShortQuotations(text: string, c: ProseContext): string {
     // "more than victors."', 'According to Romans 8:37, …'). They kept their marks unchecked.
     if (!shares) {
       // ("We are called '…'" with a passage named is the passage calling us that, not a term.)
-      const term = (SAID_BEFORE.test(lead) && !CALLED_BY_PASSAGE.test(lead)) || TERM_LEAD.test(lead);
+      const term = (saidBefore(lead) && !CALLED_BY_PASSAGE.test(lead)) || TERM_LEAD.test(lead);
       if (offeredShort(text, start, end, around) || (!term && (cited.length || referenceAfter(text, end, around) || REFERENCE_PREDICATE.test(lead)) && !plainlyDenied(text, start, end, around))) fail(near);
       continue;
     }

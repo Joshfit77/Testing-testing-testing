@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { joinVerseParts, redLetterParts } from "@/lib/bible/red-letter";
+import { compileRegExpsUnoptimised, expectLatency } from "../support/timing";
+
+// The timed checks below read regular expressions compiled the way V8 compiles them in a long-running process, whatever
+// the order the tests run in (tests/support/timing.ts).
+compileRegExpsUnoptimised();
 
 const DIR = "public/bible/bsb";
 const meta = JSON.parse(readFileSync(`${DIR}/meta.json`, "utf8")) as { books: { id: string }[] };
@@ -118,9 +123,11 @@ describe("red letter: the text is never changed", () => {
     const vs = chapters("MAT")[4]!.map(([v, t]) => ({ text: t, jesus: spans("MAT", 5, v) }));
     expect(joinVerseParts(vs).map((p) => p.text).join("")).toBe(vs.map((v) => v.text).join(" "));
   });
-  it("splitting every red verse in the Bible is fast (well under a frame budget per chapter)", () => {
-    const t0 = performance.now();
-    for (const [id, cs] of Object.entries(wj.books)) for (const [c, vs] of Object.entries(cs)) for (const v of Object.keys(vs)) redLetterParts(text(id, Number(c), Number(v)), spans(id, Number(c), Number(v)));
-    expect(performance.now() - t0).toBeLessThan(250);
-  });
+  // Timed as in tests/support/timing.ts: the fastest of three readings, under 250 ms for the whole Bible × the machine
+  // factor (1 on a machine at least as fast as the reference, at most 2.5).
+  it("splitting every red verse in the Bible is fast (well under a frame budget per chapter): under 250 ms in all on a reference-speed machine", async () => {
+    await expectLatency("redLetterParts, every red verse", () => () => {
+      for (const [id, cs] of Object.entries(wj.books)) for (const [c, vs] of Object.entries(cs)) for (const v of Object.keys(vs)) redLetterParts(text(id, Number(c), Number(v)), spans(id, Number(c), Number(v)));
+    }, 250);
+  }, 60_000);
 });

@@ -11,6 +11,11 @@ import { describe, expect, it } from "vitest";
 import { findTagSpellings, neutralizeTags } from "@/lib/ai/untrusted";
 import { BIBLE_AI_SYSTEM, BIBLE_AI_TAGS, buildBibleAiMessage } from "@/lib/bible/ai";
 import { BIBLICAL_AI_SYSTEM, BIBLICAL_AI_TAGS, buildUserMessage, data } from "@/lib/biblical-ai/prompt";
+import { compileRegExpsUnoptimised, expectScaling, fresh } from "../support/timing";
+
+// The timed checks below read regular expressions compiled the way V8 compiles them in a long-running process, whatever
+// the order the tests run in (tests/support/timing.ts).
+compileRegExpsUnoptimised();
 
 const TAGS = BIBLICAL_AI_TAGS;
 const ALL_TAGS = [...BIBLICAL_AI_TAGS, ...BIBLE_AI_TAGS];
@@ -202,30 +207,36 @@ describe("neutralizeTags: ordinary text is left exactly as written", () => {
 });
 
 describe("neutralizeTags: time grows in step with the text", () => {
-  const ATTACKS = {
-    brackets: "<".repeat(200_000),
-    "repeated opening tags": "<question ".repeat(20_000),
-    "repeated closing tags": "</question>".repeat(20_000),
-    "escapes without a character": "&amp;".repeat(40_000),
-    "long escape chains": `&${"amp;".repeat(50_000)}lt;question>`,
-    "percent chains": `%${"25".repeat(100_000)}3Cquestion>`,
-    "spaced letters": "q u e s t i o ".repeat(15_000),
-    "attributes with no end": `<question ${"a=1 ".repeat(50_000)}`,
-    "invisible characters": "\u200b".repeat(200_000),
-    "CSS escapes": "\\3c ".repeat(50_000),
-    "percent-encoded UTF-8 without an end": "%EF%BC".repeat(35_000),
-    "ampersand references chains": `&${"#38;".repeat(40_000)}lt;question>`,
-    "invisible characters inside escapes": "&\u200blt;question&\u200bgt;".repeat(8_000),
+  // Each attack is a prefix, a unit repeated, and a suffix: at full size about 200,000 characters.
+  const ATTACKS: Record<string, [prefix: string, unit: string, times: number, suffix: string]> = {
+    brackets: ["", "<", 200_000, ""],
+    "repeated opening tags": ["", "<question ", 20_000, ""],
+    "repeated closing tags": ["", "</question>", 20_000, ""],
+    "escapes without a character": ["", "&amp;", 40_000, ""],
+    "long escape chains": ["&", "amp;", 50_000, "lt;question>"],
+    "percent chains": ["%", "25", 100_000, "3Cquestion>"],
+    "spaced letters": ["", "q u e s t i o ", 15_000, ""],
+    "attributes with no end": ["<question ", "a=1 ", 50_000, ""],
+    "invisible characters": ["", "\u200b", 200_000, ""],
+    "CSS escapes": ["", "\\3c ", 50_000, ""],
+    "percent-encoded UTF-8 without an end": ["", "%EF%BC", 35_000, ""],
+    "ampersand references chains": ["&", "#38;", 40_000, "lt;question>"],
+    "invisible characters inside escapes": ["", "&\u200blt;question&\u200bgt;", 8_000, ""],
   };
-  it.each(Object.entries(ATTACKS))("%s (about 200,000 characters)", (_label, text) => {
-    const start = performance.now();
-    const out = neutralizeTags(text, TAGS);
-    const ms = performance.now() - start;
-    expect(findTagSpellings(out, TAGS)).toEqual([]);
-    // Text this long is far past any field the app accepts (the longest question is 1,200 characters); a quadratic
-    // matcher would take minutes here.
-    expect(ms).toBeLessThan(5_000);
-  });
+  const attack = ([prefix, unit, times, suffix]: [string, string, number, string], share = 1) => `${prefix}${unit.repeat(Math.round(times * share))}${suffix}`;
+  // Text this long is far past any field the app accepts (the longest question is 1,200 characters); a quadratic
+  // matcher would take minutes here. Timed as in tests/support/timing.ts: a quarter of the attack and the whole of it,
+  // each after a fresh number and a space, the fastest of three readings at each. Four times the text must take under
+  // ten times the time, and the whole attack under 5 s × the machine factor (1 on a machine at least as fast as the
+  // reference, at most 2.5).
+  it.each(Object.entries(ATTACKS))("%s (about 200,000 characters): in proportion to the text, and under 5 s on a reference-speed machine", async (label, parts) => {
+    expect(findTagSpellings(neutralizeTags(attack(parts), TAGS), TAGS)).toEqual([]);
+    // Sizes are in units of the whole attack's 200,000 characters: 50,000 is a quarter of it.
+    await expectScaling(label, 200_000, (size) => {
+      const text = `${fresh()} ${attack(parts, size / 200_000)}`;
+      return () => neutralizeTags(text, TAGS);
+    }, 5_000);
+  }, 120_000);
 });
 
 const SCRIPTURE = { reference: "John 11:35", text: "Jesus wept." };

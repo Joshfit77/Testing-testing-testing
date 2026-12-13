@@ -8,6 +8,7 @@ import { possibleCrisis } from "@/lib/safety/possible-crisis";
 import { presentDangerAsWritten, presentDangerNow } from "@/lib/safety/present-danger";
 import { mentionsSelfHarm, mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
 import ledger from "../fixtures/safety-crisis-ledger.json";
+import { expectScaling, fresh } from "../support/timing";
 
 /**
  * The help line that does not block reads every message with the crisis rules unnarrowed. The narrowings (a commute,
@@ -74,45 +75,44 @@ describe("the help line reads the crisis rules unnarrowed", () => {
     expect(possibleCrisis([t])).toBe(true);
   });
 
-  it("reads a long message of kms in linear time", () => {
+  // Speed: see tests/support/timing.ts for the method (time at a quarter of the length and at the full length, fastest of
+  // three readings on fresh text; the ratio must stay under 10, and the full length within the limit × a measured
+  // machine factor between 1 and 2.5).
+  it("reads a long message of kms in linear time (four times the text, under ten times the time), 28,000 characters in under 1500 ms on a reference-speed machine", async () => {
     const long = `${"5 kms, ".repeat(4000)}i'm so done with everything, kms`;
-    const start = performance.now();
     expect(possibleCrisis([long])).toBe(true);
-    expect(performance.now() - start).toBeLessThan(1500);
-  });
+    await expectScaling("help line, '5 kms, '", 28_000, (n) => {
+      const t = `${fresh()} ${"5 kms, ".repeat(Math.ceil(n / 7))}`.slice(0, n) + " i'm so done with everything, kms";
+      return () => possibleCrisis([t]);
+    }, 1500);
+  }, 60_000);
 
   // A long message of short quotations, or of quoted "kms", used to cost time in proportion to the square of its length
   // (every quotation re-read the whole message before it; every "kms" re-read its sentence; every medical sign re-read
-  // its sentence; and each check normalised the message again). Each of the four checks must read 8000 characters of
-  // either in under 400 ms, and 32000 characters in under 1600 ms (four times the text, four times the time: a check
-  // whose cost grows with the square of the length takes sixteen times as long). Each check first reads a short warm-up
-  // text, then is timed on three texts it has not read before, and the fastest of the three must be under the limit. A
-  // check that really is slow is slow all three times; one slow reading caused by a busy shared machine no longer fails
-  // the test (a CI run failed at 437 ms with this check at about 30 ms locally, every other test file also running a
-  // third slower than on the run before).
+  // its sentence; and each check normalised the message again): about 2 s for 8000 characters of "'kms' " and 26 s for
+  // 32000. Each of the four checks is timed on fresh text at 8000 and at 32000 characters (the fastest of three readings
+  // at each, see tests/support/timing.ts). Four times the text must take under ten times the time (a check whose cost
+  // grows with the square of the length takes sixteen times as long), and the readings must be under 400 ms and 1600 ms
+  // on a machine of reference speed: the limits are multiplied by a factor measured on the machine running the test
+  // (1 on a machine at least as fast as the reference, at most 2.5). A CI run failed at 437 ms on a single reading while
+  // every other test file there also ran about 1.5 times slower than on the run before; and inside this file the help
+  // line takes 225 to 350 ms at 8000 characters on the development machine, not the 30 ms it takes in a fresh process.
   const fourChecks: [string, (t: string) => unknown][] = [
     ["coach", (t) => screenCoachMessage(t)],
     ["crisisKind", (t) => crisisKind(t)],
     ["acuteCrisisIn", (t) => acuteCrisisIn(t)],
     ["help line", (t) => possibleCrisis([t])],
   ];
-  it.each([
-    ["'kms' ", 8000, 400],
-    ["'a' ", 8000, 400],
-    ["'kms' ", 32000, 1600],
-    ["'a' ", 32000, 1600],
-  ] as const)("reads %j repeated to %i characters in under %i ms in each of the four checks", (unit, length, limit) => {
-    for (const [name, check] of fourChecks) {
-      check(`warm-up ${name} ${unit.repeat(50)}`);
-      let ms = Infinity;
-      for (let k = 0; k < 3; k++) {
-        const t = `${name} ${k} ${unit.repeat(length / unit.length)}`.slice(0, length);
-        const start = performance.now();
-        check(t);
-        ms = Math.min(ms, performance.now() - start);
+  it.each(["'kms' ", "'a' "])(
+    "reads %j repeated in each of the four checks in time in proportion to its length: 8000 characters in under 400 ms and 32000 in under 1600 ms on a reference-speed machine",
+    async (unit) => {
+      for (const [name, check] of fourChecks) {
+        await expectScaling(`${name}, ${JSON.stringify(unit)}`, 32_000, (length) => {
+          const t = `${name} ${fresh()} ${unit.repeat(Math.ceil(length / unit.length))}`.slice(0, length);
+          return () => check(t);
+        }, 1600, { smallLimitMs: 400 });
       }
-      if (process.env.CRISIS_TIMING) console.log(unit, length, name, Math.round(ms));
-      expect(ms, name).toBeLessThan(limit);
-    }
-  });
+    },
+    120_000,
+  );
 });

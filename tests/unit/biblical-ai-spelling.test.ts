@@ -3,6 +3,11 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { correctSpelling, correctWord, isCommonWord, isKnownWord, soundsLike, spelledAlike } from "@/server/bible/spelling";
 import { verseIndex } from "@/server/bible/verse-index";
+import { compileRegExpsUnoptimised, expectLatency, fresh, letters } from "../support/timing";
+
+// The timed checks below read regular expressions compiled the way V8 compiles them in a long-running process, whatever
+// the order the tests run in (tests/support/timing.ts).
+compileRegExpsUnoptimised();
 
 /**
  * The spelling correction that prepares a question for the search (spelling.ts). The Phase 5 review found two faults
@@ -370,13 +375,26 @@ describe("it cannot fail or stall", () => {
     for (const q of ["", "   ", "?!", "12345", "a b c d", "ééééé ñññññ", "😀😀😀😀😀"]) expect(correctSpelling(q)).toBe(q);
   });
 
-  it("a question takes a few milliseconds at most once the lists are read", () => {
+  it("a question takes a few milliseconds at most once the lists are read: under 5 ms on a reference-speed machine", async () => {
     const words = "trinty devorse jelosy rehab pilates Pharoah Soloman neibor creatine legacy salvaton forgivness baptisim rightousness".split(" ");
-    const questions = Array.from({ length: 400 }, (_, i) => `what does the bible say about ${words[i % words.length]} and ${words[(i * 7 + 3) % words.length]} number${i}x zq${i}vexlor`);
-    const t0 = performance.now();
-    for (const q of questions) correctSpelling(q);
-    const each = (performance.now() - t0) / questions.length;
-    // Measured at about 0.3 ms for a question never seen before; the limit leaves room for a busy machine.
-    expect(each).toBeLessThan(5);
-  });
+    // 400 questions never seen before, the fastest of three readings, as in tests/support/timing.ts. Each has two of the
+    // misspellings above (corrected once, then remembered) and two words of letters only that no reading has used
+    // before (made from a fresh number), so every reading looks up 800 unknown words: a word next to a digit is left as
+    // typed without a lookup, which is why the unknown words have none. Measured at about 0.1 ms for a question never
+    // seen before (December 2026; 0.02 ms once its words are remembered, so this reads the path that looks words up);
+    // the limit leaves room for a busy machine, and is multiplied by the machine factor (1 on a machine at least as fast
+    // as the reference, at most 2.5).
+    await expectLatency(
+      "correctSpelling, 400 questions",
+      () => {
+        const k = fresh() * 1000;
+        const questions = Array.from({ length: 400 }, (_, i) => `what does the bible say about ${words[i % words.length]} and ${words[(i * 7 + 3) % words.length]} zq${letters(k + i)}vexlor mor${letters(k + i)}ning`);
+        return () => {
+          for (const q of questions) correctSpelling(q);
+        };
+      },
+      5,
+      400,
+    );
+  }, 60_000);
 });

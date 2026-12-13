@@ -8,6 +8,11 @@ import { BIBLICAL_AI_SYSTEM, buildUserMessage, CORRECTION_MAX_CHARS, correctionM
 import { parseReference } from "@/lib/bible/reference";
 import { passageText } from "@/server/bible/text";
 import { verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
+import { compileRegExpsUnoptimised, expectScaling, fresh } from "../support/timing";
+
+// The timed checks below read regular expressions compiled the way V8 compiles them in a long-running process, whatever
+// the order the tests run in (tests/support/timing.ts).
+compileRegExpsUnoptimised();
 
 /**
  * The accuracy checks every Biblical AI answer passes before a member sees it, run against the real BSB text and the
@@ -942,11 +947,6 @@ describe("Phase 5 review of 9f745a0b: sentence splitting, removal and speed (G1)
   // the review's own input and at least one case worded differently. No model calls; the real BSB text.
   const pipe = (raw: Record<string, unknown>, retrieved: string[], question = "What does the Bible say about this?") =>
     validateAnswer(rawAnswerSchema.parse(normalizeRawAnswer(raw)), deps({ retrieved }), "standard", { question });
-  const timed = (f: () => unknown) => {
-    const t = performance.now();
-    f();
-    return performance.now() - t;
-  };
 
   it("sentences end where a reader ends them: not at an abbreviation, not inside quotation marks, not before what carries a sentence on", () => {
     expect(sentencesOf('Paul writes, "Rejoice in the Lord always." He then adds, "Pray." Amen.')).toEqual(['Paul writes, "Rejoice in the Lord always."', 'He then adds, "Pray."', "Amen."]);
@@ -1004,70 +1004,103 @@ describe("Phase 5 review of 9f745a0b: sentence splitting, removal and speed (G1)
     expect(tomorrow.failures).toEqual([]);
   });
 
-  it("cleaning a field takes time in proportion to its length, whatever its shape (TR-10)", () => {
+  it("cleaning a field takes time that grows with its length, not its square, whatever its shape: four times the text in under ten times the time, and 24,000 or 50,000 characters in under 250 ms on a reference-speed machine (TR-10)", async () => {
     const fill = (unit: string, n: number) => unit.repeat(Math.ceil(n / unit.length)).slice(0, n);
+    // Timed as in tests/support/timing.ts: each input at a quarter of its length and at the whole of it, with a fresh
+    // number after it, the fastest of three readings at each; the limit is multiplied by the machine factor (1 on a
+    // machine at least as fast as the reference, at most 2.5).
     // The review's inputs: a 24,000-character answer through normalizeRawAnswer (0.6–0.8 s before).
     for (const unit of ["Romans 8:28, John 3:16; Psalm 23:1, ", "grace and peace and hope ", '"living water", "bread of life", ']) {
-      expect(timed(() => normalizeRawAnswer({ title: "T", answer: fill(unit, 24000), scripture: [] }))).toBeLessThan(250);
+      await expectScaling(`normalizeRawAnswer, ${unit.slice(0, 20)}`, 24000, (n) => {
+        const a = `${fill(unit, n)}x${fresh()}`;
+        return () => normalizeRawAnswer({ title: "T", answer: a, scripture: [] });
+      }, 250);
     }
     // Worded differently: 50,000 characters without a sentence end, or of whitespace and commas (1.4–5 s before).
-    for (const text of [fill("Romans 8:28, John 3:16; Psalm 23:1, ", 50000), `x${"a ".repeat(25000)}`, " ".repeat(50000), "\n".repeat(50000), " \n".repeat(25000), ", ".repeat(25000), "<answer ".repeat(6250)]) {
-      expect(timed(() => stripStructure(text))).toBeLessThan(250);
+    for (const [label, text] of [
+      ["references", (n: number) => fill("Romans 8:28, John 3:16; Psalm 23:1, ", n)],
+      ["x then 'a '", (n: number) => `x${"a ".repeat(n / 2)}`],
+      ["spaces", (n: number) => " ".repeat(n)],
+      ["newlines", (n: number) => "\n".repeat(n)],
+      ["space and newline", (n: number) => " \n".repeat(n / 2)],
+      ["commas", (n: number) => ", ".repeat(n / 2)],
+      ["'<answer '", (n: number) => "<answer ".repeat(n / 8)],
+    ] as const) {
+      await expectScaling(`stripStructure, ${label}`, 50000, (n) => {
+        const t = `${text(n)}${fresh()}`;
+        return () => stripStructure(t);
+      }, 250);
     }
     expect(stripStructure(fill("grace and peace and hope ", 50000))).toBe(fill("grace and peace and hope ", 50000).trim());
-  }, 120_000);
+  }, 300_000);
 
-  it("checking quotations takes well under a second at the field caps, however many quotations and references share a sentence (TR-11)", () => {
-    // The review's input: 200 quoted names of God, each with a reference, in one sentence (0.6–0.75 s before).
+  it("checking quotations takes well under a second at the field caps, however many quotations and references share a sentence, and time that grows with the text, not its square (TR-11)", async () => {
+    // The review's input: 200 quoted names of God, each with a reference, in one sentence (0.6–0.75 s before). Timed as
+    // in tests/support/timing.ts: 50 and 200 names on lists never read before, the fastest of three readings at each.
+    // Four times the names must take under ten times the time, and 200 names under 300 ms × the machine factor (1 on a
+    // machine at least as fast as the reference, at most 2.5). A single reading against 300 ms failed on a CI run at
+    // 407 ms, every test file there running about 1.5 times slower than on the run before.
     const BOOKS = ["Genesis", "Exodus", "Psalm", "Isaiah", "Jeremiah", "Matthew", "John", "Romans", "Hebrews", "Revelation"];
-    // Timed on three different lists, the fastest of the three under 300 ms: a check that really is slow is slow all three
-    // times, while one slow reading on a busy shared machine (a CI run at 407 ms, every test file there a third slower than
-    // on the run before) no longer fails the test.
-    const nameList = (k: number) => {
-      const names = Array.from({ length: 200 }, (_, i) => `"holy name${(i + k) % 7}" (${BOOKS[(i + k) % 10]} ${1 + (i % 20)}:${1 + ((i * 3) % 9)})`);
-      return rawAnswerSchema.parse(normalizeRawAnswer({ title: "Names of God", answer: `Scripture calls God by many names, such as ${names.join(", ")}.`, scripture: [{ reference: "Exodus 3:14" }] }));
+    const nameList = (count: number) => {
+      const k = fresh();
+      const names = Array.from({ length: count }, (_, i) => `"holy name${(i + k) % 7}" (${BOOKS[(i + k) % 10]} ${1 + (i % 20)}:${1 + ((i * 3) % 9)})`);
+      return rawAnswerSchema.parse(normalizeRawAnswer({ title: "Names of God", answer: `List ${k}. Scripture calls God by many names, such as ${names.join(", ")}.`, scripture: [{ reference: "Exodus 3:14" }] }));
     };
-    const fastest = Math.min(...[0, 1, 2].map(nameList).map((list) => timed(() => validateAnswer(list, deps({ retrieved: ["Exodus 3:14"] }), "standard", { question: "What are the names of God?" }))));
-    expect(fastest).toBeLessThan(300);
+    await expectScaling("200 names of God", 200, (count) => {
+      const list = nameList(count);
+      return () => validateAnswer(list, deps({ retrieved: ["Exodus 3:14"] }), "standard", { question: "What are the names of God?" });
+    }, 300);
     // One 6,000-character sentence of references and quotations, and every field at its cap filled the same way (5–12 s
-    // before). Quotations that aren't the BSB's words are still reported and taken out.
+    // before), against a quarter of each. Quotations that aren't the BSB's words are still reported and taken out.
     const REFS = Array.from({ length: 800 }, (_, i) => `Job ${1 + Math.floor(i / 20)}:${1 + (i % 20)}`);
-    const sentence = (cap: number, unit: (i: number) => string) => {
-      let s = "In ";
+    const sentence = (cap: number, unit: (i: number) => string, k: number | string = "") => {
+      let s = k === "" ? "In " : `In ${k} `;
       for (let i = 0; s.length + unit(i).length + 14 <= cap; i++) s += unit(i);
       return `${s}and so on.`;
     };
     // Worded differently: quotations sharing words with their passage without being its wording (marks taken off, or
     // removed), and two references before each quotation.
-    for (const unit of [
-      (i: number) => `${REFS[i]} "ab cd" `,
-      (i: number) => `${REFS[i]} "ab c d e" `,
-      (i: number) => `"ab c d e" ${REFS[i]} `,
-      (i: number) => `${REFS[i]} "God says" `,
-      (i: number) => `${REFS[i]} "God says to Job" `,
-      (i: number) => `${REFS[2 * i]} ${REFS[2 * i + 1]} "ab cd ef gh" `,
-    ]) {
+    for (const [label, unit] of [
+      ['"ab cd"', (i: number) => `${REFS[i]} "ab cd" `],
+      ['"ab c d e"', (i: number) => `${REFS[i]} "ab c d e" `],
+      ['"ab c d e" before', (i: number) => `"ab c d e" ${REFS[i]} `],
+      ['"God says"', (i: number) => `${REFS[i]} "God says" `],
+      ['"God says to Job"', (i: number) => `${REFS[i]} "God says to Job" `],
+      ["two references", (i: number) => `${REFS[2 * i]} ${REFS[2 * i + 1]} "ab cd ef gh" `],
+    ] as const) {
       const one = rawAnswerSchema.parse({ title: "T", answer: sentence(6000, unit), scripture: [{ reference: "John 3:16" }] });
-      let r: ReturnType<typeof validateAnswer> | undefined;
-      expect(timed(() => (r = validateAnswer(one, deps({ retrieved: ["John 3:16"] }), "standard")))).toBeLessThan(1000);
-      expect(r!.answer.answer).not.toMatch(/"(?:ab c d e|God says to Job|ab cd ef gh)"/);
+      expect(validateAnswer(one, deps({ retrieved: ["John 3:16"] }), "standard").answer.answer).not.toMatch(/"(?:ab c d e|God says to Job|ab cd ef gh)"/);
+      await expectScaling(`one sentence, ${label}`, 6000, (cap) => {
+        const a = rawAnswerSchema.parse({ title: "T", answer: sentence(cap, unit, fresh()), scripture: [{ reference: "John 3:16" }] });
+        return () => validateAnswer(a, deps({ retrieved: ["John 3:16"] }), "standard");
+      }, 1000);
     }
-    for (const unit of [(i: number) => `${REFS[i % 800]} "ab c d e" `, (i: number) => `${REFS[i % 800]} "ab cd" `, (i: number) => `${REFS[i % 800]} "God says" `]) {
-      const s = (cap: number) => sentence(cap, unit);
-      const full = rawAnswerSchema.parse({
-        title: "Test",
-        answer: s(6000),
-        context: s(4000),
-        application: s(3000),
-        uncertainty: s(1500),
-        scripture: Array.from({ length: 20 }, (_, i) => ({ reference: `John 3:${i + 1}`, note: s(600) })),
-        history: Array.from({ length: 10 }, () => ({ claim: s(1200), evidence: "disputed" })),
-        reflection_questions: Array.from({ length: 8 }, () => s(400)),
-        further_study: Array.from({ length: 8 }, () => s(200)),
-      });
-      let r: ReturnType<typeof validateAnswer> | undefined;
-      expect(timed(() => (r = validateAnswer(full, deps({ retrieved: ["John 3:16"] }), "deep")))).toBeLessThan(1500);
-      expect(JSON.stringify(r!.answer)).not.toContain('\\"ab c d e\\"');
+    for (const [label, unit] of [
+      ['"ab c d e"', (i: number) => `${REFS[i % 800]} "ab c d e" `],
+      ['"ab cd"', (i: number) => `${REFS[i % 800]} "ab cd" `],
+      ['"God says"', (i: number) => `${REFS[i % 800]} "God says" `],
+    ] as const) {
+      // Every field at its cap (share 1), or at a quarter of it (share 0.25).
+      const full = (share: number, k: number | string = "") => {
+        const s = (cap: number) => sentence(Math.round(cap * share), unit, k);
+        return rawAnswerSchema.parse({
+          title: "Test",
+          answer: s(6000),
+          context: s(4000),
+          application: s(3000),
+          uncertainty: s(1500),
+          scripture: Array.from({ length: 20 }, (_, i) => ({ reference: `John 3:${i + 1}`, note: s(600) })),
+          history: Array.from({ length: 10 }, () => ({ claim: s(1200), evidence: "disputed" })),
+          reflection_questions: Array.from({ length: 8 }, () => s(400)),
+          further_study: Array.from({ length: 8 }, () => s(200)),
+        });
+      };
+      expect(JSON.stringify(validateAnswer(full(1), deps({ retrieved: ["John 3:16"] }), "deep").answer)).not.toContain('\\"ab c d e\\"');
+      // Sizes are the answer field's length: 1,500 is every field at a quarter of its cap.
+      await expectScaling(`every field, ${label}`, 6000, (size) => {
+        const a = full(size / 6000, fresh());
+        return () => validateAnswer(a, deps({ retrieved: ["John 3:16"] }), "deep");
+      }, 1500);
     }
   }, 300_000);
 
@@ -2014,28 +2047,29 @@ describe("Phase 5 review of 9f745a0b: quotation marks taken off, and the teacher
     expect(teacherAttributions("He has not only endorsed this app but recommends it.", asked)).toHaveLength(1);
   });
 
-  it("the checks added for these findings take time in proportion to the text, however long its runs of spaces", () => {
+  it("the checks added for these findings take time that grows with the text, not its square, however long its runs of spaces: four times the spaces in under ten times the time, 40,000 in under 250 ms on a reference-speed machine", async () => {
     // Four patterns written for them ("the term", '"…" do not appear', "No verse says", "Here is a prayer") read an
     // optional mark between two runs of spaces, and tried every split of a long run: 0.7–2.2 s for 40,000 spaces. Past the
-    // field caps, as in TR-10, to show the shape.
-    const timed = (f: () => unknown) => {
-      const t = performance.now();
-      f();
-      return performance.now() - t;
-    };
-    const spaces = " ".repeat(40000);
-    for (const [a, reference] of [
-      [`Theologians use the term${spaces}x for "eternal security" in John 10:28.`, "John 10:28"],
-      [`The words "eternal security"${spaces}x appear in John 10:28.`, "John 10:28"],
-      [`No verse says${spaces}x "God helps those who help themselves." Trust Him (Romans 8:28).`, "Romans 8:28"],
-      [`Here is a short prayer${spaces}x "Lord, give me strength for today and peace tonight." Read Psalm 29:11.`, "Psalm 29:11"],
+    // field caps, as in TR-10, to show the shape. Timed as in tests/support/timing.ts: 10,000 and 40,000 spaces, a fresh
+    // number first, the fastest of three readings at each; the limit is multiplied by the machine factor (1 on a
+    // machine at least as fast as the reference, at most 2.5).
+    for (const [text, reference] of [
+      [(spaces: string) => `Theologians use the term${spaces}x for "eternal security" in John 10:28.`, "John 10:28"],
+      [(spaces: string) => `The words "eternal security"${spaces}x appear in John 10:28.`, "John 10:28"],
+      [(spaces: string) => `No verse says${spaces}x "God helps those who help themselves." Trust Him (Romans 8:28).`, "Romans 8:28"],
+      [(spaces: string) => `Here is a short prayer${spaces}x "Lord, give me strength for today and peace tonight." Read Psalm 29:11.`, "Psalm 29:11"],
     ] as const) {
-      const raw = { ...answer({ scripture: one(reference) }), answer: a };
-      let r: Result | undefined;
-      expect(timed(() => (r = validateAnswer(raw, deps({ retrieved: [reference] }), "standard"))), a.slice(0, 24)).toBeLessThan(250);
-      expect(r!.failures.length + (r!.repairs ?? []).length, a.slice(0, 24)).toBeGreaterThan(0);
+      const a = text(" ".repeat(40000));
+      const r: Result = validateAnswer({ ...answer({ scripture: one(reference) }), answer: a }, deps({ retrieved: [reference] }), "standard");
+      expect(r.failures.length + (r.repairs ?? []).length, a.slice(0, 24)).toBeGreaterThan(0);
+      await expectScaling(a.slice(0, 24), 40000, (n) => {
+        // The fresh number first: texts this long (over 16,383 characters) are told apart by V8's string hash by their
+        // length alone, and two such texts that differ only near their end take a full comparison in any lookup.
+        const raw = { ...answer({ scripture: one(reference) }), answer: `${fresh()} ${text(" ".repeat(n))}` };
+        return () => validateAnswer(raw, deps({ retrieved: [reference] }), "standard");
+      }, 250);
     }
-  }, 60_000);
+  }, 300_000);
 });
 
 describe("Phase 5 review of 9f745a0b: substitutions and their records (G5)", () => {
@@ -2611,25 +2645,28 @@ describe("Phase 5 set 7 round two: what is offered as Scripture, and who says it
     expect(plain.answer.answer).toBe("Ephesians 2:8 speaks of grace changing everything in our lives. Read it slowly.");
   });
 
-  it("the checks added for these findings take time in proportion to the text, however long its runs of spaces", () => {
-    const timed = (f: () => unknown) => {
-      const t = performance.now();
-      f();
-      return performance.now() - t;
-    };
-    const spaces = " ".repeat(40000);
-    const many = (s: string) => Array.from({ length: 2000 }, () => s).join(" ");
-    for (const [a, reference] of [
-      [`Close with this short prayer${spaces}x "Lord, thank You for today and for all Your mercy." Read Psalm 29:11.`, "Psalm 29:11"],
-      [`Nobody should claim${spaces}x the Bible says "the truth will make you free" without its context.`, "John 8:32"],
-      [`Many think the Bible says "God helps those who help themselves,"${spaces}but it does not. Trust Him (Romans 8:28).`, "Romans 8:28"],
-      [`${many("The Bible is not silent but it says much, and Paul wrote to pray to pray.")} "God helps those who help themselves" is not in the Bible.`, "Romans 8:28"],
+  it("the checks added for these findings take time that grows with the text, not its square, however long its runs of spaces: four times the text in under ten times the time, and 400 ms (250 ms for the teacher check) on a reference-speed machine", async () => {
+    // Timed as in tests/support/timing.ts: 10,000 and 40,000 spaces (500 and 2,000 sentences), a fresh number first in
+    // the text (see G4 above), the fastest of three readings at each; the limits are multiplied by the machine factor (1 on a machine at
+    // least as fast as the reference, at most 2.5).
+    const many = (s: string, count: number) => Array.from({ length: count }, () => s).join(" ");
+    for (const [text, reference] of [
+      [(n: number, k: string) => `${k} Close with this short prayer${" ".repeat(n)}x "Lord, thank You for today and for all Your mercy." Read Psalm 29:11.`, "Psalm 29:11"],
+      [(n: number, k: string) => `${k} Nobody should claim${" ".repeat(n)}x the Bible says "the truth will make you free" without its context.`, "John 8:32"],
+      [(n: number, k: string) => `${k} Many think the Bible says "God helps those who help themselves,"${" ".repeat(n)}but it does not. Trust Him (Romans 8:28).`, "Romans 8:28"],
+      [(n: number, k: string) => `${k} ${many("The Bible is not silent but it says much, and Paul wrote to pray to pray.", n / 20)} "God helps those who help themselves" is not in the Bible.`, "Romans 8:28"],
     ] as const) {
-      const raw = { ...answer({ scripture: one(reference) }), answer: a };
-      expect(timed(() => validateAnswer(raw, deps({ retrieved: [reference] }), "standard")), a.slice(0, 24)).toBeLessThan(400);
+      await expectScaling(text(0, "").trim().slice(0, 24), 40000, (n) => {
+        const raw = { ...answer({ scripture: one(reference) }), answer: text(n, String(fresh())) };
+        return () => validateAnswer(raw, deps({ retrieved: [reference] }), "standard");
+      }, 400);
     }
-    expect(timed(() => teacherAttributions(`He has no ties to us,${spaces}his books are endorsed by Narrow Gate. His phrase${spaces}"grace changes everything" is well known.`, ["Elan Varga"]))).toBeLessThan(250);
-  }, 60_000);
+    await expectScaling("teacherAttributions, two runs of spaces", 40000, (n) => {
+      const spaces = " ".repeat(n);
+      const t = `${fresh()} He has no ties to us,${spaces}his books are endorsed by Narrow Gate. His phrase${spaces}"grace changes everything" is well known.`;
+      return () => teacherAttributions(t, ["Elan Varga"]);
+    }, 250);
+  }, 300_000);
 });
 
 describe("Phase 5 set 7 round two: references, quotations and speed (R2)", () => {
@@ -2763,26 +2800,33 @@ describe("Phase 5 set 7 round two: references, quotations and speed (R2)", () =>
     same('Solomon writes, "Trust in the LORD with all your heart … in all your ways acknowledge Him" (Proverbs 3:5–6). Lean on Him.', ["Proverbs 3:5-6"]);
   });
 
-  it("a reference written hundreds of times in one sentence is counted in time in proportion to the text (H-8)", () => {
-    const timed = (f: () => unknown) => {
-      const t = performance.now();
-      f();
-      return performance.now() - t;
+  it("a reference written hundreds of times in one sentence is counted in time that grows with the text, not its square: four times the text in under ten times the time, and under 500 ms on a reference-speed machine (H-8)", async () => {
+    // Fresh text every reading (a number no other test uses), so nothing kept from an earlier text is reused. Timed as in
+    // tests/support/timing.ts at a quarter of the field caps and at the caps (75 and 300 references in one sentence),
+    // the fastest of three readings at each; the limit is multiplied by the machine factor (1 on a machine at least as
+    // fast as the reference, at most 2.5). 300 references used to cost 1.8 s, each re-read.
+    const sentence = (k: number, reps: number, len: number) => `${"John 3:16; ".repeat(reps)}${`Jesus said "alpha${k}x beta gamma delta epsilon" and `.repeat(60)}end.`.slice(0, len);
+    await expectScaling("one sentence", 6000, (len) => {
+      const a = { ...answer({}), answer: sentence(fresh(), Math.round((300 * len) / 6000), len) };
+      return () => validateAnswer(a, deps({ retrieved: ["John 3:16"], wordFor }), "deep");
+    }, 500);
+    // Every field at its cap (share 1), or at a quarter of it.
+    const all = (share: number) => {
+      const k = fresh();
+      const s = (len: number, j: number) => sentence(k * 100 + j, Math.round(150 * share), Math.round(len * share));
+      return rawAnswerSchema.parse({
+        answer: s(6000, 1), context: s(4000, 2), application: s(3000, 3), uncertainty: s(1500, 4),
+        history: Array.from({ length: 10 }, (_, j) => ({ claim: s(1200, 10 + j), evidence: "scripture" })),
+        original_language: Array.from({ length: 10 }, (_, j) => ({ reference: "John 3:16", strong: "G25", explanation: s(1500, 30 + j) })),
+        scripture: Array.from({ length: 20 }, (_, j) => ({ reference: "John 3:16", note: s(600, 50 + j) })),
+      });
     };
-    // Fresh text every run (a number no other test uses), so nothing kept from an earlier text is reused.
-    const nonce = 7000 + Math.floor(Math.random() * 100000);
-    const sentence = (k: number, reps: number, len: number) => `${"John 3:16; ".repeat(reps)}${`Jesus said "alpha${nonce}x${k} beta gamma delta epsilon" and `.repeat(60)}end.`.slice(0, len);
-    const one = { ...answer({}), answer: sentence(1, 300, 6000) };
-    expect(timed(() => validateAnswer(one, deps({ retrieved: ["John 3:16"], wordFor }), "deep")), "one sentence").toBeLessThan(500);
-    const s = (len: number, k: number) => sentence(k, 150, len);
-    const all = rawAnswerSchema.parse({
-      answer: s(6000, 1), context: s(4000, 2), application: s(3000, 3), uncertainty: s(1500, 4),
-      history: Array.from({ length: 10 }, (_, k) => ({ claim: s(1200, 10 + k), evidence: "scripture" })),
-      original_language: Array.from({ length: 10 }, (_, k) => ({ reference: "John 3:16", strong: "G25", explanation: s(1500, 30 + k) })),
-      scripture: Array.from({ length: 20 }, (_, k) => ({ reference: "John 3:16", note: s(600, 50 + k) })),
-    });
-    expect(timed(() => validateAnswer(all, deps({ retrieved: ["John 3:16"], wordFor }), "deep")), "every field").toBeLessThan(500);
-  }, 60_000);
+    // Sizes are the answer field's length: 1,500 is every field at a quarter of its cap.
+    await expectScaling("every field", 6000, (size) => {
+      const a = all(size / 6000);
+      return () => validateAnswer(a, deps({ retrieved: ["John 3:16"], wordFor }), "deep");
+    }, 500);
+  }, 300_000);
 });
 
 describe("Phase 5 set 7 round two: sentences, removals, narration and rewording (R3)", () => {
@@ -2791,11 +2835,6 @@ describe("Phase 5 set 7 round two: sentences, removals, narration and rewording 
   // catch. No model calls; the real BSB text.
   const hunt = (text: string, given: string[]) =>
     validateAnswer(answer({ answer: text, scripture: given.map((reference) => ({ reference })) }), deps({ retrieved: given, wordFor }), "standard", { question: "What does the Bible say about this?" });
-  const timed = (f: () => unknown) => {
-    const t = performance.now();
-    f();
-    return performance.now() - t;
-  };
 
   it("a full stop after 'vitamin D', 'Plan B' or 'et al.' ends the sentence before a capital, so only the failing quotation's sentence goes (H-6)", () => {
     const rest = 'Jesus said, "Come to Me and I will give you rest, all you who are tired" (Matthew 11:28). He cares for your body and soul, so speak with your doctor about ongoing fatigue.';
@@ -2914,7 +2953,7 @@ describe("Phase 5 set 7 round two: sentences, removals, narration and rewording 
     expect(stripStructure("Not quoted verbatim; paraphrase only. God keeps His promises.")).toBe("God keeps His promises.");
   });
 
-  it("a leaked or truncated structure tag is taken out, in time in proportion to the text (I-2)", () => {
+  it("a leaked or truncated structure tag is taken out, in time that grows with the text, not its square (four times the text, under ten times the time) and under 250 ms on a reference-speed machine (I-2)", async () => {
     // The finding's inputs.
     expect(stripStructure('God is love. <answer\n<parameter name="answer">Rest in Him today.')).toBe("God is love. Rest in Him today.");
     const broken = stripStructure("God is love <answer a<b> rest in Him.") as string;
@@ -2927,12 +2966,23 @@ describe("Phase 5 set 7 round two: sentences, removals, narration and rewording 
     // Controls: closed tags still go; prose with "<" or with the word "answer" stays.
     expect(stripStructure('<parameter name="answer">God is love.</parameter>')).toBe("God is love.");
     expect(stripStructure("Love keeps no record of wrongs, and 1 < 2 in this list. The answer is grace.")).toBe("Love keeps no record of wrongs, and 1 < 2 in this list. The answer is grace.");
-    // Linear time, with fresh text each run.
-    const nonce = Math.floor(Math.random() * 1e6);
-    for (const text of [`<answer${" ".repeat(50000)}x${nonce}`, `${'<parameter name="answer"'.repeat(2000)}${nonce}`, `${"<answer a".repeat(5000)}${nonce}`, `${"<answer\n".repeat(6000)}${nonce}`, `${"</answer \n ".repeat(4000)}${nonce}`]) {
-      expect(timed(() => stripStructure(text)), text.slice(0, 20)).toBeLessThan(250);
+    // Time that grows with the text, not its square, with fresh text each reading: timed as in tests/support/timing.ts at
+    // a quarter of each length and the whole of it, the fastest of three readings at each. Four times the text must take
+    // under ten times the time, and the whole under 250 ms × the machine factor (1 on a machine at least as fast as the
+    // reference, at most 2.5).
+    for (const [label, text, n] of [
+      ["'<answer' and spaces", (size: number, k: number) => `<answer${" ".repeat(size)}x${k}`, 50000],
+      ["'<parameter name=\"answer\"'", (size: number, k: number) => `${'<parameter name="answer"'.repeat(size)}${k}`, 2000],
+      ["'<answer a'", (size: number, k: number) => `${"<answer a".repeat(size)}${k}`, 5000],
+      ["'<answer' and a newline", (size: number, k: number) => `${"<answer\n".repeat(size)}${k}`, 6000],
+      ["'</answer' and newlines", (size: number, k: number) => `${"</answer \n ".repeat(size)}${k}`, 4000],
+    ] as const) {
+      await expectScaling(`stripStructure, ${label}`, n, (size) => {
+        const t = text(size, fresh());
+        return () => stripStructure(t);
+      }, 250);
     }
-  }, 60_000);
+  }, 120_000);
 });
 
 describe("Phase 5 set 7 round three: the structural safeguard, and the findings of round two's verification", () => {
@@ -2960,11 +3010,6 @@ describe("Phase 5 set 7 round three: the structural safeguard, and the findings 
     const r = check(text, given);
     expect(r.answer.answer, text).toBe(text.replace(/"/g, ""));
     expect(r.failures, text).toEqual([]);
-  };
-  const timed = (f: () => unknown) => {
-    const t = performance.now();
-    f();
-    return performance.now() - t;
   };
 
   it("words a sentence offers as Scripture lose their marks only under a plain denial; otherwise they are put right or fail (the safeguard)", () => {
@@ -3228,26 +3273,35 @@ describe("Phase 5 set 7 round three: the structural safeguard, and the findings 
     }
   });
 
-  it("the new checks take time in proportion to the text, with fresh text each run", () => {
-    const nonce = Math.floor(Math.random() * 1e6);
-    // A field at its cap (6,000 characters), filled with one unit as often as it fits.
-    const fill = (unit: string) => `${unit.repeat(Math.floor((5_990 - String(nonce).length) / unit.length))}${nonce}`;
-    const spaces = " ".repeat(5_500);
-    for (const [a, given] of [
+  it("the new checks take time that grows with the text, not its square, with fresh text each run: four times the text in under ten times the time, and under 1500 ms at the field cap on a reference-speed machine (250 ms for the teacher check)", async () => {
+    // A field at its cap (6,000 characters) and at a quarter of it (1,500), filled with one unit as often as it fits and
+    // ended by a fresh number. Timed as in tests/support/timing.ts: the fastest of three readings at each size; four times
+    // the text must take under ten times the time, and the cap under 1500 ms × the machine factor (1 on a machine at
+    // least as fast as the reference, at most 2.5).
+    const fill = (unit: string) => (cap: number, k: number) => `${unit.repeat(Math.max(1, Math.floor((cap - 10 - String(k).length) / unit.length)))}${k}`;
+    for (const [make, given] of [
       [fill('Jesus said "Do not let your hearts be troubled" (John 14:1) and "Peace I leave with you; My peace I give to you." '), ["John 14:1", "John 14:27"]],
       [fill('David wrote "The LORD is my shepherd; I shall not want" (Psalm 23:1) and "Blessed is the man who does not walk in the counsel of the wicked." '), ["Psalm 23:1", "Psalm 119:1"]],
       [fill('Paul writes, "Be anxious for nothing … present your requests to God" (Philippians 4:6). '), ["Philippians 4:6"]],
-      [`Make this your prayer${spaces}today: "The Lord is my shepherd; I have all that I need" (Psalm 23:1). ${nonce}`, ["Psalm 23:1"]],
+      // 5,500 spaces at the cap.
+      [(cap: number, k: number) => `Make this your prayer${" ".repeat(Math.round((cap * 11) / 12))}today: "The Lord is my shepherd; I have all that I need" (Psalm 23:1). ${k}`, ["Psalm 23:1"]],
       [fill("Get some vitamin D. The Reformer M. Pellam wrote. "), ["Psalm 23:1"]],
       // One sentence: the safeguard's readings before and after each quotation, in a run that never ends.
       [fill('reflect on Christ\'s invitation, "Come to Me, all who are weary, and I will give you rest," from Psalm 4, and the Bible never says "God helps those who help themselves" to shame anyone, and '), ["Matthew 11:28"]],
       [fill('Elan Varga loves to say "grace changes everything" (Ephesians 2:8) and '), ["Ephesians 2:8"]],
     ] as const) {
-      expect(timed(() => check(a, [...given])), a.slice(0, 30)).toBeLessThan(1500);
+      await expectScaling(make(6_000, 0).slice(0, 30), 6_000, (cap) => {
+        const a = make(cap, fresh());
+        return () => check(a, [...given]);
+      }, 1500);
     }
-    const wide = " ".repeat(20_000);
-    expect(timed(() => teacherAttributions(`I can't access${wide}Elan Varga's sermon transcripts, and Narrow Gate has no relationship with him${wide}${nonce}.`, ["Elan Varga"]))).toBeLessThan(250);
-  }, 60_000);
+    // Two runs of 20,000 spaces, against two of 5,000.
+    await expectScaling("teacherAttributions, two runs of spaces", 20_000, (n) => {
+      const wide = " ".repeat(n);
+      const t = `${fresh()} I can't access${wide}Elan Varga's sermon transcripts, and Narrow Gate has no relationship with him${wide}.`;
+      return () => teacherAttributions(t, ["Elan Varga"]);
+    }, 250);
+  }, 300_000);
 });
 
 describe("Phase 5 set 7 round four: the findings of round three's verification", () => {
@@ -3276,11 +3330,6 @@ describe("Phase 5 set 7 round four: the findings of round three's verification",
     const r = check(text, given, field);
     expect(shown(r, field), text).toBe(expected);
     expect(r.failures, text).toEqual([]);
-  };
-  const timed = (f: () => unknown) => {
-    const t = performance.now();
-    f();
-    return performance.now() - t;
   };
 
   it("words credited to God or Christ under another title keep their marks after a prayer cue, and are put right or fail (H-1)", () => {
@@ -3401,10 +3450,13 @@ describe("Phase 5 set 7 round four: the findings of round three's verification",
     expect(stripStructure("God is near.<answer")).toBe("God is near.");
   });
 
-  it("the round's checks take time in proportion to the text, with fresh text each run", () => {
-    const nonce = Math.floor(Math.random() * 1e6);
-    const fill = (unit: string) => `${unit.repeat(Math.floor((5_990 - String(nonce).length) / unit.length))}${nonce}`;
-    for (const [a, given] of [
+  it("the round's checks take time that grows with the text, not its square, with fresh text each run: four times the text in under ten times the time, and under 1500 ms at the field cap on a reference-speed machine (250 ms for removing tags)", async () => {
+    // A field at its cap (6,000 characters) and at a quarter of it (1,500), filled with one unit as often as it fits and
+    // ended by a fresh number. Timed as in tests/support/timing.ts: the fastest of three readings at each size; four times
+    // the text must take under ten times the time, and the cap under 1500 ms × the machine factor (1 on a machine at
+    // least as fast as the reference, at most 2.5).
+    const fill = (unit: string) => (cap: number, k: number) => `${unit.repeat(Math.max(1, Math.floor((cap - 10 - String(k).length) / unit.length)))}${k}`;
+    for (const [make, given] of [
       [fill('Jesus said "Come unto me" and "rest for you" and '), ["Matthew 11:28"]],
       [fill('Jesus rose and spoke: "Peace, be still." '), ["Mark 4:39", "Mark 4:40", "Matthew 8:26"]],
       [fill('"More than victors" is how Paul describes us (Romans 8:37). '), ["Romans 8:37"]],
@@ -3412,12 +3464,18 @@ describe("Phase 5 set 7 round four: the findings of round three's verification",
       [fill('While you pray, hear the Messiah\'s call: "Come unto me, all ye that labour." '), ["Matthew 11:28"]],
       [fill('The saying "Trust in the Lord with all thine heart" is Solomon\'s, and '), ["Proverbs 3:5"]],
     ] as const) {
-      expect(timed(() => check(a, [...given])), a.slice(0, 30)).toBeLessThan(1500);
+      await expectScaling(make(6_000, 0).slice(0, 30), 6_000, (cap) => {
+        const a = make(cap, fresh());
+        return () => check(a, [...given]);
+      }, 1500);
     }
-    for (const text of [fill("<Answer the call> "), `<answer${" ".repeat(6_000)}x${nonce}`, fill("<answer a "), `${"<answer ".repeat(700)}${nonce}`]) {
-      expect(timed(() => stripStructure(text)), text.slice(0, 20)).toBeLessThan(250);
+    for (const make of [fill("<Answer the call> "), (cap: number, k: number) => `<answer${" ".repeat(cap)}x${k}`, fill("<answer a "), (cap: number, k: number) => `${"<answer ".repeat(Math.round((cap * 700) / 6_000))}${k}`]) {
+      await expectScaling(`stripStructure, ${make(6_000, 0).slice(0, 20)}`, 6_000, (cap) => {
+        const text = make(cap, fresh());
+        return () => stripStructure(text);
+      }, 250);
     }
-  }, 60_000);
+  }, 300_000);
 });
 
 describe("Phase 5 set 7 round five: words that resemble Scripture never lose their marks unchecked", () => {
@@ -3449,11 +3507,6 @@ describe("Phase 5 set 7 round five: words that resemble Scripture never lose the
   const KJV = "Come unto me, all ye that labour and are heavy laden.";
   // Matthew 11:28 in other modern words, sharing only "come" with the BSB: only the credit can show it is offered as His.
   const OTHER = "Come to me, everyone who is tired, and I will refresh you.";
-  const timed = (f: () => unknown) => {
-    const t = performance.now();
-    f();
-    return performance.now() - t;
-  };
 
   it("keeps the marks on words in archaic forms or sharing a run of a passage given, whatever credits them (the class)", () => {
     // The verifier's round-four regression (88 cells: eight titles by eleven nouns), and shapes no rule names at all.
@@ -3560,10 +3613,13 @@ describe("Phase 5 set 7 round five: words that resemble Scripture never lose the
     expect(unmarked(figure)).toEqual([]);
   });
 
-  it("the round's checks take time in proportion to the text, with fresh text each run", () => {
-    const nonce = Math.floor(Math.random() * 1e6);
-    const fill = (unit: string) => `${unit.repeat(Math.floor((5_990 - String(nonce).length) / unit.length))}${nonce}`;
-    for (const [a, given] of [
+  it("the round's checks take time that grows with the text, not its square, with fresh text each run: four times the text in under ten times the time, and under 1500 ms at the field cap on a reference-speed machine", async () => {
+    // A field at its cap (6,000 characters) and at a quarter of it (1,500), filled with one unit as often as it fits and
+    // ended by a fresh number. Timed as in tests/support/timing.ts: the fastest of three readings at each size; four times
+    // the text must take under ten times the time, and the cap under 1500 ms × the machine factor (1 on a machine at
+    // least as fast as the reference, at most 2.5).
+    const fill = (unit: string) => (cap: number, k: number) => `${unit.repeat(Math.max(1, Math.floor((cap - 10 - String(k).length) / unit.length)))}${k}`;
+    for (const [make, given] of [
       [fill(`While you pray, hold on to the Savior's line: "${KJV}" `), ["Matthew 11:28"]],
       [fill(`While you pray, hold on to this: "${OTHER}" — Jesus. `), ["Matthew 11:28"]],
       [fill('A prayer for tonight: "Lord, give me rest and help me trust You." '), ["Matthew 11:28", "Psalm 23:1", "Isaiah 41:10"]],
@@ -3573,9 +3629,12 @@ describe("Phase 5 set 7 round five: words that resemble Scripture never lose the
       [fill("Jesus said, ''Come unto me, all ye'' and "), ["Matthew 11:28"]],
       [fill("''a ''b "), ["Matthew 11:28"]],
     ] as const) {
-      expect(timed(() => check(a, [...given], "answer")), a.slice(0, 30)).toBeLessThan(1500);
+      await expectScaling(make(6_000, 0).slice(0, 30), 6_000, (cap) => {
+        const a = make(cap, fresh());
+        return () => check(a, [...given], "answer");
+      }, 1500);
     }
-  }, 60_000);
+  }, 300_000);
 });
 
 describe("Phase 5 set 7 round six: one guard on taking quotation marks off, and the leaks round five's verification found", () => {
@@ -3604,11 +3663,6 @@ describe("Phase 5 set 7 round six: one guard on taking quotation marks off, and 
     const r = check(text, given, field);
     expect(shown(r, field), text).toBe(expected);
     expect(r.failures, text).toEqual([]);
-  };
-  const timed = (f: () => unknown) => {
-    const t = performance.now();
-    f();
-    return performance.now() - t;
   };
   // Hebrews 13:5 in other modern words, sharing too few words with the BSB for the content safeguard.
   const LOW = '"I will never fail you. I will never abandon you."';
@@ -3723,19 +3777,25 @@ describe("Phase 5 set 7 round six: one guard on taking quotation marks off, and 
     putRightOrFailed('The teacher of Ecclesiastes says, "Everything is pointless under the sun."', ["Ecclesiastes 1:2"], "pointless under the sun", "answer");
   });
 
-  it("the round's checks take time in proportion to the text, with fresh text each run", () => {
-    const nonce = Math.floor(Math.random() * 1e6);
-    const fill = (unit: string) => `${unit.repeat(Math.floor((5_990 - String(nonce).length) / unit.length))}${nonce}`;
-    for (const [a, given] of [
+  it("the round's checks take time that grows with the text, not its square, with fresh text each run: four times the text in under ten times the time, and under 1500 ms at the field cap on a reference-speed machine", async () => {
+    // A field at its cap (6,000 characters) and at a quarter of it (1,500), filled with one unit as often as it fits and
+    // ended by a fresh number. Timed as in tests/support/timing.ts: the fastest of three readings at each size; four times
+    // the text must take under ten times the time, and the cap under 1500 ms × the machine factor (1 on a machine at
+    // least as fast as the reference, at most 2.5).
+    const fill = (unit: string) => (cap: number, k: number) => `${unit.repeat(Math.max(1, Math.floor((cap - 10 - String(k).length) / unit.length)))}${k}`;
+    for (const [make, given] of [
       [fill('Pray the way Jesus taught: "Father, may your name be honored and your kingdom arrive." '), ["Matthew 6:9", "Matthew 11:28"]],
       [fill('Pray: "Lord, comfort Gwyneth and Elspeth and Ardeth tonight, and give them rest." '), ["Matthew 11:28"]],
       [fill('Jesus calmed the sea with three words: "Peace, be still." '), ["Mark 4:39"]],
       [fill(`As you pray, recall His words: ${LOW} These words are from Hebrews. `), ["Hebrews 13:5"]],
       [fill('In Romans 8:37 we are called "more than victors." '), ["Romans 8:37"]],
     ] as const) {
-      expect(timed(() => check(a, [...given], "answer")), a.slice(0, 30)).toBeLessThan(1500);
+      await expectScaling(make(6_000, 0).slice(0, 30), 6_000, (cap) => {
+        const a = make(cap, fresh());
+        return () => check(a, [...given], "answer");
+      }, 1500);
     }
-  }, 60_000);
+  }, 300_000);
 });
 
 describe("Phase 5 set 7 round seven: apostrophes in single quotation marks, 'Pray <passage>' frames, Title Case and exact BSB words in prayers", () => {
@@ -3837,10 +3897,13 @@ describe("Phase 5 set 7 round seven: apostrophes in single quotation marks, 'Pra
     }
   });
 
-  it("the round's checks take time in proportion to the text, with fresh text each run", () => {
-    const nonce = Math.floor(Math.random() * 1e6);
-    const fill = (unit: string) => `${unit.repeat(Math.floor((5_990 - String(nonce).length) / unit.length))}${nonce}`;
-    for (const [a, given] of [
+  it("the round's checks take time that grows with the text, not its square, with fresh text each run: four times the text in under ten times the time, and under 1500 ms at the field cap on a reference-speed machine", async () => {
+    // A field at its cap (6,000 characters) and at a quarter of it (1,500), filled with one unit as often as it fits and
+    // ended by a fresh number. Timed as in tests/support/timing.ts: the fastest of three readings at each size; four times
+    // the text must take under ten times the time, and the cap under 1500 ms × the machine factor (1 on a machine at
+    // least as fast as the reference, at most 2.5).
+    const fill = (unit: string) => (cap: number, k: number) => `${unit.repeat(Math.max(1, Math.floor((cap - 10 - String(k).length) / unit.length)))}${k}`;
+    for (const [make, given] of [
       [fill("Jesus said, 'Don't let your hearts be troubled, and don't be afraid' (John 14:27). "), ["John 14:27"]],
       [fill(`'${"a'b ".repeat(30).trim()} `), ["John 14:27"]],
       [fill('Pray: "Lord, I can do all things through Christ who gives me strength, and help me trust You." '), ["Philippians 4:13", "Psalm 119:1-176"]],
@@ -3848,11 +3911,12 @@ describe("Phase 5 set 7 round seven: apostrophes in single quotation marks, 'Pra
       [fill('Pray Psalm 23:1 tonight: "Lord, You are my shepherd; I have all that I need." '), ["Psalm 23:1"]],
       [fill('As you pray, remember: "The Lord Giveth, And The Lord Taketh Away, And Comforteth Gwyneth." '), ["Job 1:21"]],
     ] as const) {
-      const t = performance.now();
-      check(a, [...given], "answer");
-      expect(performance.now() - t, a.slice(0, 30)).toBeLessThan(1500);
+      await expectScaling(make(6_000, 0).slice(0, 30), 6_000, (cap) => {
+        const a = make(cap, fresh());
+        return () => check(a, [...given], "answer");
+      }, 1500);
     }
-  }, 60_000);
+  }, 300_000);
 });
 
 describe("Phase 5 set 7 round eight: a member's own prayer under 'Pray <passage>', abbreviated books, and exact BSB words there", () => {

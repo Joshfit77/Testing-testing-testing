@@ -16,6 +16,11 @@ import {
   type PrepRecipe,
 } from "@/lib/domain/meal-prep";
 import { formatNutrient, recipeTotals, scaleTotals } from "@/lib/domain/recipes";
+import { compileRegExpsUnoptimised, expectScaling } from "../support/timing";
+
+// The timed checks below read regular expressions compiled the way V8 compiles them in a long-running process, whatever
+// the order the tests run in (tests/support/timing.ts).
+compileRegExpsUnoptimised();
 
 // Week of Monday 2026-11-16 – Sunday 2026-11-22. "Today" is the Friday before, unless a test says otherwise.
 const MON = "2026-11-16";
@@ -350,13 +355,20 @@ describe("planned meals for the week across plans", () => {
     expect(entriesForWeek([], MON)).toEqual([]);
   });
 
-  it("does work in proportion to the planned entries, not the length of the range", () => {
-    const a = { start_date: addDays(MON, -3), days: 7, entries: [entry(day(0), "app:a"), entry(day(3), "app:a")] };
-    const b = { start_date: day(1), days: 7, entries: [entry(day(5), "app:b"), entry(day(1), "app:b")] };
-    // A range of millions of days used to be walked one date at a time (seconds of work); now it is the 4 entries.
-    const started = performance.now();
-    const got = entriesForWeek([a, b], "2000-01-01", 5_000_000);
-    expect(performance.now() - started).toBeLessThan(250);
+  it("does work in proportion to the planned entries, not the length of the range: 5,000,000 days take under twice the time of 1,250,000, and under 250 ms on a reference-speed machine", async () => {
+    const plans = () => [
+      { start_date: addDays(MON, -3), days: 7, entries: [entry(day(0), "app:a"), entry(day(3), "app:a")] },
+      { start_date: day(1), days: 7, entries: [entry(day(5), "app:b"), entry(day(1), "app:b")] },
+    ];
+    // A range of millions of days used to be walked one date at a time (seconds of work, and four times as long for four
+    // times the range); now it is the 4 entries. Timed as in tests/support/timing.ts at a quarter of the range and the
+    // whole of it, the fastest of three readings at each: the whole must take under twice the time of the quarter, and
+    // under 250 ms × the machine factor (1 on a machine at least as fast as the reference, at most 2.5).
+    await expectScaling("entriesForWeek over a range of days", 5_000_000, (days) => {
+      const p = plans();
+      return () => entriesForWeek(p, "2000-01-01", days);
+    }, 250, { maxRatio: 2 });
+    const got = entriesForWeek(plans(), "2000-01-01", 5_000_000);
     expect(got.map((e) => [e.date, e.key])).toEqual([
       [day(0), "app:a"],
       [day(1), "app:b"],

@@ -20,15 +20,36 @@ const BOOK_WORDS = [...new Set(BIBLE_BOOKS.flatMap((b) => [b.name, ...b.abbrevia
   .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
 const BOOK = `(?:${BOOK_WORDS.join("|")}|Song of Solomon|Psalm)`;
 
+// The three rewrites below, each a long list of book names read case-blind at every word: compiled without V8's
+// regular-expression optimisations (as they are once a long-running process has compiled many; tests/support/timing.ts)
+// each read 6,000 characters in about 20 ms and 40,000 spaces in about 100 ms, and an answer's sentence was rewritten
+// three times (Phase 5 speed review, December 2026). Each is now skipped when the text has nothing it could rewrite:
+// every text it matches holds a match of the short pattern beside it, so skipping it changes nothing. And a text is
+// rewritten once for all its readers.
+const CHAPTER_FORM = new RegExp(`\\b(${BOOK})\\.?\\s+(?:chapter|ch\\.?|chap\\.?)\\s+(\\d{1,3})(?:\\s*,?\\s*(?:verses?|vv?\\.?)\\s+(\\d{1,3}))?`, "gi");
+/** In every match of CHAPTER_FORM: whitespace, "chapter", "ch" or "chap" (a full stop after either), whitespace, a digit. */
+const COULD_BE_CHAPTER_FORM = /\s(?:chapter|ch\.?|chap\.?)\s+\d/i;
+const VERSE_FORM = new RegExp(`\\b(${BOOK})\\.?\\s+(\\d{1,3})\\s*,?\\s*(?:verses?|vv?\\.?)\\s+(\\d{1,3})`, "gi");
+/** In every match of VERSE_FORM: a digit, whitespace or a comma, "verse", "verses", "v" or "vv" (a full stop after either), whitespace, a digit. */
+const COULD_BE_VERSE_FORM = /[\d\s,](?:verses?|vv?\.?)\s+\d/i;
+const SPACED_FORM = new RegExp(`\\b(${BOOK})\\.?\\s+(\\d{1,3})\\s+(\\d{1,3})\\b(?!\\s*[:.])`, "gi");
+/** In every match of SPACED_FORM: a digit, whitespace, a digit. */
+const COULD_BE_SPACED_FORM = /\d\s+\d/;
+const NORMALIZED = new Map<string, string>();
+
 export function normalizeReferenceText(text: string): string {
-  let t = text;
+  let t = NORMALIZED.get(text);
+  if (t !== undefined) return t;
+  t = text;
   for (const [re, to] of ORDINALS) t = t.replace(re, to);
   t = t.replace(/\bSong of Solomon\b/gi, "Song of Songs");
   // "Romans chapter 12 verse 3", "John 3 verse 16", "Romans chapter 12".
-  t = t.replace(new RegExp(`\\b(${BOOK})\\.?\\s+(?:chapter|ch\\.?|chap\\.?)\\s+(\\d{1,3})(?:\\s*,?\\s*(?:verses?|vv?\\.?)\\s+(\\d{1,3}))?`, "gi"), (_m, b: string, c: string, v?: string) => (v ? `${b} ${c}:${v}` : `${b} ${c}`));
-  t = t.replace(new RegExp(`\\b(${BOOK})\\.?\\s+(\\d{1,3})\\s*,?\\s*(?:verses?|vv?\\.?)\\s+(\\d{1,3})`, "gi"), "$1 $2:$3");
+  if (COULD_BE_CHAPTER_FORM.test(t)) t = t.replace(CHAPTER_FORM, (_m, b: string, c: string, v?: string) => (v ? `${b} ${c}:${v}` : `${b} ${c}`));
+  if (COULD_BE_VERSE_FORM.test(t)) t = t.replace(VERSE_FORM, "$1 $2:$3");
   // "ecclesiastes 12 13": a book, then two numbers separated only by a space.
-  t = t.replace(new RegExp(`\\b(${BOOK})\\.?\\s+(\\d{1,3})\\s+(\\d{1,3})\\b(?!\\s*[:.])`, "gi"), "$1 $2:$3");
+  if (COULD_BE_SPACED_FORM.test(t)) t = t.replace(SPACED_FORM, "$1 $2:$3");
+  if (NORMALIZED.size >= 64) NORMALIZED.clear();
+  NORMALIZED.set(text, t);
   return t;
 }
 

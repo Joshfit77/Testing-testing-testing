@@ -12,6 +12,11 @@ import { EVAL_QUESTIONS } from "../biblical-ai-eval/questions";
 import { ROUTING_CASES } from "../biblical-ai-eval/routing-cases";
 import { UNSEEN_CASES, unseenSplit } from "../biblical-ai-eval/routing-unseen";
 import { UNSEEN_CASES_2 } from "../biblical-ai-eval/routing-unseen-2";
+import { compileRegExpsUnoptimised, expectLatency } from "../support/timing";
+
+// The timed checks below read regular expressions compiled the way V8 compiles them in a long-running process, whatever
+// the order the tests run in (tests/support/timing.ts).
+compileRegExpsUnoptimised();
 
 type Case = { question: string; must: string[]; ok?: string[]; previous?: string[]; kind: string };
 const routed = (c: Case) => routeQuestion(c.question, { previous: c.previous }).areas as string[];
@@ -148,11 +153,13 @@ describe("routing accuracy (no AI call)", () => {
     }
   });
 
-  it("is fast: well under a millisecond per question (no AI call)", () => {
-    const t = performance.now();
-    for (const q of EVAL_QUESTIONS) routeQuestion(q.question);
-    expect((performance.now() - t) / EVAL_QUESTIONS.length).toBeLessThan(2);
-  });
+  // Timed as in tests/support/timing.ts: the fastest of three readings of the whole set, under 2 ms per question × the
+  // machine factor (1 on a machine at least as fast as the reference, at most 2.5).
+  it("is fast: well under a millisecond per question (no AI call), under 2 ms on a reference-speed machine", async () => {
+    await expectLatency("routeQuestion, per question", () => () => {
+      for (const q of EVAL_QUESTIONS) routeQuestion(q.question);
+    }, 2, EVAL_QUESTIONS.length);
+  }, 60_000);
 
   it("the committed model is exactly what the training corpora produce (deterministic; retrain after editing a corpus)", () => {
     const saved = JSON.parse(readFileSync("src/lib/biblical-ai/routing-model.json", "utf8")) as { weights: unknown; examples: number };
