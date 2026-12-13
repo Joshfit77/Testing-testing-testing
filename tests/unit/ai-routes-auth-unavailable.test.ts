@@ -38,6 +38,9 @@ vi.mock("@/server/services/biblical-ai", async (importOriginal) => ({ ...(await 
 const askBible = vi.fn();
 vi.mock("@/server/services/bible-ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/server/services/bible-ai")>()), askBible: (...a: unknown[]) => askBible(...a) }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
+// The older Bible helper is a server action: its request carries Next's action header (requireUser answers a server
+// action with AuthUnavailableError, and sends a page to the outage page instead).
+vi.mock("next/headers", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/headers")>()), headers: async () => new Headers({ "next-action": "7f3a0c1d2e" }) }));
 
 const { POST: chat } = await import("@/app/api/ai/chat/route");
 const { POST: ask } = await import("@/app/api/biblical-ai/ask/route");

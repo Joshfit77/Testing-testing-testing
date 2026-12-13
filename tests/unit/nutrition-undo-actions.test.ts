@@ -40,12 +40,14 @@ const { db, auth } = vi.hoisted(() => {
     return builder;
   }
   class EntitlementError extends Error {}
+  class AuthUnavailableError extends Error {}
   return {
     db: { ops, state, from },
     auth: {
       requireUser: vi.fn(async () => ({ id: "11111111-2222-4333-8444-555555555555" })),
       assertFeature: vi.fn(async () => undefined),
       EntitlementError,
+      AuthUnavailableError,
     },
   };
 });

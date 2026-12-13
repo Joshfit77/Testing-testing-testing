@@ -13,9 +13,10 @@ vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key-for-tests");
 vi.stubEnv("SUPABASE_INTERNAL_URL", "");
 
 let jar: { name: string; value: string }[] = [];
+let requestHeaders = new Headers();
 vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => jar, set: () => {} }),
-  headers: async () => new Headers(),
+  headers: async () => requestHeaders,
 }));
 class Redirect extends Error {
   constructor(public to: string) {
@@ -88,6 +89,7 @@ beforeEach(() => {
   sent.length = 0;
   hung.length = 0;
   jar = [];
+  requestHeaders = new Headers();
 });
 
 describe("the sign-in check is bounded during an outage", () => {
@@ -109,10 +111,17 @@ describe("the sign-in check is bounded during an outage", () => {
     expect(await authenticateRequest(api(session(JWT, 1)))).toEqual({ error: "unauthorized", authUnavailable: true });
     expect(Date.now() - started).toBeLessThan(AUTH_CHECK_DEADLINE_MS + 1_500);
     jar = session(JWT, 1);
+    // From a server action: AuthUnavailableError, for the action to answer "try again".
+    requestHeaders = new Headers({ "next-action": "7f3a0c1d2e" });
     started = Date.now();
     expect(await outcome()).toBe("AuthUnavailableError");
     expect(Date.now() - started).toBeLessThan(AUTH_CHECK_DEADLINE_MS + 1_500);
-  }, 30_000);
+    // From a page: the "still signed in, try again" page, with the way back.
+    requestHeaders = new Headers({ "x-request-path": "/train/workout" });
+    started = Date.now();
+    expect(await outcome()).toBe(`redirect /try-again?next=${encodeURIComponent("/train/workout")}`);
+    expect(Date.now() - started).toBeLessThan(AUTH_CHECK_DEADLINE_MS + 1_500);
+  }, 45_000);
 
   it("Auth not answering at all: 503 at the deadline, and the hung request is cancelled", async () => {
     mode = "hangs";

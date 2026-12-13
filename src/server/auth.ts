@@ -1,7 +1,9 @@
 import "server-only";
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { authUnavailableLocation, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
 import { openedByRecentEmailLink } from "@/lib/auth/password-reset-session";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { isProductionDeployment } from "@/lib/deployment";
@@ -15,9 +17,9 @@ import { hasCurrentAcceptance, reacceptRequired } from "@/server/legal";
 import { resetLinkSessionOpen } from "@/server/reset-link-session";
 
 /**
- * Supabase Auth couldn't be reached (a network failure or a 5xx), so this request's session couldn't be checked. The
- * member hasn't signed out: a page shows its "couldn't load, try again" state and an action fails, instead of either
- * sending them to sign in.
+ * Supabase Auth couldn't be reached (a network failure or a 5xx), so this server action's session couldn't be checked.
+ * The member hasn't signed out: the action answers "try again" instead of sending them to sign in. (A page is sent to
+ * the outage page instead; see requireUser.)
  */
 export class AuthUnavailableError extends Error {
   constructor() {
@@ -59,11 +61,22 @@ export async function sessionOpenedByResetLink(): Promise<boolean> {
   return typeof data.claims.sub === "string" && typeof sessionId === "string" && resetLinkSessionOpen(data.claims.sub, sessionId);
 }
 
-/** The verified member. Signed out: to /login. Supabase Auth unreachable: AuthUnavailableError (not a sign-out). */
+/**
+ * The verified member. Signed out: to /login. Supabase Auth unreachable (not a sign-out): a server action gets
+ * AuthUnavailableError, to answer with its own "try again"; a page is sent to the "you're still signed in, try again"
+ * page (/try-again, a 503), with the way back to the page it asked for. The middleware's own check answers that way
+ * when it can't reach Auth, but under load its check can pass and this one, a moment later, fail; a page can't answer
+ * 503 itself, and the error otherwise reached the generic error screen (a 500).
+ */
 export async function requireUser(): Promise<User> {
   const { user, unavailable } = await verifiedMember();
   if (user) return user;
-  if (unavailable) throw new AuthUnavailableError();
+  if (unavailable) {
+    const requestHeaders = await headers();
+    // A server action is a POST carrying Next's action header (the middleware tells them apart the same way).
+    if (requestHeaders.has("next-action")) throw new AuthUnavailableError();
+    redirect(authUnavailableLocation(requestHeaders.get(REQUEST_PATH_HEADER)));
+  }
   redirect("/login");
 }
 
