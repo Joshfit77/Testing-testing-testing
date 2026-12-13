@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startMockMessagesApi, type MockAnswer, type MockApi, type MockRequestBody } from "../../scripts/ai-eval/mock-api";
-import { createTestUser, deleteTestUser, grantPlan, serviceClient, setFeatureFlag, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, grantPlan, makeAdmin, serviceClient, setFeatureFlag, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
+import { approve, founderTestState, sql } from "./founder-ai-test-helpers";
 
 /**
  * Phase 5, directive section 26 (audit findings S-4 to S-6): an ordinary member cannot switch on live AI.
@@ -13,8 +14,11 @@ import { createTestUser, deleteTestUser, grantPlan, serviceClient, setFeatureFla
  * it). The provider is a local stand-in that records every request; AI_LIVE_GATE=enforce makes the server apply the
  * founder-only rule exactly as it would for the real provider. Nothing here can reach a real provider.
  *
- * Each refusal is paired with a positive control: the same entry point, for a member on the tester list, does reach the
- * stand-in. So a refusal is shown to come from the live-AI rule and not from some other setup problem.
+ * Each refusal is paired with a positive control, so a refusal is shown to come from the live-AI rule and not from some
+ * other setup problem. Since migration 134 the tester list alone opens nothing: the entry points founder live testing
+ * covers (FOUNDER_ENTRY_POINTS) reach the stand-in for the approved founder (an administrator with two-step sign-in, on
+ * the list, under an approved cap, with the deployment's ceiling set); every other entry point is refused for the
+ * founder too, and reaches the stand-in for the member once live AI is opened to members.
  */
 let current: SupabaseClient;
 vi.mock("@/lib/supabase/server", async (original) => ({ ...(await original<typeof import("@/lib/supabase/server")>()), getServerSupabase: async () => current }));
@@ -102,6 +106,10 @@ describe.skipIf(!available)("section 26: a member cannot switch on live AI at an
     await svc.from("weekly_reports").delete().eq("user_id", u.id).eq("week_start", period.weekStart);
     return ensureWeeklyReport(svc, u.id, await getPlanWith(u.client, u.id), period, "UTC", 480);
   };
+  /** The entry points founder live testing covers (src/lib/ai/founder-test.ts, founderSupports). */
+  const FOUNDER_ENTRY_POINTS = new Set(["coach chat (route)", "coach program draft (route)", "coach, app's automatic mode (route)"]);
+  const founderRequests = () => Number(sql(`select count(*) from public.founder_ai_test_requests`)[0]![0]);
+  let state: ReturnType<typeof founderTestState>;
   const ENTRY_POINTS: Record<string, (u: TestUser) => Promise<unknown>> = {
     "coach chat (route)": async (u) => post("ai/chat", await token(u), { conversationId: null, message: "How should I progress my squat?", mode: "chat" }),
     "coach program draft (route)": async (u) => post("ai/chat", await token(u), { conversationId: null, message: "Write me a 4-week strength plan", mode: "plan" }),
@@ -143,30 +151,57 @@ describe.skipIf(!available)("section 26: a member cannot switch on live AI at an
       if (goals.error) throw goals.error;
     }
     expect((await svc.from("ai_live_testers").insert({ user_id: tester.id, note: "Integration: section 26 positive control" })).error).toBeNull();
+    // The positive control is the approved founder: an administrator with two-step sign-in, on the list, under an
+    // approved cap, with the deployment's ceiling set.
+    state = founderTestState();
+    await makeAdmin(tester);
+    expect((await approve(tester.client, 5, 3)).error).toBeNull();
+    vi.stubEnv("FOUNDER_AI_TEST_MAX_USD", "5");
     vi.stubEnv("AI_LIVE_GATE", "enforce");
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
+    state?.restore([member?.id, tester?.id].filter(Boolean) as string[]);
     await svc.from("ai_live_testers").delete().in("user_id", [member?.id, tester?.id].filter(Boolean) as string[]);
     await Promise.all([deleteTestUser(member), deleteTestUser(tester)]);
     for (const r of restore.reverse()) await r();
     await api.close();
   });
 
-  it("starts closed: the switch is off and only the tester is on the list", async () => {
+  it("starts closed: the switch is off, and the tester list alone opens nothing (only the founder pathway does)", async () => {
     expect(await gateCode(member)).toBe("not_open");
-    expect(await gateCode(tester)).toBe("allowed");
+    expect(await gateCode(tester)).toBe("not_open");
+    const status = await tester.client.rpc("founder_ai_test_status");
+    expect((status.data as { eligible: boolean; reason: string }[])[0]).toMatchObject({ eligible: true, reason: "ready" });
   });
 
   for (const [name, call] of Object.entries(ENTRY_POINTS)) {
-    it(`${name}: refused for an ordinary Pro member with nothing sent or counted; a tester reaches the provider`, async () => {
+    const founderCovers = FOUNDER_ENTRY_POINTS.has(name);
+    it(`${name}: refused for an ordinary Pro member with nothing sent or counted; ${founderCovers ? "the approved founder reaches the provider on the founder pathway" : "refused for the founder too; reaches the provider once open to members"}`, async () => {
+      // Rows from earlier positive controls (live AI opened to members) are the member's own; none is added now.
+      const counted = await usageRows(member);
       const refused = await sentDuring(() => call(member));
       expect(refused.sent, `${name} sent ${refused.sent} request(s) for a member who isn't a tester`).toBe(0);
-      expect(await usageRows(member)).toBe(0);
+      expect(await usageRows(member)).toBe(counted);
       expect(JSON.stringify(refused.result)).not.toMatch(/"ok":true|"analysis_source":"ai"/);
-      // Positive control: the same call for a tester reaches the stand-in, so the refusal above came from the rule.
-      const allowed = await sentDuring(() => call(tester));
-      expect(allowed.sent, `${name} should reach the provider for a tester`).toBeGreaterThan(0);
+      if (founderCovers) {
+        // Positive control: the same call for the approved founder reaches the stand-in, under a founder reservation.
+        const held = founderRequests();
+        const allowed = await sentDuring(() => call(tester));
+        expect(allowed.sent, `${name} should reach the provider for the approved founder`).toBeGreaterThan(0);
+        expect(founderRequests()).toBeGreaterThan(held);
+        return;
+      }
+      const founder = await sentDuring(() => call(tester));
+      expect(founder.sent, `${name} sent ${founder.sent} request(s) for the founder, which founder testing doesn't cover`).toBe(0);
+      // Positive control: with live AI open to members, the member's same call reaches the stand-in.
+      const back = await setFeatureFlag("ai_coach_public", true);
+      try {
+        const allowed = await sentDuring(() => call(member));
+        expect(allowed.sent, `${name} should reach the provider once live AI is open to members`).toBeGreaterThan(0);
+      } finally {
+        await back();
+      }
     });
   }
 
@@ -287,7 +322,8 @@ describe.skipIf(!available)("section 26: a member cannot switch on live AI at an
       expect(await gateCode(member)).toBe("allowed");
       vi.stubEnv("VERCEL_ENV", "production");
       expect(await gateCode(member)).toBe("not_open");
-      expect(await gateCode(tester)).toBe("allowed");
+      // The tester list alone opens nothing; the founder pathway needs its own reservation (not made here).
+      expect(await gateCode(tester)).toBe("not_open");
       vi.stubEnv("VERCEL_ENV", "");
       vi.stubEnv("STRIPE_LIVE_APPROVED", "true");
       expect(await gateCode(member)).toBe("not_open");

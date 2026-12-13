@@ -1,0 +1,106 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AiAssistant, AnswerSource } from "@/lib/ai/live-gate";
+import { liveGateApplies } from "@/lib/ai/live-gate";
+import {
+  founderCeilingMicros,
+  founderDecision,
+  founderStatusNeeded,
+  founderSupports,
+  previewSimulatedOnly,
+  type FounderAssistant,
+  type FounderDecision,
+  type FounderStatus,
+  type FounderTestReadout,
+} from "@/lib/ai/founder-test";
+import { previewLiveAccount } from "@/lib/demo/preview-live-ai";
+import { getServiceSupabase } from "@/lib/supabase/server";
+import { isDemoMode } from "@/server/demo";
+import { isServiceRoleConfigured } from "@/server/env";
+import { isFlagOn } from "@/server/flags";
+import { logError } from "@/server/log";
+import { anthropicBaseUrl } from "@/server/test-overrides";
+
+/**
+ * Server side of founder-only live AI testing (rules: src/lib/ai/founder-test.ts; money: migration 134).
+ * Identity comes only from the caller's own sign-in: `session` is the member's session client, and the database reads
+ * auth.uid() and the sign-in's two-step level from it. A service client never stands in for it.
+ */
+
+/** The founder route for one request: the decision, plus what the founder pathway needs to reserve. */
+export type FounderRoute = FounderDecision & { assistant: FounderAssistant | null; session: SupabaseClient | null; ceilingMicros: number; status: FounderStatus | null };
+
+/** The caller's founder testing status from their own sign-in, or null when it can't be read. Never throws. */
+export async function readFounderStatus(session: SupabaseClient | null): Promise<FounderStatus | null> {
+  if (!session) return null;
+  try {
+    const { data, error } = await session.rpc("founder_ai_test_status");
+    if (error) throw error;
+    const row = (data as Record<string, unknown>[] | null)?.[0];
+    if (!row) return null;
+    const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return {
+      eligible: row.eligible === true,
+      reason: String(row.reason ?? ""),
+      totalCapMicros: n(row.total_cap_micros),
+      dailyCapMicros: n(row.daily_cap_micros),
+      totalMicros: n(row.total_micros),
+      dayMicros: n(row.day_micros),
+    };
+  } catch (err) {
+    logError("ai.founder_test.status", err);
+    return null;
+  }
+}
+
+/**
+ * Decide how one AI request is routed with respect to founder testing. `assistant` is null for every feature founder
+ * testing doesn't cover (weekly reports, photos, meal plans, food explanations, the older Bible helper). Never throws:
+ * anything unreadable means closed (outside the demo) or simulated (in it).
+ */
+export async function founderRoute(i: { session: SupabaseClient | null; userId: string; assistant: AiAssistant | null; kind: string }): Promise<FounderRoute> {
+  const demo = isDemoMode();
+  const gateApplies = !demo && liveGateApplies({ demo, providerUrl: anthropicBaseUrl(), enforce: process.env.AI_LIVE_GATE });
+  const publicOn = gateApplies ? await isFlagOn("ai_coach_public").catch(() => false) : false;
+  const supported = founderSupports(i.assistant, i.kind);
+  const base = {
+    demo,
+    gateApplies,
+    publicOn,
+    supported,
+    ceilingMicros: founderCeilingMicros(process.env),
+    previewAccount: demo ? previewLiveAccount(process.env) : null,
+    previewSimulatedOnly: previewSimulatedOnly(process.env),
+    userId: i.userId,
+  };
+  const status = founderStatusNeeded(base) && isServiceRoleConfigured() ? await readFounderStatus(i.session) : null;
+  const decision = founderDecision({ ...base, status });
+  return { ...decision, assistant: supported ? (i.assistant as FounderAssistant) : null, session: i.session, ceilingMicros: base.ceilingMicros, status };
+}
+
+/**
+ * The cost readout for a founder answer: what it cost and the running totals against the caps (the lower of the
+ * approval's and the deployment's). Never throws: totals it can't read are null.
+ */
+export async function founderReadout(i: { requestId: string | null; source: AnswerSource; ceilingMicros: number; notice?: string | null }): Promise<FounderTestReadout> {
+  const out: FounderTestReadout = { source: i.source, answerMicros: 0, totalMicros: null, totalCapMicros: null, dayMicros: null, dayCapMicros: null, notice: i.notice ?? null };
+  try {
+    const admin = getServiceSupabase();
+    if (i.requestId) {
+      const { data } = await admin.from("founder_ai_test_requests").select("held_micros, settled_micros").eq("id", i.requestId).maybeSingle();
+      if (data) out.answerMicros = Number(data.settled_micros ?? data.held_micros ?? 0);
+    }
+    const { data: totals, error } = await admin.rpc("founder_ai_test_totals");
+    if (error) throw error;
+    const t = (totals as Record<string, unknown>[] | null)?.[0];
+    if (t) {
+      out.totalMicros = Number(t.total_micros ?? 0);
+      out.dayMicros = Number(t.day_micros ?? 0);
+      if (t.total_cap_micros != null) out.totalCapMicros = Math.min(Number(t.total_cap_micros), i.ceilingMicros);
+      if (t.daily_cap_micros != null) out.dayCapMicros = Math.min(Number(t.daily_cap_micros), i.ceilingMicros);
+    }
+  } catch (err) {
+    logError("ai.founder_test.readout", err);
+  }
+  return out;
+}

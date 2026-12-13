@@ -7,6 +7,7 @@ import { isFlagOn } from "@/server/flags";
 import { logError } from "@/server/log";
 import { anthropicBaseUrl } from "@/server/test-overrides";
 import { previewAnswersLive, previewLiveAccount } from "@/lib/demo/preview-live-ai";
+import { founderCeilingMicros, previewSimulatedOnly } from "@/lib/ai/founder-test";
 
 /** The strict switch that opens live AI to every entitled member (migration 107). Off unless set on. */
 export const AI_PUBLIC_FLAG = "ai_coach_public";
@@ -26,15 +27,19 @@ export function currentAnswerSource(): AnswerSource {
 }
 
 /**
- * What answers this member's AI requests. Outside the demo, the same for everyone (currentAnswerSource). In the demo,
- * the script, except for the founder's own account while live AI is switched on in the private preview
- * (src/lib/demo/preview-live-ai.ts): that account, and only while it is on the live AI tester list, gets the provider.
- * Never throws: a missing key, another account or a list that can't be read all mean simulated.
+ * What answers this member's AI requests, for screens that label them. Outside the demo, the same for everyone
+ * (currentAnswerSource). In the demo, the script, except for the founder's own account while live AI is switched on in
+ * the private preview (src/lib/demo/preview-live-ai.ts) with a founder testing ceiling above $0 and not held to
+ * simulated answers: that account, and only while it is on the live AI tester list, may get the provider. Each request
+ * is still decided on its own (founderRoute: the founder's own sign-in, an approval and room under the caps) and
+ * labelled with what actually answered it. Never throws: a missing key, another account or a list that can't be read
+ * all mean simulated.
  */
 export async function answerSourceFor(userId: string): Promise<AnswerSource> {
   if (!isDemoMode()) return currentAnswerSource();
   const account = previewLiveAccount(process.env);
   if (account === null || userId.toLowerCase() !== account) return "simulated";
+  if (founderCeilingMicros(process.env) <= 0 || previewSimulatedOnly(process.env)) return "simulated";
   let tester: boolean | null = null;
   try {
     tester = isServiceRoleConfigured() ? await isAiLiveTester(userId) : null;
@@ -54,23 +59,18 @@ export async function isAiLiveTester(userId: string): Promise<boolean> {
 }
 
 /**
- * May this member's AI request go to the provider? True when no real provider is involved (demo, local stand-in), when
- * the founder has opened live AI to members, or when the member is on the tester list. Fails closed.
+ * May this member's AI request go to the provider without founder testing? True when no real provider is involved
+ * (demo, local stand-in) or when the founder has opened live AI to members. Fails closed.
+ *
+ * Being on the tester list alone no longer opens it (migration 134): while live AI is closed to members, a request to
+ * the provider must hold a founder test reservation, which only an approved administrator with two-step sign-in can
+ * make (founderRoute in src/server/services/founder-ai-test.ts, checked by the AI Coach and Biblical AI before this).
  */
-export async function liveAiAllowed(userId: string): Promise<boolean> {
+export async function liveAiAllowed(_userId: string): Promise<boolean> {
   const inputs = gateInputs();
   if (!liveGateApplies(inputs)) return true;
   const publicOn = await isFlagOn(AI_PUBLIC_FLAG);
-  let tester: boolean | null = null;
-  if (!publicOn) {
-    if (!isServiceRoleConfigured()) return false;
-    try {
-      tester = await isAiLiveTester(userId);
-    } catch (err) {
-      logError("ai.live_testers.read", err);
-    }
-  }
-  return liveAiDecision({ ...inputs, publicOn, tester }) !== "closed";
+  return liveAiDecision({ ...inputs, publicOn, tester: false }) !== "closed";
 }
 
 export interface AiLiveTester {

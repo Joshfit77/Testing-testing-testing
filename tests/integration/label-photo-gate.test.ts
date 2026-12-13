@@ -67,9 +67,20 @@ describe.skipIf(!available)("label photos: the AI switch and the live-AI rule ar
     }
   });
 
-  it("control: a tester gets past both checks to the decoding step (415 for the undecodable probe)", async () => {
+  it("a tester on the live AI list is refused like any member: founder live testing covers the coach and Biblical AI only", async () => {
     const r = await upload(tester);
-    expect(r.status).toBe(415);
-    expect(r.body.error).toBe("invalid_image");
+    expect(r.status).toBe(403);
+    expect(r.body.error).toBe("not_open");
+  });
+
+  it("control: with live AI open to members, a Pro member gets past both checks to the decoding step (415 for the undecodable probe)", async () => {
+    const back = await setFeatureFlag("ai_coach_public", true);
+    try {
+      const r = await upload(pro);
+      expect(r.status).toBe(415);
+      expect(r.body.error).toBe("invalid_image");
+    } finally {
+      await back();
+    }
   });
 });

@@ -63,7 +63,8 @@ describe("what answers each account in the preview (answerSourceFor)", () => {
     vi.doMock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
     vi.doMock("@/server/flags", () => ({ isFlagOn: async () => false }));
     for (const k of ["VERCEL_ENV", "STRIPE_LIVE_APPROVED", "ANTHROPIC_BASE_URL", "AI_LIVE_GATE"]) delete process.env[k];
-    Object.assign(process.env, ON, { SUPABASE_SERVICE_ROLE_KEY: "service-role-FAKE-TEST-ONLY" });
+    Object.assign(process.env, ON, { SUPABASE_SERVICE_ROLE_KEY: "service-role-FAKE-TEST-ONLY", FOUNDER_AI_TEST_MAX_USD: "2" });
+    delete process.env.PREVIEW_AI_SIMULATED_ONLY;
   });
   afterEach(() => {
     process.env = { ...saved };
@@ -77,6 +78,18 @@ describe("what answers each account in the preview (answerSourceFor)", () => {
     rpc.mockResolvedValue({ data: true, error: null });
     expect(await (await load()).answerSourceFor(FOUNDER)).toBe("live");
     expect(rpc).toHaveBeenCalledWith("is_ai_live_tester", { p_user_id: FOUNDER });
+  });
+
+  it("no founder testing ceiling, or the preview held to simulated answers: simulated, without reading the list", async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    delete process.env.FOUNDER_AI_TEST_MAX_USD;
+    expect(await (await load()).answerSourceFor(FOUNDER)).toBe("simulated");
+    process.env.FOUNDER_AI_TEST_MAX_USD = "0";
+    expect(await (await load()).answerSourceFor(FOUNDER)).toBe("simulated");
+    process.env.FOUNDER_AI_TEST_MAX_USD = "2";
+    process.env.PREVIEW_AI_SIMULATED_ONLY = "1";
+    expect(await (await load()).answerSourceFor(FOUNDER)).toBe("simulated");
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("every other account: simulated, without even reading the list", async () => {
@@ -119,12 +132,10 @@ describe("what answers each account in the preview (answerSourceFor)", () => {
 });
 
 describe("the client each account's requests go to (answererFor)", () => {
-  const source = vi.fn();
   const saved = { ...process.env };
   beforeEach(() => {
     vi.resetModules();
-    source.mockReset();
-    vi.doMock("@/server/services/ai-live-testers", () => ({ answerSourceFor: (id: string) => source(id), liveAiAllowed: async () => true }));
+    vi.doMock("@/server/services/ai-live-testers", () => ({ currentAnswerSource: () => "live", liveAiAllowed: async () => true }));
     for (const k of ["VERCEL_ENV", "STRIPE_LIVE_APPROVED", "ANTHROPIC_BASE_URL"]) delete process.env[k];
     Object.assign(process.env, ON);
   });
@@ -133,25 +144,24 @@ describe("the client each account's requests go to (answererFor)", () => {
     vi.doUnmock("@/server/services/ai-live-testers");
   });
 
-  it("the founder's live account uses the preview's own key and the provider's address; others the in-process script", async () => {
+  it("the founder pathway uses the preview's own key and the provider's address; anything else the in-process script", async () => {
     const { answererFor } = await import("@/server/services/ai-coach");
-    source.mockResolvedValueOnce("live");
-    const live = await answererFor(FOUNDER);
+    const live = await answererFor(FOUNDER, { kind: "founder" });
     expect(live.source).toBe("live");
     expect(live.client.apiKey).toBe(FAKE_KEY);
     expect(live.client.baseURL).toBe("https://api.anthropic.com");
-    source.mockResolvedValueOnce("simulated");
-    const sim = await answererFor(OTHER);
-    expect(sim.source).toBe("simulated");
-    expect(sim.client.apiKey).toBe("demo-simulated");
-    expect(sim.client.baseURL).toBe("https://demo.invalid");
+    for (const kind of ["simulated", "refused", "none"] as const) {
+      const sim = await answererFor(OTHER, { kind });
+      expect(sim.source).toBe("simulated");
+      expect(sim.client.apiKey).toBe("demo-simulated");
+      expect(sim.client.baseURL).toBe("https://demo.invalid");
+    }
   });
 
   it("if the key has gone by the time a request is sent, it is simulated, and recorded as simulated", async () => {
     const { answererFor } = await import("@/server/services/ai-coach");
-    source.mockResolvedValueOnce("live");
     process.env.PREVIEW_ANTHROPIC_API_KEY = "";
-    const r = await answererFor(FOUNDER);
+    const r = await answererFor(FOUNDER, { kind: "founder" });
     expect(r.source).toBe("simulated");
     expect(r.client.apiKey).toBe("demo-simulated");
   });

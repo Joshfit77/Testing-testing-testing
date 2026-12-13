@@ -55,7 +55,10 @@ import {
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
 import { isMinor } from "@/lib/layout-prefs";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
-import { answerSourceFor, liveAiAllowed } from "@/server/services/ai-live-testers";
+import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-testers";
+import { founderReadout, founderRoute, type FounderRoute } from "@/server/services/founder-ai-test";
+import { founderCapNotice, type FounderTestReadout } from "@/lib/ai/founder-test";
+import { usesRealProvider, type AiAssistant } from "@/lib/ai/live-gate";
 
 export type AiErrorCode =
   | "not_configured"
@@ -101,6 +104,8 @@ export const FAILURE_COUNTED_NOTE = "This attempt counted toward your monthly AI
 export class AiError extends Error {
   /** Set when the failure was counted against the member's allowance (release_ai_usage said "counted"). */
   countedFailure = false;
+  /** Set when founder live testing refused the reservation (a cap, no approval): migration 134. */
+  founderRefusal?: string;
   constructor(
     public code: AiErrorCode,
     message: string,
@@ -154,28 +159,59 @@ export interface Answerer {
 }
 
 /**
- * The client for this member's AI requests, and what answers them (recorded on each request):
- *   - simulated (the demo, every account but the one below): answered in-process by a script whose replies say
- *     they're simulated; nothing leaves the server;
- *   - the founder's own account while live AI is switched on in the private preview (src/lib/demo/preview-live-ai.ts):
- *     the provider, with the preview's own key; if that key has gone, simulated again, and recorded as such;
- *   - outside the demo: a local mock in tests (ANTHROPIC_BASE_URL on this machine only), otherwise Anthropic's API.
+ * The client for this member's AI request, and what answers it (recorded on each request), from the founder route
+ * (src/server/services/founder-ai-test.ts) decided for the request:
+ *   - simulated (the demo, every account and request but the founder's own approved live test): answered in-process by
+ *     a script whose replies say they're simulated; nothing leaves the server;
+ *   - the founder pathway: the provider (in the demo with the preview's own key; if that key has gone, simulated again,
+ *     and recorded as such);
+ *   - outside the demo otherwise: a local mock in tests (ANTHROPIC_BASE_URL on this machine only), else the provider.
  */
-export async function answererFor(userId: string): Promise<Answerer> {
-  const source = await answerSourceFor(userId);
+export async function answererFor(_userId: string, route: Pick<FounderRoute, "kind">): Promise<Answerer> {
   const simulated = (): Answerer => {
     simulatedClient ??= new Anthropic({ apiKey: "demo-simulated", baseURL: "https://demo.invalid", fetch: simulatedFetch, maxRetries: 0 });
     return { client: simulatedClient, source: "simulated" };
   };
-  if (source === "simulated") return simulated();
+  if (route.kind === "simulated" || route.kind === "refused") return simulated();
   if (!isDemoMode()) {
     providerClient ??= new Anthropic({ apiKey: serverEnv.anthropicApiKey, baseURL: anthropicBaseUrl(), maxRetries: 2, timeout: 120_000 });
-    return { client: providerClient, source };
+    return { client: providerClient, source: currentAnswerSource() };
   }
+  if (route.kind !== "founder") return simulated();
   const key = previewAnthropicApiKey();
   if (!key) return simulated();
   if (previewClient?.key !== key) previewClient = { key, client: new Anthropic({ apiKey: key, baseURL: anthropicBaseUrl(), maxRetries: 2, timeout: 120_000 }) };
-  return { client: previewClient.client, source };
+  // The real provider, or a local stand-in when a test points the app at one (never in production: anthropicBaseUrl).
+  return { client: previewClient.client, source: usesRealProvider({ demo: false, providerUrl: anthropicBaseUrl() }) ? "live" : "stand_in" };
+}
+
+/**
+ * The founder route for one request, refused outright when it is closed (outside the demo, live AI not open to members
+ * and no approved founder test for this caller): the usual "not open" text, or the founder's own notice.
+ */
+async function routeFor(session: SupabaseClient | null, userId: string, assistant: AiAssistant | null, kind: string): Promise<FounderRoute> {
+  // Nothing to route when no provider is configured: assertAiAllowed refuses first, as before.
+  if (!isAiConfigured()) return { kind: "none", assistant: null, session: null, ceilingMicros: 0, status: null };
+  return founderRoute({ session, userId, assistant, kind });
+}
+
+/** The refusal for a request founder testing closed, raised at the live-AI check so earlier checks answer first. */
+function founderClosed(route: FounderRoute): AiError {
+  const notice = route.kind === "refused" ? route.notice : null;
+  const err = new AiError("not_open", notice ?? LIVE_AI_NOT_OPEN);
+  if (notice) err.founderRefusal = "not_approved";
+  return err;
+}
+
+/** The founder readout for an answer on the founder pathway, or for the founder's own simulated answer with a notice. */
+async function readoutFor(route: FounderRoute, requestId: string | null, source: AnswerSource): Promise<FounderTestReadout | undefined> {
+  if (route.kind === "founder" && requestId) return founderReadout({ requestId, source, ceilingMicros: route.ceilingMicros });
+  if (route.kind === "simulated" && route.notice) {
+    const st = route.status?.eligible ? route.status : null;
+    const cap = (v: number | null | undefined) => (v == null ? null : Math.min(v, route.ceilingMicros));
+    return { source: "simulated", answerMicros: 0, totalMicros: st?.totalMicros ?? null, totalCapMicros: cap(st?.totalCapMicros), dayMicros: st?.dayMicros ?? null, dayCapMicros: cap(st?.dailyCapMicros), notice: route.notice };
+  }
+  return undefined;
 }
 
 function monthStartIso(): string {
@@ -233,7 +269,7 @@ export interface AllowanceOverride {
   memberBudgetMicros?: number;
 }
 
-export async function assertAiAllowed(userId: string, plan: Plan, mode: "chat" | "plan", override?: AllowanceOverride) {
+export async function assertAiAllowed(userId: string, plan: Plan, mode: "chat" | "plan", override?: AllowanceOverride, opts: { founder?: FounderRoute } = {}) {
   if (!isAiConfigured()) throw new AiError("not_configured", "The AI coach isn't configured on this server.");
   // Performance plan, rank 5: the independent reads start together, and the checks are still made one by one in the
   // order below, so a refused request gets the same answer as before. Only reads start early: the per-minute limit,
@@ -241,7 +277,10 @@ export async function assertAiAllowed(userId: string, plan: Plan, mode: "chat" |
   const settled = <T,>(p: Promise<T>) => (p.catch(() => {}), p);
   const coachFlag = settled(isFlagEnabled("ai_coach"));
   const planAllowance = override ? null : settled(getAiAllowance(userId, plan));
-  const liveOpen = settled(liveAiAllowed(userId));
+  // A request on the founder pathway has already been let through by the database (founderRoute); it still needs every
+  // check below.
+  const route = opts.founder?.kind;
+  const liveOpen = route === "founder" ? Promise.resolve(true) : route === "refused" ? Promise.resolve(false) : settled(liveAiAllowed(userId));
   if (!(await coachFlag)) throw new AiError("disabled", "The AI coach is temporarily unavailable.");
   const read = planAllowance ? await planAllowance : null;
   const allowance = override ? { chatLimit: override.chatLimit, planLimit: 0 } : read!;
@@ -252,8 +291,9 @@ export async function assertAiAllowed(userId: string, plan: Plan, mode: "chat" |
     if (!(await isFlagEnabled("ai_plan_generation"))) throw new AiError("disabled", "Plan generation is temporarily unavailable.");
   }
   // Founder-only live testing: a request to the real, paid provider needs the founder to have opened live AI to
-  // members, or this account on the live AI tester list. Simulated answers and local test stand-ins aren't affected.
-  if (!(await liveOpen)) throw new AiError("not_open", LIVE_AI_NOT_OPEN);
+  // members, or an approved founder test for this caller (migration 134). Simulated answers and local test stand-ins
+  // aren't affected.
+  if (!(await liveOpen)) throw route === "refused" ? founderClosed(opts.founder!) : new AiError("not_open", LIVE_AI_NOT_OPEN);
   // Durable metering requires the service role (users cannot write their own usage rows).
   if (!isServiceRoleConfigured()) throw new AiError("metering_unavailable", "AI usage metering isn't configured on this server.");
   const burst = await rateLimit(`ai:${userId}`, aiPerMinute(), 60_000);
@@ -289,10 +329,13 @@ async function reserveUsage(
   routeReason: Route["reason"] | "feature",
   /** A feature's own, smaller per-member money budget (AllowanceOverride). */
   memberBudgetMicros?: number,
-): Promise<{ usageId: string; tier: ModelTier; downgradeReason: DowngradeReason | null }> {
+  /** The request's founder route: on the founder pathway, the founder reservation is made instead (migration 134). */
+  founder?: FounderRoute,
+): Promise<Reservation> {
   // Fixed by default; in scaled mode (both keys: the deployment's hard cap and the administrators' setting) the app-wide
   // figures follow the number of paying members (ai-budget.ts).
   const budget = await resolveAiBudget();
+  if (founder?.kind === "founder") return reserveFounder(founder, userId, kind, tier, usage, routeReason, budget);
   const { data, error } = await getServiceSupabase().rpc("reserve_ai_usage", {
     p_user_id: userId,
     p_kind: kind,
@@ -316,7 +359,81 @@ async function reserveUsage(
     p_route_reason: routeReason,
   });
   const row = (data as { usage_id: string; model_tier: ModelTier; downgrade_reason: DowngradeReason | null }[] | null)?.[0];
+  if (error || !row) return refusedReservation(error, kind, usage, budget);
+  return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null, founderRequestId: null };
+}
+
+/** A reservation: the usage row, the tier allowed, and the founder request row when on the founder pathway. */
+interface Reservation {
+  usageId: string;
+  tier: ModelTier;
+  downgradeReason: DowngradeReason | null;
+  founderRequestId: string | null;
+}
+
+/**
+ * The founder pathway's reservation (migration 134): a single-use ticket from the caller's own sign-in, then the
+ * service-only reservation, which checks the founder caps under one lock and goes through the member reservation, so the
+ * app-wide budgets, daily limit, in-flight limits and the emergency stop still apply.
+ */
+async function reserveFounder(
+  founder: FounderRoute,
+  userId: string,
+  kind: AiUsageKind,
+  tier: ModelTier,
+  usage: { chatLimit: number; planLimit: number; smartLimit: number },
+  routeReason: Route["reason"] | "feature",
+  budget: Awaited<ReturnType<typeof resolveAiBudget>>,
+): Promise<Reservation> {
+  const refuse = (refusal: string, text: string) => {
+    const err = new AiError("not_open", text);
+    err.founderRefusal = refusal;
+    return err;
+  };
+  const demo = isDemoMode();
+  const ticket = founder.session ? await founder.session.rpc("founder_ai_test_ticket") : { data: null, error: { message: "founder_test_not_eligible: signed_out" } };
+  if (ticket.error || typeof ticket.data !== "string") {
+    const msg = ticket.error?.message ?? "";
+    if (msg.includes("founder_test_not_approved")) throw refuse("not_approved", LIVE_AI_NOT_OPEN);
+    throw refuse("not_eligible", LIVE_AI_NOT_OPEN);
+  }
+  const { data, error } = await getServiceSupabase().rpc("reserve_founder_ai_test", {
+    p_ticket: ticket.data,
+    p_user: userId,
+    p_assistant: founder.assistant,
+    p_kind: kind,
+    p_tier: tier,
+    p_per_minute: aiPerMinute(),
+    p_global_budget_micros: budget.globalMonthlyMicros,
+    p_max_inflight_user: budget.maxInflightPerMember,
+    p_max_inflight_global: budget.maxInflightGlobal,
+    p_inflight_seconds: budget.inflightSeconds,
+    p_global_daily_budget_micros: budget.globalDailyMicros,
+    p_route_reason: routeReason,
+    p_deployment_ceiling_micros: founder.ceilingMicros,
+  });
+  const row = (data as { usage_id: string; model_tier: ModelTier; request_id: string; downgrade_reason: DowngradeReason | null }[] | null)?.[0];
   if (error || !row) {
+    const msg = error?.message ?? "";
+    const caps = founder.status?.eligible ? founder.status : null;
+    const capOf = (v: number | null | undefined) => (v == null ? null : Math.min(v, founder.ceilingMicros));
+    if (msg.includes("founder_test_total_cap")) throw refuse("total_cap", founderCapNotice({ cap: "total", capMicros: capOf(caps?.totalCapMicros), demo }));
+    if (msg.includes("founder_test_daily_cap")) throw refuse("daily_cap", founderCapNotice({ cap: "daily", capMicros: capOf(caps?.dailyCapMicros), demo }));
+    if (msg.includes("founder_test_daily_count")) throw refuse("daily_count", founderCapNotice({ cap: "count", capMicros: null, demo }));
+    if (msg.includes("founder_test_")) throw refuse(msg.includes("founder_test_not_approved") || msg.includes("founder_test_inert") ? "not_approved" : "not_eligible", LIVE_AI_NOT_OPEN);
+    return refusedReservation(error, kind, usage, budget);
+  }
+  return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null, founderRequestId: row.request_id };
+}
+
+/** Why a reservation was refused, as the member is told it. Always throws. */
+async function refusedReservation(
+  error: { message?: string } | null,
+  kind: AiUsageKind,
+  usage: { chatLimit: number },
+  budget: Awaited<ReturnType<typeof resolveAiBudget>>,
+): Promise<never> {
+  {
     const msg = error?.message ?? "";
     const renews = allowanceRenewsOn(new Date());
     // Running out of AI never touches the rest of the app; the messages say so.
@@ -355,7 +472,6 @@ async function reserveUsage(
     logError("ai.usage_reserve", error ?? new Error("No reservation returned"));
     throw new AiError("metering_unavailable", "AI usage can't be checked right now. Please try again shortly.");
   }
-  return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null };
 }
 
 /** The finalize_ai_usage call (one attempt). */
@@ -430,8 +546,11 @@ async function noteBudgetExhausted(period: "day" | "month", budgetMicros: number
  * request ("counted"). "closed": the hold was already closed; "error": the database call failed (the hold is given
  * back later by the stale-hold cleanup).
  */
-async function releaseUsage(usageId: string, chargeMicros = 0, failure?: FailureKind): Promise<"given_back" | "counted" | "closed" | "error"> {
-  const { data, error } = await getServiceSupabase().rpc("release_ai_usage", { p_usage_id: usageId, p_charge_micros: Math.max(0, Math.ceil(chargeMicros)), p_failure_kind: failure ?? null });
+async function releaseUsage(target: string | Pick<Reservation, "usageId" | "founderRequestId">, chargeMicros = 0, failure?: FailureKind): Promise<"given_back" | "counted" | "closed" | "error"> {
+  const usageId = typeof target === "string" ? target : target.usageId;
+  // A founder test request is settled at what was billed first (migration 134), then released the same way.
+  const fn = typeof target !== "string" && target.founderRequestId ? "release_founder_ai_test" : "release_ai_usage";
+  const { data, error } = await getServiceSupabase().rpc(fn, { p_usage_id: usageId, p_charge_micros: Math.max(0, Math.ceil(chargeMicros)), p_failure_kind: failure ?? null });
   if (error) {
     logError("ai.usage_release", error);
     return "error";
@@ -508,6 +627,8 @@ export interface CoachTurnResult {
   userMessage: CoachMessage;
   assistantMessage: CoachMessage;
   usage: { used: number; limit: number };
+  /** Founder live testing only: whether this answer was live or simulated, what it cost and the running totals. */
+  founderTest?: FounderTestReadout;
   /**
    * Suggested follow-up questions to show under the reply (N-2: worked out here, so the rule and the safety screen it
    * reads stay on the server). Empty after a message the screen treats as careful, or under a reply with a notice.
@@ -947,11 +1068,15 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
       : { mode: params.mode, note: null };
   let mode = resolved.mode;
   let note = resolved.note;
-  const usage = await assertAiAllowed(userId, plan, mode);
+  // Founder-only live testing (migration 134): decided from the member's own sign-in; refused here when live AI is closed
+  // to this caller.
+  let founder = await routeFor(supabase, userId, "coach", mode);
+  const usage = await assertAiAllowed(userId, plan, mode, undefined, { founder });
   timer.mark("allowance");
-  // What answers this member: the provider, or (in the demo) the script; the founder's own account may be live in the
-  // private preview. Never throws; read once, so every call in this turn goes to the same place and is recorded as such.
-  const answerer = await answererFor(userId);
+  // What answers this member: the provider, or (in the demo) the script; the founder's own approved test may be live in
+  // the private preview. Read once (again only if founder testing falls back to the script at its reservation), so every
+  // call in this turn goes to the same place and is recorded as such.
+  let answerer = await answererFor(userId, founder);
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
   // The time zone and coaching style come from the same profile row, read once with the history (performance plan, rank 5).
   if (!tzRow?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI Coach to use your data first (on the AI Coach screen).");
@@ -1030,9 +1155,21 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   // F-3 DEFAULT: careful when this message raises anything, or an urgent or hold-draft topic is carried from the
   // member's last two earlier messages; careful-only topics carried from earlier don't move the turn to the larger model.
   let route = routeCoachRequest({ mode, message, careful: screen.careful, smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
-  let reservation: { usageId: string; tier: ModelTier; downgradeReason: DowngradeReason | null };
+  let reservation: Reservation;
+  // In the demo, a founder reservation refused at a cap (or for want of an approval) falls back to the script, with a
+  // notice; outside the demo it is refused (not open).
+  const reserve = async (): Promise<Reservation> => {
+    try {
+      return await reserveUsage(userId, mode, route.tier, usage, route.reason, undefined, founder);
+    } catch (err) {
+      if (!(err instanceof AiError && err.founderRefusal && founder.kind === "founder" && isDemoMode())) throw err;
+      founder = { ...founder, kind: "simulated", notice: err.message === LIVE_AI_NOT_OPEN ? null : err.message };
+      answerer = await answererFor(userId, founder);
+      return reserveUsage(userId, mode, route.tier, usage, route.reason);
+    }
+  };
   try {
-    reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
+    reservation = await reserve();
   } catch (err) {
     await removeTurn();
     throw err;
@@ -1053,7 +1190,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
       // Only an aborted signal reaches here (the check itself never throws otherwise); the check may have been billed.
       // The route's signal is a deadline, so this is normally a time-out (the system's), never charged to the member.
       const timedOut = deadlinePassed(params.signal);
-      const outcome = await releaseUsage(reservation.usageId, safetyCheckWorstCaseMicros(coachModelIds(process.env).fast), timedOut ? "timeout" : "cancelled");
+      const outcome = await releaseUsage(reservation, safetyCheckWorstCaseMicros(coachModelIds(process.env).fast), timedOut ? "timeout" : "cancelled");
       await removeTurn();
       if (timedOut) throw new AiError("provider", TIMEOUT_MESSAGE);
       throw err instanceof Anthropic.APIUserAbortError ? new AiError("provider", cancelledMessage(outcome === "counted")) : err;
@@ -1069,13 +1206,13 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
       // A program was about to be drafted, but the safety topic comes first: the draft's reservation is given back (the
       // check's cost goes into the app's figures, not the member's) and the message is answered in chat.
       if (screen.holdDraft && mode === "plan") {
-        await releaseUsage(reservation.usageId, safetyCost, "rerouted");
+        await releaseUsage(reservation, safetyCost, "rerouted");
         safetyCost = 0;
         mode = "chat";
         note = heldDraftNote(screen, profileMinor);
         route = routeCoachRequest({ mode, message, careful: true, smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
         try {
-          reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
+          reservation = await reserve();
         } catch (err) {
           await removeTurn();
           throw err;
@@ -1096,12 +1233,12 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
     try {
       claimed = await claimRequestId(reservation.usageId, userId, requestId);
     } catch (err) {
-      await releaseUsage(reservation.usageId);
+      await releaseUsage(reservation);
       await removeTurn();
       throw err;
     }
     if (claimed === "in_progress") {
-      await releaseUsage(reservation.usageId);
+      await releaseUsage(reservation);
       await removeTurn();
       throw new AiError("in_progress", IN_PROGRESS_MESSAGE, 15);
     }
@@ -1212,7 +1349,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
       : err instanceof Anthropic.APIError ? "provider_error"
       : err instanceof Anthropic.AnthropicError ? "unreadable"
       : "unknown";
-    const released = await releaseUsage(reservation.usageId, safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0), failed);
+    const released = await releaseUsage(reservation, safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0), failed);
     await removeTurn();
     // The route's deadline passed, or one provider request ran out its own time: said as such (not "cancelled").
     if (deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError) throw new AiError("provider", TIMEOUT_MESSAGE);
@@ -1238,7 +1375,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   // Counted (or, for a reply that ended without a full answer, given back: migration 114) before anything else can fail.
   let counted = true;
   if (failure) {
-    const outcome = await releaseUsage(reservation.usageId, cost + safetyCost, failure);
+    const outcome = await releaseUsage(reservation, cost + safetyCost, failure);
     counted = outcome === "counted";
     // Never inside crisis guidance: the note is about the member's requests, and a crisis reply is not a failure.
     if (counted && !screen.notice && !crisisCategory(screen.current)) reply = reply ? `${reply}\n\n_${FAILURE_COUNTED_NOTE}_` : `_${FAILURE_COUNTED_NOTE}_`;
@@ -1269,12 +1406,14 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
     await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
     timer.mark("saved");
     reportTiming("ai.coach_timing", timer, { mode }, params.onTiming);
+    const founderTest = await readoutFor(founder, reservation.founderRequestId, answerer.source);
 
     return {
       conversationId,
       userMessage: userRow as CoachMessage,
       assistantMessage: assistantRow as CoachMessage,
       usage: { used: usage.chatUsed + (counted ? 1 : 0), limit: usage.chatLimit },
+      ...(founderTest ? { founderTest } : {}),
     };
   } finally {
     // The attempt has ended and been counted: its request id is let go (a retry of a saved reply is answered from it).
@@ -1322,6 +1461,15 @@ export async function withAiRequest<T>(
     signal?: AbortSignal;
     /** Told when a failure the member's request caused was counted past the day's free ones (migration 114). */
     onCounted?: () => void;
+    /**
+     * The assistant this request belongs to, when founder live testing covers it (Biblical AI questions). Every other
+     * feature leaves it out: outside the demo it is then closed while live AI isn't open to members (migration 134).
+     */
+    assistant?: AiAssistant;
+    /** The member's own session client: founder testing reads who is asking from it, never from a service client. */
+    session?: SupabaseClient | null;
+    /** Founder live testing only: told the answer's readout (live or simulated, its cost, the running totals). */
+    onFounderTest?: (readout: FounderTestReadout) => void;
   },
   /**
    * `downgradeReason`: why the larger model asked for was not used (null when it was, or was not asked for).
@@ -1337,20 +1485,30 @@ export async function withAiRequest<T>(
   // Consent first: a member who hasn't allowed AI use is told so, and their request doesn't count against the rate limit.
   const { data: consent } = await params.supabase.from("profiles").select("ai_data_consent_at").eq("id", params.userId).maybeSingle();
   if (!consent?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI features to use your data first (on the AI Coach screen).");
-  const usage = await assertAiAllowed(params.userId, params.plan, "chat", params.allowance);
-  // What answers this member (the founder's own account may be live in the private preview); never throws.
-  const answerer = await answererFor(params.userId);
-  const reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, params.routeReason ?? "feature", params.allowance?.memberBudgetMicros);
+  let founder = await routeFor(params.session ?? null, params.userId, params.assistant ?? null, params.kind);
+  const usage = await assertAiAllowed(params.userId, params.plan, "chat", params.allowance, { founder });
+  // What answers this member (the founder's own approved test may be live in the private preview); never throws.
+  let answerer = await answererFor(params.userId, founder);
+  let reservation: Reservation;
+  try {
+    reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, params.routeReason ?? "feature", params.allowance?.memberBudgetMicros, founder);
+  } catch (err) {
+    // In the demo a founder reservation refused at a cap falls back to the script, with a notice (as in coachTurn).
+    if (!(err instanceof AiError && err.founderRefusal && founder.kind === "founder" && isDemoMode())) throw err;
+    founder = { ...founder, kind: "simulated", notice: err.message === LIVE_AI_NOT_OPEN ? null : err.message };
+    answerer = await answererFor(params.userId, founder);
+    reservation = await reserveUsage(params.userId, params.kind, params.tier ?? "fast", usage, params.routeReason ?? "feature", params.allowance?.memberBudgetMicros);
+  }
   if (params.requestId) {
     let claimed: "claimed" | "in_progress";
     try {
       claimed = await claimRequestId(reservation.usageId, params.userId, params.requestId);
     } catch (err) {
-      await releaseUsage(reservation.usageId);
+      await releaseUsage(reservation);
       throw err;
     }
     if (claimed === "in_progress") {
-      await releaseUsage(reservation.usageId);
+      await releaseUsage(reservation);
       throw new AiError("in_progress", SAME_REQUEST_RUNNING, 10);
     }
   }
@@ -1386,7 +1544,7 @@ export async function withAiRequest<T>(
       // Charged without a result: the same id sent again is a new request, charged again (it is never given back).
       await forgetRequestId(params.userId, params.requestId);
     } else {
-      const outcome = await releaseUsage(reservation.usageId, charge, failed);
+      const outcome = await releaseUsage(reservation, charge, failed);
       if (outcome === "counted") {
         counted = true;
         params.onCounted?.();
@@ -1429,11 +1587,15 @@ export async function withAiRequest<T>(
   const cost = result.usage ? Math.max(costMicros(model, tokens), result.costMicros ?? 0) : (result.costMicros ?? costMicros(model, tokens));
   if (result.failure) {
     // Delivered, but not what was asked for (migration 114): given back to the member, or counted past the free ones.
-    const outcome = await releaseUsage(reservation.usageId, cost, result.failure);
+    const outcome = await releaseUsage(reservation, cost, result.failure);
     if (outcome === "counted") {
       params.onCounted?.();
       await forgetRequestId(params.userId, params.requestId);
     }
   } else await finalizeUsage(reservation.usageId, model, tokens, cost, startedAt, answerer.source);
+  if (params.onFounderTest) {
+    const readout = await readoutFor(founder, reservation.founderRequestId, answerer.source);
+    if (readout) params.onFounderTest(readout);
+  }
   return result.value;
 }

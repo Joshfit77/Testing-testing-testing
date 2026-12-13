@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startMockMessagesApi, type MockAnswer, type MockApi, type MockRequestBody } from "../../scripts/ai-eval/mock-api";
-import { clearAiSpend, createTestUser, deleteTestUser, grantPlan, serviceClient, setFeatureFlag, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
+import { anonClient, clearAiSpend, createTestUser, deleteTestUser, grantPlan, makeAdmin, serviceClient, setFeatureFlag, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
+import { approve, founderTestState, sql } from "./founder-ai-test-helpers";
 
 /**
  * Live AI in the private preview, for the founder's own account only (src/lib/demo/preview-live-ai.ts,
@@ -12,10 +13,13 @@ import { clearAiSpend, createTestUser, deleteTestUser, grantPlan, serviceClient,
  * on with a made-up key, and a local stand-in plays the AI provider (it records each request and its headers). Nothing
  * here can reach a real provider: the stand-in is on this machine, and the key is a made-up string.
  *
- * The founder's account on the tester list reaches the stand-in with the preview's key, for both assistants; any other
- * account in the preview gets the script's replies, labelled as simulated, and sends nothing; the founder's account off
- * the list, or a missing key, falls back to simulated without an error; the preview's money limits apply to live
- * requests; and the start-up's own step really puts the sample member on the list.
+ * Since migration 134 the founder's account is answered live only on the founder pathway: an administrator signed in
+ * with two-step sign-in, on the tester list, not a demo account, under an approved cap, with the deployment's ceiling
+ * (FOUNDER_AI_TEST_MAX_USD) above $0 and PREVIEW_AI_SIMULATED_ONLY not set. It then reaches the stand-in with the
+ * preview's key; any other account in the preview gets the script's replies, labelled as simulated, and sends nothing;
+ * a missing condition (no key, off the list, no second factor, no ceiling, a cap reached) falls back to simulated
+ * without an error, with a notice for the founder where it helps; the preview's money limits apply to live requests;
+ * and the start-up's own step really puts the sample member on the list.
  */
 const PREVIEW_KEY = "preview-FAKE-TEST-ONLY-not-a-key";
 const LIVE_TEXT = "Stand-in reply: keep the bar over mid-foot.";
@@ -35,6 +39,8 @@ process.env.PREVIEW_ANTHROPIC_API_KEY = PREVIEW_KEY;
 process.env.ANTHROPIC_BASE_URL = api.url;
 process.env.AI_RATE_LIMIT_PER_MINUTE = "100";
 process.env.BIBLICAL_AI_PRO_PER_MINUTE = "100";
+process.env.FOUNDER_AI_TEST_MAX_USD = "5";
+delete process.env.PREVIEW_AI_SIMULATED_ONLY;
 delete process.env.VERCEL_ENV;
 delete process.env.STRIPE_LIVE_APPROVED;
 const available = await stackAvailable();
@@ -48,6 +54,7 @@ describe.skipIf(!available)("live AI in the private preview: the founder's accou
   let founder: TestUser;
   let member: TestUser;
   const restore: (() => Promise<void>)[] = [];
+  let state: ReturnType<typeof founderTestState>;
 
   const sources = async (u: TestUser) => ((await svc.from("ai_usage_events").select("answer_source").eq("user_id", u.id).order("created_at")).data ?? []).map((r) => r.answer_source as string);
   const chat = (u: TestUser, message = "What's one cue for my squat?") => coachTurn({ supabase: u.client, userId: u.id, plan: "pro", conversationId: null, message, mode: "chat" });
@@ -62,9 +69,14 @@ describe.skipIf(!available)("live AI in the private preview: the founder's accou
     await svc.from("profiles").update({ ai_data_consent_at: new Date().toISOString() }).in("id", [founder.id, member.id]);
     process.env.PREVIEW_LIVE_AI_USER_ID = founder.id;
     expect((await svc.from("ai_live_testers").insert({ user_id: founder.id, note: "Integration: the preview's founder account" })).error).toBeNull();
+    // The founder pathway: an administrator with two-step sign-in, and an approved cap.
+    state = founderTestState();
+    await makeAdmin(founder);
+    expect((await approve(founder.client, 5, 3)).error).toBeNull();
   });
   afterAll(async () => {
-    for (const k of ["DEMO_MODE", "PREVIEW_LIVE_AI", "PREVIEW_ANTHROPIC_API_KEY", "PREVIEW_LIVE_AI_USER_ID", "AI_GLOBAL_DAILY_BUDGET_USD"]) delete process.env[k];
+    for (const k of ["DEMO_MODE", "PREVIEW_LIVE_AI", "PREVIEW_ANTHROPIC_API_KEY", "PREVIEW_LIVE_AI_USER_ID", "AI_GLOBAL_DAILY_BUDGET_USD", "FOUNDER_AI_TEST_MAX_USD", "PREVIEW_AI_SIMULATED_ONLY"]) delete process.env[k];
+    state?.restore([founder?.id, member?.id].filter(Boolean) as string[]);
     await Promise.all([deleteTestUser(founder), deleteTestUser(member)]);
     for (const r of restore.reverse()) await r();
     await api.close();
@@ -79,6 +91,62 @@ describe.skipIf(!available)("live AI in the private preview: the founder's accou
     for (const h of api.headers.slice(before)) expect(h["x-api-key"]).toBe(PREVIEW_KEY);
     // A local stand-in answered, so it is recorded as one; against the real provider this reads "live".
     expect(await sources(founder)).toEqual(["stand_in"]);
+    // Held and settled on the founder pathway, with the readout the screen shows.
+    expect(r.founderTest).toMatchObject({ source: "stand_in", totalCapMicros: 5_000_000, dayCapMicros: 3_000_000 });
+    expect(r.founderTest!.answerMicros).toBeGreaterThan(0);
+  });
+
+  it("the founder's account is simulated, with a notice where it helps, whenever a condition is missing", async () => {
+    const before = api.requests.length;
+    // Signed in without the second factor.
+    const aal1 = anonClient();
+    expect((await aal1.auth.signInWithPassword({ email: founder.email, password: "Integration-Test-1" })).error).toBeNull();
+    const noMfa = await coachTurn({ supabase: aal1, userId: founder.id, plan: "pro", conversationId: null, message: "One squat cue?", mode: "chat" });
+    expect(noMfa.assistantMessage.content).toContain(SIMULATED_LABEL);
+    expect(noMfa.founderTest?.notice).toContain("two-step");
+    await aal1.auth.signOut();
+    // No ceiling on this deployment.
+    process.env.FOUNDER_AI_TEST_MAX_USD = "0";
+    const zero = await chat(founder);
+    expect(zero.assistantMessage.content).toContain(SIMULATED_LABEL);
+    expect(zero.founderTest?.notice).toBe("Founder live testing isn't approved yet; replies are simulated.");
+    process.env.FOUNDER_AI_TEST_MAX_USD = "5";
+    // The preview held to simulated answers.
+    process.env.PREVIEW_AI_SIMULATED_ONLY = "1";
+    const held = await chat(founder);
+    expect(held.assistantMessage.content).toContain(SIMULATED_LABEL);
+    delete process.env.PREVIEW_AI_SIMULATED_ONLY;
+    expect(api.requests.length).toBe(before);
+  });
+
+  it("at the approved cap the founder's replies are simulated, with the amount, and nothing is sent", async () => {
+    expect((await approve(founder.client, 0.65, 0.65)).error).toBeNull();
+    const [approvalId] = sql(`select id from public.founder_ai_test_approvals where revoked_at is null and superseded_at is null`)[0]!;
+    const spent = Number(sql(`select coalesce(sum(coalesce(settled_micros, held_micros)), 0) from public.founder_ai_test_requests`)[0]![0]);
+    const fill = Math.max(0, 650_000 - spent - 10_000);
+    expect((await svc.from("founder_ai_test_requests").insert({ approval_id: approvalId, user_id: founder.id, assistant: "coach", kind: "chat", tier: "fast", held_micros: fill, settled_micros: fill, status: "settled" })).error).toBeNull();
+    try {
+      const before = api.requests.length;
+      const r = await chat(founder);
+      expect(r.assistantMessage.content).toContain(SIMULATED_LABEL);
+      expect(r.founderTest).toMatchObject({ source: "simulated", answerMicros: 0, notice: "Founder live testing has reached its approved $0.65; replies are simulated now." });
+      expect(api.requests.length).toBe(before);
+    } finally {
+      expect((await approve(founder.client, 5, 3)).error).toBeNull();
+    }
+  });
+
+  it("a demo-flagged account is never answered live, even as an approved administrator on the list", async () => {
+    expect((await svc.auth.admin.updateUserById(founder.id, { app_metadata: { demo: true } })).error).toBeNull();
+    try {
+      // A fresh sign-in carries the flag; the database reads it from the account itself either way.
+      const before = api.requests.length;
+      const r = await chat(founder);
+      expect(r.assistantMessage.content).toContain(SIMULATED_LABEL);
+      expect(api.requests.length).toBe(before);
+    } finally {
+      expect((await svc.auth.admin.updateUserById(founder.id, { app_metadata: { demo: null } })).error).toBeNull();
+    }
   });
 
   it("any other account in the preview gets the script's reply, labelled as simulated, and nothing is sent", async () => {
@@ -89,14 +157,11 @@ describe.skipIf(!available)("live AI in the private preview: the founder's accou
     expect(await sources(member)).toEqual(["simulated"]);
   });
 
-  it("Biblical AI: live for the founder (no simulated notice), simulated and labelled for anyone else", async () => {
+  it("Biblical AI: simulated and labelled for everyone, the founder included, until it asks with the founder's own sign-in", async () => {
     let before = api.requests.length;
-    const live = await ask(founder);
-    expect(live.ok).toBe(true);
-    if (!live.ok) return;
-    expect(live.answer.notices ?? []).not.toContain(SIMULATED_STUDY_NOTICE);
-    expect(api.requests.length).toBeGreaterThan(before);
-    for (const h of api.headers.slice(before)) expect(h["x-api-key"]).toBe(PREVIEW_KEY);
+    const founderSim = await ask(founder);
+    expect(founderSim.ok && founderSim.answer.notices?.[0]).toBe(SIMULATED_STUDY_NOTICE);
+    expect(api.requests.length).toBe(before);
 
     before = api.requests.length;
     const sim = await ask(member);

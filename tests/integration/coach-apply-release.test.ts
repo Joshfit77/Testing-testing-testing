@@ -64,13 +64,25 @@ describe.skipIf(!available)("applying a coach suggestion checks that the coach i
     expect(await applyProposalAction(crypto.randomUUID(), true)).toEqual({ ok: false, error: aiNotOpenText("coach") });
   });
 
-  it("control: for a member the coach is open to, the same suggestion is applied", async () => {
+  it("a tester on the live AI list alone is refused the same way (migration 134: the founder pathway needs more)", async () => {
     current = tester.client;
     const id = await suggestion(tester);
-    const before = await weights(tester);
-    const r = await applyCoachProposalAction(id);
-    expect(r.ok).toBe(true);
-    expect(await status(id)).toBe("applied");
-    expect(await weights(tester)).toBe(before + 1);
+    expect(await applyCoachProposalAction(id)).toEqual({ ok: false, error: aiNotOpenText("coach") });
+    expect(await status(id)).toBe("proposed");
+  });
+
+  it("control: for a member the coach is open to (live AI open to members), the same suggestion is applied", async () => {
+    const back = await setFeatureFlag("ai_coach_public", true);
+    try {
+      current = pro.client;
+      const id = await suggestion(pro);
+      const before = await weights(pro);
+      const r = await applyCoachProposalAction(id);
+      expect(r.ok).toBe(true);
+      expect(await status(id)).toBe("applied");
+      expect(await weights(pro)).toBe(before + 1);
+    } finally {
+      await back();
+    }
   });
 });

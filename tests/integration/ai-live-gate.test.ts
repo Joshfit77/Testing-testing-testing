@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startMockMessagesApi, type MockApi } from "../../scripts/ai-eval/mock-api";
-import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, grantPlan, makeAdmin, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { approve, founderTestState } from "./founder-ai-test-helpers";
 
 /**
- * Founder-only live AI (Phase 4, migration 107) against the real database. A local stand-in answers, so nothing reaches
- * the AI provider; AI_LIVE_GATE=enforce makes the server apply the gate as it would for the real provider.
+ * Founder-only live AI (Phase 4, migration 107; since migration 134, founder live testing) against the real database. A
+ * local stand-in answers, so nothing reaches the AI provider; AI_LIVE_GATE=enforce makes the server apply the gate as
+ * it would for the real provider. Being on the tester list is no longer enough on its own: a request to the provider
+ * needs an approved founder test (an administrator with two-step sign-in, on the list, under approved caps).
  */
 const api: MockApi = await startMockMessagesApi(() => ({ blocks: [{ type: "text", text: "Keep the bar over mid-foot." }] }));
 process.env.ANTHROPIC_BASE_URL = api.url;
@@ -17,6 +20,8 @@ describe.skipIf(!available)("founder-only live AI", async () => {
   let tester: TestUser;
   let member: TestUser;
   let flagBefore: { key: string; enabled: boolean; description: string | null } | null = null;
+  let state: ReturnType<typeof founderTestState>;
+  const savedMax = process.env.FOUNDER_AI_TEST_MAX_USD;
 
   const setPublic = async (enabled: boolean | null) => {
     const res = enabled === null ? await svc.from("feature_flags").delete().eq("key", "ai_coach_public") : await svc.from("feature_flags").upsert({ key: "ai_coach_public", enabled }, { onConflict: "key" });
@@ -35,9 +40,13 @@ describe.skipIf(!available)("founder-only live AI", async () => {
     const { data } = await svc.from("feature_flags").select("key, enabled, description").eq("key", "ai_coach_public").maybeSingle();
     flagBefore = data as typeof flagBefore;
     process.env.AI_LIVE_GATE = "enforce";
+    state = founderTestState();
   });
   afterAll(async () => {
     delete process.env.AI_LIVE_GATE;
+    if (savedMax === undefined) delete process.env.FOUNDER_AI_TEST_MAX_USD;
+    else process.env.FOUNDER_AI_TEST_MAX_USD = savedMax;
+    state?.restore([tester.id, member.id]);
     await svc.from("ai_live_testers").delete().in("user_id", [tester.id, member.id]);
     if (flagBefore) await svc.from("feature_flags").upsert(flagBefore, { onConflict: "key" });
     else await setPublic(null);
@@ -68,23 +77,43 @@ describe.skipIf(!available)("founder-only live AI", async () => {
     await setPublic(false);
   });
 
-  it("lets a tester through, records the time taken and what answered", async () => {
+  const ask = (u: TestUser) => coachTurn({ supabase: u.client, userId: u.id, plan: "pro", conversationId: null, message: "Squat cue?", mode: "chat" });
+  const turnCode = async (u: TestUser) => {
+    const r = await ask(u).catch((e: unknown) => e);
+    return r instanceof AiError ? r.code : "answered";
+  };
+
+  it("the tester list alone no longer opens live AI (migration 134)", async () => {
     expect((await svc.from("ai_live_testers").insert({ user_id: tester.id, note: "Integration: founder test account" })).error).toBeNull();
-    expect(await code(tester)).toBe("allowed");
-    const result = await coachTurn({ supabase: tester.client, userId: tester.id, plan: "pro", conversationId: null, message: "Squat cue?", mode: "chat" });
+    const before = api.requests.length;
+    expect(await code(tester)).toBe("not_open");
+    expect(await turnCode(tester)).toBe("not_open");
+    expect(api.requests.length).toBe(before);
+  });
+
+  it("lets the approved founder through on the founder pathway, records the time taken and what answered", async () => {
+    await makeAdmin(tester);
+    expect((await approve(tester.client, 2, 1)).error).toBeNull();
+    // Still nothing while the deployment's ceiling is unset ($0).
+    delete process.env.FOUNDER_AI_TEST_MAX_USD;
+    expect(await turnCode(tester)).toBe("not_open");
+    process.env.FOUNDER_AI_TEST_MAX_USD = "2";
+    const result = await ask(tester);
     expect(result.assistantMessage.content).toContain("mid-foot");
-    const { data } = await svc.from("ai_usage_events").select("latency_ms, answer_source, finalized_at").eq("user_id", tester.id).single();
+    expect(result.founderTest?.source).toBe("stand_in");
+    const { data } = await svc.from("ai_usage_events").select("latency_ms, answer_source, finalized_at, founder_test").eq("user_id", tester.id).single();
     expect(data!.finalized_at).not.toBeNull();
     expect(data!.latency_ms).toBeGreaterThanOrEqual(0);
+    expect(data!.founder_test).toBe(true);
     // A local stand-in answered, and it is recorded as such, never as live.
     expect(data!.answer_source).toBe("stand_in");
   });
 
   it("an expired entry no longer counts", async () => {
     await svc.from("ai_live_testers").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("user_id", tester.id);
-    expect(await code(tester)).toBe("not_open");
+    expect(await turnCode(tester)).toBe("not_open");
     await svc.from("ai_live_testers").update({ expires_at: null }).eq("user_id", tester.id);
-    expect(await code(tester)).toBe("allowed");
+    expect(await turnCode(tester)).toBe("answered");
   });
 
   it("opening live AI to members lets everyone entitled through, with the plan check still first", async () => {
