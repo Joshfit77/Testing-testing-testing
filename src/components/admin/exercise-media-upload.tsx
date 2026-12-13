@@ -32,13 +32,17 @@ function sendWithProgress(xhr: XMLHttpRequest, file: File, onProgress: (pct: num
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.responseText);
       let message = `Upload failed (HTTP ${xhr.status}).`;
+      let code: string | undefined;
       try {
         const body = JSON.parse(xhr.responseText) as { message?: string; error?: string };
+        code = typeof body.error === "string" ? body.error : undefined;
         if (body.message || body.error) message = `Upload failed: ${body.message ?? body.error}`;
       } catch {
         /* non-JSON body */
       }
-      if (xhr.status === 403 || /row-level security/i.test(message)) message = "Upload refused — only admins can upload exercise media.";
+      if (code === "second_factor_required") message = "Upload refused — enter a code from your authenticator app at /admin/mfa (admin two-step sign-in), then try again.";
+      else if (code === "forbidden_origin") message = "Upload refused — open the admin page from this site's own address, then try again.";
+      else if (xhr.status === 403 || /row-level security/i.test(message)) message = "Upload refused — only admins can upload exercise media.";
       if (xhr.status === 413 || /maximum allowed size/i.test(message)) message = "That file is larger than the upload limit.";
       reject(new Error(message));
     };
@@ -105,7 +109,7 @@ export function ExerciseMediaUpload({ exerciseId, slug, exerciseName }: { exerci
     }
     if (EXERCISE_MEDIA_TYPES[ext].mediaType === "image" && f.size > EXERCISE_MEDIA_IMAGE_MAX_BYTES) {
       setFile(null);
-      return setStatus({ kind: "error", message: `That image is ${formatSize(f.size)} — the limit for images is 10 MB. Resize it first.` });
+      return setStatus({ kind: "error", message: `That image is ${formatSize(f.size)} — the limit for images is ${formatSize(EXERCISE_MEDIA_IMAGE_MAX_BYTES)}. Resize it first.` });
     }
     setFile(f);
     if (!altText) setAltText(`${exerciseName} demonstration`);

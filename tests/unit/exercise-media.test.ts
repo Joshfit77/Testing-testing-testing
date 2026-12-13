@@ -25,3 +25,14 @@ describe("exercise media paths", () => {
     expect(exerciseMediaPublicUrl("https://x.supabase.co/", "back-squat/a.mp4")).toBe("https://x.supabase.co/storage/v1/object/public/exercise-media/back-squat/a.mp4");
   });
 });
+
+describe("exercise image size limit", () => {
+  it("is strictly below the 10 MB a request body may carry through the middleware, so a body cut short there is refused", async () => {
+    const { EXERCISE_MEDIA_IMAGE_MAX_BYTES } = await import("@/lib/exercise-media");
+    const MIDDLEWARE_BODY_CLONE_LIMIT = 10 * 1024 * 1024;
+    // readCappedBytes refuses a body of more than the cap, so a body truncated to exactly the middleware limit must
+    // be over it.
+    expect(EXERCISE_MEDIA_IMAGE_MAX_BYTES).toBeLessThan(MIDDLEWARE_BODY_CLONE_LIMIT);
+    expect(MIDDLEWARE_BODY_CLONE_LIMIT - EXERCISE_MEDIA_IMAGE_MAX_BYTES).toBeGreaterThanOrEqual(64 * 1024);
+  });
+});

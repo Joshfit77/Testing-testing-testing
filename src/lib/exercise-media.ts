@@ -8,10 +8,11 @@ export const EXERCISE_MEDIA_BUCKET = "exercise-media";
 export const EXERCISE_MEDIA_MAX_BYTES = 50 * 1024 * 1024;
 /**
  * Images go through the server, which re-encodes them without their metadata (location, camera, owner) before they
- * reach the public bucket (src/app/api/admin/exercise-media/route.ts). Under the 10 MB a request body may carry
- * through the middleware. Videos upload straight to storage and keep the 50 MB limit.
+ * reach the public bucket (src/app/api/admin/exercise-media/route.ts). Strictly under the 10 MB a request body may
+ * carry through the middleware (64 KB to spare), so a body the middleware cut short at 10 MB is over the limit and
+ * refused rather than read as a shorter image. Videos upload straight to storage and keep the 50 MB limit.
  */
-export const EXERCISE_MEDIA_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+export const EXERCISE_MEDIA_IMAGE_MAX_BYTES = 10 * 1024 * 1024 - 64 * 1024;
 export const AI_MEDIA_LICENSE = "AI-generated, owned by Narrow Gate Fitness";
 
 export const EXERCISE_MEDIA_TYPES = {
