@@ -8,6 +8,8 @@ Anthropic for AI.
 
 Read `docs/production-consolidation/MASTER_ENGINEERING_REPORT.md` for the current state and
 `docs/engagement/ENGAGEMENT_AGENDA.md` for the work in progress. Dated reports elsewhere in `docs/` are history.
+Standing requirements, the founder's decisions, approved designs, known limits and rejected approaches are recorded in
+`docs/decisions/DECISIONS.md`: read it before changing anything it covers, and add to it when a decision is made.
 
 ## Rules that are never negotiable
 
