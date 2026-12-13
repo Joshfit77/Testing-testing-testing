@@ -870,6 +870,16 @@ export async function coachTurn(params: CoachTurnParams): Promise<CoachTurnResul
   }
 }
 
+/**
+ * What the member sees for a message that never reached a turn (its request couldn't be authenticated because Supabase
+ * Auth was unreachable): the same as a turn that fails before reading the conversation (coachTurn, turnError), so the
+ * screen's notice, or else the possible-crisis help line, comes first, then the error.
+ */
+export function errorBeforeTurn(message: string, error: string): string {
+  const notice = screenCoachMessage(message).notice ?? possibleCrisisHelpLine([message]);
+  return notice ? noticeThenError(notice, error) : error;
+}
+
 /** What a turn knows about safety so far: the screen (with what the check added), and whether the check answered. */
 interface HeldScreen {
   screen: SafetyScreen;

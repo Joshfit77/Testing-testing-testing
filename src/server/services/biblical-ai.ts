@@ -609,6 +609,18 @@ export function withHelpLine<F extends { error: string }>(failure: F, line: stri
   return failure.error.startsWith(line) ? failure : { ...failure, error: `${line}\n\n${failure.error}` };
 }
 
+/**
+ * A failure for a question that never reached askBiblicalAi (its request couldn't be authenticated because Supabase
+ * Auth was unreachable): the same care as askBiblicalAi gives a question that stops before its conversation is read,
+ * the fixed crisis guidance first when the member's words call for it, or else the possible-crisis help line.
+ */
+export function failureBeforeAsking(failure: Failure, question: string, memberShared?: string | null): Failure {
+  const asked = question.trim().slice(0, MAX_QUESTION);
+  if (isCrisisMessage(asked) || isCrisisMessage(memberShared)) return withCrisisGuidance(failure, safetyTextFor(asked, memberShared));
+  const line = possibleCrisisHelpLine([asked, memberShared]);
+  return line ? withHelpLine(failure, line) : failure;
+}
+
 /** A failure with the fixed crisis guidance first (once): `guidance` is the text chosen for the member's words. */
 export function withCrisisGuidance(failure: Failure, guidance: string = SAFETY_TEXT): Failure {
   return failure.crisis ? failure : { ...failure, error: `${guidance}\n\n${failure.error}`, crisis: true };

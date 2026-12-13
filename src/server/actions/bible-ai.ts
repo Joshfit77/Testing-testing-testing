@@ -2,12 +2,19 @@
 
 import { z } from "zod";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { getUserPlan, requireUser } from "@/server/auth";
-import { askBible, type BibleAskResult } from "@/server/services/bible-ai";
+import { AuthUnavailableError, getUserPlan, requireUser } from "@/server/auth";
+import { askBible, bibleFailureBeforeAsking, type BibleAskResult } from "@/server/services/bible-ai";
 
 /** Ask the Bible study helper (Pro All Access, within daily and monthly limits). */
 export async function askBibleAction(question: string, threadId: string): Promise<BibleAskResult> {
-  const user = await requireUser();
+  let user;
+  try {
+    user = await requireUser();
+  } catch (err) {
+    // Supabase Auth unreachable: "try again", with the fixed crisis guidance or the help line when the question calls for it.
+    if (!(err instanceof AuthUnavailableError)) throw err;
+    return bibleFailureBeforeAsking({ ok: false, code: "error", error: "Couldn't check your sign-in just now (you're still signed in). Please try again in a moment." }, typeof question === "string" ? question.slice(0, 2000) : "");
+  }
   const q = z.string().min(1).max(2000).safeParse(question);
   const t = z.string().uuid().safeParse(threadId);
   if (!q.success || !t.success) return { ok: false, code: "invalid", error: "Ask a question about the Bible." };

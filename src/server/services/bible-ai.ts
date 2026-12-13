@@ -133,6 +133,16 @@ export async function askBible(userId: string, plan: Plan, questionRaw: string, 
   return line ? { ...result, safety: line } : result;
 }
 
+/**
+ * A failure for a question that never reached askBible (the member couldn't be checked because Supabase Auth was
+ * unreachable): the fixed crisis guidance when the question calls for it, or else the possible-crisis help line, as
+ * askBible gives a question that stops before the small-model check.
+ */
+export function bibleFailureBeforeAsking(failure: Extract<BibleAskResult, { ok: false }>, questionRaw: string): Extract<BibleAskResult, { ok: false }> {
+  const guidance = isCrisisMessage(questionRaw) ? safetyTextFor(questionRaw) : possibleCrisisHelpLine([questionRaw]);
+  return guidance ? { ...failure, safety: guidance } : failure;
+}
+
 /** The guidance found for a question so far, and whether the small-model check answered for it. */
 interface FoundGuidance {
   guidance: string | null;

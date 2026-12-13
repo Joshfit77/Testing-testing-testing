@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
 import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { OPENING_LAUNCH_COOKIE, OPENING_LAUNCH_COOKIE_MAX_AGE, RETURNING_COOKIE } from "@/lib/opening";
+import { CRISIS_HELP_PATH } from "@/lib/safety/crisis-help-path";
 
 // Every signed-in area. A signed-out visit is sent to /login with `next` (path + query) so signing in
 // lands back on the same screen instead of bouncing to /home.
@@ -39,6 +41,56 @@ export function markLaunch(response: NextResponse, request: NextRequest): NextRe
   return response;
 }
 
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * The answer to a page visit while Supabase Auth can't be reached (the request to it failed, or it answered 5xx). The
+ * member's session can't be checked, but it hasn't ended, so this is not the sign-in page: a short "still signed in,
+ * try again" page (503, Retry-After), never the protected page itself. It needs no script (the content security
+ * policy allows inline styles only), and it carries the "Need help now?" link to the static crisis numbers, which
+ * are public and need no sign-in. Any session cookie Supabase refreshed on the way is kept.
+ */
+export function authUnavailableResponse(request: NextRequest, refreshed?: NextResponse): NextResponse {
+  const again = escapeHtml(safeNextPath(request.nextUrl.pathname + request.nextUrl.search));
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#090909">
+<title>Try again · Narrow Gate Fitness</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: #090909; color: #fff; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; padding: 24px; box-sizing: border-box; }
+main { max-width: 420px; text-align: center; }
+h1 { font-size: 26px; margin: 0 0 8px; }
+p { color: #b7b7b7; line-height: 1.5; margin: 0 0 8px; }
+a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 16px; padding: 0 22px; border-radius: 12px; font-weight: 700; font-size: 15px; text-decoration: none; }
+a:focus-visible { outline: 2px solid #E6C76E; outline-offset: 3px; }
+.again { background: linear-gradient(135deg,#E6C76E,#C9A54C 50%,#8C7139); color: #0b0b0b; }
+.help { border: 1px solid #C9A54C; color: #E6C76E; margin-left: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+<h1>You're still signed in</h1>
+<p role="status">We couldn't reach the server just now, so this page couldn't load. Try again in a moment.</p>
+<a class="again" href="${again}">Try again</a>
+<a class="help" href="${CRISIS_HELP_PATH}">Need help now?<span class="sr"> Emergency and crisis numbers</span></a>
+</main>
+</body>
+</html>
+`;
+  const response = new NextResponse(html, {
+    status: 503,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "5", "Cache-Control": "no-store" },
+  });
+  for (const c of refreshed?.cookies.getAll() ?? []) response.cookies.set(c);
+  return response;
+}
+
 /**
  * Refreshes the Supabase session cookie and guards protected routes. On a launch it sends someone who has signed in
  * on this device before, and is signed out now, to sign-in rather than the welcome page, and signed-in people Home
@@ -62,9 +114,11 @@ export async function updateSession(request: NextRequest) {
   });
 
   // getUser() validates the JWT with Supabase Auth rather than trusting the cookie.
-  let {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const verified = await supabase.auth.getUser();
+  let user = verified.data.user;
+  // Supabase Auth couldn't be reached (a network failure or a 5xx; auth-js marks both as retryable). Without a session
+  // cookie getUser answers "session missing" without a request, so this only happens to someone who has one.
+  const authUnreachable = !user && isAuthRetryableFetchError(verified.error);
 
   // A sign-in lasts SESSION_MAX_AGE_DAYS (30 by default), however often it is refreshed (F-14): past that, this device
   // is signed out here and asked to sign in again. The age comes from the token getUser just validated.
@@ -90,6 +144,11 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const launch = isLaunch(request);
   const secure = request.nextUrl.protocol === "https:";
+  // An outage is not a sign-out: a protected page visit or a launch gets "try again", not the sign-in page. A server
+  // action still answers for itself (below), and public pages are served as before.
+  if (authUnreachable && !(request.method === "POST" && request.headers.has("next-action")) && (launch || PROTECTED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`)))) {
+    return authUnavailableResponse(request, response);
+  }
   if (!user && launch && request.cookies.get(RETURNING_COOKIE)?.value === "1" && !request.nextUrl.searchParams.has("deleted")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

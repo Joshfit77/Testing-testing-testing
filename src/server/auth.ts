@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { openedByRecentEmailLink } from "@/lib/auth/password-reset-session";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { isProductionDeployment } from "@/lib/deployment";
@@ -13,15 +13,31 @@ import { isServiceRoleConfigured } from "@/server/env";
 import { hasCurrentAcceptance, reacceptRequired } from "@/server/legal";
 import { resetLinkSessionOpen } from "@/server/reset-link-session";
 
-export const getCurrentUser = cache(async (): Promise<User | null> => {
+/**
+ * Supabase Auth couldn't be reached (a network failure or a 5xx), so this request's session couldn't be checked. The
+ * member hasn't signed out: a page shows its "couldn't load, try again" state and an action fails, instead of either
+ * sending them to sign in.
+ */
+export class AuthUnavailableError extends Error {
+  constructor() {
+    super("Sign-in couldn't be checked just now");
+    this.name = "AuthUnavailableError";
+  }
+}
+
+/** The verified member of this request, and whether a missing one is only because Supabase Auth couldn't be reached. */
+const verifiedMember = cache(async (): Promise<{ user: User | null; unavailable: boolean }> => {
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
+  if (error || !data.user) return { user: null, unavailable: !data.user && isAuthRetryableFetchError(error) };
   // A sign-in older than SESSION_MAX_AGE_DAYS counts as signed out (F-14; the middleware also clears it).
   const token = (await supabase.auth.getSession()).data.session?.access_token;
-  if (sessionTooOld(token, Date.now(), sessionMaxAgeDays(process.env.SESSION_MAX_AGE_DAYS))) return null;
-  return data.user;
+  if (sessionTooOld(token, Date.now(), sessionMaxAgeDays(process.env.SESSION_MAX_AGE_DAYS))) return { user: null, unavailable: false };
+  return { user: data.user, unavailable: false };
 });
+
+/** The verified member, or null: signed out, and also while Supabase Auth can't be reached (callers treat both alike). */
+export const getCurrentUser = cache(async (): Promise<User | null> => (await verifiedMember()).user);
 
 /**
  * True when this request's session was opened by a password reset email's link in the last 30 minutes: an emailed-link
@@ -41,10 +57,12 @@ export async function sessionOpenedByResetLink(): Promise<boolean> {
   return typeof data.claims.sub === "string" && typeof sessionId === "string" && resetLinkSessionOpen(data.claims.sub, sessionId);
 }
 
+/** The verified member. Signed out: to /login. Supabase Auth unreachable: AuthUnavailableError (not a sign-out). */
 export async function requireUser(): Promise<User> {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  return user;
+  const { user, unavailable } = await verifiedMember();
+  if (user) return user;
+  if (unavailable) throw new AuthUnavailableError();
+  redirect("/login");
 }
 
 export const getProfile = cache(async (userId: string): Promise<ProfileRow | null> => {

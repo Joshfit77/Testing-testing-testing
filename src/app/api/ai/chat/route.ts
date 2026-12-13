@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { aiChatRequestSchema } from "@/lib/validation/schemas";
-import { authenticateRequest, planForAuth } from "@/server/api-auth";
-import { AI_ERROR_STATUS, AiError, coachTurn, type CoachEvent, type CoachTurnResult } from "@/server/services/ai-coach";
+import { AUTH_UNAVAILABLE_HEADERS, AUTH_UNAVAILABLE_TEXT, authenticateRequest, bodyToScreen, planForAuth } from "@/server/api-auth";
+import { AI_ERROR_STATUS, AiError, coachTurn, errorBeforeTurn, type CoachEvent, type CoachTurnResult } from "@/server/services/ai-coach";
 import { logError } from "@/server/log";
 import { readCapped } from "@/server/read-capped";
 import { COACH_TURN_DEADLINE_MS } from "@/lib/coach/prompt";
@@ -31,7 +31,16 @@ function errorBody(err: unknown): { status: number; body: { error: string; messa
  */
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.error === "unauthorized" ? 401 : 403 });
+  if ("error" in auth) {
+    // Supabase Auth unreachable: not a sign-out. 503 ("try again"), with the coach's fixed notice or help line first
+    // when the message calls for it, as in the coach's other failures. Nothing goes to the AI and nothing is written.
+    if ("authUnavailable" in auth && auth.authUnavailable) {
+      const body = await bodyToScreen(request, MAX_BODY_BYTES);
+      const message = typeof body?.message === "string" ? body.message.slice(0, 4000) : "";
+      return NextResponse.json({ error: "auth_unavailable", message: errorBeforeTurn(message, AUTH_UNAVAILABLE_TEXT) }, { status: 503, headers: AUTH_UNAVAILABLE_HEADERS });
+    }
+    return NextResponse.json({ error: auth.error }, { status: auth.error === "unauthorized" ? 401 : 403 });
+  }
   if (Number(request.headers.get("content-length") ?? "0") > MAX_BODY_BYTES) return NextResponse.json({ error: "too_large" }, { status: 413 });
   let body: unknown;
   try {

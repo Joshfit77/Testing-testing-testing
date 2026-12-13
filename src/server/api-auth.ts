@@ -1,11 +1,12 @@
 import "server-only";
 import type { NextRequest } from "next/server";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { getServerSupabase, getTokenSupabase } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { planFromEntitlement } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
+import { readCapped } from "@/server/read-capped";
 
 export interface ApiAuth {
   user: User;
@@ -14,17 +15,25 @@ export interface ApiAuth {
 }
 
 /**
+ * Why a request isn't authenticated. `authUnavailable`: Supabase Auth couldn't be reached (a network failure or a 5xx),
+ * so the session couldn't be checked; it is still "unauthorized" for every route that doesn't look at it.
+ */
+export type ApiAuthFailure = { error: "unauthorized"; authUnavailable?: true } | { error: "forbidden_origin" };
+
+const unauthorized = (error: unknown): ApiAuthFailure => (isAuthRetryableFetchError(error) ? { error: "unauthorized", authUnavailable: true } : { error: "unauthorized" });
+
+/**
  * Authenticate an API request.
  * - Native/mobile clients send `Authorization: Bearer <supabase access token>` (not CSRF-prone).
  * - Browser requests use the cookie session; state-changing methods must be same-origin (CSRF protection).
  */
-export async function authenticateRequest(request: NextRequest): Promise<ApiAuth | { error: "unauthorized" | "forbidden_origin" }> {
+export async function authenticateRequest(request: NextRequest): Promise<ApiAuth | ApiAuthFailure> {
   const header = request.headers.get("authorization");
   if (header?.startsWith("Bearer ")) {
     const token = header.slice(7).trim();
     const supabase = getTokenSupabase(token);
     const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data.user) return { error: "unauthorized" };
+    if (error || !data.user) return unauthorized(error);
     // The same maximum sign-in age as the website (a copied token can't be used past it here either).
     if (sessionTooOld(token, Date.now(), sessionMaxAgeDays(process.env.SESSION_MAX_AGE_DAYS))) return { error: "unauthorized" };
     return { user: data.user, supabase, via: "bearer" };
@@ -32,11 +41,32 @@ export async function authenticateRequest(request: NextRequest): Promise<ApiAuth
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !isSameOrigin(request)) return { error: "forbidden_origin" };
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return { error: "unauthorized" };
+  if (error || !data.user) return unauthorized(error);
   // The same maximum sign-in age on the cookie path as on the website's pages (getCurrentUser) and the bearer path (SEC-08).
   const cookieToken = (await supabase.auth.getSession()).data.session?.access_token;
   if (sessionTooOld(cookieToken, Date.now(), sessionMaxAgeDays(process.env.SESSION_MAX_AGE_DAYS))) return { error: "unauthorized" };
   return { user: data.user, supabase, via: "cookie" };
+}
+
+/** Told to a member whose request couldn't be authenticated because Supabase Auth was unreachable. */
+export const AUTH_UNAVAILABLE_TEXT = "We couldn't check your sign-in just now (you're still signed in). Please try again in a moment.";
+
+/** Headers for that answer (503): try again shortly, and never from a cache. */
+export const AUTH_UNAVAILABLE_HEADERS = { "Retry-After": "5", "Cache-Control": "no-store" };
+
+/**
+ * The JSON body of a request that couldn't be authenticated because Supabase Auth was unreachable, read (capped) only
+ * so the member's words can be screened for crisis guidance; null when it is too large or isn't a JSON object.
+ */
+export async function bodyToScreen(request: NextRequest, maxBytes: number): Promise<Record<string, unknown> | null> {
+  if (Number(request.headers.get("content-length") ?? "0") > maxBytes) return null;
+  try {
+    const raw = await readCapped(request, maxBytes);
+    const body: unknown = raw === null ? null : JSON.parse(raw);
+    return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

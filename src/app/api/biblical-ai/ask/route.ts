@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { MAX_QUESTION } from "@/lib/biblical-ai/config";
-import { authenticateRequest, planForAuth } from "@/server/api-auth";
+import { AUTH_UNAVAILABLE_HEADERS, AUTH_UNAVAILABLE_TEXT, authenticateRequest, bodyToScreen, planForAuth } from "@/server/api-auth";
 import { logError } from "@/server/log";
 import { readCapped } from "@/server/read-capped";
-import { BIBLICAL_AI_TIMEOUT_MS, askBiblicalAi, type AskResult } from "@/server/services/biblical-ai";
+import { BIBLICAL_AI_TIMEOUT_MS, askBiblicalAi, failureBeforeAsking, type AskResult } from "@/server/services/biblical-ai";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -37,7 +37,18 @@ const STATUS: Record<string, number> = { unavailable: 503, consent_required: 403
  */
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.error === "unauthorized" ? 401 : 403 });
+  if ("error" in auth) {
+    // Supabase Auth unreachable: not a sign-out. 503 ("try again"), with the fixed crisis guidance or the help line
+    // first when the member's words call for it, as in Biblical AI's other failures. Nothing goes to the AI and nothing
+    // is written.
+    if ("authUnavailable" in auth && auth.authUnavailable) {
+      const body = await bodyToScreen(request, MAX_BODY_BYTES);
+      const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+      const failure = failureBeforeAsking({ ok: false, code: "unavailable", error: AUTH_UNAVAILABLE_TEXT }, text(body?.question, MAX_QUESTION + 200), text(body?.memberShared, 2000) || null);
+      return NextResponse.json(failure, { status: 503, headers: AUTH_UNAVAILABLE_HEADERS });
+    }
+    return NextResponse.json({ error: auth.error }, { status: auth.error === "unauthorized" ? 401 : 403 });
+  }
   const length = Number(request.headers.get("content-length") ?? "0");
   if (length > MAX_BODY_BYTES) return NextResponse.json({ error: "too_large" }, { status: 413 });
   let body: unknown;

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { LifeBuoy } from "lucide-react";
+import { CRISIS_HELP_PATH } from "@/lib/safety/crisis-help-path";
 import { cn } from "@/lib/utils";
 
-/** The static page of emergency and crisis numbers (no AI, no sign-in needed). */
-export const CRISIS_HELP_PATH = "/help/crisis";
+export { CRISIS_HELP_PATH };
 
 /**
  * "Need help now?": a link to emergency and crisis numbers that is always on the assistant screens and in the shared
