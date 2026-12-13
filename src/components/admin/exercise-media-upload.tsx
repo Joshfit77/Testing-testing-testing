@@ -11,6 +11,7 @@ import {
   AI_MEDIA_LICENSE,
   EXERCISE_MEDIA_ACCEPT,
   EXERCISE_MEDIA_BUCKET,
+  EXERCISE_MEDIA_IMAGE_MAX_BYTES,
   EXERCISE_MEDIA_MAX_BYTES,
   EXERCISE_MEDIA_TYPES,
   extensionForMime,
@@ -22,22 +23,14 @@ const META_FIELDS: ReadonlySet<string> = new Set(["source", "angle", "placement"
 
 type Status = { kind: "idle" } | { kind: "uploading"; pct: number } | { kind: "saving" } | { kind: "done"; message: string } | { kind: "error"; message: string };
 
-/** Uploads straight from the browser to Supabase Storage with progress (the storage policy only allows admins). */
-function uploadWithProgress(path: string, file: File, accessToken: string, onProgress: (pct: number) => void): Promise<void> {
+/** Sends a file with progress and turns a failed upload into a message an admin can act on. */
+function sendWithProgress(xhr: XMLHttpRequest, file: File, onProgress: (pct: number) => void): Promise<string> {
   return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const encoded = path.split("/").map(encodeURIComponent).join("/");
-    xhr.open("POST", `${publicEnv.supabaseUrl}/storage/v1/object/${EXERCISE_MEDIA_BUCKET}/${encoded}`);
-    xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
-    xhr.setRequestHeader("apikey", publicEnv.supabaseAnonKey);
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.setRequestHeader("cache-control", "max-age=3600");
-    xhr.setRequestHeader("Content-Type", file.type);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
     };
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) return resolve();
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.responseText);
       let message = `Upload failed (HTTP ${xhr.status}).`;
       try {
         const body = JSON.parse(xhr.responseText) as { message?: string; error?: string };
@@ -46,13 +39,41 @@ function uploadWithProgress(path: string, file: File, accessToken: string, onPro
         /* non-JSON body */
       }
       if (xhr.status === 403 || /row-level security/i.test(message)) message = "Upload refused — only admins can upload exercise media.";
-      if (xhr.status === 413 || /maximum allowed size/i.test(message)) message = "That file is larger than the 50 MB limit.";
+      if (xhr.status === 413 || /maximum allowed size/i.test(message)) message = "That file is larger than the upload limit.";
       reject(new Error(message));
     };
     xhr.onerror = () => reject(new Error("Upload failed — check your connection."));
     xhr.onabort = () => reject(new Error("Upload cancelled."));
     xhr.send(file);
   });
+}
+
+/** Videos upload straight from the browser to Supabase Storage with progress (the storage policy only allows admins). */
+async function uploadVideo(path: string, file: File, accessToken: string, onProgress: (pct: number) => void): Promise<string> {
+  const xhr = new XMLHttpRequest();
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  xhr.open("POST", `${publicEnv.supabaseUrl}/storage/v1/object/${EXERCISE_MEDIA_BUCKET}/${encoded}`);
+  xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+  xhr.setRequestHeader("apikey", publicEnv.supabaseAnonKey);
+  xhr.setRequestHeader("x-upsert", "false");
+  xhr.setRequestHeader("cache-control", "max-age=3600");
+  xhr.setRequestHeader("Content-Type", file.type);
+  await sendWithProgress(xhr, file, onProgress);
+  return path;
+}
+
+/**
+ * Images go through the server, which re-encodes them without their metadata (location, camera, owner) before they
+ * reach the public bucket. Returns the path the server stored the image at.
+ */
+async function uploadImage(exerciseId: string, file: File, onProgress: (pct: number) => void): Promise<string> {
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", `/api/admin/exercise-media?exerciseId=${encodeURIComponent(exerciseId)}`);
+  xhr.setRequestHeader("Content-Type", file.type);
+  const text = await sendWithProgress(xhr, file, onProgress);
+  const path = (JSON.parse(text) as { path?: unknown }).path;
+  if (typeof path !== "string") throw new Error("Upload failed: the server didn't say where it stored the image.");
+  return path;
 }
 
 function formatSize(bytes: number) {
@@ -82,6 +103,10 @@ export function ExerciseMediaUpload({ exerciseId, slug, exerciseName }: { exerci
       setFile(null);
       return setStatus({ kind: "error", message: `That file is ${formatSize(f.size)} — the limit is 50 MB. Compress or shorten it first.` });
     }
+    if (EXERCISE_MEDIA_TYPES[ext].mediaType === "image" && f.size > EXERCISE_MEDIA_IMAGE_MAX_BYTES) {
+      setFile(null);
+      return setStatus({ kind: "error", message: `That image is ${formatSize(f.size)} — the limit for images is 10 MB. Resize it first.` });
+    }
     setFile(f);
     if (!altText) setAltText(`${exerciseName} demonstration`);
   };
@@ -96,18 +121,28 @@ export function ExerciseMediaUpload({ exerciseId, slug, exerciseName }: { exerci
     if (altText.trim().length < 3) return setStatus({ kind: "error", message: "Enter alt text describing the media." });
     const ext = extensionForMime(file.type, file.name);
     if (!ext) return setStatus({ kind: "error", message: "Unsupported file type." });
-    // Loaded on demand so the Supabase browser client isn't in the admin page's initial bundle.
-    const { getBrowserSupabase } = await import("@/lib/supabase/client");
-    const { data } = await getBrowserSupabase().auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) return setStatus({ kind: "error", message: "Your session expired — sign in again." });
-
-    const path = `${slug}/${crypto.randomUUID()}.${ext}`;
-    setStatus({ kind: "uploading", pct: 0 });
-    try {
-      await uploadWithProgress(path, new File([file], file.name, { type: EXERCISE_MEDIA_TYPES[ext].mime }), token, (pct) => setStatus({ kind: "uploading", pct }));
-    } catch (err) {
-      return setStatus({ kind: "error", message: (err as Error).message });
+    const typed = new File([file], file.name, { type: EXERCISE_MEDIA_TYPES[ext].mime });
+    const progress = (pct: number) => setStatus({ kind: "uploading", pct });
+    let path: string;
+    if (EXERCISE_MEDIA_TYPES[ext].mediaType === "image") {
+      setStatus({ kind: "uploading", pct: 0 });
+      try {
+        path = await uploadImage(exerciseId, typed, progress);
+      } catch (err) {
+        return setStatus({ kind: "error", message: (err as Error).message });
+      }
+    } else {
+      // Loaded on demand so the Supabase browser client isn't in the admin page's initial bundle.
+      const { getBrowserSupabase } = await import("@/lib/supabase/client");
+      const { data } = await getBrowserSupabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return setStatus({ kind: "error", message: "Your session expired — sign in again." });
+      setStatus({ kind: "uploading", pct: 0 });
+      try {
+        path = await uploadVideo(`${slug}/${crypto.randomUUID()}.${ext}`, typed, token, progress);
+      } catch (err) {
+        return setStatus({ kind: "error", message: (err as Error).message });
+      }
     }
     setStatus({ kind: "saving" });
     try {
@@ -142,7 +177,8 @@ export function ExerciseMediaUpload({ exerciseId, slug, exerciseName }: { exerci
           className="h-auto py-2"
         />
         <p className="text-xs text-muted-foreground">
-          MP4/WebM video or JPEG/PNG/WebP image, up to 50 MB. Short 5–8 s loops work best. Saved to {EXERCISE_MEDIA_BUCKET}/{slug}/.
+          MP4/WebM video up to 50 MB (export it without location or camera details) or JPEG/PNG/WebP image up to 10 MB (its location and
+          camera details are removed). Short 5–8 s loops work best. Saved to {EXERCISE_MEDIA_BUCKET}/{slug}/.
           {file ? ` Selected: ${file.name} (${formatSize(file.size)}).` : ""}
         </p>
       </div>
