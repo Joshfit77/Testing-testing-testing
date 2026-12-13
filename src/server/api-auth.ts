@@ -7,7 +7,7 @@ import { planFromEntitlement } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { readCapped } from "@/server/read-capped";
-import { jwtShaped } from "@/lib/supabase/auth-check";
+import { getUserWithin, jwtShaped } from "@/lib/supabase/auth-check";
 
 export interface ApiAuth {
   user: User;
@@ -34,16 +34,18 @@ export async function authenticateRequest(request: NextRequest): Promise<ApiAuth
     const token = header.slice(7).trim();
     // Not a JWT: signed out, without asking Auth (and never read as "Auth unreachable").
     if (!jwtShaped(token)) return { error: "unauthorized" };
-    const supabase = getTokenSupabase(token);
-    const { data, error } = await supabase.auth.getUser(token);
+    const deadline = new AbortController();
+    const supabase = getTokenSupabase(token, { authDeadline: deadline.signal });
+    const { data, error } = await getUserWithin(() => supabase.auth.getUser(token), deadline);
     if (error || !data.user) return unauthorized(error);
     // The same maximum sign-in age as the website (a copied token can't be used past it here either).
     if (sessionTooOld(token, Date.now(), sessionMaxAgeDays(process.env.SESSION_MAX_AGE_DAYS))) return { error: "unauthorized" };
     return { user: data.user, supabase, via: "bearer" };
   }
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !isSameOrigin(request)) return { error: "forbidden_origin" };
-  const supabase = await getServerSupabase();
-  const { data, error } = await supabase.auth.getUser();
+  const deadline = new AbortController();
+  const supabase = await getServerSupabase({ authDeadline: deadline.signal });
+  const { data, error } = await getUserWithin(() => supabase.auth.getUser(), deadline);
   if (error || !data.user) return unauthorized(error);
   // The same maximum sign-in age on the cookie path as on the website's pages (getCurrentUser) and the bearer path (SEC-08).
   const cookieToken = (await supabase.auth.getSession()).data.session?.access_token;

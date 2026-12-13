@@ -7,13 +7,16 @@ import { serverSupabaseGlobal } from "@/lib/supabase/internal";
 import { authCheckGlobal } from "@/lib/supabase/auth-check";
 import { serverEnv } from "@/server/env";
 
-/** Supabase client bound to the current user's cookie session (RLS applies). */
-export async function getServerSupabase() {
+/**
+ * Supabase client bound to the current user's cookie session (RLS applies). `authDeadline`: this client checks the
+ * member's sign-in, bounded by that signal (src/lib/supabase/auth-check.ts).
+ */
+export async function getServerSupabase(options?: { authDeadline?: AbortSignal }) {
   const cookieStore = await cookies();
   // Over HTTPS (Vercel says so in x-forwarded-proto) the session cookies are marked Secure (F-14).
   const httpsOnly = (await headers()).get("x-forwarded-proto") === "https";
   return createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
-    global: authCheckGlobal(),
+    global: authCheckGlobal({ deadline: options?.authDeadline }),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {
@@ -28,10 +31,10 @@ export async function getServerSupabase() {
 }
 
 /** Supabase client authenticated with a bearer access token (for native/mobile API clients; RLS applies). */
-export function getTokenSupabase(accessToken: string) {
+export function getTokenSupabase(accessToken: string, options?: { authDeadline?: AbortSignal }) {
   const headers = { Authorization: `Bearer ${accessToken}` };
   return createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
-    global: authCheckGlobal({ headers }),
+    global: authCheckGlobal({ headers, deadline: options?.authDeadline }),
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

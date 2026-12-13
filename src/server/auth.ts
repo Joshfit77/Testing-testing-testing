@@ -6,6 +6,7 @@ import { openedByRecentEmailLink } from "@/lib/auth/password-reset-session";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { isProductionDeployment } from "@/lib/deployment";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { getUserWithin } from "@/lib/supabase/auth-check";
 import { hasFeature, planFromEntitlement, type Feature } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
 import type { ProfileRow } from "@/lib/types/db";
@@ -27,8 +28,9 @@ export class AuthUnavailableError extends Error {
 
 /** The verified member of this request, and whether a missing one is only because Supabase Auth couldn't be reached. */
 const verifiedMember = cache(async (): Promise<{ user: User | null; unavailable: boolean }> => {
-  const supabase = await getServerSupabase();
-  const { data, error } = await supabase.auth.getUser();
+  const deadline = new AbortController();
+  const supabase = await getServerSupabase({ authDeadline: deadline.signal });
+  const { data, error } = await getUserWithin(() => supabase.auth.getUser(), deadline);
   if (error || !data.user) return { user: null, unavailable: !data.user && isAuthRetryableFetchError(error) };
   // A sign-in older than SESSION_MAX_AGE_DAYS counts as signed out (F-14; the middleware also clears it).
   const token = (await supabase.auth.getSession()).data.session?.access_token;
