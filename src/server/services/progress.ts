@@ -123,24 +123,27 @@ export async function getNutritionDaily(supabase: SupabaseClient, userId: string
     meals.push(...((page ?? []) as unknown as Meal[]));
     if (!page || page.length < PAGE) break;
   }
+  // Added up in whole tenths: the food columns hold one decimal place, so each day's sum is exact and doesn't depend on
+  // the order the foods arrive in (adding the decimals themselves could land just under a half and round the wrong way).
+  const tenths = (v: unknown) => Math.round(Number(v) * 10);
   const days = new Map(eachDay(start, end).map((d) => [d, { date: d, calories: 0, protein: 0, carbs: 0, fat: 0, items: 0 }]));
   for (const m of meals) {
     const d = days.get(m.eaten_on);
     if (!d) continue;
     for (const i of m.meal_items ?? []) {
       d.items += 1;
-      d.calories += Number(i.calories);
-      d.protein += Number(i.protein_g);
-      d.carbs += Number(i.carbs_g);
-      d.fat += Number(i.fat_g);
+      d.calories += tenths(i.calories);
+      d.protein += tenths(i.protein_g);
+      d.carbs += tenths(i.carbs_g);
+      d.fat += tenths(i.fat_g);
     }
   }
   return [...days.values()].map((d) => ({
     date: d.date,
-    calories: Math.round(d.calories),
-    protein: Math.round(d.protein),
-    carbs: Math.round(d.carbs),
-    fat: Math.round(d.fat),
+    calories: Math.round(d.calories / 10),
+    protein: Math.round(d.protein / 10),
+    carbs: Math.round(d.carbs / 10),
+    fat: Math.round(d.fat / 10),
     /** Entries logged that day: a day of 0 kcal entries (water, black coffee) is logged, not empty. */
     items: d.items,
   }));
