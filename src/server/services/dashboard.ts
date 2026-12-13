@@ -55,11 +55,13 @@ export async function getDashboardData(supabase: SupabaseClient, userId: string,
   const today = isoDateInTz(new Date(), timezone);
   const since = addDays(today, -120);
 
-  const [sessionsRes, totalRes, weightsRes, itemsRes, goalsRes, prsRes, checkinRes] = await Promise.all([
+  const [sessionsRes, totalRes, weightsRes, todayMealsRes, goalsRes, prsRes, checkinRes] = await Promise.all([
     supabase.from("workout_sessions").select("started_at").eq("user_id", userId).eq("status", "completed").gte("started_at", `${since}T00:00:00Z`).order("started_at"),
     supabase.from("workout_sessions").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "completed"),
     supabase.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", userId).gte("recorded_on", addDays(today, -90)).order("recorded_on"),
-    supabase.from("meal_items").select("calories, protein_g, meal:meals!inner(eaten_on, status, is_template)").eq("user_id", userId).eq("meal.eaten_on", today).eq("meal.status", "logged").eq("meal.is_template", false),
+    // Today's logged meals with their foods embedded: the day narrows the read to a few meals, where filtering foods by
+    // a column of their meal read the member's whole food history on every render.
+    supabase.from("meals").select("meal_items(calories, protein_g)").eq("user_id", userId).eq("eaten_on", today).eq("status", "logged").eq("is_template", false),
     supabase.from("nutrition_goals").select("calories, protein_g, is_estimate").eq("user_id", userId).maybeSingle(),
     supabase.from("personal_records").select("record_type, value, weight_kg, reps, achieved_at, exercise:exercises(name)").eq("user_id", userId).in("record_type", ["estimated_1rm", "max_weight", "max_duration", "max_reps"]).order("achieved_at", { ascending: false }).limit(6),
     supabase.from("recovery_checkins").select("checked_on, readiness_score").eq("user_id", userId).order("checked_on", { ascending: false }).limit(1).maybeSingle(),
@@ -68,7 +70,8 @@ export async function getDashboardData(supabase: SupabaseClient, userId: string,
   const sessionDates = (sessionsRes.data ?? []).map((s) => isoDateInTz(new Date(s.started_at as string), timezone));
   const allDates = await streakDates(supabase, userId, timezone, today, since, sessionDates);
   const weekStart = startOfWeek(today);
-  const totals = sumMacros((itemsRes.data ?? []) as { calories: number; protein_g: number }[]);
+  type TodayMeal = { meal_items: { calories: number; protein_g: number }[] | null };
+  const totals = sumMacros(((todayMealsRes.data ?? []) as unknown as TodayMeal[]).flatMap((m) => m.meal_items ?? []));
   const checkin = checkinRes.data;
   const band = checkin ? readinessBand(checkin.readiness_score as number) : null;
 

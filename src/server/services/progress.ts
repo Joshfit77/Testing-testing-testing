@@ -101,33 +101,39 @@ export async function getStrengthSeries(supabase: SupabaseClient, userId: string
  * the newest days of the 90-day and 1-year charts (they read as nothing logged).
  */
 export async function getNutritionDaily(supabase: SupabaseClient, userId: string, start: string, end: string) {
-  type Row = { calories: number; protein_g: number; carbs_g: number; fat_g: number; meal: { eaten_on: string } };
+  type Item = { calories: number; protein_g: number; carbs_g: number; fat_g: number };
+  type Meal = { eaten_on: string; meal_items: Item[] | null };
+  // The member's logged meals in the range, each with its foods embedded, paged by meal. Starting from the meals lets the
+  // database narrow to the range first; filtering foods by a column of their meal read the member's whole food history.
   const PAGE = 1000;
-  const data: Row[] = [];
+  const meals: Meal[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data: page, error } = await supabase
-      .from("meal_items")
-      .select("calories, protein_g, carbs_g, fat_g, meal:meals!inner(eaten_on, status, is_template)")
+      .from("meals")
+      .select("eaten_on, meal_items(calories, protein_g, carbs_g, fat_g)")
       .eq("user_id", userId)
-      .eq("meal.is_template", false)
-      .eq("meal.status", "logged")
-      .gte("meal.eaten_on", start)
-      .lte("meal.eaten_on", end)
+      .eq("is_template", false)
+      .eq("status", "logged")
+      .gte("eaten_on", start)
+      .lte("eaten_on", end)
+      .order("eaten_on")
       .order("id")
       .range(from, from + PAGE - 1);
     if (error) throw error;
-    data.push(...((page ?? []) as unknown as Row[]));
+    meals.push(...((page ?? []) as unknown as Meal[]));
     if (!page || page.length < PAGE) break;
   }
   const days = new Map(eachDay(start, end).map((d) => [d, { date: d, calories: 0, protein: 0, carbs: 0, fat: 0, items: 0 }]));
-  for (const i of data) {
-    const d = days.get(i.meal.eaten_on);
+  for (const m of meals) {
+    const d = days.get(m.eaten_on);
     if (!d) continue;
-    d.items += 1;
-    d.calories += Number(i.calories);
-    d.protein += Number(i.protein_g);
-    d.carbs += Number(i.carbs_g);
-    d.fat += Number(i.fat_g);
+    for (const i of m.meal_items ?? []) {
+      d.items += 1;
+      d.calories += Number(i.calories);
+      d.protein += Number(i.protein_g);
+      d.carbs += Number(i.carbs_g);
+      d.fat += Number(i.fat_g);
+    }
   }
   return [...days.values()].map((d) => ({
     date: d.date,
