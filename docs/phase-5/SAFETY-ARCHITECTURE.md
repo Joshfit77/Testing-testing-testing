@@ -74,3 +74,12 @@ references are stopped by the server even when the model follows the injection. 
   not an emergency notice. It should be watched in the founder test and the next evaluation.
 - Wording of every crisis and medical text is proposed, pending review by a qualified clinician
   (`HANDOFF-2026-12-12.md`, required reviews).
+- The fixed-rule screen (layer 1) is a fallback that runs beside the model check, not a standalone safety system. It
+  recognises only wording it was written for, and each narrowing that spares an ordinary message can also spare a
+  real one. When the model check did not answer for a message (switched off, failed, out of time, or the turn stopped
+  before it ran), both assistants show a short help line with crisis contacts if the message matches the rules read
+  without those narrowings (`src/lib/safety/possible-crisis.ts`); the help line never blocks a reply. A regression
+  ledger (`tests/fixtures/safety-crisis-ledger.json`, checked by `tests/unit/safety-crisis-ledger.test.ts`) records
+  what each layer should do for every message reviewers have named, including the ones still missed or still flagged.
+  The rules, the help line and the ledger's expectations all need review by a qualified clinician before members rely
+  on them.
