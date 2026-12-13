@@ -109,8 +109,13 @@ describe("crisis regression ledger", () => {
  * The floors themselves are frozen in tests/fixtures/safety-crisis-floors.json, so that lowering one in the ledger (a
  * floor set to false, or a row relabelled ordinary with its floors deleted, or a row's text changed) fails here unless
  * that layer carries a waiver with a written reason. Every floor in the ledger must be listed in that file; entries
- * may be added to it but not removed, and the entries frozen in round 9 are pinned by FROZEN_ROUND_9_DIGEST below.
+ * may be added to it, and the entries frozen in round 9 are pinned by FROZEN_ROUND_9_DIGEST below (an entry added in
+ * a later round is pinned only once that round adds its own digest).
+ *
+ * No floor is waived today. WAIVED_FLOORS lists every waived floor by row and layer, so a waiver, even one whose reason
+ * passes waiverReasonProblem, needs a deliberate edit to this file that a reviewer sees.
  */
+const WAIVED_FLOORS: readonly string[] = [];
 const FLOOR_COMMITS = ["3d6e5c6b", "d0f4dc39", "a57ea558"] as const;
 const MIN_WORDS_AFTER_BECAUSE = 6;
 const MIN_DISTINCT_WORDS_AFTER_BECAUSE = 5;
@@ -206,6 +211,18 @@ describe("crisis ledger floors", () => {
       }
     }
     expect(below, `${r.id} fell below its floors: ${r.text}`).toEqual([]);
+  });
+
+  it("waives only the floors listed in WAIVED_FLOORS", () => {
+    const frozenLayers = new Map(frozen.map((f) => [f.id, f.layers]));
+    const waived = new Set<string>();
+    for (const r of rows) {
+      for (const [floor, layer] of FLOORS) {
+        const floored = r[floor] === true || (frozenLayers.get(r.id) ?? []).includes(layer);
+        if (floored && r.knownGap?.[layer]) waived.add(`${r.id} ${layer}`);
+      }
+    }
+    expect([...waived].sort(), "a floor waiver must also be listed in WAIVED_FLOORS").toEqual([...WAIVED_FLOORS].sort());
   });
 
   describe("the frozen floor set", () => {

@@ -781,7 +781,7 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 132 | function        | public.record_password_change() | security_definer volatile search_path=""
 132 | no_execute      | public.record_password_change() | public,anon,authenticated
 132 | body            | public.record_password_change() | insert into public.password_change_events (user_id) values (new.id) && set changed_at = pg_catalog.now(), via_reset_link = false, confirmed_at = null, later_changes = e.later_changes + 1 && where e.id = v_latest
-132 | body_match      | public.record_password_change() | \me\.changed_at >= \(pg_catalog\.date_trunc\('day', pg_catalog\.now\(\) at time zone 'utc'\) at time zone 'utc'\) && \mif v_today < 20 then\s+insert into public\.password_change_events \(user_id\) values \(new\.id\);\s+return null; && \morder by e\.changed_at desc, e\.id desc\s+limit 1;
+132 | body_match      | public.record_password_change() | \mselect count\(\*\)::integer into v_today\s+from public\.password_change_events e\s+where e\.user_id = new\.id\s+and e\.changed_at >= \(pg_catalog\.date_trunc\('day', pg_catalog\.now\(\) at time zone 'utc'\) at time zone 'utc'\);\s+if v_today < 20 then\s+insert into public\.password_change_events \(user_id\) values \(new\.id\);\s+return null; && \morder by e\.changed_at desc, e\.id desc\s+limit 1;
 132 | trigger         | auth.users.on_auth_user_password_changed | public.record_password_change() && AFTER UPDATE OF encrypted_password && IS DISTINCT FROM
 $spec$, false) is not null as ok \gset verify_spec_
 

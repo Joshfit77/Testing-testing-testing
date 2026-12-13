@@ -722,14 +722,30 @@ describe("member-insertable tables are bounded", () => {
       expect(all, fn).toContain(fn);
       expect(reached.has(fn), `${fn} is out of members' reach (${why})`).toBe(false);
       expect(psql(`select bool_or(has_function_privilege('authenticated', oid, 'EXECUTE') or has_function_privilege('anon', oid, 'EXECUTE')) from pg_proc where proname = '${fn}' and pronamespace = 'public'::regnamespace`), `${fn} is not member-callable`).toBe("f");
-      // With comments taken out, every EXECUTE is followed by a string literal that starts with SELECT.
+      // With comments taken out, every EXECUTE is followed by one string literal that starts with SELECT and holds no
+      // semicolon (a second statement), no quote (a built string) and no public. (a call into a public function).
       const counts = psql(`
-        select (select count(*) from regexp_matches(b, '\\mexecute\\M', 'gi')) || ',' || (select count(*) from regexp_matches(b, '\\mexecute\\s+''select\\s', 'gi'))
+        select (select count(*) from regexp_matches(b, '\\mexecute\\M', 'gi')) || ',' || (select count(*) from regexp_matches(b, '\\mexecute\\s+''select\\s[^;'']*''\\s*(;|into\\M|using\\M)', 'gi')) || ',' || (select count(*) from regexp_matches(b, '\\mexecute\\s+''[^'']*\\mpublic\\s*\\.', 'gi'))
         from (select regexp_replace(regexp_replace(prosrc, '/\\*.*?\\*/', ' ', 'g'), '--[^\\n]*', ' ', 'g') as b from pg_proc where proname = '${fn}' and pronamespace = 'public'::regnamespace) f`);
-      const [executes, selects] = counts.split(",").map(Number);
+      const [executes, selects, publicCalls] = counts.split(",").map(Number);
       expect(executes, `${fn}: EXECUTE statements`).toBeGreaterThan(0);
-      expect(selects, `${fn}: EXECUTE statements that run a fixed SELECT`).toBe(executes);
+      expect(selects, `${fn}: EXECUTE statements that run one fixed SELECT`).toBe(executes);
+      expect(publicCalls, `${fn}: EXECUTE statements naming a public function or table`).toBe(0);
     }
+  });
+
+  it("no auth or storage table other than auth.users and storage.objects has a trigger that runs a public function", (ctx) => {
+    if (!available) ctx.skip();
+    // The trigger scan starts from AUTH_STORAGE_TABLES only. A trigger on another auth or storage table (sessions,
+    // refresh tokens, buckets) that ran a public function could write a row on every sign-in or token refresh unseen.
+    const others = psql(`
+      set search_path = pg_catalog;
+      select coalesce(string_agg(c.oid::regclass::text || '.' || t.tgname || ' -> ' || p.proname, ', ' order by 1), '')
+      from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid
+      where not t.tgisinternal and c.relnamespace in ('auth'::regnamespace, 'storage'::regnamespace)
+        and p.pronamespace = 'public'::regnamespace
+        and c.oid not in (${AUTH_STORAGE_TABLES.map((t) => `'${t}'::regclass`).join(", ")})`);
+    expect(others, "add the table to AUTH_STORAGE_TABLES so the scan follows it").toBe("");
   });
 
   it("no public table, nor auth.users or storage.objects, has a rewrite rule other than a view's SELECT rule", (ctx) => {
