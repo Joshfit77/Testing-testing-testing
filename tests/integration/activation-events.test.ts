@@ -125,6 +125,38 @@ describe.skipIf(!available)("activation events", () => {
     expect(rpc.error).not.toBeNull();
   });
 
+  it("a saved workout keeps its client id, so changing its status back and forth adds no records (migration 131)", async () => {
+    const cycler = await createTestUser("activation-cycler");
+    try {
+      const id = crypto.randomUUID();
+      await save(cycler, draft(id, [false]));
+      expect((await events(cycler)).length).toBe(1);
+      // The member's own requests, straight to the table: a new client id with each status change.
+      for (let i = 0; i < 5; i++) {
+        const moved = await cycler.client.from("workout_sessions").update({ client_id: crypto.randomUUID(), status: "completed" }).eq("user_id", cycler.id).select("id");
+        expect(moved.error?.message ?? "", `cycle ${i}`).toMatch(/workout_client_id_fixed/);
+        await cycler.client.from("workout_sessions").update({ status: "in_progress" }).eq("user_id", cycler.id);
+      }
+      expect((await svc.from("workout_sessions").select("client_id").eq("user_id", cycler.id)).data).toEqual([{ client_id: id }]);
+      // Status changes alone record each event once per workout.
+      for (const status of ["completed", "in_progress", "completed"]) {
+        expect((await cycler.client.from("workout_sessions").update({ status }).eq("user_id", cycler.id)).error).toBeNull();
+      }
+      expect((await events(cycler)).map((r) => [r.event, r.workout_client_id])).toEqual([
+        ["workout_started", id],
+        ["workout_completed", id],
+      ]);
+      // Writing the same client id again (as a finish does) is fine, and the server is held to the same rule.
+      expect((await cycler.client.from("workout_sessions").update({ client_id: id, name: "Same id" }).eq("user_id", cycler.id)).error).toBeNull();
+      expect((await svc.from("workout_sessions").update({ client_id: crypto.randomUUID() }).eq("user_id", cycler.id)).error?.message).toMatch(/workout_client_id_fixed/);
+      // The member's activation records count against the daily ceiling; nothing else was added.
+      const counted = (await svc.from("member_daily_insert_counts").select("inserted").eq("user_id", cycler.id).eq("table_name", "activation_events").maybeSingle()).data;
+      expect(counted?.inserted).toBe(2);
+    } finally {
+      await deleteTestUser(cycler);
+    }
+  });
+
   it("the cohort summary is for admins only, and counts these new members", async () => {
     const denied = await member.client.rpc("admin_activation_metrics", { p_from: since });
     expect(denied.error?.code).toBe("42501");

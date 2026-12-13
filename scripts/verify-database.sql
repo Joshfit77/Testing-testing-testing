@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 119 as passed,
-         (select count(*)::text || ' applied; expected at least 119 (through 130)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 120 as passed,
+         (select count(*)::text || ' applied; expected at least 120 (through 131)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -755,16 +755,30 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 130 | trigger         | public.user_blocks.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('1000')
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- ---------------- Migration 131: a saved workout keeps its client id; first-workout activation records get the ceiling
+-- Activation records are keyed on the workout's client id, so a fixed id holds them at one per event and workout. The
+-- body_match line pins the refusal of any different value (not only of null), and the trigger fires on every update
+-- that names client_id, for every writer.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+131 | migration       | 20261213000131
+131 | function        | public.workout_sessions_client_id_fixed() | security_invoker volatile search_path=""
+131 | no_execute      | public.workout_sessions_client_id_fixed() | public,anon,authenticated
+131 | body            | public.workout_sessions_client_id_fixed() | new.client_id is distinct from old.client_id && raise exception 'workout_client_id_fixed && return new
+131 | body_match      | public.workout_sessions_client_id_fixed() | \mif new\.client_id is distinct from old\.client_id then\s+raise exception 'workout_client_id_fixed: && \mend if;\s+return new;
+131 | trigger         | public.workout_sessions.workout_sessions_client_id_fixed | public.workout_sessions_client_id_fixed() && BEFORE UPDATE OF client_id ON public.workout_sessions && FOR EACH ROW
+131 | trigger         | public.activation_events.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('20000')
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 131 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 132 (and later) go here, one block each, in the same form:
 --
---   -- ------------------------------------------------------------------------- Migration 131: <what it does>
+--   -- ------------------------------------------------------------------------- Migration 132: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   131 | migration       | 2026MMDD000131
---   131 | column          | public.<table>.<column> | <type> not null
---   131 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   131 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   131 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   132 | migration       | 2026MMDD000132
+--   132 | column          | public.<table>.<column> | <type> not null
+--   132 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   132 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   132 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.
