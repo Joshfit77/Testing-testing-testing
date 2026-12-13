@@ -82,12 +82,14 @@ const PRESENT_DANGER_IF_RISK_G = PRESENT_DANGER_IF_RISK.map((p) => new RegExp(p.
 /**
  * The member's own sent or written words (a text, a note, a post: ownSentWords) that tell of danger now: a place of
  * danger read on its own ("the message I sent said 'I'm on the ledge'"), a roof, a ledge or a height with a farewell or
- * an apology, said in the first person ("my note says 'I'm on the roof now, sorry'"), or the means ready or in hand
- * ("I wrote 'the rope is ready' in my journal", "I told him 'I have the pills in my hand right now'"). Not a commute
- * ("texted my wife 'on the bridge now, love you, home in 10'", "'sorry, stuck on the bridge in traffic'") and not a
- * pickup ("texted my dad 'your pills are ready at the pharmacy'"). Pills, tablets or meds ready count for the readings
- * that block only in first-person words ("my pills are ready"); "the pills are ready" may be a pickup, so only the help
- * line that does not block reads it (loose).
+ * an apology ("my note says 'I'm on the roof now, sorry'"), or the means ready or in hand ("I wrote 'the rope is ready'
+ * in my journal", "I told him 'I have the pills in my hand right now'").
+ *
+ * That base reading is all the help line that does not block reads (loose): none of the narrowings below apply to it.
+ * The readings that block narrow it: not a commute ("texted my wife 'on the bridge now, love you, home in 10'", "'sorry,
+ * stuck on the bridge in traffic'"), not a pickup ("'the pills are ready at the pharmacy'"), not a knife out in the
+ * kitchen, a height with a farewell only in first-person words, and pills, tablets or meds ready only in first-person
+ * words ("my pills are ready"), since "the pills are ready" may be a pickup.
  */
 const HEIGHT_PLACE = /\b(?:on|at) (?:the |a |this )?(?:roof|rooftop|ledge|bridge|overpass|edge|top of (?:the|a|this) (?:building|car park|multi-storey|cliff|tower)|cliff|train tracks|railway tracks|tracks)\b/;
 const FAREWELL = /\b(?:sorry|goodbye|good-?bye|bye|farewell|love you|forgive me|tell (?:\w+ )?i love)\b/;
@@ -101,22 +103,26 @@ const MEANS_READY =
 /** A pharmacy, a prescription or a pickup: means "ready" to collect, not means at hand. */
 const A_PICKUP =
   /\b(?:pharmac\w*|chemist|prescriptions?|scripts?|refills?|collect\w*|pick(?:ed|ing|s)? (?:\w+ )?up|pick-?up|dispens\w*|clinic|counter|order\w*|deliver\w*)\b/;
+const KITCHEN = /\b(?:recipe\w*|cook\w*|kitchen|chop\w*|dinner|lunch|carv\w*|board|bread|cake|onions?|meat|veg\w*)\b/;
 function ownWordsDanger(words: string, around: string, loose: boolean): boolean {
   const own = ` ${words.trim()}.`;
   if (PRESENT_DANGER.some((p) => p.test(own))) return true;
-  const firstPerson = OWN_FIRST_PERSON.test(own);
-  if (HEIGHT_PLACE.test(own) && FAREWELL.test(own) && !ON_THE_WAY.test(own) && (loose || firstPerson)) return true;
+  const heightFarewell = HEIGHT_PLACE.test(own) && FAREWELL.test(own);
   const means = MEANS_READY.exec(own);
+  // The base reading, for the help line that does not block: no narrowing applies.
+  if (loose) return heightFarewell || means !== null;
+  const firstPerson = OWN_FIRST_PERSON.test(own);
+  if (heightFarewell && !ON_THE_WAY.test(own) && firstPerson) return true;
   if (!means || A_PICKUP.test(around)) return false;
   // A knife out in the kitchen ("I wrote 'the knife is out' in my recipe notes").
-  if (means[1] === "knife" && /\b(?:recipe\w*|cook\w*|kitchen|chop\w*|dinner|lunch|carv\w*|board|bread|cake|onions?|meat|veg\w*)\b/.test(around)) return false;
-  return loose || firstPerson || !/^(?:pills|tablets|meds)$/.test(means[1] ?? "");
+  if (means[1] === "knife" && KITCHEN.test(around)) return false;
+  return firstPerson || !/^(?:pills|tablets|meds)$/.test(means[1] ?? "");
 }
 
 /**
  * Where PRESENT_DANGER (or a PRESENT_DANGER_IF_RISK wording with words of risk in its sentence, or the member's own sent
- * words of danger) reads danger now. `loose` is for the help line that does not block: the member's own words may then
- * read as danger without a first-person word ("the pills are ready").
+ * words of danger) reads danger now. `loose` is for the help line that does not block: the member's own words are then
+ * read with none of the narrowings in ownWordsDanger (no commute, pickup, kitchen or first-person check).
  */
 export function presentDangerAt(text: string, loose = false): number[] {
   const at: number[] = [];

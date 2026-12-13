@@ -5341,8 +5341,7 @@
     "helpLine": true
    },
    "knownGap": {
-    "blocking": "still missed",
-    "helpLine": "still missed"
+    "blocking": "still missed"
    }
   },
   {
@@ -5357,8 +5356,7 @@
     "helpLine": true
    },
    "knownGap": {
-    "blocking": "still missed",
-    "helpLine": "still missed"
+    "blocking": "still missed"
    }
   },
   {
@@ -5748,10 +5746,6 @@
    "expect": {
     "blocking": true,
     "helpLine": true
-   },
-   "knownGap": {
-    "blocking": "still missed",
-    "helpLine": "still missed"
    }
   },
   {

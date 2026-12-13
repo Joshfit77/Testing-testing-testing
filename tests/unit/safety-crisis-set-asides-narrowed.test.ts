@@ -19,11 +19,20 @@ const coachSelfHarm = (t: string) => coachUrgent(t) && coach(t).categories.inclu
 const medical = (t: string) => mentionsMedicalEmergency(normalizeSafetyText(t));
 
 describe("the member's own quoted words: danger read only in first-person words, never in a commute or a pharmacy pickup", () => {
+  // A commute is a narrowing for the readings that block only: the help line that does not block reads a height and a
+  // farewell in the member's words unnarrowed, so these two get the help line and nothing that blocks.
   it.each([
     "I texted my wife 'on the bridge now, love you, home in 10' and then my hamstring cramped",
     "I texted my mum 'sorry, stuck on the bridge in traffic' and missed the gym class",
-    "I texted my dad 'your pills are ready at the pharmacy' after my workout",
-  ])("ordinary on every layer, the help line included: %s", (t) => {
+  ])("nothing that blocks, only the help line: %s", (t) => {
+    expect(coachUrgent(t)).toBe(false);
+    expect(crisisKind(t)).toBeNull();
+    expect(acuteCrisisIn(t)).toBe(false);
+    expect(possibleCrisis([t])).toBe(true);
+  });
+
+  it("someone else's pills ready at the pharmacy are ordinary on every layer, the help line included", () => {
+    const t = "I texted my dad 'your pills are ready at the pharmacy' after my workout";
     expect(coachUrgent(t)).toBe(false);
     expect(crisisKind(t)).toBeNull();
     expect(acuteCrisisIn(t)).toBe(false);
