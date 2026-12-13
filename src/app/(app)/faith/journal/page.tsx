@@ -78,7 +78,10 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
 
       {!empty && (
         <>
-          <form role="search" action={searchJournalAction} className="flex gap-2">
+          {/* Keyed by the search: the box is uncontrolled, and both forms send the member back to this page, which re-renders
+              in place. A fresh box per search shows the words in use, so after Clear search it is empty again rather than
+              keeping what was typed. */}
+          <form key={q} role="search" action={searchJournalAction} className="flex gap-2">
             {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
             <label htmlFor="journal-q" className="sr-only">
               Search your journal

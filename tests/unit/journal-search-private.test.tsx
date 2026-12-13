@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -108,6 +108,23 @@ describe("prayer journal search keeps the words out of the address", () => {
     // A way to clear the search that is not an address either.
     expect(screen.getByRole("button", { name: "Clear search" }).closest("form")!.getAttribute("action") ?? "").not.toMatch(/^(\/|https?:)/);
     for (const link of screen.getByRole("navigation", { name: "Filter entries" }).querySelectorAll("a")) expect(link.getAttribute("href")).not.toMatch(/q=|cancer/);
+  });
+
+  it("after Clear search the box is empty again, even after the member typed in it", async () => {
+    // The form actions redirect back to this page, which re-renders in place. The box is uncontrolled, so without a
+    // fresh box per search the words the member typed stayed in it after Clear search while every entry was listed.
+    const view = render(await JournalPage({ searchParams: Promise.resolve({}) }));
+    fireEvent.change(screen.getByLabelText("Search your journal"), { target: { value: "fever" } });
+    const fd = new FormData();
+    fd.set("q", "fever");
+    await actions.searchJournalAction(fd).catch(() => {});
+    view.rerender(await JournalPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByLabelText("Search your journal")).toHaveValue("fever");
+    expect(screen.getByRole("button", { name: "Clear search" })).toBeInTheDocument();
+    await actions.searchJournalAction(new FormData()).catch(() => {});
+    view.rerender(await JournalPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Search your journal")).toHaveValue("");
   });
 
   it("an empty search clears the cookie; another member's cookie is never used", async () => {
