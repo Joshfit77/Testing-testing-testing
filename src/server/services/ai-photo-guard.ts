@@ -1,8 +1,12 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import type { Plan } from "@/lib/domain/types";
+import { LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
+import { isAiConfigured } from "@/server/env";
+import { isFlagEnabled } from "@/server/flags";
 import { rateLimit } from "@/server/rate-limit";
-import { getAiAllowance } from "@/server/services/ai-coach";
+import { AI_ERROR_STATUS, getAiAllowance } from "@/server/services/ai-coach";
+import { liveAiAllowed } from "@/server/services/ai-live-testers";
 
 /**
  * How many photo uploads one member may send to the AI photo endpoints in a minute. Twice the AI burst limit
@@ -32,5 +36,19 @@ export async function refusePhotoUpload(userId: string, plan: Plan): Promise<Nex
       { status: 429, headers: { "Retry-After": String(burst.retryAfterSeconds) } },
     );
   }
+  return null;
+}
+
+/**
+ * Refuses an AI photo upload while the AI can't answer this member at all: no provider configured, the AI switch
+ * (`ai_coach`) off, or live AI not open to them. The same codes, statuses and messages the AI request itself gives
+ * (assertAiAllowed), only earlier: before the upload is read and decoded. Returns null when the upload may go ahead;
+ * the AI request checks all of this again before anything is sent.
+ */
+export async function refusePhotoWhileAiClosed(userId: string): Promise<NextResponse | null> {
+  const refuse = (error: "not_configured" | "disabled" | "not_open", message: string) => NextResponse.json({ error, message }, { status: AI_ERROR_STATUS[error] });
+  if (!isAiConfigured()) return refuse("not_configured", "The AI coach isn't configured on this server.");
+  if (!(await isFlagEnabled("ai_coach"))) return refuse("disabled", "The AI coach is temporarily unavailable.");
+  if (!(await liveAiAllowed(userId))) return refuse("not_open", LIVE_AI_NOT_OPEN);
   return null;
 }

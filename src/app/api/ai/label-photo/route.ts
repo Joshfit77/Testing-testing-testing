@@ -5,7 +5,7 @@ import { authenticateRequest, planForAuth } from "@/server/api-auth";
 import { AI_ERROR_STATUS, AiError } from "@/server/services/ai-coach";
 import { prepareImageForAi, UnreadableImageError } from "@/server/services/image-prep";
 import { readLabelPhoto } from "@/server/services/label-photo";
-import { refusePhotoUpload } from "@/server/services/ai-photo-guard";
+import { refusePhotoUpload, refusePhotoWhileAiClosed } from "@/server/services/ai-photo-guard";
 import type { Plan } from "@/lib/domain/types";
 import { logError } from "@/server/log";
 
@@ -16,7 +16,8 @@ export const maxDuration = 60;
  * POST /api/ai/label-photo — multipart form with `photo` (JPEG, PNG or WebP, up to 5 MB). Returns the label's text
  * as transcribed by the AI, for the member to correct; nothing is analysed or saved here. The photo is re-encoded on
  * the server (upright, at most 1,568 px, metadata removed), sent once and discarded. Entitlement, consent and usage
- * limits are checked on the server, as for meal photos.
+ * limits are checked on the server, as for meal photos; while the AI is off or live AI isn't open to the member, the
+ * upload is refused before it is read.
  */
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request);
@@ -25,9 +26,12 @@ export async function POST(request: NextRequest) {
   if (!lengthHeader || !/^\d+$/.test(lengthHeader)) return NextResponse.json({ error: "invalid_request", message: "Send the photo as a form upload." }, { status: 411 });
   if (Number(lengthHeader) > FOOD_PHOTO_MAX_BYTES + 64 * 1024) return NextResponse.json({ error: "too_large", message: "That photo is too large. Try a smaller one." }, { status: 413 });
 
-  // Plan and upload limit before the upload is read: buffering and decoding a photo is the costly part of this route.
+  // The AI switch, the live-AI rule, the plan and the upload limit before the upload is read: buffering and decoding a
+  // photo is the costly part of this route.
   let plan: Plan;
   try {
+    const closed = await refusePhotoWhileAiClosed(auth.user.id);
+    if (closed) return closed;
     plan = await planForAuth(auth);
     const refused = await refusePhotoUpload(auth.user.id, plan);
     if (refused) return refused;
