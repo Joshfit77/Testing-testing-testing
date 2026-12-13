@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
 
@@ -9,8 +9,11 @@ import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailabl
  * member-writable table fails this test until it gets the ceiling or a reason here.
  *
  * The same holds for tables a member fills through a server function (SECURITY DEFINER, callable when signed in) that
- * inserts into them: row-level security does not apply inside such a function, so its target tables are found from
- * the functions' bodies and each needs the ceiling, a limit trigger, or a checked reason (a cap inside the function).
+ * inserts into them, directly or through the functions it calls (followed by name, whatever their own rights):
+ * row-level security does not apply there, so the target tables are found from the function bodies and each needs the
+ * ceiling, a limit trigger, or a checked reason (a cap inside the function, or a unique key that bounds the rows).
+ * A member-reachable function that runs dynamic SQL mentioning insert hides its table, so it needs a listed reason.
+ * Not followed: rows written by triggers on the tables written, and functions outside the public schema.
  */
 let available = false;
 const users: TestUser[] = [];
@@ -87,7 +90,8 @@ const ceilingTables = () =>
 type FunctionReason =
   | { kind: "admin-only"; why: string }
   | { kind: "one-row-per-member"; why: string }
-  | { kind: "capped-in-function"; fn: string; caps: string[]; why: string; alsoBounded?: string };
+  | { kind: "capped-in-function"; fn: string; caps: string[]; why: string; alsoBounded?: string; roots?: string[]; unique?: string[]; constraint?: string }
+  | { kind: "unique-key"; columns: string[]; writers: string[]; roots: string[]; contains: Record<string, string[]>; notMemberCallable: string[]; why: string; alsoBounded?: string };
 
 /**
  * Tables that member-callable server functions insert into without the daily ceiling or a limit trigger, each with a
@@ -104,32 +108,111 @@ const FUNCTION_WRITTEN: Record<string, FunctionReason> = {
   storage_upload_reservations: { kind: "capped-in-function", fn: "reserve_storage_upload", caps: ["v_max_day bigint := 30", "v_usage.today + v_pending >= v_max_day", "return 'limit'"], why: "at most 30 uploads a day per bucket, pending reservations included" },
   accountability_partnerships: { kind: "capped-in-function", fn: "accept_accountability_invite", caps: ["raise exception 'invite_used'", "update public.accountability_invites set used_at = now()"], why: "one partnership per unused invite code, which the function marks used; invites have the daily ceiling", alsoBounded: "accountability_invites" },
   accountability_shares: { kind: "capped-in-function", fn: "accept_accountability_invite", caps: ["raise exception 'invite_used'", "update public.accountability_invites set used_at = now()"], why: "two rows per new partnership (see accountability_partnerships)", alsoBounded: "accountability_invites" },
+  // Written by helpers that members cannot call themselves, reached from the functions they can.
+  friendships: {
+    kind: "capped-in-function",
+    fn: "friends_make_friends",
+    roots: ["accept_friend_invite", "respond_friend_request", "send_friend_request"],
+    caps: ["where p_one in (f.user_a, f.user_b)) >= 200", "where p_two in (f.user_a, f.user_b)) >= 200", "return false;"],
+    unique: ["user_a", "user_b"],
+    constraint: "CHECK ((user_a < user_b))",
+    why: "one row per pair of accounts (primary key user_a, user_b with user_a < user_b), and no new friendship once either member has 200",
+  },
+  faith_journey_checkins: {
+    kind: "unique-key",
+    columns: ["journey_id", "check_date"],
+    writers: ["faith_journey_check_in_at"],
+    roots: ["faith_journey_check_in"],
+    contains: {
+      faith_journey_check_in: ["public.faith_journey_check_in_at((select auth.uid()), p_activity, now(), p_occurred_at)"],
+      faith_journey_check_in_at: ["v_date := v_today;", "p_occurred_at > p_now", "raise exception 'faith_offline_too_late'", "on conflict (journey_id, check_date) do update"],
+      faith_offline_grace: ["interval '3 hours'"],
+    },
+    notMemberCallable: ["faith_journey_check_in_at"],
+    alsoBounded: "faith_journeys",
+    why: "one row per journey per day (primary key journey_id, check_date); the day is today, or an earlier day until 3 hours after it ended, with the time taken from now() by the member-callable wrapper; journeys started have the daily ceiling",
+  },
+  rate_limit_counters: {
+    kind: "unique-key",
+    columns: ["key", "window_start"],
+    writers: ["rate_limit_hit"],
+    roots: ["accept_friend_invite", "search_users"],
+    contains: {
+      accept_friend_invite: ["v_uid uuid := auth.uid();", "public.rate_limit_hit('friends-invite-db:' || v_uid::text, 20, 600)"],
+      search_users: ["v_uid uuid := auth.uid();", "public.rate_limit_hit('friends-search-db:' || v_uid::text, 60, 60)"],
+      rate_limit_hit: ["v_now timestamptz := clock_timestamp();", "v_window := to_timestamp(floor(v_epoch / p_window_seconds) * p_window_seconds);", "on conflict (key, window_start)"],
+    },
+    notMemberCallable: ["rate_limit_hit"],
+    why: "one row per key per time window (primary key key, window_start); each entry point uses one fixed key per member and a 60 s or 600 s window, so a member adds at most one row per window per entry point",
+  },
 };
 
 /**
- * Public tables that SECURITY DEFINER functions a signed-in member (or a visitor) may call insert into, read from each
- * function's body: "insert into public.<table>", or "insert into <table>" when the function's search_path includes
- * public. Returns table -> the functions that write it.
+ * The public functions a signed-in member (or a visitor) may call, and every public function they reach by calling
+ * others, followed by name through the function bodies ("public.<fn>(" or "<fn>("), whatever each one's security.
+ * A function reached only through SECURITY INVOKER functions runs as the member, so row-level security applies to its
+ * writes (the first test covers those tables); once a SECURITY DEFINER function is on the way, it does not.
+ * Comments are read too: a name or an insert inside a comment only adds to what the test asks about.
+ */
+const REACHED = `
+  with recursive fns as (
+    select p.oid, p.proname::text as proname, p.prosecdef, p.prosrc as src,
+           coalesce((select c from unnest(p.proconfig) c where c like 'search_path=%'), 'search_path=public') as search_path,
+           has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE') as member_exec
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind in ('f', 'p')
+  ),
+  calls as (
+    select distinct f.oid as caller, lower(m[1]) as name
+    from fns f cross join lateral regexp_matches(f.src, '([A-Za-z_][A-Za-z_0-9$]*)"?\\s*\\(', 'g') as m
+  ),
+  edges as (select c.caller, b.oid as callee from calls c join fns b on b.proname = c.name and b.oid <> c.caller),
+  reach as (
+    select f.oid as root, f.oid as fn, f.prosecdef as definer, array[f.oid] as path from fns f where f.member_exec
+    union
+    select r.root, e.callee, r.definer or b.prosecdef, r.path || b.oid
+    from reach r join edges e on e.caller = r.fn join fns b on b.oid = e.callee
+    where not b.oid = any(r.path)
+  ),
+  reached as (
+    select distinct r.root, r.fn, r.definer, rf.proname as root_name, f.proname as fn_name, f.src, f.search_path
+    from reach r join fns f on f.oid = r.fn join fns rf on rf.oid = r.root
+  )`;
+
+/**
+ * Public tables written by a function a member can call, directly or through the functions it calls, with a SECURITY
+ * DEFINER function on the way: "insert into public.<table>" (spaces around the dot allowed), or "insert into <table>"
+ * when the inserting function's search_path includes public. Returns table -> the functions whose bodies hold the
+ * insert (writers) and the member-callable functions that reach them (entry points).
  */
 const functionWrittenTables = () => {
-  const out = new Map<string, string[]>();
-  for (const [table, fns] of rows(`
-    with writers as (
-      select p.proname, coalesce(m[1], '') as schema_name, lower(m[2]) as table_name,
-             coalesce((select c from unnest(p.proconfig) c where c like 'search_path=%'), 'search_path=public') as search_path
-      from pg_proc p
-      cross join lateral regexp_matches(p.prosrc, 'insert\\s+into\\s+(?:"?([A-Za-z_]+)"?\\.)?"?([A-Za-z_]+)"?', 'gi') as m
-      where p.pronamespace = 'public'::regnamespace and p.prosecdef
-        and (has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE'))
+  const out = new Map<string, { writers: string[]; roots: string[] }>();
+  for (const [table, writers, roots] of rows(`${REACHED},
+    writes as (
+      select r.root_name, r.fn_name, coalesce(m[1], '') as schema_name, lower(m[2]) as table_name, r.search_path
+      from reached r
+      cross join lateral regexp_matches(r.src, 'insert\\s+into\\s+(?:"?([A-Za-z_][A-Za-z_0-9]*)"?\\s*\\.\\s*)?"?([A-Za-z_][A-Za-z_0-9]*)"?', 'gi') as m
+      where r.definer
     )
-    select w.table_name, string_agg(distinct w.proname, ',' order by w.proname)
-    from writers w join pg_class c on c.relname = w.table_name and c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+    select w.table_name, string_agg(distinct w.fn_name, ',' order by w.fn_name), string_agg(distinct w.root_name, ',' order by w.root_name)
+    from writes w join pg_class c on c.relname = w.table_name and c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
     where lower(w.schema_name) = 'public' or (w.schema_name = '' and w.search_path ~ '(=|[ ,])public([ ,]|$)')
     group by w.table_name`)) {
-    out.set(table!, fns!.split(","));
+    out.set(table!, { writers: writers!.split(","), roots: roots!.split(",") });
   }
   return out;
 };
+
+/**
+ * Functions a member can reach (any security on the way) that run dynamic SQL ("execute") and mention insert or merge:
+ * the table they write cannot be read from the text, so each needs a reason here. None today.
+ */
+const DYNAMIC_SQL_ALLOWED: Record<string, string> = {};
+const dynamicSqlWriters = () =>
+  psql(`${REACHED}
+    select coalesce(string_agg(distinct fn_name, ',' order by fn_name), '') from reached
+    where src ~* '\\mexecute\\M' and src ~* '\\m(insert|merge)\\M'`)
+    .split(",")
+    .filter(Boolean);
 
 describe("member-insertable tables are bounded", () => {
   it("every table with a member INSERT policy has the daily ceiling or a checked reason it doesn't need one", (ctx) => {
@@ -184,15 +267,33 @@ describe("member-insertable tables are bounded", () => {
     if (!available) ctx.skip();
     const written = functionWrittenTables();
     const covered = ceilingTables();
-    // The scan finds the writers it should (a sanity check that the body pattern still matches).
-    expect([...(written.get("faith_journeys") ?? [])]).toContain("faith_journey_enroll");
-    expect([...(written.get("friend_requests") ?? [])]).toContain("send_friend_request");
+    // The scan finds the writers it should (a sanity check that the body pattern still matches), including writes made
+    // by a helper the member cannot call directly.
+    expect(written.get("faith_journeys")?.roots ?? []).toContain("faith_journey_enroll");
+    expect(written.get("friend_requests")?.roots ?? []).toContain("send_friend_request");
+    expect(written.get("friendships")?.writers ?? []).toContain("friends_make_friends");
+    expect(written.get("faith_journey_attempts")?.roots ?? []).toContain("faith_journey_settle_mine");
+    // Dynamic SQL that may insert hides its table from the scan: each such function needs a reason.
+    const dynamic = dynamicSqlWriters();
+    expect(dynamic.filter((fn) => !DYNAMIC_SQL_ALLOWED[fn]), "member-reachable functions running dynamic SQL that may insert").toEqual([]);
+    for (const fn of Object.keys(DYNAMIC_SQL_ALLOWED)) expect(dynamic, fn).toContain(fn);
     const ownLimit = (table: string) => NOT_COUNTED[table]?.kind === "total-limit";
     const unbounded = [...written]
       .filter(([table]) => !covered.has(table) && !ownLimit(table) && !FUNCTION_WRITTEN[table])
-      .map(([table, fns]) => `${table} (written by ${fns.join(", ")})`);
+      .map(([table, w]) => `${table} (written by ${w.writers.join(", ")}; reached from ${w.roots.join(", ")})`);
     expect(unbounded, "tables written by member-callable server functions with no ceiling, limit trigger or reason").toEqual([]);
-    for (const [table, fns] of written) {
+    const src = (fn: string) => psql(`select prosrc from pg_proc where proname = '${fn}' and pronamespace = 'public'::regnamespace`);
+    // The text is present as a whole token: a cap of ">= 200" is not met by ">= 2000", nor "30" by "300".
+    const holds = (body: string, text: string) =>
+      new RegExp(`${/^\w/.test(text) ? "(?<!\\w)" : ""}${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${/\w$/.test(text) ? "(?!\\w)" : ""}`).test(body);
+    const uniqueKeys = (table: string) =>
+      psql(`
+        select string_agg(cols, ';') from (
+          select (select string_agg(a.attname, ',' order by k.n) from unnest(i.indkey) with ordinality k(attnum, n)
+                  join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum) as cols
+          from pg_index i where i.indrelid = 'public.${table}'::regclass and i.indisunique and i.indisvalid
+            and i.indpred is null and i.indexprs is null) u`).split(";");
+    for (const [table, { writers: fns, roots }] of written) {
       if (covered.has(table)) continue;
       const own = NOT_COUNTED[table];
       if (own?.kind === "total-limit") {
@@ -201,6 +302,7 @@ describe("member-insertable tables are bounded", () => {
       }
       const reason = FUNCTION_WRITTEN[table]!;
       if (reason.kind === "admin-only") {
+        // The guard sits in the function that writes, so it runs however that function is reached.
         for (const fn of fns) {
           const src = psql(`select prosrc from pg_proc where proname = '${fn}' and pronamespace = 'public'::regnamespace`).toLowerCase();
           const guard = src.indexOf("not public.is_admin()");
@@ -213,11 +315,39 @@ describe("member-insertable tables are bounded", () => {
           join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
           where i.indrelid = 'public.${table}'::regclass and i.indisprimary`);
         expect(pk, table).toBe("user_id");
-      } else {
-        // The only member-callable writer is the function named, and its body still holds the cap.
+      } else if (reason.kind === "capped-in-function") {
+        // The only function that writes it is the one named, reached only from the entry points listed, and its body
+        // still holds the cap.
         expect(fns, table).toEqual([reason.fn]);
-        const src = psql(`select prosrc from pg_proc where proname = '${reason.fn}' and pronamespace = 'public'::regnamespace`);
-        for (const cap of reason.caps) expect(src, `${table}: ${reason.fn}`).toContain(cap);
+        expect(roots, `${table}: entry points`).toEqual(reason.roots ?? [reason.fn]);
+        const body = src(reason.fn);
+        for (const cap of reason.caps) expect(holds(body, cap), `${table}: ${reason.fn} holds ${cap}`).toBe(true);
+        if (reason.alsoBounded) expect(covered.has(reason.alsoBounded), `${table}: ${reason.alsoBounded} has the ceiling`).toBe(true);
+        if (reason.unique) expect(uniqueKeys(table), `${table}: unique key`).toContain(reason.unique.join(","));
+        if (reason.constraint) expect(psql(`select count(*) from pg_constraint where conrelid = 'public.${table}'::regclass and pg_get_constraintdef(oid) = '${reason.constraint}' and convalidated`), `${table}: ${reason.constraint}`).toBe("1");
+      } else {
+        // unique-key: a unique index (not partial, plain columns) on exactly the columns named, written only by the
+        // functions named, reached only from the entry points listed; each named body still says what the reason relies
+        // on, and the helpers named stay out of members' reach (so a member cannot choose their arguments).
+        expect(fns, table).toEqual(reason.writers);
+        expect(roots, `${table}: entry points`).toEqual(reason.roots);
+        expect(uniqueKeys(table), `${table}: unique key`).toContain(reason.columns.join(","));
+        const count = (hay: string, needle: string) => hay.split(needle).length - 1;
+        for (const [fn, texts] of Object.entries(reason.contains)) {
+          const body = src(fn);
+          for (const text of texts) expect(holds(body, text), `${table}: ${fn} holds ${text}`).toBe(true);
+          // In an entry point, every call to a writer is one of the calls listed (no second call with other arguments).
+          if (reason.roots.includes(fn)) {
+            for (const writer of reason.writers) {
+              const listed = texts.filter((t) => t.includes(`${writer}(`)).reduce((n, t) => n + count(body, t), 0);
+              expect(count(body, `${writer}(`), `${table}: calls to ${writer} in ${fn}`).toBe(listed);
+            }
+          }
+        }
+        for (const root of reason.roots) expect(Object.keys(reason.contains), `${table}: ${root} says how it calls the writer`).toContain(root);
+        for (const fn of reason.notMemberCallable) {
+          expect(psql(`select bool_or(has_function_privilege('authenticated', oid, 'EXECUTE') or has_function_privilege('anon', oid, 'EXECUTE')) from pg_proc where proname = '${fn}' and pronamespace = 'public'::regnamespace`), `${table}: ${fn} is not member-callable`).toBe("f");
+        }
         if (reason.alsoBounded) expect(covered.has(reason.alsoBounded), `${table}: ${reason.alsoBounded} has the ceiling`).toBe(true);
       }
     }
@@ -228,43 +358,109 @@ describe("member-insertable tables are bounded", () => {
     }
   });
 
+  // The open-invite limit (migration 130's member_open_invite_limit trigger). Each case runs in one transaction that is
+  // rolled back; for the member's own requests the feature flag is switched on only inside it.
+  const DB = process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  const INVITE_TABLES = [
+    { table: "accountability_invites", flag: "accountability_partners", setup: (_u: TestUser) => "" },
+    { table: "friend_invites", flag: "friends_challenges", setup: (u: TestUser) => `insert into public.social_profiles (user_id, username) values ('${u.id}', 'inv_${u.id.slice(0, 8)}');` },
+  ];
+  const code = (u: TestUser, n: string) => `translate(upper(substr(md5('${u.id}' || ${n}), 1, 10)), '01IO', 'ABCD')`;
+  /** Runs `body` as the signed-in member after `setup` (run as the database owner), all rolled back. */
+  const asMember = (u: TestUser, flag: string, setup: string, body: string) =>
+    spawnSync("psql", [DB, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", `
+      begin;
+      update public.feature_flags set enabled = true where key = '${flag}';
+      ${setup}
+      select set_config('request.jwt.claims', json_build_object('sub', '${u.id}', 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      ${body}
+      rollback;`], { encoding: "utf8" });
+  const INVITE_LIMIT = /ERROR: {2}invite_limit: at most 5 open invites/;
+
   it("open invites stay at 5 even when one statement adds many (as a member, flag on, rolled back)", async (ctx) => {
     if (!available) ctx.skip();
     const u = await member("invite-bulk");
     // One bulk INSERT ... SELECT was evaluated against a single snapshot by the row-level security check, so it could
-    // add any number of open invites. Each table is tried in a transaction that is rolled back (the flag is switched on
-    // only inside it).
-    const code = (n: string) => `translate(upper(substr(md5('${u.id}' || ${n}), 1, 10)), '01IO', 'ABCD')`;
-    const attempt = (table: string, flag: string, extra = "") =>
-      spawnSync("psql", [process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", `
-        begin;
-        update public.feature_flags set enabled = true where key = '${flag}';
-        ${extra}
-        select set_config('request.jwt.claims', json_build_object('sub', '${u.id}', 'role', 'authenticated')::text, true);
-        set local role authenticated;
-        insert into public.${table} (inviter_id, code) select auth.uid(), ${code("g::text")} from generate_series(1, 200) g;
-        select 'kept ' || count(*) from public.${table} where inviter_id = auth.uid();
-        rollback;`], { encoding: "utf8" });
-    const acc = attempt("accountability_invites", "accountability_partners");
-    expect(acc.stdout, acc.stderr).not.toMatch(/kept/);
-    expect(acc.stderr).toMatch(/invite_limit/);
-    const fr = attempt("friend_invites", "friends_challenges", `insert into public.social_profiles (user_id, username) values ('${u.id}', 'inv_${u.id.slice(0, 8)}');`);
-    expect(fr.stdout, fr.stderr).not.toMatch(/kept/);
-    expect(fr.stderr).toMatch(/invite_limit/);
-    // Five open invites in one statement are fine; a sixth, alone, is refused.
-    const five = spawnSync("psql", [process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", `
-        begin;
-        update public.feature_flags set enabled = true where key = 'accountability_partners';
-        select set_config('request.jwt.claims', json_build_object('sub', '${u.id}', 'role', 'authenticated')::text, true);
-        set local role authenticated;
-        insert into public.accountability_invites (inviter_id, code) select auth.uid(), ${code("g::text")} from generate_series(1, 5) g;
-        select 'kept ' || count(*) from public.accountability_invites where inviter_id = auth.uid();
-        insert into public.accountability_invites (inviter_id, code) values (auth.uid(), ${code("'x'")});
-        rollback;`], { encoding: "utf8" });
-    expect(five.stdout).toContain("kept 5");
-    expect(five.stderr).toMatch(/invite_limit|row-level security/);
+    // add any number of open invites. The trigger counts again for every row, rows of the same statement included.
+    for (const { table, flag, setup } of INVITE_TABLES) {
+      const bulk = (n: number, then = "") =>
+        asMember(u, flag, setup(u), `
+          insert into public.${table} (inviter_id, code) select auth.uid(), ${code(u, "g::text")} from generate_series(1, ${n}) g;
+          select 'kept ' || count(*) from public.${table} where inviter_id = auth.uid();
+          ${then}`);
+      // 200, and exactly 6, in one statement from none open: refused whole, by the trigger.
+      for (const n of [200, 6]) {
+        const r = bulk(n);
+        expect(r.stdout, `${table} ${n}: ${r.stderr}`).not.toMatch(/kept/);
+        expect(r.stderr, `${table} ${n}`).toMatch(INVITE_LIMIT);
+      }
+      // Five in one statement are fine. A sixth, alone, is refused by the trigger: a BEFORE INSERT trigger runs before
+      // the row-level security check (which would refuse it too, with a different error).
+      const five = bulk(5, `insert into public.${table} (inviter_id, code) values (auth.uid(), ${code(u, "'x'")});`);
+      expect(five.stdout, `${table}: ${five.stderr}`).toContain("kept 5");
+      expect(five.stderr, table).toMatch(INVITE_LIMIT);
+      expect(five.stderr, table).not.toMatch(/row-level security/);
+    }
     expect((await svc.from("accountability_invites").select("id", { count: "exact", head: true }).eq("inviter_id", u.id)).count).toBe(0);
+    expect((await svc.from("friend_invites").select("id", { count: "exact", head: true }).eq("inviter_id", u.id)).count).toBe(0);
   });
+
+  it("only the member's own open invites count: used, expired and other members' invites do not (rolled back)", async (ctx) => {
+    if (!available) ctx.skip();
+    const u = await member("invite-own");
+    const other = await member("invite-other");
+    for (const { table, flag, setup } of INVITE_TABLES) {
+      // Five open invites of another member, five used and five expired of this member (written as the database owner).
+      const seed = `${setup(u)}
+        insert into public.${table} (inviter_id, code) select '${other.id}', ${code(other, "g::text")} from generate_series(1, 5) g;
+        insert into public.${table} (inviter_id, code, used_at) select '${u.id}', ${code(u, "'used' || g")}, now() from generate_series(1, 5) g;
+        insert into public.${table} (inviter_id, code, created_at, expires_at) select '${u.id}', ${code(u, "'old' || g")}, now() - interval '8 days', now() - interval '1 day' from generate_series(1, 5) g;`;
+      const r = asMember(u, flag, seed, `
+        insert into public.${table} (inviter_id, code) select auth.uid(), ${code(u, "g::text")} from generate_series(1, 5) g;
+        select 'open ' || count(*) from public.${table} where inviter_id = auth.uid() and used_at is null and expires_at > now();`);
+      expect(r.stderr, table).toBe("");
+      expect(r.stdout, table).toContain("open 5");
+    }
+  });
+
+  it("a new open invite takes an exclusive per-member lock, so a second request for the same member waits (rolled back)", async (ctx) => {
+    if (!available) ctx.skip();
+    const u = await member("invite-lock");
+    // In one session: after an insert, the transaction holds the advisory lock in exclusive mode (a shared lock would
+    // let two requests count at the same time).
+    const one = asMember(u, "accountability_partners", "", `
+      insert into public.accountability_invites (inviter_id, code) values (auth.uid(), ${code(u, "'one'")});
+      select 'locks ' || string_agg(mode, ',') from pg_locks where pid = pg_backend_pid() and locktype = 'advisory' and granted;`);
+    expect(one.stderr).toBe("");
+    expect(one.stdout).toContain("locks ExclusiveLock");
+    // Two sessions (as the database owner: the trigger applies to every writer). A holds an uncommitted invite; B's insert
+    // for the same member waits on the lock until its lock_timeout. Both are rolled back.
+    const app = `invite-lock-${u.id.slice(0, 8)}`;
+    const a = spawn("psql", [DB, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", `
+      begin;
+      insert into public.accountability_invites (inviter_id, code) values ('${u.id}', ${code(u, "'a'")});
+      select pg_sleep(4);
+      rollback;`], { env: { ...process.env, PGAPPNAME: app }, stdio: "ignore" });
+    const aDone = new Promise((resolve) => a.on("exit", resolve));
+    try {
+      const held = () => psql(`select count(*) from pg_locks l join pg_stat_activity s on s.pid = l.pid where s.application_name = '${app}' and l.locktype = 'advisory' and l.granted`);
+      for (let i = 0; i < 60 && held() !== "1"; i++) await new Promise((r) => setTimeout(r, 50));
+      expect(held()).toBe("1");
+      const b = spawnSync("psql", [DB, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", `
+        begin;
+        set local lock_timeout = '1s';
+        insert into public.accountability_invites (inviter_id, code) values ('${u.id}', ${code(u, "'b'")});
+        select 'not blocked';
+        rollback;`], { encoding: "utf8" });
+      expect(b.stdout).not.toContain("not blocked");
+      expect(b.stderr).toMatch(/lock timeout/);
+      expect(b.stderr).toContain("pg_advisory_xact_lock");
+    } finally {
+      await aDone;
+    }
+    expect((await svc.from("accountability_invites").select("id", { count: "exact", head: true }).eq("inviter_id", u.id)).count).toBe(0);
+  }, 20_000);
 
   it("starting reading journeys counts against the member's daily ceiling", async (ctx) => {
     if (!available) ctx.skip();

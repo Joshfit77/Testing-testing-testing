@@ -103,7 +103,9 @@ changed in block 115.
 | 127 | Data only (a privacy draft version row): only the migration record is checked here; `tests/unit/legal-versions-db.test.ts` checks the row against the app. |
 | 128 | `my_records_held` gives a sign-in event's IP address only when the member made the request. |
 | 129 | `member_daily_insert_ceiling_by_requester()` (counted against the requesting member, ceiling from the trigger argument) is not executable by API roles, and each of the 28 remaining member-writable tables has its trigger with its own ceiling. `daily_steps_day_range()` and its trigger keep new or moved step days from two years back to two days ahead. |
-| 130 | `member_open_invite_limit()` is not executable by API roles, and a row-level BEFORE INSERT trigger on `accountability_invites` and `friend_invites` keeps at most five open invites per member, rows of the same statement included. The invite tables, `faith_journeys`, `faith_journey_attempts` and `user_blocks` have the requester-based ceiling (500, 500, 500, 5,000 and 1,000 a day). |
+| 130 | `member_open_invite_limit()` is not executable by API roles, and a row-level BEFORE INSERT trigger on `accountability_invites` and `friend_invites` keeps at most five open invites per member, rows of the same statement included. A `body_match` line pins the limit
+of exactly 5, the exclusive per-member lock (`pg_advisory_xact_lock(`, not `_shared`) and the count of that member's own
+unused, unexpired invites. The invite tables, `faith_journeys`, `faith_journey_attempts` and `user_blocks` have the requester-based ceiling (500, 500, 500, 5,000 and 1,000 a day). |
 | pg_cron | Where pg_cron is installed, `faith-journeys-settle` exists and is active, runs in this database every 15 minutes (`*/15 * * * *`), and calls `public.faith_journeys_settle_due()`, which exists. If it is missing or wrong, the check **fails**. A failed last run, no run in 45 minutes, or no run recorded at all is a WARNING (the block then reads `NOT VERIFIED`): the job exists, but it is not shown to run. **Where pg_cron is not installed, the check is a WARNING saying the job is NOT verified.** It never reports a pass. (Migration 053 allows a database without pg_cron. Journeys then settle only on page load and check-in.) |
 | member AI | With `member_ai=off`, neither `ai_coach_public` (live AI coach for members) nor `biblical_ai` is on. A missing row counts as off, because the app treats these flags strictly. An information line shows the master switch `ai_coach`, `meal_photo`, the **number** of live AI testers with access, the emergency stop and any declared provider incident. The script only reads these switches and never changes them. |
 
@@ -116,7 +118,10 @@ The migration history is checked per migration as well. A migration whose object
   Whether a limit is enforced correctly, a budget is settled correctly or a policy admits exactly the right rows is
   proved by the integration tests against the local database, not by this script.
 - **Function bodies beyond markers.** A `body` check looks for named pieces of text in order, and text inside a
-  comment would also match. A `guard_first` check ignores comments and proves that the guard text comes before the
+  comment would also match. Because it matches substrings, it cannot tell `>= 5` from `>= 50` or a lock from its
+  `_shared` form. Where such a detail is the point of the check, a `body_match` line uses regular expressions (in
+  order, comments ignored) that end at a word boundary or at the next token. It is still text, not behaviour. A
+  `guard_first` check ignores comments and proves that the guard text comes before the
   first write statement it can recognise. It does not parse PL/pgSQL. It cannot see a write made by calling another
   function (`perform`, `select f()`) before the guard, and it does not prove that the guard's `if` really ends in the
   `raise`. It needs Postgres 15 or later (`regexp_instr`); on an older server the check fails with "could not check".
@@ -129,6 +134,13 @@ The migration history is checked per migration as well. A migration whose object
 - **The app's own settings.** Environment variables (for example `AI_GLOBAL_HARD_CAP_USD`, `READINESS_MEMBER_AI`, AI
   provider keys), the server-side live-AI gate, storage bucket settings, Auth settings and the deployed code version are
   outside the database. `GET /api/health/ready` checks the deployment side (`docs/operations/ALERT_RULES.md`).
+- **Isolation level.** The open-invite limit (migration 130) takes a per-member lock and then counts that member's
+  open invites. That serializes two requests for the same member only under READ COMMITTED, where the count after the
+  lock wait sees the other request's committed rows. READ COMMITTED is Postgres's and PostgREST's default. Members
+  cannot choose another level through the API, and the app's server code does not set one. Under REPEATABLE READ or
+  SERIALIZABLE the count would use the snapshot taken before the wait. Any future server code that opens its own
+  transaction at a stricter level and inserts invites must not rely on this limit. This is reasoned from how Postgres
+  takes snapshots; the two-session test in `member-insert-ceiling-coverage.test.ts` runs under READ COMMITTED only.
 - **The future.** A pg_cron job that exists and is active can still fail on its next run. The readiness route and the
   stale-job alert watch that.
 - **Databases without pg_cron.** The scheduled job is reported as not verified and nothing more.

@@ -163,6 +163,10 @@ from (
 --   function_absent schema.fn(argtypes)              does NOT exist (an old signature a later migration dropped)
 --   returns         schema.fn(argtypes)              its result type contains each text
 --   body            schema.fn(argtypes)              its source contains each text, IN THIS ORDER
+--   body_match      schema.fn(argtypes)              its source, comments ignored, matches each regular expression
+--                                                    (Postgres syntax, case-sensitive), IN THIS ORDER; for a number or
+--                                                    a name that must not be widened, e.g. "v_open >= 5 then" (not 50)
+--                                                    or "pg_advisory_xact_lock\(" (not _shared)
 --   guard_first     schema.fn(argtypes)              "<guard> && <texts that follow it>": the guard text and then the
 --                                                    texts, in order, all come BEFORE the first write in the body
 --                                                    (insert into / update .. set / delete from / merge into /
@@ -733,12 +737,15 @@ $spec$, false) is not null as ok \gset verify_spec_
 
 -- ------------------------ Migration 130: open invites stay at five; invites, journeys and blocks get the daily ceiling
 -- The open-invite limit is a row-level trigger, so rows added earlier in the same statement are counted. The ceiling
--- on journeys, attempts and blocks counts rows that member-callable server functions write for the member.
+-- on journeys, attempts and blocks counts rows that member-callable server functions write for the member. The
+-- body_match line pins what a substring check would let widen: the limit of exactly 5, the exclusive (not _shared)
+-- per-member lock, and the count of that member's own open invites.
 select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
 130 | migration       | 20261213000130
 130 | function        | public.member_open_invite_limit() | security_definer volatile search_path=""
 130 | no_execute      | public.member_open_invite_limit() | public,anon,authenticated
 130 | body            | public.member_open_invite_limit() | new.used_at is not null or new.expires_at <= now() && pg_advisory_xact_lock && from public.accountability_invites i && from public.friend_invites i && v_open >= 5 && raise exception 'invite_limit
+130 | body_match      | public.member_open_invite_limit() | \mif new\.used_at is not null or new\.expires_at <= now\(\) then\s+return new; && \mperform pg_catalog\.pg_advisory_xact_lock\(pg_catalog\.hashtextextended\('open_invites:' \|\| tg_table_name \|\| ':' \|\| new\.inviter_id::text, 0\)\); && \mfrom public\.accountability_invites i\s+where i\.inviter_id = new\.inviter_id and i\.used_at is null and i\.expires_at > now\(\); && \mfrom public\.friend_invites i\s+where i\.inviter_id = new\.inviter_id and i\.used_at is null and i\.expires_at > now\(\); && \mif v_open >= 5 then\s+raise exception 'invite_limit: at most 5 open invites'
 130 | trigger         | public.accountability_invites.accountability_invites_open_limit | public.member_open_invite_limit() && BEFORE INSERT && FOR EACH ROW
 130 | trigger         | public.friend_invites.friend_invites_open_limit | public.member_open_invite_limit() && BEFORE INSERT && FOR EACH ROW
 130 | trigger         | public.accountability_invites.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('500')
@@ -926,7 +933,7 @@ begin
         if to_regprocedure(v_target) is not null then
           v_status := 'FAILED'; v_why := 'still exists (a later migration drops it)';
         end if;
-      elsif v_kind in ('function', 'returns', 'body', 'guard_first', 'execute', 'no_execute') then
+      elsif v_kind in ('function', 'returns', 'body', 'body_match', 'guard_first', 'execute', 'no_execute') then
         v_fn := to_regprocedure(v_target);
         if v_fn is null then
           v_status := 'FAILED'; v_why := 'function missing (or its argument types differ)';
@@ -986,6 +993,23 @@ begin
               exit;
             end if;
             v_from := v_from + v_pos - 1 + length(v_item);
+          end loop;
+        elsif v_kind = 'body_match' then
+          -- Comments removed, so a pattern inside a comment does not count.
+          select regexp_replace(regexp_replace(p.prosrc, '/\*.*?\*/', ' ', 'g'), '--[^\n]*', '', 'g') into v_text
+            from pg_proc p where p.oid = v_fn;
+          v_from := 1;
+          if array_length(v_needles, 1) is null then
+            v_status := 'FAILED'; v_why := 'expectation must name a pattern';
+          end if;
+          foreach v_item in array coalesce(v_needles, '{}'::text[]) loop
+            -- The position just after the match, so the next pattern is looked for after it.
+            v_pos := regexp_instr(v_text, v_item, v_from, 1, 1);
+            if v_pos = 0 then
+              v_status := 'FAILED'; v_why := format('body does not match (in this order): %s', v_item);
+              exit;
+            end if;
+            v_from := v_pos;
           end loop;
         else
           foreach v_role in array regexp_split_to_array(v_expect, '\s*,\s*') loop

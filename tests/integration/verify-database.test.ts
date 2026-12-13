@@ -88,7 +88,10 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
     const r = runScript();
     expect(r.stderr).not.toMatch(/ERROR/);
     expect(r.status, r.stderr).toBe(0);
-    const blocks = ["base (001-105)", ...Array.from({ length: 130 - 106 + 1 }, (_, i) => String(106 + i)), "member AI"];
+    // A summary row for every migration block from 106 to the newest migration file (as the static test reads them).
+    const newest = Math.max(...readdirSync(path.resolve(__dirname, "../../supabase/migrations")).filter((f) => /^\d{14}_.*\.sql$/.test(f)).map((f) => Number(f.slice(11, 14))));
+    expect(newest).toBeGreaterThanOrEqual(130);
+    const blocks = ["base (001-105)", ...Array.from({ length: newest - 106 + 1 }, (_, i) => String(106 + i)), "member AI"];
     if (cronRunVerified()) {
       // Nothing unverified, so the PASS line carries no "NOT verified" count.
       expect(r.stdout).toMatch(/PASS: \d+ checks ok\. Read only: nothing was changed\./);
@@ -124,6 +127,8 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
       ["probe | function_absent | public.claim_ai_request(uuid,uuid,uuid,integer)", "still exists"],
       ["probe | returns | public.ai_failure_incident() | boolean", "returns text"],
       ["probe | body | public.admin_set_ai_emergency_stop(boolean,text) | insert into public.ai_budget_settings_audit && not public.is_admin()", "body lacks (in this order): not public.is_admin()"],
+      // The real body says "if v_open >= 5 then": a pattern for 50 must not match it as a substring check would.
+      ["probe | body_match | public.member_open_invite_limit() | v_open >= 50\\M", "body does not match (in this order): v_open >= 50\\M"],
       // The real function writes (insert into public.ai_budget_settings (id)) before its audit insert.
       ["probe | guard_first | public.admin_set_ai_emergency_stop(boolean,text) | not public.is_admin() && insert into public.ai_budget_settings_audit", "a write comes before insert into public.ai_budget_settings_audit: insert into public.ai_budget_settings (id)"],
       ["probe | guard_first | public.admin_set_ai_emergency_stop(boolean,text) | verify_no_such_guard()", "guard missing (in this order): verify_no_such_guard()"],
@@ -286,6 +291,40 @@ describe.skipIf(!available)("verify-database.sql checker in a scratch database",
     expect(lines[1]).toMatch(/\tguard_first public\.verify_guard_late\(\) .*\tFAILED\ta write comes before not public\.is_admin\(\): insert into public\.verify_t values \(1\)/);
     expect(lines[2]).toMatch(/\tguard_first public\.verify_guard_ok\(\) .*\tok\t$/);
     expect(lines[3]).toMatch(/\tguard_first public\.verify_guard_commented\(\) .*\tFAILED\tguard missing \(in this order\): not public\.is_admin\(\)/);
+  });
+
+  it("body_match pins a number or a name that a substring body check lets widen, and ignores comments", () => {
+    const setup = psql(
+      [
+        "create function public.verify_limit_5() returns void language plpgsql as $f$ declare v_open int := 0; begin perform pg_catalog.pg_advisory_xact_lock(1); if v_open >= 5 then raise exception 'limit'; end if; end $f$;",
+        // Widened: a limit of 50 and a shared lock. Every substring the body check looks for is still there.
+        "create function public.verify_limit_50() returns void language plpgsql as $f$ declare v_open int := 0; begin perform pg_catalog.pg_advisory_xact_lock_shared(1); if v_open >= 50 then raise exception 'limit'; end if; end $f$;",
+        // The right text only inside a comment.
+        "create function public.verify_limit_comment() returns void language plpgsql as $f$ declare v_open int := 0; begin /* perform pg_catalog.pg_advisory_xact_lock(1); if v_open >= 5 then */ null; end $f$;",
+      ].join("\n"),
+      scratchUrl,
+    );
+    expect(setup.status, setup.stderr).toBe(0);
+    const patterns = "\\mpg_catalog\\.pg_advisory_xact_lock\\(1\\); && \\mif v_open >= 5 then";
+    const lines = runChecker(
+      [
+        "b | body | public.verify_limit_50() | pg_advisory_xact_lock && v_open >= 5",
+        `b | body_match | public.verify_limit_5() | ${patterns}`,
+        `b | body_match | public.verify_limit_50() | ${patterns}`,
+        `b | body_match | public.verify_limit_comment() | ${patterns}`,
+        "b | body_match | public.verify_limit_5() | \\mif v_open >= 5 then && pg_advisory_xact_lock",
+        "b | body_match | public.verify_limit_5() |",
+      ].join("\n"),
+    );
+    expect(lines).toHaveLength(6);
+    // The substring check passes the widened function: that is why body_match exists.
+    expect(lines[0]).toMatch(/\tbody public\.verify_limit_50\(\) .*\tok\t$/);
+    expect(lines[1]).toMatch(/\tbody_match public\.verify_limit_5\(\) .*\tok\t$/);
+    expect(lines[2]).toMatch(/\tbody_match public\.verify_limit_50\(\) .*\tFAILED\tbody does not match \(in this order\): \\mpg_catalog\\\.pg_advisory_xact_lock\\\(1\\\);$/);
+    expect(lines[3]).toMatch(/\tbody_match public\.verify_limit_comment\(\) .*\tFAILED\tbody does not match/);
+    // In order: the lock comes before the limit in the body, so asking for it after the limit fails.
+    expect(lines[4]).toMatch(/\tFAILED\tbody does not match \(in this order\): pg_advisory_xact_lock$/);
+    expect(lines[5]).toMatch(/\tFAILED\texpectation must name a pattern$/);
   });
 
   it("a pg_cron job that has never run, last failed or ran too long ago is a warning, not ok (stand-in job tables)", () => {
