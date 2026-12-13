@@ -59,6 +59,10 @@ const MEMBER_CALLABLE = [
   // Migration 114: declare or end a provider incident for failed AI requests; same administrator check, bounded and
   // audited (tests/integration/ai-failed-request-protection.test.ts).
   "admin_set_ai_failure_incident",
+  // Migration 134: approve or stop founder live AI testing; refuse anyone but an administrator (is_admin, with aal2)
+  // inside, bounded by the table's checks and audited (tests/integration/founder-ai-test-db.test.ts).
+  "admin_approve_founder_ai_test",
+  "admin_revoke_founder_ai_test",
   "admin_usage_metrics",
   "admin_user_reports",
   // Migration 100: aggregate Biblical AI figures; refuses anyone but an administrator (is_admin, with aal2) inside.
@@ -82,6 +86,10 @@ const MEMBER_CALLABLE = [
   "faith_journey_settle_mine",
   "faith_journey_undo",
   "faith_journey_zone_at",
+  // Migration 134: founder live AI testing. Both identify the caller from their own JWT (auth.uid(), is_admin() with
+  // aal2) and take no user id; a member gets "not eligible" from the ticket (nothing written) and no figures from status.
+  "founder_ai_test_status",
+  "founder_ai_test_ticket",
   "friend_profile",
   "friends_can_invite",
   "friends_enabled",
@@ -180,6 +188,12 @@ describe.skipIf(!available)("database functions reachable through the public API
       ["reserve_bible_ai_usage", { p_user_id: member.id, p_per_minute: 100_000, p_daily: 100_000, p_monthly: 100_000 }],
       ["finalize_ai_usage", { p_usage_id: id, p_model: "x", p_input_tokens: 0, p_output_tokens: 0, p_cost_micros: 0 }],
       ["release_ai_usage", { p_usage_id: id, p_charge_micros: 0 }],
+      // Migration 134: founder live AI testing's server-only functions.
+      ["reserve_founder_ai_test", { p_ticket: id, p_user: member.id, p_assistant: "coach", p_kind: "chat", p_tier: "smart", p_per_minute: 100_000, p_global_budget_micros: 1_000_000_000_000, p_max_inflight_user: 1000, p_max_inflight_global: 100_000, p_inflight_seconds: 180, p_global_daily_budget_micros: 1_000_000_000_000, p_route_reason: "feature", p_deployment_ceiling_micros: 25_000_000 }],
+      ["release_founder_ai_test", { p_usage_id: id, p_charge_micros: 0, p_failure_kind: "timeout" }],
+      ["founder_ai_test_totals", {}],
+      ["founder_ai_test_hold", { p_kind: "chat", p_tier: "smart" }],
+      ["founder_ai_test_usd", { p_micros: 1 }],
       ["ai_budget_check", { p_global_budget_micros: 1 }],
       ["ai_budget_settle", { p_month: now.slice(0, 8) + "01", p_held: 0, p_cost: 0 }],
       ["activation_record", { p_user: other.id, p_event: "workout_completed", p_client: id, p_at: now, p_source: "server" }],

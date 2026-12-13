@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 122 as passed,
-         (select count(*)::text || ' applied; expected at least 122 (through 133)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 123 as passed,
+         (select count(*)::text || ' applied; expected at least 123 (through 134)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -798,16 +798,77 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 133 | trigger         | public.workout_sessions.workout_sessions_activation_write | public.activation_on_workout_write() && AFTER INSERT OR UPDATE OF status, draft ON public.workout_sessions && FOR EACH ROW
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- ------------------------------------------- Migration 134: founder-only live AI testing with approved spending caps
+-- Approvals and the money-only request ledger: readable by administrators only, never written by a session; tickets
+-- are unreadable; the reservation, release, totals and hold are server-only; the ticket and status functions identify
+-- the caller from their JWT; the approve and revoke functions check is_admin() first. The holds and the cap checks are
+-- pinned by body lines; the settlement triggers fire only for founder rows.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+134 | migration       | 20261214000134
+134 | table           | public.founder_ai_test_approvals
+134 | rls             | public.founder_ai_test_approvals
+134 | policy_count    | public.founder_ai_test_approvals | 1
+134 | policy          | public.founder_ai_test_approvals.founder_ai_test_approvals_admin_read | SELECT to authenticated && SELECT is_admin()
+134 | no_write_policy | public.founder_ai_test_approvals
+134 | no_grant        | public.founder_ai_test_approvals | public,anon: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+134 | no_grant        | public.founder_ai_test_approvals | authenticated: INSERT,UPDATE,DELETE,TRUNCATE
+134 | constraint      | public.founder_ai_test_approvals.founder_ai_test_approvals_total_cap_micros_check | 650000 && 25000000
+134 | constraint      | public.founder_ai_test_approvals.founder_ai_test_approvals_daily_cap_micros_check | 650000 && 10000000
+134 | constraint      | public.founder_ai_test_approvals.founder_ai_test_approvals_daily_within_total | daily_cap_micros <= total_cap_micros
+134 | constraint      | public.founder_ai_test_approvals.founder_ai_test_approvals_expiry | expires_at > approved_at && '90 days'
+134 | trigger         | public.founder_ai_test_approvals.founder_ai_test_approvals_append_only | public.founder_ai_test_approvals_append_only() && BEFORE DELETE OR UPDATE
+134 | table           | public.founder_ai_test_requests
+134 | rls             | public.founder_ai_test_requests
+134 | policy_count    | public.founder_ai_test_requests | 1
+134 | policy          | public.founder_ai_test_requests.founder_ai_test_requests_admin_read | SELECT to authenticated && SELECT is_admin()
+134 | no_write_policy | public.founder_ai_test_requests
+134 | no_grant        | public.founder_ai_test_requests | public,anon: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+134 | no_grant        | public.founder_ai_test_requests | authenticated: INSERT,UPDATE,DELETE,TRUNCATE
+134 | column          | public.founder_ai_test_requests.held_micros | bigint not null
+134 | constraint      | public.founder_ai_test_requests.founder_ai_test_requests_user_id_fkey | REFERENCES auth.users(id) && ON DELETE SET NULL
+134 | trigger         | public.founder_ai_test_requests.founder_ai_test_requests_guard | public.founder_ai_test_requests_guard() && BEFORE DELETE OR UPDATE
+134 | table           | public.founder_ai_test_tickets
+134 | rls             | public.founder_ai_test_tickets
+134 | policy_count    | public.founder_ai_test_tickets | 0
+134 | no_grant        | public.founder_ai_test_tickets | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+134 | column          | public.ai_usage_events.founder_test | boolean not null
+134 | default         | public.ai_usage_events.founder_test | false
+134 | function        | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | security_definer search_path=public
+134 | no_execute      | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | public,anon,authenticated
+134 | execute         | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | service_role
+134 | body            | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | founder_test_assistant && delete from public.founder_ai_test_tickets && pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0)) && founder_test_inert && founder_test_not_approved && founder_test_total_cap && founder_test_daily_cap && public.reserve_ai_usage( && set founder_test = true
+134 | function        | public.release_founder_ai_test(uuid,bigint,text) | security_definer search_path=public
+134 | no_execute      | public.release_founder_ai_test(uuid,bigint,text) | public,anon,authenticated
+134 | function        | public.founder_ai_test_totals() | security_definer search_path=public
+134 | no_execute      | public.founder_ai_test_totals() | public,anon,authenticated
+134 | no_execute      | public.founder_ai_test_hold(text,text) | public,anon,authenticated
+134 | body            | public.founder_ai_test_hold(text,text) | 300000 && 30000 && 650000
+134 | no_execute      | public.founder_ai_test_ineligible_reason() | public,anon,authenticated
+134 | body            | public.founder_ai_test_ineligible_reason() | auth.uid() && public.is_admin() && public.ai_live_testers && raw_app_meta_data ->> 'demo'
+134 | function        | public.founder_ai_test_ticket() | security_definer search_path=public
+134 | no_execute      | public.founder_ai_test_ticket() | public,anon
+134 | function        | public.founder_ai_test_status() | security_definer search_path=public
+134 | no_execute      | public.founder_ai_test_status() | public,anon
+134 | function        | public.admin_approve_founder_ai_test(numeric,numeric,date,text) | security_definer search_path=public
+134 | no_execute      | public.admin_approve_founder_ai_test(numeric,numeric,date,text) | public,anon
+134 | guard_first     | public.admin_approve_founder_ai_test(numeric,numeric,date,text) | if not public.is_admin() then && raise exception
+134 | function        | public.admin_revoke_founder_ai_test(text) | security_definer search_path=public
+134 | no_execute      | public.admin_revoke_founder_ai_test(text) | public,anon
+134 | guard_first     | public.admin_revoke_founder_ai_test(text) | if not public.is_admin() then && raise exception
+134 | trigger         | public.ai_usage_events.ai_usage_events_founder_settle | public.founder_ai_test_settle_on_update() && AFTER UPDATE && founder_test
+134 | trigger         | public.ai_usage_events.ai_usage_events_founder_delete | public.founder_ai_test_settle_on_delete() && BEFORE DELETE && founder_test
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 134 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 135 (and later) go here, one block each, in the same form:
 --
---   -- ------------------------------------------------------------------------- Migration 134: <what it does>
+--   -- ------------------------------------------------------------------------- Migration 135: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   134 | migration       | 2026MMDD000134
---   134 | column          | public.<table>.<column> | <type> not null
---   134 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   134 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   134 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   135 | migration       | 2026MMDD000135
+--   135 | column          | public.<table>.<column> | <type> not null
+--   135 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   135 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   135 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.

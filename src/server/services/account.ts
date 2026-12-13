@@ -164,6 +164,12 @@ export const NOT_EXPORTED: Record<string, string> = {
     "Staff allow-list of accounts that get answers from the real AI provider while live AI is closed to members: an administrator's note and an optional end date. Not readable by members; deleted with the account. The member's own entry (note, end date, when added; not who added it) is exported under records_about_you.",
   sandbox_testers:
     "Staff allow-list that lets an account's free App Store / Google Play sandbox (test) purchases count: an administrator's note and an optional end date. Not readable by members; deleted with the account. The member's own entry (note, end date, when added; not who added it) is exported under records_about_you.",
+  founder_ai_test_approvals:
+    "Administrators' record of the dollar caps approved for founder-only live AI testing (append-only); approved_by and revoked_by are set to null when that admin is deleted. Not data the member provided.",
+  founder_ai_test_requests:
+    "Spend ledger for founder-only live AI testing (staff accounts only): the cost held and charged per request, with no question or answer text. Kept so the approved caps stay accurate; user_id is set to null when the account is deleted. The requests themselves are exported as ai_usage_events.",
+  founder_ai_test_tickets:
+    "Short-lived (60-second) single-use permission for one founder live AI test request; deleted with the account. Not data the member provided.",
 };
 
 export async function exportUserData(supabase: SupabaseClient, userId: string, email: string | undefined) {

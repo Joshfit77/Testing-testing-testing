@@ -104,6 +104,7 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
   const auditIds: string[] = [];
   // The AI budget settings row as it was before the test touched its updated_by (null: there was no row).
   let priorBudgetSettings: { updated_by: string | null } | null = null;
+  let founderApprovalId = "";
   const ipOnlyKey = `signup:ip:${hashKey(`203.0.113.${Math.floor(Math.random() * 250)}`)}:${Date.now()}`;
 
   const fks = available ? userForeignKeys() : [];
@@ -261,6 +262,21 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
       if (error) throw error;
     }
     await seed("ai_budget_settings_audit", { changed_by: u, action: "settings", new_values: { closure: true }, reason: "account deletion closure test" });
+    // Founder live AI testing (migration 134): an approval the member (an administrator) made and revoked, a request on
+    // it, and a ticket. The approval and the request are kept with the account columns nulled; the ticket goes.
+    const founderApproval = await seed("founder_ai_test_approvals", {
+      approved_by: u,
+      total_cap_micros: 650000,
+      daily_cap_micros: 650000,
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      statement: "Closure test approval, revoked at once",
+      revoked_at: new Date().toISOString(),
+      revoked_by: u,
+      revoke_reason: "closure test",
+    });
+    founderApprovalId = founderApproval.id!;
+    await seed("founder_ai_test_requests", { approval_id: founderApprovalId, user_id: u, assistant: "coach", kind: "chat", tier: "fast", held_micros: 30000 });
+    await seed("founder_ai_test_tickets", { user_id: u, expires_at: new Date(Date.now() + 60_000).toISOString() });
     await seed("faith_daily_goals", { user_id: u, goal_date: todayUtc, kind: "fitness" });
     // Started today: the every-15-minutes settle job (faith-journeys-settle) has nothing to settle, so it can't add an
     // attempt between this test's before/after row counts (a journey with missed days got a second attempt mid-test).
@@ -374,6 +390,9 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
 
   afterAll(async () => {
     if (auditIds.length) await svc.from("admin_audit_logs").delete().in("id", auditIds);
+    // Founder testing rows are kept by triggers; this test's own rows are removed with triggers off.
+    if (founderApprovalId)
+      sql(`set session_replication_role = replica; delete from public.founder_ai_test_requests where approval_id = ${lit(founderApprovalId)}::uuid; delete from public.founder_ai_test_approvals where id = ${lit(founderApprovalId)}::uuid;`);
     await svc.from("biblical_ai_source_audit").delete().eq("source_slug", "closure-test-source");
     await svc.from("biblical_ai_sources").delete().eq("slug", "closure-test-source");
     if (priorBudgetSettings) await svc.from("ai_budget_settings").update({ updated_by: priorBudgetSettings.updated_by }).eq("id", true);
@@ -391,7 +410,18 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     expect(publicFks.filter((f) => f.onDelete !== "cascade" && f.onDelete !== "set null").map((f) => `${f.table}.${f.column} ${f.onDelete}`)).toEqual([]);
     // Only the staff-side columns are nulled; everything else cascades.
     expect(publicFks.filter((f) => f.onDelete === "set null").map((f) => `${f.table}.${f.column}`).sort()).toEqual(
-      ["admin_audit_logs.actor_id", "ai_budget_settings.updated_by", "ai_budget_settings_audit.changed_by", "ai_live_testers.added_by", "biblical_ai_source_audit.changed_by", "biblical_ai_sources.updated_by", "sandbox_testers.added_by"].sort(),
+      [
+        "admin_audit_logs.actor_id",
+        "ai_budget_settings.updated_by",
+        "ai_budget_settings_audit.changed_by",
+        "ai_live_testers.added_by",
+        "biblical_ai_source_audit.changed_by",
+        "biblical_ai_sources.updated_by",
+        "founder_ai_test_approvals.approved_by",
+        "founder_ai_test_approvals.revoked_by",
+        "founder_ai_test_requests.user_id",
+        "sandbox_testers.added_by",
+      ].sort(),
     );
     const withFk = new Set(publicFks.map((f) => f.table));
     const without = sql(`select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by 1`)
@@ -491,6 +521,9 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     // The other admin's sandbox entry, which the member added, stays with added_by nulled.
     expect(sql(`select note, coalesce(added_by::text, 'null') from public.sandbox_testers where user_id = ${lit(otherAdmin.id)}::uuid`)).toEqual([["Closure: enrolled by the member", "null"]]);
     expect(sql(`select note, coalesce(added_by::text, 'null') from public.ai_live_testers where user_id = ${lit(otherAdmin.id)}::uuid`)).toEqual([["Closure: enrolled by the member", "null"]]);
+    // The founder testing approval and its spend row stay, naming nobody.
+    expect(sql(`select coalesce(approved_by::text, 'null'), coalesce(revoked_by::text, 'null') from public.founder_ai_test_approvals where id = ${lit(founderApprovalId)}::uuid`)).toEqual([["null", "null"]]);
+    expect(sql(`select coalesce(user_id::text, 'null'), held_micros from public.founder_ai_test_requests where approval_id = ${lit(founderApprovalId)}::uuid`)).toEqual([["null", "30000"]]);
   });
 
   it("finds the member's ID, email or hashed email nowhere except the two documented logs", () => {

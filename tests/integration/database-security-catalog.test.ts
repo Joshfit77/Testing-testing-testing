@@ -75,7 +75,9 @@ describe.skipIf(!available)("database security invariants (live catalog)", () =>
     // library rows and members' own rows (foods, programs), the admin part is limited to rows with no owner.
     // user_reports: administrators review the reports members send about each other (Friends, migration 091).
     // ai_budget_settings(_audit): the app-wide AI budget settings and their audit, read-only to admins (migration 112).
-    const ADMIN_SCOPE = ["admin_audit_logs", "ai_budget_settings", "ai_budget_settings_audit", "content_items", "exercise_alternatives", "exercise_media", "exercises", "feature_flags", "foods", "objects", "program_categories", "training_programs", "user_reports"];
+    // founder_ai_test_approvals / _requests: founder live AI testing's approvals and its money-only request ledger, read-only
+    // to admins (migration 134).
+    const ADMIN_SCOPE = ["admin_audit_logs", "ai_budget_settings", "ai_budget_settings_audit", "content_items", "exercise_alternatives", "exercise_media", "exercises", "feature_flags", "foods", "founder_ai_test_approvals", "founder_ai_test_requests", "objects", "program_categories", "training_programs", "user_reports"];
     const rows = sql(`
       select tablename, coalesce(qual, '') || ' ' || coalesce(with_check, '') from pg_policies
       where schemaname in ('public', 'storage') and (qual ilike '%is_admin%' or with_check ilike '%is_admin%')`);
