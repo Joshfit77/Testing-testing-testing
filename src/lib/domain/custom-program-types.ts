@@ -3,7 +3,7 @@
  * from custom-programs.ts (the generator, about 120 KB gzipped once bundled) so screens that only need these settings,
  * such as onboarding, do not ship the generator to the browser. custom-programs.ts re-exports everything here.
  */
-import type { Difficulty, PrimaryGoal, ProgramType } from "./types";
+import type { PrimaryGoal, ProgramType } from "./types";
 
 export const CUSTOM_PROGRAM_TYPES = [
   "strength",

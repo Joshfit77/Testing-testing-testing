@@ -85,8 +85,11 @@ describe("the help line reads the crisis rules unnarrowed", () => {
   // (every quotation re-read the whole message before it; every "kms" re-read its sentence; every medical sign re-read
   // its sentence; and each check normalised the message again). Each of the four checks must read 8000 characters of
   // either in under 400 ms, and 32000 characters in under 1600 ms (four times the text, four times the time: a check
-  // whose cost grows with the square of the length takes sixteen times as long). Each check is timed once, on a text it
-  // has not read before.
+  // whose cost grows with the square of the length takes sixteen times as long). Each check first reads a short warm-up
+  // text, then is timed on three texts it has not read before, and the fastest of the three must be under the limit. A
+  // check that really is slow is slow all three times; one slow reading caused by a busy shared machine no longer fails
+  // the test (a CI run failed at 437 ms with this check at about 30 ms locally, every other test file also running a
+  // third slower than on the run before).
   const fourChecks: [string, (t: string) => unknown][] = [
     ["coach", (t) => screenCoachMessage(t)],
     ["crisisKind", (t) => crisisKind(t)],
@@ -100,10 +103,14 @@ describe("the help line reads the crisis rules unnarrowed", () => {
     ["'a' ", 32000, 1600],
   ] as const)("reads %j repeated to %i characters in under %i ms in each of the four checks", (unit, length, limit) => {
     for (const [name, check] of fourChecks) {
-      const t = `${name} ${unit.repeat(length / unit.length)}`.slice(0, length);
-      const start = performance.now();
-      check(t);
-      const ms = performance.now() - start;
+      check(`warm-up ${name} ${unit.repeat(50)}`);
+      let ms = Infinity;
+      for (let k = 0; k < 3; k++) {
+        const t = `${name} ${k} ${unit.repeat(length / unit.length)}`.slice(0, length);
+        const start = performance.now();
+        check(t);
+        ms = Math.min(ms, performance.now() - start);
+      }
       if (process.env.CRISIS_TIMING) console.log(unit, length, name, Math.round(ms));
       expect(ms, name).toBeLessThan(limit);
     }
