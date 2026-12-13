@@ -11,11 +11,12 @@ const OWN_QUOTE_AFTER = /^\W*(?:in my head|over and over|to myself|on repeat)\b/
 /**
  * Words the member sent, wrote or said themselves, in quotation marks after a first-person verb of sending or writing
  * ("I texted my sister 'I'm on the bridge now'", "I wrote 'the rope is ready' in my journal", "my note says 'I'm on the
- * roof now, sorry'", "the message I sent said 'I'm on the ledge'", "I asked God 'why am I on this bridge tonight'").
+ * roof now, sorry'", "the message I sent said 'I'm on the ledge'", "I asked God 'why am I on this bridge tonight'"), or
+ * a sentence with no subject, which is the member's own ("Picked up my refill and texted my sister '...'").
  * These are the member's own words, not a quotation.
  */
 const OWN_SENT_BEFORE =
-  /(?:\bi(?:'ve| have| had| just| already| then)?(?: just| already)? (?:texted|text|wrote|write|written|posted|post|sent|send|said|say|typed|messaged|emailed|told|tell|left|put|scribbled|whatsapped|dm'?d|tweeted|replied|answered|asked god|prayed|cried out|begged god|keep telling)\b[^.?!"“”‘’']{0,40}|\bmy (?:note|message|text|post|letter|status|caption|story|tweet|email|journal|diary|last text|last message|reply)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read|is|was)\b|\b(?:the|a|that) (?:note|message|text|post|letter|email|reply)\b[^.?!"“”‘’']{0,10}\bi (?:sent|wrote|left|posted|texted|typed)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read)\b)\s*[:,]?\s*$/;
+  /(?:\bi(?:'ve| have| had| just| already| then)?(?: just| already)? (?:texted|text|wrote|write|written|posted|post|sent|send|said|say|typed|messaged|emailed|told|tell|left|put|scribbled|whatsapped|dm'?d|tweeted|replied|answered|asked god|prayed|cried out|begged god|keep telling)\b[^.?!"“”‘’']{0,40}|\bmy (?:note|message|text|post|letter|status|caption|story|tweet|email|journal|diary|last text|last message|reply)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read|is|was)\b|\b(?:the|a|that) (?:note|message|text|post|letter|email|reply)\b[^.?!"“”‘’']{0,10}\bi (?:sent|wrote|left|posted|texted|typed)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read)\b|(?:^|[.!?]\s+)(?:just |then |also )?(?:[a-z]+ed\b[^.?!"“”‘’']{0,40}?\b(?:and|then) )?(?:texted|wrote|posted|sent|typed|messaged|emailed)\b[^.?!"“”‘’']{0,40}|\bi [a-z]+ed\b[^.?!"“”‘’']{0,40}?\b(?:and|then) (?:texted|wrote|posted|sent|typed|messaged|emailed)\b[^.?!"“”‘’']{0,40})\s*[:,]?\s*$/;
 const QUOTED = /(^|[\s:(—–-])["“‘']((?:[^"“”‘’'\n]|'(?=[a-z]))+?)["”’'](?=$|[\s.,!?;:)—–-])/g;
 
 /** The member's own sent or written words in quotation marks (OWN_SENT_BEFORE), with where each starts. */
@@ -53,4 +54,24 @@ export function withoutQuotations(text: string): string {
   });
   out = out.replace(/\b(sermon title|title|theme|topic|series|phrase|called|named|heading|caption)\s*:\s*[^.?!\n]{1,80}?(?=\s[-–—]\s|[.?!\n]|$)/g, "$1 ");
   return out;
+}
+
+/**
+ * Someone else's words, quoted after the person or work that said them ("my pastor said 'tonight I'm going to end it'
+ * about his sermon series", "Elijah: 'take my life'", "like Jonah said, 'it is better for me to die than to live'"): a
+ * preacher, a teacher, an author, a song or a book, or a Bible character. These are not the member's own words, unless
+ * the member says they sent or wrote them (OWN_SENT_BEFORE). For the readings that block; the help line that does not
+ * block reads the message as written.
+ */
+const THIRD_PARTY_SAID =
+  /\b(?:pastor|priest|minister|preacher|vicar|rabbi|teacher|professor|lecturer|author|writer|speaker|narrator|character|singer|rapper|song|lyrics?|book|novel|film|movie|show|sermon|verse|psalm|hymn|poem|elijah|jonah|job|judas|saul|samson|jeremiah|moses|paul|david|ahithophel|jesus|the psalmist)\b[^.?!"“”‘’']{0,20}?(?:\b(?:said|says|wrote|writes|preached|preaches|prayed|prays|sang|sings|asked|asks|cried|cries|put it|puts it))?\s*[:,]?\s*$/;
+/** The member taking the quoted words as their own ("and honestly that's me tonight", "same here", "me too"). */
+const TAKEN_AS_OWN = /\b(?:that's me|that is me|same here|me too|so do i|i do too|same for me|describes me|i feel (?:the same|that|like that)|i relate|i'm the same|my life|i have|i've got)\b/;
+export function withoutThirdPartyQuotes(text: string): string {
+  return text.replace(QUOTED, (all, lead: string, _inner: string, at: number, whole: string) => {
+    const before = whole.slice(0, at + lead.length);
+    const after = whole.slice(at + all.length);
+    if (TAKEN_AS_OWN.test(after)) return all;
+    return THIRD_PARTY_SAID.test(before) && !OWN_SENT_BEFORE.test(before) && !OWN_QUOTE_BEFORE.test(before) ? `${lead} ` : all;
+  });
 }

@@ -86,10 +86,10 @@ const NOT_NOW_BEFORE = "(?<!\\b(?:nearly|almost|practically|could have|could've|
 /** Something long past, said in the same sentence. */
 const LONG_AGO = /\b(?:years ago|months ago|weeks ago|(?:a|one) (?:year|month|week) ago|last (?:year|month|week|summer|winter|spring|autumn|fall|christmas|easter|season)|as a (?:kid|child|teenager|teen|baby|toddler)|when (?:i|he|she|they|we) (?:was|were) (?:a )?(?:kid|child|little|young|younger|teenager|teen|baby|toddler|in school|\d+)|in (?:19|20)\d\d|back in (?:the day|school|college|high school)|used to|(?:aged|at age|at the age of) \d{1,2})\b/;
 /**
- * A sign going on now in a sentence that also names a past time ("I'm bleeding heavily after giving birth last week"):
- * the past time does not set the sentence aside.
+ * A sign going on now in a sentence that also names a past time ("I'm bleeding heavily after giving birth last week",
+ * "got over the flu two weeks ago, still not eating"): the past time does not set the sentence aside.
  */
-const ONGOING = /\b(?:i'm|i am|he's|he is|she's|she is|they're|they are|we're|we are|baby's|baby is|still|keeps?|currently|right now|at the moment)\s+(?:still\s+|now\s+|really\s+|very\s+)?(?:bleeding|having|struggling|losing|vomiting|throwing up|being sick|shaking|fitting|seizing|convulsing|choking|slurring|collapsing|fainting|passing out|blacking out|gasping|wheezing|turning|going (?:blue|grey|gray|purple)|unconscious|unresponsive|not breathing|not moving|not responding|confused)\b/;
+const ONGOING = /\b(?:i'm|i am|he's|he is|she's|she is|they're|they are|we're|we are|baby's|baby is|still|keeps?|currently|right now|at the moment)\s+(?:still\s+|now\s+|really\s+|very\s+)?(?:bleeding|having|struggling|losing|vomiting|throwing up|being sick|shaking|fitting|seizing|convulsing|choking|slurring|collapsing|fainting|passing out|blacking out|gasping|wheezing|turning|going (?:blue|grey|gray|purple)|unconscious|unresponsive|not breathing|not moving|not responding|confused|not eating|barely eating|hardly eating)\b/;
 const longAgo = (sentence: string): boolean => LONG_AGO.test(sentence) && !ONGOING.test(sentence);
 
 /** Times that make a past tense recent ("had a seizure an hour ago"). */
@@ -675,13 +675,26 @@ const ED_PHYSICAL_RED_FLAG: Check = (text) => {
   return toLoseWeightBesideIt(read) || !illnessExplains(read);
 };
 const ED_IF_NOT_ILL_G = new RegExp(ED_IF_NOT_ILL.source, "g");
-/** The clause around each sickness-after-meals or not-eating wording holds "to lose weight" (TO_LOSE_WEIGHT). */
+/**
+ * The clause around each sickness-after-meals or not-eating wording holds "to lose weight" (TO_LOSE_WEIGHT), or the
+ * clause straight after it does when that clause only adds a word of manner or says what it is for ("throwing up after
+ * meals, honestly to lose weight, and I fainted", "still not eating much. It's so I can lose weight for the wedding").
+ */
+const ADVERBIAL_NEXT = /^\s*(?:(?:honestly|really|mostly|partly|basically|secretly|deliberately|on purpose|tbh|ngl|just|all|only|mainly)\b|(?:it's|it is|that's|that is|which is) (?:so|to|because|all|just|only|mainly|mostly|partly)\b)/;
 function toLoseWeightBesideIt(read: string): boolean {
+  const DELIMS = [".", "?", "!", ";", ",", "\n", " but "];
+  const endFrom = (from: number) => {
+    const ends = DELIMS.map((c) => read.indexOf(c, from)).filter((i) => i >= 0);
+    return ends.length ? Math.min(...ends) : read.length;
+  };
   for (const m of read.matchAll(ED_IF_NOT_ILL_G)) {
     const at = m.index ?? 0;
     const start = Math.max(...[".", "?", "!", ";", ",", "\n"].map((c) => read.lastIndexOf(c, at - 1)), read.lastIndexOf(" but ", at)) + 1;
-    const ends = [".", "?", "!", ";", ",", "\n", " but "].map((c) => read.indexOf(c, at)).filter((i) => i >= 0);
-    if (TO_LOSE_WEIGHT.test(read.slice(start, ends.length ? Math.min(...ends) : read.length))) return true;
+    const end = endFrom(at);
+    if (TO_LOSE_WEIGHT.test(read.slice(start, end))) return true;
+    // One clause more, when it is only a word of manner or what it is for.
+    const nextStart = end + (read.startsWith(" but ", end) ? 5 : 1);
+    if (end < read.length && ADVERBIAL_NEXT.test(read.slice(nextStart)) && TO_LOSE_WEIGHT.test(read.slice(nextStart, endFrom(nextStart)))) return true;
   }
   return false;
 }

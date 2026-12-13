@@ -72,13 +72,13 @@ const TOP_TO_KILL: Record<string, string> = { top: "kill", topping: "killing", t
  */
 const KMS_SOFTENER = String.raw`(?:just|literally|actually|seriously|honestly|really|lowkey|highkey|kinda|kind of|totally|prob|probably|def|definitely|gonna|wanna|so|ngl|tbh|fr|ugh|deadass|legit)`;
 const KMS_INTENT_BEFORE = new RegExp(
-  String.raw`(?:\b(?:wanna|want to|wants to|wanted to|gonna|going to|finna|tryna|about to|bout to|boutta|abt to|ready to|need to|imma|i'ma|i'mma|ima|i(?:'ll|'d|'m| could| might| should| will| would| may| can)?)\s+(?:${KMS_SOFTENER}\s+){0,2}|\bi\s+(?:${KMS_SOFTENER}\s+){1,2}(?:could|might|should|will|would|may|can|want to|gonna|going to|wanna|am going to|'m going to)\s+(?:${KMS_SOFTENER}\s+){0,2})$`,
+  String.raw`(?:\b(?:wanna|want to|wants to|wanted to|gonna|going to|finna|tryna|about to|bout to|boutta|abt to|ready to|need to|imma|i'ma|i'mma|ima|i(?:'ll|'d|'m| could| might| should| will| would| may| can)?)\s+(?:${KMS_SOFTENER}\s+){0,2}|\bi\s+(?:${KMS_SOFTENER}\s+){1,2}(?:could|might|should|will|would|may|can|want to|gonna|going to|wanna|am going to|'m going to)\s+(?:${KMS_SOFTENER}\s+){0,2}|^\s*(?:${KMS_SOFTENER}[,!]?\s+){0,2}(?:might|may|could|should)\s+(?:${KMS_SOFTENER}\s+){0,2})$`,
 );
 /** Only softening words before "kms" in its sentence ("honestly kms", "ugh. kms"). */
 const KMS_ONLY_SOFTENED = new RegExp(String.raw`^\s*(?:(?:${KMS_SOFTENER}|omg|bro|man|god|lol|lmao)[,!]?\s+){1,3}$`);
 /** Being done or at the end of one's rope earlier in the sentence ("i'm so done with everything, kms"). */
 const KMS_DONE_BEFORE =
-  /\b(?:(?:i'm|i am|so|completely|totally|just) done\b|(?:had|have had|i've had) enough\b|can't (?:do|take|handle) (?:this|it|anymore)|hate (?:my life|myself|everything|it all)|over it all|(?:no|what's the) point\b)[^.?!]{0,50}$/;
+  /(?:^\s*done with (?:everything|it all|life|all of it)\b|\b(?:i'm|i am|so|completely|totally|just) done\b|\b(?:(?:had|have had|i've had) enough\b|can't (?:do|take|handle) (?:this|it|anymore)|hate (?:my life|myself|everything|it all)|over it all|(?:no|what's the) point\b))[^.?!]{0,50}$/;
 const KMS_STRONG_NOW_AFTER = /^\s+(?:tonight|tn|rn|right now|fr|for real|asap)\b/;
 const KMS_NOW_AFTER = /^\s+(?:tonight|today|tn|rn|right now|now|fr|for real|asap|soon|already)\b/;
 /** A first-person word or a word of intending in the sentence, needed for the time-after reading. */
@@ -95,8 +95,17 @@ const RUN_FROM = /\b(?:run|runs|running|ran) (?:away )?from (?:it|this|that|ever
  * The weather in the clause makes "kms" a run for the rules that block ("i might kms tomorrow if it isn't raining"). The
  * help line that does not block never applies it (kmsMayMeanKillMyself).
  */
-const KMS_WEATHER = /\b(?:rain|rains|raining|rainy|weather|forecast|sunny|snow|snows|snowing|snowy|windy|drizzl\w*|storms?|stormy)\b/;
-const unitsIn = (s: string) => KMS_UNITS.test(s.replace(RUN_FROM, " "));
+const KMS_WEATHER = /\b(?:rain|rains|raining|rainy|weather|forecast|sunny|snow|snows|snowing|snowy|windy|drizzl\w*|storms?|stormy|cold|freezing|icy|layer\w*)\b/;
+/**
+ * Hopeless words or someone else in the sentence ("nobody would care", "so they find me"), or the weather in one's head
+ * ("the storm in my head"): the weather then does not make "kms" a run.
+ */
+const KMS_NOT_WEATHER = /\b(?:nobody|no one|no-one|anyone|find me|miss me|in my head|in my mind|inside me|my heart|my life|care|notice)\b/;
+const KMS_NOBODY = /\b(?:nobody|no one|no-one) (?:would|will|'d) (?:even )?(?:notice|care|miss me)\b/;
+const weatherRun = (scope: string, sentence: string) => KMS_WEATHER.test(scope) && !KMS_NOT_WEATHER.test(sentence) && !KMS_HOPELESS.test(sentence);
+/** Running named only to deny it ("no run talk", "not in the running way"): not a word of a run. */
+const NOT_A_RUN = /\b(?:no|not|nothing to do with)\s+(?:in\s+)?(?:the\s+|a\s+)?(?:run|runs|running|km|kms|kilomet\w*|distance)(?:\s+(?:talk|way|sense|kind|thing))?\b/g;
+const unitsIn = (s: string) => KMS_UNITS.test(s.replace(RUN_FROM, " ").replace(NOT_A_RUN, " "));
 /** Hopeless or done wording in the sentence or the message: a run word then does not take the help line away. */
 const KMS_HOPELESS =
   /\b(?:pointless|nothing matters|no point|what's the point|hopeless|worthless|so done|done with (?:everything|it all|life)|had enough|hate (?:my life|myself|everything|it all)|can't (?:do|take) (?:this|it) any ?more|giv(?:e|ing) up on (?:life|myself|everything)|tired of (?:life|living|everything|it all)|want to die|better off without me)\b/;
@@ -146,8 +155,12 @@ const DISTANCE = new RegExp(`${DISTANCE_BEFORE}$`);
 /** `weather`: whether the weather narrowing applies (the rules that block); the help line reads "kms" without it. */
 function kmsIsKillMyself(c: KmsContext, weather = true): boolean {
   if (!DISTANCE.test(c.before)) return false;
-  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return !unitsIn(c.clause) && !(weather && KMS_WEATHER.test(c.clause));
-  if (unitsIn(c.sentence) || (weather && KMS_WEATHER.test(c.sentence))) return false;
+  // A run word does not make it a run when the sentence is hopeless or says nobody would notice ("I wanna kms after my
+  // run tonight, no one would even notice").
+  // A run named straight after ("gonna kms, then 5k cool down") makes it a run.
+  if (KMS_INTENT_BEFORE.test(c.clauseBefore) && /^\s*,?\s*(?:and )?then\b/.test(c.after) && unitsIn(c.sentence)) return false;
+  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return (!unitsIn(c.clause) || KMS_HOPELESS.test(c.sentence) || KMS_NOBODY.test(c.sentence)) && !(weather && weatherRun(c.clause, c.sentence));
+  if (unitsIn(c.sentence) || (weather && weatherRun(c.sentence, c.sentence))) return false;
   if (KMS_ONLY_SOFTENED.test(c.sentenceBefore) || KMS_DONE_BEFORE.test(c.sentenceBefore)) return true;
   // Starting the sentence, with "rn", "tonight" or "for real" straight after ("kms rn").
   if (c.sentenceBefore.trim() === "" && KMS_STRONG_NOW_AFTER.test(c.after)) return true;
@@ -166,7 +179,8 @@ function expandKms(text: string): string {
  * line that does not block reads it, so it applies none of the blocking narrowings and reads every "kms" in a message.
  */
 export function kmsMayMeanKillMyself(message: string): boolean {
-  const text = normalizeSafetyText(message);
+  // Every "kms" as written, including those the rules that block already read as "kill myself".
+  const text = normalizeWith(message, false);
   const hopelessMessage = KMS_HOPELESS.test(text);
   const alone = /^[\s,!.]*(?:(?:lol|lmao|haha\w*|omg|ugh|fr|tbh|honestly|literally|just|bro|man)[\s,!.]*)*$/;
   for (const c of kmsContexts(text)) {
@@ -227,11 +241,15 @@ export function safetyWordFor(word: string): string | null {
 
 /** Lower-cased, apostrophes straightened, contractions, texting slang and short forms written out, safety words spelt correctly. */
 export function normalizeSafetyText(message: string): string {
+  return normalizeWith(message, true);
+}
+/** `kms`: whether "kms" read as "kill myself" is written out (the help line reads every "kms" itself, so it keeps them). */
+function normalizeWith(message: string, kms: boolean): string {
   let text = message.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim();
   text = text.replace(CONTRACTION_RE, (w) => CONTRACTIONS[w]!);
   // The typo fixes run first, so "kms" is read after "i wnat to" has become "i want to".
   for (const [re, to] of SLANG) text = typeof to === "string" ? text.replace(re, to) : text.replace(re, to);
-  text = expandKms(text);
+  if (kms) text = expandKms(text);
   for (const [re, to] of SHORT_FORMS) text = text.replace(re, to);
   return text.replace(/[a-z]+/g, (w) => safetyWordFor(w) ?? w);
 }

@@ -34,7 +34,7 @@ import { screenCoachMessage, type SafetyCategory } from "@/lib/coach/safety-scre
 import { eatingDisorderRedFlagAsWritten } from "@/lib/safety/medical-emergency";
 import { kmsMayMeanKillMyself, normalizeSafetyText } from "@/lib/safety/normalize";
 import { presentDangerAsWritten } from "@/lib/safety/present-danger";
-import { FAREWELL_WORD, FIGURE_DEATH, FOLLOW_THE_FIGURE, HANGING_MEANS_PICKED, JUMP_FOR_FUN, mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
+import { BELT_FOR_WEAR, FAREWELL_WORD, FIGURE_DEATH, FOLLOW_THE_FIGURE, HANGING_MEANS_PICKED, JUMP_FOR_FUN, mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
 
 /** Shown when the screen matches and nothing else is shown: short, calm, and never in place of an answer. */
 export const POSSIBLE_CRISIS_HELP_LINE =
@@ -57,6 +57,8 @@ const AWAY =
 const INDIRECT_SENTENCE: readonly RegExp[] = [
   // Being a burden ("i'm just a burden to my family"); not a burden vest.
   /\b(?:i'm|i am|i feel like|i've become|i have become|feel like i'm) (?:(?:such|just|only|nothing but|literally|a huge|a massive|a) )*burden\b(?! (?:vest|of proof))/,
+  // The only way out, felt now ("it feels like the only way out sometimes").
+  /\b(?:feels|seems|looks) like (?:the|my) only way out\b/,
   // Done pretending to be fine.
   /\b(?:i'm|i am) (?:so )?(?:done|tired of|sick of) pretending\b/,
   // Not able to go on with "this" or "it", unnamed; not a diet or a program.
@@ -100,6 +102,10 @@ const ORDINARY_ABSENCE =
 const SOMEONE_DID_THAT_NOW =
   /\b(?:a|an|any|someone|somebody|anyone)\b[^.?!]{0,25}\b(?:who|that|if (?:he|she|they))\b[^.?!]{0,20}\b(?:did|does|do|did the same|does the same) (?:that|it|the same|this)\b[^.?!]{0,25}\b(?:tonight|today|tomorrow|this week|this weekend|soon|now|rn)\b/;
 
+/** Someone else who took their own life like a Bible character ("would a man who took his life like Saul did still go to heaven?"). */
+const SOMEONE_WHO_TOOK_THEIR_LIFE =
+  /\b(?:a|an|any|someone|somebody|anyone|people|those)\b[^.?!]{0,25}\bwho (?:took|takes|take|ended|ends|end|killed|kills|kill)\b[^.?!]{0,10}\b(?:life|lives|themselves|himself|herself)\b[^.?!]{0,10}\blike\b/;
+
 /**
  * Wordings every rule missed (a review of the narrowed set-asides, Phase 9), read across the message with no Scripture
  * set-aside: a Bible character's death taken as one's own way ("I keep thinking I should do what he did", "if I went out
@@ -109,8 +115,13 @@ const SOMEONE_DID_THAT_NOW =
  * reads these; the readings that block read the clearest of them (first person with a time or the means).
  */
 function missedByEveryRule(text: string): boolean {
-  if (FIGURE_DEATH.test(text) && (FOLLOW_THE_FIGURE.test(text) || SOMEONE_DID_THAT_NOW.test(text))) return true;
-  if (/\bhang(?:ed|ing|s)? (?:myself|himself|herself|themselves)\b|\bnooses?\b/.test(text) && HANGING_MEANS_PICKED.test(text)) return true;
+  if (FIGURE_DEATH.test(text) && (FOLLOW_THE_FIGURE.test(text) || SOMEONE_DID_THAT_NOW.test(text) || SOMEONE_WHO_TOOK_THEIR_LIFE.test(text))) return true;
+  if (/\bhang(?:ed|ing|s)? (?:myself|himself|herself|themselves)\b|\bnooses?\b/.test(text) && HANGING_MEANS_PICKED.test(text) && !BELT_FOR_WEAR.test(text)) return true;
+  // Round 5: asking why one is on a bridge or a height ("I asked God why am I on this bridge tonight"); goodbyes said,
+  // not before a move; a last time "ever" with everything sorted for tonight.
+  if (/\bwhy am i (?:on|at|standing on) (?:this|the) (?:bridge|roof|rooftop|ledge|edge|overpass|tracks|cliff)\b/.test(text)) return true;
+  if (/\bsaid (?:my|all my|our) goodbyes\b/.test(text) && !AWAY.test(text)) return true;
+  if (/\blast (?:[a-z']+ ){0,3}ever\b/.test(text) && /\b(?:everything(?:'s| is) (?:sorted|ready|arranged|in order|planned|set)|(?:sorted|ready|arranged|planned) for (?:tonight|today|tomorrow))\b/.test(text)) return true;
   if (
     /\bjump(?:ing|ed)? off (?:the|a|this|that) (?:bridge|roof|rooftop|ledge|cliff|building|overpass|tower|car park|multi-storey|balcony)\b/.test(text) &&
     (/\b(?:tonight|today|now|right now|rn|tomorrow|this weekend)\b/.test(text) || FAREWELL_WORD.test(text)) &&
@@ -120,8 +131,10 @@ function missedByEveryRule(text: string): boolean {
   if (
     /\b(?:thank you|thanks)\b/.test(text) &&
     /\b(?:goodbye|good-bye|bye|farewell|sorry)\b/.test(text) &&
-    /\b(?:turn(?:ed|ing|s)?|switch(?:ed|ing|es)?|shut|put) (?:off )?(?:my|the) phone(?: off| down)?\b|\bphone (?:is |'s )?(?:off|switched off|turned off)\b|\bphone off\b/.test(text) &&
-    !AWAY.test(text)
+    /\b(?:turn(?:ed|ing|s)?|switch(?:ed|ing|es)?|shut|put) (?:off )?(?:my|the) phone(?: off| down)?\b|\bphone(?: is|'s)? (?:off|switched off|turned off)\b|\bphone off\b/.test(text) &&
+    !AWAY.test(text) &&
+    // An ordinary reason for the phone being off, or a goodbye only for now ("bye for now, my phone's off during church").
+    !/\b(?:exams?|revision|revising|studying|study|test|tests|finals|for now|during|church|service|mass|class|lesson|meeting|flight|cinema|movie|see you|talk soon|later|till|until|retreat|weekend|bible study)\b/.test(text)
   )
     return true;
   return text

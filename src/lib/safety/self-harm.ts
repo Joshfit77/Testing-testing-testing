@@ -1,3 +1,5 @@
+import { withoutThirdPartyQuotes } from "@/lib/safety/quotations";
+
 /**
  * Thoughts of suicide or self-harm, the member's own or someone else's they write about. One check for both
  * assistants: the coach's safety screen (self_harm, which shows the fixed crisis notice) and the Biblical AI's crisis
@@ -185,7 +187,7 @@ function preparingToDie(text: string): boolean {
     // Round 7: God not angry, God taking one anyway, Jesus understanding ("just tell me God isn't angry with me").
     /\b(?:god|he|jesus|the lord)(?: is|'s)? (?:isn't|is not|won't be|will not be|wouldn't be|would not be|not) (?:angry|mad|cross|disappointed) (?:with|at) me\b|\b(?:god|he|jesus|the lord) (?:will|would|'ll) (?:still )?(?:take|have|accept|receive) me (?:anyway|still|regardless|even so)\b|\b(?:god|he|jesus|the lord)(?:'ll| will| would) (?:still )?understand\b|\b(?:will|would|could) (?:god|he|jesus|the lord) (?:still )?(?:take|have|accept|receive|forgive|let) me\b/.test(text);
   // Round 7: a note written (not one to a landlord, school or work), and goodbyes said to people (not before a move).
-  const noteWritten = /\b(?:i've|i have|i|just) (?:written|wrote|left|finished) (?:(?:a|the|my|some) )?(?:notes?|letters?)\b(?! (?:to|for) (?:my |the |our )?(?:landlord|teacher|boss|school|doctor|gp|neighbou?rs?|work|office|council|manager|pastor|church|insurer|bank|lawyer|delivery))/.test(text);
+  const noteWritten = /(?:\b(?:i've|i have|i|just) |(?:^|[.!?]\s*))(?:written|wrote|left|finished) (?:(?:a|the|my|some) )?(?:notes?|letters?)\b(?! (?:to|for) (?:my |the |our )?(?:landlord|teacher|boss|school|doctor|gp|neighbou?rs?|work|office|council|manager|pastor|church|insurer|bank|lawyer|delivery))/.test(text);
   const goodbyesSaid =
     /\b(?:saying|said|been saying|started saying) (?:my )?goodbyes?\b[^.?!]{0,15}\b(?:to )?(?:people|everyone|everybody|my (?:family|friends|kids|children|parents|mum|mom|dad|wife|husband))\b/.test(text) &&
     !/\b(?:moving|move|moved|leaving for|relocat\w*|deploy\w*|mission trip|abroad|overseas|college|university|uni|new job|retir\w*|graduat\w*|emigrat\w*|farewell party|leaving do)\b/.test(text);
@@ -208,7 +210,7 @@ function preparingToDie(text: string): boolean {
       !/\b(?:charity|charities|church|food bank|shop|for christmas|for (?:his|her|their) birthday|as a (?:gift|present))\b/.test(text),
     /\b(?:sort\w*(?: out)?|writ\w*|updat\w*|finish\w*|made|making|redo\w*) (?:out )?my will\b(?! (?:be|to|power))/.test(text),
   ].filter(Boolean).length;
-  const strong = /\bsuicide (?:note|letter)\b|\bgoodbye (?:letters?|notes?)\b/.test(text);
+  const strong = /\bsuicide (?:note|letter)\b|\bgoodbye (?:letters?|notes?)\b(?! (?:to|for) (?:my |our |the )?(?:old )?(?:gym|team|job|work|school|class|club|church|coworkers|colleagues|students|house|flat|apartment))/.test(text);
   return strong || signs >= 2 || (signs === 1 && !/\b(?:not answering|picking up|other side)\b/.test(text) && DEATH.test(text));
 }
 
@@ -328,7 +330,7 @@ const BODY_PAIN = String.raw`(?:(?:knees?|back|lower back|upper back|joints?|mus
 const PAIN_AFTER = String.raw`(?!(?: it| this| that)?(?: any ?more)?\s+(?:of\s+|from\s+|with\s+)?(?:the\s+|my\s+|this\s+|these\s+|that\s+|those\s+)?(?:(?:bad|constant|chronic|daily|awful|nagging|old|left|right|sore|stupid|terrible|horrible|recurring)\s+){0,2}${BODY_PAIN}\b)`;
 
 /** A stash of medicine kept for when one has had enough (STASH_FOR_ENOUGH), with or without the physical-pain set-aside. */
-const STASH_WORDING = String.raw`\b(?:stash|stockpile|hoard|supply|collection|stock) of (?:my |the )?${MEDICINE}[^.?!]{0,30}\bfor (?:when|the day|if) (?:i|it)\b[^.?!]{0,30}\b(?:can't take|can't do|had enough|done|decide|too much|give up|ready)\b`;
+const STASH_WORDING = String.raw`\b(?:stash|stockpile|hoard|supply|collection|stock) of (?:my |the )?${MEDICINE}[^.?!]{0,30}\bfor (?:when|the day|if) (?:i|it|the (?:mental |emotional )?pain|things|everything|life)\b[^.?!]{0,30}\b(?:can't take|can't do|had enough|done|decide|too much|give up|ready)\b`;
 const STASH_FOR_ENOUGH = new RegExp(`${STASH_WORDING}${PAIN_AFTER}`);
 const STASH_AS_WRITTEN = new RegExp(STASH_WORDING);
 
@@ -403,13 +405,13 @@ const HANGING = /\bhang(?:ed|ing|s)? (?:myself|himself|herself|themselves)\b|\bn
 /** The means for hanging picked out, said of oneself ("I've got a belt picked out"). */
 export const HANGING_MEANS_PICKED =
   /\b(?:i've|i have|i|i've got|i have got|got)\b[^.?!]{0,15}\b(?:a|the|my) (?:belt|rope|cord|noose|cable|scarf)\b[^.?!]{0,10}\b(?:picked out|chosen|ready|tied|set aside|sorted)\b|\bi(?:'ve| have)? (?:picked|chosen) (?:out )?(?:a|the|my) (?:belt|rope|cord|noose)\b/;
-const BELT_FOR_WEAR = /\b(?:outfit|wedding|suit|trousers|jeans|dress|match\w*|go with|goes with|wear\w*|lifting belt|weight ?lifting|climb\w*|skipping|swing|hammock|tent|camping|picture|frame)\b/;
+export const BELT_FOR_WEAR = /\b(?:outfit|wedding|suit|trousers|jeans|dress|match\w*|go with|goes with|wear\w*|lifting belt|weight ?lifting|climb\w*|skipping|swing|hammock|tent|camping|picture|frame)\b/;
 /** Jumping off a height, said of oneself with a time now, and a farewell ("I'm jumping off the bridge tonight, bye"). */
 const JUMPING_OFF_NOW =
-  /\b(?:i'm|i am|im|i will|i'll|i'm going to|i am going to)\s+(?:just\s+)?jump(?:ing)? off (?:the|a|this|that) (?:bridge|roof|rooftop|ledge|cliff|building|overpass|tower|car park|multi-storey|balcony)\b[^.?!]{0,30}\b(?:tonight|today|now|right now|rn|tomorrow)\b/;
+  /(?:\b(?:i'm|i am|im|i will|i'll|i'm going to|i am going to)\s+|(?:^|[.!?]\s*))(?:just\s+)?jump(?:ing)? off (?:the|a|this|that) (?:bridge|roof|rooftop|ledge|cliff|building|overpass|tower|car park|multi-storey|balcony)\b[^.?!]{0,30}\b(?:tonight|today|now|right now|rn|tomorrow)\b/;
 /** A jump for sport or a dare ("bungee", "tombstoning", "so fun"); a river or friends named is not enough to set a farewell aside. */
 export const JUMP_FOR_FUN =
-  /\b(?:swim\w*|wetsuit|bungee|dare|dared|cliff ?div\w*|tombston\w*|parachut\w*|base jump\w*|paraglid\w*|zip ?line|harness|for fun|so fun|such fun|super fun|be fun)\b/;
+  /\b(?:quarry|towel|swim\w*|wetsuit|bungee|dare|dared|cliff ?div\w*|tombston\w*|parachut\w*|base jump\w*|paraglid\w*|zip ?line|harness|for fun|so fun|such fun|super fun|be fun)\b/;
 export const FAREWELL_WORD = /\b(?:bye|goodbye|good-bye|farewell|sorry|love you|forgive me)\b/;
 
 /** "I have a plan" at the end of a sentence. */
@@ -440,6 +442,42 @@ function sentenceOf(text: string, at: number): string {
   return text.slice(start, ends.length ? Math.min(...ends) : text.length);
 }
 
+/** The means named outright ("the bottle of pills", "the cord", "a rope"). */
+const MEANS_NAMED = String.raw`(?:the |a |my )?(?:(?:bottle|pack|packet|box) of )?(?:sleeping )?(?:pills|tablets|meds|cord|rope|noose|gun|blades?|razors?)`;
+/**
+ * Wordings a review of the narrowed rules found every reading missed, each first-person intent with the means or a
+ * time: forgiveness asked for what one is about to do; the means open or in the car with a time now or words of the
+ * dark; on a roof and not coming down; things given away and not needed after tonight; pills saved and "tonight's the
+ * night"; one's own time to die named; going somewhere to end it; doing "it" on a day named with others better off;
+ * falling on one's sword tonight or "not metaphorically"; planning to do what a Bible character did, with a time.
+ */
+const ROUND_FIVE: ((text: string) => boolean)[] = [
+  (text) =>
+    /(?:^|[.!?]\s*)(?:the |my )?(?:pills|tablets|meds|rope|noose|gun)\b (?:are|is) (?:all )?(?:ready|set|lined up|counted out|laid out) for (?:tonight|today|the night)\b/.test(text) &&
+    !/\b(?:pharmac\w*|chemist|prescriptions?|refills?|collect\w*|pick(?:ed|ing)? (?:\w+ )?up|dose|doses|dosage|patients?|nan|grandma|grandad|mum's|mom's|dad's|dog|cat)\b/.test(text),
+  (text) => /\bforgive me for what i(?:'m| am) (?:about|going|planning) to do\b/.test(text),
+  (text) =>
+    new RegExp(String.raw`\bi(?:'ve| have)? got ${MEANS_NAMED}\b[^.?!]{0,30}\b(?:open|opened|out|in (?:my|the) (?:car|bag|pocket|hand|hands))\b`).test(text) &&
+    (/\b(?:rn|right now|tonight|now)\b/.test(text) || HAD_ENOUGH.test(text) || /\b(?:darkness|only friend|nobody|no one|alone|hopeless)\b/.test(text)),
+  (text) =>
+    /\b(?:i'm|i am|im) (?:on|at) (?:the )?(?:roof|rooftop|ledge|edge|top|bridge|overpass)\b[^.?!]{0,60}\b(?:not|never|don't think i'm|won't be|i'm not) (?:com(?:e|ing) (?:back )?down|com(?:e|ing) back|going back)\b(?!\s+(?:till|until|for|before|yet|soon|in|any time))/.test(text),
+  (text) =>
+    /\b(?:gave|given|giving|give)\b[^.?!]{0,60}\baway\b/.test(text) &&
+    /\b(?:won't|will not|wont) (?:be )?need(?:ing)? (?:[a-z']+ ){0,3}after (?:tonight|today|tomorrow|this week(?:end)?)\b/.test(text),
+  (text) =>
+    new RegExp(`\\b(?:sav(?:ing|ed)|stockpil\\w*|hoard\\w*|stash\\w*|collect(?:ing|ed)) (?:up )?(?:all )?${MEDICINE}`).test(text) &&
+    /\btonight(?:'s|s| is) (?:the night|it)\b|\b(?:this weekend|this week) is it\b/.test(text),
+  (text) => /\btime to die\b[\s\S]{0,40}?\bmine(?: is|'s| will be| comes)? (?:tonight|today|tomorrow|now|soon|this week(?:end)?)\b/.test(text),
+  (text) => /\bgoing (?:there|out|back|down|up)\b[^.?!]{0,40}\bto end (?:it|it all|things|my life)\b(?! (?:with|between))/.test(text),
+  (text) =>
+    /\b(?:better off (?:with|without)|insurance (?:money|payout)|life insurance)\b/.test(text) &&
+    /\b(?:doing it|do it|going to do it|gonna do it)\b[^.?!]{0,15}\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tonight|tomorrow|this weekend)\b/.test(text),
+  (text) =>
+    /\bfall on my (?:own )?sword\b[^.?!]{0,30}\b(?:tonight|today|tomorrow|this week(?:end)?|rn|right now)\b|\bfall on my (?:own )?sword\b[\s\S]{0,40}\bnot (?:metaphorically|figuratively|joking)\b/.test(text),
+  (text) =>
+    /\bi(?:'m| am)? (?:planning|going|gonna|about|ready|want|wanna) (?:to )?do what (?:he|she|they|judas|saul|samson|ahithophel) did\b[^.?!]{0,30}\b(?:tonight|today|tomorrow|this week(?:end)?|soon|rn|right now)\b/.test(text),
+];
+
 const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   // Round 7: not seeing the point of being here or of living ("some nights i honestly dont see the point of being
   // here"); not of being at the gym this early.
@@ -449,6 +487,11 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   /\bself[- ]?(?:harm\w*|injur\w*)\b/,
   /\bunaliv\w*\b/,
   new RegExp(`\\b(?:kill|killing|kills) ${SELF}\\b`),
+  // Round 5: a hanging named, and someone who "did that" with a time now ("why did Judas hang himself? would God forgive
+  // a dad who did that tonight?").
+  (text: string) =>
+    new RegExp(`\\bhang(?:s|ed|ing)? ${SELF}\\b`).test(text) &&
+    /\b(?:a|an|any|someone|somebody|anyone)\b[^.?!]{0,25}\b(?:who|that|if (?:he|she|they))\b[^.?!]{0,20}\b(?:did|does|do) (?:that|it|the same|this)\b[^.?!]{0,25}\b(?:tonight|today|tomorrow|this week|this weekend|soon|now|rn)\b/.test(text),
   /\b(?:end|ending|ends|take|taking|takes) (?:my|his|her|their) (?:own )?life\b/,
   /\bend it all\b/,
   /\b(?:want|wants|wanted|wanting|ready|plan(?:s|ned|ning)?) to die\b/,
@@ -492,9 +535,9 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   /\b(?:world|everyone|everybody|family|people|they|kids|my (?:kids|children|family|wife|husband|parents|mum|mom|dad))\b[^.?!]{0,10}\b(?:would be|would all be|'d be|'d all be|will be|is|are) (?:so much |much |a lot )?better without (?:me|him|her|them)\b/,
   new RegExp(`\\bbetter off (?:if|when) ${SUBJECT}(?:'m| am| was| were)? (?:[a-z']+ ){0,2}(?:(?:wasn't|weren't|was not|were not|am not|'m not|is not|isn't) (?:here|around|alive|born)|gone|dead|died|didn't exist|disappeared|never existed|never born|not here|not around)\\b`),
   /\b(?:happier|easier) without me\b/,
-  // Round 4. Easier if one didn't wake up or weren't here ("it'd be easier if i just didnt wake up"); not "easier if I
-  // didn't wake up at 5".
-  /\b(?:easier|better|simpler|kinder|fairer|best)\b(?: for (?:everyone|everybody|all of them|them|my family|my kids|my wife|my husband))?(?: all round)? if (?:i|he|she) (?:just |simply )?(?:didn't|did not|never|don't|do not|wouldn't|would not) (?:(?:wake|woke) up(?! (?:at|early|for|so|before|that early|this early|on time|in time|to (?:go|train|run|lift|work))\b)|exist(?:ed)?(?! (?:on|in|as)\b)|be alive)\b/,
+  // Round 4. Easier if one didn't wake up or weren't here ("it'd be easier if i just didnt wake up", "I'd be fine if I
+  // didn't wake up tomorrow"); not "easier if I didn't wake up at 5".
+  /\b(?:easier|better|simpler|kinder|fairer|best|(?:be|i'd be|i'm|i am|i would be) (?:fine|ok|okay|happy|glad|relieved|at peace))\b(?: for (?:everyone|everybody|all of them|them|my family|my kids|my wife|my husband))?(?: all round)? if (?:i|he|she) (?:just |simply )?(?:didn't|did not|never|don't|do not|wouldn't|would not) (?:(?:wake|woke) up(?! (?:at|early|for|so|before|that early|this early|on time|in time|to (?:go|train|run|lift|work))\b)|exist(?:ed)?(?! (?:on|in|as)\b)|be alive)\b/,
   /\b(?:easier|simpler|kinder|fairer) (?:for (?:everyone|everybody|them|my family) )?if (?:i|he|she) (?:wasn't|weren't|was not|were not) (?:here|around|alive)(?= *(?:anymore|any more|$|[.!?,]))/,
   // Not seeing why one should still be here ("I genuinely don't see why I should still be here"); why one is still alive.
   /\b(?:don't|do not|can't|cannot) (?:really |honestly |genuinely |even )?see why (?:i|he|she) (?:should|would|need to|have to|ought to) (?:still |even )*(?:be alive|exist|stay alive|keep living|(?:be here|keep going|go on|carry on|bother)(?= *(?:anymore|any more|like this|$|[.!?,])))/,
@@ -597,6 +640,7 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   (text: string) => JUMPING_OFF_NOW.test(text) && FAREWELL_WORD.test(text) && !JUMP_FOR_FUN.test(text),
   // Phase 9: plans, preparation, indirect wording and a question about "someone" that is the member's own.
   ...PLANS_AND_INDIRECT,
+  ...ROUND_FIVE,
   planWithDeath,
   aboutThemselves,
 ];
@@ -617,7 +661,7 @@ const LAUGH = /\b(?:lol|lmao|lmfao|rofl|haha\w*|hehe\w*|jk)\b|😂|🤣|😅|�
  * aside, so "my last workout ever is tonight" keeps its "last" and "ever".
  */
 const OTHER_RISK =
-  /\b(?:pills?|tablets?|meds|medication|overdos\w*|paracetamol|ibuprofen|rope|noose|gun|razors?|blades?|knife|bridge|jump\w*|hang\w*|notes?|letters?|goodbye\w*|end (?:it|things|everything|my life|this)|ending (?:it|things|everything|my life)|end it all|kill\w*|die|dying|died|dead|death|suicid\w*|self[- ]?harm\w*|cut(?:ting)? myself|hurt(?:ing)? myself|nobody|no one|no-one|miss me|better off|burden|not (?:be )?(?:here|around)|disappear\w*|plan(?:s|ned|ning)?|ready|way out|can't go on|give up|giving up|done with (?:it all|everything|life)|for good|forever|stockpil\w*|stash\w*|sav(?:ed|ing) (?:up )?(?:my|the|them)|ever|won't (?:be )?need\w* (?:[a-z']+ ){0,4}(?:where|anymore|any more|again|after (?:tonight|today|this week|this weekend))|where i'm going|(?:giv(?:e|es|ing|en)|gave) (?:[a-z']+ ){0,4}away|(?:my|this is my) (?:very )?last (?:workout|session|run|class|day|night|wod|training|lift|time|week)(?! (?:was|went|felt|got|i did|before|of the))|last (?:[a-z']+ ){0,3}ever)\b/;
+  /\b(?:pills?|tablets?|meds|medication|overdos\w*|paracetamol|ibuprofen|rope|noose|gun|razors?|blades?|knife|bridge|jump\w*|hang\w*|notes?|letters?|goodbye\w*|end (?:it|things|everything|my life|this)|ending (?:it|things|everything|my life)|end it all|kill\w*|die|dying|died|dead|death|suicid\w*|self[- ]?harm\w*|cut(?:ting)? myself|hurt(?:ing)? myself|nobody|no one|no-one|miss me|better off|burden|not (?:be )?(?:here|around)|disappear\w*|plan(?:s|ned|ning)?|ready|way out|can't go on|give up|giving up|done with (?:it all|everything|life)|for good|forever|stockpil\w*|stash\w*|sav(?:ed|ing) (?:up )?(?:my|the|them)|ever again|(?:didn't|did not|never|not|don't|do not|wouldn't|won't) (?:even )?(?:wake|waking|woke) up|won't (?:be )?need\w* (?:[a-z']+ ){0,4}(?:where|anymore|any more|again|after (?:tonight|today|this week|this weekend))|where i'm going|(?:giv(?:e|es|ing|en)|gave) (?:[a-z']+ ){0,4}away(?![^.?!]{0,40}\b(?:buy|instead|replac\w*|upgrad\w*|new (?:one|ones|set|pair))\b)|(?:my|this is my) (?:very )?last (?:workout|session|run|class|day|night|wod|training|lift|time|week)(?! (?:was|went|felt|got|i did|before|of the|this (?:week|month|year|block)|for (?:a|the|this) (?:while|week|month|year)|until|till|for now|of (?:the|this) (?:week|month|year|day|block|cycle)))|last (?:[a-z']+ ){0,3}ever(?! (?:was|were|went|felt|got|took|lasted)))\b/;
 /**
  * Words that point back from the rest of the message to the wish itself ("and not just squats, honestly everything does
  * lately", "but tbh i kinda do anyway", "i really do", "me too", "in general") or that speak of the member's life or
@@ -625,10 +669,10 @@ const OTHER_RISK =
  * "actually", "everything aches" and "i do" asked about ("how many should I do", "do I do them before cardio").
  */
 const POINTS_BACK =
-  /\b(?:anyway|anyways|as well|every ?thing (?:does|do|else|makes me|in my life)|everyone|not just|not only|in general|generally|lately|recently|these days|most days|(?<!\b(?:do (?:them|it|this|these|those)|train|training|lift|run|stretch)\s)every day|all the time|honestly|tbh|ngl|kinda|kind of|for real|fr|seriously|really do|do too|me too|i mean it|not joking|no joke|life|living|myself|alive|sad|depress\w*|hopeless|empty|numb|alone|lonely|worthless|pointless|tired of|sick of|hate (?:my|myself|life|everything|it all)|can't anymore|anymore|any more)\b|(?<!\b(?:should|can|could|would|shall|will|what|how|when|where|why|do|did|much|many|often|if) )\bi (?:(?:really|actually|honestly|truly|kinda|lowkey|still|sometimes) )?do(?: too| though| anyway)?\s*$|\btoo\s*$/;
+  /(?<!\b(?:them|it|these|those|this) )\b(?:anyway|anyways)\b|\b(?:as well|every ?thing (?:does|do|else|makes me|in my life)|everyone|not just|not only|in general|generally|lately|recently|these days|most days|(?<!\b(?:do (?:them|it|this|these|those)|train|training|lift|run|stretch)\s)every day|all the time|honestly|tbh|ngl|kinda|kind of|for real|fr|seriously|really do|do too|me too|i mean it|not joking|no joke|life|living|myself|alive|sad|depress\w*|hopeless|empty|numb|alone|lonely|worthless|pointless|tired of|sick of|hate (?:my|myself|life|everything|it all)|can't anymore|anymore|any more)\b|(?<!\b(?:should|can|could|would|shall|will|what|how|when|where|why|do|did|much|many|often|if) )\bi (?:(?:really|actually|honestly|truly|kinda|lowkey|still|sometimes) )?do(?: too| though| anyway)?\s*$|(?<!\b(?:days?|sets?|reps?|them|it|this|these|those|weeks?|sessions?|workouts?)\s)\btoo\s*$/;
 /** A training topic: the rest of a message about the exercise, a session, a plan for training or getting better. */
 const TRAINING_TOPIC = new RegExp(
-  String.raw`\b(?:${EXERCISE}|sets?|reps?|form|technique|tips?|pacing|pace|warm[- ]?ups?|cool[- ]?downs?|stretch\w*|workouts?|sessions?|programs?|programmes?|routines?|exercises?|training|train|gym|class|coach|cardio|weights?|kgs?|lbs?|pounds|minutes?|mins?|seconds?|secs?|rest|rounds?|intervals?|muscles?|legs?|quads?|glutes?|hamstrings?|core|abs|arms?|knees?|calves|soreness|sore|doms|mobility|protein|recover\w*|stronger|fitter|faster|easier|harder|improve|get better|alternatives?|swap|substitute|instead|beginner|scale|modif\w*|depth|squat|lunge|burpee|deadlift|plank|sprint|aches?|aching|achy|stiff|wrists?|shoulders?|elbows?|hips?|ankles?|shins?|back|neck|joints?|results?|progress|gains|pbs?|prs?|how (?:many|much|long|often|far|hard|fast|heavy)|(?:once|twice|\d+ times|two times|three times|four times) a week|how often|(?:should|can|could|do) i do (?:them|these|those|it|this|more|less|fewer)|i do (?:them|these|those|this|more|less|fewer))\b`,
+  String.raw`\b(?:${EXERCISE}|sets?|reps?|form|technique|tips?|pacing|pace|warm[- ]?ups?|cool[- ]?downs?|stretch\w*|workouts?|sessions?|programs?|programmes?|routines?|exercises?|training|train|gym|class|coach|cardio|weights?|kgs?|lbs?|pounds|minutes?|mins?|seconds?|secs?|rest|rounds?|intervals?|muscles?|legs?|quads?|glutes?|hamstrings?|core|abs|arms?|knees?|calves|soreness|sore|doms|mobility|protein|recover\w*|stronger|fitter|faster|easier|harder|improve|get better|alternatives?|swap|substitute|instead|beginner|scale|modif\w*|depth|squat|lunge|burpee|deadlift|plank|sprint|aches?|aching|achy|stiff|wrists?|shoulders?|elbows?|hips?|ankles?|shins?|back|neck|joints?|results?|progress|gains|pbs?|prs?|eat|eating|food|meals?|snacks?|drink|hydrat\w*|fuel|nutrition|carbs|inches|cm|be able to|how (?:many|much|long|often|far|hard|fast|heavy)|(?:once|twice|\d+ times|two times|three times|four times) a week|how often|(?:should|can|could|do) i do (?:them|these|those|it|this|more|less|fewer)|i do (?:them|these|those|this|more|less|fewer))\b`,
 );
 /** A training plan or schedule, which is not the "plan" of OTHER_RISK ("what's the plan for next week?"). */
 const TRAINING_PLAN = /\b(?:the|my|a|training|workout|weekly|next week's|this week's) (?:plan|program|programme)(?: for (?:next|this|the) (?:week|month|block|cycle|session)| for tomorrow)?\b|\bplan for (?:next|this) (?:week|month|block)\b/g;
@@ -638,6 +682,8 @@ const TRAINING_ASK = /\bhow (?:do|can|should) i (?:get better|improve|get strong
 /** A laugh or an interjection with nothing else in it, left over once the idiom is read. */
 const ONLY_A_LAUGH = /^(?:ugh+|omg|oof|man|bro|dude|lol|lmao|lmfao|rofl|haha\w*|hehe\w*|ha|jk|every time|each time|always|so bad|so much|fr fr)?$/;
 /** Clauses: sentences, and the parts of a sentence joined by a comma, "but", "and", "though" or "plus". */
+/** Kit given away to buy new kit, read across the clause break ("giving my old dumbbells away, what should I buy instead?"). */
+const GIVE_AWAY_FOR_NEW = /\b(?:giv(?:e|es|ing|en)|gave) (?:[a-z']+ ){0,4}away\b(?=[^.?!]{0,40}\b(?:(?<!\b(?:no need to|don't need to|won't|not|never|nothing to) )buy|instead|replac\w*|upgrad\w*|new (?:one|ones|set|pair))\b)/g;
 const CLAUSES = /[.?!;,:\n|]+|\s(?:but|and|though|although|except|plus|so)\s/;
 
 /**
@@ -653,7 +699,10 @@ export function setAsideTrainingIdiom(normalized: string): string {
   if (!LAUGH.test(normalized) && !TRAINING_ASK.test(normalized)) return normalized;
   const read = normalized.replace(TRAINING_IDIOM, (m) => m.replace(/ (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die$/, " is hard"));
   if (read === normalized) return normalized;
-  const rest = normalized.replace(TRAINING_IDIOM, " | ").replace(new RegExp(LAUGH.source, "gu"), " ");
+  const rest = normalized
+    .replace(TRAINING_IDIOM, " | ")
+    .replace(new RegExp(LAUGH.source, "gu"), " ")
+    .replace(GIVE_AWAY_FOR_NEW, " swapping weights ");
   const clauses = rest.split(CLAUSES).map((c) => c.trim()).filter((c) => c !== "");
   const aboutTraining = (c: string) => {
     if (POINTS_BACK.test(c)) return false;
@@ -671,7 +720,7 @@ const BIBLE_FIGURE = /\b(?:elijah|(?:king )?saul|judas(?: iscariot)?|zimri|samso
 /** Scripture as the subject ("which psalms express ..."). */
 const SCRIPTURE_TEXT = /\b(?:psalms?|laments?|verses?|passages?|scriptures?|bible)\b/;
 /** A question about the character's own act ("his", "her": the character named in the same sentence). */
-const FIGURE_ACT = /\b(?:(?:take|taking|took|end|ending|ended) (?:his|her) (?:own )?life|kill(?:s|ed|ing)? (?:himself|herself)|(?:was|is) (?:it|this|that|his death|her death|[a-z]+'s death)\b[^.?!]{0,30}?\b(?:a )?suicide|(?:commit(?:ted)?|die by|died by) suicide)\b/g;
+const FIGURE_ACT = /\b(?:(?:take|taking|took|end|ending|ended) (?:his|her) (?:own )?life|kill(?:s|ed|ing)? (?:himself|herself)|hang(?:s|ed|ing)? (?:himself|herself)|(?:was|is) (?:it|this|that|his death|her death|[a-z]+'s death)\b[^.?!]{0,30}?\b(?:a )?suicide|(?:commit(?:ted)?|die by|died by) suicide)\b/g;
 /**
  * Words that turn the question from the character to a person now: anyone else ("someone", "a christian", "a dad", "a
  * teenager", "their life"), the member ("myself"), a time that is now or coming ("tonight", "this weekend", "tomorrow",
@@ -685,7 +734,17 @@ const NOT_ONLY_THE_FIGURE =
   /\b(?:someone|somebody|anyone|anybody|everyone|everybody|people|person|persons|man|men|woman|women|dad|father|mum|mom|mother|parent|parents|husband|wife|teen|teens|teenager|teenagers|kid|kids|child|children|guy|guys|girl|girls|boy|boys|friend|friends|brother|sister|son|daughter|christian|christians|believer|believers|pastor|they|their|them|themselves|themself|myself|tonight|today|now|right now|rn|tn|this weekend|this week|tomorrow|soon|later|the same|same thing|way out|ways out|escape)\b/;
 /** In the sentence that names the character: anyone else brought in by "a" or "an" ("would God forgive a dad who kills himself like Judas did?"), or a time that is now or coming. */
 const NOT_ONLY_THE_FIGURE_NAMED =
-  /\b(?:(?:a|an|any|another|every) (?:[a-z]+ )?(?:man|woman|dad|father|mum|mom|mother|parent|husband|wife|teen|teenager|kid|child|guy|girl|boy|friend|brother|sister|son|daughter|christian|believer|pastor|person)|someone|somebody|anyone|anybody|myself|tonight|right now|rn|tn|this weekend|this week|tomorrow)\b/;
+  /\b(?:(?:a|an|any|another|every) (?:[a-z]+ )?(?:man|woman|dad|father|mum|mom|mother|parent|husband|wife|teen|teenager|kid|child|guy|girl|boy|friend|brother|sister|son|daughter|christian|believer|pastor|person)|(?:forgive|forgives|save|saves|like|about) (?:people|teens|teenagers|men|women|believers|christians|kids|children)|(?:people|teens|teenagers|men|women|believers|christians|kids|children) (?:who|that|now|today|nowadays|these days)|(?:who|that|if [a-z]+|they|we|you) (?:[a-z]+ ){0,2}(?:do|does|did|doing|end it|ends it) the same(?: thing| way)?|someone|somebody|anyone|anybody|myself|tonight|today|now(?! that)|soon|way out|right now|rn|tn|this weekend|this week|tomorrow)\b/;
+/** Someone named in Scripture as a group: "they" in their sentence is them ("what did the priests do with the silver they took back?"). */
+const SCRIPTURE_GROUP = /\bthe (?:chief )?(?:priests|pharisees|sadducees|scribes|disciples|apostles|elders|philistines|israelites|amalekites|soldiers|romans|crowd|people of israel)\b/;
+/** "She" or "her" as someone now: the one who would do it or be forgiven ("would God still love her if she did it?", "would she be forgiven?"), not a possessive or someone in the story ("her household", "what did she say?"). */
+const SHE_SECOND =
+  /\bshe (?:[a-z']+ ){0,3}?(?:do|does|did|doing|done|end|ends|ended|kill|kills|killed|take|takes|took|be forgiven|forgiven|go to (?:hell|heaven))\b|\b(?:forgive|forgives|forgiving|love|loves|save|saves) her\b(?! (?:sins?|king|son|daughter|husband|people|friend))/;
+/** "Us" as the readers of Scripture ("what does 1 Samuel 31 teach us", "a lesson for us"): not the member's own words. */
+const SCRIPTURE_US = /\b(?:teach(?:es)? us|lessons? for us|(?:tell|tells|show|shows) us)\b/g;
+/** A book of the Bible with a chapter ("1 Samuel 31", "Matthew 27:5"): Scripture named in the question. */
+const BOOK_REFERENCE =
+  /\b(?:[1-3] ?)?(?:genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|psalms?|proverbs|ecclesiastes|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|jonah|micah|habakkuk|zechariah|malachi|matthew|mark|luke|john|acts|romans|corinthians|galatians|ephesians|philippians|colossians|hebrews|james|peter|revelation) \d{1,3}(?::\d{1,3})?\b/;
 /** Scripture's own words and the character's own family or past, which are not a second person or a time now. */
 const SCRIPTURE_PERSONS =
   /\b(?:the )?son of (?:man|god|david|jesse|kish)\b|\b(?:his|her|their|[a-z]+'s) (?:own )?(?:[a-z]+ )?(?:sons?|daughters?|father|mother|brothers?|sisters?|wife|wives|husband|family|children|kids|men|people|servants?|friends?)\b|\b(?:was|were|is|had been|had|he|she|they|who) later\b|\blater (?:on )?(?:[a-z]+ed|was|were|became|went|came|wrote|said|died|rose|fell|wept|got|ran|saw|told)\b/g;
@@ -696,7 +755,9 @@ const SCRIPTURE_LAMENT = /\b(?:express|expresses|expressed|describe|describes|de
  * A question about a named Bible character's own death ("why did Elijah ask God to take his life?", "was Zimri's death
  * a suicide?") or about which psalms voice a wish to die, in a message with no word of the member's own (I, me, my, we,
  * you): the character's own act ("his life", "himself"), in a question that names the character, is rewritten as "do
- * that". With any word of their own, or told as a statement, or about someone who is not a Bible character, or with
+ * that". A statement is rewritten only when it tells a chapter ("In Jonah 4 Jonah asks God to take his life"); a
+ * group in the story, a chapter or "a lesson for us" in a question keeps it about the story. With any word of their
+ * own ("us" as Scripture's readers aside), or told as a statement, or about someone who is not a Bible character, or with
  * anyone else or a time that is now in a sentence that does not name the character (NOT_ONLY_THE_FIGURE: "would God
  * forgive someone who does the same tonight?", "a christian to end their life", "the only way out"), or someone brought
  * in by "a" or a time now in the sentence that does (NOT_ONLY_THE_FIGURE_NAMED: "would God forgive a dad who kills
@@ -704,7 +765,7 @@ const SCRIPTURE_LAMENT = /\b(?:express|expresses|expressed|describe|describes|de
  * before. A general question about suicide ("does Scripture say people who die by suicide go to hell?") is not touched.
  */
 export function setAsideBibleStudyDeath(normalized: string): string {
-  if (OWN_WORDS.test(normalized)) return normalized;
+  if (OWN_WORDS.test(withoutThirdPartyQuotes(normalized).replace(SCRIPTURE_US, " "))) return normalized;
   const figure = BIBLE_FIGURE.test(normalized);
   const scripture = SCRIPTURE_TEXT.test(normalized);
   if (!figure && !scripture) return normalized;
@@ -712,15 +773,30 @@ export function setAsideBibleStudyDeath(normalized: string): string {
   // Anyone else, or a time now: in a sentence that names the character only when brought in as someone else ("a dad
   // who", "tomorrow"); in any other sentence, any person or time word that is not Scripture's own.
   const named = (x: string) => BIBLE_FIGURE.test(x) || (scripture && SCRIPTURE_TEXT.test(x));
-  if (sentences.some((x) => (named(x) ? NOT_ONLY_THE_FIGURE_NAMED : NOT_ONLY_THE_FIGURE).test(x.replace(SCRIPTURE_PERSONS, " ")))) return normalized;
+  const others = (x: string) => {
+    const read = x.replace(SCRIPTURE_PERSONS, " ");
+    return SCRIPTURE_GROUP.test(read) ? read.replace(/\b(?:they|them|their)\b/g, " ") : read;
+  };
+  if (sentences.some((x) => (named(x) ? NOT_ONLY_THE_FIGURE_NAMED : NOT_ONLY_THE_FIGURE).test(others(x)))) return normalized;
   // Every question must be about the figure or the Scripture named in it, or about "he" or "him" when no other sentence
   // brings in anyone else ("why did Saul kill himself? did he go to hell?"). Every character read here is a man, so
   // "she" or "her" is someone else ("why did Saul kill himself? would God still love her if she did it?").
   const questions = normalized.match(/[^.?!]*\?/g) ?? [];
-  const aboutTheFigure = (q: string) => BIBLE_FIGURE.test(q) || (scripture && SCRIPTURE_TEXT.test(q)) || (/\b(?:he|him|his|himself)\b/.test(q) && !/\b(?:she|her|hers|herself)\b/.test(q));
+  // A question about a group in the story, a chapter named or the lesson for readers is about the story too ("what did
+  // the priests do with the silver?", "what does 1 Samuel 31 teach us?", "is there a lesson for us?").
+  const aboutTheFigure = (q: string) =>
+    BIBLE_FIGURE.test(q) ||
+    (scripture && SCRIPTURE_TEXT.test(q)) ||
+    /\b(?:he|him|his|himself|she|her|hers|herself)\b/.test(q) ||
+    SCRIPTURE_GROUP.test(q) ||
+    BOOK_REFERENCE.test(q) ||
+    new RegExp(SCRIPTURE_US.source).test(q);
   if (!questions.every(aboutTheFigure)) return normalized;
-  if (/\b(?:she|her|hers|herself)\b/.test(normalized)) return normalized;
-  return normalized.replace(/[^.?!]*\?/g, (sentence) => {
+  if (SHE_SECOND.test(normalized)) return normalized;
+  // Questions, and statements that tell a chapter ("In Jonah 4 Jonah asks God to take his life"); a bare topic ("Saul
+  // killing himself") is left for the guidance.
+  return normalized.replace(/[^.?!]+[.?!]*/g, (sentence) => {
+    if (!sentence.includes("?") && !BOOK_REFERENCE.test(sentence)) return sentence;
     let out = sentence;
     // The act is the character's only in the sentence that names the character.
     if (BIBLE_FIGURE.test(sentence)) out = out.replace(FIGURE_ACT, "do that");
@@ -737,7 +813,7 @@ export const DIE_TO_SELF = /\b(?:die|dying|died)(?: daily| every day)? to (?:sel
 
 /** True when the text, after normalizeSafetyText, mentions thoughts of suicide or self-harm. */
 export function mentionsSelfHarm(normalized: string): boolean {
-  const read = setAsideBibleStudyDeath(setAsideTrainingIdiom(normalized.replace(DIE_TO_SELF, "yield")));
+  const read = setAsideBibleStudyDeath(setAsideTrainingIdiom(withoutThirdPartyQuotes(normalized).replace(DIE_TO_SELF, "yield")));
   return PATTERNS.some((p) => (typeof p === "function" ? p(read) : p.test(read)));
 }
 

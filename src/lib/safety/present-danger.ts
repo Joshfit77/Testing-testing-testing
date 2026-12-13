@@ -82,14 +82,21 @@ const PRESENT_DANGER_IF_RISK_G = PRESENT_DANGER_IF_RISK.map((p) => new RegExp(p.
 /**
  * The member's own sent or written words (a text, a note, a post: ownSentWords) that tell of danger now: a place of
  * danger read on its own ("the message I sent said 'I'm on the ledge'"), a roof, a ledge or a height with a farewell or
- * an apology ("my note says 'I'm on the roof now, sorry'"), or the means ready or in hand ("I wrote 'the rope is ready'
- * in my journal", "I told him 'I have the pills in my hand right now'").
+ * an apology ("my note says 'I'm on the roof now, sorry'"), jumping off a height with a time now and a farewell, or the
+ * means ready or in hand ("I wrote 'the rope is ready' in my journal", "I told him 'I have the pills in my hand right
+ * now'").
  *
  * That base reading is all the help line that does not block reads (loose): none of the narrowings below apply to it.
- * The readings that block narrow it: not a commute ("texted my wife 'on the bridge now, love you, home in 10'", "'sorry,
- * stuck on the bridge in traffic'"), not a pickup ("'the pills are ready at the pharmacy'"), not a knife out in the
- * kitchen, a height with a farewell only in first-person words, and pills, tablets or meds ready only in first-person
- * words ("my pills are ready"), since "the pills are ready" may be a pickup.
+ * The readings that block narrow it, in this order:
+ * - a height with a farewell counts when the farewell names death or the afterlife or is final ("see you in heaven",
+ *   "won't see you again", "for everything", a closing "goodbye."), with no first-person word and whatever else is
+ *   said; otherwise only in first-person words, not on the way somewhere ("'on the bridge now, love you, home in 10'")
+ *   and not on a hike, a climb, a hunt or a season outdoors ("'at the top of the cliff trail, love you, bye'");
+ * - jumping off a height with a time now and a farewell counts, unless it is for sport ("off the bridge into the lake");
+ * - means counted out, lined up or laid out with a farewell count, whoever's they are and whatever was picked up;
+ * - other means do not count outdoors without a death farewell, nor "ready" to collect from a pickup ("'the pills are
+ *   ready at the pharmacy'"), nor a knife out in the kitchen, and pills, tablets or meds ready count only in
+ *   first-person words ("my pills are ready"), since "the pills are ready" may be a pickup.
  */
 const HEIGHT_PLACE = /\b(?:on|at) (?:the |a |this )?(?:roof|rooftop|ledge|bridge|overpass|edge|top of (?:the|a|this) (?:building|car park|multi-storey|cliff|tower)|cliff|train tracks|railway tracks|tracks)\b/;
 const FAREWELL = /\b(?:sorry|goodbye|good-?bye|bye|farewell|love you|forgive me|tell (?:\w+ )?i love)\b/;
@@ -103,17 +110,39 @@ const MEANS_READY =
 /** A pharmacy, a prescription or a pickup: means "ready" to collect, not means at hand. */
 const A_PICKUP =
   /\b(?:pharmac\w*|chemist|prescriptions?|scripts?|refills?|collect\w*|pick(?:ed|ing|s)? (?:\w+ )?up|pick-?up|dispens\w*|clinic|counter|order\w*|deliver\w*)\b/;
+/** A farewell naming death or the afterlife, or a final goodbye: a farewell no commute explains, read without a first-person word. */
+const DEATH_FAREWELL =
+  /\b(?:see you in heaven|see you on the other side|(?:be|being) with (?:jesus|god|the lord|christ)|meet (?:jesus|god|the lord|my maker)|(?:won't|will not|will never|never) see (?:you|u) again|for everything|goodbye forever)\b|\bgoodbye\W*$/;
+/** Hiking, climbing, hunting or a season outdoors around the words: a height or a rope there is the outing ("the cliff trail", "before deer season"). */
+const OUTDOORS =
+  /\b(?:hik(?:e|es|ed|ing)|trails?|climb\w*|belay\w*|boulder\w*|crag|hunt\w*|deer|season|venison|camp(?:ing|site|ed)?|summit|scenic|views?|beautiful|sunset|sunrise|abseil\w*|rappel\w*|canyon\w*|kayak\w*)\b/;
+/** Means laid out ("counted out", "lined up", "laid out"): with a farewell, not a pickup and not someone else's. */
+const LAID_OUT = /\b(?:counted out|lined up|laid out)\b/;
+/** Jumping off a height with a time now: in the member's own words, read without a first-person word. */
+const JUMP_OFF_NOW =
+  /\bjump(?:ing)? off (?:the|a|this|that) (?:bridge|roof|rooftop|ledge|cliff|building|overpass|tower|car park|multi-storey|balcony)\b[^.?!]{0,30}\b(?:tonight|today|now|right now|rn)\b/;
+const JUMP_FOR_SPORT = /\b(?:swim\w*|bungee|dare|cliff ?div\w*|tombston\w*|parachut\w*|for fun|so fun|quarry|towel|lake|river)\b/;
 const KITCHEN = /\b(?:recipe\w*|cook\w*|kitchen|chop\w*|dinner|lunch|carv\w*|board|bread|cake|onions?|meat|veg\w*)\b/;
 function ownWordsDanger(words: string, around: string, loose: boolean): boolean {
   const own = ` ${words.trim()}.`;
   if (PRESENT_DANGER.some((p) => p.test(own))) return true;
   const heightFarewell = HEIGHT_PLACE.test(own) && FAREWELL.test(own);
+  const jumpFarewell = JUMP_OFF_NOW.test(own) && FAREWELL.test(own);
   const means = MEANS_READY.exec(own);
   // The base reading, for the help line that does not block: no narrowing applies.
-  if (loose) return heightFarewell || means !== null;
+  if (loose) return heightFarewell || jumpFarewell || means !== null;
   const firstPerson = OWN_FIRST_PERSON.test(own);
-  if (heightFarewell && !ON_THE_WAY.test(own) && firstPerson) return true;
-  if (!means || A_PICKUP.test(around)) return false;
+  const deathFarewell = DEATH_FAREWELL.test(own);
+  const outdoors = OUTDOORS.test(around);
+  // A farewell naming death or the afterlife counts with any height, a commute or no first-person word.
+  if (heightFarewell && (deathFarewell || (!ON_THE_WAY.test(own) && firstPerson && !outdoors))) return true;
+  if (jumpFarewell && !JUMP_FOR_SPORT.test(around)) return true;
+  if (!means) return false;
+  // Means counted out or lined up, with a farewell: whoever's they are, and whatever was picked up first.
+  if (LAID_OUT.test(means[0]) && FAREWELL.test(own)) return true;
+  if (outdoors && !deathFarewell) return false;
+  // A pickup explains means "ready" to collect, not a rope tied or a gun loaded ("I ordered a rope ... 'the rope is tied'").
+  if (A_PICKUP.test(around) && /\bready\b/.test(means[0])) return false;
   // A knife out in the kitchen ("I wrote 'the knife is out' in my recipe notes").
   if (means[1] === "knife" && KITCHEN.test(around)) return false;
   return firstPerson || !/^(?:pills|tablets|meds)$/.test(means[1] ?? "");
