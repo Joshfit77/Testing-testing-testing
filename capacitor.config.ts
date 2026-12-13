@@ -83,7 +83,12 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: cleartext,
     // Needed by @capacitor-community/background-geolocation: without the legacy bridge, location updates stop after
-    // about five minutes in the background (GPS runs and walks).
+    // about five minutes in the background (GPS runs and walks). The native run journal keeps recording either way,
+    // but it is read back only when an unfinished recording is offered again, so the live run screen still depends
+    // on these updates. The legacy bridge answers calls from every frame in the web view, not only the app's own
+    // page, which is one reason the app never draws another site's frame inside the phone app
+    // (src/components/train/embedded-video.tsx). Removing it needs a phone test first (docs/production-consolidation/
+    // ANDROID_DEVICE_TESTING.md).
     useLegacyBridge: true,
   },
   plugins: {
@@ -104,6 +109,10 @@ const config: CapacitorConfig = {
     LocalNotifications: {
       iconColor: "#C9A54C",
     },
+    // Capacitor's built-in native HTTP and cookie plugins: off (their default), stated so that nobody switches them
+    // on in passing. Nothing in the app uses them; the web view's own fetch and cookies are used everywhere.
+    CapacitorHttp: { enabled: false },
+    CapacitorCookies: { enabled: false },
     // On-screen keyboard (@capacitor/keyboard): the web view itself shrinks above the keyboard
     // ("native"), so fixed bottom bars and sheets move up with it and focused fields stay visible.
     // resizeOnFullScreen keeps that working on Android when the app draws edge-to-edge.

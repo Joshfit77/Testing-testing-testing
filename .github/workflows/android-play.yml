@@ -108,6 +108,10 @@ jobs:
           echo "== Permissions in the final merged manifest"
           "$BT/aapt2" dump permissions "$APK"
           if "$BT/aapt2" dump permissions "$APK" | grep -q "ACCESS_BACKGROUND_LOCATION"; then echo "::error::ACCESS_BACKGROUND_LOCATION is declared; the app records through a foreground service and must not request it"; exit 1; fi
+          echo "== Web view not inspectable from a connected computer (release build)"
+          if "$BT/aapt2" dump badging "$APK" | grep -q "application-debuggable"; then echo "::error::the release APK is debuggable, so its web view could be inspected"; exit 1; fi
+          if grep -q '"webContentsDebuggingEnabled": *true' android/app/src/main/assets/capacitor.config.json; then echo "::error::capacitor.config.json switches web inspection on"; exit 1; fi
+          echo "ok: not debuggable, web inspection off"
           echo "== 16 KB page size: zip alignment of native libraries"
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | grep -E "lib/.*\.so|Verification" || true
           "$BT/zipalign" -c -P 16 4 "$APK" || { echo "::error::native libraries are not 16 KB zip-aligned"; exit 1; }

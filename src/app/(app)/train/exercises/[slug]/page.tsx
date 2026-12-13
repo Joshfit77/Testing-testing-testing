@@ -13,12 +13,14 @@ import { formVideoSearchUrl } from "@/lib/media";
 import { builtInReviewLabel, mediaFromRow, mediaKindLabel, mediaLicenceLine, mediaReviewLabel, planDemonstration, MEDIA_ANGLE_LABELS, type ExerciseMediaItem } from "@/lib/exercise-media-model";
 import { isoDateInTz } from "@/lib/domain/dates";
 import { DemoVideo } from "@/components/train/demo-video";
+import { EmbeddedVideo } from "@/components/train/embedded-video";
 import { ExerciseDemo } from "@/components/train/exercise-demo";
 import { MuscleKey } from "@/components/train/muscle-key";
 import { musclesHeading } from "@/lib/exercise-muscles";
 import { shownDemoAsset } from "@/lib/exercise-demos";
 import { demoCaption, demoReadiness } from "@/lib/exercise-demo-readiness";
 import { requireOnboardedUser } from "@/server/auth";
+import { getNativePlatform } from "@/server/native";
 import { activityKindFor, exerciseMilestone } from "@/lib/domain/exercise-milestones";
 import { ExerciseMilestoneCard } from "@/components/train/exercise-milestone";
 import { loadExerciseHistory, loadMilestoneActivities } from "@/server/services/exercise-history";
@@ -37,6 +39,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
   if (!data) notFound();
   const ex = data as ExerciseRow;
   const actKind = activityKindFor(ex.slug);
+  const native = (await getNativePlatform()) !== null;
   const [altsRes, mediaRes, history, activities] = await Promise.all([
     supabase.from("exercise_alternatives").select("alt:exercises!exercise_alternatives_alternative_id_fkey(slug, name, difficulty)").eq("exercise_id", ex.id),
     // Every column the table has: rows read the same before and after the media-metadata migration (106).
@@ -68,15 +71,8 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
     return (
       <figure key={m.id} data-testid="exercise-media" data-media-source={m.source ?? "unspecified"} data-media-reviewed={String(review.reviewed)}>
         {m.embedUrl ? (
-          <iframe
-            src={m.embedUrl}
-            title={label}
-            className="aspect-video w-full rounded-xl"
-            loading="lazy"
-            allow="encrypted-media; picture-in-picture; fullscreen"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
+          // Inside the phone app another site's player is never drawn: a link opens it in the phone's browser.
+          <EmbeddedVideo embedUrl={m.embedUrl} label={label} native={native} />
         ) : m.mediaType === "video" ? (
           // If the clip cannot be played, the built-in demonstration takes its place.
           <DemoVideo src={m.url} label={label} poster={m.posterUrl} captionsSrc={m.captionsUrl} loop={m.hosted} fallback={builtInDemo(cn(builtInClass, "rounded-xl"))} />

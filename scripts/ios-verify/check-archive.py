@@ -3,8 +3,9 @@ App.xcarchive/Products/Applications; unsigned on every push, and the signed Test
 against what App Store Connect and TestFlight need, without Apple's servers:
 the bundle ID, version and build number, the SDK and Xcode it was built with, the deployment target, a 64-bit-only
 binary, the device capability, the permission texts every native feature needs, the privacy manifest, the app icon,
-App Transport Security, that it loads the online app over HTTPS rather than the offline edition, and that the offline
-Bible is inside the app. EXPECTED_BUNDLE_ID overrides the bundle ID (default com.narrowgatefitness.app).
+App Transport Security, that the web view can't be inspected from a connected computer, that it loads the online app
+over HTTPS rather than the offline edition, and that the offline Bible is inside the app. EXPECTED_BUNDLE_ID overrides
+the bundle ID (default com.narrowgatefitness.app).
 
 Prints one line per check and exits 1 if any fails. It doesn't sign: signing needs the Apple Developer account."""
 import json
@@ -64,6 +65,12 @@ for key, feature in [
     check(len(text) >= 20, f"{key}: {feature}", f"{len(text)} characters")
 check("location" in (info.get("UIBackgroundModes") or []), "background location mode (runs keep recording when locked)")
 
+# The web view holds the member's session: a store build must not let a connected computer's Safari inspect it.
+# Capacitor turns inspection on when CAPACITOR_DEBUG is "true", which only debug.xcconfig sets (the Debug
+# configurations' base); in a Release build $(CAPACITOR_DEBUG) resolves to an empty value.
+capacitor_debug = str(info.get("CAPACITOR_DEBUG", "")).strip()
+check(capacitor_debug.lower() in ("", "false", "no", "0"), "web view not inspectable in this build", f"CAPACITOR_DEBUG is {capacitor_debug or 'empty'}")
+
 ats = info.get("NSAppTransportSecurity") or {}
 check(not ats.get("NSAllowsArbitraryLoads"), "App Transport Security: no arbitrary HTTP loads", json.dumps(ats) if ats else "default (HTTPS only)")
 
@@ -88,6 +95,8 @@ check(not server.get("cleartext"), "no cleartext (http) traffic allowed")
 check(server.get("errorPath") == "error.html" and os.path.exists(os.path.join(app, "public", "error.html")), "offline page bundled (shown when the site can't be reached)")
 check(cap.get("webDir") != "standalone" and bool(server.get("url")), "not the offline edition (it has no server address)")
 check(cap.get("appId") == bundle_id, "Capacitor appId matches the bundle ID", str(cap.get("appId")))
+inspectable = [k for k, v in [("webContentsDebuggingEnabled", cap.get("webContentsDebuggingEnabled")), ("ios.webContentsDebuggingEnabled", (cap.get("ios") or {}).get("webContentsDebuggingEnabled"))] if v is True]
+check(not inspectable, "capacitor.config.json does not switch web inspection on", ", ".join(inspectable))
 # With no connection the offline page offers "Read the Bible": the reader and every book must be inside the app, and
 # "Try again" needs the site's address (capacitor.config.ts copies them into native-shell/ on every sync).
 public = os.path.join(app, "public")

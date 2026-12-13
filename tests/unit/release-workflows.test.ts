@@ -83,6 +83,25 @@ describe("release workflows", () => {
     }
   });
 
+  it("store builds can't be inspected from a connected computer, and the release checks fail if they could", () => {
+    // iPhone: only the Debug configurations take debug.xcconfig (CAPACITOR_DEBUG = true) as their base.
+    const pbx = readFileSync(join(process.cwd(), "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+    const configs = [...pbx.matchAll(/isa = XCBuildConfiguration;([\s\S]*?)\n\t\t\tname = (\w+);/g)].map((m) => ({ name: m[2], body: m[1]! }));
+    expect(configs.filter((c) => c.name === "Release").length).toBeGreaterThanOrEqual(2);
+    for (const c of configs.filter((x) => x.name === "Release")) expect(c.body).not.toContain("debug.xcconfig");
+    expect(pbx).not.toMatch(/WK_WEB_?INSPECTABLE|webContentsDebuggingEnabled/);
+    // The archive check on the archived app (both the unsigned push check and the TestFlight job) asserts it too.
+    const archiveCheck = readFileSync(join(process.cwd(), "scripts/ios-verify/check-archive.py"), "utf8");
+    expect(archiveCheck).toContain("CAPACITOR_DEBUG");
+    expect(archiveCheck).toContain("webContentsDebuggingEnabled");
+    // Android: the release build type never asks to be debuggable, and the Play build fails if the APK is.
+    const gradle = readFileSync(join(process.cwd(), "android/app/build.gradle"), "utf8");
+    expect(gradle).not.toMatch(/debuggable\s+true|webContentsDebuggingEnabled/);
+    const play = job(read("android-play.yml"), "bundle");
+    expect(play).toMatch(/aapt2" dump badging "\$APK" \| grep -q "application-debuggable"/);
+    expect(play).toMatch(/webContentsDebuggingEnabled/);
+  });
+
   it("every artifact upload is kept for 14 days at most (paid evaluation workflows excepted)", () => {
     let n = 0;
     for (const f of files.filter((x) => !["phase5-live-eval.yml", "biblical-ai-eval.yml"].includes(x))) {

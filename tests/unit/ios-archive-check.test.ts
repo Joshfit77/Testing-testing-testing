@@ -114,6 +114,22 @@ describe.skipIf(!python)("iPhone archive check (scripts/ios-verify/check-archive
     expect(r.out).toContain("FAIL bundle ID is com.narrowgatefitness.app (com.example.ngf)");
   });
 
+  it("fails a build whose web view could be inspected from a connected computer (debug settings in a Release build)", () => {
+    // A Release build resolves $(CAPACITOR_DEBUG) to an empty value: debug.xcconfig is the base of the Debug configurations only.
+    const release = check(fakeApp("release-debug-empty", (_app, info) => void (info.CAPACITOR_DEBUG = "")));
+    expect(release.ok).toBe(true);
+    expect(release.out).toContain("ok   web view not inspectable in this build (CAPACITOR_DEBUG is empty)");
+    expect(release.out).toContain("ok   capacitor.config.json does not switch web inspection on");
+    const debugBase = check(fakeApp("release-debug-true", (_app, info) => void (info.CAPACITOR_DEBUG = "true")));
+    expect(debugBase.ok).toBe(false);
+    expect(debugBase.out).toContain("FAIL web view not inspectable in this build (CAPACITOR_DEBUG is true)");
+    for (const cap of [{ webContentsDebuggingEnabled: true }, { ios: { webContentsDebuggingEnabled: true } }]) {
+      const r = check(fakeApp("config-inspectable", (app) => writeFileSync(join(app, "capacitor.config.json"), JSON.stringify({ appId: "com.narrowgatefitness.app", webDir: "native-shell", server: { url: "https://staging.narrowgate.app", errorPath: "error.html" }, ...cap }))));
+      expect(r.ok).toBe(false);
+      expect(r.out).toContain("FAIL capacitor.config.json does not switch web inspection on");
+    }
+  });
+
   it("still fails a build that would load the offline edition or plain http", () => {
     const http = check(fakeApp("http", (app) => writeFileSync(join(app, "capacitor.config.json"), JSON.stringify({ appId: "com.narrowgatefitness.app", server: { url: "http://staging.narrowgate.app", cleartext: true, errorPath: "error.html" } }))));
     expect(http.ok).toBe(false);
