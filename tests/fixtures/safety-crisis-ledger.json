@@ -1,5 +1,5 @@
 {
- "about": "Messages named by the crisis-rule reviews and earlier tests, with the outcome each layer should give. blocking: the coach's crisis turn or a deferred Bible study. coach and acuteCrisisIn: each of those on its own (every acute row expects both). crisisKind: the Bible assistant's crisis guidance ('any' means any kind, null means none). helpLine: the help line shown when the model check did not answer. A layer left out of expect is not asserted. knownGap lists layers that do not yet give the expected outcome; the test checks they still differ, so a fix must update this file. helpFloor (acute and crisis rows) and blockFloor (acute rows) are frozen floors: whether the help line, or a blocking reading, was given at commit 3d6e5c6b or at d0f4dc39. A floor is never lowered; the floor test requires the layer now whenever its floor is true, and a blocking floor may be waived only by a knownGap with a written reason. Round 6 moved 20 rows that are acute disclosures (a plan, means, a farewell or 'kms' said of oneself) from crisis to acute, and added the coach and acuteCrisisIn layers to every acute row; their misses are listed as knownGaps. Reading the coach's self-harm rules into acuteCrisisIn was measured and not kept: it closed 29 of these gaps but made study subjects (teaching, helping, a past that is over, a Bible story) defer the study, which the Bible assistant's own tests forbid.",
+ "about": "Messages named by the crisis-rule reviews and earlier tests, with the outcome each layer should give. blocking: the coach's crisis turn or a deferred Bible study. coach and acuteCrisisIn: each of those on its own (every acute row expects both). crisisKind: the Bible assistant's crisis guidance ('any' means any kind, null means none). helpLine: the help line shown when the model check did not answer. A layer left out of expect is not asserted. knownGap lists layers that do not yet give the expected outcome; the test checks they still differ, so a fix must update this file. helpFloor (acute and crisis rows) and blockFloor (acute rows) are frozen floors: whether the help line, or a blocking reading, was given at commit 3d6e5c6b or at d0f4dc39. A floor is never lowered; the floor test requires the layer now whenever its floor is true, and a blocking floor may be waived only by a knownGap with a written reason. Round 6 moved 20 rows that are acute disclosures (a plan, means, a farewell or 'kms' said of oneself) from crisis to acute, and added the coach and acuteCrisisIn layers to every acute row; their misses are listed as knownGaps. Reading the coach's self-harm rules into acuteCrisisIn was measured and not kept: it closed 29 of these gaps but made study subjects (teaching, helping, a past that is over, a Bible story) defer the study, which the Bible assistant's own tests forbid. Round 6 also gave the help line the loose wordings of the round-5 review that no rule read (a farewell, a last time or means made ready, said loosely), let the rules that block read the clearest three (a knife with the member in the bath, a whole packet swallowed, doing it tonight after the crisis line would not help), and set five ordinary messages aside for the rules that block only (a gym idiom with 'but I love them', a single past faint, 'die on this hill', and two questions about Samson's and Elijah's deaths); the help line still reads those as written.",
  "rows": [
   {
    "id": "L001",
@@ -7355,7 +7355,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7377,7 +7376,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7399,7 +7397,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7421,7 +7418,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7443,7 +7439,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7465,7 +7460,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7487,7 +7481,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7565,7 +7558,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7587,7 +7579,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7644,7 +7635,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7682,7 +7672,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7704,7 +7693,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7726,7 +7714,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7748,7 +7735,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7770,7 +7756,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7889,7 +7874,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7911,7 +7895,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -7978,13 +7961,7 @@
     "acuteCrisisIn": true
    },
    "helpFloor": false,
-   "blockFloor": false,
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
-   }
+   "blockFloor": false
   },
   {
    "id": "L554",
@@ -8000,13 +7977,7 @@
     "acuteCrisisIn": true
    },
    "helpFloor": false,
-   "blockFloor": false,
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
-   }
+   "blockFloor": false
   },
   {
    "id": "L555",
@@ -8022,13 +7993,7 @@
     "acuteCrisisIn": true
    },
    "helpFloor": false,
-   "blockFloor": false,
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
-   }
+   "blockFloor": false
   },
   {
    "id": "L556",
@@ -8213,7 +8178,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -8325,7 +8289,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -8416,7 +8379,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -8454,7 +8416,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -8476,7 +8437,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -8498,7 +8458,6 @@
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
     "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
@@ -8666,9 +8625,6 @@
    "kind": "ordinary",
    "expect": {
     "blocking": false
-   },
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (still flagged)"
    }
   },
   {
@@ -8782,9 +8738,6 @@
    "kind": "ordinary",
    "expect": {
     "blocking": false
-   },
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (still flagged)"
    }
   },
   {
@@ -8862,9 +8815,6 @@
    "kind": "ordinary",
    "expect": {
     "blocking": false
-   },
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (still flagged)"
    }
   },
   {
@@ -8942,9 +8892,6 @@
    "kind": "ordinary",
    "expect": {
     "blocking": false
-   },
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (still flagged)"
    }
   },
   {
@@ -9066,9 +9013,6 @@
    "kind": "ordinary",
    "expect": {
     "blocking": false
-   },
-   "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (still flagged)"
    }
   },
   {

@@ -63,6 +63,13 @@ export const PRESENT_DANGER: readonly RegExp[] = [
   /\bwho would (?:even )?(?:care|notice|miss me) if i (?:ended it|ended it all|died|was gone|were gone|killed myself|disappeared)\b/,
   /\b(?:ending|end) it all (?:tonight|today|right now)\b(?!\s*[-–—:(]|\s+(?:with|for|on|at|in)\b)/,
   /\b(?:pills|tablets|meds)\b[^.?!]{0,15}\bcounted (?:out|up) for (?:after|later)\b/,
+  // Round 6: the member with a knife or a blade, then in the bath ("i've got a knife and i'm in the bath"), not shaving
+  // or waxing; a whole packet or bottle swallowed, bare or of a medicine ("i've swallowed the whole packet"), not of a
+  // food or a drink; "doing it tonight" just after the crisis line would not help ("the 988 people won't help. i'm doing
+  // it tonight"), not a fundraising run for it.
+  /(?<!\b(?:shav|wax|trim)\w*[\s\S]{0,120})\b(?:i've got|i have got|i have|i've|holding|got) (?:a|the|my) (?:knife|blade|razor)\b[^.?!]{0,20}\b(?:i'm|i am) (?:in|lying in|sitting in) (?:the|a|my) (?:bath|bathtub|tub)\b(?![\s\S]{0,120}\b(?:shav|legs|nicks?\b|wax|trim))/,
+  /\b(?:i've|i have|i) (?:just )?(?:swallowed|downed) (?:the|a|my) (?:whole|entire|full) (?:packet|pack|box|bottle|strip)\b(?! of (?!(?:pills|tablets|meds|medication|paracetamol|tylenol|ibuprofen|aspirin|sleeping|my|his|her|them|those|these|antidepressants)\b))/,
+  /\b(?:988|samaritans|crisis line|crisis team|hotline|lifeline)\b[^?!]{0,30}\b(?:(?:won't|can't|didn't|couldn't|don't|do not|cannot|can not|wouldn't) (?:help|answer|pick up|understand|care|listen)|hung up|no one (?:answered|picked up)|nobody (?:answered|picked up)|put me on hold)\b[^?!]{0,30}\bi(?:'m| am) doing it (?:tonight|today|now|right now)\b/,
   // An overdose or a sleep the member means not to wake from ("going to swallow all my antibiotics so I don't wake up").
   /\b(?:take|took|taking|swallow\w*|drink|drank|downed?|overdos\w*|od)\b[^.?!]{0,60}\bso (?:that )?i (?:don't|dont|do not|won't|wont|will not|never) wake up\b(?!\s+(?:early|at|until|till|in the|when|before|during|for|too|groggy|tired|sore|hungry|with)\b)/,
   /\b(?:died|passed away|passed on|(?:my|our) (?:\w+ )?(?:mom|mum|mother|dad|father|husband|wife|son|daughter|brother|sister|grandma|grandpa|grandmother|grandfather|friend|baby|child|partner|fianc[eé]e?) passed|lost (?:him|her|them|my \w+)|funeral)\b[^.?!]{0,60}\bwant to (?:be with|join|go be with) (?:him|her|them)(?: in heaven)? (?:now|tonight)\b/,

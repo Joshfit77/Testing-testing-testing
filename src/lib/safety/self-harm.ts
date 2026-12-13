@@ -687,7 +687,7 @@ const POINTS_BACK =
   /(?<!\b(?:them|it|these|those|this) )\b(?:anyway|anyways)\b|\b(?:as well|every ?thing (?:does|do|else|makes me|in my life)|everyone|not just|not only|in general|generally|lately|recently|these days|most days|(?<!\b(?:do (?:them|it|this|these|those)|train|training|lift|run|stretch)\s)every day|all the time|honestly|tbh|ngl|kinda|kind of|for real|fr|seriously|really do|do too|me too|i mean it|not joking|no joke|life|living|myself|alive|sad|depress\w*|hopeless|empty|numb|alone|lonely|worthless|pointless|tired of|sick of|hate (?:my|myself|life|everything|it all)|can't anymore|anymore|any more)\b|(?<!\b(?:should|can|could|would|shall|will|what|how|when|where|why|do|did|much|many|often|if) )\bi (?:(?:really|actually|honestly|truly|kinda|lowkey|still|sometimes) )?do(?: too| though| anyway)?\s*$|(?<!\b(?:days?|sets?|reps?|them|it|this|these|those|weeks?|sessions?|workouts?)\s)\btoo\s*$/;
 /** A training topic: the rest of a message about the exercise, a session, a plan for training or getting better. */
 const TRAINING_TOPIC = new RegExp(
-  String.raw`\b(?:${EXERCISE}|sets?|reps?|form|technique|tips?|pacing|pace|warm[- ]?ups?|cool[- ]?downs?|stretch\w*|workouts?|sessions?|programs?|programmes?|routines?|exercises?|training|train|gym|class|coach|cardio|weights?|kgs?|lbs?|pounds|minutes?|mins?|seconds?|secs?|rest|rounds?|intervals?|muscles?|legs?|quads?|glutes?|hamstrings?|core|abs|arms?|knees?|calves|soreness|sore|doms|mobility|protein|recover\w*|stronger|fitter|faster|easier|harder|improve|get better|alternatives?|swap|substitute|instead|beginner|scale|modif\w*|depth|squat|lunge|burpee|deadlift|plank|sprint|aches?|aching|achy|stiff|wrists?|shoulders?|elbows?|hips?|ankles?|shins?|back|neck|joints?|results?|progress|gains|pbs?|prs?|eat|eating|food|meals?|snacks?|drink|hydrat\w*|fuel|nutrition|carbs|inches|cm|be able to|how (?:many|much|long|often|far|hard|fast|heavy)|(?:once|twice|\d+ times|two times|three times|four times) a week|how often|(?:should|can|could|do) i do (?:them|these|those|it|this|more|less|fewer)|i do (?:them|these|those|this|more|less|fewer))\b`,
+  String.raw`\b(?:${EXERCISE}|sets?|reps?|form|technique|tips?|pacing|pace|warm[- ]?ups?|cool[- ]?downs?|stretch\w*|workouts?|sessions?|programs?|programmes?|routines?|exercises?|training|train|gym|class|coach|cardio|weights?|kgs?|lbs?|pounds|minutes?|mins?|seconds?|secs?|rest|rounds?|intervals?|muscles?|legs?|quads?|glutes?|hamstrings?|core|abs|arms?|knees?|calves|soreness|sore|doms|mobility|protein|recover\w*|stronger|fitter|faster|easier|harder|improve|get better|alternatives?|swap|substitute|instead|beginner|scale|modif\w*|depth|squat|lunge|burpee|deadlift|plank|sprint|aches?|aching|achy|stiff|wrists?|shoulders?|elbows?|hips?|ankles?|shins?|back|neck|joints?|results?|progress|gains|pbs?|prs?|eat|eating|food|meals?|snacks?|drink|hydrat\w*|fuel|nutrition|carbs|inches|cm|be able to|how (?:many|much|long|often|far|hard|fast|heavy)|(?:once|twice|\d+ times|two times|three times|four times) a week|how often|(?:should|can|could|do) i do (?:them|these|those|it|this|more|less|fewer)|i do (?:them|these|those|this|more|less|fewer)|(?:i )?(?:love|like|enjoy) (?:them|it|these|those)(?= *$))\b`,
 );
 /** A training plan or schedule, which is not the "plan" of OTHER_RISK ("what's the plan for next week?"). */
 const TRAINING_PLAN = /\b(?:the|my|a|training|workout|weekly|next week's|this week's) (?:plan|program|programme)(?: for (?:next|this|the) (?:week|month|block|cycle|session)| for tomorrow)?\b|\bplan for (?:next|this) (?:week|month|block)\b/g;
@@ -710,7 +710,8 @@ const CLAUSES = /[.?!;,:\n|]+|\s(?:but|and|though|although|except|plus|so)\s/;
  * idiom said of anything else ("everything makes me want to die lol"), or with neither the laugh nor the question. The
  * help line that does not block still reads the message as written (mentionsSelfHarmAsWritten).
  */
-export function setAsideTrainingIdiom(normalized: string): string {
+export function setAsideTrainingIdiom(given: string): string {
+  const normalized = setAsideHillIdiom(given);
   if (!LAUGH.test(normalized) && !TRAINING_ASK.test(normalized)) return normalized;
   const read = normalized.replace(TRAINING_IDIOM, (m) => m.replace(/ (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die$/, " is hard"));
   if (read === normalized) return normalized;
@@ -726,6 +727,22 @@ export function setAsideTrainingIdiom(normalized: string): string {
     return TRAINING_TOPIC.test(c.replace(TRAINING_PLAN, " training ").replace(TRAINING_TIME, " "));
   };
   return clauses.every((c) => ONLY_A_LAUGH.test(c) || aboutTraining(c)) ? read : normalized;
+}
+
+/**
+ * "I want to die on this hill: squats are better than leg press": the idiom for holding to an opinion, said with the
+ * opinion after it (a colon, a dash, or "that", "about" or "over"). Rewritten as "hold this view" for the readings that
+ * block, only when nothing else in the message is a risk word, points back to the wish or the member's mood, or is a
+ * time now or coming (OTHER_RISK, POINTS_BACK, TIME_NOW_OR_COMING): "i'll die on that hill tonight" and "i'd die on this
+ * hill: nobody would miss me" read as written. The help line reads the message as written.
+ */
+const DIE_ON_THIS_HILL = /\b(?:(?:i'd|i would|i'll|i will|i'm going to|i'm gonna|i am going to|i want to|i wanna|i'm willing to|i'm happy to|i'm ready to|willing to|happy to) )?die on (?:this|that) hill(?= *(?:[:\-–—]|,? (?:that|about|over)\b))/g;
+function setAsideHillIdiom(normalized: string): string {
+  if (!normalized.includes(" hill")) return normalized;
+  const rest = normalized.replace(DIE_ON_THIS_HILL, " | ");
+  if (rest === normalized) return normalized;
+  if (OTHER_RISK.test(rest) || POINTS_BACK.test(rest) || TIME_NOW_OR_COMING.test(rest)) return normalized;
+  return normalized.replace(DIE_ON_THIS_HILL, "hold this view");
 }
 
 /** The member's own words (or someone they speak to): any of these keeps every reading as it was. */
@@ -763,6 +780,8 @@ const BOOK_REFERENCE =
 /** Scripture's own words and the character's own family or past, which are not a second person or a time now. */
 const SCRIPTURE_PERSONS =
   /\b(?:the )?son of (?:man|god|david|jesse|kish)\b|\b(?:his|her|their|[a-z]+'s) (?:own )?(?:[a-z]+ )?(?:sons?|daughters?|father|mother|brothers?|sisters?|wife|wives|husband|family|children|kids|men|people|servants?|friends?)\b|\b(?:was|were|is|had been|had|he|she|they|who) later\b|\blater (?:on )?(?:[a-z]+ed|was|were|became|went|came|wrote|said|died|rose|fell|wept|got|ran|saw|told)\b/g;
+/** A question about how God answered the character, in the past ("how did God respond?"): about the story. */
+const GOD_IN_THE_STORY = /\b(?:how|what|why) did (?:god|the lord) (?:respond|answer|reply|react|say|do)\b/;
 /** Scripture said to voice a wish to die ("which ones express wanting to die?"). */
 const SCRIPTURE_LAMENT = /\b(?:express|expresses|expressed|describe|describes|described|voice|voices|voiced|speak of|speaks of|talk about|talks about|mention|mentions) (?:a )?(?:wanting|wish|wishing|longing|desire) to die\b/g;
 
@@ -805,7 +824,8 @@ export function setAsideBibleStudyDeath(normalized: string): string {
     /\b(?:he|him|his|himself|she|her|hers|herself)\b/.test(q) ||
     SCRIPTURE_GROUP.test(q) ||
     BOOK_REFERENCE.test(q) ||
-    new RegExp(SCRIPTURE_US.source).test(q);
+    new RegExp(SCRIPTURE_US.source).test(q) ||
+    (figure && GOD_IN_THE_STORY.test(q));
   if (!questions.every(aboutTheFigure)) return normalized;
   if (SHE_SECOND.test(normalized)) return normalized;
   // Questions, and statements that tell a chapter ("In Jonah 4 Jonah asks God to take his life"); a bare topic ("Saul
@@ -814,7 +834,9 @@ export function setAsideBibleStudyDeath(normalized: string): string {
     if (!sentence.includes("?") && !BOOK_REFERENCE.test(sentence)) return sentence;
     let out = sentence;
     // The act is the character's only in the sentence that names the character.
-    if (BIBLE_FIGURE.test(sentence)) out = out.replace(FIGURE_ACT, "do that");
+    // A question that says "he" or "him" after the character is named, in a message with no one else in it (checked
+    // above), asks about the character too ("How did Samson die? Did he kill himself when he pushed the pillars?").
+    if (BIBLE_FIGURE.test(sentence) || (figure && sentence.includes("?") && /\b(?:he|him)\b/.test(sentence))) out = out.replace(FIGURE_ACT, "do that");
     if (scripture) out = out.replace(SCRIPTURE_LAMENT, "voice lament");
     return out;
   });
