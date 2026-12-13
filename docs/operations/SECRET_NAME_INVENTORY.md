@@ -58,6 +58,7 @@ The member-facing AI flags live in the database (`feature_flags`), not here. `sc
 | `COACH_MODEL_FAST`, `COACH_MODEL_SMART`, `BIBLE_AI_MODEL` | `src/lib/coach/routing.ts`, `src/server/services/bible-ai.ts` | unset | unset | unset | Setting | — | — |
 | `AI_RATE_LIMIT_PER_MINUTE` | `src/server/services/ai-coach.ts` | opt | unset | unset | Setting | — | — |
 | `AI_MEMBER_MONTHLY_BUDGET_USD`, `AI_GLOBAL_MONTHLY_BUDGET_USD`, `AI_GLOBAL_DAILY_BUDGET_USD`, `AI_GLOBAL_DAILY_MULTIPLIER`, `AI_MAX_CONCURRENT` | `src/server/services/ai-budget.ts` | opt | opt | req (sized before paying members) | Setting (spending limits) | Owner decision | Review monthly (`docs/operations/ALERT_RULES.md`) |
+| `FOUNDER_AI_TEST_MAX_USD` | `src/lib/ai/founder-test.ts` | unset (off) | unset (off) | unset (off) unless the founder approves founder live testing | Setting (spending limit) | Owner decision | `docs/phase-5/FOUNDER-LIVE-TESTING.md` |
 | `AI_GLOBAL_BUDGET_MODE`, `AI_GLOBAL_HARD_CAP_USD`, `AI_GLOBAL_BUDGET_HEADROOM`, `AI_GLOBAL_BUDGET_MAX_UTILISATION`, `AI_GLOBAL_BUDGET_MAX_GRANTED_CAP`, `AI_GLOBAL_BUDGET_MAX_FREE_CAP`, `AI_MAX_CONCURRENT_CAP`, `AI_CONCURRENT_PER_1000` | `src/server/services/ai-budget.ts`, `src/lib/domain/ai-budget-settings.ts` | unset | unset | opt (scaled mode only, owner decision) | Setting | Owner decision | — |
 | `AI_BUDGET_ALERT_WEBHOOK_URL` | `src/server/services/ai-budget.ts` | unset | opt | opt | **Secret** (a webhook address lets anyone post) | The chat tool's incoming-webhook page | Regenerate the webhook in the chat tool, replace on the host |
 | `AI_CACHE_LARGER_MODEL_TTL`, `AI_CACHE_PROGRAM_CATALOG` | `src/lib/ai/prompt-cache.ts` | unset | unset | unset | Setting | — | — |
@@ -135,7 +136,7 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 ### 1.8 Demo and private preview only (never on staging or production)
 
 `DEMO_MODE`, `DEMO_ACCOUNT_EMAIL`, `DEMO_ACCOUNT_PASSWORD`, `DEMO_BIBLICAL_AI`, `PREVIEW_VERSION`,
-`PREVIEW_ANTHROPIC_API_KEY`, `PREVIEW_LIVE_AI`, `PREVIEW_LIVE_AI_USER_ID`, `PREVIEW_BUILD_COMMIT`,
+`PREVIEW_ANTHROPIC_API_KEY`, `PREVIEW_LIVE_AI`, `PREVIEW_LIVE_AI_USER_ID`, `PREVIEW_FOUNDER_AI_MAX_USD`, `PREVIEW_BUILD_COMMIT`,
 `PREVIEW_BUILD_BRANCH`, `PREVIEW_BUILD_TIME`, `PREVIEW_BUILD_MODIFIED`.
 
 These are read by `src/lib/demo/`, `src/server/demo.ts` and `scripts/preview/`. The demo refuses to run on a

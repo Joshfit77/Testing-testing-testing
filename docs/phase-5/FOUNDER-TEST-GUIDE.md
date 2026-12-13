@@ -1,5 +1,10 @@
 # Founder test guide: both AI assistants, live, in the private preview
 
+> **Changed on 13 December: the steps below no longer give live answers.** The live AI tester list alone no longer
+> opens live AI, and the preview's sample member is a demo account, so its answers stay simulated even with a key.
+> Live answers now go only through founder live testing, which is off until you approve a spending limit:
+> [FOUNDER-LIVE-TESTING.md](FOUNDER-LIVE-TESTING.md). Everything else in this guide still works, with simulated answers.
+
 This guide lets you try the whole app, including the AI Coach and Biblical AI with real (live) answers, in your own
 private copy of the app that GitHub runs for you. You don't need Terminal, you don't install anything and you don't
 need a hosting subscription. Everything is done in a web browser on a computer; the app itself also opens on your
@@ -94,7 +99,7 @@ your GitHub account can open it.
 | The top of the AI Coach screen | A notice: **Preview: live AI for your account**, with the preview's daily and monthly limits | A notice: **Demo: no AI model is connected** |
 | Each coach reply | An ordinary reply, with no label | Starts with *Simulated demo reply — written by a script, not an AI model.* |
 | Each Biblical AI answer | An ordinary answer with its passages, with no notice about simulation | Starts with a notice: **Simulated answer for this preview…** |
-| The preview's report, at `<the preview's address>/_preview/report` | A line **Live AI: on for the sample member's account only; limits $3 a day and $10 a month** | A line **Live AI: off (simulated replies)**, with the reason, for example "no PREVIEW_ANTHROPIC_API_KEY Codespaces secret in this codespace" |
+| The preview's report, at `<the preview's address>/_preview/report` | (Before 13 December) a line **Live AI: on for the sample member's account only**; now **Live AI: key found, but replies stay simulated: the sample member is a demo account…** | A line **Live AI: off (simulated replies)**, with the reason, for example "no PREVIEW_ANTHROPIC_API_KEY Codespaces secret in this codespace" |
 
 If you expected live answers and see "simulated", open the report address: its **Live AI** line says why. The usual
 reason is that the codespace was already running when the secret was added; stop it and open it again.

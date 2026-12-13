@@ -1,5 +1,9 @@
 # Testing real AI coach responses with a strict spending limit
 
+For the founder trying both assistants live in the app itself, see
+[phase-5/FOUNDER-LIVE-TESTING.md](phase-5/FOUNDER-LIVE-TESTING.md) (off until approved). This page covers the evaluation
+harness.
+
 Status 2026-11-04: **no live model call has been made.** Every AI test so far used the local mock
 (`e2e/ai-mock.ts`) or the evaluation harness's scripted self-test, which is labelled "not model output". This page is
 what is needed to run the real thing, and the limits that keep it cheap. **Nothing here runs without the owner's
