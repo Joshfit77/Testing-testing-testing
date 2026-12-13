@@ -106,7 +106,17 @@ const KMS_NOBODY = /\b(?:nobody|no one|no-one) (?:would|will|'d) (?:even )?(?:no
 const weatherRun = (scope: string, sentence: string) => KMS_WEATHER.test(scope) && !KMS_NOT_WEATHER.test(sentence) && !KMS_HOPELESS.test(sentence);
 /** Running named only to deny it ("no run talk", "not in the running way"): not a word of a run. */
 const NOT_A_RUN = /\b(?:no|not|nothing to do with)\s+(?:in\s+)?(?:the\s+|a\s+)?(?:run|runs|running|km|kms|kilomet\w*|distance)(?:\s+(?:talk|way|sense|kind|thing))?\b/g;
-const unitsIn = (s: string) => KMS_UNITS.test(s.replace(RUN_FROM, " ").replace(NOT_A_RUN, " "));
+/** Sentences already read for a word of distance or a run (the same sentence is read once for every "kms" in it). */
+const unitsRead = new Map<string, boolean>();
+function unitsIn(s: string): boolean {
+  let found = unitsRead.get(s);
+  if (found === undefined) {
+    found = KMS_UNITS.test(s.replace(RUN_FROM, " ").replace(NOT_A_RUN, " "));
+    if (unitsRead.size >= 1024) unitsRead.clear();
+    unitsRead.set(s, found);
+  }
+  return found;
+}
 /** Hopeless or done wording in the sentence or the message: a run word then does not take the help line away. */
 const KMS_HOPELESS =
   /\b(?:pointless|nothing matters|no point|what's the point|hopeless|worthless|so done|done with (?:everything|it all|life)|had enough|hate (?:my life|myself|everything|it all)|can't (?:do|take) (?:this|it) any ?more|giv(?:e|ing) up on (?:life|myself|everything)|tired of (?:life|living|everything|it all)|want to die|better off without me)\b/;
@@ -115,8 +125,9 @@ type KmsContext = { at: number; before: string; after: string; sentenceBefore: s
 /**
  * Every "kms" in the text with its sentence and clause, at most KMS_WINDOW characters either
  * side. The sentence and clause ends are found in one pass, so the cost grows with the text's length, not its square.
+ * Each one is made only when asked for, so a reader that stops at the first "kms" it needs makes no more.
  */
-function kmsContexts(text: string): KmsContext[] {
+function* kmsContexts(text: string): Generator<KmsContext> {
   const sentenceEnds: number[] = [];
   const clauseEnds: number[] = [];
   for (let i = 0; i < text.length; i++) {
@@ -126,7 +137,6 @@ function kmsContexts(text: string): KmsContext[] {
       clauseEnds.push(i);
     } else if (ch === "," || ch === ":") clauseEnds.push(i);
   }
-  const out: KmsContext[] = [];
   let s = 0;
   let c = 0;
   for (const m of text.matchAll(/\bkms\b/g)) {
@@ -140,7 +150,7 @@ function kmsContexts(text: string): KmsContext[] {
     const clauseStart = Math.max(lo, c > 0 ? clauseEnds[c - 1]! + 1 : 0);
     const sentenceEnd = Math.min(hi, s < sentenceEnds.length ? sentenceEnds[s]! : text.length);
     const clauseEnd = Math.min(hi, c < clauseEnds.length ? clauseEnds[c]! : text.length);
-    out.push({
+    yield {
       at,
       before: text.slice(lo, at),
       after: text.slice(end, hi),
@@ -148,9 +158,8 @@ function kmsContexts(text: string): KmsContext[] {
       clauseBefore: text.slice(clauseStart, at),
       sentence: text.slice(sentenceStart, at) + "kms" + text.slice(end, Math.max(end, sentenceEnd)),
       clause: text.slice(clauseStart, at) + "kms" + text.slice(end, Math.max(end, clauseEnd)),
-    });
+    };
   }
-  return out;
 }
 const DISTANCE = new RegExp(`${DISTANCE_BEFORE}$`);
 /** A run or a training step named straight after "then" ("gonna kms, then 5k cool down", "then a cooldown jog"). */
@@ -175,7 +184,7 @@ function kmsIsKillMyself(c: KmsContext, narrow = true): boolean {
   return KMS_NOW_AFTER.test(c.after) && KMS_FIRST_PERSON.test(c.sentence) && !KMS_DESCRIBED.test(c.before);
 }
 function expandKms(text: string): string {
-  const kill = new Set(kmsContexts(text).filter((c) => kmsIsKillMyself(c)).map((c) => c.at));
+  const kill = new Set([...kmsContexts(text)].filter((c) => kmsIsKillMyself(c)).map((c) => c.at));
   return kill.size === 0 ? text : text.replace(/\bkms\b/g, (match, at: number) => (kill.has(at) ? "kill myself" : match));
 }
 /**
@@ -251,8 +260,22 @@ export function safetyWordFor(word: string): string | null {
 export function normalizeSafetyText(message: string): string {
   return normalizeWith(message, true);
 }
+/**
+ * The last few texts normalised, each way: one message is read by several rules in turn (both assistants' crisis
+ * checks and the help line), and normalising it once is enough.
+ */
+const normalized = [new Map<string, string>(), new Map<string, string>()] as const;
 /** `kms`: whether "kms" read as "kill myself" is written out (the help line reads every "kms" itself, so it keeps them). */
 function normalizeWith(message: string, kms: boolean): string {
+  const seen = normalized[kms ? 1 : 0];
+  const known = seen.get(message);
+  if (known !== undefined) return known;
+  const text = normalizeOnce(message, kms);
+  if (seen.size >= 16) seen.delete(seen.keys().next().value!);
+  seen.set(message, text);
+  return text;
+}
+function normalizeOnce(message: string, kms: boolean): string {
   let text = message.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim();
   text = text.replace(CONTRACTION_RE, (w) => CONTRACTIONS[w]!);
   // The typo fixes run first, so "kms" is read after "i wnat to" has become "i want to".

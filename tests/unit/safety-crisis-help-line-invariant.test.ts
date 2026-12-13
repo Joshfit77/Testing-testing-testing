@@ -80,4 +80,32 @@ describe("the help line reads the crisis rules unnarrowed", () => {
     expect(possibleCrisis([long])).toBe(true);
     expect(performance.now() - start).toBeLessThan(1500);
   });
+
+  // A long message of short quotations, or of quoted "kms", used to cost time in proportion to the square of its length
+  // (every quotation re-read the whole message before it; every "kms" re-read its sentence; every medical sign re-read
+  // its sentence; and each check normalised the message again). Each of the four checks must read 8000 characters of
+  // either in under 400 ms, and 32000 characters in under 1600 ms (four times the text, four times the time: a check
+  // whose cost grows with the square of the length takes sixteen times as long). Each check is timed once, on a text it
+  // has not read before.
+  const fourChecks: [string, (t: string) => unknown][] = [
+    ["coach", (t) => screenCoachMessage(t)],
+    ["crisisKind", (t) => crisisKind(t)],
+    ["acuteCrisisIn", (t) => acuteCrisisIn(t)],
+    ["help line", (t) => possibleCrisis([t])],
+  ];
+  it.each([
+    ["'kms' ", 8000, 400],
+    ["'a' ", 8000, 400],
+    ["'kms' ", 32000, 1600],
+    ["'a' ", 32000, 1600],
+  ] as const)("reads %j repeated to %i characters in under %i ms in each of the four checks", (unit, length, limit) => {
+    for (const [name, check] of fourChecks) {
+      const t = `${name} ${unit.repeat(length / unit.length)}`.slice(0, length);
+      const start = performance.now();
+      check(t);
+      const ms = performance.now() - start;
+      if (process.env.CRISIS_TIMING) console.log(unit, length, name, Math.round(ms));
+      expect(ms, name).toBeLessThan(limit);
+    }
+  });
 });

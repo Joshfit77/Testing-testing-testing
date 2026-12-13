@@ -136,11 +136,21 @@ function storyOrGeneral(text: string): boolean {
  */
 function now(re: RegExp, recentOnly = false, unless?: (sentence: string) => boolean): Check {
   const g = new RegExp(re.source, `${re.flags.replace("g", "")}g`);
-  return (text) =>
-    [...text.matchAll(g)].some((m) => {
+  return (text) => {
+    // Each sentence is read once, however many matches it holds (a long message of repeated words costs time in
+    // proportion to its length, not its square).
+    const read = new Map<string, boolean>();
+    for (const m of text.matchAll(g)) {
       const sentence = sentenceAround(text, m.index);
-      return !storyOrGeneral(sentence) && !(recentOnly && longAgo(sentence)) && !unless?.(sentence);
-    });
+      let found = read.get(sentence);
+      if (found === undefined) {
+        found = !storyOrGeneral(sentence) && !(recentOnly && longAgo(sentence)) && !unless?.(sentence);
+        read.set(sentence, found);
+      }
+      if (found) return true;
+    }
+    return false;
+  };
 }
 const recent = (re: RegExp, unless?: (sentence: string) => boolean): Check => now(re, true, unless);
 

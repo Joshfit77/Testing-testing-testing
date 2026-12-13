@@ -19,13 +19,29 @@ const OWN_SENT_BEFORE =
   /(?:\bi(?:'ve| have| had| just| already| then)?(?: just| already)? (?:texted|text|wrote|write|written|posted|post|sent|send|said|say|typed|messaged|emailed|told|tell|left|put|scribbled|whatsapped|dm'?d|tweeted|replied|answered|asked god|prayed|cried out|begged god|keep telling)\b[^.?!"“”‘’']{0,40}|\bmy (?:note|message|text|post|letter|status|caption|story|tweet|email|journal|diary|last text|last message|reply)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read|is|was)\b|\b(?:the|a|that) (?:note|message|text|post|letter|email|reply)\b[^.?!"“”‘’']{0,10}\bi (?:sent|wrote|left|posted|texted|typed)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read)\b|(?:^|[.!?]\s+)(?:just |then |also )?(?:[a-z]+ed\b[^.?!"“”‘’']{0,40}?\b(?:and|then) )?(?:texted|wrote|posted|sent|typed|messaged|emailed)\b[^.?!"“”‘’']{0,40}|\bi [a-z]+ed\b[^.?!"“”‘’']{0,40}?\b(?:and|then) (?:texted|wrote|posted|sent|typed|messaged|emailed)\b[^.?!"“”‘’']{0,40})\s*[:,]?\s*$/;
 const QUOTED = /(^|[\s:(—–-])["“‘']((?:[^"“”‘’'\n]|'(?=[a-z]))+?)["”’'](?=$|[\s.,!?;:)—–-])/g;
 
+/**
+ * How far before and after a quotation OWN_SENT_BEFORE, QUOTE_CUE and the own-quote cues read. Each of them matches
+ * at most a few words before the quotation (well under this), so the window changes nothing a real sentence says, and
+ * a long message with many quotations costs time in proportion to its length rather than its square.
+ */
+const CUE_WINDOW = 200;
+/**
+ * The text before `end`, at most CUE_WINDOW characters. When it is cut, it starts at a word and after a character no
+ * cue reads, so "^" (the start of the message) and "\b" cannot match where they would not in the whole text.
+ */
+function cueBefore(text: string, end: number): string {
+  if (end <= CUE_WINDOW) return text.slice(0, end);
+  const from = text.indexOf(" ", end - CUE_WINDOW);
+  return `\u0001${text.slice(from < 0 || from >= end ? end : from + 1, end)}`;
+}
+
 /** The member's own sent or written words in quotation marks (OWN_SENT_BEFORE), with where each starts. */
 export function ownSentWords(text: string): { words: string; at: number }[] {
   const out: { words: string; at: number }[] = [];
   for (const m of text.matchAll(QUOTED)) {
     const lead = m[1] ?? "";
     const at = (m.index ?? 0) + lead.length;
-    if (OWN_SENT_BEFORE.test(text.slice(0, at))) out.push({ words: m[2] ?? "", at });
+    if (OWN_SENT_BEFORE.test(cueBefore(text, at))) out.push({ words: m[2] ?? "", at });
   }
   return out;
 }
@@ -47,8 +63,8 @@ export function withQuotationsAsWords(text: string): string {
  */
 export function withoutQuotations(text: string): string {
   let out = text.replace(QUOTED, (all, lead: string, _inner: string, at: number, whole: string) => {
-    const before = whole.slice(0, at + lead.length);
-    const after = whole.slice(at + all.length);
+    const before = cueBefore(whole, at + lead.length);
+    const after = whole.slice(at + all.length, at + all.length + CUE_WINDOW);
     if (OWN_QUOTE_BEFORE.test(before) || OWN_QUOTE_AFTER.test(after) || OWN_SENT_BEFORE.test(before)) return all;
     return QUOTE_CUE.test(before) || /:\s*$/.test(before) || /^\s*(?:prayers?|cries|moments?|statements?|psalms?|passages?|verses?|laments?)\b/.test(after) ? `${lead} ` : all;
   });
