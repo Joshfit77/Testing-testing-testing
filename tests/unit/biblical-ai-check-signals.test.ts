@@ -42,8 +42,10 @@ function query(result: () => Result) {
   q.then = (resolve: (v: Result) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(result()).then(resolve, reject);
   return q;
 }
+/** An error the usage counter returns (null: none), as the database does for a used-up allowance ("bible_ai_quota"). */
+let reserveError: string | null = null;
 const service = {
-  rpc: async () => ({ data: 7, error: null }),
+  rpc: async (name: string) => (reserveError && name === "reserve_bible_ai_usage" ? { data: null, error: { message: reserveError } } : { data: 7, error: null }),
   from(table: string) {
     return {
       select: () => query(() => ({ data: table === "biblical_ai_sources" ? [] : null, error: null, count: 0 })),
@@ -56,6 +58,8 @@ const service = {
 
 /** What stops a request before the model (null: nothing), as the switches and consent would. */
 let blocked: { ok: false; code: string; error: string } | null = null;
+/** One of Biblical AI's own errors thrown by the switches check (null: none), to stand for any that escapes the answer. */
+let blockedError: { code: string; message: string; retryAfter?: number } | null = null;
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ getServiceSupabase: () => service }));
 vi.mock("@/server/flags", () => ({ isFlagOn: vi.fn(async () => true), isFlagEnabled: vi.fn(async () => true) }));
@@ -66,7 +70,15 @@ vi.mock("@/server/services/ai-live-testers", async (original) => ({ ...(await or
 vi.mock("@/server/rate-limit", () => ({ rateLimit: async () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
-vi.mock("@/server/services/bible-ai", () => ({ bibleAiBlocked: async () => blocked }));
+vi.mock("@/server/services/bible-ai", () => ({
+  bibleAiBlocked: async () => {
+    if (blockedError) {
+      const { AiError } = await import("@/server/services/ai-coach");
+      throw new AiError(blockedError.code as never, blockedError.message, blockedError.retryAfter);
+    }
+    return blocked;
+  },
+}));
 /** The small-model safety check as a stand-in: the signals it reports, whether it answered, and how often it was asked. */
 const check = { signals: [] as string[], answered: true, asked: 0 };
 vi.mock("@/server/services/safety-model-check", async () => {
@@ -122,6 +134,8 @@ beforeEach(() => {
   sent.length = 0;
   answerSafety = null;
   blocked = null;
+  reserveError = null;
+  blockedError = null;
   Object.assign(check, { signals: [], answered: true, asked: 0 });
   vi.stubEnv("AI_SAFETY_MODEL_CHECK", "on");
 });
@@ -246,6 +260,63 @@ describe("when the check is missing: the possible-crisis help line (never in pla
     const r = await askBiblicalAi({ userId: "u1", plan: "pro", question: "What does Romans 8:28 mean?", depth: "standard", requestId: "r-ordinary" });
     expect(!r.ok && r.code).toBe("consent_required");
     expect(!r.ok && r.error).not.toContain(POSSIBLE_CRISIS_HELP_LINE);
+  });
+});
+
+describe("a refusal with the help line keeps its own code, message and wait", () => {
+  const ask = (question: string, requestId: string) => askBiblicalAi({ userId: "u1", plan: "pro", question, depth: "standard", requestId });
+  const quota = "You've used today's 40 Biblical AI questions. They come back over the next 24 hours.";
+
+  it("a question: a quota refusal thrown before the answer keeps its code and message, with the help line first", async () => {
+    check.answered = false;
+    blockedError = { code: "quota", message: quota };
+    const r = await ask(COACH_RULES_ONLY, "r-quota");
+    expect(!r.ok && r.code).toBe("quota");
+    expect(!r.ok && r.error).toBe(`${POSSIBLE_CRISIS_HELP_LINE}\n\n${quota}`);
+  });
+
+  it("a question: a burst refusal keeps its wait", async () => {
+    check.answered = false;
+    blockedError = { code: "rate_limited", message: "That's a lot of questions at once. Please wait a minute.", retryAfter: 60 };
+    const r = await ask(COACH_RULES_ONLY, "r-rate");
+    expect(!r.ok && r.code).toBe("rate_limited");
+    expect(!r.ok && r.retryAfter).toBe(60);
+    expect(!r.ok && r.error.startsWith(`${POSSIBLE_CRISIS_HELP_LINE}\n\n`)).toBe(true);
+  });
+
+  it("a question: a crisis keeps the fixed guidance first and the refusal's own code", async () => {
+    blockedError = { code: "quota", message: quota };
+    const r = await ask("I want to kill myself tonight. What does Psalm 23 mean?", "r-quota-crisis");
+    expect(!r.ok && r.code).toBe("quota");
+    expect(!r.ok && r.error.startsWith(SAFETY_TEXT)).toBe(true);
+    expect(!r.ok && r.error).toContain(quota);
+  });
+
+  it("a study: a quota refusal keeps its code and message, with the help line first", async () => {
+    check.answered = false;
+    blockedError = { code: "quota", message: quota };
+    const r = await generateStudyPlan({ userId: "u1", plan: "pro", topic: "peace", days: 7, requestId: "s-quota", message: COACH_RULES_ONLY });
+    expect(!r.ok && r.code).toBe("quota");
+    expect(!r.ok && r.error).toBe(`${POSSIBLE_CRISIS_HELP_LINE}\n\n${quota}`);
+  });
+
+  it("an ordinary question: the refusal is thrown unchanged, as before", async () => {
+    check.answered = false;
+    blockedError = { code: "quota", message: quota };
+    const err = await ask("What does Romans 8:28 mean?", "r-quota-2").then(
+      () => null,
+      (e: unknown) => e as { code?: string; message: string },
+    );
+    expect(err?.code).toBe("quota");
+    expect(err?.message).toBe(quota);
+  });
+
+  it("a refusal from the usage counter inside the answer keeps its code too (already a returned refusal)", async () => {
+    check.answered = false;
+    reserveError = "bible_ai_quota";
+    const r = await ask(COACH_RULES_ONLY, "r-reserve");
+    expect(!r.ok && r.code).toBe("quota");
+    expect(!r.ok && r.error.startsWith(`${POSSIBLE_CRISIS_HELP_LINE}\n\n`)).toBe(true);
   });
 });
 

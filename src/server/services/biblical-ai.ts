@@ -521,8 +521,14 @@ export async function askBiblicalAi(input: AskInput): Promise<AskResult> {
     result = await answerQuestion(input, held, conversation);
   } catch (err) {
     if (!held.crisis && !helpLine()) throw err;
-    logError("biblical_ai.ask", err);
-    result = { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+    // The guidance or the help line goes first (below). One of Biblical AI's own errors (a used-up allowance, a burst
+    // limit, metering) keeps its code, its message and its wait, as the coach keeps them (turnError); anything else
+    // is logged and shown as a general error.
+    if (err instanceof AiError) result = { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
+    else {
+      logError("biblical_ai.ask", err);
+      result = { ok: false, code: "error", error: "Biblical AI couldn't answer just now. Please try again." };
+    }
   }
   if (result.ok) return result;
   if (held.crisis) return withCrisisGuidance(result, held.safetyText);
@@ -1017,8 +1023,14 @@ export async function generateStudyPlan(input: PlanInput): Promise<PlanResult> {
     result = await createStudyPlan(input, held, { message, previous });
   } catch (err) {
     if (!held.crisis && !helpLine()) throw err;
-    logError("biblical_ai.study_plan", err);
-    result = { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
+    // The guidance or the help line goes first (below). One of Biblical AI's own errors (a used-up allowance, a burst
+    // limit, metering) keeps its code, its message and its wait, as the coach keeps them (turnError); anything else
+    // is logged and shown as a general error.
+    if (err instanceof AiError) result = { ok: false, code: codeOf(err), error: limitMessage(err), retryAfter: err.retryAfterSeconds };
+    else {
+      logError("biblical_ai.study_plan", err);
+      result = { ok: false, code: "error", error: "The study couldn't be created just now. Please try again." };
+    }
   }
   if (result.ok || result.code === "deferred") return result;
   if (held.crisis) return withCrisisGuidance(result, held.safetyText);
