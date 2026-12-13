@@ -22,7 +22,7 @@ These hold until the founder changes them in writing. A new session must follow 
 
 | # | Requirement | Where it is enforced or recorded |
 |---|---|---|
-| R-1 | **No merge into `main`, no public deployment, no store upload and no change to a hosted database without the founder's approval.** No branch is deleted and no repository setting is changed without approval. | `CLAUDE.md` ("Rules that are never negotiable"); `docs/operations/DEPLOY_RUNBOOK.md` |
+| R-1 | **No merge into `main`, no public deployment, no store upload and no change to a hosted database without the founder's approval.** No branch is deleted without approval. | `CLAUDE.md` ("Rules that are never negotiable"); `docs/operations/DEPLOY_RUNBOOK.md` |
 | R-2 | **Both AI assistants stay off for public members.** The fitness coach is closed to the public by the flag `ai_coach_public` (off); Biblical AI by the flag `biblical_ai` (off). Missing or unreadable means off. Only accounts on the founder-only tester list can reach live AI. | `docs/engineering-handoff/AI_SYSTEMS.md`; `docs/phase-4/ACCEPTANCE-REPORT.md` section 22, decision 4 |
 | R-3 | **Payments are off.** No live billing, no store products, no charges. Stripe live mode is refused unless `STRIPE_LIVE_APPROVED=true`, which only the founder may set. | `CLAUDE.md`; `docs/MOBILE_BILLING.md`; `docs/operations/BILLING_GO_LIVE_RUNBOOK.md` |
 | R-4 | **Prices never change without the founder's written approval.** Free $0; Pro **$24.99/month** and **$149.99/year**. | `src/lib/domain/plans.ts` (`APPROVED_PRO_PRICE_CENTS`); `docs/MEMBERSHIPS.md` |
@@ -37,10 +37,10 @@ These hold until the founder changes them in writing. A new session must follow 
 | R-13 | **Simulated content is labelled as simulated.** The preview's AI answers say they are simulated. Unfinished features are never shown as finished. "Implemented", "simulated", "tested in the Simulator" and "tested on a physical device" are never confused. | `docs/PREVIEW.md`; `docs/phase-5/FOUNDER-TEST-GUIDE.md` |
 | R-14 | **Health and faith data are sensitive.** Every AI path checks the member's consents, and the database enforces them too. Member data never goes to a provider without the matching consent. | `CLAUDE.md`; `docs/engineering-handoff/AI_SYSTEMS.md` |
 | R-15 | **Never weaken, skip or delete a test to get a pass.** Find the root cause. | `CLAUDE.md` |
-| R-16 | **No autonomous agent changes production code, issues refunds, reads sensitive member information or deploys without the founders' authorisation.** (Founder instruction, December 2026.) | This record; the operations runbooks in `docs/operations/` |
+| R-16 | **No autonomous agent changes production code, issues refunds, reads sensitive member information or deploys without the founders' authorisation.** (Founder instruction, December 2026.) | This record |
 | R-17 | **No Phase 10 work without the founder's approval.** | Section 6 below |
 | R-18 | **While an independent review is under way, the snapshot under review is not changed.** (Founder instruction, December 2026.) | This record |
-| R-19 | **No secrets** in code, commits, logs, test files or chat. A secret scan runs before every commit. | `CLAUDE.md`; `.gitleaks.toml` |
+| R-19 | **No secrets** in code, commits, logs, test files or chat. A secret scan (gitleaks) runs in CI on the full history, and staged changes are scanned before committing. | `CLAUDE.md`; `.gitleaks.toml`; `.github/workflows/ci.yml` |
 | R-20 | **Quality, biblical faithfulness, member safety, privacy, reliability and sustainability come before speed.** (Founder instruction, December 2026.) | This record |
 | R-21 | **A pending web-framework dependency upgrade is not merged while its tests fail.** Reproduce a failure before correcting it. (Founder instruction, December 2026.) | `docs/NEXT16_UPGRADE_EVALUATION.md` |
 
@@ -57,7 +57,7 @@ overrule. Dates are when the decision was made.
 |---|---|---|---|---|
 | 2026-10-26 | Two memberships for new customers: Free and Pro All Access. Legacy Plus kept only for existing subscriptions | Founder | `src/lib/domain/plans.ts`, `src/lib/domain/membership.ts` | `docs/MEMBERSHIPS.md` |
 | 2026-11-27 | Pro **$24.99/month**, **$149.99/year** (replaced earlier price points; history in the detail document). Existing subscribers keep their price | Founder | `src/lib/domain/plans.ts` (`APPROVED_PRO_PRICE_CENTS`) | `docs/MEMBERSHIPS.md`; `docs/pro/PRICING_UPDATE_2026-11-27.md` |
-| December 2026 | **Payments direction:** Apple In-App Purchase through RevenueCat for the iPhone launch; Google Play Billing through RevenueCat later; Stripe kept for possible future web subscriptions. Existing payment code is kept. Payments stay off | Founder | Store billing: `src/server/services/` (store billing), `api/revenuecat/` webhook; Stripe: `src/server/services/billing.ts` | `docs/MOBILE_BILLING.md`; Phase 7 in section 6 |
+| December 2026 | **Payments direction:** Apple In-App Purchase through RevenueCat for the iPhone launch; Google Play Billing through RevenueCat later; Stripe kept for possible future web subscriptions. Existing payment code is kept. Payments stay off | Founder | Store billing: `src/server/services/store-billing.ts`, `src/lib/billing/revenuecat.ts`, webhook `src/app/api/revenuecat/webhook/route.ts`; Stripe: `src/server/services/billing.ts` | `docs/MOBILE_BILLING.md`; Phase 7 in section 6 |
 | December 2026 | Payments work (Phase 7) is deferred until after Phase 9 and the independent review | Founder | Nothing switched on | Section 6 |
 
 **What was checked about Apple's rules (13 December 2026).** Against the text of Apple's App Review Guidelines marked
@@ -76,7 +76,7 @@ fees. These must be checked from the official sources before Phase 7 starts.
 | 2026-12-04 | Stage B paid evaluation authorised with a maximum of $24; the old evaluation workflow's automatic trigger retired; every future paid run needs its own approval | Founder | Evaluation ledger and protected workflow | `docs/phase-5/PROGRESS.md` (4 December, evening) |
 | 2026-12-07 | Up to **$41** more for the rest of Phase 5's evaluations (the evaluation cap) | Founder | Evaluation ledger caps | `docs/phase-5/PROGRESS.md` (7 December); `docs/phase-5/BUDGET-CALCULATOR.md` |
 | 2026-12-09 | Paid member AI budget **$1.90 a month** (was $1.40), **with $0.30 reserved for advanced study** (the hold taken before a deep study runs) | Founder | `AI_MEMBER_MONTHLY_BUDGET_USD`; `BIBLE_STUDY_LARGER_HOLD_MICROS` | `docs/phase-5/ECONOMICS-UPDATE-2026-12-09.md` sections 1 and 7 |
-| 2026-12-09 | Build a **scalable app-wide AI budget** with admin controls, hard limits and an emergency stop, but **activate no higher spending limit**. Today the fixed **$100 a month** applies | Founder | `src/server/services/ai-budget.ts`; admin page `/admin/ai-budget`; migration 112 (test database only) | `docs/phase-5/APP-WIDE-AI-BUDGET.md` |
+| 2026-12-09 | Build a **scalable app-wide AI budget** with admin controls, hard limits and an emergency stop, but **activate no higher spending limit**. Today the fixed **$100 a month** applies | Founder | `src/server/services/ai-budget.ts`; admin page `src/app/(app)/admin/ai-budget/page.tsx`; migration 112 (test database only) | `docs/phase-5/APP-WIDE-AI-BUDGET.md` |
 | 2026-12-10 | Biblical AI passage planner on by default in local development and evaluation runs only; off in production builds | Founder | `BIBLICAL_AI_PASSAGE_PLANNER` | `docs/biblical-ai/RETRIEVAL.md` |
 
 **Why the $100 cap is not raised.** The fixed $100 covers about 52 Pro members at the full $1.90 allowance
@@ -127,10 +127,10 @@ The full list, D-1 to D-23, is in `docs/biblical-ai/PRODUCT_DECISIONS.md`. The m
 |---|---|---|---|
 | December 2026 | **Retire the older Bible "Ask" helper (`/faith/ask`) and its links, or bring it up to Biblical AI's standard** (tracked as E-13b). Engineering recommends retiring it. It must not become reachable by members in any release that does not meet the Biblical AI release gates | Closed to members, like every AI feature; only partly unlinked | `docs/engineering-handoff/KNOWN_ISSUES.md` KI-04; `docs/legal-remediation/AI_OFF_WORDING_SWEEP.md` |
 | 2026-12-09 | When to switch on the scalable app-wide AI budget, and its hard cap | Fixed $100 a month | `docs/phase-5/APP-WIDE-AI-BUDGET.md`; `docs/phase-5/ECONOMICS-UPDATE-2026-12-09.md` sections 6 and 7 |
-| 2026-12-09 | Whether Free members get Biblical AI (D-2: 3 a day today, settable to 0) | Biblical AI off for all members | `docs/biblical-ai/PRODUCT_DECISIONS.md` D-2; `docs/phase-5/PHASE-5-REPORT.md` |
+| November 2026 | Whether Free members get Biblical AI (D-2 gives Free 3 a day, settable to 0; an earlier decision says Free has no generative AI) | Biblical AI off for all members | `docs/biblical-ai/PRODUCT_DECISIONS.md` D-2; `docs/engineering-handoff/KNOWN_ISSUES.md` KI-05 |
 | November 2026 | Routing measured below its 95% target (D-15, readiness gate G-24) | Biblical AI off | `docs/biblical-ai/READINESS.md` |
 | 2026-12-02 | Confirm the three replaced rank passages and the Faith rank 9 caption | Replacements in place | `docs/phase-2/ACCEPTANCE-REPORT.md` section 3, D; `docs/MASTER-ENGINEERING-ROADMAP.md` |
-| 2026-12-09 | Making the repository private | Repository is public | `docs/engineering-handoff/REPOSITORY_PRIVACY.md` |
+| 2026-12-10 | Making the repository private | Repository is public | `docs/engineering-handoff/REPOSITORY_PRIVACY.md` |
 | 2026-12-09 | The next paid evaluation of both assistants (and its cap) | No paid run | `docs/phase-5/PHASE-5-REPORT.md` |
 | November 2026 | Retention of Biblical AI conversations (D-11) and privacy and terms wording (D-12) | Drafts only | `docs/biblical-ai/PRODUCT_DECISIONS.md` D-11, D-12 |
 
@@ -140,7 +140,7 @@ The full list, D-1 to D-23, is in `docs/biblical-ai/PRODUCT_DECISIONS.md`. The m
 
 | Design | Status | Where it lives |
 |---|---|---|
-| **The opening (the Narrow Gate door, Matthew 7:13–14)** | The approved behaviour is described in `docs/OPENING.md`: one cinematic gate, the BSB verse, **Enter Narrow Gate**, Skip, reduced-motion handling, no sound. **At the founder's request (December 2026), a tap-to-open door is being implemented**: the member taps to open the door instead of it opening by itself. The earlier automatic opening stays recoverable from git (for example at commit `07ff1f5d`, with `docs/OPENING.md` as it was then). The door must not be replaced by a generic static loading screen | `docs/OPENING.md`; `src/lib/opening.ts`; `src/components/common/gate-geometry.json`; `public/opening/`; `scripts/opening/render_gate.py`; tests `tests/unit/opening.test.ts`, `e2e/opening-gate.spec.ts` |
+| **The opening (the Narrow Gate door, Matthew 7:13–14)** | The approved behaviour is described in `docs/OPENING.md`: one cinematic gate, the BSB verse, **Enter Narrow Gate**, Skip, reduced-motion handling, no sound. **At the founder's request (December 2026), work has started on a tap-to-open door**: the member taps to open the door instead of it opening by itself. Its exact behaviour (timing, how long it waits, accessibility, reduced motion) needs the founder's written approval before it replaces `docs/OPENING.md`; until then `docs/OPENING.md` stays the approved description. The earlier automatic opening stays recoverable from git (for example at commit `07ff1f5d`, with `docs/OPENING.md` as it was then). The door must not be replaced by a generic static loading screen | `docs/OPENING.md`; `src/lib/opening.ts`; `src/components/common/gate-geometry.json`; `public/opening/`; `scripts/opening/render_gate.py`; tests `tests/unit/opening.test.ts`, `e2e/opening-gate.spec.ts` |
 | **Native launch screen** | Plain black (`#090909`), handing straight to the opening, so there is only one gate | `docs/OPENING.md` ("The native launch screen"); `scripts/native/blank-splash.mjs` |
 | **Design tokens and palette** (Phase 6, 12 December 2026) | Black-and-gold dark identity; colours with measured contrast ratios | `src/app/globals.css`; `docs/design/DESIGN_SYSTEM.md` |
 | **Shared components** | Buttons, cards and other building blocks every screen uses | `src/components/ui/`; `docs/design/DESIGN_SYSTEM.md` |
@@ -163,8 +163,8 @@ are not described here. The fuller public list is `docs/engineering-handoff/KNOW
 
 | Area | Limitation | Evidence |
 |---|---|---|
-| Biblical AI | **Passage retrieval is below its 90% target on every set measured so far**, including development sets. MEASURED: 84–87% of key passages with the passage planner on development and independent sets; 52–63% without it; 91 of 227 (40%) on the last independent sealed check (9 December 2026, planner off). Retrieval is not the same as answer quality: answer accuracy averaged 3.79 against a 4.0 target in that check (MEASURED, AI-judged) | `docs/biblical-ai/RETRIEVAL.md`; `docs/phase-5/STAGE-D-RESULTS.md` |
-| Biblical AI | The answer keys and scores so far were written and judged by AI agents, not by theologians or pastors | `docs/phase-5/results/BASELINE.md`; `docs/phase-5/STAGE-D-RESULTS.md` |
+| Biblical AI | **Passage retrieval is below its 90% target on every set measured so far**, including development sets. MEASURED: with the passage planner, 84–87% of key passages on the development, independent and blind E sets, and lower on others (for example 78.6% on set F); about 52–62% on those three sets without it; 91 of 227 (40%) on the last independent sealed check (9 December 2026, planner off). Retrieval is not the same as answer quality: answer accuracy averaged 3.79 against a 4.0 target in that check (MEASURED, AI-judged) | `docs/biblical-ai/RETRIEVAL.md`; `docs/phase-5/PROGRESS.md` (9 December, evening: set F); `docs/phase-5/STAGE-D-RESULTS.md` |
+| Biblical AI | The answer keys and scores so far were written and judged by AI agents, not by theologians or pastors | `docs/biblical-ai/RETRIEVAL.md` (sets "written by a separate agent"); `docs/phase-5/results/BASELINE.md` (labels are not a clinician's or a theologian's); `docs/phase-5/STAGE-D-RESULTS.md` (judge model) |
 | Fitness AI | In the same independent check the urgent safety notice came first for 17 of 20 urgent messages (MEASURED, target: all). Corrections since then are not yet re-measured live | `docs/phase-5/STAGE-D-RESULTS.md` |
 | Both assistants | The crisis keyword rules catch only part of real-world wording and are not relied on alone; a second, AI-based check and clinical review are required before members get access | `docs/phase-5/SAFETY-REMEDIATION.md`; `docs/biblical-ai/PRODUCT_DECISIONS.md` D-22 |
 | Older Bible helper | A separate, older Bible "Ask" helper has fewer safeguards than Biblical AI; retiring it is pending | Section 2, pending decisions |
@@ -174,7 +174,7 @@ are not described here. The fuller public list is `docs/engineering-handoff/KNOW
 | Legal | **The Terms of Service and Privacy Policy are drafts awaiting counsel.** The minimum age and its enforcement are for counsel to confirm. Nothing has legal approval | `docs/LEGAL_REQUIREMENTS.md`; `docs/legal/TERMS_OF_SERVICE_DRAFT.md`; `docs/legal/PRIVACY_POLICY_DRAFT.md` |
 | Professional reviews | None done yet: clinical, crisis services, theological, security penetration test, legal, exercise science (0 of 217 exercise demonstrations reviewed) | `docs/engineering-handoff/KNOWN_ISSUES.md` KI-12; `docs/engineering-handoff/FEATURE_INVENTORY.md` |
 | AI budget | The fixed $100 a month would stop AI for everyone at roughly 52 Pro members using their full allowance (ESTIMATED); the scalable budget is built but off | Section 2 |
-| Weekly report | The weekly report job only reaches the first group of eligible members | `docs/engineering-handoff/KNOWN_ISSUES.md` KI-08 |
+| Weekly report | On `main`, the weekly report job reaches only the first 500 eligible members. The fix is on the development branch (10 December 2026) and not yet merged. On both, nothing schedules the job yet, so members get reports on demand only | `docs/engineering-handoff/KNOWN_ISSUES.md` KI-08, KI-09 |
 | Preview | The preview's AI answers are simulated, so it cannot show how the live assistants answer | `docs/PREVIEW.md` |
 | Repository | The repository is public | `docs/engineering-handoff/REPOSITORY_PRIVACY.md` |
 
