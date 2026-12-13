@@ -84,7 +84,7 @@ describe("a member's daily row ceiling on logging tables", () => {
     expect((await svc.from("member_daily_insert_counts").select("inserted").eq("user_id", u.id).eq("table_name", "water_entries").single()).data?.inserted).toBe(1);
   });
 
-  it("covers the member logging tables, and leaves out the ones a health import or sync fills", (ctx) => {
+  it("covers the member logging tables, and leaves out the sleep tables a health import fills", (ctx) => {
     if (!available) ctx.skip();
     const covered = psql(
       "select string_agg(c.relname, ',' order by c.relname) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and t.tgname = 'member_daily_insert_ceiling'",
@@ -92,7 +92,9 @@ describe("a member's daily row ceiling on logging tables", () => {
     for (const table of ["water_entries", "weight_entries", "measurement_entries", "meals", "meal_items", "workout_sessions", "workout_exercises", "workout_sets", "activities", "faith_journal_entries", "supplement_logs"]) {
       expect(covered, table).toContain(table);
     }
-    // Filled by a health import or a step sync (bounded elsewhere): not counted here.
-    for (const table of ["sleep_sessions", "sleep_stages", "daily_steps"]) expect(covered, table).not.toContain(table);
+    // Filled by a sleep import and bounded by their own total-count limits: not counted here. Step days are counted
+    // since migration 129 (a step sync writes at most 31 rows); member-insert-ceiling-coverage.test.ts checks every table.
+    for (const table of ["sleep_sessions", "sleep_stages"]) expect(covered, table).not.toContain(table);
+    expect(covered).toContain("daily_steps");
   });
 });
