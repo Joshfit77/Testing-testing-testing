@@ -117,7 +117,8 @@ jobs:
 
   security-scan:
     # Secrets in any commit of any branch (gitleaks, pinned and checksum-verified; allowlist in .gitleaks.toml) and
-    # known vulnerabilities in production dependencies. Uses no secrets, so it is safe for pull requests from forks.
+    # known high or critical advisories in production and development dependencies. Uses no secrets, so it is safe
+    # for pull requests from forks.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,3 +136,9 @@ jobs:
           node-version: 22
       - name: Production dependencies have no high or critical advisories
         run: npm audit --omit=dev --audit-level=high
+      # Development dependencies too: build tools, the Capacitor command line, Playwright and vitest run inside CI and
+      # release jobs. Its own step, so a failure says which kind of dependency it is; it runs even if the one above
+      # fails.
+      - name: All dependencies, development tools included, have no high or critical advisories
+        if: ${{ !cancelled() }}
+        run: npm audit --include=dev --audit-level=high

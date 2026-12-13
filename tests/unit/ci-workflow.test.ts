@@ -98,6 +98,16 @@ describe("CI workflow", () => {
     expect(job(ci, "browser")).not.toMatch(/path: test-results/);
   });
 
+  it("the dependency audit covers development dependencies too (they run in CI jobs), and still fails on high or critical", () => {
+    const s = steps(job(ci, "security-scan"));
+    const audits = s.filter((x) => /\bnpm audit\b/.test(x));
+    // Production dependencies alone, as before, and then every dependency including development tools.
+    expect(audits.map((x) => x.match(/npm audit[^\n]*/)![0])).toEqual(["npm audit --omit=dev --audit-level=high", "npm audit --include=dev --audit-level=high"]);
+    for (const a of audits) expect(a).not.toMatch(/continue-on-error|\|\| true/);
+    // The development audit still runs and reports when the production one has failed.
+    expect(audits[1]).toMatch(/\n {8}if: \$\{\{ !cancelled\(\) \}\}\n/);
+  });
+
   it("pins every action to a commit already used elsewhere in the repository's workflows", () => {
     const ios = readFileSync(join(ROOT, ".github/workflows/ios.yml"), "utf8");
     for (const m of job(ci, "browser").matchAll(/uses:\s*([^\s#]+)/g)) {
