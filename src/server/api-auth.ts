@@ -7,6 +7,7 @@ import { planFromEntitlement } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { readCapped } from "@/server/read-capped";
+import { jwtShaped } from "@/lib/supabase/auth-check";
 
 export interface ApiAuth {
   user: User;
@@ -31,6 +32,8 @@ export async function authenticateRequest(request: NextRequest): Promise<ApiAuth
   const header = request.headers.get("authorization");
   if (header?.startsWith("Bearer ")) {
     const token = header.slice(7).trim();
+    // Not a JWT: signed out, without asking Auth (and never read as "Auth unreachable").
+    if (!jwtShaped(token)) return { error: "unauthorized" };
     const supabase = getTokenSupabase(token);
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data.user) return unauthorized(error);

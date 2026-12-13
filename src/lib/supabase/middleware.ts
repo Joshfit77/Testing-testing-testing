@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
-import { serverSupabaseGlobal } from "@/lib/supabase/internal";
+import { authCheckGlobal } from "@/lib/supabase/auth-check";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { OPENING_LAUNCH_COOKIE, OPENING_LAUNCH_COOKIE_MAX_AGE, RETURNING_COOKIE } from "@/lib/opening";
@@ -101,8 +101,9 @@ export async function updateSession(request: NextRequest) {
   // Over HTTPS the session cookies are marked Secure, so a browser never sends them over plain HTTP (F-14).
   const httpsOnly = request.nextUrl.protocol === "https:";
 
+  // A token that isn't a JWT is signed out rather than read as an outage (src/lib/supabase/auth-check.ts).
   const supabase = createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
-    global: serverSupabaseGlobal(),
+    global: authCheckGlobal(),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {

@@ -4,6 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
 import { serverSupabaseGlobal } from "@/lib/supabase/internal";
+import { authCheckGlobal } from "@/lib/supabase/auth-check";
 import { serverEnv } from "@/server/env";
 
 /** Supabase client bound to the current user's cookie session (RLS applies). */
@@ -12,7 +13,7 @@ export async function getServerSupabase() {
   // Over HTTPS (Vercel says so in x-forwarded-proto) the session cookies are marked Secure (F-14).
   const httpsOnly = (await headers()).get("x-forwarded-proto") === "https";
   return createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
-    global: serverSupabaseGlobal(),
+    global: authCheckGlobal(),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {
@@ -28,8 +29,9 @@ export async function getServerSupabase() {
 
 /** Supabase client authenticated with a bearer access token (for native/mobile API clients; RLS applies). */
 export function getTokenSupabase(accessToken: string) {
+  const headers = { Authorization: `Bearer ${accessToken}` };
   return createClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
-    global: serverSupabaseGlobal({ headers: { Authorization: `Bearer ${accessToken}` } }),
+    global: authCheckGlobal({ headers }),
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
