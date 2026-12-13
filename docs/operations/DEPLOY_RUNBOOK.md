@@ -58,7 +58,7 @@ Every deploy follows the same order:
 The database goes first because each new release's code needs that release's database objects, and the app's
 migrations are written to be safe under the *previous* code. The reverse is not true.
 
-### 2.1 The current release: migrations 114 to 118
+### 2.1 The current release: migrations 114 to 119
 
 | Migration | New code against the old database | Old code against the new database | Order |
 |---|---|---|---|
@@ -67,8 +67,9 @@ migrations are written to be safe under the *previous* code. The reverse is not 
 | 116 `readiness_check` | `/api/health/ready` answers 503 (not ready). That is safe: `/api/health` is unaffected | Works. Older code never calls it | Database first |
 | 117 `defence_in_depth_grants` | Works. The new code reads feature flags with the service key | **Older code can't read feature flags.** It read them as a signed-out visitor, which 117 stops. Unreadable flags fail closed: the AI switches (`ai_coach`, `ai_plan_generation`) and every strict feature (both assistants for members, Friends, accountability, meal photos, coach feedback) count as off. Two non-strict switches count as on: `signups` and `food_search`. If either is switched off on that deployment, it is open until the new code is live | Database first; keep the gap short. On a deployment where `signups` is switched off, deploy straight after the migration. Production does not exist yet, so its first deploy runs the new code only |
 | 118 `scheduled_jobs` | `/api/health/ready` answers 503 (its schema marker is missing). The `/api/maintenance/sessions` route reports a failure. Run records are skipped and logged as `jobs.record` | Works. Older code ignores `job_runs`. pg_cron starts expiring sessions in the database each night | Database first |
+| 119 `profile_birth_year_adult` | Works. The new code reads the birth year it already read; the database just doesn't refuse an under-18 one | Works. The app's forms already refuse an age under 18, so it never sends one; a member's direct API call with one is refused | Database first |
 
-So the safe order for this release is: migrate 114 to 118 (in that order, as the workflow does), verify, then deploy
+So the safe order for this release is: migrate 114 to 119 (in that order, as the workflow does), verify, then deploy
 the code that needs them. Never deploy this code to a database that does not have 114 and 118.
 
 When a later release adds migrations, add a row here for each and update this heading.

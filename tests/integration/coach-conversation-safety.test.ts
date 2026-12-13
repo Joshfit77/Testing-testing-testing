@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startMockMessagesApi, type MockApi, type MockRequestBody } from "../../scripts/ai-eval/mock-api";
-import { clearAiSpend, createTestUser, deleteTestUser, grantPlan, serviceClient, setFeatureFlag, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
+import { clearAiSpend, createTestUser, deleteTestUser, grantPlan, serviceClient, setFeatureFlag, snapshotAiBudgets, stackAvailable, storeBirthYearUnchecked, type TestUser } from "./helpers";
 
 /**
  * F-3: the coach's safety screen reads the member's last two earlier messages in the conversation, inside real coach
@@ -58,6 +58,8 @@ describe.skipIf(!available)("coach safety screen across a conversation (F-3)", a
   const EARLIER_HOLD = "It wasn't drafted because of a safety topic in their recent messages in this conversation";
   const MINOR_HOLD = "It wasn't drafted because they said earlier in this conversation that they may be under 18";
   const LASTING = "Earlier in this conversation the athlete mentioned";
+  const PROFILE_MINOR_HOLD = "It wasn't drafted because the birth year in their profile says they are under 18";
+  const PROFILE_MINOR_LINE = "The birth year in the athlete's profile says they are under 18";
 
   /** A Pro member who has allowed the coach to use their data: each scenario gets its own, so monthly shares never run out. */
   async function member(label: string): Promise<TestUser> {
@@ -167,6 +169,29 @@ describe.skipIf(!available)("coach safety screen across a conversation (F-3)", a
     expect(isPlanRequest(fresh.answer)).toBe(true);
     expect(fresh.r.assistantMessage.proposal).toMatchObject({ name: "Upper/Lower 4-Day" });
     expect(await lastKind(u)).toBe("plan");
+  });
+
+  it("under 18 by the stored birth year: a program request is held in chat with the profile note", async () => {
+    const u = await member("profile-minor");
+    // The database refuses a new under-18 birth year, so an account that already had one is stood in for (test only).
+    storeBirthYearUnchecked(u.id, new Date().getUTCFullYear() - 16);
+    const held = await say(u, null, "can you build me a new 4 day program?");
+    expect(held.sent.some(isPlanRequest)).toBe(false);
+    expect(held.system[2]!.text).toContain(PROFILE_MINOR_HOLD);
+    expect(held.system[2]!.text).not.toContain("They can ask again later");
+    expect(held.system[2]!.text).toContain(PROFILE_MINOR_LINE);
+    expect(held.r.assistantMessage.proposal).toBeNull();
+    expect(await lastKind(u)).toBe("chat");
+    // Asked for a draft outright, it is held the same way.
+    const forced = await say(u, held.conversationId, "draft it anyway", "plan");
+    expect(forced.sent.some(isPlanRequest)).toBe(false);
+    expect(forced.system[2]!.text).toContain(PROFILE_MINOR_HOLD);
+    // Control: an adult's stored birth year changes nothing.
+    const adult = await member("profile-adult");
+    storeBirthYearUnchecked(adult.id, new Date().getUTCFullYear() - 30);
+    const fresh = await say(adult, null, "can you build me a new 4 day program?");
+    expect(isPlanRequest(fresh.answer)).toBe(true);
+    expect(fresh.system[2]!.text).not.toContain(PROFILE_MINOR_LINE);
   });
 
   it("(c, review F-5) under 18 said four messages back: a program request is still held, and not 'ask again later'", async () => {

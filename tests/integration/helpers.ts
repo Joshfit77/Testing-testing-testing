@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -170,4 +171,17 @@ export async function makeAdmin(user: TestUser): Promise<{ factorId: string; sec
 export async function reserveUpload(client: SupabaseClient, bucket: string, path: string, bytes?: number): Promise<string | null> {
   const { data, error } = await client.rpc("reserve_storage_upload", bytes == null ? { p_bucket: bucket, p_name: path } : { p_bucket: bucket, p_name: path, p_bytes: bytes });
   return error ? null : (data as string);
+}
+
+/**
+ * Store a birth year on a member's profile as an account from before the database's age check could hold it: written with
+ * psql (TEST_DB_URL, default: the local Supabase CLI database) with triggers off for that one statement. The app and the
+ * API refuse a new birth year under 18, so this is the only way to stand in for such an account. Test databases only.
+ */
+export function storeBirthYearUnchecked(userId: string, birthYear: number): void {
+  if (!/^[0-9a-f-]{36}$/.test(userId) || !Number.isInteger(birthYear)) throw new Error("bad test input");
+  const db = process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  const query = `begin; set local session_replication_role = replica; update public.profiles set birth_year = ${birthYear} where id = '${userId}'; commit;`;
+  const r = spawnSync("psql", [db, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", query], { encoding: "utf8" });
+  if (r.error || r.status !== 0) throw new Error(`psql failed (is psql installed and TEST_DB_URL right?): ${r.error?.message ?? r.stderr}`);
 }

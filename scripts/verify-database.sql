@@ -115,6 +115,10 @@ from (
          exists (select 1 from pg_trigger where tgname = 'profiles_sex_no_new_unspecified' and tgrelid = 'public.profiles'::regclass and not tgisinternal),
          'the trigger that refuses a new unspecified sex is missing: re-run migration 103'
   union all
+  select 'a new birth year under 18 is refused (119)',
+         exists (select 1 from pg_trigger where tgname = 'profiles_birth_year_adult' and tgrelid = 'public.profiles'::regclass and not tgisinternal),
+         'the trigger that refuses a new birth year under 18 is missing: re-run migration 119'
+  union all
   select 'unfinished questionnaires are private to their member (104)',
          (select relrowsecurity from pg_class where oid = 'public.onboarding_drafts'::regclass)
            and not has_table_privilege('anon', 'public.onboarding_drafts', 'SELECT'),

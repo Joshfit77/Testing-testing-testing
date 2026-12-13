@@ -63,6 +63,8 @@ export interface ToolContext {
   chatMemoryOff?: boolean;
   /** The conversation this turn belongs to (left out of recall_conversations). */
   conversationId?: string;
+  /** The member said they may be under 18, or their profile's birth year says so: no calorie targets. */
+  minor?: boolean;
 }
 
 export interface ToolOutcome {
@@ -498,6 +500,8 @@ async function proposeExerciseSwap(ctx: ToolContext, input: ToolInput<"propose_e
 }
 
 function proposeNutritionTargets(ctx: ToolContext, input: ToolInput<"propose_nutrition_targets">): ToolOutcome {
+  // Under 18 the right amount is individual (the Under 18 rule): no calorie targets, whatever the numbers.
+  if (ctx.minor || (ctx.snapshot.age != null && ctx.snapshot.age < 18)) return fail("Targets not proposed: the athlete may be under 18, so calorie targets are for a doctor or registered dietitian, with a parent or guardian. Follow the Under 18 rule.");
   const errors = checkNutritionTargets(input, { sex: (ctx.snapshot.sex as Sex | null) ?? null, weightKg: bodyweightToUse(ctx.snapshot.weights)?.kg ?? null, maintenance: ctx.snapshot.budget?.maintenance ?? null });
   if (errors.length) return fail(`Targets rejected: ${errors.join(" ")} Adjust and try again, or explain to the athlete.`);
   const t = ctx.snapshot.targets;

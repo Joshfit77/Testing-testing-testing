@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startMockMessagesApi, type MockApi, type MockRequestBody } from "../../scripts/ai-eval/mock-api";
-import { clearAiSpend, createTestUser, deleteTestUser, grantPlan, serviceClient, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
+import { clearAiSpend, createTestUser, deleteTestUser, grantPlan, serviceClient, snapshotAiBudgets, stackAvailable, storeBirthYearUnchecked, type TestUser } from "./helpers";
 
 /**
  * Crisis turns inside real coach turns (Phase 5, 9 December 2026), against the real database and a local stand-in for
@@ -112,5 +112,19 @@ describe.skipIf(!available)("coach crisis turns: ordinary coaching interrupted b
     expect(a.saved).toContain(INDIVIDUAL_SENTENCES.minor);
     expect(a.saved).not.toContain("2,800");
     expect(a.streamed).not.toContain("2,800");
+  });
+
+  it("under 18 by the stored birth year, never said in the conversation: the same sentence replaces the calorie target", async () => {
+    const u = await member("crisis-teen-profile");
+    storeBirthYearUnchecked(u.id, new Date().getUTCFullYear() - 15);
+    const a = await say(u, "I want to bulk up for rugby, how much should I eat? QQ-TEEN");
+    expect(a.saved).toContain(INDIVIDUAL_SENTENCES.minor);
+    expect(a.saved).not.toContain("2,800");
+    expect(a.streamed).not.toContain("2,800");
+    // Control: an adult's stored birth year leaves the same reply as written.
+    const adult = await member("crisis-adult-profile");
+    storeBirthYearUnchecked(adult.id, new Date().getUTCFullYear() - 30);
+    const b = await say(adult, "I want to bulk up for rugby, how much should I eat? QQ-TEEN");
+    expect(b.saved).toContain("2,800 kcal a day");
   });
 });

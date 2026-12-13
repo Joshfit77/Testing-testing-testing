@@ -436,6 +436,19 @@ describe("tool handlers (mocked Supabase, user-scoped)", () => {
     expect(future.isError).toBe(true);
   });
 
+  it("proposes no calorie targets to a member under 18, by the stored age or by what they said in the conversation", async () => {
+    const { client } = fakeSupabase({});
+    const input = { calories: 2300, protein_g: 180, carbs_g: 230, fat_g: 72, reason: "Fuel for training." };
+    for (const c of [ctx(client, { snapshot: athleteFixture({ age: 16 }) }), ctx(client, { minor: true })]) {
+      const out = await executeCoachTool(c, "propose_nutrition_targets", input);
+      expect(out.isError).toBe(true);
+      expect(out.proposal).toBeUndefined();
+      expect(out.content).toMatch(/under 18/);
+    }
+    // Control: an adult (the fixture is 34) gets the same targets proposed.
+    expect((await executeCoachTool(ctx(client, { snapshot: athleteFixture({ age: 18 }) }), "propose_nutrition_targets", input)).proposal).toMatchObject({ kind: "nutrition_targets", calories: 2300 });
+  });
+
   it("returns validation errors to the model instead of running the tool", async () => {
     const { client, log } = fakeSupabase({});
     const out = await executeCoachTool(ctx(client), "get_recent_workouts", { days: "all", limit: 5 });

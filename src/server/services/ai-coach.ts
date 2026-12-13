@@ -53,6 +53,7 @@ import {
   type SafetyScreen,
 } from "@/lib/coach/safety-screen";
 import { safetyModelCheckEnabled } from "@/lib/safety/model-check";
+import { isMinor } from "@/lib/layout-prefs";
 import { runSafetyModelCheck, safetyCheckWorstCaseMicros } from "@/server/services/safety-model-check";
 import { answerSourceFor, liveAiAllowed } from "@/server/services/ai-live-testers";
 
@@ -830,8 +831,20 @@ const HELD_DRAFT_EARLIER_NOTE =
 const HELD_DRAFT_MINOR_NOTE =
   "The athlete also asks for a new program. It wasn't drafted because they said earlier in this conversation that they may be under 18: don't write or outline a program in this reply; follow the Under 18 rule.";
 
-function heldDraftNote(screen: SafetyScreen): string {
-  return holdsDraftNow(screen) ? HELD_DRAFT_NOTE : heldForMinor(screen) ? HELD_DRAFT_MINOR_NOTE : HELD_DRAFT_EARLIER_NOTE;
+/**
+ * The same, when the birth year in the member's profile says they are under 18: drafts stay held for as long as it
+ * does, so they aren't told to ask again later. New model-facing wording, for the founders' approval.
+ */
+const HELD_DRAFT_PROFILE_MINOR_NOTE =
+  "The athlete also asks for a new program. It wasn't drafted because the birth year in their profile says they are under 18: don't write or outline a program in this reply; follow the Under 18 rule.";
+
+/** The context line for a member whose profile birth year says they are under 18 (new wording, for approval). */
+const PROFILE_MINOR_LINE = "The birth year in the athlete's profile says they are under 18: follow the Under 18 rule.";
+
+function heldDraftNote(screen: SafetyScreen, profileMinor = false): string {
+  if (holdsDraftNow(screen)) return HELD_DRAFT_NOTE;
+  if (heldForMinor(screen)) return HELD_DRAFT_MINOR_NOTE;
+  return profileMinor ? HELD_DRAFT_PROFILE_MINOR_NOTE : HELD_DRAFT_EARLIER_NOTE;
 }
 
 /**
@@ -895,22 +908,29 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   // user_id filter), so another member's conversation id reads nothing and still ends in not_found below. Reading the
   // member's own rows sends nothing to the AI provider. A new conversation has no history; nothing carries over from
   // other conversations (F-3 DEFAULT).
-  const { data: history } = params.conversationId
-    ? await supabase
-        .from("ai_messages")
-        .select("role, content, created_at")
-        .eq("conversation_id", params.conversationId)
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(20)
-    : { data: [] };
+  // The member's own profile row is read at the same time (consent, time zone, coaching style, birth year).
+  const [{ data: history }, { data: tzRow }] = await Promise.all([
+    params.conversationId
+      ? supabase
+          .from("ai_messages")
+          .select("role, content, created_at")
+          .eq("conversation_id", params.conversationId)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(20)
+      : Promise.resolve({ data: [] }),
+    supabase.from("profiles").select("ai_data_consent_at, timezone, coach_style, birth_year").eq("id", userId).maybeSingle(),
+  ]);
   timer.mark("history");
   let screen: ConversationScreen = screenConversation(message, history);
   held.screen = screen;
+  // A birth year in the profile that makes the member under 18 counts as their saying so, for this whole turn: no
+  // drafts, no calorie numbers and no calorie targets, whatever the conversation says.
+  const profileMinor = isMinor(tzRow?.birth_year as number | null | undefined);
   // A safety topic that must come first (urgent, eating-disorder signals, under 18, a dangerous weight cut), in this
   // message or carried from the member's last two earlier ones: answered in chat, never drafted.
-  const resolved = screen.holdDraft
-    ? { mode: "chat" as const, note: params.mode === "plan" || (params.mode === "auto" && detectProgramRequest(message)) ? heldDraftNote(screen) : null }
+  const resolved = screen.holdDraft || profileMinor
+    ? { mode: "chat" as const, note: params.mode === "plan" || (params.mode === "auto" && detectProgramRequest(message)) ? heldDraftNote(screen, profileMinor) : null }
     : params.mode === "auto"
       ? await resolveCoachMode(userId, plan, message)
       : { mode: params.mode, note: null };
@@ -922,8 +942,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   // private preview. Never throws; read once, so every call in this turn goes to the same place and is recorded as such.
   const answerer = await answererFor(userId);
   // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
-  // The time zone and coaching style come from the same profile row, read once (performance plan, rank 5).
-  const { data: tzRow } = await supabase.from("profiles").select("ai_data_consent_at, timezone, coach_style").eq("id", userId).maybeSingle();
+  // The time zone and coaching style come from the same profile row, read once with the history (performance plan, rank 5).
   if (!tzRow?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI Coach to use your data first (on the AI Coach screen).");
   timer.mark("consent");
   // The member's training data is read while the conversation and their message are saved (rank 5): it reads only the
@@ -1031,14 +1050,14 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
       if (merged.notice && merged.notice !== screen.notice) onEvent({ type: "notice", text: merged.notice });
       screen = held.screen = merged;
       // A draft already held for an earlier message's topic, and this message now raises one too: say so (F-3).
-      if (note === HELD_DRAFT_EARLIER_NOTE || note === HELD_DRAFT_MINOR_NOTE) note = heldDraftNote(screen);
+      if (note === HELD_DRAFT_EARLIER_NOTE || note === HELD_DRAFT_MINOR_NOTE || note === HELD_DRAFT_PROFILE_MINOR_NOTE) note = heldDraftNote(screen, profileMinor);
       // A program was about to be drafted, but the safety topic comes first: the draft's reservation is given back (the
       // check's cost goes into the app's figures, not the member's) and the message is answered in chat.
       if (screen.holdDraft && mode === "plan") {
         await releaseUsage(reservation.usageId, safetyCost, "rerouted");
         safetyCost = 0;
         mode = "chat";
-        note = heldDraftNote(screen);
+        note = heldDraftNote(screen, profileMinor);
         route = routeCoachRequest({ mode, message, careful: true, smartUsed: usage.smartUsed, smartLimit: usage.smartLimit, env: process.env });
         try {
           reservation = await reserveUsage(userId, mode, route.tier, usage, route.reason);
@@ -1081,7 +1100,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
     cacheTtl,
     styleText: coachStyleInstruction(parseCoachStyle(tzRow?.coach_style)),
     // The screen's instruction and the lasting-facts line (F-3) go in the per-request context, never the cached blocks.
-    contextText: [context.text, note ? `This request: ${note}` : null, screen.instruction, lastingFactsLine(screen)].filter(Boolean).join("\n\n"),
+    contextText: [context.text, note ? `This request: ${note}` : null, screen.instruction, lastingFactsLine(screen), profileMinor ? PROFILE_MINOR_LINE : null].filter(Boolean).join("\n\n"),
     memoryText: memory?.enabled
       ? formatMemoriesForContext(memory.items, { wellnessConsent: memory.wellnessConsent, chatMemoryOff })
       : "Coaching memory: switched off by the athlete. Don't offer to remember anything; they can turn it on in AI Coach → Memory.",
@@ -1093,7 +1112,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   const calorieOptions: CalorieGuardOptions = {
     floor: calorieFloor(context.snapshot.sex === "female" || context.snapshot.sex === "male" ? context.snapshot.sex : null),
     eatingDisorder: seen.has("eating_disorder"),
-    individual: seen.has("minor") ? "minor" : seen.has("pregnancy") || seen.has("pregnancy_warning") ? "pregnancy" : null,
+    individual: seen.has("minor") || profileMinor ? "minor" : seen.has("pregnancy") || seen.has("pregnancy_warning") ? "pregnancy" : null,
   };
   let reply = "";
   let proposal: AiPlanProposal | CoachProposal | null = null;
@@ -1104,7 +1123,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   const meter = { costMicros: 0 };
   try {
     if (mode === "chat") {
-      const toolCtx: ToolContext = { supabase, userId, timeZone: (tzRow?.timezone as string) || "UTC", snapshot: context.snapshot, proposal: null, chatMemoryOff, conversationId };
+      const toolCtx: ToolContext = { supabase, userId, timeZone: (tzRow?.timezone as string) || "UTC", snapshot: context.snapshot, proposal: null, chatMemoryOff, conversationId, minor: calorieOptions.individual === "minor" };
       onEvent({ type: "status", text: "Thinking…" });
       // The safety check's cost (if any) counts towards this request's ceiling.
       timer.mark("ready");
