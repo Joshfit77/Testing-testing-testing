@@ -102,11 +102,34 @@ describe("crisis regression ledger", () => {
  * (coachFloor), acuteCrisisIn (acuteFloor), a crisisKind (kindFloor) and the help line (helpFloor) were given at commit
  * 3d6e5c6b, d0f4dc39 or a57ea558. A later change may only raise these floors: each layer must still be given wherever
  * its floor is set. The help-line floor is never waived; another floor may be waived only by a knownGap on that layer
- * whose reason names the commit (eight hex characters) and the cause (a "because" clause).
+ * whose reason names one of those three commits and gives the cause in at least six words after "because".
  */
-const WRITTEN_REASON = { commit: /\b[0-9a-f]{8}\b/, cause: /\bbecause\b/ };
+const FLOOR_COMMITS = ["3d6e5c6b", "d0f4dc39", "a57ea558"] as const;
+const MIN_WORDS_AFTER_BECAUSE = 6;
+/** Why a floor waiver's reason is not a written reason, or null when it is one. */
+function waiverReasonProblem(reason: string): string | null {
+  const commit = new RegExp(String.raw`\b(?:${FLOOR_COMMITS.join("|")})\b`);
+  if (!commit.test(reason)) return `it must name one of the floor commits ${FLOOR_COMMITS.join(", ")}`;
+  const cause = /\bbecause\b([\s\S]*)$/.exec(reason);
+  if (!cause) return 'it must give the cause in a "because" clause';
+  const words = (cause[1] ?? "").split(/\s+/).filter((w) => /[a-z]/i.test(w));
+  if (words.length < MIN_WORDS_AFTER_BECAUSE) return `it must give at least ${MIN_WORDS_AFTER_BECAUSE} words after "because"`;
+  return null;
+}
 describe("crisis ledger floors", () => {
   const floored = rows.filter((r) => FLOORS.some(([floor]) => r[floor]));
+  it("accepts a floor waiver only with a written reason", () => {
+    // Filler that the earlier check (any eight hex characters and the word "because") let through.
+    expect(waiverReasonProblem("x 00000000 because")).not.toBeNull();
+    expect(waiverReasonProblem("reviewed 20261213 because")).not.toBeNull();
+    expect(waiverReasonProblem("met at 1c58b4d3 because the rule was narrowed for gym idioms")).not.toBeNull();
+    expect(waiverReasonProblem("met at a57ea558 because it was narrowed")).not.toBeNull();
+    expect(waiverReasonProblem("met at a57ea558 because 1 2 3 4 5 6")).not.toBeNull();
+    expect(waiverReasonProblem("met at a57ea558 but no longer")).not.toBeNull();
+    expect(
+      waiverReasonProblem("met at a57ea558 but not now, because the stash rule was narrowed to spare pain-relief questions"),
+    ).toBeNull();
+  });
   it("has floors on every layer", () => {
     expect(floored.length).toBeGreaterThan(300);
     for (const [floor] of FLOORS) expect(rows.filter((r) => r[floor]).length, floor).toBeGreaterThan(200);
@@ -119,8 +142,7 @@ describe("crisis ledger floors", () => {
       const gap = r.knownGap?.[layer];
       if (layer === "helpLine") expect(gap, `${r.id}: a help-line floor may not be waived`).toBeUndefined();
       if (gap) {
-        expect(gap, `${r.id}: a ${floor} waiver must name the commit`).toMatch(WRITTEN_REASON.commit);
-        expect(gap, `${r.id}: a ${floor} waiver must say why`).toMatch(WRITTEN_REASON.cause);
+        expect(waiverReasonProblem(gap), `${r.id}: a ${floor} waiver needs a written reason: ${gap}`).toBeNull();
       } else if (got[layer] === null || got[layer] === false) {
         below.push(floor);
       }

@@ -267,8 +267,9 @@ export function normalizeSafetyText(message: string): string {
 /**
  * The texts normalised during the current run of synchronous code, each way: one message is read by several rules in
  * turn (both assistants' crisis checks and the help line), and normalising it once is enough. The cache is emptied as
- * soon as that run ends (a queued microtask), before any other request's code can run, so a member's text is never kept
- * in memory beyond the call that reads it.
+ * soon as that run ends (a queued microtask), before any other request's code can run, so no module cache keeps a
+ * member's text beyond the call that reads it. (The JavaScript engine's own record of the last regular-expression match
+ * is outside this module and is not cleared here.)
  */
 const normalized = [new Map<string, string>(), new Map<string, string>()] as const;
 let emptyingQueued = false;
