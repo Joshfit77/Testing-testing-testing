@@ -12,17 +12,23 @@ import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailabl
  * inserts into them, directly or through the functions it calls (followed by name, whatever their own rights):
  * row-level security does not apply there, so the target tables are found from the function bodies and each needs the
  * ceiling, a limit trigger, or a checked reason (a cap inside the function, or a unique key that bounds the rows).
- * A member-reachable function that runs dynamic SQL mentioning insert hides its table, so it needs a listed reason.
- * Bodies are read as written (prosrc) or, for SQL-standard BEGIN ATOMIC bodies, as Postgres prints them back; "merge into
- * <table>" counts as a write like "insert into <table>"; function names are matched without regard to case.
+ * A member-reachable function that runs dynamic SQL mentioning insert, merge, update or delete hides its table, so it
+ * needs a listed reason. Bodies are read as written (prosrc) or, for SQL-standard BEGIN ATOMIC bodies, as Postgres prints
+ * them back; "merge into <table>" counts as a write like "insert into <table>"; an ONLY before the table name is allowed;
+ * function names are matched without regard to case.
  *
  * Rows written by triggers are followed too (triggerWrittenTables): from every table a member can change (directly, or
  * through such a server function), each enabled trigger on it (INSERT, UPDATE or DELETE; row or statement level; BEFORE
  * or AFTER) is followed into its function and the functions that calls, and the tables those insert into need the same
- * bound. Tables those functions change are followed in turn, as are tables reached by cascading foreign keys.
+ * bound. Tables those functions change are followed in turn, as are tables reached by cascading foreign keys and the
+ * partitions and inheritance children of a changed table (pg_inherits). Every function a followed trigger reaches is held
+ * to the dynamic SQL rule above, and a write into a table outside the public schema, by such a function or by a
+ * member-callable server function with SECURITY DEFINER on the way, needs a listed reason (its triggers are not followed).
  * Not followed (none of these is in the database today): COPY into a table; writes into a view (an INSTEAD OF trigger,
  * or a rule); functions outside the public schema, including trigger functions there (the trigger test fails on one on
- * a table a member can change); and quoted table names with capital letters (names are matched in lower case).
+ * a table a member can change); quoted table names with capital letters (names are matched in lower case); and a table
+ * written without its schema by a function whose search_path puts another schema before public (it is read as the
+ * public table of that name).
  */
 let available = false;
 const users: TestUser[] = [];
@@ -203,7 +209,7 @@ const functionWrittenTables = () => {
     writes as (
       select r.root_name, r.fn_name, coalesce(m[1], '') as schema_name, lower(m[2]) as table_name, r.search_path
       from reached r
-      cross join lateral regexp_matches(r.src, '(?:insert|merge)\\s+into\\s+(?:"?([A-Za-z_][A-Za-z_0-9]*)"?\\s*\\.\\s*)?"?([A-Za-z_][A-Za-z_0-9]*)"?', 'gi') as m
+      cross join lateral regexp_matches(r.src, '(?:insert|merge)\\s+into\\s+(?:only\\s+)?(?:"?([A-Za-z_][A-Za-z_0-9]*)"?\\s*\\.\\s*)?"?([A-Za-z_][A-Za-z_0-9]*)"?', 'gi') as m
       where r.definer
     )
     select w.table_name, string_agg(distinct w.fn_name, ',' order by w.fn_name), string_agg(distinct w.root_name, ',' order by w.root_name)
@@ -216,14 +222,20 @@ const functionWrittenTables = () => {
 };
 
 /**
- * Functions a member can reach (any security on the way) that run dynamic SQL ("execute") and mention insert or merge:
- * the table they write cannot be read from the text, so each needs a reason here. None today.
+ * A body that runs dynamic SQL ("execute") and mentions a write verb: the table it writes (or changes, firing that
+ * table's triggers) cannot be read from the text.
+ */
+const DYNAMIC_WRITE = `src ~* '\\mexecute\\M' and src ~* '\\m(insert|merge|update|delete)\\M'`;
+
+/**
+ * Functions a member can reach (any security on the way) that run dynamic SQL and mention insert, merge, update or
+ * delete: each needs a reason here. None today.
  */
 const DYNAMIC_SQL_ALLOWED: Record<string, string> = {};
 const dynamicSqlWriters = () =>
   psql(`${REACHED}
     select coalesce(string_agg(distinct fn_name, ',' order by fn_name), '') from reached
-    where src ~* '\\mexecute\\M' and src ~* '\\m(insert|merge)\\M'`)
+    where ${DYNAMIC_WRITE}`)
     .split(",")
     .filter(Boolean);
 
@@ -249,23 +261,33 @@ const memberChangeable = () =>
  * Every public function (keyed by its signature, as printed with only pg_catalog on the search_path, so the keys match
  * across queries), what it calls by name (the same edges as REACHED) and the public tables its body changes:
  * "insert into" or "merge into" (an insert), "update" or "delete from" (a change, which fires that table's own
- * triggers), with the same table-name rules as functionWrittenTables.
+ * triggers), each with an optional ONLY, with the same table-name rules as functionWrittenTables. Also, per function, the
+ * tables it writes with any of those verbs that it names in a schema other than public (outside), and whether it runs
+ * dynamic SQL that may write (DYNAMIC_WRITE).
  */
 const functionGraph = () => {
-  const fns = new Map(rows(`${REACHED} select oid::regprocedure::text, proname, prosecdef::text, member_exec::text from fns`).map(([oid, name, definer, exec]) => [oid!, { name: name!, definer: definer === "true", memberExec: exec === "true" }]));
+  const fns = new Map(rows(`${REACHED} select oid::regprocedure::text, proname, prosecdef::text, member_exec::text, (${DYNAMIC_WRITE})::text from fns`).map(([oid, name, definer, exec, dynamic]) => [oid!, { name: name!, definer: definer === "true", memberExec: exec === "true", dynamic: dynamic === "true" }]));
   const callees = new Map<string, string[]>();
   for (const [caller, callee] of rows(`${REACHED} select caller::regprocedure::text, callee::regprocedure::text from edges`)) callees.set(caller!, [...(callees.get(caller!) ?? []), callee!]);
-  const writes = new Map<string, { insert: boolean; table: string }[]>();
-  for (const [oid, verb, table] of rows(`${REACHED},
+  const changes = `${REACHED},
     changes as (
       select f.oid, lower(m[1]) as verb, coalesce(m[2], '') as schema_name, lower(m[3]) as table_name, f.search_path
       from fns f
-      cross join lateral regexp_matches(f.src, '\\m(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+(?:"?([A-Za-z_][A-Za-z_0-9]*)"?\\s*\\.\\s*)?"?([A-Za-z_][A-Za-z_0-9]*)"?', 'gi') as m
-    )
+      cross join lateral regexp_matches(f.src, '\\m(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+(?:only\\s+)?(?:"?([A-Za-z_][A-Za-z_0-9]*)"?\\s*\\.\\s*)?"?([A-Za-z_][A-Za-z_0-9]*)"?', 'gi') as m
+    )`;
+  const writes = new Map<string, { insert: boolean; table: string }[]>();
+  for (const [oid, verb, table] of rows(`${changes}
     select distinct w.oid::regprocedure::text, case when w.verb ~ '^(insert|merge)' then 'insert' else 'change' end, w.table_name
     from changes w join pg_class c on c.relname = w.table_name and c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
     where lower(w.schema_name) = 'public' or (w.schema_name = '' and w.search_path ~ '(=|[ ,])public([ ,]|$)')`)) {
     writes.set(oid!, [...(writes.get(oid!) ?? []), { insert: verb === "insert", table: table! }]);
+  }
+  // Any schema other than public, whether or not the name is a table there: the scan does not look past it.
+  const outside = new Map<string, string[]>();
+  for (const [oid, target] of rows(`${changes}
+    select distinct w.oid::regprocedure::text, lower(w.schema_name) || '.' || w.table_name from changes w
+    where w.schema_name <> '' and lower(w.schema_name) <> 'public'`)) {
+    outside.set(oid!, [...(outside.get(oid!) ?? []), target!]);
   }
   /** Every function reached from `start` by calls (any security), `start` included. */
   const reachFrom = (start: string) => {
@@ -279,7 +301,7 @@ const functionGraph = () => {
     }
     return [...seen];
   };
-  return { fns, callees, writes, reachFrom };
+  return { fns, callees, writes, outside, reachFrom };
 };
 
 /**
@@ -288,12 +310,20 @@ const functionGraph = () => {
  * way), every enabled trigger on a changed table (row or statement level; BEFORE or AFTER; INSERT, UPDATE or DELETE)
  * is followed into its function and every function that calls, and the tables those change are changed too, so their
  * triggers are followed in turn. A foreign key that cascades a delete or update (or sets null or the default) from a
- * changed table changes the table that refers to it. Returns table -> the routes (table.trigger -> writing function) that
- * insert into it. Triggers whose function sits outside the public schema are listed separately (they are not followed).
+ * changed table changes the table that refers to it, and a partition or inheritance child of a changed table (a write to
+ * the parent reaches its rows) is changed too. Returns table -> the routes (table.trigger -> writing function) that
+ * insert into it. Listed separately: triggers whose function sits outside the public schema (not followed); routes to a
+ * function a followed trigger reaches that runs dynamic SQL that may write (dynamic); writes, by such a function or by a
+ * member-callable function with SECURITY DEFINER on the way, into a table named in another schema (outside); and
+ * children of a changed table that sit outside the public schema.
  */
 const triggerWrittenTables = () => {
-  const { fns, callees, writes, reachFrom } = functionGraph();
+  const { fns, callees, writes, outside, reachFrom } = functionGraph();
   const changed = new Set(memberChangeable());
+  const outsideWrites = new Set<string>();
+  const noteOutside = (oid: string, route: string) => {
+    for (const target of outside.get(oid) ?? []) outsideWrites.add(`${target} (${route} -> ${fns.get(oid)!.name})`);
+  };
   // Tables changed by member-callable functions with a SECURITY DEFINER function on the way (as in REACHED).
   const seen = new Set<string>();
   const queue: [string, boolean][] = [...fns].filter(([, f]) => f.memberExec).map(([oid, f]) => [oid, f.definer]);
@@ -302,7 +332,10 @@ const triggerWrittenTables = () => {
     const key = `${oid}|${definer}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (definer) for (const w of writes.get(oid) ?? []) changed.add(w.table);
+    if (definer) {
+      for (const w of writes.get(oid) ?? []) changed.add(w.table);
+      noteOutside(oid, "member-callable");
+    }
     for (const next of callees.get(oid) ?? []) queue.push([next, definer || fns.get(next)!.definer]);
   }
   const triggers = new Map<string, { name: string; fn: string; publicFn: boolean }[]>();
@@ -319,8 +352,20 @@ const triggerWrittenTables = () => {
     where k.contype = 'f' and c.relnamespace = 'public'::regnamespace and (k.confdeltype in ('c', 'n', 'd') or k.confupdtype in ('c', 'n', 'd'))`)) {
     cascades.set(parent!, [...(cascades.get(parent!) ?? []), child!]);
   }
+  // Partitions and inheritance children, at every level (each child is followed in turn when it is changed).
+  const children = new Map<string, string[]>();
+  const childrenOutside = new Map<string, string[]>();
+  for (const [parent, child, publicChild] of rows(`
+    select p.relname, c.relnamespace::regnamespace::text || '.' || c.relname, (c.relnamespace = 'public'::regnamespace)::text
+    from pg_inherits i join pg_class p on p.oid = i.inhparent join pg_class c on c.oid = i.inhrelid
+    where p.relnamespace = 'public'::regnamespace`)) {
+    if (publicChild === "true") children.set(parent!, [...(children.get(parent!) ?? []), child!.replace(/^public\./, "")]);
+    else childrenOutside.set(parent!, [...(childrenOutside.get(parent!) ?? []), child!]);
+  }
+  const outsideChildren: string[] = [];
   const inserted = new Map<string, string[]>();
   const notFollowed: string[] = [];
+  const dynamic = new Set<string>();
   const tables = [...changed];
   for (let i = 0; i < tables.length; i++) {
     const table = tables[i]!;
@@ -330,20 +375,25 @@ const triggerWrittenTables = () => {
       tables.push(t);
     };
     for (const child of cascades.get(table) ?? []) add(child);
+    for (const child of children.get(table) ?? []) add(child);
+    for (const child of childrenOutside.get(table) ?? []) outsideChildren.push(`${child} (child of ${table})`);
     for (const trigger of triggers.get(table) ?? []) {
       if (!trigger.publicFn) {
         notFollowed.push(`${table}.${trigger.name}`);
         continue;
       }
+      const route = `${table}.${trigger.name}`;
       for (const fn of reachFrom(trigger.fn)) {
+        if (fns.get(fn)!.dynamic) dynamic.add(`${fns.get(fn)!.name} (${route})`);
+        noteOutside(fn, route);
         for (const w of writes.get(fn) ?? []) {
-          if (w.insert) inserted.set(w.table, [...new Set([...(inserted.get(w.table) ?? []), `${table}.${trigger.name} -> ${fns.get(fn)!.name}`])]);
+          if (w.insert) inserted.set(w.table, [...new Set([...(inserted.get(w.table) ?? []), `${route} -> ${fns.get(fn)!.name}`])]);
           add(w.table);
         }
       }
     }
   }
-  return { inserted, notFollowed };
+  return { inserted, notFollowed, dynamic: [...dynamic].sort(), outsideWrites: [...outsideWrites].sort(), outsideChildren };
 };
 
 type TriggerReason = { kind: "unique-key"; columns: string[]; writers: string[]; contains: string[]; why: string };
@@ -358,6 +408,12 @@ const TRIGGER_WRITTEN: Record<string, TriggerReason> = {
     why: "the ceiling's own counts: one row per member and table (primary key user_id, table_name), the table being the one the trigger is on",
   },
 };
+
+/** Functions reached from a followed trigger that run dynamic SQL that may write, by name, each with a reason. None today. */
+const TRIGGER_DYNAMIC_SQL_ALLOWED: Record<string, string> = {};
+
+/** Tables outside the public schema ("schema.table") that the trigger scan reaches a write into, each with a reason. None today. */
+const OUTSIDE_WRITES_ALLOWED: Record<string, string> = {};
 
 describe("member-insertable tables are bounded", () => {
   it("every table with a member INSERT policy has the daily ceiling or a checked reason it doesn't need one", (ctx) => {
@@ -418,9 +474,9 @@ describe("member-insertable tables are bounded", () => {
     expect(written.get("friend_requests")?.roots ?? []).toContain("send_friend_request");
     expect(written.get("friendships")?.writers ?? []).toContain("friends_make_friends");
     expect(written.get("faith_journey_attempts")?.roots ?? []).toContain("faith_journey_settle_mine");
-    // Dynamic SQL that may insert hides its table from the scan: each such function needs a reason.
+    // Dynamic SQL that may write hides its table from the scan: each such function needs a reason.
     const dynamic = dynamicSqlWriters();
-    expect(dynamic.filter((fn) => !DYNAMIC_SQL_ALLOWED[fn]), "member-reachable functions running dynamic SQL that may insert").toEqual([]);
+    expect(dynamic.filter((fn) => !DYNAMIC_SQL_ALLOWED[fn]), "member-reachable functions running dynamic SQL that may write").toEqual([]);
     for (const fn of Object.keys(DYNAMIC_SQL_ALLOWED)) expect(dynamic, fn).toContain(fn);
     const ownLimit = (table: string) => NOT_COUNTED[table]?.kind === "total-limit";
     const unbounded = [...written]
@@ -505,13 +561,22 @@ describe("member-insertable tables are bounded", () => {
 
   it("every table a trigger inserts into when a member writes has the ceiling, a limit trigger or a checked reason", (ctx) => {
     if (!available) ctx.skip();
-    const { inserted, notFollowed } = triggerWrittenTables();
+    const { inserted, notFollowed, dynamic, outsideWrites, outsideChildren } = triggerWrittenTables();
     const covered = ceilingTables();
     // The scan follows what it should: the workout trigger into the activation record, and the ceiling into its counts.
     expect(inserted.get("activation_events") ?? []).toContain("workout_sessions.workout_sessions_activation_write -> activation_record");
     expect(inserted.get("member_daily_insert_counts") ?? []).toContain("workout_sessions.member_daily_insert_ceiling -> member_daily_insert_ceiling");
     // Every trigger on a table a member can change runs a public function (others would not be followed).
     expect(notFollowed, "triggers on member-changed tables whose function is outside the public schema").toEqual([]);
+    // Dynamic SQL in a function a followed trigger reaches hides the table it writes: each such function needs a reason.
+    const head = (entry: string) => entry.slice(0, entry.indexOf(" ("));
+    expect(dynamic.filter((d) => !TRIGGER_DYNAMIC_SQL_ALLOWED[head(d)]), "functions reached from triggers on member-changed tables running dynamic SQL that may write").toEqual([]);
+    for (const fn of Object.keys(TRIGGER_DYNAMIC_SQL_ALLOWED)) expect(dynamic.map(head), fn).toContain(fn);
+    // A write into another schema leaves the scan (that table's own triggers and bound are not checked): each needs a reason.
+    expect(outsideWrites.filter((w) => !OUTSIDE_WRITES_ALLOWED[head(w)]), "writes outside the public schema reached from member writes").toEqual([]);
+    for (const target of Object.keys(OUTSIDE_WRITES_ALLOWED)) expect(outsideWrites.map(head), target).toContain(target);
+    // A partition or inheritance child in another schema, of a table a member changes, would not be followed.
+    expect(outsideChildren, "children of public tables outside the public schema").toEqual([]);
     const ownLimit = (table: string) => NOT_COUNTED[table]?.kind === "total-limit";
     const unbounded = [...inserted]
       .filter(([table]) => !covered.has(table) && !ownLimit(table) && !TRIGGER_WRITTEN[table])
