@@ -92,6 +92,10 @@ const MEMBER_CALLABLE = [
   "has_ai_coach",
   "is_member_starter_program",
   "member_references_exercise",
+  // Migrations 126 and 128: the data export's records held about the member (staff notes, test lists, AI requests given
+  // back, sign-in history). It answers only when p_user is auth.uid() and returns an empty object for any other id; a
+  // sign-in event's IP address is given only when the member made the request (tests/integration/account-export-records-about-you.test.ts).
+  "my_records_held",
   "remove_friend",
   "report_user",
   "respond_friend_request",
@@ -131,6 +135,31 @@ describe.skipIf(!available)("database functions reachable through the public API
   it("a signed-in member can call only the reviewed functions", async () => {
     const jwt = (await member.client.auth.getSession()).data.session!.access_token;
     expect(await callable(jwt)).toEqual(MEMBER_CALLABLE);
+  });
+
+  it("my_records_held answers a member only about themselves", async () => {
+    // Staff notes about each member, so another member's answer would show them.
+    const audit = await svc.from("admin_audit_logs").insert([
+      { actor_id: other.id, action: "sandbox_tester.add", entity_type: "sandbox_tester", entity_id: member.id, details: { note: "QQ-SURFACE-MEMBER" } },
+      { actor_id: member.id, action: "sandbox_tester.add", entity_type: "sandbox_tester", entity_id: other.id, details: { note: "QQ-SURFACE-OTHER" } },
+    ]);
+    expect(audit.error).toBeNull();
+    try {
+      for (const [self, them, mine, theirs] of [[member, other, "QQ-SURFACE-MEMBER", "QQ-SURFACE-OTHER"], [other, member, "QQ-SURFACE-OTHER", "QQ-SURFACE-MEMBER"]] as const) {
+        const own = await self.client.rpc("my_records_held", { p_user: self.id });
+        expect(own.error).toBeNull();
+        expect(Object.keys(own.data as object).sort()).toEqual(["ai_live_tester", "ai_requests_given_back", "sandbox_tester", "sign_in_events", "staff_audit_entries"]);
+        expect(JSON.stringify(own.data)).toContain(mine);
+        expect(JSON.stringify(own.data)).not.toContain(theirs);
+        // Asking for the other member's id gives nothing at all.
+        const asked = await self.client.rpc("my_records_held", { p_user: them.id });
+        expect(asked.error).toBeNull();
+        expect(asked.data).toEqual({});
+      }
+      expect((await anonClient().rpc("my_records_held", { p_user: member.id })).error?.code).toBe("42501");
+    } finally {
+      await svc.from("admin_audit_logs").delete().in("entity_id", [member.id, other.id]);
+    }
   });
 
   it("every service-only function refuses members and visitors, and nothing changes", async () => {
