@@ -11,6 +11,7 @@ import { safeNextPath } from "@/lib/safe-redirect";
 import { emailSchema, newPasswordSchema, resetRequestSchema, signInSchema, signUpSchema } from "@/lib/validation/schemas";
 import { signupAcceptances } from "@/lib/legal/versions";
 import { isDemoMode } from "@/server/demo";
+import { isServiceRoleConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
 import { registerLegalVersions } from "@/server/legal";
 import { sessionOpenedByRecentEmailLink } from "@/server/auth";
@@ -229,6 +230,18 @@ export async function requestPasswordResetAction(_prev: ActionState, formData: F
   return actionOk("If an account exists for that email, you'll receive a password reset link shortly.");
 }
 
+/** Never fails the password change: if it can't be marked, account deletion waits 24 hours, which is the safe side. */
+async function markPasswordChangeFromResetLink(userId: string): Promise<void> {
+  if (!isServiceRoleConfigured()) return;
+  try {
+    const { data, error } = await getServiceSupabase().rpc("confirm_password_change_by_reset_link", { p_user_id: userId });
+    if (error) throw error;
+    if (data !== true) logError("auth.password_change_mark", new Error("No recent password change found to mark"));
+  } catch (err) {
+    logError("auth.password_change_mark", err);
+  }
+}
+
 export async function updatePasswordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return actionInvalid(parsed.error);
@@ -248,5 +261,8 @@ export async function updatePasswordAction(_prev: ActionState, formData: FormDat
     logError("auth.update_password", error);
     return actionError("We couldn't update your password. Please try again.");
   }
+  // The database records every password change (migration 120). Marking this one as made from the reset link lets the
+  // member delete their account with it straight away; a change made any other way holds deletion for 24 hours.
+  await markPasswordChangeFromResetLink(userData.user.id);
   redirect("/home?password=updated");
 }

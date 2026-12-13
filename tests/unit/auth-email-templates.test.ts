@@ -52,3 +52,29 @@ describe.each([
     expect(safeNextPath(link.searchParams.get("next"))).toBe(next);
   });
 });
+
+/**
+ * Every password change is emailed to the member, however it was made (including one made through the auth server
+ * directly, outside the app's reset link), so a change they didn't make doesn't go unnoticed.
+ */
+describe("password changed notification", () => {
+  const m = config.match(/^\[auth\.email\.notification\.password_changed\]\s*\n((?:[^[\n].*\n?)*)/m);
+  const body = m?.[1] ?? "";
+
+  it("is switched on with a subject and a template file", () => {
+    expect(m).not.toBeNull();
+    expect(body).toMatch(/^enabled\s*=\s*true\s*$/m);
+    expect(body).toMatch(/^subject\s*=\s*"[^"]+"/m);
+    const contentPath = body.match(/^content_path\s*=\s*"([^"]+)"/m)?.[1];
+    expect(contentPath).toBeDefined();
+    expect(existsSync(path.join(root, contentPath!))).toBe(true);
+  });
+
+  it("tells the member what to do and carries no sign-in link", () => {
+    const contentPath = body.match(/^content_path\s*=\s*"([^"]+)"/m)?.[1] ?? "";
+    const html = readFileSync(path.join(root, contentPath), "utf8");
+    expect(html).toContain("{{ .Email }}");
+    expect(html).toMatch(/Forgot password/);
+    expect(html).not.toMatch(/href=|TokenHash|ConfirmationURL/);
+  });
+});

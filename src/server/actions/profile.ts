@@ -110,6 +110,9 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
   if (check === "wrong") return actionError("That password isn't right.", { password: "Incorrect password" });
   if (check === "captcha") return actionError("Please complete the security check, then try again.");
   if (check === "error") return actionError("We couldn't check your password right now. Please try again.");
+  const hold = await deletionHold(user.id);
+  if (hold === "error") return actionError("We couldn't check your account right now. Please try again.");
+  if (hold) return actionError(passwordHoldMessage(hold));
 
   const result = await deleteUserAccount(user.id, {
     admin: getServiceSupabase(),
@@ -125,6 +128,30 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
   // Nobody has an account on this device any more: the next launch opens the welcome page, not sign-in.
   (await cookies()).delete(RETURNING_COOKIE);
   redirect("/?deleted=1");
+}
+
+/**
+ * The app sets a new password only from a reset email's link, but a password can also be changed through the auth
+ * server itself. Deletion waits 24 hours after a password change not made through the reset link (migration 120). A later reset from the emailed link
+ * lifts the wait. Null when there's no wait; "error" when it can't be checked (deletion is then refused).
+ */
+async function deletionHold(userId: string): Promise<Date | null | "error"> {
+  const { data, error } = await getServiceSupabase().rpc("password_change_hold_until", { p_user_id: userId });
+  if (error) {
+    logError("profile.delete_password_hold", error);
+    return "error";
+  }
+  if (typeof data !== "string") return null;
+  const until = new Date(data);
+  return Number.isNaN(until.getTime()) || until.getTime() <= Date.now() ? null : until;
+}
+
+function passwordHoldMessage(until: Date): string {
+  const hours = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 3_600_000));
+  return (
+    `Your password was changed recently without the link from a reset email, so for your security the account can't be deleted for about ${hours} more ${hours === 1 ? "hour" : "hours"}. ` +
+    "If you didn't change it, or don't want to wait, choose Change password on your Profile and set a new password from the link in the email we send; you can then delete the account straight away."
+  );
 }
 
 /** The bot check's token from the delete form (F-7), as on the sign-in form; absent when no site key is configured. */

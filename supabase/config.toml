@@ -262,11 +262,13 @@ content_path = "./supabase/templates/recovery.html"
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
-# Uncomment to customize notification email template
-# [auth.email.notification.password_changed]
-# enabled = true
-# subject = "Your password has been changed"
-# content_path = "./supabase/templates/password_changed_notification.html"
+# Tell the member by email whenever their password changes, however it was changed, so a change they didn't make
+# doesn't go unnoticed. Applies to the local stack after a restart; the hosted project needs the same setting and
+# template (Supabase dashboard > Authentication > Email Templates > Security notifications, "Password changed").
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your Narrow Gate Fitness password was changed"
+content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.

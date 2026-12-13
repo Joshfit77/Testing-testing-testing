@@ -28,7 +28,9 @@ Branch and commit this was written against: `security/payment-hardening-prelaunc
    emails may not arrive.
 5. **Auth → Email Templates.** Use `supabase/templates/confirmation.html` ("Confirm signup") and
    `supabase/templates/recovery.html` ("Reset password") by pasting them in the dashboard (do **not** run `npx supabase config push` against a hosted project: it would also push the local `site_url` and localhost redirect URLs from `supabase/config.toml`). Without them, a password
-   reset requested in the iPhone app fails when its link opens in Safari.
+   reset requested in the iPhone app fails when its link opens in Safari. Under the security notifications, switch on
+   "Password changed" with `supabase/templates/password_changed_notification.html`, so a member hears about any
+   password change, including one made outside the app.
 6. **Storage.** The migrations create the buckets: `avatars`, `progress-photos` and `body-scans` are private, and
    `exercise-media` is public (admin uploads only). Check them under Storage after `db push`.
 
