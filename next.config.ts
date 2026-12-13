@@ -16,6 +16,14 @@ const sourceOfThisBuild = () => (fingerprint ??= sourceFingerprint());
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Page metadata (the <title> and friends) is rendered with the page for every visitor instead of being streamed in
+  // afterwards. Streamed metadata sits in its own Suspense boundary that is created anew on every server round trip
+  // (a navigation, router.refresh(), a server action that revalidates), and React may show that boundary's empty
+  // fallback for at least 300 ms: the old <title> is removed and document.title is "" for screen readers, the route
+  // announcer and accessibility checks. Rendered with the page, the old title stays until the new one replaces it.
+  // The cost: the first byte of every page and every in-app navigation now waits for generateMetadata, so
+  // generateMetadata must stay fast (static values or in-memory lookups only, no database or network calls).
+  htmlLimitedBots: /.*/,
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, production, https }) },
