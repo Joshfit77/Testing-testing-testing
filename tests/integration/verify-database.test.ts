@@ -59,12 +59,15 @@ describe("verify-database.sql: the script itself", () => {
     expect(writes).toEqual([]);
   });
 
-  it("has a block for each migration from 106 to 118, and a marked place for the next ones", () => {
-    for (const n of [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118]) {
+  it("has a block for each migration from 106 to the newest, and a marked place for the next ones", () => {
+    const files = readdirSync(path.resolve(__dirname, "../../supabase/migrations")).filter((f) => /^\d{14}_.*\.sql$/.test(f));
+    const newest = Math.max(...files.map((f) => Number(f.slice(11, 14))));
+    expect(newest).toBeGreaterThanOrEqual(130);
+    for (let n = 106; n <= newest; n++) {
       expect(scriptText).toMatch(new RegExp(`^-- -+ Migration ${n}:`, "m"));
       expect(scriptText).toMatch(new RegExp(`^${n} \\| migration\\s+\\| 2026\\d{4}000${n}$`, "m"));
     }
-    expect(scriptText).toContain("PLACEHOLDER: migration 119 (and later)");
+    expect(scriptText).toContain(`PLACEHOLDER: migration ${newest + 1} (and later)`);
   });
 
   it("the base check's minimum migration count matches the migration files in the repository and its message", () => {
@@ -85,7 +88,7 @@ describe.skipIf(!available)("verify-database.sql against the local database", ()
     const r = runScript();
     expect(r.stderr).not.toMatch(/ERROR/);
     expect(r.status, r.stderr).toBe(0);
-    const blocks = ["base (001-105)", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "117", "118", "member AI"];
+    const blocks = ["base (001-105)", ...Array.from({ length: 130 - 106 + 1 }, (_, i) => String(106 + i)), "member AI"];
     if (cronRunVerified()) {
       // Nothing unverified, so the PASS line carries no "NOT verified" count.
       expect(r.stdout).toMatch(/PASS: \d+ checks ok\. Read only: nothing was changed\./);

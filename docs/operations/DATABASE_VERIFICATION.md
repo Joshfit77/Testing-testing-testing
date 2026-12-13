@@ -1,7 +1,7 @@
 # Database verification (`npm run db:verify`)
 
 Written 2026-12-11 (E-03a). `scripts/verify-database.sql` checks that a database has every object the deployed code
-relies on, in the expected shape, after migrations are applied. It covers migrations 001 to 116 (in detail from 106
+relies on, in the expected shape, after migrations are applied. It covers migrations 001 to 130 (in detail from 106
 on), the scheduled database job, and the member-facing AI switches. It is **read only**: it runs inside one
 `READ ONLY` transaction, so Postgres refuses any write, and it rolls back at the end. It reads the catalog, the
 migration history, pg_cron's job table, a few named feature flags and the AI budget settings row. It reads no member's
@@ -78,7 +78,7 @@ changed in block 115.
 
 | Block | Proves |
 |---|---|
-| base (001-105) | At least 105 migrations recorded (one per migration file through 116). Row level security on every public table. Photo quota triggers and reservation-only upload policies. Byte limits count the new file. Photos cannot be replaced. Policies call permission helpers once per statement. `is_admin()` requires a second factor (aal2). Members cannot write the retired faith setting. The "unspecified sex" trigger exists. `onboarding_drafts` is private. `member_awards` and billing tables are not writable by members. All eight `server_created_at` triggers exist. |
+| base (001-105) | At least 119 migrations recorded (one per migration file through 130). Row level security on every public table. Photo quota triggers and reservation-only upload policies. Byte limits count the new file. Photos cannot be replaced. Policies call permission helpers once per statement. `is_admin()` requires a second factor (aal2). Members cannot write the retired faith setting. The "unspecified sex" trigger exists. `onboarding_drafts` is private. `member_awards` and billing tables are not writable by members. All eight `server_created_at` triggers exist. |
 | 106 | Every exercise-media column, with its type, nullability and defaults. All ten constraints, including "reviewed needs reviewer, credential and date". The replacement foreign key, the current-version index and the `updated_at` trigger. Writes are admin-only through `exercise_media_admin_write`. |
 | 107 | `ai_live_testers` exists with RLS on, no policies, and no table rights for `public`, `anon` or `authenticated`, so nobody can add themselves. `is_ai_live_tester(uuid)` is security definer with a fixed `search_path`, and members cannot execute it. The latency and answer-source columns and their checks exist. The `ai_coach_public` flag row exists. |
 | 108 | `ai_returned_requests` is server-only (RLS on, no policies, no member rights), with its columns, the positive-charge check, the cascade foreign key and both indexes. |
@@ -90,6 +90,20 @@ changed in block 115.
 | 114 | The failure-kind columns (default `'unknown'`, generated `failure_class`) and their checks. The incident and free-failures settings. The audit action `failure_incident`. `ai_failure_incident()` and the new `release_ai_usage(uuid,bigint,text)`, `reserve_ai_usage` and `claim_ai_request` bodies are present and service-role only. The old `release_ai_usage(uuid,bigint)` is gone. `admin_set_ai_failure_incident` is guarded by `is_admin()` before its first write, like the other admin functions. |
 | 115 | `ai_returned_requests.pause_lifted` (boolean, not null, default false). `admin_lift_ai_failure_pause(uuid,text)` returns an integer, is security definer with `search_path=public`, can be executed by `authenticated` but not by `public` or `anon`, and its `is_admin()` guard and `raise exception 'ai_budget_not_admin'` come before its first write; its body then takes the member's metering lock (`pg_advisory_xact_lock(hashtextextended('ai_usage:' ...`) and writes to `admin_audit_logs`, in that order. `admin_find_member_by_email(text)` returns a uuid, is security definer, stable, with `search_path=public`, and only the service role can execute it. `release_ai_usage` and `claim_ai_request` can return the `'incident_signal'` row, and `reserve_ai_usage`'s slow-down leaves out lifted failures (`not r.pause_lifted`). |
 | 116 | `readiness_check(text[],text[],text,text[])` returns jsonb, is security definer and stable with an empty `search_path` (stored as `search_path=""`; every name in its body is qualified), and only the service role can execute it (not `public`, `anon` or `authenticated`). Its body has, in order: the 50-marker cap (`'too many readiness markers'`), the function and column marker lookups, the migration history read, the pg_cron job and last-run reads, `'server_uptime_seconds'`, the feature flag read, and the counts it answers with. Its `lock_timeout = '1s'` setting and its comment are not checked. |
+| 117 | Visitors (`anon`) hold no writes on representative member tables and cannot read `feature_flags`; members can. Trigger functions are not executable by any API role; `has_plan`, `can_edit_program` and `is_own_coach_reply` are member-only, `is_admin()` is callable by both. |
+| 118 | `job_runs` is server-only (RLS on, no member or visitor rights). `record_job_run`, `run_expire_old_sessions` and `job_freshness` are not executable by API roles (the service role may call `record_job_run` and `job_freshness`), and the session job records its runs. |
+| 119 | `refuse_under_18_birth_year()` (security invoker, empty `search_path`, not executable by API roles) refuses a new or changed birth year under 18, through the `profiles_birth_year_adult` trigger (BEFORE INSERT OR UPDATE OF birth_year). |
+| 120 | `password_change_events` is service-role only (RLS on, no policies, no rights for `public`, `anon` or `authenticated`), with its columns, defaults, cascade foreign key and index. The `on_auth_user_password_changed` trigger on `auth.users` records each changed password. `confirm_password_change_by_reset_link(uuid)` and `password_change_hold_until(uuid,integer)` are security definer, service-role only, with the five-minute and hold markers in their bodies. |
+| 121 | `onboarding_requires_acceptances()` runs as the member and refuses a first onboarding completion without the three acceptances and a birth year, through its BEFORE UPDATE OF onboarding_completed_at trigger. |
+| 122 | Neither `anon` nor `authenticated` holds INSERT on `ai_conversations` or `ai_messages`. Each has exactly three policies (SELECT, UPDATE, DELETE of the member's own rows), so no insert policy is left. |
+| 123 | `password_reset_link_sessions` is service-role only, with its columns, keys and index. `record_reset_link_session(uuid,uuid)` and `reset_link_session_open(uuid,uuid,integer)` are security definer, service-role only, with the one-day clean-up, owner check and minutes window in their bodies. |
+| 124 | `refuse_member_clearing_birth_year()` and its `profiles_birth_year_kept` trigger (BEFORE UPDATE OF birth_year): a member's own update cannot clear a stored birth year. |
+| 125 | `member_daily_insert_counts` is service-role only, keyed by member and table. `member_daily_insert_ceiling()` (5,000 a day, members only) is not executable by API roles, and each of the 28 logging tables has its statement-level AFTER INSERT trigger that sees the new rows. |
+| 126 | `my_records_held(uuid)` returns jsonb, is security definer and stable with an empty `search_path`, is executable by `authenticated` only, answers nothing for another id, and reads the four kinds of records held plus sign-in history. |
+| 127 | Data only (a privacy draft version row): only the migration record is checked here; `tests/unit/legal-versions-db.test.ts` checks the row against the app. |
+| 128 | `my_records_held` gives a sign-in event's IP address only when the member made the request. |
+| 129 | `member_daily_insert_ceiling_by_requester()` (counted against the requesting member, ceiling from the trigger argument) is not executable by API roles, and each of the 28 remaining member-writable tables has its trigger with its own ceiling. `daily_steps_day_range()` and its trigger keep new or moved step days from two years back to two days ahead. |
+| 130 | `member_open_invite_limit()` is not executable by API roles, and a row-level BEFORE INSERT trigger on `accountability_invites` and `friend_invites` keeps at most five open invites per member, rows of the same statement included. The invite tables, `faith_journeys`, `faith_journey_attempts` and `user_blocks` have the requester-based ceiling (500, 500, 500, 5,000 and 1,000 a day). |
 | pg_cron | Where pg_cron is installed, `faith-journeys-settle` exists and is active, runs in this database every 15 minutes (`*/15 * * * *`), and calls `public.faith_journeys_settle_due()`, which exists. If it is missing or wrong, the check **fails**. A failed last run, no run in 45 minutes, or no run recorded at all is a WARNING (the block then reads `NOT VERIFIED`): the job exists, but it is not shown to run. **Where pg_cron is not installed, the check is a WARNING saying the job is NOT verified.** It never reports a pass. (Migration 053 allows a database without pg_cron. Journeys then settle only on page load and check-in.) |
 | member AI | With `member_ai=off`, neither `ai_coach_public` (live AI coach for members) nor `biblical_ai` is on. A missing row counts as off, because the app treats these flags strictly. An information line shows the master switch `ai_coach`, `meal_photo`, the **number** of live AI testers with access, the emergency stop and any declared provider incident. The script only reads these switches and never changes them. |
 
@@ -118,12 +132,13 @@ The migration history is checked per migration as well. A migration whose object
 - **The future.** A pg_cron job that exists and is active can still fail on its next run. The readiness route and the
   stale-job alert watch that.
 - **Databases without pg_cron.** The scheduled job is reported as not verified and nothing more.
-- **Migrations 117 and later.** The script has a marked placeholder after block 116. Until a block is added there, a
-  newer migration is not checked beyond the base and member-AI blocks.
+- **Migrations 131 and later.** The script has a marked placeholder after block 130. Until a block is added there, a
+  newer migration is not checked beyond the base and member-AI blocks (and `verify-database.test.ts` fails until the
+  base count and a block for it are added).
 
 ## Adding a block for a new migration
 
-Copy the placeholder after block 116 and list one line for every object the migration adds or changes:
+Copy the placeholder after block 130 and list one line for every object the migration adds or changes:
 
 - tables, with `rls`, `policy_count` or `policy`, and `no_grant` for member roles
 - columns, with type and `not null`

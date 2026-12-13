@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 107 as passed,
-         (select count(*)::text || ' applied; expected at least 107 (through 118)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 119 as passed,
+         (select count(*)::text || ' applied; expected at least 119 (through 130)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -505,16 +505,259 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 118 | body            | public.run_expire_old_sessions(integer) | public.expire_old_sessions(p_max_age_days) && 'expire-old-sessions', false && 'expire-old-sessions', true
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- ----------------------------------------------------------------- Migration 119: a new birth year under 18 is refused
+-- A trigger function: not callable by any API role. Existing birth years are left as they are.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+119 | migration       | 20261213000119
+119 | function        | public.refuse_under_18_birth_year() | security_invoker volatile search_path=""
+119 | no_execute      | public.refuse_under_18_birth_year() | public,anon,authenticated
+119 | body            | public.refuse_under_18_birth_year() | new.birth_year is not null && old.birth_year is distinct from new.birth_year && new.birth_year > extract(year from (now() at time zone 'utc'))::integer - 18 && errcode = '23514'
+119 | trigger         | public.profiles.profiles_birth_year_adult | public.refuse_under_18_birth_year() && BEFORE INSERT OR UPDATE OF birth_year && FOR EACH ROW
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ---------------------------------------- Migration 120: password changes recorded; a 24-hour hold on account deletion
+-- password_change_events is service-role only (no policies). The trigger on auth.users records every password change;
+-- the app marks reset-link changes, and password_change_hold_until() answers the account-deletion hold.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+120 | migration       | 20261213000120
+120 | table           | public.password_change_events
+120 | rls             | public.password_change_events
+120 | policy_count    | public.password_change_events | 0
+120 | no_grant        | public.password_change_events | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+120 | grant           | public.password_change_events | service_role: SELECT,INSERT,UPDATE,DELETE
+120 | column          | public.password_change_events.id | bigint not null
+120 | column          | public.password_change_events.user_id | uuid not null
+120 | column          | public.password_change_events.changed_at | timestamp with time zone not null
+120 | default         | public.password_change_events.changed_at | now()
+120 | column          | public.password_change_events.via_reset_link | boolean not null
+120 | default         | public.password_change_events.via_reset_link | false
+120 | column          | public.password_change_events.confirmed_at | timestamp with time zone nullable
+120 | constraint      | public.password_change_events.password_change_events_user_id_fkey | REFERENCES auth.users(id) && ON DELETE CASCADE
+120 | index           | public.password_change_events_user_idx | (user_id, changed_at DESC, id DESC)
+120 | function        | public.record_password_change() | security_definer volatile search_path=""
+120 | no_execute      | public.record_password_change() | public,anon,authenticated
+120 | body            | public.record_password_change() | insert into public.password_change_events (user_id) values (new.id)
+120 | trigger         | auth.users.on_auth_user_password_changed | public.record_password_change() && AFTER UPDATE OF encrypted_password && IS DISTINCT FROM
+120 | function        | public.confirm_password_change_by_reset_link(uuid) | security_definer volatile search_path=""
+120 | returns         | public.confirm_password_change_by_reset_link(uuid) | boolean
+120 | no_execute      | public.confirm_password_change_by_reset_link(uuid) | public,anon,authenticated
+120 | execute         | public.confirm_password_change_by_reset_link(uuid) | service_role
+120 | body            | public.confirm_password_change_by_reset_link(uuid) | e.changed_at > now() - interval '5 minutes' && set via_reset_link = true, confirmed_at = now()
+120 | function        | public.password_change_hold_until(uuid,integer) | security_definer stable search_path=""
+120 | returns         | public.password_change_hold_until(uuid,integer) | timestamp with time zone
+120 | no_execute      | public.password_change_hold_until(uuid,integer) | public,anon,authenticated
+120 | execute         | public.password_change_hold_until(uuid,integer) | service_role
+120 | body            | public.password_change_hold_until(uuid,integer) | not latest.via_reset_link && make_interval(hours => p_hours) && order by e.changed_at desc, e.id desc
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------- Migration 121: onboarding needs the sign-up acceptances
+-- A trigger function that runs as the member (security invoker), so it sees only the member's own acceptances.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+121 | migration       | 20261213000121
+121 | function        | public.onboarding_requires_acceptances() | security_invoker volatile search_path=""
+121 | no_execute      | public.onboarding_requires_acceptances() | public,anon,authenticated
+121 | body            | public.onboarding_requires_acceptances() | current_user <> 'authenticated' && old.onboarding_completed_at is not null && 'terms', 'privacy', 'risk_acknowledgment' && < 3 && new.birth_year is null
+121 | trigger         | public.profiles.profiles_onboarding_requires_acceptances | public.onboarding_requires_acceptances() && BEFORE UPDATE OF onboarding_completed_at && FOR EACH ROW
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ---------------------------------------------- Migration 122: coach conversations and questions written by the server
+-- Members keep reading, renaming and deleting their own rows; the three policies left are SELECT, UPDATE and DELETE,
+-- so no INSERT policy remains (policy_count), and neither API role holds INSERT.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+122 | migration       | 20261213000122
+122 | no_grant        | public.ai_conversations | anon,authenticated: INSERT
+122 | no_grant        | public.ai_messages | anon,authenticated: INSERT
+122 | policy_count    | public.ai_conversations | 3
+122 | policy          | public.ai_conversations.ai_conversations_select_own | SELECT to authenticated && user_id = ( SELECT auth.uid() AS uid)
+122 | policy          | public.ai_conversations.ai_conversations_update_own | UPDATE to authenticated && user_id = ( SELECT auth.uid() AS uid)
+122 | policy          | public.ai_conversations.ai_conversations_delete_own | DELETE to authenticated && user_id = ( SELECT auth.uid() AS uid)
+122 | policy_count    | public.ai_messages | 3
+122 | policy          | public.ai_messages.ai_messages_select_own | SELECT to authenticated && user_id = ( SELECT auth.uid() AS uid)
+122 | policy          | public.ai_messages.ai_messages_update_own | UPDATE to authenticated && user_id = ( SELECT auth.uid() AS uid)
+122 | policy          | public.ai_messages.ai_messages_delete_own | DELETE to authenticated && user_id = ( SELECT auth.uid() AS uid)
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------------------------------------------- Migration 123: sessions opened by a password reset link
+-- password_reset_link_sessions is service-role only (no policies); only a session recorded here may set a password.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+123 | migration       | 20261213000123
+123 | table           | public.password_reset_link_sessions
+123 | rls             | public.password_reset_link_sessions
+123 | policy_count    | public.password_reset_link_sessions | 0
+123 | no_grant        | public.password_reset_link_sessions | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+123 | grant           | public.password_reset_link_sessions | service_role: SELECT,INSERT,UPDATE,DELETE
+123 | column          | public.password_reset_link_sessions.session_id | uuid not null
+123 | column          | public.password_reset_link_sessions.user_id | uuid not null
+123 | column          | public.password_reset_link_sessions.opened_at | timestamp with time zone not null
+123 | default         | public.password_reset_link_sessions.opened_at | now()
+123 | constraint      | public.password_reset_link_sessions.password_reset_link_sessions_pkey | PRIMARY KEY (session_id)
+123 | constraint      | public.password_reset_link_sessions.password_reset_link_sessions_user_id_fkey | REFERENCES auth.users(id) && ON DELETE CASCADE
+123 | index           | public.password_reset_link_sessions_user_idx | (user_id, opened_at DESC)
+123 | function        | public.record_reset_link_session(uuid,uuid) | security_definer volatile search_path=""
+123 | returns         | public.record_reset_link_session(uuid,uuid) | void
+123 | no_execute      | public.record_reset_link_session(uuid,uuid) | public,anon,authenticated
+123 | execute         | public.record_reset_link_session(uuid,uuid) | service_role
+123 | body            | public.record_reset_link_session(uuid,uuid) | opened_at < now() - interval '1 day' && insert into public.password_reset_link_sessions && where public.password_reset_link_sessions.user_id = excluded.user_id
+123 | function        | public.reset_link_session_open(uuid,uuid,integer) | security_definer stable search_path=""
+123 | returns         | public.reset_link_session_open(uuid,uuid,integer) | boolean
+123 | no_execute      | public.reset_link_session_open(uuid,uuid,integer) | public,anon,authenticated
+123 | execute         | public.reset_link_session_open(uuid,uuid,integer) | service_role
+123 | body            | public.reset_link_session_open(uuid,uuid,integer) | s.session_id = p_session_id and s.user_id = p_user_id && make_interval(mins => p_minutes)
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- -------------------------------------------------------------------------- Migration 124: a stored birth year is kept
+-- A member's own update may change a birth year but not clear it; the service role still may.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+124 | migration       | 20261213000124
+124 | function        | public.refuse_member_clearing_birth_year() | security_invoker volatile search_path=""
+124 | no_execute      | public.refuse_member_clearing_birth_year() | public,anon,authenticated
+124 | body            | public.refuse_member_clearing_birth_year() | current_user in ('authenticated', 'anon') && old.birth_year is not null && new.birth_year is null
+124 | trigger         | public.profiles.profiles_birth_year_kept | public.refuse_member_clearing_birth_year() && BEFORE UPDATE OF birth_year && FOR EACH ROW
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- --------------------------------------------------------------- Migration 125: daily insert ceiling on logging tables
+-- The counts table is service-role only. One statement-level trigger per logging table, counted against the user_id
+-- of the new rows, for requests made as a member only (5,000 rows a day per table).
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+125 | migration       | 20261213000125
+125 | table           | public.member_daily_insert_counts
+125 | rls             | public.member_daily_insert_counts
+125 | policy_count    | public.member_daily_insert_counts | 0
+125 | no_grant        | public.member_daily_insert_counts | public,anon,authenticated: SELECT,INSERT,UPDATE,DELETE,TRUNCATE
+125 | grant           | public.member_daily_insert_counts | service_role: SELECT,INSERT,UPDATE,DELETE
+125 | column          | public.member_daily_insert_counts.user_id | uuid not null
+125 | column          | public.member_daily_insert_counts.table_name | text not null
+125 | column          | public.member_daily_insert_counts.day | date not null
+125 | column          | public.member_daily_insert_counts.inserted | integer not null
+125 | constraint      | public.member_daily_insert_counts.member_daily_insert_counts_pkey | PRIMARY KEY (user_id, table_name)
+125 | constraint      | public.member_daily_insert_counts.member_daily_insert_counts_user_id_fkey | REFERENCES auth.users(id) && ON DELETE CASCADE
+125 | function        | public.member_daily_insert_ceiling() | security_definer volatile search_path=""
+125 | no_execute      | public.member_daily_insert_ceiling() | public,anon,authenticated
+125 | body            | public.member_daily_insert_ceiling() | v_ceiling constant integer := 5000 && current_setting('role', true), '') not in ('authenticated', 'anon') && from new_rows n && insert into public.member_daily_insert_counts && raise exception 'daily_insert_limit
+125 | trigger         | public.water_entries.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.weight_entries.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.measurement_entries.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.meals.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.meal_items.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.workout_sessions.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.workout_exercises.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.workout_sets.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.activities.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.personal_records.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.faith_journal_entries.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.supplement_logs.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.recovery_checkins.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.sleep_checkins.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.discipline_checkins.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.bible_highlights.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.bible_notes.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.bible_bookmarks.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.bible_reading_history.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.scripture_memory.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.challenge_checkins.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.habit_program_checkins.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.grocery_items.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.food_favorites.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.recipes.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.recipe_ingredients.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.nutrition_day_marks.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+125 | trigger         | public.ai_message_feedback.member_daily_insert_ceiling | public.member_daily_insert_ceiling() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ----------------------------------------------------- Migration 126: records held about a member, for the data export
+-- Callable by members only, and only for their own id. The sign-in addresses part is checked in block 128, which
+-- replaced the function.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+126 | migration       | 20261213000126
+126 | function        | public.my_records_held(uuid) | security_definer stable search_path=""
+126 | returns         | public.my_records_held(uuid) | jsonb
+126 | no_execute      | public.my_records_held(uuid) | public,anon
+126 | execute         | public.my_records_held(uuid) | authenticated
+126 | body            | public.my_records_held(uuid) | v_uid uuid := auth.uid() && if v_uid is null or p_user is distinct from v_uid then && return '{}'::jsonb && 'staff_audit_entries' && 'sandbox_tester' && 'ai_live_tester' && 'ai_requests_given_back' && from auth.audit_log_entries x && limit 500 && exception when insufficient_privilege or undefined_table then
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- -------------------------------------------------------------------------------- Migration 127: privacy draft version
+-- Data only: one row in legal_document_versions, which this script does not read (tests/unit/legal-versions-db.test.ts
+-- checks the migration against the app's current version). Only the migration record is checked here.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+127 | migration       | 20261213000127
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ---------------------------------------- Migration 128: the data export shows only the member's own sign-in addresses
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+128 | migration       | 20261213000128
+128 | body            | public.my_records_held(uuid) | case when x.payload ->> 'actor_id' = v_uid::text then nullif(x.ip_address, '') end as ip_address
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- --------------------- Migration 129: daily insert ceiling on the remaining member-writable tables; step days in range
+-- The ceiling is counted against the member making the request; each trigger passes its own ceiling. The step-day
+-- range applies to every writer and only to new or moved days.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+129 | migration       | 20261213000129
+129 | function        | public.member_daily_insert_ceiling_by_requester() | security_definer volatile search_path=""
+129 | no_execute      | public.member_daily_insert_ceiling_by_requester() | public,anon,authenticated
+129 | body            | public.member_daily_insert_ceiling_by_requester() | coalesce(nullif(tg_argv[0], '')::integer, 5000) && current_setting('role', true), '') not in ('authenticated', 'anon') && v_uid := auth.uid() && from new_rows && insert into public.member_daily_insert_counts && raise exception 'daily_insert_limit
+129 | trigger         | public.bible_study_progress.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.body_scan_photos.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.challenge_enrollments.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.daily_steps.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.discipline_goals.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.exercise_targets.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.faith_daily_goals.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.faith_reminders.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.fitness_goals.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.foods.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.habit_program_enrollments.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.meal_plan_entries.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('20000')
+129 | trigger         | public.meal_plans.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.notification_reminders.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.planned_session_overrides.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.program_days.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('10000')
+129 | trigger         | public.program_exercises.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('50000')
+129 | trigger         | public.program_weeks.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.progress_photos.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.running_goals.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.sleep_import_runs.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.supplement_stack.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.training_adjustments.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.training_programs.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.training_recommendation_decisions.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.user_programs.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.workout_template_exercises.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | trigger         | public.workout_templates.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+129 | function        | public.daily_steps_day_range() | security_invoker volatile search_path=""
+129 | no_execute      | public.daily_steps_day_range() | public,anon,authenticated
+129 | body            | public.daily_steps_day_range() | new.day is not distinct from old.day && interval '2 years' && v_today + 2 && errcode = '23514'
+129 | trigger         | public.daily_steps.daily_steps_day_range | public.daily_steps_day_range() && BEFORE INSERT OR UPDATE OF day && FOR EACH ROW
+$spec$, false) is not null as ok \gset verify_spec_
+
+-- ------------------------ Migration 130: open invites stay at five; invites, journeys and blocks get the daily ceiling
+-- The open-invite limit is a row-level trigger, so rows added earlier in the same statement are counted. The ceiling
+-- on journeys, attempts and blocks counts rows that member-callable server functions write for the member.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+130 | migration       | 20261213000130
+130 | function        | public.member_open_invite_limit() | security_definer volatile search_path=""
+130 | no_execute      | public.member_open_invite_limit() | public,anon,authenticated
+130 | body            | public.member_open_invite_limit() | new.used_at is not null or new.expires_at <= now() && pg_advisory_xact_lock && from public.accountability_invites i && from public.friend_invites i && v_open >= 5 && raise exception 'invite_limit
+130 | trigger         | public.accountability_invites.accountability_invites_open_limit | public.member_open_invite_limit() && BEFORE INSERT && FOR EACH ROW
+130 | trigger         | public.friend_invites.friend_invites_open_limit | public.member_open_invite_limit() && BEFORE INSERT && FOR EACH ROW
+130 | trigger         | public.accountability_invites.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('500')
+130 | trigger         | public.friend_invites.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('500')
+130 | trigger         | public.faith_journeys.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('500')
+130 | trigger         | public.faith_journey_attempts.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('5000')
+130 | trigger         | public.user_blocks.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('1000')
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 119 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 131 (and later) go here, one block each, in the same form:
 --
---   -- ------------------------------------------------------------------------- Migration 117: <what it does>
+--   -- ------------------------------------------------------------------------- Migration 131: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   119 | migration       | 2026MMDD000119
---   119 | column          | public.<table>.<column> | <type> not null
---   119 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   119 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   119 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   131 | migration       | 2026MMDD000131
+--   131 | column          | public.<table>.<column> | <type> not null
+--   131 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   131 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   131 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.
