@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { setAiDataConsentAction } from "@/server/actions/profile";
 
 /**
- * Asks before the AI coach sends anything to the AI provider (App Store guideline 5.1.2(i)). The list matches what
- * `src/server/coach/snapshot.ts` and the coach tools read; keep the two in step.
+ * Asks before any AI feature sends anything to the AI provider (App Store guideline 5.1.2(i)). One permission
+ * (profiles.ai_data_consent_at) covers the AI Coach, Biblical AI and the older Bible questions, AI meal plans, meal-photo
+ * and label checks, "Ask AI about this food" and the written part of weekly reports, so the card names every one of them
+ * wherever it is shown. The list matches what `src/server/coach/snapshot.ts`, the coach tools and the Biblical AI service
+ * read; keep them in step. WORDING PENDING OWNER AND COUNSEL APPROVAL.
  */
 export function AiConsentCard() {
   const router = useRouter();
@@ -27,14 +30,20 @@ export function AiConsentCard() {
   return (
     <section className="space-y-4 rounded-2xl border border-gold-muted/60 bg-card p-5" aria-labelledby="ai-consent-title">
       <h2 id="ai-consent-title" className="flex items-center gap-2 text-lg font-semibold">
-        <ShieldCheck className="size-5 text-gold" aria-hidden /> Before you start: your data and the AI Coach
+        <ShieldCheck className="size-5 text-gold" aria-hidden /> Before you start: your data and our AI features
       </h2>
       <p className="text-sm text-muted-foreground">
-        The AI Coach is powered by Claude, an AI model made by Anthropic. To answer you, each message you send goes to Anthropic together with
-        the parts of your account the coach needs:
+        This one permission covers every AI feature in the app: the AI Coach, Biblical AI and Bible questions, AI meal plans, meal-photo and label
+        checks, &ldquo;Ask AI about this food&rdquo; and the written summary in weekly reports. They are powered by Claude, an AI model made by
+        Anthropic. To answer you, each message or question you send goes to Anthropic together with the parts of your account that feature needs:
       </p>
       <ul className="list-disc space-y-1 pl-5 text-sm">
-        <li>Your goals, schedule, equipment and basic details (age, height, sex, units)</li>
+        <li>
+          For Biblical AI and Bible questions: your question, your earlier questions in that conversation, any text you choose to add, and the Bible
+          passages it looks up. Questions about faith, prayer or struggles can reveal your religious beliefs or health matters. If you report an
+          answer, that question and answer go to our team to check.
+        </li>
+        <li>For the AI Coach and weekly reports: your goals, schedule, equipment and basic details (age, height, sex, units)</li>
         <li>Your current program, recent workouts and personal records</li>
         <li>Your food log, nutrition targets and supplement stack</li>
         <li>Bodyweight, recovery check-ins and step counts you entered yourself</li>

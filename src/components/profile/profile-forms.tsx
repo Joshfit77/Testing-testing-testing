@@ -112,13 +112,16 @@ export function WithdrawConsentForm() {
   );
 }
 
-/** Turn off sharing data with the AI provider (turning it on happens on the AI Coach screen, with the full list). */
+/**
+ * Turn off sharing data with the AI provider (turning it on happens on an AI screen, with the full list). The one
+ * permission covers every AI feature, so the label names them.
+ */
 export function AiConsentOffForm() {
   const [state, action] = useActionState(async () => setAiDataConsentAction(false), initialActionState);
   return (
     <form action={action} className="space-y-2">
       <SubmitButton variant="secondary" pendingLabel="Turning off…" className="h-auto min-h-11 w-full whitespace-normal py-2">
-        Turn off AI Coach data sharing
+        Turn off AI data sharing (Coach, Biblical AI, meal plans, food photo and label checks)
       </SubmitButton>
       <FormMessage state={state} />
     </form>

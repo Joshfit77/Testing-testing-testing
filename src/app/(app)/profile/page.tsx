@@ -156,16 +156,16 @@ export default async function ProfilePage() {
           </p>
           {profile.wellness_consent_at && <WithdrawConsentForm />}
         </div>
-        {/* AI Coach data sharing: shown while the AI Coach is released. While AI is off it is hidden (no AI promise or
+        {/* AI data sharing (one permission for every AI feature): shown while the AI Coach is released. While AI is off it is hidden (no AI promise or
             link), except for a member whose sharing is still on: that status is a disclosure, and turning sharing off
             must stay reachable. */}
         {(aiRelease.coach || Boolean(profile.ai_data_consent_at)) && (
           <div>
-            <p className="font-semibold">AI Coach data sharing</p>
+            <p className="font-semibold">AI data sharing</p>
             <p className="mb-2 text-sm text-muted-foreground">
               {profile.ai_data_consent_at
-                ? `On since ${new Date(profile.ai_data_consent_at).toLocaleDateString()}. The AI Coach sends your messages and the parts of your log it needs to Anthropic, the AI provider, to answer you.`
-                : "Off. The AI Coach (a Pro feature) asks before it sends anything to the AI provider."}
+                ? `On since ${new Date(profile.ai_data_consent_at).toLocaleDateString()}. The AI features (the AI Coach, Biblical AI and Bible questions, AI meal plans, meal-photo and label checks, "Ask AI about this food" and weekly report summaries) send your messages and questions, and the parts of your account each one needs, to Anthropic, the AI provider, to answer you.`
+                : "Off. Nothing is sent to the AI provider. Each AI feature (the AI Coach, Biblical AI, meal plans, food photo and label checks) asks before it sends anything."}
             </p>
             {profile.ai_data_consent_at ? (
               <div className="space-y-4">

@@ -466,7 +466,7 @@ test.describe("AI coach", () => {
     await page.goto("/coach");
 
     // Nothing is sent to the AI provider until the user allows it.
-    await expect(page.getByRole("heading", { name: /your data and the AI Coach/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /your data and our AI features/ })).toBeVisible();
     await expect(page.getByLabel("Message the AI coach")).toHaveCount(0);
     await page.getByRole("button", { name: "Allow and continue" }).click();
 

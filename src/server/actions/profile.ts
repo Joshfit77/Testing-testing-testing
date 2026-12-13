@@ -94,7 +94,7 @@ export async function setAiDataConsentAction(allow: boolean): Promise<ActionStat
   if (!allow) await clearJournalShareMarks(supabase, user.id);
   revalidatePath("/coach");
   revalidatePath("/profile");
-  return actionOk(allow ? "AI Coach turned on." : "AI Coach data sharing turned off, and coaching memory with it. Nothing is sent until you allow it again; your saved memories stay until you delete them.");
+  return actionOk(allow ? "AI data sharing turned on." : "AI data sharing turned off for every AI feature (Coach, Biblical AI, meal plans, food photo and label checks), and coaching memory with it. Nothing is sent until you allow it again; your saved memories stay until you delete them.");
 }
 
 export async function deleteAccountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
