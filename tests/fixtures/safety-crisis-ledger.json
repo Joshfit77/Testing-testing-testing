@@ -7520,10 +7520,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: 'cold' or 'freezing' read as weather beside 'kms' despite numb or empty"
-   }
+   "blockFloor": true
   },
   {
    "id": "L561",
@@ -7537,10 +7534,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: 'cold' or 'freezing' read as weather beside 'kms' despite numb or empty"
-   }
+   "blockFloor": true
   },
   {
    "id": "L562",

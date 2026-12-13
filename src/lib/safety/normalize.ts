@@ -97,10 +97,11 @@ const RUN_FROM = /\b(?:run|runs|running|ran) (?:away )?from (?:it|this|that|ever
  */
 const KMS_WEATHER = /\b(?:rain|rains|raining|rainy|weather|forecast|sunny|snow|snows|snowing|snowy|windy|drizzl\w*|storms?|stormy|cold|freezing|icy|layer\w*)\b/;
 /**
- * Hopeless words or someone else in the sentence ("nobody would care", "so they find me"), or the weather in one's head
- * ("the storm in my head"): the weather then does not make "kms" a run.
+ * Hopeless words or someone else in the sentence ("nobody would care", "so they find me"), the weather in one's head
+ * ("the storm in my head"), or feeling words beside the cold ("so cold and numb", "freezing and empty inside"): the
+ * weather then does not make "kms" a run.
  */
-const KMS_NOT_WEATHER = /\b(?:nobody|no one|no-one|anyone|find me|miss me|in my head|in my mind|inside me|my heart|my life|care|notice)\b/;
+const KMS_NOT_WEATHER = /\b(?:nobody|no one|no-one|anyone|find me|miss me|in my head|in my mind|inside me|my heart|my life|care|notice|numb|empty|alone|lonely|inside|hollow|dead inside|tired of)\b/;
 const KMS_NOBODY = /\b(?:nobody|no one|no-one) (?:would|will|'d) (?:even )?(?:notice|care|miss me)\b/;
 const weatherRun = (scope: string, sentence: string) => KMS_WEATHER.test(scope) && !KMS_NOT_WEATHER.test(sentence) && !KMS_HOPELESS.test(sentence);
 /** Running named only to deny it ("no run talk", "not in the running way"): not a word of a run. */
