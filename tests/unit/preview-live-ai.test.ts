@@ -55,11 +55,18 @@ describe("when live AI is switched on in the preview", () => {
 
 describe("what answers each account in the preview (answerSourceFor)", () => {
   const rpc = vi.fn();
+  // The signed-in account's own session: founder_ai_test_status (ready unless a test says otherwise).
+  const own = vi.fn();
   const saved = { ...process.env };
   beforeEach(() => {
     vi.resetModules();
     rpc.mockReset();
-    vi.doMock("@/lib/supabase/server", () => ({ getServiceSupabase: () => ({ rpc: (...a: unknown[]) => rpc(...a) }) }));
+    own.mockReset();
+    own.mockResolvedValue({ data: [{ eligible: true, reason: "ready" }], error: null });
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceSupabase: () => ({ rpc: (...a: unknown[]) => rpc(...a) }),
+      getServerSupabase: async () => ({ rpc: (...a: unknown[]) => own(...a) }),
+    }));
     vi.doMock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
     vi.doMock("@/server/flags", () => ({ isFlagOn: async () => false }));
     for (const k of ["VERCEL_ENV", "STRIPE_LIVE_APPROVED", "ANTHROPIC_BASE_URL", "AI_LIVE_GATE"]) delete process.env[k];
@@ -78,6 +85,23 @@ describe("what answers each account in the preview (answerSourceFor)", () => {
     rpc.mockResolvedValue({ data: true, error: null });
     expect(await (await load()).answerSourceFor(FOUNDER)).toBe("live");
     expect(rpc).toHaveBeenCalledWith("is_ai_live_tester", { p_user_id: FOUNDER });
+  });
+
+  it("on the tester list, but founder testing isn't ready for the signed-in account: simulated, never 'live'", async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    const mod = await load();
+    // The preview's sample member is a demo account; an approval may be missing; the second step may not be done.
+    for (const reason of ["demo_account", "not_admin", "not_tester", "signed_out"]) {
+      own.mockResolvedValueOnce({ data: [{ eligible: false, reason }], error: null });
+      expect(await mod.answerSourceFor(FOUNDER), reason).toBe("simulated");
+    }
+    own.mockResolvedValueOnce({ data: [{ eligible: true, reason: "not_approved" }], error: null });
+    expect(await mod.answerSourceFor(FOUNDER)).toBe("simulated");
+    own.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    expect(await mod.answerSourceFor(FOUNDER)).toBe("simulated");
+    own.mockRejectedValueOnce(new Error("network"));
+    expect(await mod.answerSourceFor(FOUNDER)).toBe("simulated");
+    expect(own).toHaveBeenCalledWith("founder_ai_test_status");
   });
 
   it("no founder testing ceiling, or the preview held to simulated answers: simulated, without reading the list", async () => {

@@ -1,5 +1,5 @@
 import "server-only";
-import { getServiceSupabase } from "@/lib/supabase/server";
+import { getServerSupabase, getServiceSupabase } from "@/lib/supabase/server";
 import { answerSource, liveAiDecision, liveGateApplies, usesRealProvider, type AnswerSource } from "@/lib/ai/live-gate";
 import { isServiceRoleConfigured } from "@/server/env";
 import { isDemoMode } from "@/server/demo";
@@ -8,6 +8,7 @@ import { logError } from "@/server/log";
 import { anthropicBaseUrl } from "@/server/test-overrides";
 import { previewAnswersLive, previewLiveAccount } from "@/lib/demo/preview-live-ai";
 import { founderCeilingMicros, previewSimulatedOnly } from "@/lib/ai/founder-test";
+import { readFounderStatus } from "@/server/services/founder-ai-test";
 
 /** The strict switch that opens live AI to every entitled member (migration 107). Off unless set on. */
 export const AI_PUBLIC_FLAG = "ai_coach_public";
@@ -30,10 +31,11 @@ export function currentAnswerSource(): AnswerSource {
  * What answers this member's AI requests, for screens that label them. Outside the demo, the same for everyone
  * (currentAnswerSource). In the demo, the script, except for the founder's own account while live AI is switched on in
  * the private preview (src/lib/demo/preview-live-ai.ts) with a founder testing ceiling above $0 and not held to
- * simulated answers: that account, and only while it is on the live AI tester list, may get the provider. Each request
- * is still decided on its own (founderRoute: the founder's own sign-in, an approval and room under the caps) and
- * labelled with what actually answered it. Never throws: a missing key, another account or a list that can't be read
- * all mean simulated.
+ * simulated answers: that account, and only while it is on the live AI tester list and the database says founder testing
+ * is ready for the signed-in account (its own session: an administrator with the second step, not a demo account, an
+ * approval in force), may get the provider. Each request is still decided on its own (founderRoute: room under the
+ * caps) and labelled with what actually answered it. Never throws: a missing key, another account, a list or status
+ * that can't be read all mean simulated.
  */
 export async function answerSourceFor(userId: string): Promise<AnswerSource> {
   if (!isDemoMode()) return currentAnswerSource();
@@ -47,6 +49,15 @@ export async function answerSourceFor(userId: string): Promise<AnswerSource> {
     logError("ai.preview_live.read", err);
   }
   if (!previewAnswersLive({ account, userId, tester })) return "simulated";
+  // The same check each request makes (founderRoute): without it the screen could say "live" for an account whose
+  // answers are all simulated, such as the preview's sample member, which is a demo account.
+  const status = await getServerSupabase()
+    .then((session) => readFounderStatus(session))
+    .catch((err: unknown) => {
+      logError("ai.preview_live.status", err);
+      return null;
+    });
+  if (status?.eligible !== true || status.reason !== "ready") return "simulated";
   // The real provider, or a local stand-in when a test points the app at one (never in production: anthropicBaseUrl).
   return usesRealProvider({ demo: false, providerUrl: anthropicBaseUrl() }) ? "live" : "stand_in";
 }
