@@ -227,6 +227,8 @@ describe.skipIf(!available)("account deletion closure: nothing that names the me
     await seed("password_change_events", { user_id: u });
     // A session opened by a reset link (migration 123 records each one; the service role writes it here).
     await seed("password_reset_link_sessions", { user_id: u, session_id: crypto.randomUUID() });
+    // The daily row count for a logging table (migration 125; the service role writes it here).
+    await seed("member_daily_insert_counts", { user_id: u, table_name: "water_entries", day: "2026-10-01", inserted: 3 });
     await seed("coach_memories", { user_id: u, category: "schedule", content: "Trains at 6am", source: "member" });
     await seed("weekly_reports", { user_id: u, week_start: "2026-10-05", time_zone: "UTC", metrics: { workouts: 1 }, analysis: { summary: "Private week" }, analysis_source: "rules" });
     const habit = await seed("habit_program_enrollments", { user_id: u, program_slug: "closure-habit", started_on: "2026-10-01" });

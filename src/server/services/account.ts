@@ -142,6 +142,8 @@ export const NOT_EXPORTED: Record<string, string> = {
   store_sync_state: "Internal timestamp of the last App Store / Google Play sync; the store subscriptions themselves are exported.",
   password_change_events:
     "Security record of when the account's password was changed and whether it was set from a reset email's link (no password or hash). Used only to hold account deletion for 24 hours after a change made any other way. Not data the member provided.",
+  member_daily_insert_counts:
+    "Internal counter of how many rows the member added today to each logging table (a number per table), used only to keep each account under the daily ceiling; the rows themselves are exported. Not data the member provided.",
   password_reset_link_sessions:
     "Security record of which sign-in sessions a password reset email's link opened (session id and time only), so only those can choose a new password; older rows are removed when a new one is recorded. Not data the member provided.",
   storage_upload_reservations: "Short-lived (15-minute) permission to upload one named photo, used only to enforce photo limits; the photos themselves are exported.",
