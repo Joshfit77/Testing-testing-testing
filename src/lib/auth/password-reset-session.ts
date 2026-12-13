@@ -5,7 +5,8 @@
  * email, and the link in it signs the member in. Supabase records how a session started in the access token's `amr`
  * claim: `password` for a normal sign-in, `otp` for an emailed link (reset, sign-up confirmation, magic link).
  * Requiring a recent `otp` sign-in means someone holding an unlocked, signed-in phone can't open /reset-password and
- * lock the member out; they would need the member's inbox.
+ * lock the member out; they would need the member's inbox. `otp` alone doesn't say which link it was, so the server
+ * also requires that the session was recorded when a reset link opened it (server/reset-link-session.ts).
  */
 export const EMAIL_LINK_WINDOW_SECONDS = 30 * 60;
 

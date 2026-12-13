@@ -13,6 +13,9 @@ vi.mock("@supabase/ssr", () => ({
     return { auth: { getUser: async () => ({ data: { user: signedIn.id ? { id: signedIn.id } : null } }), exchangeCodeForSession, verifyOtp } };
   },
 }));
+/** Sessions the routes record as opened by a reset link (only those may choose a new password). */
+const recordResetLinkSession = vi.fn(async (_session: unknown) => {});
+vi.mock("@/server/reset-link-session", () => ({ recordResetLinkSession }));
 /** A link that signs in `userId`: the auth client writes that session's cookie, as Supabase does. */
 const signsIn = (userId: string) => async () => {
   writeCookies([{ name: "sb-test-auth-token", value: `session-of-${userId}`, options: { path: "/" } }]);
@@ -37,7 +40,31 @@ describe("auth link routes", () => {
   beforeEach(() => {
     exchangeCodeForSession.mockReset();
     verifyOtp.mockReset();
+    recordResetLinkSession.mockClear();
     signedIn.id = null;
+  });
+
+  it("only a reset link's session is recorded as one that may choose a new password", async () => {
+    verifyOtp.mockImplementation(signsIn("member-a"));
+    await confirm(at("/auth/confirm?token_hash=t&type=email&next=/reset-password"));
+    await confirm(at("/auth/confirm?token_hash=t&type=signup&next=/reset-password"));
+    expect(recordResetLinkSession).not.toHaveBeenCalled();
+    await confirm(at("/auth/confirm?token_hash=t&type=recovery&next=/reset-password"));
+    expect(recordResetLinkSession).toHaveBeenCalledTimes(1);
+    expect(recordResetLinkSession).toHaveBeenCalledWith({ user: { id: "member-a" } });
+    // A reset link for another account than the one signed in here signs nobody in, so nothing is recorded.
+    recordResetLinkSession.mockClear();
+    signedIn.id = "member-a";
+    verifyOtp.mockImplementation(signsIn("sender-b"));
+    await confirm(at("/auth/confirm?token_hash=t&type=recovery&next=/reset-password"));
+    expect(recordResetLinkSession).not.toHaveBeenCalled();
+    // The default (code exchange) link: recorded only on its way to the reset page, as a reset request sends it.
+    signedIn.id = null;
+    exchangeCodeForSession.mockImplementation(signsIn("member-a"));
+    await callback(at("/auth/callback?code=c&next=/onboarding"));
+    expect(recordResetLinkSession).not.toHaveBeenCalled();
+    await callback(at("/auth/callback?code=c&next=/reset-password"));
+    expect(recordResetLinkSession).toHaveBeenCalledTimes(1);
   });
 
   it("a link for a different account than the one signed in here doesn't replace this browser's session (F-10)", async () => {

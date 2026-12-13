@@ -4,6 +4,7 @@ import { redirectToPath } from "@/lib/relative-redirect";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { authLinkLimited } from "@/server/auth-link-limit";
 import { linkClient, withCookies } from "@/server/auth-link-session";
+import { recordResetLinkSession } from "@/server/reset-link-session";
 
 // Only the link types our own emails use (supabase/templates): fewer ways to slip someone a session-swapping link.
 const TYPES: EmailOtpType[] = ["signup", "recovery", "email"];
@@ -30,6 +31,8 @@ export async function GET(request: NextRequest) {
       const after = data.user?.id ?? data.session?.user.id ?? null;
       // A link for a different account than the one signed in here: this browser stays signed in as before (F-10).
       if (before && after && before !== after) return withCookies(redirectToPath("/home?link=other_account"), held.slice(0, kept), request);
+      // Only a reset link's session may choose a new password (server/reset-link-session.ts).
+      if (type === "recovery") await recordResetLinkSession(data.session);
       return withCookies(redirectToPath(next), held, request);
     }
   }

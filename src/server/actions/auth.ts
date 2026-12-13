@@ -14,7 +14,7 @@ import { isDemoMode } from "@/server/demo";
 import { isServiceRoleConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
 import { registerLegalVersions } from "@/server/legal";
-import { sessionOpenedByRecentEmailLink } from "@/server/auth";
+import { sessionOpenedByResetLink } from "@/server/auth";
 import { logError } from "@/server/log";
 import { clientIp, hashKey, rateLimitAll } from "@/server/rate-limit";
 import { authRateLimitScale } from "@/server/test-overrides";
@@ -248,8 +248,9 @@ export async function updatePasswordAction(_prev: ActionState, formData: FormDat
   const supabase = await getServerSupabase();
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) return actionError("Your reset link has expired. Please request a new one.");
-  // Only from a reset link opened in the last 30 minutes, never from an ordinary signed-in session (an unlocked phone).
-  if (!(await sessionOpenedByRecentEmailLink())) return actionError(RESET_LINK_NEEDED);
+  // Only from a reset link opened in the last 30 minutes: never from an ordinary signed-in session (an unlocked phone),
+  // nor from a session a sign-up confirmation or sign-in link opened.
+  if (!(await sessionOpenedByResetLink())) return actionError(RESET_LINK_NEEDED);
   if (await authLimited([{ key: `password-update:${userData.user.id}`, limit: 10, windowMs: 15 * MINUTE }])) return actionError(TOO_MANY);
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {

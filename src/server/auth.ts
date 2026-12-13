@@ -8,7 +8,9 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { hasFeature, planFromEntitlement, type Feature } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
 import type { ProfileRow } from "@/lib/types/db";
+import { isServiceRoleConfigured } from "@/server/env";
 import { hasCurrentAcceptance, reacceptRequired } from "@/server/legal";
+import { resetLinkSessionOpen } from "@/server/reset-link-session";
 
 export const getCurrentUser = cache(async (): Promise<User | null> => {
   const supabase = await getServerSupabase();
@@ -21,14 +23,20 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 });
 
 /**
- * True when this request's session was opened by an emailed link in the last 30 minutes (see
- * lib/auth/password-reset-session.ts). getClaims verifies the access token before its claims are trusted.
+ * True when this request's session was opened by a password reset email's link in the last 30 minutes: an emailed-link
+ * sign-in (lib/auth/password-reset-session.ts) that the link routes recorded as a reset (server/reset-link-session.ts,
+ * migration 123). A session opened by a sign-up confirmation or sign-in link is not enough. getClaims verifies the
+ * access token before its claims are trusted. Without the service role (local development without the key) the
+ * record can't be read, and only the emailed-link check applies.
  */
-export async function sessionOpenedByRecentEmailLink(): Promise<boolean> {
+export async function sessionOpenedByResetLink(): Promise<boolean> {
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims) return false;
-  return openedByRecentEmailLink(data.claims.amr, Math.floor(Date.now() / 1000));
+  if (!openedByRecentEmailLink(data.claims.amr, Math.floor(Date.now() / 1000))) return false;
+  if (!isServiceRoleConfigured()) return true;
+  const sessionId = (data.claims as { session_id?: unknown }).session_id;
+  return typeof data.claims.sub === "string" && typeof sessionId === "string" && resetLinkSessionOpen(data.claims.sub, sessionId);
 }
 
 export async function requireUser(): Promise<User> {
