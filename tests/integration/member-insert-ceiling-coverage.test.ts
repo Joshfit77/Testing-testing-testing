@@ -13,6 +13,8 @@ import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailabl
  * row-level security does not apply there, so the target tables are found from the function bodies and each needs the
  * ceiling, a limit trigger, or a checked reason (a cap inside the function, or a unique key that bounds the rows).
  * A member-reachable function that runs dynamic SQL mentioning insert hides its table, so it needs a listed reason.
+ * Bodies are read as written (prosrc) or, for SQL-standard BEGIN ATOMIC bodies, as Postgres prints them back; "merge into
+ * <table>" counts as a write like "insert into <table>"; function names are matched without regard to case.
  * Not followed: rows written by triggers on the tables written, and functions outside the public schema.
  */
 let available = false;
@@ -153,10 +155,14 @@ const FUNCTION_WRITTEN: Record<string, FunctionReason> = {
  * A function reached only through SECURITY INVOKER functions runs as the member, so row-level security applies to its
  * writes (the first test covers those tables); once a SECURITY DEFINER function is on the way, it does not.
  * Comments are read too: a name or an insert inside a comment only adds to what the test asks about.
+ * A LANGUAGE sql function written with BEGIN ATOMIC keeps no source text (prosrc is empty), so its body is read from
+ * pg_get_functiondef. That prints names relative to the session's search_path, so the scan runs with only pg_catalog on
+ * the path: every public table and function is then printed as "public.<name>".
  */
 const REACHED = `
+  set search_path = pg_catalog;
   with recursive fns as (
-    select p.oid, p.proname::text as proname, p.prosecdef, p.prosrc as src,
+    select p.oid, p.proname::text as proname, p.prosecdef, coalesce(nullif(p.prosrc, ''), pg_get_functiondef(p.oid)) as src,
            coalesce((select c from unnest(p.proconfig) c where c like 'search_path=%'), 'search_path=public') as search_path,
            has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE') as member_exec
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind in ('f', 'p')
@@ -165,7 +171,7 @@ const REACHED = `
     select distinct f.oid as caller, lower(m[1]) as name
     from fns f cross join lateral regexp_matches(f.src, '([A-Za-z_][A-Za-z_0-9$]*)"?\\s*\\(', 'g') as m
   ),
-  edges as (select c.caller, b.oid as callee from calls c join fns b on b.proname = c.name and b.oid <> c.caller),
+  edges as (select c.caller, b.oid as callee from calls c join fns b on lower(b.proname) = c.name and b.oid <> c.caller),
   reach as (
     select f.oid as root, f.oid as fn, f.prosecdef as definer, array[f.oid] as path from fns f where f.member_exec
     union
@@ -180,8 +186,8 @@ const REACHED = `
 
 /**
  * Public tables written by a function a member can call, directly or through the functions it calls, with a SECURITY
- * DEFINER function on the way: "insert into public.<table>" (spaces around the dot allowed), or "insert into <table>"
- * when the inserting function's search_path includes public. Returns table -> the functions whose bodies hold the
+ * DEFINER function on the way: "insert into public.<table>" or "merge into public.<table>" (spaces around the dot
+ * allowed), or the same without "public." when the inserting function's search_path includes public. Returns table -> the functions whose bodies hold the
  * insert (writers) and the member-callable functions that reach them (entry points).
  */
 const functionWrittenTables = () => {
@@ -190,7 +196,7 @@ const functionWrittenTables = () => {
     writes as (
       select r.root_name, r.fn_name, coalesce(m[1], '') as schema_name, lower(m[2]) as table_name, r.search_path
       from reached r
-      cross join lateral regexp_matches(r.src, 'insert\\s+into\\s+(?:"?([A-Za-z_][A-Za-z_0-9]*)"?\\s*\\.\\s*)?"?([A-Za-z_][A-Za-z_0-9]*)"?', 'gi') as m
+      cross join lateral regexp_matches(r.src, '(?:insert|merge)\\s+into\\s+(?:"?([A-Za-z_][A-Za-z_0-9]*)"?\\s*\\.\\s*)?"?([A-Za-z_][A-Za-z_0-9]*)"?', 'gi') as m
       where r.definer
     )
     select w.table_name, string_agg(distinct w.fn_name, ',' order by w.fn_name), string_agg(distinct w.root_name, ',' order by w.root_name)
@@ -428,12 +434,16 @@ describe("member-insertable tables are bounded", () => {
     if (!available) ctx.skip();
     const u = await member("invite-lock");
     // In one session: after an insert, the transaction holds the advisory lock in exclusive mode (a shared lock would
-    // let two requests count at the same time).
+    // let two requests count at the same time), on the key for this member and table, the key the trigger computes from
+    // the inviter (a key per row would let each request lock only itself). pg_locks shows a bigint advisory key as its
+    // high half (classid) and low half (objid), with objsubid 1.
     const one = asMember(u, "accountability_partners", "", `
       insert into public.accountability_invites (inviter_id, code) values (auth.uid(), ${code(u, "'one'")});
-      select 'locks ' || string_agg(mode, ',') from pg_locks where pid = pg_backend_pid() and locktype = 'advisory' and granted;`);
+      select 'locks ' || string_agg(mode, ',') || ' member key ' || bool_and(l.objsubid = 1 and ((l.classid::bigint << 32) | l.objid::bigint)
+               = pg_catalog.hashtextextended('open_invites:accountability_invites:' || auth.uid()::text, 0))
+        from pg_locks l where l.pid = pg_backend_pid() and l.locktype = 'advisory' and l.granted;`);
     expect(one.stderr).toBe("");
-    expect(one.stdout).toContain("locks ExclusiveLock");
+    expect(one.stdout).toContain("locks ExclusiveLock member key true");
     // Two sessions (as the database owner: the trigger applies to every writer). A holds an uncommitted invite; B's insert
     // for the same member waits on the lock until its lock_timeout. Both are rolled back.
     const app = `invite-lock-${u.id.slice(0, 8)}`;
