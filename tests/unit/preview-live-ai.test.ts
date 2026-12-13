@@ -235,6 +235,19 @@ describe("the preview's start-up", () => {
     expect(env).not.toContain(FAKE_KEY);
   });
 
+  it("founder live testing's ceiling: $0.00 (off) unless PREVIEW_FOUNDER_AI_MAX_USD is a dollar amount from 0 to 25", () => {
+    const ceiling = (value?: string) => {
+      const { read } = run("write_app_env", value === undefined ? {} : { PREVIEW_FOUNDER_AI_MAX_USD: value });
+      return /^FOUNDER_AI_TEST_MAX_USD=(.*)$/m.exec(read(".preview/app.env"))?.[1];
+    };
+    expect(ceiling()).toBe("0");
+    expect(ceiling("")).toBe("0");
+    expect(ceiling("2")).toBe("2");
+    expect(ceiling("2.50")).toBe("2.50");
+    expect(ceiling("25")).toBe("25");
+    for (const bad of ["26", "100", "-1", "2.555", "two", "1e3", "$2", " 2", "2;touch x", "2\nANTHROPIC_API_KEY=x", "25.01"]) expect(ceiling(bad), bad).toBe("0");
+  });
+
   it("builds the app without the key in its environment", () => {
     const bin = mkdtempSync(path.join(tmpdir(), "preview-live-ai-bin-"));
     // A stand-in for npm that only notes whether the key was in its environment.

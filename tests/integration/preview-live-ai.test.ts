@@ -239,7 +239,7 @@ describe.skipIf(!available)("live AI in the private preview: the founder's accou
       };
       const out = execFileSync("bash", ["-c", `. "${path.resolve("scripts/preview/lib.sh")}"; preview_live_ai`], { cwd: dir, env, encoding: "utf8" });
       expect(out).not.toContain(PREVIEW_KEY);
-      expect(readFileSync(path.join(dir, ".preview/live-ai"), "utf8")).toContain("on for the sample member's account only");
+      expect(readFileSync(path.join(dir, ".preview/live-ai"), "utf8")).toContain("key found, but replies stay simulated: the sample member is a demo account");
       expect(readFileSync(path.join(dir, ".preview/live-ai-account"), "utf8").trim()).toBe(sample.id);
       const { data } = await svc.from("ai_live_testers").select("user_id, expires_at").eq("user_id", sample.id).single();
       expect(data).toMatchObject({ user_id: sample.id, expires_at: null });

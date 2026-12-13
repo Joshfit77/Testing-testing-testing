@@ -193,7 +193,22 @@ preview_live_ai() {
     return 0
   fi
   echo "$id" > .preview/live-ai-account
-  echo "on for the sample member's account only; limits \$${PREVIEW_AI_DAILY_USD} a day and \$${PREVIEW_AI_MONTHLY_USD} a month" > .preview/live-ai
+  # The tester list alone no longer opens live AI, and the sample member is a demo account, which founder live testing
+  # never answers live (src/lib/ai/founder-test.ts). Say so plainly rather than "on".
+  echo "key found, but replies stay simulated: the sample member is a demo account; live answers need an approved founder test on the founder's own account (ceiling \$$(founder_ceiling_usd)); limits \$${PREVIEW_AI_DAILY_USD} a day and \$${PREVIEW_AI_MONTHLY_USD} a month" > .preview/live-ai
+}
+
+# The deployment's ceiling on founder live testing (src/lib/ai/founder-test.ts), from PREVIEW_FOUNDER_AI_MAX_USD: a plain
+# dollar amount from 0 to 25 with at most two decimal places, anything else (or nothing) is 0, which keeps it off. The
+# ceiling alone opens nothing: the founder must still approve a total and daily cap on the admin Live AI page.
+founder_ceiling_usd() {
+  local v="${PREVIEW_FOUNDER_AI_MAX_USD:-}"
+  local re='^[0-9]{1,2}(\.[0-9]{1,2})?$'
+  if [[ "$v" =~ $re ]] && awk -v n="$v" 'BEGIN { exit !(n + 0 <= 25) }'; then
+    printf '%s' "$v"
+  else
+    printf '0'
+  fi
 }
 
 # What the app runs with, kept for restarts (local test keys and the sample member's sign-in only; never committed).
@@ -235,6 +250,8 @@ write_app_env() {
         echo "PREVIEW_LIVE_AI="
         echo "PREVIEW_LIVE_AI_USER_ID="
       fi
+      # Founder live testing's ceiling: 0 (off) unless set above (founder_ceiling_usd).
+      echo "FOUNDER_AI_TEST_MAX_USD=$(founder_ceiling_usd)"
       [ -n "${AUTH_RATE_LIMIT_SCALE:-}" ] && echo "AUTH_RATE_LIMIT_SCALE=${AUTH_RATE_LIMIT_SCALE}"
       [ -n "${PREVIEW_VERSION:-}" ] && echo "PREVIEW_VERSION=\"${PREVIEW_VERSION}\""
     } > .preview/app.env
