@@ -224,9 +224,12 @@ export const LIMITS = {
    * instructions on reply length and on records that look wrong). A test keeps every case's request within them.
    * The larger case was raised to 30,000 on 9 December 2026: the Biblical system prompt's lines from the Stage E
    * results (crisis first step, accuracy, codes) took the deep study to about 28,900 bytes.
+   * The everyday case was raised to 87,000 on 13 December 2026: the coach's safety rules now name crisis lines outside
+   * the US (Samaritans, Lifeline Australia; commit "Add an always-visible 'Need help now?' link"), which took the coach
+   * chat to 86,071 bytes. The pilot's priced worst request is unchanged: the larger case is still the dearer one.
    */
   cachePilotLargerRequestBytes: 30_000,
-  cachePilotEverydayRequestBytes: 86_000,
+  cachePilotEverydayRequestBytes: 87_000,
 } as const;
 
 /** The cache check's cases the pilot runs: its two smallest, one per model and per cache time, one per assistant. */
