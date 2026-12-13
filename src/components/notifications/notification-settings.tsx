@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { isNativeApp } from "@/lib/native";
-import { deviceTimeZone, lastSync, notificationPermission, syncReminders, type PermissionState } from "@/lib/native-notifications";
+import { deviceTimeZone, faithDetailsOnLockScreen, lastSync, notificationPermission, setFaithDetailsOnLockScreen, syncReminders, type PermissionState } from "@/lib/native-notifications";
 import { FAITH_REMINDER_INFO, WEEKLY_FAITH_KINDS, describeFaithReminder, inQuietHours, type FaithReminder, type FaithReminderKind } from "@/lib/faith-reminders";
 import { APP_REMINDER_INFO, WATER_INTERVALS, waterTimes, type AppReminder, type AppReminderKind } from "@/lib/notifications/catalog";
 import { DAILY_LIMIT_MAX, DAILY_LIMIT_MIN, planNotifications, type NotificationPrefs, type PlannerContext } from "@/lib/notifications/planner";
@@ -234,10 +234,12 @@ export function NotificationSettingsForm({
   const [deviceTz, setDeviceTz] = useState<string | null>(null);
   const [scheduled, setScheduled] = useState<number | null>(null);
   const [now, setNow] = useState<Date | null>(null);
+  const [faithDetails, setFaithDetails] = useState(false);
 
   useEffect(() => {
     const n = isNativeApp();
     setNative(n);
+    setFaithDetails(faithDetailsOnLockScreen());
     setDeviceTz(deviceTimeZone());
     setNow(new Date());
     setScheduled(lastSync()?.scheduled ?? null);
@@ -335,6 +337,13 @@ export function NotificationSettingsForm({
       if (isNativeApp()) await syncReminders(getNotificationSyncAction);
       router.refresh();
     }
+  };
+
+  // Kept on this phone only (each phone's lock screen is its own): the reminders already on it are rebuilt at once.
+  const changeFaithDetails = (on: boolean) => {
+    setFaithDetailsOnLockScreen(on);
+    setFaithDetails(on);
+    void syncReminders(getNotificationSyncAction).catch(() => undefined);
   };
 
   const faithRow = (kind: FaithReminderKind) => {
@@ -465,6 +474,21 @@ export function NotificationSettingsForm({
       <div className={cn("space-y-6", prefs.paused && "opacity-60")}>
         <section id="faith" className="scroll-mt-20 space-y-4" aria-labelledby="faith-title">
           <GroupHeading id="faith" title="Faith" note="Gentle nudges, never streak warnings. Included in Free." />
+          {native && (
+            <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card p-3" data-testid="faith-details-setting">
+              <div className="min-w-0">
+                <label htmlFor="faith-details" className="text-sm font-semibold">
+                  Show what each Faith reminder is about
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {faithDetails
+                    ? "On for this phone: reminders say what they are for (for example \u201cBible reading\u201d), which can show on the lock screen."
+                    : "Off: on this phone, Faith reminders just say \u201cYour reminder\u201d, so nothing about them shows on the lock screen."}
+                </p>
+              </div>
+              <Switch id="faith-details" checked={faithDetails} onCheckedChange={changeFaithDetails} />
+            </div>
+          )}
           {FAITH_GROUPS.map((g) => (
             <div key={g.title} className="space-y-3">
               <div>
@@ -593,7 +617,7 @@ export function NotificationSettingsForm({
           <p className="flex items-center gap-2 font-semibold text-foreground">
             <ShieldCheck className="size-4 text-gold" aria-hidden /> Privacy
           </p>
-          <p>Reminders only say what&rsquo;s ready. They never show your prayers, journal, notes, meals, weight, sleep or other health details, so nothing private appears on your lock screen.</p>
+          <p>Reminders only say what&rsquo;s ready. They never show your prayers, journal, notes, meals, weight, sleep or other health details, so nothing private appears on your lock screen. In the app, Faith reminders just say &ldquo;Your reminder&rdquo; unless you choose to show what each one is about.</p>
           <p>Narrow Gate Fitness doesn&rsquo;t send marketing or promotional notifications.</p>
           <p>
             Separate from these: the rest-timer alert during a workout, and your wake-up alarm, which you set under{" "}

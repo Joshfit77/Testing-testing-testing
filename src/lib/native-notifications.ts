@@ -6,6 +6,8 @@
  * no-op in a web browser, which can't show reminders while the site is closed.
  *
  * - Android: one channel per group (Faith, workouts, food and water, recovery), private on the lock screen.
+ * - Faith reminders say only "Your reminder" on the phone (an iPhone may show it on the lock screen), unless the
+ *   member chose on this phone to show what each one is about. The choice is kept on the phone, not the account.
  * - Each notification carries the screen to open (checked against the app's own sections when tapped).
  * - Rebuilt when the app opens or comes back to the foreground, and at once when the time zone or the date changed.
  * - Offline: if the account can't be reached, the reminders already on the phone are left as they are.
@@ -26,6 +28,10 @@ const DEVICE_KEY = "ngf.notifications.device";
 const OWNER_KEY = "ngf.notifications.owner";
 const LAST_SYNC_KEY = "ngf.notifications.lastSync";
 const LEGACY_WORKOUT_KEY = "ngf.workoutReminders.v1";
+const FAITH_DETAILS_KEY = "ngf.notifications.faithDetails";
+
+/** What a Faith reminder says on the phone unless the member chose to show what each one is about. */
+export const DISCREET_FAITH_TEXT = { title: "Your reminder", body: "A reminder you set is ready. Tap to open." } as const;
 
 export type PermissionState = "granted" | "denied" | "prompt" | "unknown";
 export type SyncResult =
@@ -121,12 +127,21 @@ export async function ensureChannels(): Promise<void> {
   }
 }
 
-/** The Capacitor notifications for a plan (exported for tests). */
-export function toCapacitor(plan: PlannedNotification[], os: "ios" | "android" | "web") {
+/** Whether this phone shows what each Faith reminder is about (off unless the member turned it on here). */
+export function faithDetailsOnLockScreen(): boolean {
+  return store.get(FAITH_DETAILS_KEY) === "1";
+}
+
+export function setFaithDetailsOnLockScreen(on: boolean): void {
+  if (on) store.set(FAITH_DETAILS_KEY, "1");
+  else store.remove(FAITH_DETAILS_KEY);
+}
+
+/** The Capacitor notifications for a plan (exported for tests). Faith reminders are discreet unless `faithDetails`. */
+export function toCapacitor(plan: PlannedNotification[], os: "ios" | "android" | "web", opts: { faithDetails?: boolean } = {}) {
   return plan.map((n) => ({
     id: n.id,
-    title: n.title,
-    body: n.body,
+    ...(n.group === "faith" && !opts.faithDetails ? DISCREET_FAITH_TEXT : { title: n.title, body: n.body }),
     // Android: the group's channel. iOS: grouped per group in Notification Centre.
     ...(os === "android" ? { channelId: n.channelId, group: n.group } : { threadIdentifier: `ngf-${n.group}` }),
     extra: { url: n.url, kind: n.kind, date: n.date },
@@ -213,7 +228,7 @@ async function syncRemindersNow(
     await ensureChannels();
     // Schedule first, then cancel only what is no longer planned (O-07): scheduling with an existing id replaces that
     // notification on iOS and Android, so a failure or the app closing in between never leaves the phone with none.
-    const next = toCapacitor(plan, os);
+    const next = toCapacitor(plan, os, { faithDetails: faithDetailsOnLockScreen() });
     const res = next.length ? await LocalNotifications.schedule({ notifications: next }) : { notifications: [] };
     const planned = new Set(next.map((n) => n.id));
     const stale = ALL_REMINDER_IDS.filter((id) => !planned.has(id));

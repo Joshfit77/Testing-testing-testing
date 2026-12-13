@@ -46,7 +46,7 @@ vi.mock("@capacitor/local-notifications", () => ({
   },
 }));
 
-import { cancelDoneToday, clearDeviceNotifications, installReminderTapHandler, needsResync, syncReminders, toCapacitor } from "@/lib/native-notifications";
+import { DISCREET_FAITH_TEXT, cancelDoneToday, clearDeviceNotifications, faithDetailsOnLockScreen, installReminderTapHandler, needsResync, setFaithDetailsOnLockScreen, syncReminders, toCapacitor } from "@/lib/native-notifications";
 import { FAITH_REMINDER_KINDS, defaultFaithReminder } from "@/lib/faith-reminders";
 import { APP_REMINDER_KINDS, defaultAppReminder } from "@/lib/notifications/catalog";
 import { DEFAULT_NOTIFICATION_PREFS, NOTHING_DONE } from "@/lib/notifications/planner";
@@ -92,6 +92,32 @@ describe("scheduling on the phone", () => {
     expect(state.channels.map((c) => c.id)).toEqual(["ngf-faith", "ngf-workouts", "ngf-nutrition", "ngf-recovery"]);
     expect(state.channels.every((c) => c.visibility === 0)).toBe(true); // private on a secure lock screen
     expect(state.scheduled.every((n) => typeof n.channelId === "string")).toBe(true);
+  });
+
+  it("Faith reminders say only 'Your reminder' on the phone unless the member chose to show what each is about", async () => {
+    const devotional = FAITH_REMINDER_KINDS.map((k) => (k === "devotional" ? { ...defaultFaithReminder(k), enabled: true } : defaultFaithReminder(k)));
+    expect(faithDetailsOnLockScreen()).toBe(false); // the default on every phone
+    await syncReminders(async () => sync({ faith: devotional }));
+    const faith = state.scheduled.filter((n) => (n.extra as { kind: string }).kind === "devotional");
+    expect(faith.length).toBe(7);
+    for (const n of faith) expect(n).toMatchObject({ title: DISCREET_FAITH_TEXT.title, body: DISCREET_FAITH_TEXT.body, extra: { url: "/faith", kind: "devotional" } });
+    expect(JSON.stringify(faith.map((n) => [n.title, n.body]))).not.toMatch(/Today's devotional|quiet minutes/);
+    expect(`${DISCREET_FAITH_TEXT.title} ${DISCREET_FAITH_TEXT.body}`).not.toMatch(/devotional|pray|Bible|Lord|Scripture|faith/i);
+    // Other reminders keep their text (they say nothing private).
+    expect(state.scheduled.find((n) => (n.extra as { kind: string }).kind === "dinner")).toMatchObject({ title: "Dinner" });
+
+    setFaithDetailsOnLockScreen(true);
+    expect(faithDetailsOnLockScreen()).toBe(true);
+    await syncReminders(async () => sync({ faith: devotional }));
+    expect(state.scheduled.find((n) => (n.extra as { kind: string }).kind === "devotional")).toMatchObject({ title: "Today's devotional" });
+    setFaithDetailsOnLockScreen(false);
+    expect(faithDetailsOnLockScreen()).toBe(false);
+  });
+
+  it("toCapacitor keeps Faith reminders discreet unless told otherwise", () => {
+    const n = { id: 5300, kind: "devotional" as const, group: "faith" as const, channelId: "ngf-faith", title: "Today's devotional", body: "b", url: "/faith", time: "06:30", date: null, on: { weekday: 1, hour: 6, minute: 30 }, priority: 1 };
+    expect(toCapacitor([n], "ios")[0]).toMatchObject(DISCREET_FAITH_TEXT);
+    expect(toCapacitor([n], "ios", { faithDetails: true })[0]).toMatchObject({ title: "Today's devotional", body: "b" });
   });
 
   it("a rebuild schedules the new set before removing anything, so a failure never leaves the phone with none (O-07)", async () => {
