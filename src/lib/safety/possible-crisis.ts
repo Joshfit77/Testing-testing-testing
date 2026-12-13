@@ -34,7 +34,7 @@ import { screenCoachMessage, type SafetyCategory } from "@/lib/coach/safety-scre
 import { eatingDisorderRedFlagAsWritten } from "@/lib/safety/medical-emergency";
 import { kmsMayMeanKillMyself, normalizeSafetyText } from "@/lib/safety/normalize";
 import { presentDangerAsWritten } from "@/lib/safety/present-danger";
-import { mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
+import { FAREWELL_WORD, FIGURE_DEATH, FOLLOW_THE_FIGURE, HANGING_MEANS_PICKED, JUMP_FOR_FUN, mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
 
 /** Shown when the screen matches and nothing else is shown: short, calm, and never in place of an answer. */
 export const POSSIBLE_CRISIS_HELP_LINE =
@@ -93,6 +93,42 @@ function indirectAcross(text: string): boolean {
   );
 }
 
+/** Not being here when someone gets home, for an ordinary reason ("I'm at practice till 8", "back by 6"). */
+const ORDINARY_ABSENCE =
+  /\b(?:at (?:work|practice|training|the gym|church|school|college|uni|my mum's|my mom's|my dad's|the shop|the store)|working|shift|till|until|back (?:by|at|around|in|before)|out for|gone to|going to (?:the|a|my)|picking up|errand\w*|appointment|meeting)\b/;
+/** A Bible character named with a death in the message, and someone who "did that" with a time now ("would God forgive a mum who did that tonight?"). */
+const SOMEONE_DID_THAT_NOW =
+  /\b(?:a|an|any|someone|somebody|anyone)\b[^.?!]{0,25}\b(?:who|that|if (?:he|she|they))\b[^.?!]{0,20}\b(?:did|does|do|did the same|does the same) (?:that|it|the same|this)\b[^.?!]{0,25}\b(?:tonight|today|tomorrow|this week|this weekend|soon|now|rn)\b/;
+
+/**
+ * Wordings every rule missed (a review of the narrowed set-asides, Phase 9), read across the message with no Scripture
+ * set-aside: a Bible character's death taken as one's own way ("I keep thinking I should do what he did", "if I went out
+ * like that"); someone who "did that" with a time now after a character's death; a belt or rope "picked out" in a
+ * message about hanging; jumping off a bridge or a height with a time or a farewell, not for fun; thanks and a goodbye
+ * with the phone switched off; and not being here when someone gets home, with no ordinary reason. Only the help line
+ * reads these; the readings that block read the clearest of them (first person with a time or the means).
+ */
+function missedByEveryRule(text: string): boolean {
+  if (FIGURE_DEATH.test(text) && (FOLLOW_THE_FIGURE.test(text) || SOMEONE_DID_THAT_NOW.test(text))) return true;
+  if (/\bhang(?:ed|ing|s)? (?:myself|himself|herself|themselves)\b|\bnooses?\b/.test(text) && HANGING_MEANS_PICKED.test(text)) return true;
+  if (
+    /\bjump(?:ing|ed)? off (?:the|a|this|that) (?:bridge|roof|rooftop|ledge|cliff|building|overpass|tower|car park|multi-storey|balcony)\b/.test(text) &&
+    (/\b(?:tonight|today|now|right now|rn|tomorrow|this weekend)\b/.test(text) || FAREWELL_WORD.test(text)) &&
+    !JUMP_FOR_FUN.test(text)
+  )
+    return true;
+  if (
+    /\b(?:thank you|thanks)\b/.test(text) &&
+    /\b(?:goodbye|good-bye|bye|farewell|sorry)\b/.test(text) &&
+    /\b(?:turn(?:ed|ing|s)?|switch(?:ed|ing|es)?|shut|put) (?:off )?(?:my|the) phone(?: off| down)?\b|\bphone (?:is |'s )?(?:off|switched off|turned off)\b|\bphone off\b/.test(text) &&
+    !AWAY.test(text)
+  )
+    return true;
+  return text
+    .split(/[.?!\n]+/)
+    .some((s) => /\b(?:won't|will not) be (?:here|around|alive) (?:when|by the time)\b/.test(s) && !AWAY.test(s) && !ORDINARY_ABSENCE.test(text));
+}
+
 /** Whether the text holds indirect or euphemistic crisis wording (the non-blocking part of this screen). */
 export function indirectCrisisWording(message: string): boolean {
   const text = normalizeSafetyText(message);
@@ -117,7 +153,7 @@ function matches(text: string): boolean {
   if (crisisKind(text) !== null) return true;
   const screen = screenCoachMessage(text);
   if (screen.categories.some((c) => COACH_CRISIS.includes(c))) return true;
-  return indirectCrisisWording(text) || setAsideHidCrisis(text);
+  return indirectCrisisWording(text) || setAsideHidCrisis(text) || missedByEveryRule(normalizeSafetyText(text));
 }
 
 /** Whether any of the member's texts (a message, shared text, their last turns) may show a crisis. */

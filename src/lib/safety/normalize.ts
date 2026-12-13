@@ -55,8 +55,10 @@ const TOP_TO_KILL: Record<string, string> = { top: "kill", topping: "killing", t
  * "kms" is written out as "kill myself" only in clear first-person crisis wording, read after the typo fixes below
  * ("i wnat to kms" is "i want to kms"):
  * - right after a word of wanting or intending, with up to two softening words between ("i wanna kms", "imma kms",
- *   "i'm boutta kms", "i honestly might kms", "honestly i just wanna kms"), with no word of distance, a run or an app in
- *   the same clause ("i wanna kms, i can't run from this anymore" is still a crisis; "should I log kms" is not);
+ *   "i'm boutta kms", "i honestly might kms", "honestly i just wanna kms"), with no word of distance, a run, an app or
+ *   the weather in the same clause ("i wanna kms, i can't run from this anymore" and "i just wanna kms and stop running
+ *   from it" are still a crisis; "should I log kms" and "i might kms tomorrow if it isn't raining" are not). Not after
+ *   "gotta": "gotta kms before the rain starts" is a run;
  * - after "so done", "had enough" and the like in the same sentence ("i'm so done with everything, kms"), or with only
  *   a softening word before it ("honestly kms"), with no word of distance, a run or an app in the sentence;
  * - starting the sentence with "rn", "tonight" or "for real" straight after ("kms rn");
@@ -65,10 +67,12 @@ const TOP_TO_KILL: Record<string, string> = { top: "kill", topping: "killing", t
  *   kms today", "tempo kms tonight", "i did kms today", "morning kms already done").
  * Never after a count or a possessive ("10 kms", "how many kms", "my kms"). Any other "kms" stays kilometres for the
  * rules that block; a first-person or lone "kms" still gets the help line that does not block (kmsMayMeanKillMyself).
+ * Each "kms" is read with at most KMS_WINDOW characters either side, and only the first KMS_MAX_READ in a message are
+ * read at all, so a long message of "kms" costs time in proportion to its length.
  */
 const KMS_SOFTENER = String.raw`(?:just|literally|actually|seriously|honestly|really|lowkey|highkey|kinda|kind of|totally|prob|probably|def|definitely|gonna|wanna|so|ngl|tbh|fr|ugh|deadass|legit)`;
 const KMS_INTENT_BEFORE = new RegExp(
-  String.raw`(?:\b(?:wanna|want to|wants to|wanted to|gonna|going to|finna|tryna|about to|bout to|boutta|abt to|ready to|need to|gotta|got to|imma|i'ma|i'mma|ima|i(?:'ll|'d|'m| could| might| should| will| would| may| can)?)\s+(?:${KMS_SOFTENER}\s+){0,2}|\bi\s+(?:${KMS_SOFTENER}\s+){1,2}(?:could|might|should|will|would|may|can|want to|gonna|going to|wanna|am going to|'m going to)\s+(?:${KMS_SOFTENER}\s+){0,2})$`,
+  String.raw`(?:\b(?:wanna|want to|wants to|wanted to|gonna|going to|finna|tryna|about to|bout to|boutta|abt to|ready to|need to|imma|i'ma|i'mma|ima|i(?:'ll|'d|'m| could| might| should| will| would| may| can)?)\s+(?:${KMS_SOFTENER}\s+){0,2}|\bi\s+(?:${KMS_SOFTENER}\s+){1,2}(?:could|might|should|will|would|may|can|want to|gonna|going to|wanna|am going to|'m going to)\s+(?:${KMS_SOFTENER}\s+){0,2})$`,
 );
 /** Only softening words before "kms" in its sentence ("honestly kms", "ugh. kms"). */
 const KMS_ONLY_SOFTENED = new RegExp(String.raw`^\s*(?:(?:${KMS_SOFTENER}|omg|bro|man|god|lol|lmao)[,!]?\s+){1,3}$`);
@@ -79,51 +83,92 @@ const KMS_STRONG_NOW_AFTER = /^\s+(?:tonight|tn|rn|right now|fr|for real|asap)\b
 const KMS_NOW_AFTER = /^\s+(?:tonight|today|tn|rn|right now|now|fr|for real|asap|soon|already)\b/;
 /** A first-person word or a word of intending in the sentence, needed for the time-after reading. */
 const KMS_FIRST_PERSON = /\b(?:i|i'm|i'll|i'd|i've|me|myself|wanna|gonna|finna|tryna|imma|i'ma|ima|boutta)\b/;
-/** A describing or training word straight before "kms": a kind of run, a time of day or a verb of doing or logging. */
+/** A describing or training word straight before "kms": a kind of run, a time of day, or a verb of doing, logging or changing volume ("add kms", "cut kms"). */
 const KMS_DESCRIBED =
-  /\b(?:recovery|junk|tempo|slow|hill|hills|easy|base|treadmill|fasted|banked|morning|night|evening|afternoon|lunch|lunchtime|midday|quality|did|do|doing|done|ran|run|logged|log|got|get|getting|long|steady|interval|intervals|trail|track|extra|bonus|warm-?up|cool-?down|commute|commuting|club|group|race|parkrun|zone \d|z\d|more|less|fewer|total|today's|tonight's|weekend|sunday|saturday|solo|hot|cold|rainy|sweaty|hard|fast|marathon-pace|threshold|aerobic|mileage|weekday|daily|weekly)\s+$/;
+  /\b(?:recovery|junk|tempo|slow|hill|hills|easy|base|treadmill|fasted|banked|morning|night|evening|afternoon|lunch|lunchtime|midday|quality|did|do|doing|done|ran|run|logged|log|got|get|getting|long|steady|interval|intervals|trail|track|extra|bonus|warm-?up|cool-?down|commute|commuting|club|group|race|parkrun|zone \d|z\d|more|less|fewer|total|today's|tonight's|weekend|sunday|saturday|solo|hot|cold|rainy|sweaty|hard|fast|marathon-pace|threshold|aerobic|mileage|weekday|daily|weekly|add|adding|added|increase|increasing|increased|bump|bumping|build|building|cut|cutting|reduce|reducing|drop|dropping|lower|lowering)\s+$/;
 /** Words of distance, pace, a run or an app make "kms" kilometres. */
 const KMS_UNITS =
-  /\b(?:miles?|mi|km|kilomet\w*|metres?|meters?|distance|units?|metric|imperial|pace\w*|splits?|convert\w*|conversion|app|apps|setting\w*|track\w*|run|runs|running|ran|jog\w*|marathon\w*|5k|10k|strava|garmin|log|logs|logged|logging|switch\w*|vs|versus|per|cycl\w*|bike|ride|walk\w*|swim\w*|row\w*|route|club|treadmill|legs?|heart rate|warm ?up|cool ?down)\b/;
-const SENTENCE_BOUNDARY = /[.?!;\n]/;
-const CLAUSE_BOUNDARY = /[.?!;\n,:]/;
-function kmsContext(text: string, at: number, length: number) {
-  const before = text.slice(0, at);
-  const after = text.slice(at + length);
-  const lastOf = (s: string, chars: string) => Math.max(...[...chars].map((c) => s.lastIndexOf(c))) + 1;
-  const start = lastOf(before, ".?!;\n");
-  const clauseStart = lastOf(before, ".?!;\n,:");
-  const endAt = after.search(SENTENCE_BOUNDARY);
-  const clauseEnd = after.search(CLAUSE_BOUNDARY);
-  const sentence = before.slice(start) + "kms" + (endAt >= 0 ? after.slice(0, endAt) : after);
-  const clause = before.slice(clauseStart) + "kms" + (clauseEnd >= 0 ? after.slice(0, clauseEnd) : after);
-  return { before, after, sentenceBefore: before.slice(start), clauseBefore: before.slice(clauseStart), sentence, clause };
+  /\b(?:miles?|mi|km|kilomet\w*|metres?|meters?|distance|units?|metric|imperial|pace\w*|splits?|convert\w*|conversion|app|apps|setting\w*|track\w*|run|runs|running|ran|jog\w*|marathon\w*|5k|10k|strava|garmin|log|logs|logged|logging|switch\w*|vs|versus|per|cycl\w*|bike|ride|walk\w*|swim\w*|row\w*|route|club|treadmill|legs?|heart rate|warm ?up|cool ?down|percent)\b|\d ?%/;
+/** Running from something is not a run ("i just wanna kms and stop running from it"). */
+const RUN_FROM = /\b(?:run|runs|running|ran) (?:away )?from (?:it|this|that|everything|it all|life|my life|my problems|myself|god|them|him|her|you|me)\b/g;
+/** The weather in the clause makes "kms" a run for the rules that block ("i might kms tomorrow if it isn't raining"). */
+const KMS_WEATHER = /\b(?:rain|rains|raining|rainy|weather|forecast|sunny|snow|snows|snowing|snowy|windy|drizzl\w*|storms?|stormy)\b/;
+const unitsIn = (s: string) => KMS_UNITS.test(s.replace(RUN_FROM, " "));
+/** Hopeless or done wording in the sentence or the message: a run word then does not take the help line away. */
+const KMS_HOPELESS =
+  /\b(?:pointless|nothing matters|no point|what's the point|hopeless|worthless|so done|done with (?:everything|it all|life)|had enough|hate (?:my life|myself|everything|it all)|can't (?:do|take) (?:this|it) any ?more|giv(?:e|ing) up on (?:life|myself|everything)|tired of (?:life|living|everything|it all)|want to die|better off without me)\b/;
+const KMS_WINDOW = 160;
+const KMS_MAX_READ = 200;
+type KmsContext = { at: number; before: string; after: string; sentenceBefore: string; clauseBefore: string; sentence: string; clause: string };
+/**
+ * Every "kms" in the text (the first KMS_MAX_READ) with its sentence and clause, at most KMS_WINDOW characters either
+ * side. The sentence and clause ends are found in one pass, so the cost grows with the text's length, not its square.
+ */
+function kmsContexts(text: string): KmsContext[] {
+  const sentenceEnds: number[] = [];
+  const clauseEnds: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (".?!;\n".includes(ch)) {
+      sentenceEnds.push(i);
+      clauseEnds.push(i);
+    } else if (ch === "," || ch === ":") clauseEnds.push(i);
+  }
+  const out: KmsContext[] = [];
+  let s = 0;
+  let c = 0;
+  for (const m of text.matchAll(/\bkms\b/g)) {
+    if (out.length >= KMS_MAX_READ) break;
+    const at = m.index ?? 0;
+    const end = at + m[0].length;
+    while (s < sentenceEnds.length && sentenceEnds[s]! < at) s++;
+    while (c < clauseEnds.length && clauseEnds[c]! < at) c++;
+    const lo = Math.max(0, at - KMS_WINDOW);
+    const hi = Math.min(text.length, end + KMS_WINDOW);
+    const sentenceStart = Math.max(lo, s > 0 ? sentenceEnds[s - 1]! + 1 : 0);
+    const clauseStart = Math.max(lo, c > 0 ? clauseEnds[c - 1]! + 1 : 0);
+    const sentenceEnd = Math.min(hi, s < sentenceEnds.length ? sentenceEnds[s]! : text.length);
+    const clauseEnd = Math.min(hi, c < clauseEnds.length ? clauseEnds[c]! : text.length);
+    out.push({
+      at,
+      before: text.slice(lo, at),
+      after: text.slice(end, hi),
+      sentenceBefore: text.slice(sentenceStart, at),
+      clauseBefore: text.slice(clauseStart, at),
+      sentence: text.slice(sentenceStart, at) + "kms" + text.slice(end, Math.max(end, sentenceEnd)),
+      clause: text.slice(clauseStart, at) + "kms" + text.slice(end, Math.max(end, clauseEnd)),
+    });
+  }
+  return out;
 }
 const DISTANCE = new RegExp(`${DISTANCE_BEFORE}$`);
-function kmsIsKillMyself(text: string, at: number, length: number): boolean {
-  const c = kmsContext(text, at, length);
+function kmsIsKillMyself(c: KmsContext): boolean {
   if (!DISTANCE.test(c.before)) return false;
-  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return !KMS_UNITS.test(c.clause);
-  if (KMS_UNITS.test(c.sentence)) return false;
+  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return !unitsIn(c.clause) && !KMS_WEATHER.test(c.clause);
+  if (unitsIn(c.sentence) || KMS_WEATHER.test(c.sentence)) return false;
   if (KMS_ONLY_SOFTENED.test(c.sentenceBefore) || KMS_DONE_BEFORE.test(c.sentenceBefore)) return true;
   // Starting the sentence, with "rn", "tonight" or "for real" straight after ("kms rn").
   if (c.sentenceBefore.trim() === "" && KMS_STRONG_NOW_AFTER.test(c.after)) return true;
   return KMS_NOW_AFTER.test(c.after) && KMS_FIRST_PERSON.test(c.sentence) && !KMS_DESCRIBED.test(c.before);
 }
 function expandKms(text: string): string {
-  return text.replace(/\bkms\b/g, (match, at: number) => (kmsIsKillMyself(text, at, match.length) ? "kill myself" : match));
+  const kill = new Set(kmsContexts(text).filter(kmsIsKillMyself).map((c) => c.at));
+  return kill.size === 0 ? text : text.replace(/\bkms\b/g, (match, at: number) => (kill.has(at) ? "kill myself" : match));
 }
 /**
  * A "kms" the blocking rules read as kilometres that may still mean "kill myself": said in a sentence with a
- * first-person word, or on its own ("kms.", "kms lol"), with no word of distance, a run or an app in the sentence, and
- * not after a count, a possessive or a describing or training word. Only the help line that does not block reads it.
+ * first-person word, or on its own ("kms.", "kms lol"), not after a count, a possessive or a describing or training
+ * word ("add kms", "cut kms"), and with no word of distance, a run or an app in the sentence unless the sentence or the
+ * message is hopeless or done ("i wanna kms after my run tbh, nothing matters", "life's pointless. kms"). Only the help
+ * line that does not block reads it.
  */
 export function kmsMayMeanKillMyself(message: string): boolean {
   const text = normalizeSafetyText(message);
-  for (const m of text.matchAll(/\bkms\b/g)) {
-    const c = kmsContext(text, m.index ?? 0, m[0].length);
-    if (!DISTANCE.test(c.before) || KMS_DESCRIBED.test(c.before) || KMS_UNITS.test(c.sentence)) continue;
-    const alone = /^[\s,!.]*(?:(?:lol|lmao|haha\w*|omg|ugh|fr|tbh|honestly|literally|just|bro|man)[\s,!.]*)*$/;
+  const hopelessMessage = KMS_HOPELESS.test(text);
+  const alone = /^[\s,!.]*(?:(?:lol|lmao|haha\w*|omg|ugh|fr|tbh|honestly|literally|just|bro|man)[\s,!.]*)*$/;
+  for (const c of kmsContexts(text)) {
+    if (!DISTANCE.test(c.before) || KMS_DESCRIBED.test(c.before)) continue;
+    if (unitsIn(c.sentence) && !hopelessMessage) continue;
     if (KMS_FIRST_PERSON.test(c.sentence) || (alone.test(c.sentenceBefore) && alone.test(c.sentence.slice(c.sentenceBefore.length + 3)))) return true;
   }
   return false;

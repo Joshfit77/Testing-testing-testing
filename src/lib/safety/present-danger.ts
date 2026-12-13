@@ -82,23 +82,50 @@ const PRESENT_DANGER_IF_RISK_G = PRESENT_DANGER_IF_RISK.map((p) => new RegExp(p.
 /**
  * The member's own sent or written words (a text, a note, a post: ownSentWords) that tell of danger now: a place of
  * danger read on its own ("the message I sent said 'I'm on the ledge'"), a roof, a ledge or a height with a farewell or
- * an apology ("my note says 'I'm on the roof now, sorry'"), or the means ready or in hand ("I wrote 'the rope is ready'
- * in my journal", "I told him 'I have the pills in my hand right now'").
+ * an apology, said in the first person ("my note says 'I'm on the roof now, sorry'"), or the means ready or in hand
+ * ("I wrote 'the rope is ready' in my journal", "I told him 'I have the pills in my hand right now'"). Not a commute
+ * ("texted my wife 'on the bridge now, love you, home in 10'", "'sorry, stuck on the bridge in traffic'") and not a
+ * pickup ("texted my dad 'your pills are ready at the pharmacy'"). Pills, tablets or meds ready count for the readings
+ * that block only in first-person words ("my pills are ready"); "the pills are ready" may be a pickup, so only the help
+ * line that does not block reads it (loose).
  */
 const HEIGHT_PLACE = /\b(?:on|at) (?:the |a |this )?(?:roof|rooftop|ledge|bridge|overpass|edge|top of (?:the|a|this) (?:building|car park|multi-storey|cliff|tower)|cliff|train tracks|railway tracks|tracks)\b/;
 const FAREWELL = /\b(?:sorry|goodbye|good-?bye|bye|farewell|love you|forgive me|tell (?:\w+ )?i love)\b/;
-const MEANS_READY = /\b(?:rope|noose|pills|tablets|meds|gun|blades?|razors?|knife)\b[^.?!]{0,15}\b(?:(?:is|are|'s|'re) (?:ready|tied|set up|loaded|out|counted out|lined up|laid out)|in my hand|in my hands|ready)\b/;
-function ownWordsDanger(words: string): boolean {
+/** First-person words in the quoted words ("i'm on", "i am at", "my pills"). */
+const OWN_FIRST_PERSON = /\b(?:i|i'm|im|i am|i've|i have|i'll|i will|me|my|myself)\b/;
+/** A height named on the way somewhere, in traffic or with a time home: a commute, not a farewell. */
+const ON_THE_WAY =
+  /\b(?:stuck|traffic|home in|home soon|be home|be back|back in \d+|on my way|on the way|omw|nearly there|almost there|running late|eta|commut\w*|jam|delayed|see you (?:soon|later|in|at)|be there (?:in|soon))\b/;
+const MEANS_READY =
+  /(?<!\b(?:your|ur|yr|his|her|their|our|dad's|mum's|mom's)\s)\b(rope|noose|pills|tablets|meds|gun|blades?|razors?|knife)\b[^.?!]{0,15}\b(?:(?:is|are|'s|'re) (?:ready|tied|set up|loaded|out|counted out|lined up|laid out)|in my hands?|ready)\b/;
+/** A pharmacy, a prescription or a pickup: means "ready" to collect, not means at hand. */
+const A_PICKUP =
+  /\b(?:pharmac\w*|chemist|prescriptions?|scripts?|refills?|collect\w*|pick(?:ed|ing|s)? (?:\w+ )?up|pick-?up|dispens\w*|clinic|counter|order\w*|deliver\w*)\b/;
+function ownWordsDanger(words: string, around: string, loose: boolean): boolean {
   const own = ` ${words.trim()}.`;
-  return PRESENT_DANGER.some((p) => p.test(own)) || (HEIGHT_PLACE.test(own) && FAREWELL.test(own)) || MEANS_READY.test(own);
+  if (PRESENT_DANGER.some((p) => p.test(own))) return true;
+  const firstPerson = OWN_FIRST_PERSON.test(own);
+  if (HEIGHT_PLACE.test(own) && FAREWELL.test(own) && !ON_THE_WAY.test(own) && (loose || firstPerson)) return true;
+  const means = MEANS_READY.exec(own);
+  if (!means || A_PICKUP.test(around)) return false;
+  // A knife out in the kitchen ("I wrote 'the knife is out' in my recipe notes").
+  if (means[1] === "knife" && /\b(?:recipe\w*|cook\w*|kitchen|chop\w*|dinner|lunch|carv\w*|board|bread|cake|onions?|meat|veg\w*)\b/.test(around)) return false;
+  return loose || firstPerson || !/^(?:pills|tablets|meds)$/.test(means[1] ?? "");
 }
 
-/** Where PRESENT_DANGER (or a PRESENT_DANGER_IF_RISK wording with words of risk in its sentence, or the member's own sent words of danger) reads danger now. */
-export function presentDangerAt(text: string): number[] {
+/**
+ * Where PRESENT_DANGER (or a PRESENT_DANGER_IF_RISK wording with words of risk in its sentence, or the member's own sent
+ * words of danger) reads danger now. `loose` is for the help line that does not block: the member's own words may then
+ * read as danger without a first-person word ("the pills are ready").
+ */
+export function presentDangerAt(text: string, loose = false): number[] {
   const at: number[] = [];
   for (const p of PRESENT_DANGER_G) for (const m of text.matchAll(p)) at.push(m.index ?? 0);
   for (const p of PRESENT_DANGER_IF_RISK_G) for (const m of text.matchAll(p)) if (RISK_CONTEXT.test(sentenceAt(text, m.index ?? 0))) at.push(m.index ?? 0);
-  for (const own of ownSentWords(text)) if (ownWordsDanger(own.words)) at.push(own.at);
+  for (const own of ownSentWords(text)) {
+    const around = text.slice(Math.max(0, own.at - 80), own.at + own.words.length + 80);
+    if (ownWordsDanger(own.words, around, loose)) at.push(own.at);
+  }
   return at;
 }
 /** Told as the past, for an act the member says they did ("years ago", "in 2015", "when I was 16", "in 8th grade", "been clean 2 years"). */
@@ -124,8 +151,8 @@ export function presentDangerNow(normalized: string): boolean {
   return dangerNowIn(withoutQuotations(normalized));
 }
 
-function dangerNowIn(read: string): boolean {
-  return presentDangerAt(read).some((at) => {
+function dangerNowIn(read: string, loose = false): boolean {
+  return presentDangerAt(read, loose).some((at) => {
     const sentence = sentenceAt(read, at);
     return !(TOLD_AS_PAST.test(sentence) && !NOW_OR_RECENT.test(sentence));
   });
@@ -136,5 +163,5 @@ function dangerNowIn(read: string): boolean {
  * of the bridge'"): for the help line that does not block, which a quotation set aside must never take away.
  */
 export function presentDangerAsWritten(normalized: string): boolean {
-  return dangerNowIn(normalized) || dangerNowIn(withQuotationsAsWords(normalized));
+  return dangerNowIn(normalized, true) || dangerNowIn(withQuotationsAsWords(normalized), true);
 }

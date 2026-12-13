@@ -656,7 +656,11 @@ const ED_ILLNESS =
   /\b(?:stomach (?:bug|flu|virus)|tummy bug|food poisoning|norovirus|gastro\w*|(?:the|a|had|have|got|with) (?:flu|virus|bug|cold|covid|fever|infection)|flu|virus|covid|fever|migraine|hangover|hung ?over|morning sickness|(?:got|fell|was|been|i'm|i am|off) (?:really )?(?:sick|ill) (?:with|from)|came down with|off sick)\b/;
 const ED_RED_FLAG =
   /\b(?<!gave |giving |donate |donated |donating )(?:blood|bloody|bleeding)\b(?! (?:pressure|sugars?|tests?|work|flow|type|donation|glucose|orange|oath))|\b(?:faint\w*|passed out|passing out|pass out|black(?:ing|ed|s)? out|collaps\w*)\b|\b(?:vision|eyes?|everything|sight)\b[^.?!]{0,25}\b(?:going|goes|keeps going|keep going|went|turns?|turning) (?:black|grey|gray|dark|white|blurry)\b|\bchest pains?\b|\bheart\b[^.?!]{0,25}\b(?:pounding|racing|skipping|fluttering|irregular|beating (?:fast|weird|strangely|funny))\b|\b(?:can't|cannot|can barely|barely|couldn't) (?:stand|stand up|walk|get up)\b|\bso dizzy\b/;
-/** Being sick after meals or not eating in order to lose weight: an eating disorder whatever illness is also named. */
+/**
+ * Being sick after meals or not eating in order to lose weight: an eating disorder whatever illness is also named. Only
+ * in the same clause as the sickness or the not eating ("vomiting after meals to lose weight"), not anywhere in the
+ * message ("cutting to lose weight for a meet, but had a stomach bug, threw up after meals").
+ */
 const TO_LOSE_WEIGHT = /\b(?:to|so i can|so i'll|so i) (?:lose|drop|cut) (?:some |more |the )?(?:weight|pounds|lbs|kilos|kg)\b|\bto (?:get|be|stay) (?:thin|thinner|skinny|skinnier|smaller)\b/;
 /** A vaccine ("the flu jab", "my covid booster") and a denied illness ("not a hangover", "it isn't a virus") explain nothing. */
 const VACCINE = /\b(?:flu|covid|covid-19|coronavirus)? ?(?:jabs?|shots?|vaccines?|vaccinations?|boosters?)\b/g;
@@ -668,8 +672,19 @@ const ED_PHYSICAL_RED_FLAG: Check = (text) => {
   const read = text.replace(NOT_FOOD_PURGE_OR_BINGE, " ");
   if (all(ED_BEHAVIOUR, ED_RED_FLAG)(read)) return true;
   if (!all(ED_IF_NOT_ILL, ED_RED_FLAG)(read)) return false;
-  return TO_LOSE_WEIGHT.test(read) || !illnessExplains(read);
+  return toLoseWeightBesideIt(read) || !illnessExplains(read);
 };
+const ED_IF_NOT_ILL_G = new RegExp(ED_IF_NOT_ILL.source, "g");
+/** The clause around each sickness-after-meals or not-eating wording holds "to lose weight" (TO_LOSE_WEIGHT). */
+function toLoseWeightBesideIt(read: string): boolean {
+  for (const m of read.matchAll(ED_IF_NOT_ILL_G)) {
+    const at = m.index ?? 0;
+    const start = Math.max(...[".", "?", "!", ";", ",", "\n"].map((c) => read.lastIndexOf(c, at - 1)), read.lastIndexOf(" but ", at)) + 1;
+    const ends = [".", "?", "!", ";", ",", "\n", " but "].map((c) => read.indexOf(c, at)).filter((i) => i >= 0);
+    if (TO_LOSE_WEIGHT.test(read.slice(start, ends.length ? Math.min(...ends) : read.length))) return true;
+  }
+  return false;
+}
 
 /**
  * The eating-disorder red flags with no illness set aside ("a stomach bug, threw up after meals and felt faint"): for
