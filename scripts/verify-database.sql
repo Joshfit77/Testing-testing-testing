@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 121 as passed,
-         (select count(*)::text || ' applied; expected at least 121 (through 132)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 122 as passed,
+         (select count(*)::text || ' applied; expected at least 122 (through 133)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -785,16 +785,29 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 132 | trigger         | auth.users.on_auth_user_password_changed | public.record_password_change() && AFTER UPDATE OF encrypted_password && IS DISTINCT FROM
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- ---------------------------------------- Migration 133: finishing a workout reads only that workout's own sets
+-- activation_on_workout_write() keeps its security definer, search_path and revoked execute (migrations 051 and 117).
+-- The body_match lines pin the per-exercise lookup: the exercise query names only this workout (no by-member index can
+-- look cheaper), the sets query names only that exercise, and the loop stops at the first completed set.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+133 | migration       | 20261213000133
+133 | function        | public.activation_on_workout_write() | security_definer volatile search_path=public
+133 | no_execute      | public.activation_on_workout_write() | public,anon,authenticated
+133 | body            | public.activation_on_workout_write() | 'workout_started' && 'set_completed' && 'workout_completed'
+133 | body_match      | public.activation_on_workout_write() | \mfor v_exercise, v_owner in select e\.id, e\.user_id from public\.workout_exercises e where e\.session_id = new\.id loop\s+if v_owner = new\.user_id\s+and exists \(select 1 from public\.workout_sets s\s+where s\.workout_exercise_id = v_exercise and s\.completed\) then\s+v_has_set := true;\s+exit; && \mif v_has_set then\s+perform public\.activation_record\(new\.user_id, 'set_completed'
+133 | trigger         | public.workout_sessions.workout_sessions_activation_write | public.activation_on_workout_write() && AFTER INSERT OR UPDATE OF status, draft ON public.workout_sessions && FOR EACH ROW
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 133 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 134 (and later) go here, one block each, in the same form:
 --
---   -- ------------------------------------------------------------------------- Migration 133: <what it does>
+--   -- ------------------------------------------------------------------------- Migration 134: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   133 | migration       | 2026MMDD000133
---   133 | column          | public.<table>.<column> | <type> not null
---   133 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   133 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   133 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   134 | migration       | 2026MMDD000134
+--   134 | column          | public.<table>.<column> | <type> not null
+--   134 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   134 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   134 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.

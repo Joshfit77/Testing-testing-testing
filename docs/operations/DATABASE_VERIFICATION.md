@@ -1,7 +1,7 @@
 # Database verification (`npm run db:verify`)
 
 Written 2026-12-11 (E-03a). `scripts/verify-database.sql` checks that a database has every object the deployed code
-relies on, in the expected shape, after migrations are applied. It covers migrations 001 to 132 (in detail from 106
+relies on, in the expected shape, after migrations are applied. It covers migrations 001 to 133 (in detail from 106
 on), the scheduled database job, and the member-facing AI switches. It is **read only**: it runs inside one
 `READ ONLY` transaction, so Postgres refuses any write, and it rolls back at the end. It reads the catalog, the
 migration history, pg_cron's job table, a few named feature flags and the AI budget settings row. It reads no member's
@@ -78,7 +78,7 @@ changed in block 115.
 
 | Block | Proves |
 |---|---|
-| base (001-105) | At least 121 migrations recorded (one per migration file through 132). Row level security on every public table. Photo quota triggers and reservation-only upload policies. Byte limits count the new file. Photos cannot be replaced. Policies call permission helpers once per statement. `is_admin()` requires a second factor (aal2). Members cannot write the retired faith setting. The "unspecified sex" trigger exists. `onboarding_drafts` is private. `member_awards` and billing tables are not writable by members. All eight `server_created_at` triggers exist. |
+| base (001-105) | At least 122 migrations recorded (one per migration file through 133). Row level security on every public table. Photo quota triggers and reservation-only upload policies. Byte limits count the new file. Photos cannot be replaced. Policies call permission helpers once per statement. `is_admin()` requires a second factor (aal2). Members cannot write the retired faith setting. The "unspecified sex" trigger exists. `onboarding_drafts` is private. `member_awards` and billing tables are not writable by members. All eight `server_created_at` triggers exist. |
 | 106 | Every exercise-media column, with its type, nullability and defaults. All ten constraints, including "reviewed needs reviewer, credential and date". The replacement foreign key, the current-version index and the `updated_at` trigger. Writes are admin-only through `exercise_media_admin_write`. |
 | 107 | `ai_live_testers` exists with RLS on, no policies, and no table rights for `public`, `anon` or `authenticated`, so nobody can add themselves. `is_ai_live_tester(uuid)` is security definer with a fixed `search_path`, and members cannot execute it. The latency and answer-source columns and their checks exist. The `ai_coach_public` flag row exists. |
 | 108 | `ai_returned_requests` is server-only (RLS on, no policies, no member rights), with its columns, the positive-charge check, the cascade foreign key and both indexes. |
@@ -106,6 +106,7 @@ changed in block 115.
 | 130 | `member_open_invite_limit()` is not executable by API roles, and a row-level BEFORE INSERT trigger on `accountability_invites` and `friend_invites` keeps at most five open invites per member, rows of the same statement included. A `body_match` line pins the limit of exactly 5, the exclusive per-member lock (`pg_advisory_xact_lock(`, not `_shared`) and the count of that member's own unused, unexpired invites. The invite tables, `faith_journeys`, `faith_journey_attempts` and `user_blocks` have the requester-based ceiling (500, 500, 500, 5,000 and 1,000 a day). |
 | 131 | `workout_sessions_client_id_fixed()` (security invoker, empty `search_path`, not executable by API roles) refuses a different client id for a saved workout, through the `workout_sessions_client_id_fixed` trigger (BEFORE UPDATE OF client_id, every writer); a `body_match` line pins that any different value is refused. `activation_events` has the requester-based ceiling (20,000 a day). |
 | 132 | `password_change_events.later_changes` (integer, not null, default 0) exists. `record_password_change()` (security definer, empty `search_path`, not executable by API roles) still adds a row for each password change, up to 20 a day per account (UTC days), and after that updates the account's newest row (time now, reset-link mark cleared, `later_changes` counted), so the account-deletion hold still reads the latest change; `body_match` lines pin the limit of exactly 20, the UTC day and the newest-row ordering. The `on_auth_user_password_changed` trigger on `auth.users` still runs it. |
+| 133 | `activation_on_workout_write()` (security definer, `search_path=public`, not executable by API roles) still runs from the `workout_sessions_activation_write` trigger (after insert or update of status or draft, each row). A `body_match` line pins the finish check's per-exercise lookup: the exercise query names only this workout, the sets query only that exercise, the owner is compared in the loop, and it stops at the first completed set, so a finish reads only its own workout's sets. |
 | pg_cron | Where pg_cron is installed, `faith-journeys-settle` exists and is active, runs in this database every 15 minutes (`*/15 * * * *`), and calls `public.faith_journeys_settle_due()`, which exists. If it is missing or wrong, the check **fails**. A failed last run, no run in 45 minutes, or no run recorded at all is a WARNING (the block then reads `NOT VERIFIED`): the job exists, but it is not shown to run. **Where pg_cron is not installed, the check is a WARNING saying the job is NOT verified.** It never reports a pass. (Migration 053 allows a database without pg_cron. Journeys then settle only on page load and check-in.) |
 | member AI | With `member_ai=off`, neither `ai_coach_public` (live AI coach for members) nor `biblical_ai` is on. A missing row counts as off, because the app treats these flags strictly. An information line shows the master switch `ai_coach`, `meal_photo`, the **number** of live AI testers with access, the emergency stop and any declared provider incident. The script only reads these switches and never changes them. |
 
@@ -144,13 +145,13 @@ The migration history is checked per migration as well. A migration whose object
 - **The future.** A pg_cron job that exists and is active can still fail on its next run. The readiness route and the
   stale-job alert watch that.
 - **Databases without pg_cron.** The scheduled job is reported as not verified and nothing more.
-- **Migrations 133 and later.** The script has a marked placeholder after block 132. Until a block is added there, a
+- **Migrations 134 and later.** The script has a marked placeholder after block 133. Until a block is added there, a
   newer migration is not checked beyond the base and member-AI blocks (and `verify-database.test.ts` fails until the
   base count and a block for it are added).
 
 ## Adding a block for a new migration
 
-Copy the placeholder after block 132 and list one line for every object the migration adds or changes:
+Copy the placeholder after block 133 and list one line for every object the migration adds or changes:
 
 - tables, with `rls`, `policy_count` or `policy`, and `no_grant` for member roles
 - columns, with type and `not null`

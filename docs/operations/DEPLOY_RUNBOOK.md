@@ -58,7 +58,7 @@ Every deploy follows the same order:
 The database goes first because each new release's code needs that release's database objects, and the app's
 migrations are written to be safe under the *previous* code. The reverse is not true.
 
-### 2.1 The current release: migrations 114 to 132
+### 2.1 The current release: migrations 114 to 133
 
 | Migration | New code against the old database | Old code against the new database | Order |
 |---|---|---|---|
@@ -81,18 +81,19 @@ migrations are written to be safe under the *previous* code. The reverse is not 
 | 130 `invite_and_journey_limits` | Works. The code doesn't depend on it | Works. A member already holding five open invite codes (accountability) or links (friends) can't add another, even in one request that adds several; the app already stops at five. A member adding more than 500 invites, 500 journey starts, 5,000 journey attempts or 1,000 blocks in a day is refused. The app writes one per tap | Either; database first |
 | 131 `workout_client_id_fixed` | Works. The code doesn't depend on it | Works. A saved workout's client id can no longer be changed (the app never changes it; writing the same id again, as the finish does, is fine). A member adding more than 20,000 first-workout activation records in a day is refused; each workout adds at most four | Either; database first |
 | 132 `password_change_events_daily_rows` | Works. The code doesn't depend on it | Works. Each password change is still recorded and still holds account deletion for 24 hours unless it was made from a reset email's link. An account keeps at most 20 rows a day; later changes that day update its newest row. No password change is refused | Either; database first |
+| 133 `activation_finish_lookup` | Works. The code doesn't depend on it | Works. Finishing a workout records the same first-workout activation events as before, and now reads only that workout's own sets instead of, at worst, every set the member has logged | Either; database first |
 
 The orders conflict: 120 and 123 must reach the database before the code, and 122 after it. Migrations are applied
 in number order (the workflow and `supabase db push` refuse to skip one), so one gap has to be accepted. While both
 assistants are off for members (true for this release), the gap after 122 affects only testers, so the safe order is:
 
-1. Apply **114 to 132** (all of them, in order, as the workflow does) and verify the database.
+1. Apply **114 to 133** (all of them, in order, as the workflow does) and verify the database.
 2. Deploy the code **straight after**. Until it is live, coach turns fail for testers (122); members are not affected.
 3. Run the smoke checks.
 
 Never deploy this code to a database that does not have 114, 118, 120 and 123: AI requests, the readiness check,
 account deletion and password resets would fail. If the assistants are ever on for members when a release like this
-ships, apply 114 to 121, deploy the code, then apply 122 to 132 straight away instead: the gap then refuses password
+ships, apply 114 to 121, deploy the code, then apply 122 to 133 straight away instead: the gap then refuses password
 resets (123) for those minutes, and members can ask for a new link afterwards. Production does not exist yet, so its
 first deploy runs the new code against a database with every migration, and none of these gaps apply.
 
