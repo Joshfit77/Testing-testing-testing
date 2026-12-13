@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 120 as passed,
-         (select count(*)::text || ' applied; expected at least 120 (through 131)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 121 as passed,
+         (select count(*)::text || ' applied; expected at least 121 (through 132)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -769,16 +769,32 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 131 | trigger         | public.activation_events.member_daily_insert_ceiling | public.member_daily_insert_ceiling_by_requester() && AFTER INSERT && REFERENCING NEW TABLE AS new_rows && FOR EACH STATEMENT && ('20000')
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- ------------------------------------------- Migration 132: password change records keep at most 20 rows a day each
+-- record_password_change() still adds the row (block 120's body line), up to 20 a day per account; a later change that
+-- day updates the account's newest row, clearing its reset-link mark, so the deletion hold still reads the latest change.
+-- The body_match lines pin the limit of exactly 20, the UTC day, and that the newest row (the hold's ordering) is the
+-- one updated.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+132 | migration       | 20261213000132
+132 | column          | public.password_change_events.later_changes | integer not null
+132 | default         | public.password_change_events.later_changes | 0
+132 | function        | public.record_password_change() | security_definer volatile search_path=""
+132 | no_execute      | public.record_password_change() | public,anon,authenticated
+132 | body            | public.record_password_change() | insert into public.password_change_events (user_id) values (new.id) && set changed_at = pg_catalog.now(), via_reset_link = false, confirmed_at = null, later_changes = e.later_changes + 1 && where e.id = v_latest
+132 | body_match      | public.record_password_change() | \me\.changed_at >= \(pg_catalog\.date_trunc\('day', pg_catalog\.now\(\) at time zone 'utc'\) at time zone 'utc'\) && \mif v_today < 20 then\s+insert into public\.password_change_events \(user_id\) values \(new\.id\);\s+return null; && \morder by e\.changed_at desc, e\.id desc\s+limit 1;
+132 | trigger         | auth.users.on_auth_user_password_changed | public.record_password_change() && AFTER UPDATE OF encrypted_password && IS DISTINCT FROM
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 132 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 133 (and later) go here, one block each, in the same form:
 --
---   -- ------------------------------------------------------------------------- Migration 132: <what it does>
+--   -- ------------------------------------------------------------------------- Migration 133: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   132 | migration       | 2026MMDD000132
---   132 | column          | public.<table>.<column> | <type> not null
---   132 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   132 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   132 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   133 | migration       | 2026MMDD000133
+--   133 | column          | public.<table>.<column> | <type> not null
+--   133 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   133 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   133 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.
