@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { withAllMealFoods } from "@/server/services/meal-foods";
 import { addDays, eachDay, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import { fetchAll } from "@/server/fetch-all";
@@ -102,7 +103,7 @@ export async function getStrengthSeries(supabase: SupabaseClient, userId: string
  */
 export async function getNutritionDaily(supabase: SupabaseClient, userId: string, start: string, end: string) {
   type Item = { calories: number; protein_g: number; carbs_g: number; fat_g: number };
-  type Meal = { eaten_on: string; meal_items: Item[] | null };
+  type Meal = { id: string; eaten_on: string; meal_items: Item[] | null };
   // The member's logged meals in the range, each with its foods embedded, paged by meal. Starting from the meals lets the
   // database narrow to the range first; filtering foods by a column of their meal read the member's whole food history.
   const PAGE = 1000;
@@ -110,7 +111,7 @@ export async function getNutritionDaily(supabase: SupabaseClient, userId: string
   for (let from = 0; ; from += PAGE) {
     const { data: page, error } = await supabase
       .from("meals")
-      .select("eaten_on, meal_items(calories, protein_g, carbs_g, fat_g)")
+      .select("id, eaten_on, meal_items(calories, protein_g, carbs_g, fat_g)")
       .eq("user_id", userId)
       .eq("is_template", false)
       .eq("status", "logged")
@@ -123,6 +124,8 @@ export async function getNutritionDaily(supabase: SupabaseClient, userId: string
     meals.push(...((page ?? []) as unknown as Meal[]));
     if (!page || page.length < PAGE) break;
   }
+  // A meal of more than 1,000 foods comes back with only the first 1,000 embedded; those are read in full.
+  await withAllMealFoods(supabase, meals, "calories, protein_g, carbs_g, fat_g");
   // Added up in whole tenths: the food columns hold one decimal place, so each day's sum is exact and doesn't depend on
   // the order the foods arrive in (adding the decimals themselves could land just under a half and round the wrong way).
   const tenths = (v: unknown) => Math.round(Number(v) * 10);

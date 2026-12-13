@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { withAllMealFoods } from "@/server/services/meal-foods";
 import { addDays, isoDateInTz } from "@/lib/domain/dates";
 import { sumMacros } from "@/lib/domain/nutrition";
 import { readinessBand, readinessNote } from "@/lib/domain/readiness";
@@ -61,7 +62,7 @@ export async function getDashboardData(supabase: SupabaseClient, userId: string,
     supabase.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", userId).gte("recorded_on", addDays(today, -90)).order("recorded_on"),
     // Today's logged meals with their foods embedded: the day narrows the read to a few meals, where filtering foods by
     // a column of their meal read the member's whole food history on every render.
-    supabase.from("meals").select("meal_items(calories, protein_g)").eq("user_id", userId).eq("eaten_on", today).eq("status", "logged").eq("is_template", false),
+    supabase.from("meals").select("id, meal_items(calories, protein_g)").eq("user_id", userId).eq("eaten_on", today).eq("status", "logged").eq("is_template", false),
     supabase.from("nutrition_goals").select("calories, protein_g, is_estimate").eq("user_id", userId).maybeSingle(),
     supabase.from("personal_records").select("record_type, value, weight_kg, reps, achieved_at, exercise:exercises(name)").eq("user_id", userId).in("record_type", ["estimated_1rm", "max_weight", "max_duration", "max_reps"]).order("achieved_at", { ascending: false }).limit(6),
     supabase.from("recovery_checkins").select("checked_on, readiness_score").eq("user_id", userId).order("checked_on", { ascending: false }).limit(1).maybeSingle(),
@@ -70,8 +71,10 @@ export async function getDashboardData(supabase: SupabaseClient, userId: string,
   const sessionDates = (sessionsRes.data ?? []).map((s) => isoDateInTz(new Date(s.started_at as string), timezone));
   const allDates = await streakDates(supabase, userId, timezone, today, since, sessionDates);
   const weekStart = startOfWeek(today);
-  type TodayMeal = { meal_items: { calories: number; protein_g: number }[] | null };
-  const totals = sumMacros(((todayMealsRes.data ?? []) as unknown as TodayMeal[]).flatMap((m) => m.meal_items ?? []));
+  type TodayMeal = { id: string; meal_items: { calories: number; protein_g: number }[] | null };
+  // A meal of more than 1,000 foods comes back with only the first 1,000 embedded; those are read in full.
+  const todayMeals = await withAllMealFoods(supabase, (todayMealsRes.data ?? []) as unknown as TodayMeal[], "calories, protein_g");
+  const totals = sumMacros(todayMeals.flatMap((m) => m.meal_items ?? []));
   const checkin = checkinRes.data;
   const band = checkin ? readinessBand(checkin.readiness_score as number) : null;
 
