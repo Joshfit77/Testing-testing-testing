@@ -137,7 +137,8 @@ export const USER_TABLES: UserTable[] = [
 export const NOT_EXPORTED: Record<string, string> = {
   // (program_weeks / program_days / program_exercises have no user column; owned programs' structure is
   // exported as training_program_structure.)
-  admin_audit_logs: "Administrators' own audit trail (actor_id is set to null when that admin is deleted); not personal data of the user.",
+  admin_audit_logs:
+    "Administrators' audit trail (actor_id is set to null when that admin is deleted). Not exported row by row: the entries about the member's own account (entity_id is their id) are exported under records_about_you, with the action, any note or reason, and the time, but not which administrator acted.",
   billing_state_versions: "Internal counter used to order billing updates (a number only); the subscriptions it counts are exported.",
   store_sync_state: "Internal timestamp of the last App Store / Google Play sync; the store subscriptions themselves are exported.",
   password_change_events:
@@ -148,7 +149,7 @@ export const NOT_EXPORTED: Record<string, string> = {
     "Security record of which sign-in sessions a password reset email's link opened (session id and time only), so only those can choose a new password; older rows are removed when a new one is recorded. Not data the member provided.",
   storage_upload_reservations: "Short-lived (15-minute) permission to upload one named photo, used only to enforce photo limits; the photos themselves are exported.",
   ai_returned_requests:
-    "Short-lived security record: for about a day after a billed AI request fails and is given back to the member (not counted against their allowance), its kind, time and the app's own cost are kept so the per-minute and photo limits still count it; then it is deleted. Not data the member provided; it holds the app's internal cost.",
+    "Short-lived security record: for about a day after a billed AI request fails and is given back to the member (not counted against their allowance), its kind, time and the app's own cost are kept so the per-minute and photo limits still count it; then it is deleted. Exported under records_about_you (kind, failure and time; not the app's internal cost).",
   biblical_ai_sources:
     "Biblical AI source inventory (licences and approval status); updated_by names the administrator who last changed a source and is set to null when that admin is deleted. Not data the member provided.",
   biblical_ai_source_audit:
@@ -160,9 +161,9 @@ export const NOT_EXPORTED: Record<string, string> = {
   onboarding_drafts:
     "An unfinished first-time questionnaire, kept only until the plan is built and then deleted. A member reaches the export only after that, so there is never a row to export; the answers themselves are exported as the profile and onboarding_answers.",
   ai_live_testers:
-    "Staff allow-list of accounts that get answers from the real AI provider while live AI is closed to members: an administrator's note and an optional end date, not data the member provided. Not readable by members; deleted with the account.",
+    "Staff allow-list of accounts that get answers from the real AI provider while live AI is closed to members: an administrator's note and an optional end date. Not readable by members; deleted with the account. The member's own entry (note, end date, when added; not who added it) is exported under records_about_you.",
   sandbox_testers:
-    "Staff allow-list that lets an account's free App Store / Google Play sandbox (test) purchases count: an administrator's note and an optional end date, not data the member provided. Not readable by members; deleted with the account.",
+    "Staff allow-list that lets an account's free App Store / Google Play sandbox (test) purchases count: an administrator's note and an optional end date. Not readable by members; deleted with the account. The member's own entry (note, end date, when added; not who added it) is exported under records_about_you.",
 };
 
 export async function exportUserData(supabase: SupabaseClient, userId: string, email: string | undefined) {
@@ -199,6 +200,7 @@ export async function exportUserData(supabase: SupabaseClient, userId: string, e
   } else {
     out.training_program_structure = [];
   }
+  out.records_about_you = await recordsAboutYou(supabase, userId);
   try {
     out.progress_photo_files = await progressPhotoLinks(supabase, (out.progress_photos as { storage_path: string }[]) ?? []);
   } catch {
@@ -210,6 +212,21 @@ export async function exportUserData(supabase: SupabaseClient, userId: string, e
     out.body_scan_photo_files = { note: "Download links for your body scan photos couldn't be created. Try the export again.", files: [] };
   }
   return out;
+}
+
+/**
+ * What the service holds about the member in tables they cannot read (migration 126, my_records_held): staff audit
+ * entries and notes about their account, the staff test lists they are on, AI requests given back to them, and their
+ * sign-in history. Returned only for the member whose session this is; staff identities and internal costs are left out.
+ */
+async function recordsAboutYou(supabase: SupabaseClient, userId: string): Promise<Record<string, unknown>> {
+  const { data, error } = await supabase.rpc("my_records_held", { p_user: userId });
+  // Said plainly rather than failing the whole export (as for photo links); the member can ask again or contact us.
+  if (error) return { note: "The records we keep about your account couldn't be read just now. Try the export again, or contact us to ask for them." };
+  return {
+    note: "Records the service keeps about your account that you can't see in the app: notes and actions by our staff about your account, staff test lists you are on, AI requests given back to you, and your recent sign-in history (newest 500).",
+    ...((data as Record<string, unknown> | null) ?? {}),
+  };
 }
 
 /**
