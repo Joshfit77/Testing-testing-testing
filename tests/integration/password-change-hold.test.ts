@@ -163,6 +163,20 @@ describe.skipIf(!available)("a password changed outside the reset link can't del
     expect((await svc.from("password_change_events").select("id").eq("user_id", signup.data.user.id)).data).toEqual([]);
   });
 
+  it("a fresh sign-in link redeemed as a reset link works as one (deliberate: both prove the member holds the inbox)", async () => {
+    // The auth server accepts a sign-in (magic) link's token redeemed as type=recovery. Whoever holds a fresh sign-in
+    // link could equally ask for a reset email, so the app treats it as a reset (server/reset-link-session.ts).
+    const m = await newMember("magic-as-reset");
+    const magic = await svc.auth.admin.generateLink({ type: "magiclink", email: m.email });
+    if (magic.error) throw magic.error;
+    current = await openLink("recovery", magic.data.properties.hashed_token);
+    const { updatePasswordAction } = await import("@/server/actions/auth");
+    expect(await settle(() => updatePasswordAction({ ok: false }, form({ password: "Magic-As-Reset-Password-9", confirm: "Magic-As-Reset-Password-9" })))).toEqual({
+      redirectedTo: "/home?password=updated",
+    });
+    expect((await anonClient().auth.signInWithPassword({ email: m.email, password: "Magic-As-Reset-Password-9" })).error).toBeNull();
+  });
+
   it("an account whose password never changed is deleted as before", async () => {
     const m = await newMember("unchanged");
     current = m.client;

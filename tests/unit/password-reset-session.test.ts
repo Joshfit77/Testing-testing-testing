@@ -89,4 +89,19 @@ describe("updatePasswordAction", () => {
     expect(session.updated).toEqual(["New-Password-2026!"]);
     expect(redirect).toHaveBeenCalledWith("/home?password=updated");
   });
+
+  it("in production without the service key, refuses even a fresh link, since it can't tell a reset link from any other", async () => {
+    // These tests run without the service key, so the record of which sessions a reset link opened can't be read.
+    vi.stubEnv("NGF_DEPLOYMENT", "production");
+    try {
+      session.amr = [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) - 30 }];
+      const r = await updatePasswordAction(initialActionState, form());
+      expect(session.updated).toEqual([]);
+      expect(redirect).not.toHaveBeenCalled();
+      expect(r.ok).toBe(false);
+      expect(r.message).toMatch(/reset email/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

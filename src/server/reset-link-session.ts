@@ -11,6 +11,13 @@ import { logError } from "@/server/log";
  * local auth server for reset, sign-up confirmation and sign-in links), so it can't say which kind of link opened a
  * session. The link routes record the session themselves when they redeem a reset link, and only a recorded session may
  * set a new password in the app. A session opened by a sign-up confirmation or sign-in link, or copied from one, can't.
+ *
+ * What is recorded is how the link was redeemed (type=recovery), not which email it came from. The auth server accepts
+ * an emailed sign-in (magic) link's token when it is redeemed as type=recovery, so someone holding a fresh sign-in link
+ * can use it as a reset link. That is deliberate and no weaker than a reset: both prove control of the member's inbox
+ * within the link's lifetime, and anyone with that access could ask for a reset email anyway. What this guards against
+ * is a session that was opened some other way (a sign-up confirmation, or a sign-in link redeemed as a sign-in) being
+ * used later to set a password. tests/integration/password-change-hold.test.ts covers both cases.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

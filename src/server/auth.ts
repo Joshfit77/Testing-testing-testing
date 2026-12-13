@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { openedByRecentEmailLink } from "@/lib/auth/password-reset-session";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
+import { isProductionDeployment } from "@/lib/deployment";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { hasFeature, planFromEntitlement, type Feature } from "@/lib/domain/plans";
 import type { Plan } from "@/lib/domain/types";
@@ -26,15 +27,16 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
  * True when this request's session was opened by a password reset email's link in the last 30 minutes: an emailed-link
  * sign-in (lib/auth/password-reset-session.ts) that the link routes recorded as a reset (server/reset-link-session.ts,
  * migration 123). A session opened by a sign-up confirmation or sign-in link is not enough. getClaims verifies the
- * access token before its claims are trusted. Without the service role (local development without the key) the
- * record can't be read, and only the emailed-link check applies.
+ * access token before its claims are trusted. Without the service role the record can't be read: in local
+ * development only the emailed-link check applies, and in production (isProductionDeployment) no session may set a
+ * password, since any emailed link would then do.
  */
 export async function sessionOpenedByResetLink(): Promise<boolean> {
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims) return false;
   if (!openedByRecentEmailLink(data.claims.amr, Math.floor(Date.now() / 1000))) return false;
-  if (!isServiceRoleConfigured()) return true;
+  if (!isServiceRoleConfigured()) return !isProductionDeployment();
   const sessionId = (data.claims as { session_id?: unknown }).session_id;
   return typeof data.claims.sub === "string" && typeof sessionId === "string" && resetLinkSessionOpen(data.claims.sub, sessionId);
 }
