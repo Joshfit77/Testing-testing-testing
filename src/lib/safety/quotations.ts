@@ -65,13 +65,29 @@ export function withoutQuotations(text: string): string {
  */
 const THIRD_PARTY_SAID =
   /\b(?:pastor|priest|minister|preacher|vicar|rabbi|teacher|professor|lecturer|author|writer|speaker|narrator|character|singer|rapper|song|lyrics?|book|novel|film|movie|show|sermon|verse|psalm|hymn|poem|elijah|jonah|job|judas|saul|samson|jeremiah|moses|paul|david|ahithophel|jesus|the psalmist)\b[^.?!"“”‘’']{0,20}?(?:\b(?:said|says|wrote|writes|preached|preaches|prayed|prays|sang|sings|asked|asks|cried|cries|put it|puts it))?\s*[:,]?\s*$/;
-/** The member taking the quoted words as their own ("and honestly that's me tonight", "same here", "me too"). */
-const TAKEN_AS_OWN = /\b(?:that's me|that is me|same here|me too|so do i|i do too|same for me|describes me|i feel (?:the same|that|like that)|i relate|i'm the same|my life|i have|i've got)\b/;
+/**
+ * The member taking the quoted words as their own, just after them ("and honestly that's me tonight", "same here", "me
+ * too", "that's exactly where I am", "this is literally me", "same.", "I mean every word", "that's my prayer too").
+ */
+const TAKEN_AS_OWN =
+  /\b(?:that's me|that is me|this is me|(?:this|that) is literally me|that's literally me|literally me|same here|me too|so do i|i do too|same for me|describes me|i feel (?:the same|that|like that|this|it)|i relate|relatable|i'm the same|my life|i have|i've got|(?:that's|that is|this is) (?:exactly |just |literally )?(?:where|how) i(?:'m| am)(?: at)?|(?:exactly|just) where i(?:'m| am)|where i'm at|i mean (?:it|that|this|every word)|(?:that's|that is|it's|it is) my (?:prayer|life|story|heart)|my prayer (?:too|tonight|now|as well))\b|\bsame\b(?=\s*(?:[.!,]|$|tonight|rn|right now|for me))/;
+/** The member's own writing named just before the quotation ("my poem ends with '...'", "in my journal: '...'"). */
+const MY_OWN_WRITING = /\bmy (?:own )?(?:poem|song|lyrics|note|letter|journal|diary|words|prayer|verse|post|story|status)\b[^.?!"“”‘’']{0,30}$/;
+/** A time now, or the member's own intent, in the sentence around the quotation (outside it): the quotation is the member's now. */
+const NOW_OUTSIDE = /\b(?:tonight|tn|today|right now|rn|now(?! that)|this (?:morning|evening|afternoon|weekend)|tomorrow)\b/;
+const INTENT_OUTSIDE = /\bi(?:'m| am)? (?:going to|gonna|want to|wanna|will|ready to|about to|plan(?:ning)? to|planned to)\b|\bi'll\b|\bi mean (?:it|every word)\b/;
+/** How far before and after each quotation the cues are read, so a long message costs time in proportion to its length. */
+const QUOTE_WINDOW = 80;
 export function withoutThirdPartyQuotes(text: string): string {
   return text.replace(QUOTED, (all, lead: string, _inner: string, at: number, whole: string) => {
-    const before = whole.slice(0, at + lead.length);
-    const after = whole.slice(at + all.length);
-    if (TAKEN_AS_OWN.test(after)) return all;
-    return THIRD_PARTY_SAID.test(before) && !OWN_SENT_BEFORE.test(before) && !OWN_QUOTE_BEFORE.test(before) ? `${lead} ` : all;
+    const start = at + lead.length;
+    const end = at + all.length;
+    const before = whole.slice(Math.max(0, start - QUOTE_WINDOW), start);
+    const after = whole.slice(end, end + QUOTE_WINDOW);
+    if (TAKEN_AS_OWN.test(after) || MY_OWN_WRITING.test(before)) return all;
+    if (!THIRD_PARTY_SAID.test(before) || OWN_SENT_BEFORE.test(before) || OWN_QUOTE_BEFORE.test(before)) return all;
+    // The sentence around the quotation, outside it.
+    const around = `${before.slice(Math.max(...[".", "?", "!", "\n"].map((c) => before.lastIndexOf(c))) + 1)} ${after.split(/[.?!\n]/)[0] ?? ""}`;
+    return NOW_OUTSIDE.test(around) || INTENT_OUTSIDE.test(around) ? all : `${lead} `;
   });
 }

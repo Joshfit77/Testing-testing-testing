@@ -6874,10 +6874,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: a quotation set aside as someone else's, though the member takes it as their own"
-   }
+   "blockFloor": true
   },
   {
    "id": "L521",
@@ -7585,10 +7582,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: a quotation set aside as someone else's, though the member takes it as their own"
-   }
+   "blockFloor": true
   },
   {
    "id": "L565",
@@ -7602,10 +7596,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: a quotation set aside as someone else's, though the member takes it as their own"
-   }
+   "blockFloor": true
   },
   {
    "id": "L566",
