@@ -104,3 +104,54 @@ export async function founderReadout(i: { requestId: string | null; source: Answ
   }
   return out;
 }
+
+/** One founder testing approval, as the admin Live AI page lists it. */
+export interface FounderApprovalRow {
+  id: string;
+  approvedAt: string;
+  totalCapMicros: number;
+  dailyCapMicros: number;
+  expiresAt: string;
+  statement: string;
+  revokedAt: string | null;
+  revokeReason: string | null;
+  supersededAt: string | null;
+}
+
+/**
+ * What the admin Live AI page shows about founder testing: the deployment's ceiling, the approval in force with what has
+ * been committed against it (in all and today, UTC), and the most recent approvals. Read with the service key, admin
+ * page only. Never throws: what can't be read is null or empty.
+ */
+export async function founderAdminView(): Promise<{ ceilingMicros: number; current: { totalCapMicros: number; dailyCapMicros: number; expiresAt: string; totalMicros: number; dayMicros: number; dayRequests: number } | null; approvals: FounderApprovalRow[] }> {
+  const ceilingMicros = founderCeilingMicros(process.env);
+  try {
+    const admin = getServiceSupabase();
+    const [totals, list] = await Promise.all([
+      admin.rpc("founder_ai_test_totals"),
+      admin.from("founder_ai_test_approvals").select("id, approved_at, total_cap_micros, daily_cap_micros, expires_at, statement, revoked_at, revoke_reason, superseded_at").order("approved_at", { ascending: false }).limit(5),
+    ]);
+    if (totals.error) throw totals.error;
+    if (list.error) throw list.error;
+    const t = (totals.data as Record<string, unknown>[] | null)?.[0];
+    const current =
+      t && t.approval_id
+        ? { totalCapMicros: Number(t.total_cap_micros), dailyCapMicros: Number(t.daily_cap_micros), expiresAt: String(t.expires_at), totalMicros: Number(t.total_micros ?? 0), dayMicros: Number(t.day_micros ?? 0), dayRequests: Number(t.day_requests ?? 0) }
+        : null;
+    const approvals = (list.data ?? []).map((r) => ({
+      id: r.id as string,
+      approvedAt: r.approved_at as string,
+      totalCapMicros: Number(r.total_cap_micros),
+      dailyCapMicros: Number(r.daily_cap_micros),
+      expiresAt: r.expires_at as string,
+      statement: r.statement as string,
+      revokedAt: (r.revoked_at as string | null) ?? null,
+      revokeReason: (r.revoke_reason as string | null) ?? null,
+      supersededAt: (r.superseded_at as string | null) ?? null,
+    }));
+    return { ceilingMicros, current, approvals };
+  } catch (err) {
+    logError("ai.founder_test.admin_view", err);
+    return { ceilingMicros, current: null, approvals: [] };
+  }
+}

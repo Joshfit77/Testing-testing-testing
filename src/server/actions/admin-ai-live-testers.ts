@@ -44,7 +44,7 @@ export async function addAiLiveTesterAction(_prev: ActionState, formData: FormDa
   await addAiLiveTester({ userId, note: parsed.data.note, expiresAt, addedBy: user.id });
   await audit(user.id, "ai_live_tester.add", userId, { note: parsed.data.note, expires_at: expiresAt });
   revalidatePath("/admin/ai-live");
-  return actionOk("Added. That account's AI requests now go to the real AI provider, within its normal limits.");
+  return actionOk("Added. On its own the list opens nothing: live answers also need founder live testing approved for an administrator account (below).");
 }
 
 export async function removeAiLiveTesterAction(formData: FormData): Promise<void> {

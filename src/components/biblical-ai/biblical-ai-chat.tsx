@@ -17,6 +17,8 @@ import { parseStudyRequest, type DeferredStudy, type StudyRequest } from "@/lib/
 import { screenStudyRequestAction } from "@/server/actions/biblical-ai";
 import type { ValidatedAnswer } from "@/lib/biblical-ai/answer";
 import { cn } from "@/lib/utils";
+import { FounderAnswerChip, FounderTestTotals } from "@/components/ai/founder-test-readout";
+import type { FounderTestReadout } from "@/lib/ai/founder-test";
 
 export interface ChatMessage {
   id: string;
@@ -81,6 +83,10 @@ export function BiblicalAiChat(props: {
   const [pending, setPending] = useState<Pending | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
   const [left, setLeft] = useState(props.remainingToday);
+  // Founder live testing only (the server sends a readout for the founder's own account): each answer's label and cost,
+  // and the running totals against the approved caps, for this visit.
+  const [founderTests, setFounderTests] = useState<Record<string, FounderTestReadout>>({});
+  const [founderTotals, setFounderTotals] = useState<FounderTestReadout | null>(null);
   // The server's count after a refresh (a cancelled question that had already been sent is counted there).
   useEffect(() => setLeft(props.remainingToday), [props.remainingToday]);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -211,7 +217,7 @@ export function BiblicalAiChat(props: {
             | { type: "ping" }
             | { type: "status"; status: string }
             | { type: "crisis"; guidance: string }
-            | { type: "done"; result: { conversationId: string; messageId: string; answer: ValidatedAnswer; passages: ShownPassage[]; replayed: boolean } }
+            | { type: "done"; result: { conversationId: string; messageId: string; answer: ValidatedAnswer; passages: ShownPassage[]; replayed: boolean; founderTest?: FounderTestReadout } }
             | { type: "error"; code: string; error: string };
           try {
             ev = JSON.parse(line);
@@ -222,7 +228,7 @@ export function BiblicalAiChat(props: {
           const unused = null as unknown as
             | { type: "status"; status: string }
             | { type: "crisis"; guidance: string }
-            | { type: "done"; result: { conversationId: string; messageId: string; answer: ValidatedAnswer; passages: ShownPassage[]; replayed: boolean } }
+            | { type: "done"; result: { conversationId: string; messageId: string; answer: ValidatedAnswer; passages: ShownPassage[]; replayed: boolean; founderTest?: FounderTestReadout } }
             | { type: "error"; code: string; error: string };
           void unused;
           if (ev.type === "status") {
@@ -235,6 +241,11 @@ export function BiblicalAiChat(props: {
             const r = ev.result;
             setMessages((m) => [...m, { id: `${r.messageId}-q`, role: "user", content: q }, { id: r.messageId, role: "assistant", content: r.answer.answer, answer: r.answer, passages: r.passages }]);
             if (!r.replayed) setLeft((n) => Math.max(0, n - 1));
+            const readout = r.founderTest;
+            if (readout) {
+              setFounderTests((t) => ({ ...t, [r.messageId]: readout }));
+              setFounderTotals(readout);
+            }
             setShared(null);
             cancelled.current = null;
             setAnnounce("Answer ready.");
@@ -453,6 +464,7 @@ export function BiblicalAiChat(props: {
           )}
         </section>
       )}
+      {founderTotals && <FounderTestTotals readout={founderTotals} />}
       {messages.length > 0 && (
         <ol className="space-y-4 [overflow-wrap:anywhere]" aria-label="Conversation">
           {messages.map((m, i) => (
@@ -462,7 +474,10 @@ export function BiblicalAiChat(props: {
               tabIndex={i === messages.length - 1 && m.role === "assistant" ? -1 : undefined}
               className={m.role === "user" ? "ml-8 rounded-2xl bg-gold/10 p-3" : "rounded-2xl border border-border bg-card p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-highlight"}
             >
-              <p className={m.role === "user" ? "sr-only" : "mb-1 text-xs font-semibold text-muted-foreground"}>{m.role === "user" ? "You asked" : "Narrow Gate Biblical AI"}</p>
+              <p className={m.role === "user" ? "sr-only" : "mb-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground"}>
+                {m.role === "user" ? "You asked" : "Narrow Gate Biblical AI"}
+                {m.role === "assistant" && founderTests[m.id] && <FounderAnswerChip readout={founderTests[m.id]!} />}
+              </p>
               {m.role === "assistant" && m.deferred ? (
                 <DeferredStudyCard deferred={m.deferred} />
               ) : m.role === "assistant" && m.study ? (

@@ -35,6 +35,8 @@ export function newRequestId(): string {
 import { Markdown } from "./markdown";
 import { SuggestionCard } from "./suggestion-card";
 import { CoachFeedback } from "./coach-feedback";
+import { FounderAnswerChip, FounderTestTotals } from "@/components/ai/founder-test-readout";
+import type { FounderTestReadout } from "@/lib/ai/founder-test";
 
 export interface ChatMessage {
   id: string;
@@ -312,7 +314,7 @@ type StreamEvent =
   | { type: "tool"; name: string; label: string }
   | { type: "text"; delta: string }
   | { type: "reset" }
-  | { type: "done"; result: { conversationId: string; userMessage: ChatMessage; assistantMessage: ChatMessage; usage: { used: number; limit: number }; followUps?: string[] } }
+  | { type: "done"; result: { conversationId: string; userMessage: ChatMessage; assistantMessage: ChatMessage; usage: { used: number; limit: number }; followUps?: string[]; founderTest?: FounderTestReadout } }
   | { type: "error"; message?: string };
 
 function CoachChatView({ conversationId: initialId, initialMessages, initialFollowUps, initialQuestion, enabled, disabledReason, canGeneratePlans, usage: initialUsage, advanced, exerciseNames, suggestions, memory, feedbackEnabled, readOnly = false, offerPlans = true, onCreated }: Props & { onCreated: (id: string) => void }) {
@@ -340,6 +342,10 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialFoll
   const [notice, setNotice] = useState<string | null>(null);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [status, setStatus] = useState<string | null>(null);
+  // Founder live testing only (the server sends a readout for the founder's own account): each answer's label and cost,
+  // and the running totals against the approved caps, for this visit.
+  const [founderTests, setFounderTests] = useState<Record<string, FounderTestReadout>>({});
+  const [founderTotals, setFounderTotals] = useState<FounderTestReadout | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const starters = suggestions?.length ? suggestions : DEFAULT_SUGGESTIONS;
   // Follow-ups under the latest reply only, as the server worked them out (none after a message its screen treats as
@@ -386,6 +392,11 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialFoll
     setMessages((m) => [...m.filter((x) => x.id !== optimisticId), json.userMessage, json.assistantMessage]);
     setServerFollowUps(json.followUps ?? []);
     setUsage(json.usage);
+    const readout = json.founderTest;
+    if (readout) {
+      setFounderTests((t) => ({ ...t, [json.assistantMessage.id]: readout }));
+      setFounderTotals(readout);
+    }
     if (!conversationId) {
       setConversationId(json.conversationId);
       onCreated(json.conversationId);
@@ -534,6 +545,7 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialFoll
         {!sending && messages.at(-1)?.role === "assistant" ? `Coach replied: ${messages.at(-1)!.content.slice(0, 600)}` : ""}
       </p>
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        {founderTotals && <FounderTestTotals readout={founderTotals} />}
         {messages.length === 0 && (
           <div className="space-y-4">
             <div className="flex items-end gap-2">
@@ -585,7 +597,8 @@ function CoachChatView({ conversationId: initialId, initialMessages, initialFoll
                   />
                 ))}
               {m.role === "assistant" && (
-                <div className="mt-1 flex justify-end">
+                <div className="mt-1 flex items-center justify-end gap-2">
+                  {founderTests[m.id] && <FounderAnswerChip readout={founderTests[m.id]!} />}
                   <CopyButton text={m.content} />
                 </div>
               )}

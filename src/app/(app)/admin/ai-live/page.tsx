@@ -11,6 +11,9 @@ import { requireAdmin } from "@/server/auth";
 import { isAiConfigured, isServiceRoleConfigured } from "@/server/env";
 import { isFlagOn } from "@/server/flags";
 import { addAiLiveTesterAction, removeAiLiveTesterAction } from "@/server/actions/admin-ai-live-testers";
+import { approveFounderAiTestAction, stopFounderAiTestAction } from "@/server/actions/admin-founder-ai-test";
+import { founderAdminView } from "@/server/services/founder-ai-test";
+import { FOUNDER_TEST_MAX_ENV, usd } from "@/lib/ai/founder-test";
 import { AI_PUBLIC_FLAG, currentAnswerSource, listAiLiveTesters, listRecentAiRequests } from "@/server/services/ai-live-testers";
 
 export const metadata = { title: "Admin · Live AI" };
@@ -36,7 +39,7 @@ export default async function AdminLiveAiPage() {
       </div>
     );
   }
-  const [testers, recent, publicOn] = await Promise.all([listAiLiveTesters(), listRecentAiRequests(50), isFlagOn(AI_PUBLIC_FLAG)]);
+  const [testers, recent, publicOn, founder] = await Promise.all([listAiLiveTesters(), listRecentAiRequests(50), isFlagOn(AI_PUBLIC_FLAG), founderAdminView()]);
   const source = currentAnswerSource();
   const configured = isAiConfigured();
 
@@ -60,15 +63,86 @@ export default async function AdminLiveAiPage() {
           </li>
           <li>
             Live AI for members:{" "}
-            <strong data-testid="live-ai-public">{publicOn ? "open to every member whose plan includes it" : "closed: only the testers below"}</strong>{" "}
+            <strong data-testid="live-ai-public">{publicOn ? "open to every member whose plan includes it" : "closed: only an approved founder test (below) answers live"}</strong>{" "}
             <span className="text-muted-foreground">
               (the <code>{AI_PUBLIC_FLAG}</code> switch on <Link href="/admin/flags" className="underline">Feature flags</Link>)
             </span>
           </li>
         </ul>
         <p className="mt-2 text-xs text-muted-foreground">
-          Every other limit still applies to testers: their plan, their AI consent, the monthly allowance, the money budgets and the rate limits.
+          Every other limit still applies to the founder: their plan, their AI consent, the monthly allowance, the money budgets, the emergency stop and the rate limits.
         </p>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="founder-title" data-testid="founder-ai-test">
+        <h2 id="founder-title" className="font-display text-lg font-semibold uppercase">
+          Founder live testing
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          While live AI is closed to members, only the founder&apos;s own account can get live answers, and only the AI Coach and Biblical AI: an
+          administrator signed in with two-step verification, on the tester list, under an approval below. Every request reserves its worst-case
+          cost first, so the total and daily caps can&apos;t be passed. The deployment&apos;s own ceiling (<code>{FOUNDER_TEST_MAX_ENV}</code>) also caps both;
+          it is $0.00 unless set, which keeps founder testing off.
+        </p>
+        <ul className="mt-3 space-y-1 text-sm">
+          <li>
+            Deployment ceiling: <strong data-testid="founder-ceiling">{usd(founder.ceilingMicros)}</strong>
+            {founder.ceilingMicros <= 0 && <span className="text-muted-foreground"> (off)</span>}
+          </li>
+          <li>
+            Approval in force:{" "}
+            {founder.current ? (
+              <strong data-testid="founder-current">
+                {usd(founder.current.totalCapMicros)} in all, {usd(founder.current.dailyCapMicros)} a day, until {founder.current.expiresAt.slice(0, 10)}
+              </strong>
+            ) : (
+              <strong data-testid="founder-current">none: founder testing is off</strong>
+            )}
+          </li>
+          {founder.current && (
+            <li>
+              Used: {usdPrecise(founder.current.totalMicros)} in all, {usdPrecise(founder.current.dayMicros)} today (UTC) in {founder.current.dayRequests} request
+              {founder.current.dayRequests === 1 ? "" : "s"}
+            </li>
+          )}
+        </ul>
+        {founder.current && (
+          <ActionForm action={stopFounderAiTestAction} submitLabel="Stop now" className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+            <div className="space-y-1">
+              <Label htmlFor="ft-reason">Why stop (recorded)</Label>
+              <Input id="ft-reason" name="reason" required minLength={5} maxLength={500} placeholder="Testing finished for today" />
+            </div>
+          </ActionForm>
+        )}
+        <h3 className="mt-5 text-sm font-semibold">Approve a new cap (replaces the one in force)</h3>
+        <ActionForm action={approveFounderAiTestAction} submitLabel="Approve" className="mt-2 grid gap-3 sm:grid-cols-3" resetOnSuccess>
+          <div className="space-y-1">
+            <Label htmlFor="ft-total">Total cap (US$, at most 25)</Label>
+            <Input id="ft-total" name="totalUsd" required inputMode="decimal" placeholder="2.00" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="ft-daily">Daily cap (US$, at most 10)</Label>
+            <Input id="ft-daily" name="dailyUsd" required inputMode="decimal" placeholder="1.00" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="ft-expires">Ends on (within 90 days)</Label>
+            <Input id="ft-expires" name="expiresOn" type="date" required />
+          </div>
+          <div className="space-y-1 sm:col-span-3">
+            <Label htmlFor="ft-statement">Approval, in your words, quoting both amounts</Label>
+            <Input id="ft-statement" name="statement" required minLength={20} maxLength={500} placeholder="I approve up to $2.00 in all and $1.00 a day for founder live AI testing" />
+          </div>
+        </ActionForm>
+        {founder.approvals.length > 0 && (
+          <ul className="mt-4 divide-y divide-border text-xs text-muted-foreground" aria-label="Recent founder testing approvals">
+            {founder.approvals.map((a) => (
+              <li key={a.id} className="py-2">
+                {a.approvedAt.slice(0, 10)}: {usd(a.totalCapMicros)} in all, {usd(a.dailyCapMicros)} a day, until {a.expiresAt.slice(0, 10)} ·{" "}
+                {a.revokedAt ? `stopped ${a.revokedAt.slice(0, 10)}${a.revokeReason ? ` (${a.revokeReason})` : ""}` : a.supersededAt ? "replaced" : "in force"}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="testers-title">
@@ -95,6 +169,9 @@ export default async function AdminLiveAiPage() {
           ))}
           {testers.length === 0 && <li className="py-3 text-muted-foreground">No live AI testers. While live AI is closed, nobody gets answers from the real provider.</li>}
         </ul>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Being on this list alone no longer opens live AI: it marks the founder&apos;s account for founder live testing (above).
+        </p>
         <ActionForm action={addAiLiveTesterAction} submitLabel="Add tester" className="mt-4 grid gap-3 sm:grid-cols-3" resetOnSuccess>
           <div className="space-y-1">
             <Label htmlFor="lt-account">Account email or user id</Label>
