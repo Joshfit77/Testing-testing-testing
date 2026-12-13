@@ -58,7 +58,7 @@ Every deploy follows the same order:
 The database goes first because each new release's code needs that release's database objects, and the app's
 migrations are written to be safe under the *previous* code. The reverse is not true.
 
-### 2.1 The current release: migrations 114 to 126
+### 2.1 The current release: migrations 114 to 127
 
 | Migration | New code against the old database | Old code against the new database | Order |
 |---|---|---|---|
@@ -75,18 +75,19 @@ migrations are written to be safe under the *previous* code. The reverse is not 
 | 124 `profile_birth_year_kept` | Works. The code doesn't depend on it | Works. The app never clears a birth year; a member's direct API call that tries is refused | Either; database first |
 | 125 `member_daily_insert_ceiling` | Works. The code doesn't depend on it | Works. Only a member adding more than 5,000 rows a day to one logging table is refused | Either; database first |
 | 126 `member_records_held` | Works, but the data export's `records_about_you` section says the records "couldn't be read just now" instead of listing them; the rest of the export is unaffected | Works. Older code doesn't call the new read-only function | Database first |
+| 127 `privacy_draft_version` | Works. The server lists the new privacy-draft version itself before it records an acceptance (`registerLegalVersions`); if that listing fails, a sign-up skips the privacy record and onboarding asks the member to accept it | Works. Older code shows and records the earlier draft version, which stays listed | Either; database first |
 
 The orders conflict: 120 and 123 must reach the database before the code, and 122 after it. Migrations are applied
 in number order (the workflow and `supabase db push` refuse to skip one), so one gap has to be accepted. While both
 assistants are off for members (true for this release), the gap after 122 affects only testers, so the safe order is:
 
-1. Apply **114 to 126** (all of them, in order, as the workflow does) and verify the database.
+1. Apply **114 to 127** (all of them, in order, as the workflow does) and verify the database.
 2. Deploy the code **straight after**. Until it is live, coach turns fail for testers (122); members are not affected.
 3. Run the smoke checks.
 
 Never deploy this code to a database that does not have 114, 118, 120 and 123: AI requests, the readiness check,
 account deletion and password resets would fail. If the assistants are ever on for members when a release like this
-ships, apply 114 to 121, deploy the code, then apply 122 to 126 straight away instead: the gap then refuses password
+ships, apply 114 to 121, deploy the code, then apply 122 to 127 straight away instead: the gap then refuses password
 resets (123) for those minutes, and members can ask for a new link afterwards. Production does not exist yet, so its
 first deploy runs the new code against a database with every migration, and none of these gaps apply.
 

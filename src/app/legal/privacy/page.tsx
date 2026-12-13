@@ -1,3 +1,5 @@
+import { APPROVED_MAP_PROVIDER } from "@/lib/domain/map-style";
+
 export const metadata = { title: "Privacy Policy (Draft)" };
 
 /**
@@ -28,9 +30,10 @@ export default function PrivacyPage() {
           time.
         </li>
         <li>
-          Map background (only if we switch it on): the run map can show a street-map background from OpenFreeMap. When it is on, your device asks
-          OpenFreeMap for the map pictures (tiles) of the area on your screen, so OpenFreeMap receives your IP address and the map area you are looking
-          at, which can show roughly where you ran. It is not sent your route or your account details: your route is drawn by the app on top of the map.
+          Map background (only if we switch it on): the run map can show a street-map background from {APPROVED_MAP_PROVIDER.name}. When it is on, your
+          device asks {APPROVED_MAP_PROVIDER.name} for the map pictures (tiles) of the area on your screen, so {APPROVED_MAP_PROVIDER.name} receives your
+          IP address and the map area you are looking at, which can show roughly where you ran. It is not sent your route or your account details: your
+          route is drawn by the app on top of the map.
           When the background is off, no map service is contacted. [Counsel and owner to confirm before it is switched on for members.]
         </li>
         <li>
@@ -88,7 +91,7 @@ export default function PrivacyPage() {
       <h2>Processors</h2>
       <p>
         Supabase (database, authentication, storage), Stripe (web payments), RevenueCat with Apple and Google (in-app purchases), Anthropic (AI
-        responses), Open Food Facts and USDA FoodData Central (food look-ups), OpenFreeMap (map background, only if switched on), Vercel (hosting).
+        responses), Open Food Facts and USDA FoodData Central (food look-ups), {APPROVED_MAP_PROVIDER.name} (map background, only if switched on), Vercel (hosting).
         [Counsel to verify and list data processing agreements.]
       </p>
       <h2>How long we keep it</h2>

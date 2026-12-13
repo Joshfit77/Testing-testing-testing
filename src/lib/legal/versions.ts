@@ -13,7 +13,10 @@ export type LegalDocument = "terms" | "privacy" | "risk_acknowledgment" | "auto_
 
 export const LEGAL_PAGES = {
   terms: { version: "2026-10-26-placeholder", sha256: "946063b3f9f9fc2f0c5d5aa0d22fbedd2119743ef7ba460621460b026625027e", path: "src/app/legal/terms/page.tsx" },
-  privacy: { version: "2026-10-26-placeholder", sha256: "8d8a8e0f40273174a44b291eb90fadc7ccb2dd7abae5841df0e1accc4b35646f", path: "src/app/legal/privacy/page.tsx" },
+  // 2026-12-13: the draft page was brought up to date with what the app does (still marked a draft, not in force).
+  // Re-acceptance stays off (LEGAL_REACCEPT_REQUIRED): members who accepted the earlier draft are not asked again, as
+  // with every placeholder change so far; the owner switches it on when final, counsel-reviewed texts are published.
+  privacy: { version: "2026-12-13-placeholder", sha256: "4a449da5488d07291525d706525f1c5dcefd2c7097ddc097d5d7e9ae8ac8ce6c", path: "src/app/legal/privacy/page.tsx" },
 } as const satisfies Record<"terms" | "privacy", { version: string; sha256: string; path: string }>;
 
 /** Shown above the sign-up boxes and accepted with its own unticked box. */
