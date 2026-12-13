@@ -1294,7 +1294,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 **Expected result**
 
-- The iOS camera prompt says: 'Narrow Gate Fitness uses the camera to scan food barcodes and to take progress and Body Scan photos, which are stored privately for you only.' (This text changed on 11 December 2026. If a build has Meal photo switched on, the prompt instead also mentions photographing meals; see docs/app-store/README.md.)
+- The iOS camera prompt says: 'Narrow Gate Fitness uses the camera to scan food barcodes, to photograph meals and food labels for nutrition estimates you confirm (these photos are sent to our AI provider for analysis and not stored), and to take progress and Body Scan photos, which are stored privately for you only.' (This text changed on 13 December 2026; see docs/app-store/README.md.)
 - A full-screen scanner opens with 'Line up the barcode on the package' and a cancel control.
 - On a read: a haptic tap, then 'Looking up <code>…'.
 - The product page opens with the product's name, and the brand or quantity matching the package.

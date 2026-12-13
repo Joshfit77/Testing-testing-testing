@@ -117,7 +117,7 @@ tell App Review in the next submission. Friends additionally needs the moderatio
 
 | # | Item | Suggested action |
 |---|---|---|
-| R1 | `NSCameraUsageDescription` mentions meal photos, which members cannot use at launch. A reviewer may look for the feature and not find it | Change the text to cover only barcode scanning, progress photos and Body Scan photos (dd-reports E-21a "camera text"; the change belongs to whoever owns `Info.plist`). **Done 11 December 2026** (`ios/App/App/Info.plist`). |
+| R1 | `NSCameraUsageDescription` mentions meal photos, which members cannot use at launch. A reviewer may look for the feature and not find it | Change the text to cover only barcode scanning, progress photos and Body Scan photos (dd-reports E-21a "camera text"; the change belongs to whoever owns `Info.plist`). **Done 11 December 2026** (`ios/App/App/Info.plist`). **Changed 13 December 2026** after a privacy review: the text again names meal and food-label photos and says they are sent to the AI provider, so it never understates where a photo goes; the reviewer risk above returns. Owner decision before submission (`docs/app-store/README.md`). |
 | R2 | `TARGETED_DEVICE_FAMILY = "1,2"` (iPhone and iPad). If iPad stays, App Review tests on iPad and iPad screenshots are required | Founder decides iPhone-only or iPad (dd-reports E-21a "iPad decision"); see `SCREENSHOTS.md` |
 | R3 | A reviewer who buys on a fresh account gets no Pro (NEW-ARACCT) | Decide: rely on the demo account (these notes) or add a controlled allowance |
 | R4 | No support address, final legal pages or deletion-page URL yet | Founder and counsel (T1, P1) |

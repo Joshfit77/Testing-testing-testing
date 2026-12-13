@@ -29,9 +29,10 @@ products and agreements (S1), the hosted check that AI and Friends are off in pr
 and the AI Coach entries still shown on the You tab with AI off (`REVIEW_NOTES.md` R7). See `REVIEW_NOTES.md` section 5 and
 `docs/legal-remediation/LEGAL_BLOCKERS_REMAINING.md`.
 
-**Camera-permission text (`ios/App/App/Info.plist`, `NSCameraUsageDescription`):** changed on 11 December 2026 to cover
-only what members can use at launch: "Narrow Gate Fitness uses the camera to scan food barcodes and to take progress and
-Body Scan photos, which are stored privately for you only." If Meal photo (`meal_photo`) is ever switched on for
-members, the meal-photo wording must come back in the same release: "Narrow Gate Fitness uses the camera to scan food
-barcodes, photograph meals for nutrition estimates you confirm, and take progress and Body Scan photos, which are
-stored privately for you only." (and the PERMISSIONS camera line in `REVIEW_NOTES.md` updated to match).
+**Camera-permission text (`ios/App/App/Info.plist`, `NSCameraUsageDescription`):** changed again on 13 December 2026
+to name every use the app's code has, including meal and food-label photos sent to the AI provider (both behind
+switches that are off for members at launch): "Narrow Gate Fitness uses the camera to scan food barcodes, to photograph meals and food labels for nutrition estimates you confirm (these photos are sent to our AI provider for analysis and not stored), and to take progress and Body Scan photos, which are stored privately for you only." The 11 December wording left out the meal and label
+photos because members cannot use them at launch (`REVIEW_NOTES.md` R1); the privacy review preferred a string that
+never understates where a photo goes. **Owner decision before submission:** keep this wording, or go back to the
+11 December wording and restore this one in the release that switches Meal photo on (`tests/unit/ios-privacy-declarations.test.ts`
+then needs the same change).
