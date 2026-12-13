@@ -62,3 +62,31 @@ describe("logInfo", () => {
     expect(entry).not.toHaveProperty("eatingDisorder");
   });
 });
+
+/**
+ * Whether a member's turn was a crisis is mental-health data: no log line may carry it, under any key or in any value.
+ * Lines that note an AI answer keep the event and counts only.
+ */
+describe("crisis signals in log context", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const infoLine = (scope: string, context: Record<string, string | number | boolean | null>) => {
+    const spy = vi.spyOn(console, "info").mockImplementation(() => {});
+    logInfo(scope, context);
+    return spy.mock.calls[0]![0] as string;
+  };
+
+  it("drops any key that names a crisis, not only the exact keys listed", () => {
+    const line = infoLine("biblical_ai.answered", { depth: "quick", crisisComplexity: "several_kinds,doctrinal", crisisKind: "self_harm", crisis_kinds: 2, ms: 900 });
+    const entry = JSON.parse(line) as Record<string, unknown>;
+    expect(entry).toMatchObject({ depth: "quick", ms: 900 });
+    expect(line).not.toMatch(/crisis|self_harm|several_kinds/i);
+  });
+
+  it("drops a value that names a crisis or self-harm, whatever its key", () => {
+    const line = infoLine("biblical_ai.answered", { depth: "deep", modelRoute: "complex_crisis", kind: "self_harm", reasons: "suicidal ideation", repairs: 1 });
+    const entry = JSON.parse(line) as Record<string, unknown>;
+    expect(entry).toMatchObject({ depth: "deep", repairs: 1 });
+    expect(entry).not.toHaveProperty("modelRoute");
+    expect(line).not.toMatch(/crisis|self_harm|suicid/i);
+  });
+});

@@ -725,7 +725,8 @@ async function runChatLoop(params: {
   if (guarded.changed) logInfo("ai.calorie_guard", { sentences: guarded.changed });
   if (crisis) {
     const checked = enforceCrisisReply(guarded.text, crisis);
-    if (checked.replaced) logInfo("ai.crisis_reply", { reasons: checked.reasons.join(", ") });
+    // Logged by count only: neither the kind of turn nor what the reply did is written (mental-health data).
+    if (checked.replaced) logInfo("ai.reply_replaced", { checks: checked.reasons.length });
     params.onEvent({ type: "text", delta: checked.text });
     // A crisis turn ends in the app's checked crisis reply, a full answer: never a failed request (migration 114).
     return { reply: checked.text, proposal: null, usage, costMicros: cost, failure: null };

@@ -6,6 +6,11 @@ type LogContext = Record<string, string | number | boolean | null>;
 
 /** Context keys that would say something about a member's health. They are never written, whatever the caller passes. */
 const HEALTH_KEYS = new Set(["eatingDisorder", "eating_disorder", "crisis", "crisisCategory", "crisis_category", "diagnosis", "condition", "medication", "injury", "pregnant"]);
+/**
+ * Whether a member's turn was a crisis (self-harm, a medical emergency) is mental-health data. A key or a value that
+ * names one is never written, whatever the caller passes, so a new log line cannot carry it by accident.
+ */
+const CRISIS_WORDS = /crisis|self[_ -]?harm|suicid/i;
 /** Context keys holding our own member ids. Written as a short one-way hash, so lines can still be grouped by member. */
 const MEMBER_ID_KEYS = new Set(["userId", "user_id", "memberId", "member_id", "ownerId", "owner_id"]);
 
@@ -14,11 +19,12 @@ export function hashMemberId(id: string): string {
   return `m_${createHash("sha256").update(`${process.env.LOG_ID_SALT ?? "ngf-log"}:${id}`).digest("hex").slice(0, 16)}`;
 }
 
-/** The context as it may be written: health flags dropped, member ids hashed, free-text values scrubbed. */
+/** The context as it may be written: health flags and crisis signals dropped, member ids hashed, free-text values scrubbed. */
 export function safeLogContext(context: LogContext): LogContext {
   const out: LogContext = {};
   for (const [key, value] of Object.entries(context)) {
-    if (HEALTH_KEYS.has(key)) continue;
+    if (HEALTH_KEYS.has(key) || CRISIS_WORDS.test(key)) continue;
+    if (typeof value === "string" && CRISIS_WORDS.test(value)) continue;
     if (MEMBER_ID_KEYS.has(key) && typeof value === "string") out[key] = hashMemberId(value);
     else out[key] = typeof value === "string" ? redactMessage(value) : value;
   }

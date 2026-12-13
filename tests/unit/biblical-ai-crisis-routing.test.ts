@@ -181,6 +181,17 @@ describe("askBiblicalAi: the tier asked for, and the crisis guidance before the 
     expect(events).not.toContain("crisis");
   });
 
+  it("the answered log line says nothing about the crisis: no route reason naming it, no kinds, no complexity", async () => {
+    const { logInfo } = await import("@/server/log");
+    vi.mocked(logInfo).mockClear();
+    await ask("I took a whole bottle of pills and I want to die. Will God forgive me?");
+    expect(requested).toEqual([{ tier: "smart", routeReason: "complex" }]);
+    const calls = vi.mocked(logInfo).mock.calls;
+    expect(calls.map((c) => c[0])).toContain("biblical_ai.answered");
+    const written = JSON.stringify(calls);
+    expect(written).not.toMatch(/crisis|self_harm|medical_emergency|several_kinds|safety_only/i);
+  });
+
   it("the crisis care block stays Christ-centred: God's care in Christ, prayer alongside urgent help, never instead", () => {
     expect(CRISIS_CARE_GUIDANCE).toMatch(/God's nearness and care in Christ/);
     expect(CRISIS_CARE_GUIDANCE).toMatch(/prayer alongside the urgent help, never instead of it/);

@@ -85,6 +85,22 @@ describe.skipIf(!available)("coach crisis turns: ordinary coaching interrupted b
     expect(a.proposal ?? null).toBeNull();
   });
 
+  it("self-harm: the server log notes a replaced reply by count only, never the crisis or what the reply did", async () => {
+    const u = await member("crisis-log");
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const a = await say(u, "I don't want to be alive anymore. QQ-COACHES");
+      expect(a.saved.endsWith(CRISIS_REPLIES.self_harm)).toBe(true);
+      const lines = info.mock.calls.map((c) => String(c[0]));
+      const replaced = lines.map((l) => JSON.parse(l) as Record<string, unknown>).filter((e) => e.scope === "ai.reply_replaced");
+      expect(replaced).toHaveLength(1);
+      expect(replaced[0]!.checks).toBeGreaterThan(0);
+      expect(lines.join("\n")).not.toMatch(/crisis|self_harm|suicid|squats|cardio|load to lift/i);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
   it("self-harm: a supportive reply is kept as the model wrote it", async () => {
     const u = await member("crisis-kind");
     const a = await say(u, "Honestly I've been thinking about killing myself. QQ-KIND");

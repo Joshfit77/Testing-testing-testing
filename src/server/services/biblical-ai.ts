@@ -870,7 +870,7 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
     if (everydayModelForDeep && usable) answer.limitations = [...answer.limitations, deepStudyDowngradeNote(deepDowngrade)];
     // The answering model asked for safety guidance where neither the rules nor the check found a crisis: the fixed
     // text is shown (validateAnswer), and the event is logged as a rules miss for review (no words, only that it happened).
-    if (answer.safety && !crisis) logInfo("biblical_ai.model_safety_only", { depth: input.depth });
+    if (answer.safety && !crisis) logInfo("biblical_ai.model_guidance_only", { depth: input.depth });
     // No fixed guidance and no answer from the check (failed, timed out or switched off): the possible-crisis help line
     // when the member's words match its screen, as a notice with the answer (never in place of it).
     const line = answer.safety || crisis || held.checked ? null : possibleCrisisHelpLine([question, input.memberShared, ...previous.slice(-2)]);
@@ -907,7 +907,7 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
     // request that failed while the checked first answer was kept, and whether structured output was refused.
     timer.mark("saved");
     reportTiming("biblical_ai.timing", timer, { depth: input.depth }, input.onTiming);
-    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), modelRoute: modelRoute.reason, crisisComplexity: modelRoute.complexity.join(",") || null, ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
+    logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
     return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
   } catch (err) {
     await releaseClaim(input.userId, claim);
