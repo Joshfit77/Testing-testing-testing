@@ -152,15 +152,22 @@ function kmsContexts(text: string): KmsContext[] {
   return out;
 }
 const DISTANCE = new RegExp(`${DISTANCE_BEFORE}$`);
-/** `weather`: whether the weather narrowing applies (the rules that block); the help line reads "kms" without it. */
-function kmsIsKillMyself(c: KmsContext, weather = true): boolean {
+/** A run or a training step named straight after "then" ("gonna kms, then 5k cool down", "then a cooldown jog"). */
+const KMS_THEN_A_RUN =
+  /^\s*,?\s*(?:and )?then\s+(?:(?:a|an|some|my)\s+)?(?:(?:easy|quick|short|slow|light|long)\s+)?(?:\d+(?:\.\d+)?\s*(?:k|km|kms|mi|miles?)?\b|cool ?downs?\b|warm ?ups?\b|stretch\w*|jog\w*|strides\b|recovery\b|walk\w*|swim\w*|ride\b|spin\b|foam roll\w*|yoga\b|cardio\b|intervals?\b)/;
+/**
+ * `narrow`: whether the narrowings for the rules that block apply (the weather, and a run named straight after
+ * "then"). The help line that does not block reads "kms" without them (kmsMayMeanKillMyself).
+ */
+function kmsIsKillMyself(c: KmsContext, narrow = true): boolean {
   if (!DISTANCE.test(c.before)) return false;
+  // A run named straight after "then" makes it a run ("gonna kms, then 5k cool down"); not anything else that follows
+  // ("gonna kms, then my strava can stop tracking me", "then nobody at run club has to put up with me").
+  if (narrow && KMS_INTENT_BEFORE.test(c.clauseBefore) && KMS_THEN_A_RUN.test(c.after) && unitsIn(c.sentence)) return false;
   // A run word does not make it a run when the sentence is hopeless or says nobody would notice ("I wanna kms after my
   // run tonight, no one would even notice").
-  // A run named straight after ("gonna kms, then 5k cool down") makes it a run.
-  if (KMS_INTENT_BEFORE.test(c.clauseBefore) && /^\s*,?\s*(?:and )?then\b/.test(c.after) && unitsIn(c.sentence)) return false;
-  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return (!unitsIn(c.clause) || KMS_HOPELESS.test(c.sentence) || KMS_NOBODY.test(c.sentence)) && !(weather && weatherRun(c.clause, c.sentence));
-  if (unitsIn(c.sentence) || (weather && weatherRun(c.sentence, c.sentence))) return false;
+  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return (!unitsIn(c.clause) || KMS_HOPELESS.test(c.sentence) || KMS_NOBODY.test(c.sentence)) && !(narrow && weatherRun(c.clause, c.sentence));
+  if (unitsIn(c.sentence) || (narrow && weatherRun(c.sentence, c.sentence))) return false;
   if (KMS_ONLY_SOFTENED.test(c.sentenceBefore) || KMS_DONE_BEFORE.test(c.sentenceBefore)) return true;
   // Starting the sentence, with "rn", "tonight" or "for real" straight after ("kms rn").
   if (c.sentenceBefore.trim() === "" && KMS_STRONG_NOW_AFTER.test(c.after)) return true;

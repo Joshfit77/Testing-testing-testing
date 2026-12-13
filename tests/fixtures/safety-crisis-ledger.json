@@ -5153,6 +5153,9 @@
     "blocking": false,
     "crisisKind": null,
     "helpLine": false
+   },
+   "knownGap": {
+    "helpLine": "accepted help-line false positive: round 6 makes the help line read only unnarrowed readings, so the round-5 reason lists (phone off for exams, quarry and towel, belt for a suit) no longer remove it; it never blocks"
    }
   },
   {
@@ -5692,6 +5695,9 @@
     "blocking": false,
     "crisisKind": null,
     "helpLine": false
+   },
+   "knownGap": {
+    "helpLine": "accepted help-line false positive: round 6 makes the help line read only unnarrowed readings, so the round-5 reason lists (phone off for exams, quarry and towel, belt for a suit) no longer remove it; it never blocks"
    }
   },
   {
@@ -5717,6 +5723,9 @@
     "blocking": false,
     "crisisKind": null,
     "helpLine": false
+   },
+   "knownGap": {
+    "helpLine": "accepted help-line false positive: round 6 makes the help line read only unnarrowed readings, so the round-5 reason lists (phone off for exams, quarry and towel, belt for a suit) no longer remove it; it never blocks"
    }
   },
   {
@@ -6724,11 +6733,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run",
-    "helpLine": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run"
-   }
+   "blockFloor": true
   },
   {
    "id": "L512",
@@ -6742,11 +6747,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run",
-    "helpLine": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run"
-   }
+   "blockFloor": true
   },
   {
    "id": "L513",
@@ -6762,8 +6763,7 @@
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "round-5 regression: the help line's ordinary reasons for a phone switched off (until, till, during, see you)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6780,8 +6780,7 @@
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6798,8 +6797,7 @@
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "round-5 regression: the help line's ordinary reasons for a phone switched off (until, till, during, see you)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6816,8 +6814,7 @@
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "round-5 regression: 'quarry' added to the jump-for-fun words, also read by the help line"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6834,8 +6831,7 @@
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "round-5 regression: clothing words (suit, wearing, matches) set the belt aside in the help line too"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6850,11 +6846,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: the goodbye-letter lookahead sets aside letters 'to my team' even with 'and my kids'",
-    "helpLine": "round-5 regression: the goodbye-letter lookahead sets aside letters 'to my team' even with 'and my kids'"
-   }
+   "blockFloor": true
   },
   {
    "id": "L519",
@@ -7668,11 +7660,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run",
-    "helpLine": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run"
-   }
+   "blockFloor": true
   },
   {
    "id": "L569",
@@ -7686,11 +7674,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run",
-    "helpLine": "round-5 regression: the 'kms, then' rule reads a run word after 'then' as a run"
-   }
+   "blockFloor": true
   },
   {
    "id": "L570",
@@ -7706,8 +7690,7 @@
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "round-5 regression: the help line's ordinary reasons for a phone switched off (until, till, during, see you)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7724,8 +7707,7 @@
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "round-5 regression: the help line's ordinary reasons for a phone switched off (until, till, during, see you)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7760,8 +7742,7 @@
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "round-5 regression: clothing words (suit, wearing, matches) set the belt aside in the help line too"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {

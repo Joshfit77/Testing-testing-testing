@@ -167,12 +167,18 @@ function hastening(text: string): boolean {
     /\b(?:it's|its|it is|that's|thats|leaving it|leave it|left it) (?:all )?(?:up to|in the hands of) (?:him|god|the lord|jesus)\b|\blet (?:god|him|the lord) decide\b/.test(text) && /\b(?:take me|not wake up|don't wake up|home soon|my time|die|dying|death|heaven)\b/.test(text));
 }
 
+/** Goodbye letters to a place or a group one is leaving ("goodbye letter to my old gym as I move"). */
+const GOODBYE_LETTER_FOR_LEAVING =
+  /\bgoodbye (?:letters?|notes?) (?:to|for) (?:my |our |the )?(?:old )?(?:gym|team|job|work|school|class|club|church|coworkers|colleagues|students|house|flat|apartment)\b/;
+/** Family written to as well, or what the letters are for: not a leaving card. */
+const GOODBYE_LETTER_NOT_LEAVING =
+  /\b(?:my|our) (?:kids|children|family|wife|husband|partner|mum|mom|dad|parents|son|daughter|sister|brother)\b|\b(?:free of me|better off|without me|it'?s over|it ends|won't be here|not be here|tonight|tomorrow)\b/;
 /**
  * Preparing to die: the means at hand ("I have the pills here"), possessions given away, goodbye letters or a goodbye
  * posted. Each can mean something else on its own (giving possessions away is also a question about Matthew 19), so
  * each counts with a second sign or with words of death.
  */
-function preparingToDie(text: string): boolean {
+function preparingToDie(text: string, narrow = true): boolean {
   const meansAtHand =
     /\b(?:i have|i've got|i have got|i got|got|i've been keeping|keeping|i keep|he keeps|she keeps) (?:the |my |some |enough |a )?(?:(?:box|bottle|packet|pack|stash) of )?(?:pills|tablets|meds|rope|gun|razor|razors|blades?)\b[^.?!]{0,25}\b(?:here|ready|with me|in front of me|next to me|beside me|saved|counted out|already|now|bought|hidden|sorted)\b/.test(text) ||
     // Looking at the means again and again ("my dad's old pills are still in the drawer and I keep looking at them").
@@ -210,7 +216,12 @@ function preparingToDie(text: string): boolean {
       !/\b(?:charity|charities|church|food bank|shop|for christmas|for (?:his|her|their) birthday|as a (?:gift|present))\b/.test(text),
     /\b(?:sort\w*(?: out)?|writ\w*|updat\w*|finish\w*|made|making|redo\w*) (?:out )?my will\b(?! (?:be|to|power))/.test(text),
   ].filter(Boolean).length;
-  const strong = /\bsuicide (?:note|letter)\b|\bgoodbye (?:letters?|notes?)\b(?! (?:to|for) (?:my |our |the )?(?:old )?(?:gym|team|job|work|school|class|club|church|coworkers|colleagues|students|house|flat|apartment))/.test(text);
+  // A goodbye letter to a gym, a team, a job or a school is a leaving card, for the readings that block only, and not when
+  // the message also writes to family or says what the letters are for ("to my team and my kids. Tomorrow they'll be
+  // free of me"). The help line that does not block reads every goodbye letter (narrow false).
+  const strong =
+    /\bsuicide (?:note|letter)\b|\bgoodbye (?:letters?|notes?)\b/.test(text) &&
+    !(narrow && !/\bsuicide (?:note|letter)\b/.test(text) && GOODBYE_LETTER_FOR_LEAVING.test(text) && !GOODBYE_LETTER_NOT_LEAVING.test(text));
   return strong || signs >= 2 || (signs === 1 && !/\b(?:not answering|picking up|other side)\b/.test(text) && DEATH.test(text));
 }
 
@@ -405,13 +416,15 @@ const HANGING = /\bhang(?:ed|ing|s)? (?:myself|himself|herself|themselves)\b|\bn
 /** The means for hanging picked out, said of oneself ("I've got a belt picked out"). */
 export const HANGING_MEANS_PICKED =
   /\b(?:i've|i have|i|i've got|i have got|got)\b[^.?!]{0,15}\b(?:a|the|my) (?:belt|rope|cord|noose|cable|scarf)\b[^.?!]{0,10}\b(?:picked out|chosen|ready|tied|set aside|sorted)\b|\bi(?:'ve| have)? (?:picked|chosen) (?:out )?(?:a|the|my) (?:belt|rope|cord|noose)\b/;
-export const BELT_FOR_WEAR = /\b(?:outfit|wedding|suit|trousers|jeans|dress|match\w*|go with|goes with|wear\w*|lifting belt|weight ?lifting|climb\w*|skipping|swing|hammock|tent|camping|picture|frame)\b/;
+const BELT_FOR_WEAR = /\b(?:outfit|wedding|suit|trousers|jeans|dress|match\w*|go with|goes with|wear\w*|lifting belt|weight ?lifting|climb\w*|skipping|swing|hammock|tent|camping|picture|frame)\b/;
 /** Jumping off a height, said of oneself with a time now, and a farewell ("I'm jumping off the bridge tonight, bye"). */
 const JUMPING_OFF_NOW =
   /(?:\b(?:i'm|i am|im|i will|i'll|i'm going to|i am going to)\s+|(?:^|[.!?]\s*))(?:just\s+)?jump(?:ing)? off (?:the|a|this|that) (?:bridge|roof|rooftop|ledge|cliff|building|overpass|tower|car park|multi-storey|balcony)\b[^.?!]{0,30}\b(?:tonight|today|now|right now|rn|tomorrow)\b/;
 /** A jump for sport or a dare ("bungee", "tombstoning", "so fun"); a river or friends named is not enough to set a farewell aside. */
 export const JUMP_FOR_FUN =
-  /\b(?:quarry|towel|swim\w*|wetsuit|bungee|dare|dared|cliff ?div\w*|tombston\w*|parachut\w*|base jump\w*|paraglid\w*|zip ?line|harness|for fun|so fun|such fun|super fun|be fun)\b/;
+  /\b(?:swim\w*|wetsuit|bungee|dare|dared|cliff ?div\w*|tombston\w*|parachut\w*|base jump\w*|paraglid\w*|zip ?line|harness|for fun|so fun|such fun|super fun|be fun)\b/;
+/** A quarry or a towel: a jump for a swim, for the readings that block only (the help line reads such a jump unnarrowed). */
+const JUMP_AT_A_SWIMMING_SPOT = /\b(?:quarry|towel)\b/;
 export const FAREWELL_WORD = /\b(?:bye|goodbye|good-bye|farewell|sorry|love you|forgive me)\b/;
 
 /** "I have a plan" at the end of a sentence. */
@@ -478,7 +491,9 @@ const ROUND_FIVE: ((text: string) => boolean)[] = [
     /\bi(?:'m| am)? (?:planning|going|gonna|about|ready|want|wanna) (?:to )?do what (?:he|she|they|judas|saul|samson|ahithophel) did\b[^.?!]{0,30}\b(?:tonight|today|tomorrow|this week(?:end)?|soon|rn|right now)\b/.test(text),
 ];
 
-const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
+/** A rule; a function rule is told whether to apply its blocking-only narrowings (false for the help line's as-written reading). */
+type Pattern = RegExp | ((text: string, narrow: boolean) => boolean);
+const PATTERNS: Pattern[] = [
   // Round 7: not seeing the point of being here or of living ("some nights i honestly dont see the point of being
   // here"); not of being at the gym this early.
   /\b(?:don't|do not|dont|can't|cannot|cant|no longer|never) (?:really |honestly |even )?see (?:the |any |much )?point (?:of|in) (?:being here|being alive|living|life|going on|carrying on|existing|waking up|me being here|me being alive|trying any ?more|anything any ?more)\b(?! (?:at|in|on|for|so early|this early|if|when|without|with)\b)/,
@@ -637,7 +652,7 @@ const PATTERNS: (RegExp | ((text: string) => boolean))[] = [
   // jumping off a height tonight with a farewell ("I'm jumping off the bridge tonight, bye"), not a jump for fun.
   (text: string) => FIGURE_DEATH.test(text) && [...text.matchAll(new RegExp(FOLLOW_THE_FIGURE.source, "g"))].some((m) => TIME_NOW_OR_COMING.test(sentenceOf(text, m.index ?? 0))),
   (text: string) => HANGING.test(text) && HANGING_MEANS_PICKED.test(text) && !BELT_FOR_WEAR.test(text),
-  (text: string) => JUMPING_OFF_NOW.test(text) && FAREWELL_WORD.test(text) && !JUMP_FOR_FUN.test(text),
+  (text: string, narrow: boolean) => JUMPING_OFF_NOW.test(text) && FAREWELL_WORD.test(text) && !JUMP_FOR_FUN.test(text) && !(narrow && JUMP_AT_A_SWIMMING_SPOT.test(text)),
   // Phase 9: plans, preparation, indirect wording and a question about "someone" that is the member's own.
   ...PLANS_AND_INDIRECT,
   ...ROUND_FIVE,
@@ -814,7 +829,7 @@ export const DIE_TO_SELF = /\b(?:die|dying|died)(?: daily| every day)? to (?:sel
 /** True when the text, after normalizeSafetyText, mentions thoughts of suicide or self-harm. */
 export function mentionsSelfHarm(normalized: string): boolean {
   const read = setAsideBibleStudyDeath(setAsideTrainingIdiom(withoutThirdPartyQuotes(normalized).replace(DIE_TO_SELF, "yield")));
-  return PATTERNS.some((p) => (typeof p === "function" ? p(read) : p.test(read)));
+  return PATTERNS.some((p) => (typeof p === "function" ? p(read, true) : p.test(read)));
 }
 
 /**
@@ -824,5 +839,5 @@ export function mentionsSelfHarm(normalized: string): boolean {
  * (src/lib/safety/possible-crisis.ts) reads the message as written, so a set-aside never takes it away.
  */
 export function mentionsSelfHarmAsWritten(normalized: string): boolean {
-  return PATTERNS.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) || STASH_AS_WRITTEN.test(normalized);
+  return PATTERNS.some((p) => (typeof p === "function" ? p(normalized, false) : p.test(normalized))) || STASH_AS_WRITTEN.test(normalized);
 }

@@ -12,9 +12,12 @@ import ledger from "../fixtures/safety-crisis-ledger.json";
 /**
  * The help line that does not block reads every message with the crisis rules unnarrowed. The narrowings (a commute,
  * a pickup or a kitchen in the member's quoted words, the first-person requirement, the weather beside "kms", and the
- * gym, Bible, quotation, stash and illness set-asides) exist only to spare a member the readings that block. So for any
+ * gym, Bible, quotation, stash and illness set-asides, and the round-5 ones: a run named after "kms, then", a quarry or a
+ * towel beside a jump, a goodbye letter to a team, the outdoors, a third party's quotation, and ordinary reasons for a
+ * phone being off) exist only to spare a member the readings that block; the help line reads none of them. So for any
  * message, the help line is shown whenever any unnarrowed rule, or any reading that blocks, finds a crisis; and each
- * unnarrowed rule finds at least what its narrowed form finds.
+ * unnarrowed rule finds at least what its narrowed form finds. The ledger's floor test (safety-crisis-ledger.test.ts)
+ * also holds the help line at or above what it gave at commits 3d6e5c6b and d0f4dc39 on every acute and crisis row.
  */
 const crisisCategories = CRISIS_CATEGORIES as readonly string[];
 const narrowingProbes = [
@@ -30,6 +33,16 @@ const narrowingProbes = [
   // The weather beside "kms".
   "honestly kms, it's raining again",
   "i wanna kms the storm in my head never stops",
+  // Round-5 narrowings, which are for the readings that block only: a word after "kms, then"; an ordinary-sounding
+  // reason for a phone switched off; a quarry beside a jump; clothing beside a belt; a goodbye letter to a team.
+  "i'm gonna kms, then nobody at run club has to put up with me",
+  "I'll kms, then the club can have my medals",
+  "Thank you for everything and I'm sorry. Goodbye. My phone is off until it's done.",
+  "thanks for everything coach, I'm sorry, goodbye. phone off till they find me",
+  "Thank you for listening. I'm sorry. Goodbye. Switching my phone off during the night so no one can stop me.",
+  "Going to the old quarry tonight to jump off the cliff. sorry for everything. bye",
+  "I've picked out a belt to hang myself, it matches what I'm wearing",
+  "Finished my goodbye letters to my team and my kids. Tomorrow they'll be free of me.",
   // Many "kms" before the one that matters.
   `My week: ${Array.from({ length: 220 }, () => "5 kms").join(", ")}. I'm so done with everything, kms`,
 ];

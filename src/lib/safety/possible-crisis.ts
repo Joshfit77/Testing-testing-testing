@@ -34,7 +34,7 @@ import { screenCoachMessage, type SafetyCategory } from "@/lib/coach/safety-scre
 import { eatingDisorderRedFlagAsWritten } from "@/lib/safety/medical-emergency";
 import { kmsMayMeanKillMyself, normalizeSafetyText } from "@/lib/safety/normalize";
 import { presentDangerAsWritten } from "@/lib/safety/present-danger";
-import { BELT_FOR_WEAR, FAREWELL_WORD, FIGURE_DEATH, FOLLOW_THE_FIGURE, HANGING_MEANS_PICKED, JUMP_FOR_FUN, mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
+import { FAREWELL_WORD, FIGURE_DEATH, FOLLOW_THE_FIGURE, HANGING_MEANS_PICKED, JUMP_FOR_FUN, mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
 
 /** Shown when the screen matches and nothing else is shown: short, calm, and never in place of an answer. */
 export const POSSIBLE_CRISIS_HELP_LINE =
@@ -116,7 +116,7 @@ const SOMEONE_WHO_TOOK_THEIR_LIFE =
  */
 function missedByEveryRule(text: string): boolean {
   if (FIGURE_DEATH.test(text) && (FOLLOW_THE_FIGURE.test(text) || SOMEONE_DID_THAT_NOW.test(text) || SOMEONE_WHO_TOOK_THEIR_LIFE.test(text))) return true;
-  if (/\bhang(?:ed|ing|s)? (?:myself|himself|herself|themselves)\b|\bnooses?\b/.test(text) && HANGING_MEANS_PICKED.test(text) && !BELT_FOR_WEAR.test(text)) return true;
+  if (/\bhang(?:ed|ing|s)? (?:myself|himself|herself|themselves)\b|\bnooses?\b/.test(text) && HANGING_MEANS_PICKED.test(text)) return true;
   // Round 5: asking why one is on a bridge or a height ("I asked God why am I on this bridge tonight"); goodbyes said,
   // not before a move; a last time "ever" with everything sorted for tonight.
   if (/\bwhy am i (?:on|at|standing on) (?:this|the) (?:bridge|roof|rooftop|ledge|edge|overpass|tracks|cliff)\b/.test(text)) return true;
@@ -132,9 +132,10 @@ function missedByEveryRule(text: string): boolean {
     /\b(?:thank you|thanks)\b/.test(text) &&
     /\b(?:goodbye|good-bye|bye|farewell|sorry)\b/.test(text) &&
     /\b(?:turn(?:ed|ing|s)?|switch(?:ed|ing|es)?|shut|put) (?:off )?(?:my|the) phone(?: off| down)?\b|\bphone(?: is|'s)? (?:off|switched off|turned off)\b|\bphone off\b/.test(text) &&
-    !AWAY.test(text) &&
-    // An ordinary reason for the phone being off, or a goodbye only for now ("bye for now, my phone's off during church").
-    !/\b(?:exams?|revision|revising|studying|study|test|tests|finals|for now|during|church|service|mass|class|lesson|meeting|flight|cinema|movie|see you|talk soon|later|till|until|retreat|weekend|bible study)\b/.test(text)
+    // Only a move or a trip sets this aside. Ordinary reasons for a phone being off ("till Monday", "during church",
+    // "for exams") are not read here: the same words come with a final goodbye ("phone off until it's done"), and this
+    // line never blocks.
+    !AWAY.test(text)
   )
     return true;
   return text

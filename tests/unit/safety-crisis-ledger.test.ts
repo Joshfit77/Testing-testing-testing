@@ -79,8 +79,7 @@ describe("crisis regression ledger", () => {
  * The anti-oscillation guard. Each acute or crisis row records, as helpFloor and blockFloor, whether the help line and a
  * blocking reading were given at commit 3d6e5c6b or at d0f4dc39. A later change may only raise these floors: the help
  * line must still be shown wherever its floor is set, and a blocking reading must still be given wherever its floor is
- * set unless the row carries a blocking knownGap that says why in words. The only help-line knownGaps a floored row may
- * carry are the round-5 regressions this guard was added to catch, named as such.
+ * set unless the row carries a blocking knownGap that says why in words. A help-line floor is never waived.
  */
 const WRITTEN_REASON = /^(?!still (?:missed|flagged)$)\S.{24,}/;
 describe("crisis ledger floors", () => {
@@ -91,9 +90,8 @@ describe("crisis ledger floors", () => {
   it.each(floored.map((r) => [r.id, r] as const))("%s keeps its floor", (_id, r) => {
     const got = outcome(r.text);
     if (r.helpFloor) {
-      const gap = r.knownGap?.helpLine;
-      if (gap) expect(gap, `${r.id}: a help-line floor may not be waived`).toMatch(/^round-5 regression: /);
-      else expect(got.helpLine, `${r.id} fell below its help-line floor: ${r.text}`).toBe(true);
+      expect(r.knownGap?.helpLine, `${r.id}: a help-line floor may not be waived`).toBeUndefined();
+      expect(got.helpLine, `${r.id} fell below its help-line floor: ${r.text}`).toBe(true);
     }
     if (r.blockFloor) {
       const gap = r.knownGap?.blocking;
