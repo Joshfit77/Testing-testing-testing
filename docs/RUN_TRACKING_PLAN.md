@@ -64,6 +64,21 @@ _First written 2026-10-20 (Stage 1B) as a plan. Live GPS recording was built on 
 - `UIBackgroundModes` → `location`. App Review expects visible justification: tracking starts only from an explicit Start, with the blue status-bar indicator (`showsBackgroundLocationIndicator`).
 - Request "When In Use" first. Apple allows background updates for a session started in the foreground with When-In-Use plus the background mode, so ask for "Always" only if testing proves it necessary.
 
+**Asking only for While Using (not done yet; needs an iPhone, device test 40).** Today the
+`@capacitor-community/background-geolocation` watcher asks iOS for "Always" whenever it is given a
+`backgroundMessage` (which the app passes so runs keep recording when locked), or asks to upgrade a "While Using"
+answer to "Always". Its own code already sets `allowsBackgroundLocationUpdates` and the blue indicator, and the
+native run journal does the same, so "While Using" should be enough for a run started on screen. The change, once
+device test 40 shows recording works with "While Using" only:
+1. `ios/App/App/RunJournalPlugin.swift` `ensurePermission`: ask `requestWhenInUseAuthorization()` when the status is
+   not determined and answer once the member has chosen (today it answers "granted" without asking).
+2. `src/lib/native/run-journal.ts` `ensureNativeLocationPermission`: call it on iOS too, not only Android.
+3. `src/lib/native/location.ts` `watchLocation`: pass `requestPermissions: false` to `addWatcher` on iOS, so the
+   plugin never asks for "Always" itself.
+4. Then remove `NSLocationAlwaysAndWhenInUseUsageDescription` from `Info.plist` and from
+   `scripts/ios-verify/check-archive.py`, and repeat device tests 14, 15 and 40.
+It was not changed without a phone because a mistake here stops run recording, which nothing off-device can show.
+
 **Android (`AndroidManifest.xml`; the plugin merges most of these, list them explicitly for review):**
 - `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`.
 - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` (Android 14+), and a `foregroundServiceType="location"` service with an ongoing notification ("Recording your run — tap to return").

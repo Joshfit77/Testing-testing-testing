@@ -107,7 +107,9 @@ CAP_ALLOW_CLEARTEXT=true` (local testing only).
   - bundle ID, version and build number;
   - arm64;
   - permission texts, privacy manifest and icon;
-  - HTTPS only, and the offline page.
+  - HTTPS only, and the offline page;
+  - the web view can't be inspected from a connected computer (no `CAPACITOR_DEBUG` in the archived Info.plist, no
+    `webContentsDebuggingEnabled` in `capacitor.config.json`).
 - **app-in-simulator**: builds and serves the full web app on the build Mac, points the iPhone app at it, opens it
   once in an iPhone simulator (the first launch after installing is slow on CI), waits for the machine to settle,
   then runs XCUITest (`scripts/ios-verify`): a fresh launch left alone is filmed, Enter Narrow Gate is pressed
@@ -153,6 +155,23 @@ those delays:
 Signed-in screens (tabs, workouts, Food IQ, AI coach, GPS) are covered by the full browser suite
 (`npx playwright test`) against a local Supabase; Apple Health, background GPS and the camera scanner need a
 physical iPhone.
+
+## Locking the Swift packages (one step on a Mac, for the developer handoff)
+
+The iPhone app's Swift packages (Capacitor and the RevenueCat plugin's packages, through
+`ios/App/CapApp-SPM/Package.swift`) are fetched at build time from their version tags, and no `Package.resolved`
+is committed yet, so a moved tag or a new version of an indirect package could change what is signed without any
+change in this repository. Creating the file needs Xcode, so it is a developer step:
+
+1. On a Mac with the Xcode version the workflow uses, after `npm ci` and `npx cap sync ios`, run
+   `xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App`.
+2. Commit the `Package.resolved` it writes (under `ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`;
+   commit any other `Package.resolved` the command reports too), after checking that every version in it is the one
+   expected (Capacitor's `capacitor-swift-pm` at the exact version in `CapApp-SPM/Package.swift`).
+3. Then make the `ios.yml` package-fetch steps use only that file: add `-onlyUsePackageVersionsFromResolvedFile` to
+   the `xcodebuild -resolvePackageDependencies` commands (the archive steps already pass
+   `-disableAutomaticPackageResolution`), so a build fails instead of silently resolving something new.
+4. After each Capacitor or RevenueCat upgrade, repeat step 1 and commit the updated file with the upgrade.
 
 ## Before inviting external testers
 

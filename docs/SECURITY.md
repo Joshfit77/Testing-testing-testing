@@ -86,6 +86,19 @@ Pre-launch review (2026-11-01): findings, fixes, test evidence and the launch ve
   phone's settings, for when they're added.
 - A deleted user's access token is a signed JWT that stays valid until it expires (up to 1 hour). The server always
   re-checks the user with Supabase Auth, and their rows are gone, so it can't read anything.
+- Frames from other sites in the phone app. The app shell's native features (Capacitor's bridge, and on Android its
+  cookie interface) answer messages from every frame in the web view, not only the app's own page. So inside the
+  app no YouTube or Vimeo player is drawn: `src/components/train/embedded-video.tsx` shows a link that opens the
+  phone's browser, and a unit test fails if any other `<iframe>` appears in `src/`. The one frame left is the
+  Cloudflare Turnstile bot check on the sign-in, sign-up, password-reset and delete-account forms, and only once
+  CAPTCHA protection is switched on (it is off until `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set). It stays in the app
+  because Supabase refuses those requests without its token. If that frame should ever be removed from the app too,
+  the options are a patched Capacitor that ignores messages from frames other than the app's own page, or a bot
+  check that runs outside the web view. Capacitor's native HTTP and cookie plugins are switched off in
+  `capacitor.config.ts` (nothing uses them). The Android legacy bridge stays on for background GPS (see
+  `capacitor.config.ts` and ANDROID_DEVICE_TESTING 17).
+- The downloadable test APK (`android-apk.yml`) is a debug build of the offline edition, so its web view can be
+  inspected over USB. It has no accounts or server session; it holds only what was entered on that phone.
 
 ## Launch-readiness review (23 October 2026, branch `claude/sharp-cray-8y0uuv`)
 

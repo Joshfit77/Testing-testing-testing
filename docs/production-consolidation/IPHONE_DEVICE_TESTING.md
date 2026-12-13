@@ -66,6 +66,10 @@ Mark a test passed **only** after doing it on a real device. Use a TestFlight bu
 | 34 | Safe areas | iPhone with Dynamic Island; iPad if supported (portrait and landscape) | Nothing under the notch, home indicator or status bar |
 | 35 | Notification tap, app closed | Tap a reminder notification | Opens the right screen, not Home |
 | 36 | Long background | Leave the app 24 h, return, log a set | Works, or a clear sign-in prompt with the draft kept |
+| 37 | Exercise video in the app (added 2026-12-13) | Open an exercise that has a published YouTube or Vimeo video. Then open the same exercise in Safari on the website | In the app: no player inside the page, a "Watch on YouTube" (or Vimeo) link instead; it opens Safari or the YouTube app on that video, and returning to the app shows the exercise page. On the website: the player is embedded as before |
+| 38 | Faith reminders on the lock screen (added 2026-12-13) | Settings → Notifications → Show Previews: Always. Turn on a Faith reminder 2 minutes ahead; lock the phone. Then Profile → Notifications → Faith → turn on "Show what each Faith reminder is about" and repeat | First: the lock screen shows only "Your reminder / A reminder you set is ready. Tap to open."; tapping opens the right Faith screen. Second: the reminder's own title (for example "Bible reading") |
+| 39 | Store build not inspectable (added 2026-12-13) | Connect the iPhone with the TestFlight build to a Mac; open Safari → Develop → the iPhone | The app's web view is **not** listed (a Debug build run from Xcode is listed, which is expected) |
+| 40 | Location: which prompts iOS shows (added 2026-12-13) | Fresh install; start the first run; choose "Allow While Using App"; record 5 minutes with the screen locked; finish | Record whether iOS later offers "Change to Always Allow". Today it is expected (the location plugin asks for Always when a run records in the background); the route must be complete either way. If the run records fully with only "While Using", the planned change in `docs/RUN_TRACKING_PLAN.md` ("Asking only for While Using") can be made |
 
 ## Accessibility: VoiceOver and larger text
 

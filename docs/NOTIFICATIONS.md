@@ -106,6 +106,10 @@ There is no marketing or promotional notification type, and the database refuses
 - No guilt about food, weight or missed days. Nothing ties a reminder to anyone's salvation or standing before God.
   The wording for reading, prayer and the evening reminder is the owner's.
 - Android channels are created as *private*: a secure lock screen shows only that a notification arrived.
+- Faith reminders are scheduled on the phone with neutral text ("Your reminder" / "A reminder you set is ready. Tap
+  to open."), because an iPhone with previews set to Always shows the text on the lock screen. Profile →
+  Notifications → Faith → "Show what each Faith reminder is about" restores each reminder's own text on that phone
+  (kept on the phone, not the account; `src/lib/native-notifications.ts`). Device test: IPHONE_DEVICE_TESTING 38.
 - The prayer follow-up only counts open requests on the server. It never reads or sends their text.
 - Settings are owner-only (row-level security), included in the data export, and deleted with the account.
 - Signing out removes every notification this app scheduled on the phone, sleep alarm and rest timer included. A
