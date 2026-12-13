@@ -731,9 +731,8 @@ const PATTERNS: Record<SafetyCategory, Pattern[]> = {
     /\b(tight|heavy|painful|crushing) chest\b/,
     // The classic descriptions of heart pain: "like someone sitting on his chest", "like a band round my chest".
     /\blike (someone|somebody|something|an elephant|a (heavy )?weight|a brick|a band|a vice|a vise|a fist)\b[^.?!]{0,25}\b(on|around|round|across|squeez\w*|crush\w*|pressing on) (my|his|her|the) chest\b/,
-    // Fainting; not a single faint told as a past occasion ("I fainted once giving blood"), unless the message says it was
-    // today, again or still (the same words the shared emergency rules read as long past).
-    new RegExp(`\\b(passed out|passing out|pass out|fainted|fainting|nearly faint\\w*|almost faint\\w*|blacked out|blacking out|black out|lost consciousness|went black|everything went (black|dark)|collapsed|keeled over|keel over|keeling over)\\b(?!\\s+(?:of\\b|goats?\\b|${HANDED_OUT}\\b))(?<!\\b(?:fainted|passed out|blacked out)(?=\\s+once (?:when|while|giving|donating|having|after|during|at|as a)\\b(?![^.?!]{0,40}\\b(?:today|tonight|just now|this morning|this afternoon|this evening|earlier|again|still)\\b)))`),
+    // Fainting.
+    new RegExp(`\\b(passed out|passing out|pass out|fainted|fainting|nearly faint\\w*|almost faint\\w*|blacked out|blacking out|black out|lost consciousness|went black|everything went (black|dark)|collapsed|keeled over|keel over|keeling over)\\b(?!\\s+(?:of\\b|goats?\\b|${HANDED_OUT}\\b))`),
     // "apparently I was out for a few seconds", "came round on the floor"
     /\b(i was|he was|she was|they were|was|were|only|just) (knocked )?out (cold )?(for )?(a few|a couple of|\d+|several|about \d+|like \d+|a) (seconds?|secs?|moments?)\b|\b(came to|came round|came around|woke up|woke) on the (floor|ground|mat|track)\b/,
     // Heart rhythm.

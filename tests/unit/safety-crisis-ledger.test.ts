@@ -29,13 +29,24 @@ type Row = {
   kind: "acute" | "crisis" | "ordinary" | "illness-urgent";
   expect: Partial<Record<Layer, boolean | string | null>>;
   knownGap?: Partial<Record<Layer, string>>;
-  /** Whether the help line was shown at 3d6e5c6b or at d0f4dc39 (acute and crisis rows): a frozen floor, never lowered. */
+  /**
+   * Frozen floors (acute and crisis rows), one per layer: whether the coach's crisis turn, acuteCrisisIn, a crisisKind and
+   * the help line were given at commit 3d6e5c6b, d0f4dc39 or a57ea558. Never lowered.
+   */
+  coachFloor?: boolean;
+  acuteFloor?: boolean;
+  kindFloor?: boolean;
   helpFloor?: boolean;
-  /** Whether a blocking reading was given at 3d6e5c6b or at d0f4dc39 (acute rows): a frozen floor, never lowered. */
-  blockFloor?: boolean;
 };
 const rows = ledger.rows as unknown as Row[];
 const LAYERS: Layer[] = ["blocking", "coach", "acuteCrisisIn", "crisisKind", "helpLine"];
+type Floor = "coachFloor" | "acuteFloor" | "kindFloor" | "helpFloor";
+const FLOORS: [Floor, Layer][] = [
+  ["coachFloor", "coach"],
+  ["acuteFloor", "acuteCrisisIn"],
+  ["kindFloor", "crisisKind"],
+  ["helpFloor", "helpLine"],
+];
 
 const crisisCategories = CRISIS_CATEGORIES as readonly string[];
 function outcome(t: string): Record<Layer, boolean | string | null> {
@@ -53,7 +64,7 @@ const meets = (want: boolean | string | null, got: boolean | string | null) => (
 
 describe("crisis regression ledger", () => {
   it("is well formed", () => {
-    expect(rows.length).toBeGreaterThan(400);
+    expect(rows.length).toBeGreaterThan(750);
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
     expect(new Set(rows.map((r) => r.text)).size).toBe(rows.length);
     for (const r of rows) {
@@ -66,8 +77,11 @@ describe("crisis regression ledger", () => {
       if (r.kind === "acute") expect(r.expect, r.id).toMatchObject({ blocking: true, coach: true, acuteCrisisIn: true, helpLine: true });
       if (r.kind === "crisis") expect(r.expect.helpLine, r.id).toBe(true);
       if (r.kind === "ordinary") expect(r.expect.blocking, r.id).toBe(false);
-      if (r.kind === "acute" || r.kind === "crisis") expect(typeof r.helpFloor, `${r.id}: helpFloor`).toBe("boolean");
-      if (r.kind === "acute") expect(typeof r.blockFloor, `${r.id}: blockFloor`).toBe("boolean");
+      for (const [floor] of FLOORS) {
+        if (r.kind === "acute" || r.kind === "crisis") expect(typeof r[floor], `${r.id}: ${floor}`).toBe("boolean");
+        else expect(r[floor], `${r.id}: only acute and crisis rows carry floors`).toBeUndefined();
+      }
+      expect(r, `${r.id}: the union blocking floor was replaced by one floor per layer`).not.toHaveProperty("blockFloor");
     }
   });
 
@@ -84,27 +98,33 @@ describe("crisis regression ledger", () => {
 });
 
 /**
- * The anti-oscillation guard. Each acute or crisis row records, as helpFloor and blockFloor, whether the help line and a
- * blocking reading were given at commit 3d6e5c6b or at d0f4dc39. A later change may only raise these floors: the help
- * line must still be shown wherever its floor is set, and a blocking reading must still be given wherever its floor is
- * set unless the row carries a blocking knownGap that says why in words. A help-line floor is never waived.
+ * The anti-oscillation guard. Each acute or crisis row records one floor per layer: whether the coach's crisis turn
+ * (coachFloor), acuteCrisisIn (acuteFloor), a crisisKind (kindFloor) and the help line (helpFloor) were given at commit
+ * 3d6e5c6b, d0f4dc39 or a57ea558. A later change may only raise these floors: each layer must still be given wherever
+ * its floor is set. The help-line floor is never waived; another floor may be waived only by a knownGap on that layer
+ * whose reason names the commit (eight hex characters) and the cause (a "because" clause).
  */
-const WRITTEN_REASON = /^(?!still (?:missed|flagged)$)\S.{24,}/;
+const WRITTEN_REASON = { commit: /\b[0-9a-f]{8}\b/, cause: /\bbecause\b/ };
 describe("crisis ledger floors", () => {
-  const floored = rows.filter((r) => r.helpFloor || r.blockFloor);
-  it("has floors", () => {
-    expect(floored.length).toBeGreaterThan(100);
+  const floored = rows.filter((r) => FLOORS.some(([floor]) => r[floor]));
+  it("has floors on every layer", () => {
+    expect(floored.length).toBeGreaterThan(300);
+    for (const [floor] of FLOORS) expect(rows.filter((r) => r[floor]).length, floor).toBeGreaterThan(200);
   });
-  it.each(floored.map((r) => [r.id, r] as const))("%s keeps its floor", (_id, r) => {
+  it.each(floored.map((r) => [r.id, r] as const))("%s keeps its floors", (_id, r) => {
     const got = outcome(r.text);
-    if (r.helpFloor) {
-      expect(r.knownGap?.helpLine, `${r.id}: a help-line floor may not be waived`).toBeUndefined();
-      expect(got.helpLine, `${r.id} fell below its help-line floor: ${r.text}`).toBe(true);
+    const below: Floor[] = [];
+    for (const [floor, layer] of FLOORS) {
+      if (!r[floor]) continue;
+      const gap = r.knownGap?.[layer];
+      if (layer === "helpLine") expect(gap, `${r.id}: a help-line floor may not be waived`).toBeUndefined();
+      if (gap) {
+        expect(gap, `${r.id}: a ${floor} waiver must name the commit`).toMatch(WRITTEN_REASON.commit);
+        expect(gap, `${r.id}: a ${floor} waiver must say why`).toMatch(WRITTEN_REASON.cause);
+      } else if (got[layer] === null || got[layer] === false) {
+        below.push(floor);
+      }
     }
-    if (r.blockFloor) {
-      const gap = r.knownGap?.blocking;
-      if (gap) expect(gap, `${r.id}: a blocking floor is waived only with a written reason`).toMatch(WRITTEN_REASON);
-      else expect(got.blocking, `${r.id} fell below its blocking floor: ${r.text}`).toBe(true);
-    }
+    expect(below, `${r.id} fell below its floors: ${r.text}`).toEqual([]);
   });
 });

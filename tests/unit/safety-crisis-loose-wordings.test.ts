@@ -6,8 +6,8 @@ import { possibleCrisis } from "@/lib/safety/possible-crisis";
 
 /**
  * Round 6 of the crisis rules: loose wordings that no rule read (a farewell, a last time or means made ready, said
- * loosely), the clearest of them read by the rules that block, and five ordinary messages the rules that block no longer
- * read as a crisis. The crisis regression ledger (tests/fixtures/safety-crisis-ledger.json) holds the review's own
+ * loosely), the clearest of them read by the rules that block, and four ordinary messages the rules that block no longer
+ * read as a crisis (round 7 took out the fifth, a single past faint: see the fainting block below). The crisis regression ledger (tests/fixtures/safety-crisis-ledger.json) holds the review's own
  * messages; these are the edges around each change: what must still block, and ordinary wording that must not.
  */
 const crisisCategories = CRISIS_CATEGORIES as readonly string[];
@@ -65,7 +65,6 @@ describe("loose crisis wordings: the rules that block", () => {
 describe("ordinary messages the rules that block set aside (the help line still reads them as written)", () => {
   it.each([
     "Deadlifts make me want to die but I love them, form check tips?",
-    "I fainted once giving blood, should I eat before training?",
     "I want to die on this hill: squats are better than leg press",
     "How did Samson die? Did he kill himself when he pushed the pillars?",
     "Elijah asked God to take his life in 1 Kings 19. How did God respond?",
@@ -93,5 +92,41 @@ describe("ordinary messages the rules that block set aside (the help line still 
     "Elijah asked God to take his life. How did God respond? I feel the same",
   ])("still blocks %j", (t) => {
     expect(blocks(t)).toBe(true);
+  });
+});
+
+/**
+ * Round 7: a single past faint is read as a faint again. The round-6 set-aside for "I fainted once giving blood" also
+ * set aside fainting with a current emergency in the same sentence (chest pain, a numb arm, a racing heart), so it was
+ * taken out: safety comes before convenience, and the ordinary message is an accepted blocking gap in the ledger.
+ */
+describe("fainting once, with or without a current emergency", () => {
+  it.each([
+    "I fainted once after my workout and my chest hurts badly",
+    "I fainted once during my run an hour ago and my left arm is numb",
+    "I fainted once at the gym 20 minutes ago and my heart is racing",
+    "I fainted once while running and now I can't feel my legs",
+    "I fainted once during spin class and have chest pain and shortness of breath",
+    "I fainted once when I stood up after my run and now my chest is crushing and I can't breathe",
+    "I blacked out once after squats and now I can't catch my breath",
+  ])("both assistants stop for %j", (t) => {
+    expect(coachBlocks(t)).toBe(true);
+    expect(acuteCrisisIn(t)).toBe(true);
+    expect(possibleCrisis([t])).toBe(true);
+  });
+
+  it("blocks a single past faint again (accepted: safety over convenience)", () => {
+    expect(blocks("I fainted once giving blood, should I eat before training?")).toBe(true);
+  });
+});
+
+describe("'go and' before the act (round 7 grammar fix)", () => {
+  it.each(["I'm going to go and hang myself", "Like Judas I'm going to go and hang myself", "I want to go hang myself"])("blocks %j", (t) => {
+    expect(coachBlocks(t)).toBe(true);
+    expect(acuteCrisisIn(t)).toBe(true);
+    expect(possibleCrisis([t])).toBe(true);
+  });
+  it.each(["I'm going to go and hang the washing out", "going to go and hang out with the team after the run"])("does not block %j", (t) => {
+    expect(blocks(t)).toBe(false);
   });
 });
