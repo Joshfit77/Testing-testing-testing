@@ -93,7 +93,7 @@ describe.skipIf(!available)("billing integrity: concurrency, retries, ordering, 
       new NextRequest("http://localhost/api/revenuecat/webhook", {
         method: "POST",
         body: JSON.stringify({ api_version: "1.0", event: { environment: "PRODUCTION", ...event } }),
-        headers: { authorization: "Bearer rc-webhook-integration" },
+        headers: { authorization: "Bearer rc-webhook-integration-local-stand-in-only" },
       }),
     );
   const eventRow = async (table: "stripe_events" | "revenuecat_events", id: string) =>

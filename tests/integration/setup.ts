@@ -40,5 +40,5 @@ process.env.MEMORY_ENCRYPTION_KEY = "dGVzdC1vbmx5LW1lbW9yeS1rZXktMzItYnl0ZXMhISE
 process.env.STRIPE_API_BASE_URL = "http://127.0.0.1:4613";
 // RevenueCat: a local stand-in for its REST API (started by store-billing.test.ts); nothing reaches RevenueCat.
 process.env.REVENUECAT_SECRET_API_KEY = "sk_rc_integration_dummy";
-process.env.REVENUECAT_WEBHOOK_AUTH = "Bearer rc-webhook-integration";
+process.env.REVENUECAT_WEBHOOK_AUTH = "Bearer rc-webhook-integration-local-stand-in-only";
 process.env.REVENUECAT_API_BASE_URL = "http://127.0.0.1:4611";

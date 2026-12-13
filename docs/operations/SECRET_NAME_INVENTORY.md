@@ -76,7 +76,7 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 
 | Name | Read by | Local | Staging | Production | Kind | Issued by | Rotation |
 |---|---|---|---|---|---|---|---|
-| `STRIPE_SECRET_KEY` | `src/server/env.ts` | opt (test key) | test key only, or blank | live key only with approval | **Secret** | Stripe → Developers → API keys (a restricted key is preferable) | Roll in Stripe, replace on the host, redeploy |
+| `STRIPE_SECRET_KEY` | `src/server/env.ts` | opt (test key) | test key only, or blank | live key only with approval (a production deployment ignores a test key and test-mode webhook events, so leave it blank until approval) | **Secret** | Stripe → Developers → API keys (a restricted key is preferable) | Roll in Stripe, replace on the host, redeploy |
 | `STRIPE_LIVE_APPROVED` | `src/server/env.ts`, `src/lib/demo/mode.ts`, `src/server/test-overrides.ts` | unset | **unset** | `true` only with the owner's approval | Setting (a gate) | Owner decision | — |
 | `STRIPE_WEBHOOK_SECRET` | `src/server/env.ts` | opt | req if Stripe test mode is on | req | **Secret** | Stripe → Webhooks → the endpoint's signing secret | Roll in Stripe (it allows an overlap period), replace on the host |
 | `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_YEARLY` | `src/server/env.ts` | opt | test prices | live prices ($24.99/month, $149.99/year; checkout refuses others) | Setting | Stripe → Products | Move old ids to `STRIPE_PRICE_PRO_LEGACY` when replacing |
@@ -84,7 +84,7 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 | `STRIPE_ALLOW_PROMOTION_CODES` | `src/server/services/billing.ts` | unset | unset | owner decision | Setting | — | — |
 | `STRIPE_API_BASE_URL` | `src/server/services/billing.ts` | tests only | **never** | **never** | Setting (tests) | — | — |
 | `REVENUECAT_SECRET_API_KEY` | `src/server/env.ts` | opt | opt | req for store purchases | **Secret** | RevenueCat → Project → API keys | Regenerate in RevenueCat, replace on the host |
-| `REVENUECAT_WEBHOOK_AUTH` | `src/server/env.ts` | opt | req with RevenueCat | req | **Secret** | Owner-generated, set on the RevenueCat webhook too | Change on the RevenueCat webhook and the host together (webhooks fail in between; the reconcile job repairs them) |
+| `REVENUECAT_WEBHOOK_AUTH` | `src/server/env.ts` | opt | req with RevenueCat | req | **Secret** | Owner-generated (`Bearer ` plus `openssl rand -hex 32`; under 32 characters after `Bearer ` is ignored and the webhook stays off), set on the RevenueCat webhook too | Change on the RevenueCat webhook and the host together (webhooks fail in between; the reconcile job repairs them) |
 | `REVENUECAT_PUBLIC_KEY_IOS`, `REVENUECAT_PUBLIC_KEY_ANDROID` | `src/server/env.ts` | opt | opt | req for store purchases | Public (sent to the app) | RevenueCat → API keys | — |
 | `REVENUECAT_ENTITLEMENT_PRO`, `REVENUECAT_ENTITLEMENT_PLUS`, `REVENUECAT_PRODUCTS_PRO_MONTHLY`, `REVENUECAT_PRODUCTS_PRO_YEARLY`, `REVENUECAT_PRODUCTS_PLUS_MONTHLY`, `REVENUECAT_PRODUCTS_PLUS_YEARLY` | `src/server/env.ts`, `src/server/services/store-billing.ts` | defaults | defaults | must match the store products | Setting | App Store Connect / Play Console / RevenueCat | — |
 | `REVENUECAT_ALLOW_SANDBOX` | `src/server/env.ts` | opt | `true` or `false` with the tester allow-list | **`false`** | Setting (a gate) | Owner decision | — |

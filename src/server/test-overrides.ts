@@ -9,6 +9,9 @@ import { isProductionDeployment } from "@/lib/deployment";
  * Rules:
  * - A stand-in address is honoured only when it points at this machine (localhost, 127.0.0.1, ::1). Anything else is
  *   ignored and the real service is used. Open Food Facts may also use an https mirror, which carries no secret.
+ * - A production deployment (src/lib/deployment.ts) honours no stand-in for a service that is sent a secret key
+ *   (Stripe, RevenueCat, the AI provider): on production something listening on this machine is not a test double,
+ *   and it would receive the secret key over plain HTTP and decide what members own.
  * - AUTH_RATE_LIMIT_SCALE (raises sign-in limits for test runs) is ignored on a production or real-money deployment
  *   and is capped at 100 elsewhere.
  */
@@ -26,8 +29,12 @@ export function isLoopbackUrl(raw: string | undefined): boolean {
   }
 }
 
-/** A test stand-in base URL, or null (use the real service) when unset or not on this machine. */
-export function localStandIn(raw: string | undefined): string | null {
+/**
+ * A test stand-in base URL, or null (use the real service) when unset, not on this machine, or on a production
+ * deployment.
+ */
+export function localStandIn(raw: string | undefined, env: Record<string, string | undefined> = process.env): string | null {
+  if (isProductionDeployment(env)) return null;
   return isLoopbackUrl(raw) ? raw!.replace(/\/+$/, "") : null;
 }
 
@@ -64,5 +71,5 @@ export function openFoodFactsOrigin(raw: string | undefined = process.env.OFF_AP
  */
 export function anthropicBaseUrl(raw: string | undefined = process.env.ANTHROPIC_BASE_URL, env: Record<string, string | undefined> = process.env): string {
   if (isProductionDeployment(env)) return "https://api.anthropic.com";
-  return localStandIn(raw) ?? "https://api.anthropic.com";
+  return localStandIn(raw, env) ?? "https://api.anthropic.com";
 }

@@ -15,6 +15,13 @@ describe("test-only overrides never reach another host in production", () => {
     expect(isLoopbackUrl("ftp://localhost")).toBe(false);
   });
 
+  it("a production deployment never uses a payment stand-in, even on this machine", () => {
+    expect(localStandIn("http://127.0.0.1:4613", { NGF_DEPLOYMENT: "production" })).toBeNull();
+    expect(localStandIn("http://localhost:4611", { VERCEL_ENV: "production" })).toBeNull();
+    expect(localStandIn("http://127.0.0.1:4613", { STRIPE_LIVE_APPROVED: "true" })).toBeNull();
+    expect(localStandIn("http://127.0.0.1:4613", { NGF_DEPLOYMENT: "staging" })).toBe("http://127.0.0.1:4613");
+  });
+
   it("the AI client always gets an explicit base URL, so the SDK can't read a remote one from the environment", () => {
     expect(anthropicBaseUrl("http://127.0.0.1:4777")).toBe("http://127.0.0.1:4777");
     expect(anthropicBaseUrl("https://attacker.example")).toBe("https://api.anthropic.com");

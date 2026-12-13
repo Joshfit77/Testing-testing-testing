@@ -14,28 +14,55 @@ function listEnv(raw: string | undefined): string[] {
 /**
  * Live Stripe keys stay switched off until the owner approves real charges with STRIPE_LIVE_APPROVED=true; until
  * then checkout and the webhook behave as unconfigured, so a test or TestFlight deployment can't take real money.
- * Test keys (sk_test_) always work.
+ * Test keys (sk_test_ / rk_test_) work on staging, preview and development deployments only: a production deployment
+ * (src/lib/deployment.ts) ignores them, because Stripe's test cards would otherwise unlock Pro there for free.
  */
 /** True for a live-mode Stripe key (secret or restricted); test keys start sk_test_ / rk_test_. */
 export const isLiveStripeKey = (key: string) => /^(sk|rk)_live_/.test(key);
+
+/**
+ * A production deployment (Vercel production, NGF_DEPLOYMENT=production, or approved for real Stripe charges) is
+ * production: there, blanket acceptance of free sandbox / Test Store purchases is ignored (anyone with a TestFlight
+ * build could otherwise get Pro), and so is a Stripe test-mode key. Individual App Review and TestFlight accounts use
+ * the per-account sandbox tester list (migration 052) instead.
+ */
+const realMoneyDeployment = isProductionDeployment();
 
 function stripeSecretKey(raw: string | undefined): string {
   // A demo deployment (DEMO_MODE=true) never takes payments, whatever keys it was given.
   if (demoModeOn()) return "";
   const key = raw ?? "";
-  return isLiveStripeKey(key) && process.env.STRIPE_LIVE_APPROVED !== "true" ? "" : key;
+  if (!key) return "";
+  if (!isLiveStripeKey(key)) {
+    if (!realMoneyDeployment) return key;
+    // The key itself is never printed.
+    console.warn("STRIPE_SECRET_KEY is a test-mode Stripe key and is ignored on a production deployment; web checkout and the Stripe webhook stay off.");
+    return "";
+  }
+  return process.env.STRIPE_LIVE_APPROVED === "true" ? key : "";
 }
 
 /**
- * A production deployment (Vercel production, or approved for real Stripe charges) is production: there, blanket acceptance of free sandbox / Test Store
- * purchases is ignored (anyone with a TestFlight build could otherwise get Pro). Individual App Review and TestFlight
- * accounts use the per-account sandbox tester list (migration 052) instead.
+ * The RevenueCat webhook's Authorization value must be at least this long, not counting a leading "Bearer ", so it
+ * can't be guessed (generate it with `openssl rand -hex 32`). A shorter value leaves the webhook switched off.
  */
-const realMoneyDeployment = isProductionDeployment();
+export const REVENUECAT_WEBHOOK_AUTH_MIN_CHARS = 32;
+
+export function revenueCatWebhookAuthStrongEnough(value: string): boolean {
+  return value.replace(/^bearer\s+/i, "").trim().length >= REVENUECAT_WEBHOOK_AUTH_MIN_CHARS;
+}
 
 /** Store-billing secrets are ignored in a demo deployment, so in-app purchases can't run there either. */
 function storeSecret(raw: string | undefined): string {
   return demoModeOn() ? "" : (raw ?? "");
+}
+
+function revenueCatWebhookAuth(raw: string | undefined): string {
+  const value = storeSecret(raw);
+  if (!value || revenueCatWebhookAuthStrongEnough(value)) return value;
+  // The value itself is never printed.
+  console.warn(`REVENUECAT_WEBHOOK_AUTH is shorter than ${REVENUECAT_WEBHOOK_AUTH_MIN_CHARS} characters (not counting "Bearer ") and is ignored; the RevenueCat webhook stays off. Generate one with: openssl rand -hex 32`);
+  return "";
 }
 
 /** Server-only secrets. Never import this module from client components. */
@@ -62,9 +89,10 @@ export const serverEnv = {
   usdaApiKey: process.env.USDA_FDC_API_KEY ?? "",
   /** RevenueCat (App Store / Google Play). The secret key reads customers server-side; never send it to the app. */
   revenueCatSecretKey: storeSecret(process.env.REVENUECAT_SECRET_API_KEY),
-  /** The exact Authorization header value set for the webhook in the RevenueCat dashboard. */
-  revenueCatWebhookAuth: storeSecret(process.env.REVENUECAT_WEBHOOK_AUTH),
-  // A local stand-in in tests only; any other host is ignored so the secret key only ever goes to RevenueCat.
+  /** The exact Authorization header value set for the webhook in the RevenueCat dashboard ("" when under 32 characters). */
+  revenueCatWebhookAuth: revenueCatWebhookAuth(process.env.REVENUECAT_WEBHOOK_AUTH),
+  // A local stand-in in tests only (never on production); any other host is ignored so the secret key only ever goes
+  // to RevenueCat.
   revenueCatApiBaseUrl: localStandIn(process.env.REVENUECAT_API_BASE_URL) ?? "https://api.revenuecat.com",
   revenueCatEntitlementPlus: process.env.REVENUECAT_ENTITLEMENT_PLUS || "plus",
   revenueCatEntitlementPro: process.env.REVENUECAT_ENTITLEMENT_PRO || "pro",

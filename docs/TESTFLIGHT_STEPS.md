@@ -259,7 +259,7 @@ Set these:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | staging anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | staging service_role key (server only) |
 | `REVENUECAT_SECRET_API_KEY` | RevenueCat secret API key, "(v1 secret key)" per `docs/MOBILE_BILLING.md` (§5.6) |
-| `REVENUECAT_WEBHOOK_AUTH` | the exact Authorization header value you type in RevenueCat (§5.7), e.g. `Bearer <long random string>` (`.env.example`) |
+| `REVENUECAT_WEBHOOK_AUTH` | the exact Authorization header value you type in RevenueCat (§5.7), e.g. `Bearer <long random string>`; the random part must be at least 32 characters (`openssl rand -hex 32`), or the webhook stays off (`.env.example`) |
 | `REVENUECAT_PUBLIC_KEY_IOS` | RevenueCat public App Store key `appl_…` (§5.6) |
 | `REVENUECAT_ALLOW_SANDBOX` | `false`, the default (recommended; see the note below), or `true` |
 | `REVENUECAT_ALLOW_TEST_STORE` | `false` or unset. "never `true`" (STAGING §2). |

@@ -11,7 +11,7 @@ import {
 } from "@/lib/billing/revenuecat";
 import type { StoreProductIds } from "@/lib/billing/paywall";
 import type { Plan } from "@/lib/domain/types";
-import { serverEnv } from "@/server/env";
+import { revenueCatWebhookAuthStrongEnough, serverEnv } from "@/server/env";
 import { logInfo } from "@/server/log";
 import { recomputeEntitlement } from "@/server/services/billing";
 import { sandboxPurchasesAllowed } from "@/server/services/sandbox-testers";
@@ -33,10 +33,13 @@ export class RevenueCatError extends Error {
   }
 }
 
-/** Constant-time check of the webhook's Authorization header against the configured value. */
+/**
+ * Constant-time check of the webhook's Authorization header against the configured value. A configured value under
+ * 32 characters is never accepted (env.ts already leaves the webhook off then).
+ */
 export function webhookAuthorized(header: string | null): boolean {
   const expected = serverEnv.revenueCatWebhookAuth;
-  if (!expected || !header) return false;
+  if (!expected || !header || !revenueCatWebhookAuthStrongEnough(expected)) return false;
   const a = createHash("sha256").update(header).digest();
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);

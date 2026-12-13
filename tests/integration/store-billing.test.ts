@@ -53,7 +53,7 @@ describe.skipIf(!available)("App Store / Google Play subscriptions via RevenueCa
   let user: TestUser;
   let other: TestUser;
   const ent = async (u: TestUser = user) => (await serviceClient().from("user_entitlements").select("plan, source").eq("user_id", u.id).single()).data;
-  const send = (event: Record<string, unknown>, auth = "Bearer rc-webhook-integration") =>
+  const send = (event: Record<string, unknown>, auth = "Bearer rc-webhook-integration-local-stand-in-only") =>
     webhook(
       new NextRequest("http://localhost/api/revenuecat/webhook", {
         method: "POST",
@@ -94,7 +94,7 @@ describe.skipIf(!available)("App Store / Google Play subscriptions via RevenueCa
   it("rejects webhooks without the configured Authorization header, and bad bodies", async () => {
     expect((await send({ type: "INITIAL_PURCHASE", app_user_id: user.id }, "")).status).toBe(401);
     expect((await send({ type: "INITIAL_PURCHASE", app_user_id: user.id }, "Bearer wrong")).status).toBe(401);
-    const bad = await webhook(new NextRequest("http://localhost/api/revenuecat/webhook", { method: "POST", body: "{nope", headers: { authorization: "Bearer rc-webhook-integration" } }));
+    const bad = await webhook(new NextRequest("http://localhost/api/revenuecat/webhook", { method: "POST", body: "{nope", headers: { authorization: "Bearer rc-webhook-integration-local-stand-in-only" } }));
     expect(bad.status).toBe(400);
     expect((await send({ type: undefined })).status).toBe(400);
     expect(await ent()).toMatchObject({ plan: "free" });
@@ -113,12 +113,12 @@ describe.skipIf(!available)("App Store / Google Play subscriptions via RevenueCa
   it("refuses an oversized webhook body before reading anything into the account", async () => {
     const before = requests.length;
     const big = JSON.stringify({ api_version: "1.0", event: { id: crypto.randomUUID(), type: "INITIAL_PURCHASE", app_user_id: user.id, padding: "x".repeat(300_000) } });
-    const res = await webhook(new NextRequest("http://localhost/api/revenuecat/webhook", { method: "POST", body: big, headers: { authorization: "Bearer rc-webhook-integration" } }));
+    const res = await webhook(new NextRequest("http://localhost/api/revenuecat/webhook", { method: "POST", body: big, headers: { authorization: "Bearer rc-webhook-integration-local-stand-in-only" } }));
     expect(res.status).toBe(413);
     expect(requests.length).toBe(before);
     // A body that lies about its length is measured too.
     const lying = await webhook(
-      new NextRequest("http://localhost/api/revenuecat/webhook", { method: "POST", body: big, headers: { authorization: "Bearer rc-webhook-integration", "content-length": "10" } }),
+      new NextRequest("http://localhost/api/revenuecat/webhook", { method: "POST", body: big, headers: { authorization: "Bearer rc-webhook-integration-local-stand-in-only", "content-length": "10" } }),
     );
     expect(lying.status).toBe(413);
   });

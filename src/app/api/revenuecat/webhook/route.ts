@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { revenueCatWebhookSchema } from "@/lib/billing/revenuecat";
 import { isRevenueCatWebhookConfigured, isServiceRoleConfigured } from "@/server/env";
 import { logError } from "@/server/log";
+import { readCapped } from "@/server/read-capped";
 import { handleRevenueCatEvent, webhookAuthorized } from "@/server/services/store-billing";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +18,9 @@ export async function POST(request: NextRequest) {
   }
   if (!webhookAuthorized(request.headers.get("authorization"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (Number(request.headers.get("content-length") ?? "0") > 256_000) return NextResponse.json({ error: "Too large" }, { status: 413 });
-  const text = await request.text();
-  if (Buffer.byteLength(text) > 256_000) return NextResponse.json({ error: "Too large" }, { status: 413 });
+  // Stopped at the cap while reading, so a chunked body with no content-length can't be large either.
+  const text = await readCapped(request, 256_000);
+  if (text === null) return NextResponse.json({ error: "Too large" }, { status: 413 });
   let json: unknown;
   try {
     json = JSON.parse(text);
