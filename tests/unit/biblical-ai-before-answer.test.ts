@@ -95,6 +95,10 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ getServiceSupabase: () => service }));
 vi.mock("@/server/flags", () => ({ isFlagOn: vi.fn(async () => true), isFlagEnabled: vi.fn(async () => true) }));
 vi.mock("@/server/env", () => ({ isAiConfigured: () => true, serverEnv: { anthropicApiKey: "test-key" } }));
+// Biblical AI now checks the live-AI gate and a burst limit before retrieval (they were reached only inside
+// withAiRequest, stubbed here): both open, as that stub already assumes.
+vi.mock("@/server/services/ai-live-testers", async (original) => ({ ...(await original<typeof import("@/server/services/ai-live-testers")>()), liveAiAllowed: async () => true }));
+vi.mock("@/server/rate-limit", () => ({ rateLimit: async () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 vi.mock("@/server/services/bible-ai", () => ({ bibleAiBlocked: async () => null }));

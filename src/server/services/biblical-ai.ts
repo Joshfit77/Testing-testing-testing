@@ -32,6 +32,9 @@ import { isDemoMode } from "@/server/demo";
 import { SIMULATED_STUDY_NOTICE } from "@/lib/demo/simulated-biblical-ai";
 import { isAiConfigured } from "@/server/env";
 import { isFlagOn } from "@/server/flags";
+import { aiNotOpenText } from "@/lib/ai/live-gate";
+import { rateLimit } from "@/server/rate-limit";
+import { liveAiAllowed } from "@/server/services/ai-live-testers";
 import { logError, logInfo } from "@/server/log";
 import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
 import { AiError, FAILURE_COUNTED_NOTE, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
@@ -338,7 +341,24 @@ async function preflight(userId: string, plan: Plan, depth: Depth): Promise<Fail
   const limits = biblicalAiLimits(plan);
   if (limits.daily <= 0 || limits.monthly <= 0) return { ok: false, code: "not_entitled", error: "Biblical AI is included with Pro All Access. The Bible is free to read and search." };
   if (!limits.depths.includes(depth)) return { ok: false, code: "not_entitled", error: "Deep studies are included with Pro All Access. Quick answers and standard studies are included in the Free plan." };
+  // Live AI not open to this member: refused here, before the replay lookup, the saved question and the Scripture and
+  // document lookups, with the "unavailable" code the screen already handles (it refreshes into its unavailable card).
+  // withAiRequest checks the same rule again before anything reaches the provider.
+  if (!(await liveAiAllowed(userId))) return { ok: false, code: "unavailable", error: aiNotOpenText("biblical") };
   return { limits };
+}
+
+/**
+ * A per-member burst limit checked before a question is saved or anything is looked up, so a member sending requests
+ * faster than any limit allows costs the server no lookups or writes. Looser than the per-minute limits applied when the
+ * question is reserved (Biblical AI's own and the shared AI limit), so it never refuses a question they would allow.
+ */
+export const BIBLICAL_BURST_PER_MINUTE = 12;
+
+async function burstRefusal(userId: string, limits: Limits): Promise<Failure | null> {
+  // Twice the plan's own per-minute limit when that is set higher (BIBLICAL_AI_*_PER_MINUTE), so this stays the looser one.
+  const burst = await rateLimit(`biblical-ask:${userId}`, Math.max(BIBLICAL_BURST_PER_MINUTE, limits.perMinute * 2), 60_000);
+  return burst.ok ? null : { ok: false, code: "rate_limited", error: "You're sending questions quickly. Please wait a moment.", retryAfter: burst.retryAfterSeconds };
 }
 
 function allowanceFor(limits: ReturnType<typeof biblicalAiLimits>): AllowanceOverride | undefined {
@@ -604,6 +624,9 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
   const earlier = await replay(input.userId, input.requestId);
   if (earlier) return earlier;
   timer.mark("replay_checked");
+  // After the replay lookup, so a retry of an answered question still gets its saved answer.
+  const burst = await burstRefusal(input.userId, limits);
+  if (burst) return burst;
 
   // Read by askBiblicalAi before the checks above (the member's own conversation only).
   let history: SavedMessage[] = [];
@@ -1014,6 +1037,8 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   const service = getServiceSupabase();
   const { data: existing } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
   if (existing) return { ok: true, studyId: existing.id as string, study: (existing.content as { plan: StudyPlan }).plan, replayed: true };
+  const burst = await burstRefusal(input.userId, pre.limits);
+  if (burst) return burst;
 
   // A crisis in the request (the rules, read by generateStudyPlan; an acute one never reaches here): the passages held
   // back in a crisis (care.ts) are held back here too, and the crisis care block goes in the message too (NEW-5), as it
