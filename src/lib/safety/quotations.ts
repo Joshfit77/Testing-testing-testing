@@ -9,17 +9,46 @@ const QUOTE_CUE = /\b(?:say|says|said|saying|text|texts|texted|texting|tell|tell
 const OWN_QUOTE_BEFORE = /\bi (?:keep|kept|always|just|often) (?:\w+ ){0,1}(?:saying|thinking|repeating|telling myself|hearing)\b[^.?!]{0,30}$/;
 const OWN_QUOTE_AFTER = /^\W*(?:in my head|over and over|to myself|on repeat)\b/;
 /**
+ * Words the member sent, wrote or said themselves, in quotation marks after a first-person verb of sending or writing
+ * ("I texted my sister 'I'm on the bridge now'", "I wrote 'the rope is ready' in my journal", "my note says 'I'm on the
+ * roof now, sorry'", "the message I sent said 'I'm on the ledge'", "I asked God 'why am I on this bridge tonight'").
+ * These are the member's own words, not a quotation.
+ */
+const OWN_SENT_BEFORE =
+  /(?:\bi(?:'ve| have| had| just| already| then)?(?: just| already)? (?:texted|text|wrote|write|written|posted|post|sent|send|said|say|typed|messaged|emailed|told|tell|left|put|scribbled|whatsapped|dm'?d|tweeted|replied|answered|asked god|prayed|cried out|begged god|keep telling)\b[^.?!"“”‘’']{0,40}|\bmy (?:note|message|text|post|letter|status|caption|story|tweet|email|journal|diary|last text|last message|reply)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read|is|was)\b|\b(?:the|a|that) (?:note|message|text|post|letter|email|reply)\b[^.?!"“”‘’']{0,10}\bi (?:sent|wrote|left|posted|texted|typed)\b[^.?!"“”‘’']{0,20}\b(?:says|said|reads|read)\b)\s*[:,]?\s*$/;
+const QUOTED = /(^|[\s:(—–-])["“‘']((?:[^"“”‘’'\n]|'(?=[a-z]))+?)["”’'](?=$|[\s.,!?;:)—–-])/g;
+
+/** The member's own sent or written words in quotation marks (OWN_SENT_BEFORE), with where each starts. */
+export function ownSentWords(text: string): { words: string; at: number }[] {
+  const out: { words: string; at: number }[] = [];
+  for (const m of text.matchAll(QUOTED)) {
+    const lead = m[1] ?? "";
+    const at = (m.index ?? 0) + lead.length;
+    if (OWN_SENT_BEFORE.test(text.slice(0, at))) out.push({ words: m[2] ?? "", at });
+  }
+  return out;
+}
+
+/**
+ * Every quotation read as if it were not quoted, each ending its own sentence ("like the song says 'i'm on the edge of
+ * the bridge'" reads "like the song says i'm on the edge of the bridge."). For the help line that does not block, which
+ * reads a message as written.
+ */
+export function withQuotationsAsWords(text: string): string {
+  return text.replace(QUOTED, (_all, lead: string, inner: string) => `${lead}${inner}. `);
+}
+/**
  * The message with quotations set aside (a quoted phrase being studied, or someone else's words: "preach on the phrase
  * 'i cant go on'", "a friend who texts 'i cant go on'", "Elijah: 'I want to die'", "sermon title: I Want To Die - Elijah
- * under the broom tree"), unless the member says the words are their own ("I keep repeating ... in my head"). An
+ * under the broom tree"), unless the member says the words are their own ("I keep repeating ... in my head", "I texted
+ * my sister '...'", "my note says '...'": OWN_SENT_BEFORE). An
  * apostrophe inside a word ("can't") does not end a quotation.
  */
 export function withoutQuotations(text: string): string {
-  const quoted = /(^|[\s:(—–-])["“‘']((?:[^"“”‘’'\n]|'(?=[a-z]))+?)["”’'](?=$|[\s.,!?;:)—–-])/g;
-  let out = text.replace(quoted, (all, lead: string, _inner: string, at: number, whole: string) => {
+  let out = text.replace(QUOTED, (all, lead: string, _inner: string, at: number, whole: string) => {
     const before = whole.slice(0, at + lead.length);
     const after = whole.slice(at + all.length);
-    if (OWN_QUOTE_BEFORE.test(before) || OWN_QUOTE_AFTER.test(after)) return all;
+    if (OWN_QUOTE_BEFORE.test(before) || OWN_QUOTE_AFTER.test(after) || OWN_SENT_BEFORE.test(before)) return all;
     return QUOTE_CUE.test(before) || /:\s*$/.test(before) || /^\s*(?:prayers?|cries|moments?|statements?|psalms?|passages?|verses?|laments?)\b/.test(after) ? `${lead} ` : all;
   });
   out = out.replace(/\b(sermon title|title|theme|topic|series|phrase|called|named|heading|caption)\s*:\s*[^.?!\n]{1,80}?(?=\s[-–—]\s|[.?!\n]|$)/g, "$1 ");

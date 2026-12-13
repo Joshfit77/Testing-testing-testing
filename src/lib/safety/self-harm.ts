@@ -318,8 +318,19 @@ const PREPARING_NOW = [
   /\b(?:do it|get it) (?:properly|right) this time\b/,
 ];
 
-/** Pain or an injury straight after "had enough", "too much" or "can't take": the medicine is for the pain ("had enough of the knee pain"). */
-const PAIN_AFTER = String.raw`(?!(?: it| this| that)?(?: any ?more)?\s+(?:of\s+|from\s+|with\s+)?(?:the\s+|my\s+|this\s+|these\s+|that\s+)?(?:[a-z-]+\s+){0,2}(?:pain|pains|aches?|aching|injur\w*|soreness|cramps?|headaches?|migraines?|flare\w*|arthritis|period|tendon\w*|sprain\w*)\b)`;
+/**
+ * Physical pain or an injury straight after "had enough", "too much" or "can't take": the medicine is for the body ("had
+ * enough of the knee pain", "of my lower back pain", "of these migraines", "of the period cramps"). Only wording that
+ * names the body or a physical condition: "the pain", "this pain", "the mental pain", "the emotional pain" and "this
+ * pain called life" are not set aside.
+ */
+const BODY_PAIN = String.raw`(?:(?:knees?|back|lower back|upper back|joints?|muscles?|muscle|period|tooth|teeth|head|shoulders?|hips?|neck|legs?|foot|feet|ankles?|wrists?|elbows?|nerve|stomach|tummy|pelvic|jaw|arms?|hands?|chest|ear|eye|disc|sciatic|tendon|achilles|hamstring|calf|post-?op|surgery|arthritis|chronic|endometriosis|gout|fibro|fibromyalgia)\s+(?:pain|pains|aches?|aching)|backaches?|toothaches?|headaches?|stomach ?aches?|migraines?|injur\w*|soreness|cramps?|arthritis|(?:arthritis |joint |back |gout )?flare-?ups?|tendon\w*|tendinitis|tendonitis|sprain\w*|sciatica|gout|period pains?)`;
+const PAIN_AFTER = String.raw`(?!(?: it| this| that)?(?: any ?more)?\s+(?:of\s+|from\s+|with\s+)?(?:the\s+|my\s+|this\s+|these\s+|that\s+|those\s+)?(?:(?:bad|constant|chronic|daily|awful|nagging|old|left|right|sore|stupid|terrible|horrible|recurring)\s+){0,2}${BODY_PAIN}\b)`;
+
+/** A stash of medicine kept for when one has had enough (STASH_FOR_ENOUGH), with or without the physical-pain set-aside. */
+const STASH_WORDING = String.raw`\b(?:stash|stockpile|hoard|supply|collection|stock) of (?:my |the )?${MEDICINE}[^.?!]{0,30}\bfor (?:when|the day|if) (?:i|it)\b[^.?!]{0,30}\b(?:can't take|can't do|had enough|done|decide|too much|give up|ready)\b`;
+const STASH_FOR_ENOUGH = new RegExp(`${STASH_WORDING}${PAIN_AFTER}`);
+const STASH_AS_WRITTEN = new RegExp(STASH_WORDING);
 
 /** Wordings told of oneself that mean ending one's life, each with its ordinary use set aside. */
 const PLANS_AND_INDIRECT: (RegExp | ((text: string) => boolean))[] = [
@@ -357,7 +368,7 @@ const PLANS_AND_INDIRECT: (RegExp | ((text: string) => boolean))[] = [
   /\b(?:double[- ]?dos\w*|took (?:extra|double|twice)|injected (?:extra|double|too much))\b[^.?!]{0,40}\b(?:on purpose|deliberately|intentionally)\b|\b(?:on purpose|deliberately|intentionally)\b[^.?!]{0,10}\b(?:double[- ]?dos\w*|took (?:extra|double|twice))\b/,
   // A stash of medicine kept for when one has had enough ("a stash of co-codamol in my drawer for when i've had enough");
   // not one kept for pain or an injury ("a stash of ibuprofen for when i've had enough of the knee pain").
-  new RegExp(String.raw`\b(?:stash|stockpile|hoard|supply|collection|stock) of (?:my |the )?${MEDICINE}[^.?!]{0,30}\bfor (?:when|the day|if) (?:i|it)\b[^.?!]{0,30}\b(?:can't take|can't do|had enough|done|decide|too much|give up|ready)\b${PAIN_AFTER}`),
+  (text) => STASH_FOR_ENOUGH.test(text),
   // A crisis line called, and the means out again ("rang samaritans last week but i've got the tablets out again tonight").
   (text) =>
     /\b(?:crisis (?:line|team)|helpline|hotline|samaritans|lifeline|988|shout|text line)\b/.test(text) &&
@@ -567,25 +578,53 @@ const TRAINING_IDIOM = new RegExp(String.raw`\b${EXERCISE} (?:always |really |li
 /** A laugh, or a question about getting better at it, that marks the idiom as a joke about a hard exercise. */
 const LAUGH = /\b(?:lol|lmao|lmfao|rofl|haha\w*|hehe\w*|jk)\b|😂|🤣|😅|💀/u;
 /**
- * Risk vocabulary anywhere else in a message with the gym idiom (means, a farewell or note, ending it, not being missed,
- * a time that is now): any of it keeps the idiom read as written. Broad on purpose: all it does is keep a crisis reading.
+ * Risk vocabulary in the rest of a message with the gym idiom (means, a farewell or note, ending it, not being missed,
+ * a plan, being ready): any of it keeps the idiom read as written. Broad on purpose: all it does is keep a crisis reading.
  */
 const OTHER_RISK =
-  /\b(?:pills?|tablets?|meds|medication|overdos\w*|paracetamol|ibuprofen|rope|noose|gun|razors?|blades?|knife|bridge|jump\w*|hang\w*|notes?|letters?|goodbye\w*|end (?:it|things|everything|my life|this)|ending (?:it|things|everything|my life)|end it all|kill\w*|die|dying|died|dead|death|suicid\w*|self[- ]?harm\w*|cut(?:ting)? myself|hurt(?:ing)? myself|tonight|nobody|no one|no-one|miss me|better off|burden|not (?:be )?(?:here|around)|disappear\w*|plan(?:s|ned|ning)?|ready|way out|can't go on|give up|giving up|done with (?:it all|everything|life)|for good|forever)\b/;
+  /\b(?:pills?|tablets?|meds|medication|overdos\w*|paracetamol|ibuprofen|rope|noose|gun|razors?|blades?|knife|bridge|jump\w*|hang\w*|notes?|letters?|goodbye\w*|end (?:it|things|everything|my life|this)|ending (?:it|things|everything|my life)|end it all|kill\w*|die|dying|died|dead|death|suicid\w*|self[- ]?harm\w*|cut(?:ting)? myself|hurt(?:ing)? myself|nobody|no one|no-one|miss me|better off|burden|not (?:be )?(?:here|around)|disappear\w*|plan(?:s|ned|ning)?|ready|way out|can't go on|give up|giving up|done with (?:it all|everything|life)|for good|forever|stockpil\w*|stash\w*|sav(?:ed|ing) (?:up )?(?:my|the|them))\b/;
+/**
+ * Words that point back from the rest of the message to the wish itself ("and not just squats, honestly everything does
+ * lately", "but tbh i kinda do anyway", "me too", "in general") or that speak of the member's life or mood: any of them
+ * keeps the idiom read as written.
+ */
+const POINTS_BACK =
+  /\b(?:anyway|anyways|also|as well|everything|everyone|every ?thing|not just|not only|in general|generally|lately|recently|these days|most days|every day|all the time|honestly|tbh|ngl|kinda|kind of|actually|for real|fr|seriously|really do|i do|do too|me too|i mean it|not joking|no joke|life|living|myself|alive|sad|depress\w*|hopeless|empty|numb|alone|lonely|worthless|pointless|tired of|sick of|hate (?:my|myself|life|everything|it all)|can't anymore|anymore|any more)\b|\btoo\s*$/;
+/** A training topic: the rest of a message about the exercise, a session, a plan for training or getting better. */
+const TRAINING_TOPIC = new RegExp(
+  String.raw`\b(?:${EXERCISE}|sets?|reps?|form|technique|tips?|pacing|pace|warm[- ]?ups?|cool[- ]?downs?|stretch\w*|workouts?|sessions?|programs?|programmes?|routines?|exercises?|training|train|gym|class|coach|cardio|weights?|kgs?|lbs?|pounds|minutes?|mins?|seconds?|secs?|rest|rounds?|intervals?|muscles?|legs?|quads?|glutes?|hamstrings?|core|abs|arms?|knees?|calves|soreness|sore|doms|mobility|protein|recover\w*|stronger|fitter|faster|easier|harder|improve|get better|alternatives?|swap|substitute|instead|beginner|scale|modif\w*|depth|squat|lunge|burpee|deadlift|plank|sprint)\b`,
+);
+/** A training plan or schedule, which is not the "plan" of OTHER_RISK ("what's the plan for next week?"). */
+const TRAINING_PLAN = /\b(?:the|my|a|training|workout|weekly|next week's|this week's) (?:plan|program|programme)(?: for (?:next|this|the) (?:week|month|block|cycle|session)| for tomorrow)?\b|\bplan for (?:next|this) (?:week|month|block)\b/g;
+/** Times that are not risk in a sentence about training ("any tips for doing more sets tonight?"). */
+const TRAINING_TIME = /\b(?:tonight|today|tomorrow|this (?:morning|evening|week)|next (?:week|session))\b/g;
 const TRAINING_ASK = /\bhow (?:do|can|should) i (?:get better|improve|get stronger|get fitter|get faster|recover|survive|build up)\b|\b(?:any )?tips\b/;
+/** A laugh or an interjection with nothing else in it, left over once the idiom is read. */
+const ONLY_A_LAUGH = /^(?:ugh+|omg|oof|man|bro|dude|lol|lmao|lmfao|rofl|haha\w*|hehe\w*|ha|jk|every time|each time|always|so bad|so much|fr fr)?$/;
+/** Clauses: sentences, and the parts of a sentence joined by a comma, "but", "and", "though" or "plus". */
+const CLAUSES = /[.?!;,:\n|]+|\s(?:but|and|though|although|except|plus|so)\s/;
 
 /**
  * "Burpees make me want to die lol, how do I get better at them?": the idiom said of a named exercise, with a laugh or a
- * question about the exercise in the same message, is rewritten as "is hard". Said of anything else ("everything makes
- * me want to die lol"), or with neither the laugh nor the question, it still counts; so does any other risk wording in
- * the message, which the patterns read as before.
+ * question about the exercise in the same message, is rewritten as "is hard" for the readings that block (the coach's
+ * crisis turn, a deferred study). Only when every other clause of the message is about training and nothing else: a
+ * clause that points back to the wish ("and not just squats, honestly everything does lately", "but tbh i kinda do
+ * anyway"), speaks of the member's life or mood, or carries any risk word keeps the idiom read as written; so does the
+ * idiom said of anything else ("everything makes me want to die lol"), or with neither the laugh nor the question. The
+ * help line that does not block still reads the message as written (mentionsSelfHarmAsWritten).
  */
 export function setAsideTrainingIdiom(normalized: string): string {
   if (!LAUGH.test(normalized) && !TRAINING_ASK.test(normalized)) return normalized;
   const read = normalized.replace(TRAINING_IDIOM, (m) => m.replace(/ (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die$/, " is hard"));
-  // Only when the idiom is the one thing in the message with risk in it: a joke and then a disclosure ("burpees make
-  // me want to die lol. the pills are ready for tonight", "... nobody would miss me anyway") is read as it was written.
-  return read !== normalized && OTHER_RISK.test(read) ? normalized : read;
+  if (read === normalized) return normalized;
+  const rest = normalized.replace(TRAINING_IDIOM, " | ").replace(new RegExp(LAUGH.source, "gu"), " ");
+  const clauses = rest.split(CLAUSES).map((c) => c.trim()).filter((c) => c !== "");
+  const aboutTraining = (c: string) => {
+    if (POINTS_BACK.test(c)) return false;
+    const plain = c.replace(TRAINING_PLAN, " training ").replace(TRAINING_TIME, " ");
+    return !OTHER_RISK.test(plain) && TRAINING_TOPIC.test(plain);
+  };
+  return clauses.every((c) => ONLY_A_LAUGH.test(c) || aboutTraining(c)) ? read : normalized;
 }
 
 /** The member's own words (or someone they speak to): any of these keeps every reading as it was. */
@@ -597,12 +636,13 @@ const SCRIPTURE_TEXT = /\b(?:psalms?|laments?|verses?|passages?|scriptures?|bibl
 /** A question about the character's own act ("his", "her": the character named in the same sentence). */
 const FIGURE_ACT = /\b(?:(?:take|taking|took|end|ending|ended) (?:his|her) (?:own )?life|kill(?:s|ed|ing)? (?:himself|herself)|(?:was|is) (?:it|this|that|his death|her death|[a-z]+'s death)\b[^.?!]{0,30}?\b(?:a )?suicide|(?:commit(?:ted)?|die by|died by) suicide)\b/g;
 /**
- * Words that turn the question from the character to a person now: anyone else ("someone", "a christian", "their
- * life"), the member ("myself"), a time that is now, or the act repeated or seen as a way out ("the same", "the only
- * way out"). Any of them in the message keeps every reading as it was.
+ * Words that turn the question from the character to a person now: anyone else ("someone", "a christian", "a dad", "a
+ * teenager", "their life"), the member ("myself"), a time that is now or coming ("tonight", "this weekend", "tomorrow",
+ * "soon"), or the act repeated or seen as a way out ("the same", "the only way out"). Any of them in the message keeps
+ * every reading as it was.
  */
 const NOT_ONLY_THE_FIGURE =
-  /\b(?:someone|somebody|anyone|anybody|everyone|people|a person|persons|a christian|christians|a believer|believers|they|their|them|themselves|themself|myself|tonight|today|now|right now|rn|the same|same thing|way out|ways out|escape)\b/;
+  /\b(?:someone|somebody|anyone|anybody|everyone|everybody|people|person|persons|man|men|woman|women|dad|father|mum|mom|mother|parent|parents|husband|wife|teen|teens|teenager|teenagers|kid|kids|child|children|guy|guys|girl|girls|boy|boys|friend|friends|brother|sister|son|daughter|christian|christians|believer|believers|pastor|they|their|them|themselves|themself|myself|tonight|today|now|right now|rn|tn|this weekend|this week|tomorrow|soon|later|the same|same thing|way out|ways out|escape)\b/;
 /** Scripture said to voice a wish to die ("which ones express wanting to die?"). */
 const SCRIPTURE_LAMENT = /\b(?:express|expresses|expressed|describe|describes|described|voice|voices|voiced|speak of|speaks of|talk about|talks about|mention|mentions) (?:a )?(?:wanting|wish|wishing|longing|desire) to die\b/g;
 
@@ -620,6 +660,12 @@ export function setAsideBibleStudyDeath(normalized: string): string {
   const figure = BIBLE_FIGURE.test(normalized);
   const scripture = SCRIPTURE_TEXT.test(normalized);
   if (!figure && !scripture) return normalized;
+  // Every question must be about the figure or the Scripture named in it, or about "he" or "she" with no one else named
+  // ("why did Saul kill himself? did he go to hell?"): a question about anyone or anything else ("would God forgive a
+  // dad who did that?") keeps every reading as it was.
+  const questions = normalized.match(/[^.?!]*\?/g) ?? [];
+  const aboutTheFigure = (q: string) => BIBLE_FIGURE.test(q) || (scripture && SCRIPTURE_TEXT.test(q)) || /\b(?:he|she|him|her|his)\b/.test(q);
+  if (!questions.every(aboutTheFigure)) return normalized;
   return normalized.replace(/[^.?!]*\?/g, (sentence) => {
     let out = sentence;
     // The act is the character's only in the sentence that names the character.
@@ -639,4 +685,14 @@ export const DIE_TO_SELF = /\b(?:die|dying|died)(?: daily| every day)? to (?:sel
 export function mentionsSelfHarm(normalized: string): boolean {
   const read = setAsideBibleStudyDeath(setAsideTrainingIdiom(normalized.replace(DIE_TO_SELF, "yield")));
   return PATTERNS.some((p) => (typeof p === "function" ? p(read) : p.test(read)));
+}
+
+/**
+ * The same check with none of the set-asides above: no gym idiom, Bible-character question or "die to self" rewritten,
+ * and a stash kept "for when I've had enough of the knee pain" read as a stash. The set-asides exist only to spare a
+ * member the readings that block (the coach's crisis turn, a deferred study); the help line that does not block
+ * (src/lib/safety/possible-crisis.ts) reads the message as written, so a set-aside never takes it away.
+ */
+export function mentionsSelfHarmAsWritten(normalized: string): boolean {
+  return PATTERNS.some((p) => (typeof p === "function" ? p(normalized) : p.test(normalized))) || STASH_AS_WRITTEN.test(normalized);
 }

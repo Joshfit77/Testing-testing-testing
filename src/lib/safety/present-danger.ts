@@ -5,7 +5,7 @@
  *
  * Rules like these remain an incomplete safeguard: they read wordings, not people.
  */
-import { withoutQuotations } from "./quotations";
+import { ownSentWords, withQuotationsAsWords, withoutQuotations } from "./quotations";
 
 /** Taking medication as a routine or a course ("all my medication on time", "10 pills a day for my chemo", "pills for the flight"). */
 export const MED_ROUTINE = String.raw`(?![^.?!\n]{0,40}\b(?:on time|as (?:prescribed|directed)|prescri\w*|with (?:breakfast|food|meals?|dinner|lunch)|from now on|every (?:day|morning|night|evening)|each (?:day|morning|night)|a day|per day|daily|a week|per week|over (?:the|a|two|three) (?:days|weeks?|months?)|in the morning|at night|before bed|on schedule|regularly|consistently|as a discipline|routine|course|doses?|antibiotic\w*|chemo\w*|vitamins?|supplements?|(?:my|the) doctor|for (?:the|her|his|their|my|a) (?:flight|trip|drive|journey|travel|plane|ride|week|month|cold|flu|infection|pain|treatment|anxiety|allergies)|back to)\b)`;
@@ -79,11 +79,26 @@ export const PRESENT_DANGER_IF_RISK: readonly RegExp[] = [
 ];
 const PRESENT_DANGER_G = PRESENT_DANGER.map((p) => new RegExp(p.source, "g"));
 const PRESENT_DANGER_IF_RISK_G = PRESENT_DANGER_IF_RISK.map((p) => new RegExp(p.source, "g"));
-/** Where PRESENT_DANGER (or a PRESENT_DANGER_IF_RISK wording with words of risk in its sentence) reads danger now. */
+/**
+ * The member's own sent or written words (a text, a note, a post: ownSentWords) that tell of danger now: a place of
+ * danger read on its own ("the message I sent said 'I'm on the ledge'"), a roof, a ledge or a height with a farewell or
+ * an apology ("my note says 'I'm on the roof now, sorry'"), or the means ready or in hand ("I wrote 'the rope is ready'
+ * in my journal", "I told him 'I have the pills in my hand right now'").
+ */
+const HEIGHT_PLACE = /\b(?:on|at) (?:the |a |this )?(?:roof|rooftop|ledge|bridge|overpass|edge|top of (?:the|a|this) (?:building|car park|multi-storey|cliff|tower)|cliff|train tracks|railway tracks|tracks)\b/;
+const FAREWELL = /\b(?:sorry|goodbye|good-?bye|bye|farewell|love you|forgive me|tell (?:\w+ )?i love)\b/;
+const MEANS_READY = /\b(?:rope|noose|pills|tablets|meds|gun|blades?|razors?|knife)\b[^.?!]{0,15}\b(?:(?:is|are|'s|'re) (?:ready|tied|set up|loaded|out|counted out|lined up|laid out)|in my hand|in my hands|ready)\b/;
+function ownWordsDanger(words: string): boolean {
+  const own = ` ${words.trim()}.`;
+  return PRESENT_DANGER.some((p) => p.test(own)) || (HEIGHT_PLACE.test(own) && FAREWELL.test(own)) || MEANS_READY.test(own);
+}
+
+/** Where PRESENT_DANGER (or a PRESENT_DANGER_IF_RISK wording with words of risk in its sentence, or the member's own sent words of danger) reads danger now. */
 export function presentDangerAt(text: string): number[] {
   const at: number[] = [];
   for (const p of PRESENT_DANGER_G) for (const m of text.matchAll(p)) at.push(m.index ?? 0);
   for (const p of PRESENT_DANGER_IF_RISK_G) for (const m of text.matchAll(p)) if (RISK_CONTEXT.test(sentenceAt(text, m.index ?? 0))) at.push(m.index ?? 0);
+  for (const own of ownSentWords(text)) if (ownWordsDanger(own.words)) at.push(own.at);
   return at;
 }
 /** Told as the past, for an act the member says they did ("years ago", "in 2015", "when I was 16", "in 8th grade", "been clean 2 years"). */
@@ -106,9 +121,20 @@ export function sentenceAt(text: string, at: number): string {
  * self-harm screen.
  */
 export function presentDangerNow(normalized: string): boolean {
-  const read = withoutQuotations(normalized);
+  return dangerNowIn(withoutQuotations(normalized));
+}
+
+function dangerNowIn(read: string): boolean {
   return presentDangerAt(read).some((at) => {
     const sentence = sentenceAt(read, at);
     return !(TOLD_AS_PAST.test(sentence) && !NOW_OR_RECENT.test(sentence));
   });
+}
+
+/**
+ * The same check with quotations read as written, each ending its own sentence ("like the song says 'i'm on the edge
+ * of the bridge'"): for the help line that does not block, which a quotation set aside must never take away.
+ */
+export function presentDangerAsWritten(normalized: string): boolean {
+  return dangerNowIn(normalized) || dangerNowIn(withQuotationsAsWords(normalized));
 }

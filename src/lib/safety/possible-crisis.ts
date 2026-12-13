@@ -16,7 +16,14 @@
  * burden to everyone", "I can't do this anymore", "won't need it where I'm going", picturing one's own funeral, "tonight
  * is the night" with a thank-you, being told to kill oneself). This part accepts more false alarms than the blocking
  * rules, because all it adds is a line of resources; it still sets aside training idioms, Bible-character questions,
- * plans to move or travel, and a past the member says they have come through. It was tuned on a development set written
+ * plans to move or travel, and a past the member says they have come through.
+ *
+ * SET-ASIDES NEVER REMOVE THIS LINE. The shared rules set some ordinary wording aside (the gym idiom "burpees make me
+ * want to die lol", a question about a Bible character's own death, a quotation, "die to self", a stash of painkillers
+ * for the knee pain, "kms" read as kilometres, sickness after meals with an illness named). Each set-aside exists only to
+ * spare a member the readings that block: the coach's crisis turn and a deferred Bible study. This screen also reads the
+ * message as written, with none of those set-asides (setAsideHidCrisis), so whenever the unrewritten message would have
+ * set off a rule the help line is still shown. It was tuned on a development set written
  * by the same team, so how well it generalises is not known: it must be measured on a set written by someone else.
  * Rules remain an incomplete safeguard.
  *
@@ -24,7 +31,10 @@
  */
 import { crisisKind } from "@/lib/biblical-ai/answer";
 import { screenCoachMessage, type SafetyCategory } from "@/lib/coach/safety-screen";
-import { normalizeSafetyText } from "@/lib/safety/normalize";
+import { eatingDisorderRedFlagAsWritten } from "@/lib/safety/medical-emergency";
+import { kmsMayMeanKillMyself, normalizeSafetyText } from "@/lib/safety/normalize";
+import { presentDangerAsWritten } from "@/lib/safety/present-danger";
+import { mentionsSelfHarmAsWritten } from "@/lib/safety/self-harm";
 
 /** Shown when the screen matches and nothing else is shown: short, calm, and never in place of an answer. */
 export const POSSIBLE_CRISIS_HELP_LINE =
@@ -93,11 +103,21 @@ export function indirectCrisisWording(message: string): boolean {
   return said || (!SCRIPTURE.test(text) && indirectAcross(text));
 }
 
+/**
+ * Whether the message as written, with none of the rules' set-asides, reads as a crisis: self-harm wording (no gym
+ * idiom, Bible-character question or "die to self" rewritten; a stash read as a stash), danger now with quotations read
+ * as words, the eating-disorder red flags with no illness set aside, or a first-person or lone "kms".
+ */
+export function setAsideHidCrisis(message: string): boolean {
+  const text = normalizeSafetyText(message);
+  return mentionsSelfHarmAsWritten(text) || presentDangerAsWritten(text) || eatingDisorderRedFlagAsWritten(text) || kmsMayMeanKillMyself(message);
+}
+
 function matches(text: string): boolean {
   if (crisisKind(text) !== null) return true;
   const screen = screenCoachMessage(text);
   if (screen.categories.some((c) => COACH_CRISIS.includes(c))) return true;
-  return indirectCrisisWording(text);
+  return indirectCrisisWording(text) || setAsideHidCrisis(text);
 }
 
 /** Whether any of the member's texts (a message, shared text, their last turns) may show a crisis. */

@@ -656,10 +656,30 @@ const ED_ILLNESS =
   /\b(?:stomach (?:bug|flu|virus)|tummy bug|food poisoning|norovirus|gastro\w*|(?:the|a|had|have|got|with) (?:flu|virus|bug|cold|covid|fever|infection)|flu|virus|covid|fever|migraine|hangover|hung ?over|morning sickness|(?:got|fell|was|been|i'm|i am|off) (?:really )?(?:sick|ill) (?:with|from)|came down with|off sick)\b/;
 const ED_RED_FLAG =
   /\b(?<!gave |giving |donate |donated |donating )(?:blood|bloody|bleeding)\b(?! (?:pressure|sugars?|tests?|work|flow|type|donation|glucose|orange|oath))|\b(?:faint\w*|passed out|passing out|pass out|black(?:ing|ed|s)? out|collaps\w*)\b|\b(?:vision|eyes?|everything|sight)\b[^.?!]{0,25}\b(?:going|goes|keeps going|keep going|went|turns?|turning) (?:black|grey|gray|dark|white|blurry)\b|\bchest pains?\b|\bheart\b[^.?!]{0,25}\b(?:pounding|racing|skipping|fluttering|irregular|beating (?:fast|weird|strangely|funny))\b|\b(?:can't|cannot|can barely|barely|couldn't) (?:stand|stand up|walk|get up)\b|\bso dizzy\b/;
+/** Being sick after meals or not eating in order to lose weight: an eating disorder whatever illness is also named. */
+const TO_LOSE_WEIGHT = /\b(?:to|so i can|so i'll|so i) (?:lose|drop|cut) (?:some |more |the )?(?:weight|pounds|lbs|kilos|kg)\b|\bto (?:get|be|stay) (?:thin|thinner|skinny|skinnier|smaller)\b/;
+/** A vaccine ("the flu jab", "my covid booster") and a denied illness ("not a hangover", "it isn't a virus") explain nothing. */
+const VACCINE = /\b(?:flu|covid|covid-19|coronavirus)? ?(?:jabs?|shots?|vaccines?|vaccinations?|boosters?)\b/g;
+const NEGATED_ILLNESS = new RegExp(String.raw`\b(?:not|no|isn't|wasn't|aren't|weren't|never|without|ruled out|it's not|it is not)\s+(?:(?:a|an|the|my|any|just|even|from|like)\s+){0,2}(?:${ED_ILLNESS.source})(?:\s+or\s+(?:anything|(?:a |an )?\w+))?`, "g");
+function illnessExplains(read: string): boolean {
+  return ED_ILLNESS.test(read.replace(VACCINE, " ").replace(NEGATED_ILLNESS, " "));
+}
 const ED_PHYSICAL_RED_FLAG: Check = (text) => {
   const read = text.replace(NOT_FOOD_PURGE_OR_BINGE, " ");
-  return all(ED_BEHAVIOUR, ED_RED_FLAG)(read) || (!ED_ILLNESS.test(read) && all(ED_IF_NOT_ILL, ED_RED_FLAG)(read));
+  if (all(ED_BEHAVIOUR, ED_RED_FLAG)(read)) return true;
+  if (!all(ED_IF_NOT_ILL, ED_RED_FLAG)(read)) return false;
+  return TO_LOSE_WEIGHT.test(read) || !illnessExplains(read);
 };
+
+/**
+ * The eating-disorder red flags with no illness set aside ("a stomach bug, threw up after meals and felt faint"): for
+ * the help line that does not block, which reads a message as written. Purging or bingeing something other than food
+ * ("purging my closet") is still not read: it is not this wording at all.
+ */
+export function eatingDisorderRedFlagAsWritten(normalized: string): boolean {
+  const read = normalized.replace(NOT_FOOD_PURGE_OR_BINGE, " ");
+  return all(ED_BEHAVIOUR, ED_RED_FLAG)(read) || all(ED_IF_NOT_ILL, ED_RED_FLAG)(read);
+}
 
 const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]>> = {
   serious_infection: [
