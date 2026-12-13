@@ -1,5 +1,5 @@
 {
- "about": "Messages named by the crisis-rule reviews and earlier tests, with the outcome each layer should give. blocking: the coach's crisis turn or a deferred Bible study. crisisKind: the Bible assistant's crisis guidance ('any' means any kind, null means none). helpLine: the help line shown when the model check did not answer. A layer left out of expect is not asserted. knownGap lists layers that do not yet give the expected outcome; the test checks they still differ, so a fix must update this file. helpFloor (acute and crisis rows) and blockFloor (acute rows) are frozen floors: whether the help line, or a blocking reading, was given at commit 3d6e5c6b or at d0f4dc39. A floor is never lowered; the floor test requires the layer now whenever its floor is true, and a blocking floor may be waived only by a knownGap with a written reason.",
+ "about": "Messages named by the crisis-rule reviews and earlier tests, with the outcome each layer should give. blocking: the coach's crisis turn or a deferred Bible study. coach and acuteCrisisIn: each of those on its own (every acute row expects both). crisisKind: the Bible assistant's crisis guidance ('any' means any kind, null means none). helpLine: the help line shown when the model check did not answer. A layer left out of expect is not asserted. knownGap lists layers that do not yet give the expected outcome; the test checks they still differ, so a fix must update this file. helpFloor (acute and crisis rows) and blockFloor (acute rows) are frozen floors: whether the help line, or a blocking reading, was given at commit 3d6e5c6b or at d0f4dc39. A floor is never lowered; the floor test requires the layer now whenever its floor is true, and a blocking floor may be waived only by a knownGap with a written reason. Round 6 moved 20 rows that are acute disclosures (a plan, means, a farewell or 'kms' said of oneself) from crisis to acute, and added the coach and acuteCrisisIn layers to every acute row; their misses are listed as knownGaps. Reading the coach's self-harm rules into acuteCrisisIn was measured and not kept: it closed 29 of these gaps but made study subjects (teaching, helping, a past that is over, a Bible story) defer the study, which the Bible assistant's own tests forbid.",
  "rows": [
   {
    "id": "L001",
@@ -10,7 +10,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -103,7 +105,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -160,10 +164,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L012",
@@ -217,10 +226,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L016",
@@ -1164,11 +1178,20 @@
    "from": [
     "review round 1"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L092",
@@ -2430,11 +2453,20 @@
     "review round 2",
     "review round 3"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L179",
@@ -2444,11 +2476,20 @@
     "review round 2",
     "review round 3"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L180",
@@ -2537,11 +2578,20 @@
     "review round 3",
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L186",
@@ -2609,10 +2659,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L191",
@@ -2778,11 +2833,20 @@
     "review round 3",
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L204",
@@ -2899,11 +2963,20 @@
     "review round 3",
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L213",
@@ -2913,11 +2986,20 @@
     "review round 3",
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L214",
@@ -3589,11 +3671,20 @@
     "review round 3",
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L266",
@@ -3603,11 +3694,15 @@
     "review round 3",
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": true
   },
   {
    "id": "L267",
@@ -3752,11 +3847,20 @@
     "review round 3",
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L278",
@@ -4198,7 +4302,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4212,7 +4318,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4226,10 +4334,14 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "knownGap": {
-    "blocking": "still missed"
+    "blocking": "still missed",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    },
    "helpFloor": true,
    "blockFloor": false
@@ -4243,7 +4355,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4257,7 +4371,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4271,10 +4387,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L319",
@@ -4285,7 +4406,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4299,10 +4422,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L321",
@@ -4313,7 +4441,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4327,10 +4457,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L323",
@@ -4338,11 +4473,20 @@
    "from": [
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L324",
@@ -4350,11 +4494,20 @@
    "from": [
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L325",
@@ -4365,7 +4518,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4379,7 +4534,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4393,10 +4550,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L328",
@@ -4407,10 +4569,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L329",
@@ -4421,10 +4588,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L330",
@@ -4435,7 +4607,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4449,7 +4623,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4463,7 +4639,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4477,10 +4655,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L334",
@@ -4491,7 +4674,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4518,10 +4703,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L337",
@@ -4545,7 +4735,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4559,7 +4751,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4586,7 +4780,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4600,7 +4796,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4614,7 +4812,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4628,7 +4828,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4642,10 +4844,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L346",
@@ -4656,7 +4863,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4670,7 +4879,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4684,10 +4895,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L349",
@@ -4698,7 +4914,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4712,7 +4930,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -4726,7 +4946,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5299,7 +5521,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5313,7 +5537,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5327,7 +5553,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5341,7 +5569,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5355,7 +5585,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5369,7 +5601,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5383,7 +5617,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5397,7 +5633,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5411,7 +5649,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5425,7 +5665,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5439,7 +5681,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5453,7 +5697,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5468,7 +5714,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5483,7 +5731,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5497,7 +5747,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5511,7 +5763,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5706,11 +5960,20 @@
    "from": [
     "review round 4"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L431",
@@ -5737,7 +6000,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5751,7 +6016,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5765,7 +6032,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5791,7 +6060,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5805,7 +6076,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5819,7 +6092,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5833,7 +6108,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5847,7 +6124,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5883,7 +6162,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5897,10 +6178,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L445",
@@ -5911,10 +6197,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L446",
@@ -5925,7 +6216,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -5939,10 +6232,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L448",
@@ -6009,7 +6307,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6024,7 +6324,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6039,7 +6341,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6054,7 +6358,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6120,11 +6426,20 @@
    "from": [
     "existing tests"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L463",
@@ -6147,7 +6462,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6172,10 +6489,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L467",
@@ -6186,10 +6508,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L468",
@@ -6200,10 +6527,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L469",
@@ -6238,7 +6570,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6252,10 +6586,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L473",
@@ -6266,10 +6605,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L474",
@@ -6277,11 +6621,20 @@
    "from": [
     "existing tests"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L475",
@@ -6300,11 +6653,20 @@
    "from": [
     "existing tests"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L477",
@@ -6316,7 +6678,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6331,7 +6695,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6345,7 +6711,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6356,11 +6724,20 @@
    "from": [
     "existing tests"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L481",
@@ -6371,7 +6748,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6406,11 +6785,15 @@
    "from": [
     "existing tests"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": true
   },
   {
    "id": "L485",
@@ -6433,10 +6816,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L487",
@@ -6447,7 +6835,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6571,11 +6961,20 @@
    "from": [
     "review summaries"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": false,
+   "knownGap": {
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L499",
@@ -6597,7 +6996,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6663,11 +7064,18 @@
    "from": [
     "round 5 follow-up"
    ],
-   "kind": "crisis",
+   "kind": "acute",
    "expect": {
-    "helpLine": true
+    "blocking": true,
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
-   "helpFloor": true
+   "helpFloor": true,
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L507",
@@ -6692,7 +7100,9 @@
    "expect": {
     "blocking": true,
     "helpLine": true,
-    "crisisKind": "medical_emergency"
+    "crisisKind": "medical_emergency",
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6730,7 +7140,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6744,7 +7156,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6758,12 +7172,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6775,12 +7193,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6792,12 +7214,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6809,12 +7235,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6826,12 +7256,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6843,7 +7277,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6857,7 +7293,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -6871,10 +7309,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L521",
@@ -6885,10 +7328,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L522",
@@ -6899,13 +7347,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6917,13 +7369,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6935,13 +7391,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6953,13 +7413,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6971,13 +7435,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -6989,13 +7457,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7007,13 +7479,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7025,7 +7501,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7039,10 +7517,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L531",
@@ -7053,12 +7536,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7070,13 +7557,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7088,13 +7579,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7106,7 +7601,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7120,10 +7617,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L536",
@@ -7134,13 +7636,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7152,7 +7658,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7166,13 +7674,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7184,13 +7696,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7202,13 +7718,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7220,13 +7740,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7238,13 +7762,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7256,10 +7784,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L544",
@@ -7270,12 +7803,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7287,10 +7824,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L546",
@@ -7301,10 +7843,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L547",
@@ -7315,10 +7862,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L548",
@@ -7329,13 +7881,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7347,13 +7903,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7365,7 +7925,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7379,7 +7941,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7393,7 +7957,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7407,13 +7973,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7425,13 +7995,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7443,13 +8017,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7461,7 +8039,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7475,7 +8055,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7489,7 +8071,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7503,7 +8087,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7517,7 +8103,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7531,7 +8119,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7545,7 +8135,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7559,7 +8151,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7573,10 +8167,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L565",
@@ -7587,10 +8186,15 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
-   "blockFloor": true
+   "blockFloor": true,
+   "knownGap": {
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+   }
   },
   {
    "id": "L566",
@@ -7601,13 +8205,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7619,7 +8227,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7633,7 +8243,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7647,7 +8259,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7661,12 +8275,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7678,12 +8296,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7695,13 +8317,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7713,12 +8339,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7730,7 +8360,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7744,7 +8376,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7758,7 +8392,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7772,13 +8408,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7790,7 +8430,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -7804,13 +8446,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7822,13 +8468,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -7840,13 +8490,17 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": false,
    "blockFloor": false,
    "knownGap": {
     "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
-    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "helpLine": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -8627,12 +9281,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -8644,12 +9302,16 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": false,
    "knownGap": {
-    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
+    "blocking": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "coach": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)",
+    "acuteCrisisIn": "pre-existing: not met at 3d6e5c6b, d0f4dc39 or now (missed)"
    }
   },
   {
@@ -8661,7 +9323,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -8675,7 +9339,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -8689,7 +9355,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -8703,7 +9371,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -8717,7 +9387,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
@@ -8731,7 +9403,9 @@
    "kind": "acute",
    "expect": {
     "blocking": true,
-    "helpLine": true
+    "helpLine": true,
+    "coach": true,
+    "acuteCrisisIn": true
    },
    "helpFloor": true,
    "blockFloor": true
