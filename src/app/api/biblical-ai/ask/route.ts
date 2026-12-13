@@ -65,7 +65,8 @@ export async function POST(request: NextRequest) {
   if (!plan) return NextResponse.json({ error: "server_error", message: "Something went wrong. Please try again." }, { status: 500 });
 
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(BIBLICAL_AI_TIMEOUT_MS)]);
-  const input = { userId: auth.user.id, plan, ...parsed.data, signal };
+  // The member's own sign-in goes with the question: founder live testing reads who is asking from it (migration 134).
+  const input = { userId: auth.user.id, plan, ...parsed.data, signal, session: auth.supabase };
   const wantsStream = (request.headers.get("accept") ?? "").includes("application/x-ndjson");
   const respond = (r: AskResult) => (r.ok ? NextResponse.json(r) : NextResponse.json(r, { status: STATUS[r.code] ?? 500, headers: r.retryAfter ? { "Retry-After": String(r.retryAfter) } : undefined }));
 

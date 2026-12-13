@@ -1,16 +1,17 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { getUserPlan, requireOnboardedUser } from "@/server/auth";
-import { memberAiAvailability } from "@/server/ai-release";
+import { memberAiAvailability, memberAiRelease } from "@/server/ai-release";
 import { biblicalAiFlagOn, biblicalAiRemaining } from "@/server/services/biblical-ai";
 
 /**
  * What a Biblical AI page needs: the member, their plan and limits, and whether questions can be asked now. When the
- * `biblical_ai` flag is off every Biblical AI page is "not found", so nothing of it shows until the owner turns it on.
+ * `biblical_ai` flag is off every Biblical AI page is "not found", so nothing of it shows until the owner turns it on,
+ * except to the founder during an approved live test (migration 134).
  */
 export async function loadBiblicalAiAccess() {
   const { user, profile } = await requireOnboardedUser();
-  if (!(await biblicalAiFlagOn())) notFound();
+  if (!(await biblicalAiFlagOn()) && !(await memberAiRelease(user.id)).biblical) notFound();
   const plan = await getUserPlan(user.id);
   // Released to this member: the AI kill switch and the founder-only live-AI rule (the tester list, or live AI opened to
   // members), the same switches every question's request passes (assertAiAllowed). Before, the kill switch alone was

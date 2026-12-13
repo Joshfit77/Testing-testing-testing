@@ -8,7 +8,7 @@ import { STUDY_DURATIONS } from "@/lib/biblical-ai/config";
 import { STUDY_DEFERRED_LINE, type DeferredStudy } from "@/lib/biblical-ai/study-request";
 import { getUserPlan, requireAdmin, requireUser } from "@/server/auth";
 import { logError, logInfo } from "@/server/log";
-import { memberAiAvailability } from "@/server/ai-release";
+import { memberAiAvailability, memberAiRelease } from "@/server/ai-release";
 import { biblicalAiFlagOn, biblicalAiLimits, generateStudyPlan, studyRequestNeedsCare, type PlanResult } from "@/server/services/biblical-ai";
 
 /*
@@ -23,7 +23,7 @@ const id = z.string().uuid();
 
 async function member(): Promise<{ userId: string } | null> {
   const user = await requireUser();
-  if (!(await biblicalAiFlagOn())) return null;
+  if (!(await biblicalAiFlagOn()) && !(await memberAiRelease(user.id)).biblical) return null;
   return { userId: user.id };
 }
 
@@ -209,7 +209,7 @@ export async function generateStudyAction(input: { topic: string; days: number; 
   // Bounded below the page's 180 s limit, so the provider call stops (and isn't counted) before the request is cut off.
   // The member's whole message and their earlier questions in the conversation are read for crisis signs, not only the
   // topic taken from the message (the service checks the conversation is the member's own).
-  const result = await generateStudyPlan({ userId: user.id, plan: await getUserPlan(user.id), ...parsed.data, signal: AbortSignal.timeout(170_000) });
+  const result = await generateStudyPlan({ userId: user.id, plan: await getUserPlan(user.id), ...parsed.data, session: await getServerSupabase(), signal: AbortSignal.timeout(170_000) });
   // Set aside for an acute crisis (no study made): the guidance is always returned. Asked in the chat, the request and
   // the guidance alone become part of the conversation, so reopening it shows the guidance (recordDeferredInConversation
   // says when that is written).

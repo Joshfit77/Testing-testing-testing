@@ -34,6 +34,11 @@ export interface AiRelease {
   coach: boolean;
   /** Narrow Gate Biblical AI (its own `biblical_ai` flag, on top of the same kill switch and live-AI rule). */
   biblical: boolean;
+  /**
+   * Released only through the founder's own approved live test (migration 134), not to members: the coach and Biblical
+   * AI are open to this account while the public switches stay off. Every other AI feature stays closed for it.
+   */
+  founderOnly?: boolean;
 }
 
 /** Nothing released: the safe default for any caller that has not read the switches. */
@@ -46,11 +51,15 @@ export const AI_OFF: AiRelease = Object.freeze({ coach: false, biblical: false }
  *   real provider is involved (demo script, local test stand-in), when `ai_coach_public` is on, or, for a member, when
  *   the account is on the live AI tester list. Signed out, the tester list does not apply.
  * - `biblicalFlag`: the strict `biblical_ai` flag (biblicalAiFlagOn).
+ * - `founderTest`: this account is the founder with an approved, unspent live test (founderRoute, migration 134). It
+ *   opens the coach and Biblical AI for this account only, without `ai_coach_public` or `biblical_ai`; the kill switch
+ *   still applies.
  * Biblical AI requests pass the same kill switch and live-AI rule as the coach, so it is released only when both are.
  */
-export function aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag }: { killSwitch: boolean; liveOpen: boolean; biblicalFlag: boolean }): AiRelease {
-  const coach = killSwitch && liveOpen;
-  return { coach, biblical: coach && biblicalFlag };
+export function aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag, founderTest = false }: { killSwitch: boolean; liveOpen: boolean; biblicalFlag: boolean; founderTest?: boolean }): AiRelease {
+  const released = killSwitch && liveOpen;
+  if (!released && killSwitch && founderTest) return { coach: true, biblical: true, founderOnly: true };
+  return { coach: released, biblical: released && biblicalFlag };
 }
 
 /** Which AI assistants a member can use on their own screens right now (memberAiAvailability in src/server/ai-release.ts). */
@@ -67,12 +76,13 @@ export interface AiAvailability {
  * An assistant is available to members only when its requests could be answered: it is released (aiReleaseFrom: the
  * kill switch and the live-AI rule, plus the `biblical_ai` flag for Biblical AI) and the server has an AI provider
  * (`configured`: isAiConfigured, true in the demo, whose answers are simulated). The older Bible study helper also
- * refuses every question in the demo (answerBible in src/server/services/bible-ai.ts), so it is unavailable there.
+ * refuses every question in the demo (answerBible in src/server/services/bible-ai.ts), so it is unavailable there, and
+ * founder live testing doesn't cover it (`founderOnly`).
  * Unavailable, an AI screen shows aiNotOpenText for every plan and no offer of Pro (pure, unit-tested).
  */
 export function aiAvailabilityFrom({ release, configured, demo }: { release: AiRelease; configured: boolean; demo: boolean }): AiAvailability {
   const coach = release.coach && configured;
-  return { coach, biblical: release.biblical && configured, bibleHelper: coach && !demo };
+  return { coach, biblical: release.biblical && configured, bibleHelper: coach && !demo && !release.founderOnly };
 }
 
 /** Features whose rows describe generative AI: hidden while AI is not released. */

@@ -4,6 +4,8 @@ import { aiAvailabilityFrom, aiReleaseFrom, type AiAvailability, type AiRelease 
 import { demoModeOn } from "@/lib/demo/mode";
 import { isAiConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
+import { getServerSupabase } from "@/lib/supabase/server";
+import { founderRoute } from "@/server/services/founder-ai-test";
 import { liveAiAllowed } from "@/server/services/ai-live-testers";
 import { biblicalAiFlagOn } from "@/server/services/biblical-ai";
 
@@ -17,8 +19,19 @@ const readRelease = cache(async (userId: string): Promise<AiRelease> => {
     liveAiAllowed(userId).catch(() => false),
     biblicalAiFlagOn().catch(() => false),
   ]);
-  return aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag });
+  // Founder live testing (migration 134), read from the member's own sign-in and only when nothing else opens AI.
+  const founderTest = killSwitch && !liveOpen ? await founderOpen(userId) : false;
+  return aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag, founderTest });
 });
+
+async function founderOpen(userId: string): Promise<boolean> {
+  try {
+    const route = await founderRoute({ session: await getServerSupabase(), userId, assistant: "coach", kind: "chat" });
+    return route.kind === "founder";
+  } catch {
+    return false;
+  }
+}
 
 /** Which AI assistants this member can use (report 16, E-13a). Not knowing means not released. */
 export async function memberAiRelease(userId: string): Promise<AiRelease> {

@@ -107,7 +107,7 @@ describe.skipIf(!available)("section 26: a member cannot switch on live AI at an
     return ensureWeeklyReport(svc, u.id, await getPlanWith(u.client, u.id), period, "UTC", 480);
   };
   /** The entry points founder live testing covers (src/lib/ai/founder-test.ts, founderSupports). */
-  const FOUNDER_ENTRY_POINTS = new Set(["coach chat (route)", "coach program draft (route)", "coach, app's automatic mode (route)"]);
+  const FOUNDER_ENTRY_POINTS = new Set(["coach chat (route)", "coach program draft (route)", "coach, app's automatic mode (route)", "Biblical AI question (route)", "Biblical AI study (action)"]);
   const founderRequests = () => Number(sql(`select count(*) from public.founder_ai_test_requests`)[0]![0]);
   let state: ReturnType<typeof founderTestState>;
   const ENTRY_POINTS: Record<string, (u: TestUser) => Promise<unknown>> = {
@@ -204,6 +204,22 @@ describe.skipIf(!available)("section 26: a member cannot switch on live AI at an
       }
     });
   }
+
+  it("Biblical AI with its public switch off: the approved founder still reaches it on the founder pathway; a member doesn't", async () => {
+    const back = await setFeatureFlag("biblical_ai", false);
+    try {
+      const refused = await sentDuring(async () => post("biblical-ai/ask", await token(member), { question: "Who was Naomi?", depth: "quick", requestId: crypto.randomUUID() }));
+      expect(refused.sent).toBe(0);
+      expect(refused.result).toMatchObject({ status: 503, body: { ok: false, code: "unavailable" } });
+      const held = founderRequests();
+      const allowed = await sentDuring(async () => post("biblical-ai/ask", await token(tester), { question: "Who was Naomi?", depth: "quick", requestId: crypto.randomUUID() }));
+      expect(allowed.sent).toBeGreaterThan(0);
+      expect(founderRequests()).toBeGreaterThan(held);
+      expect(allowed.result).toMatchObject({ status: 200, body: { ok: true, founderTest: { source: "stand_in" } } });
+    } finally {
+      await back();
+    }
+  });
 
   it("what the member is told: the coach and photo routes say live AI isn't open (403), the Biblical AI route says it's unavailable", async () => {
     const chat = await post("ai/chat", await token(member), { conversationId: null, message: "Squat cue?", mode: "chat" });

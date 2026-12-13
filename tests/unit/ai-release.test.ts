@@ -6,18 +6,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * an AI entry point.
  */
 
-const sw = { killSwitch: true as boolean | Error, liveOpen: true as boolean | Error, biblicalFlag: true as boolean | Error, configured: true, demo: false };
+const sw = { killSwitch: true as boolean | Error, liveOpen: true as boolean | Error, biblicalFlag: true as boolean | Error, configured: true, demo: false, founder: "none" as string | Error };
 const answer = (v: boolean | Error) => (v instanceof Error ? Promise.reject(v) : Promise.resolve(v));
 vi.mock("@/server/flags", () => ({ isFlagEnabled: (key: string) => (key === "ai_coach" ? answer(sw.killSwitch) : Promise.resolve(true)) }));
 vi.mock("@/server/services/ai-live-testers", () => ({ liveAiAllowed: () => answer(sw.liveOpen) }));
 vi.mock("@/server/services/biblical-ai", () => ({ biblicalAiFlagOn: () => answer(sw.biblicalFlag) }));
 vi.mock("@/server/env", () => ({ isAiConfigured: () => sw.configured }));
 vi.mock("@/lib/demo/mode", () => ({ demoModeOn: () => sw.demo }));
+vi.mock("@/lib/supabase/server", () => ({ getServerSupabase: async () => ({}) }));
+// Founder live testing (migration 134): the route the database decided for this account's own sign-in.
+vi.mock("@/server/services/founder-ai-test", () => ({ founderRoute: async () => (sw.founder instanceof Error ? Promise.reject(sw.founder) : { kind: sw.founder }) }));
 
 const { memberAiAvailability, memberAiRelease } = await import("@/server/ai-release");
 
 describe("memberAiRelease", () => {
-  beforeEach(() => Object.assign(sw, { killSwitch: true, liveOpen: true, biblicalFlag: true, configured: true, demo: false }));
+  beforeEach(() => Object.assign(sw, { killSwitch: true, liveOpen: true, biblicalFlag: true, configured: true, demo: false, founder: "none" }));
 
   it("is fully released only when every switch allows it", async () => {
     expect(await memberAiRelease("u1")).toEqual({ coach: true, biblical: true });
@@ -51,7 +54,7 @@ describe("memberAiRelease", () => {
  * study helper (/faith/ask) not the demo, where it refuses every question.
  */
 describe("memberAiAvailability", () => {
-  beforeEach(() => Object.assign(sw, { killSwitch: true, liveOpen: true, biblicalFlag: true, configured: true, demo: false }));
+  beforeEach(() => Object.assign(sw, { killSwitch: true, liveOpen: true, biblicalFlag: true, configured: true, demo: false, founder: "none" }));
 
   it("available only when released and the server has an AI provider", async () => {
     expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true, bibleHelper: true });
@@ -77,5 +80,30 @@ describe("memberAiAvailability", () => {
   it("the demo keeps the coach and Biblical AI (simulated answers) and closes only the older helper", async () => {
     sw.demo = true;
     expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true, bibleHelper: false });
+  });
+});
+
+/*
+ * Founder live testing (migration 134): the approved founder's own account sees the coach and Biblical AI while the
+ * public switches (`ai_coach_public`, `biblical_ai`) stay off. Nothing else opens: not the older helper, not the kill
+ * switch off, not a route the database refused or couldn't read.
+ */
+describe("founder live testing on the AI screens", () => {
+  beforeEach(() => Object.assign(sw, { killSwitch: true, liveOpen: false, biblicalFlag: false, configured: true, demo: false, founder: "none" }));
+
+  it("the approved founder sees the coach and Biblical AI without the public switches, and not the older helper", async () => {
+    sw.founder = "founder";
+    expect(await memberAiRelease("u1")).toEqual({ coach: true, biblical: true, founderOnly: true });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true, bibleHelper: false });
+  });
+
+  it("refused, unread, or the kill switch off: nothing opens", async () => {
+    for (const founder of ["refused", "none", "simulated", new Error("status unreadable")]) {
+      sw.founder = founder;
+      expect(await memberAiRelease("u1")).toEqual({ coach: false, biblical: false });
+    }
+    sw.founder = "founder";
+    sw.killSwitch = false;
+    expect(await memberAiRelease("u1")).toEqual({ coach: false, biblical: false });
   });
 });

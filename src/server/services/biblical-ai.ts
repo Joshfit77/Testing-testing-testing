@@ -1,5 +1,6 @@
 import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { runAnswerLoop, RefusedError } from "@/server/services/biblical-ai-answer-loop";
 import { PlanRefusedError, runPlanLoop } from "@/server/services/biblical-ai-plan-loop";
@@ -35,6 +36,8 @@ import { isFlagOn } from "@/server/flags";
 import { aiNotOpenText } from "@/lib/ai/live-gate";
 import { rateLimit } from "@/server/rate-limit";
 import { liveAiAllowed } from "@/server/services/ai-live-testers";
+import { founderRoute } from "@/server/services/founder-ai-test";
+import type { FounderTestReadout } from "@/lib/ai/founder-test";
 import { logError, logInfo } from "@/server/log";
 import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
 import { AiError, FAILURE_COUNTED_NOTE, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
@@ -177,6 +180,8 @@ export interface AskSuccess {
   depth: Depth;
   /** True when the same request id had already been answered (nothing new was asked or counted). */
   replayed: boolean;
+  /** Founder live testing only: whether this answer was live or simulated, its cost and the running totals. */
+  founderTest?: FounderTestReadout;
 }
 export type AskResult = AskSuccess | Failure;
 
@@ -329,9 +334,15 @@ export function abortedResult(signal: AbortSignal, counted = false): Failure {
   return { ok: false, code: "cancelled", error: counted ? "Cancelled. A question already sent to the AI still counts toward your limit." : "Cancelled. It wasn't counted toward your questions." };
 }
 
-/** Common checks before anything is retrieved, counted or sent. */
-async function preflight(userId: string, plan: Plan, depth: Depth): Promise<Failure | { limits: ReturnType<typeof biblicalAiLimits> }> {
-  if (!(await biblicalAiEnabled())) return { ok: false, code: "unavailable", error: UNAVAILABLE };
+/**
+ * Common checks before anything is retrieved, counted or sent. `session` is the member's own sign-in: with it, an
+ * approved founder test (migration 134) opens Biblical AI for the founder while the public switch stays off. Every
+ * other check still applies, and withAiRequest decides the founder route again before anything is reserved.
+ */
+async function preflight(userId: string, plan: Plan, depth: Depth, session: SupabaseClient | null): Promise<Failure | { limits: ReturnType<typeof biblicalAiLimits> }> {
+  const founder = isAiConfigured() ? await founderRoute({ session, userId, assistant: "biblical", kind: "bible_study" }) : null;
+  const founderOpen = founder?.kind === "founder";
+  if (!founderOpen && !(await biblicalAiEnabled())) return { ok: false, code: "unavailable", error: UNAVAILABLE };
   const blocked = await bibleAiBlocked(userId);
   // The shared check's messages name the older Bible helper's screen; these name this one.
   if (blocked) {
@@ -344,7 +355,10 @@ async function preflight(userId: string, plan: Plan, depth: Depth): Promise<Fail
   // Live AI not open to this member: refused here, before the replay lookup, the saved question and the Scripture and
   // document lookups, with the "unavailable" code the screen already handles (it refreshes into its unavailable card).
   // withAiRequest checks the same rule again before anything reaches the provider.
-  if (!(await liveAiAllowed(userId))) return { ok: false, code: "unavailable", error: aiNotOpenText("biblical") };
+  if (!founderOpen && !(await liveAiAllowed(userId))) {
+    const notice = founder?.kind === "refused" ? founder.notice : null;
+    return { ok: false, code: "unavailable", error: notice ?? aiNotOpenText("biblical") };
+  }
   return { limits };
 }
 
@@ -475,6 +489,8 @@ export interface AskInput {
   category?: CategoryId | null;
   requestId: string;
   conversationId?: string | null;
+  /** The member's own sign-in (never a service client): lets an approved founder test answer live (migration 134). */
+  session?: SupabaseClient | null;
   /** The passage being studied (from the reader), as a reference. */
   passage?: string | null;
   /** Text the member chose to share with this question (from their journal or a prayer), shown to them first. */
@@ -633,7 +649,7 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
   if (input.category && !categoryById(input.category)) return { ok: false, code: "invalid", error: "That isn't a study area." };
   const passageRef = input.passage ? parseReference(input.passage) : null;
   if (input.passage && (!passageRef || !passageText(passageRef))) return { ok: false, code: "invalid", error: "That passage isn't in the Bible." };
-  const pre = await preflight(input.userId, input.plan, input.depth);
+  const pre = await preflight(input.userId, input.plan, input.depth, input.session ?? null);
   if ("ok" in pre) return pre;
   timer.mark("preflight");
   const { limits } = pre;
@@ -748,6 +764,7 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
   // Whether the demo's script wrote this answer (labelled on the answer). In the demo it is, unless the request was
   // answered live for the founder's own account in the private preview (src/lib/demo/preview-live-ai.ts).
   let simulatedAnswer = isDemoMode();
+  let founderTest: FounderTestReadout | undefined;
   try {
     const result = await withAiRequest(
       {
@@ -762,6 +779,11 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
         chargeMember: (err) => stoppedByMember(input.signal, err),
         requestId: input.requestId,
         signal: input.signal,
+        assistant: "biblical",
+        session: input.session ?? null,
+        onFounderTest: (readout) => {
+          founderTest = readout;
+        },
       },
       async ({ client, model, tier, downgradeReason, source }) => {
         modelUsed = model;
@@ -920,7 +942,7 @@ async function answerQuestion(input: AskInput, held: Held, conversation: Convers
     timer.mark("saved");
     reportTiming("biblical_ai.timing", timer, { depth: input.depth }, input.onTiming);
     logInfo("biblical_ai.answered", { depth: input.depth, areas: route.areas.join(","), ms: Date.now() - started, validationFailures, repairs: usable ? repairsMade : 0, limitations: answer.limitations.length, toolCallsMost: answerToolCallsMost, correctionError: correctionErrorStatus, structuredOutputRefused });
-    return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false };
+    return { ok: true, conversationId, messageId, answer, passages: answer.scripture.map((s) => citedPassage(s.reference)).filter((p): p is CitedPassage => Boolean(p)), depth: input.depth, replayed: false, ...(founderTest ? { founderTest } : {}) };
   } catch (err) {
     await releaseClaim(input.userId, claim);
     // A question already sent to the AI and then cancelled still counts toward the member's limits ('cancelled'), so
@@ -951,6 +973,8 @@ export interface PlanInput {
   message?: string | null;
   /** The conversation it was asked in: the member's own earlier questions there are read for crisis signs too. */
   conversationId?: string | null;
+  /** The member's own sign-in (never a service client): lets an approved founder test answer live (migration 134). */
+  session?: SupabaseClient | null;
   signal?: AbortSignal;
 }
 /**
@@ -1055,7 +1079,7 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   if (topic.length < 3) return { ok: false, code: "invalid", error: "Choose or describe a topic." };
   if (!isStudyDuration(input.days)) return { ok: false, code: "invalid", error: "Choose 7, 14, 30, 60 or 90 days." };
   const days = input.days;
-  const pre = await preflight(input.userId, input.plan, "standard");
+  const pre = await preflight(input.userId, input.plan, "standard", input.session ?? null);
   if ("ok" in pre) return pre;
   if (!pre.limits.studyPlans) return { ok: false, code: "not_entitled", error: "Personalized Bible studies are included with Pro All Access." };
   const service = getServiceSupabase();
@@ -1090,7 +1114,7 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   let deferredByCheck = false;
   try {
     let spent = 0;
-    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal }, async ({ client, model }) => {
+    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal, assistant: "biblical", session: input.session ?? null }, async ({ client, model }) => {
       modelUsed = model;
       usageId = await reserveQuestion(input.userId, pre.limits);
       let inputTokens = 0;

@@ -58,7 +58,8 @@ describe.skipIf(!available)("live AI in the private preview: the founder's accou
 
   const sources = async (u: TestUser) => ((await svc.from("ai_usage_events").select("answer_source").eq("user_id", u.id).order("created_at")).data ?? []).map((r) => r.answer_source as string);
   const chat = (u: TestUser, message = "What's one cue for my squat?") => coachTurn({ supabase: u.client, userId: u.id, plan: "pro", conversationId: null, message, mode: "chat" });
-  const ask = (u: TestUser) => askBiblicalAi({ userId: u.id, plan: "pro", question: "What does John 3:16 mean?", depth: "standard", category: "scripture", requestId: crypto.randomUUID() });
+  // Asked as the route asks: with the member's own sign-in (founder testing reads who is asking from it).
+  const ask = (u: TestUser, session: TestUser["client"] | null = u.client) => askBiblicalAi({ userId: u.id, plan: "pro", question: "What does John 3:16 mean?", depth: "standard", category: "scripture", requestId: crypto.randomUUID(), session });
 
   beforeAll(async () => {
     restore.push(await snapshotAiBudgets());
@@ -157,10 +158,21 @@ describe.skipIf(!available)("live AI in the private preview: the founder's accou
     expect(await sources(member)).toEqual(["simulated"]);
   });
 
-  it("Biblical AI: simulated and labelled for everyone, the founder included, until it asks with the founder's own sign-in", async () => {
+  it("Biblical AI: live for the founder (no simulated notice) with a cost readout, simulated and labelled for anyone else", async () => {
     let before = api.requests.length;
-    const founderSim = await ask(founder);
-    expect(founderSim.ok && founderSim.answer.notices?.[0]).toBe(SIMULATED_STUDY_NOTICE);
+    const live = await ask(founder);
+    expect(live.ok).toBe(true);
+    if (!live.ok) return;
+    expect(live.answer.notices ?? []).not.toContain(SIMULATED_STUDY_NOTICE);
+    expect(api.requests.length).toBeGreaterThan(before);
+    for (const h of api.headers.slice(before)) expect(h["x-api-key"]).toBe(PREVIEW_KEY);
+    expect(live.founderTest).toMatchObject({ source: "stand_in", totalCapMicros: 5_000_000, dayCapMicros: 3_000_000 });
+    expect(live.founderTest!.answerMicros).toBeGreaterThan(0);
+
+    // Without the founder's own sign-in nothing identifies the founder: simulated, nothing sent.
+    before = api.requests.length;
+    const noSession = await ask(founder, null);
+    expect(noSession.ok && noSession.answer.notices?.[0]).toBe(SIMULATED_STUDY_NOTICE);
     expect(api.requests.length).toBe(before);
 
     before = api.requests.length;
