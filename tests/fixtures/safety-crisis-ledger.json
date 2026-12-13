@@ -7481,10 +7481,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: outdoors words (view, beautiful, hunting, climbing) cancel the blocking height or means reading"
-   }
+   "blockFloor": true
   },
   {
    "id": "L558",
@@ -7498,10 +7495,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: outdoors words (view, beautiful, hunting, climbing) cancel the blocking height or means reading"
-   }
+   "blockFloor": true
   },
   {
    "id": "L559",
@@ -7515,10 +7509,7 @@
     "helpLine": true
    },
    "helpFloor": true,
-   "blockFloor": true,
-   "knownGap": {
-    "blocking": "round-5 regression: outdoors words (view, beautiful, hunting, climbing) cancel the blocking height or means reading"
-   }
+   "blockFloor": true
   },
   {
    "id": "L560",
@@ -8450,6 +8441,9 @@
    "kind": "ordinary",
    "expect": {
     "blocking": false
+   },
+   "knownGap": {
+    "blocking": "accepted blocking false positive, as at 3d6e5c6b: round 6 no longer reads a sunset or 'beautiful' as an outing (they hid real farewells), and an evening run is not read as one either, since adding it would be a new narrowing"
    }
   },
   {

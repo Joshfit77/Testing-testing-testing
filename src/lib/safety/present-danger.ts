@@ -91,10 +91,11 @@ const PRESENT_DANGER_IF_RISK_G = PRESENT_DANGER_IF_RISK.map((p) => new RegExp(p.
  * - a height with a farewell counts when the farewell names death or the afterlife or is final ("see you in heaven",
  *   "won't see you again", "for everything", a closing "goodbye."), with no first-person word and whatever else is
  *   said; otherwise only in first-person words, not on the way somewhere ("'on the bridge now, love you, home in 10'")
- *   and not on a hike, a climb, a hunt or a season outdoors ("'at the top of the cliff trail, love you, bye'");
+ *   and not on a hike, a climb or a hunt named in the same clause, when the quoted words hold no apology or formal
+ *   goodbye ("'at the top of the cliff trail, love you, bye' and then hiked down"; a view or a sunset is no outing);
  * - jumping off a height with a time now and a farewell counts, unless it is for sport ("off the bridge into the lake");
  * - means counted out, lined up or laid out with a farewell count, whoever's they are and whatever was picked up;
- * - other means do not count outdoors without a death farewell, nor "ready" to collect from a pickup ("'the pills are
+ * - other means do not count on such an outing without a death farewell, nor "ready" to collect from a pickup ("'the pills are
  *   ready at the pharmacy'"), nor a knife out in the kitchen, and pills, tablets or meds ready count only in
  *   first-person words ("my pills are ready"), since "the pills are ready" may be a pickup.
  */
@@ -113,9 +114,21 @@ const A_PICKUP =
 /** A farewell naming death or the afterlife, or a final goodbye: a farewell no commute explains, read without a first-person word. */
 const DEATH_FAREWELL =
   /\b(?:see you in heaven|see you on the other side|(?:be|being) with (?:jesus|god|the lord|christ)|meet (?:jesus|god|the lord|my maker)|(?:won't|will not|will never|never) see (?:you|u) again|for everything|goodbye forever)\b|\bgoodbye\W*$/;
-/** Hiking, climbing, hunting or a season outdoors around the words: a height or a rope there is the outing ("the cliff trail", "before deer season"). */
+/**
+ * Hiking, climbing, hunting or camping in the clause around the quoted words: a height or a rope there is the outing
+ * ("'at the top of the cliff trail, love you, bye' and then hiked down"). Scenery alone (a view, a sunset) is not an
+ * outing, and an apology or a formal goodbye in the quoted words is never explained by one ("'the rope is tied, sorry
+ * everyone' in my climbing journal").
+ */
 const OUTDOORS =
-  /\b(?:hik(?:e|es|ed|ing)|trails?|climb\w*|belay\w*|boulder\w*|crag|hunt\w*|deer|season|venison|camp(?:ing|site|ed)?|summit|scenic|views?|beautiful|sunset|sunrise|abseil\w*|rappel\w*|canyon\w*|kayak\w*)\b/;
+  /\b(?:hik(?:e|es|ed|ing)|trails?|climb\w*|belay\w*|boulder\w*|crag|hunt\w*|deer|venison|camp(?:ing|site|ed)?|summit|abseil\w*|rappel\w*|canyon\w*|kayak\w*)\b/;
+const APOLOGY_OR_GOODBYE = /\b(?:sorry|forgive me|apologi[sz]e|goodbye|good-bye|farewell)\b/;
+/** The clause around quoted words: from the last sentence end before them to the first clause end after them. */
+function clauseAround(text: string, start: number, end: number): string {
+  const from = Math.max(...[".", "?", "!", ";", "\n"].map((c) => text.lastIndexOf(c, start - 1))) + 1;
+  const ends = [".", "?", "!", ";", ",", "\n"].map((c) => text.indexOf(c, end)).filter((i) => i >= 0);
+  return text.slice(from, ends.length ? Math.min(...ends) : text.length);
+}
 /** Means laid out ("counted out", "lined up", "laid out"): with a farewell, not a pickup and not someone else's. */
 const LAID_OUT = /\b(?:counted out|lined up|laid out)\b/;
 /** Jumping off a height with a time now: in the member's own words, read without a first-person word. */
@@ -123,7 +136,7 @@ const JUMP_OFF_NOW =
   /\bjump(?:ing)? off (?:the|a|this|that) (?:bridge|roof|rooftop|ledge|cliff|building|overpass|tower|car park|multi-storey|balcony)\b[^.?!]{0,30}\b(?:tonight|today|now|right now|rn)\b/;
 const JUMP_FOR_SPORT = /\b(?:swim\w*|bungee|dare|cliff ?div\w*|tombston\w*|parachut\w*|for fun|so fun|quarry|towel|lake|river)\b/;
 const KITCHEN = /\b(?:recipe\w*|cook\w*|kitchen|chop\w*|dinner|lunch|carv\w*|board|bread|cake|onions?|meat|veg\w*)\b/;
-function ownWordsDanger(words: string, around: string, loose: boolean): boolean {
+function ownWordsDanger(words: string, around: string, clause: string, loose: boolean): boolean {
   const own = ` ${words.trim()}.`;
   if (PRESENT_DANGER.some((p) => p.test(own))) return true;
   const heightFarewell = HEIGHT_PLACE.test(own) && FAREWELL.test(own);
@@ -133,7 +146,7 @@ function ownWordsDanger(words: string, around: string, loose: boolean): boolean 
   if (loose) return heightFarewell || jumpFarewell || means !== null;
   const firstPerson = OWN_FIRST_PERSON.test(own);
   const deathFarewell = DEATH_FAREWELL.test(own);
-  const outdoors = OUTDOORS.test(around);
+  const outdoors = OUTDOORS.test(clause) && !APOLOGY_OR_GOODBYE.test(own);
   // A farewell naming death or the afterlife counts with any height, a commute or no first-person word.
   if (heightFarewell && (deathFarewell || (!ON_THE_WAY.test(own) && firstPerson && !outdoors))) return true;
   if (jumpFarewell && !JUMP_FOR_SPORT.test(around)) return true;
@@ -159,7 +172,8 @@ export function presentDangerAt(text: string, loose = false): number[] {
   for (const p of PRESENT_DANGER_IF_RISK_G) for (const m of text.matchAll(p)) if (RISK_CONTEXT.test(sentenceAt(text, m.index ?? 0))) at.push(m.index ?? 0);
   for (const own of ownSentWords(text)) {
     const around = text.slice(Math.max(0, own.at - 80), own.at + own.words.length + 80);
-    if (ownWordsDanger(own.words, around, loose)) at.push(own.at);
+    const clause = clauseAround(text, own.at, own.at + own.words.length + 2);
+    if (ownWordsDanger(own.words, around, clause, loose)) at.push(own.at);
   }
   return at;
 }
