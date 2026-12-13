@@ -1,7 +1,8 @@
 # Signing-job hardening (E-14a)
 
 Written 11 December 2026 for `.github/workflows/ios.yml`. It covers the `testflight` job, which holds the App Store
-Connect API key, and the `archive-check` job, which rehearses the same build without any Apple account.
+Connect API key, and the `archive-check` job, which rehearses the same build without any Apple account. Section 7
+(added 13 December 2026) applies the same rules to the Android Play bundle job in `android-play.yml`.
 
 **Status: changed in the workflow file and checked by text tests only.** The signed job has never run with these
 changes. A TestFlight run is not authorised, so nothing here is proven on a real signed build. The unsigned
@@ -105,3 +106,36 @@ If any item fails, record the run number and what was seen, and leave the protec
   third-party code in the key window, secrets on steps only, and a GitHub-hosted `macos-*` runner.
 - The `archive-check` job (run by hand) rehearses the install, sync, fetch and archive on a real Mac without signing.
 - Not checked anywhere yet: the signed archive, export and upload. Section 5 is how they get checked.
+
+## 7. The Android Play bundle (`android-play.yml`)
+
+Added 13 December 2026. The `bundle` job holds the Play upload key (`ANDROID_UPLOAD_KEYSTORE_BASE64`) and its three
+passwords, in the GitHub environment `android-release`. It now follows the same rules as the TestFlight job.
+
+| Change | Why |
+|---|---|
+| `npm ci --ignore-scripts`, and `package-manager-cache: false` instead of `cache: npm` | No dependency install script runs in the job that signs, and no shared npm cache is restored into it. None of the install scripts in section 2 is needed: the job builds no web bundle (the online edition loads `server_url`, the offline edition is `standalone/index.html`), and `cap sync android` and Gradle use no install-script output. |
+| Gradle builds an **unsigned** bundle and APK, with no secret anywhere in the job | Gradle runs build scripts from `node_modules` (each Capacitor plugin's `android/` project). Before, the key file and its passwords were in Gradle's environment while that code ran. Now nothing tells Gradle where a key is (`android/app/build.gradle` signs only when `ANDROID_UPLOAD_KEYSTORE` is set, and the workflow never sets it). |
+| One step, "Sign the bundle with the upload key", after the build and the Play checks | It writes the keystore under `umask 077` into `$RUNNER_TEMP/upload-key` (mode 700), signs `app-release.aab` with the JDK's `jarsigner`, deletes the keystore at once and checks that the signature verifies (`jarsigner -verify` also exits 0 for an unsigned file, so its answer is read). The passwords reach `jarsigner` by environment name (`-storepass:env`, `-keypass:env`), never on its command line. Only the shell and `jarsigner` run while the key is on disk. |
+| "Remove the upload key" (`if: always()`) right after it | Deletes the folder if signing failed or the run was cancelled. The artifact upload comes after it. |
+| Signing only for the owner (`github.triggering_actor == 'Joshfit77'`) | As for TestFlight. Anyone else's run, once the environment lets it start, still builds and checks the bundle, but leaves it unsigned. |
+| Secrets set only on the signing step | Never at workflow or job level, never inside `run:` text. |
+
+What still holds and what is left:
+
+- The APK built alongside is used only for the Play checks (`aapt2`, `zipalign`, `readelf`) and is not signed or kept.
+- The unsigned build and the signing still share one runner. Code that ran earlier in the job (Gradle, `cap sync`)
+  could in principle leave a background process running that waits for the key. Building in one job and signing in a
+  second job that only downloads the bundle would close that; it needs `actions/download-artifact` pinned to a
+  reviewed commit, which this repository does not use yet.
+- `jarsigner` on JDK 21 signs with SHA-384 digests by default. Android and Play accept these; the first real signed
+  run should confirm Play Console takes the bundle (below).
+
+First real signed run (no upload to Play happens in the workflow): confirm that "Install dependencies (no install
+scripts)", "Sync the web app into the Android project" and the Gradle build succeed; that "Sign the bundle" prints
+"Bundle signed with the upload key."; that "Remove the upload key" ran; that the key and passwords never appear in the
+log; and that Play Console accepts the downloaded bundle as signed with the registered upload key.
+
+Checked by `tests/unit/release-workflows.test.ts` ("the Android Play signing job"): the install command and cache
+setting, secrets on the signing step only, every install, sync, Gradle build and check before it, `jarsigner` with
+`-storepass:env`, the owner condition, and the always-run cleanup right after it.

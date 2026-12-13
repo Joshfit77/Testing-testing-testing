@@ -23,6 +23,14 @@ function job(text: string, name: string): string {
   return next < 0 ? rest : rest.slice(0, next + 1);
 }
 
+/** A job's steps, in order, each as its own text. */
+const steps = (jobText: string) => jobText.split(/\n {6}- /).slice(1).map((x) => `- ${x}`);
+const stepName = (step: string) => step.match(/^- name: ([^\n]*)|\n {8}name: ([^\n]*)/)?.slice(1).find(Boolean) ?? step.split("\n")[0]!;
+/** Without comment lines, so only what actually runs is matched. */
+const code = (text: string) => text.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+/** The text of a job's own `env:` block (job level, not a step's). */
+const jobEnv = (jobText: string) => jobText.match(/\n {4}env:\n((?: {6,}[^\n]*\n|\s*\n)*)/)?.[1] ?? "";
+
 describe("release workflows", () => {
   it("the TestFlight job runs in the protected environment and reads only TF_ signing secrets", () => {
     const tf = job(ios, "testflight");
@@ -116,13 +124,6 @@ describe("release workflows", () => {
 
   // Signing-job hardening (E-14a, docs/operations/SIGNING_JOB_HARDENING.md).
   describe("the TestFlight signing job", () => {
-    /** A job's steps, in order, each as its own text. */
-    const steps = (jobText: string) => jobText.split(/\n {6}- /).slice(1).map((x) => `- ${x}`);
-    const stepName = (step: string) => step.match(/^- name: ([^\n]*)|\n {8}name: ([^\n]*)/)?.slice(1).find(Boolean) ?? step.split("\n")[0]!;
-    /** The text of a job's own `env:` block (job level, not a step's). */
-    /** Without comment lines, so only what actually runs is matched. */
-    const code = (text: string) => text.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
-    const jobEnv = (jobText: string) => jobText.match(/\n {4}env:\n((?: {6,}[^\n]*\n|\s*\n)*)/)?.[1] ?? "";
     const tf = job(ios, "testflight");
     const tfSteps = steps(tf);
     const index = (name: string) => {
@@ -228,6 +229,131 @@ describe("release workflows", () => {
       // The private key itself goes only to the presence check and the step that writes it.
       const withP8 = tfSteps.filter((x) => x.includes("secrets.TF_ASC_KEY_P8")).map(stepName);
       expect(withP8).toEqual(["Check secrets (environment \"testflight\")", "Write the App Store Connect key"]);
+    });
+  });
+
+  // The Play bundle job holds the Android upload key (docs/operations/SIGNING_JOB_HARDENING.md, section 7).
+  describe("the Android Play signing job", () => {
+    const playText = read("android-play.yml");
+    const play = job(playText, "bundle");
+    const playSteps = steps(play);
+    const at = (name: string) => playSteps.findIndex((x) => stepName(x) === name);
+    const sign = at("Sign the bundle with the upload key (owner's manual runs only)");
+    const cleanup = at("Remove the upload key");
+    const SIGNING_SECRETS = ["ANDROID_UPLOAD_KEYSTORE_BASE64", "ANDROID_UPLOAD_KEYSTORE_PASSWORD", "ANDROID_UPLOAD_KEY_ALIAS", "ANDROID_UPLOAD_KEY_PASSWORD"];
+
+    it("installs dependencies with npm ci --ignore-scripts and keeps no shared npm cache", () => {
+      const installs = [...code(play).matchAll(/\bnpm (ci|install|i|rebuild|run|exec)\b[^\n]*/g)].map((m) => m[0]);
+      expect(installs).toEqual(["npm ci --ignore-scripts"]);
+      const node = playSteps.find((x) => x.includes("actions/setup-node@"))!;
+      expect(code(node)).toMatch(/\n {10}package-manager-cache: false(\n|$)/);
+      expect(code(node)).not.toMatch(/\n {10}cache: /);
+    });
+
+    it("sets the signing secrets only on the signing step: never at workflow or job level, never inside run: text", () => {
+      expect(playText.slice(0, playText.indexOf("\njobs:\n"))).not.toContain("secrets.");
+      expect(jobEnv(play)).not.toContain("secrets.");
+      expect(sign).toBeGreaterThan(0);
+      playSteps.forEach((step, i) => {
+        const run = step.match(/\n {8}run: ([\s\S]*)$/)?.[1] ?? "";
+        expect(run, stepName(step)).not.toMatch(/\$\{\{[^}]*secrets\./);
+        if (i !== sign) expect(step, stepName(step)).not.toContain("secrets.");
+      });
+      for (const s of SIGNING_SECRETS) expect(playSteps[sign], s).toContain(`\${{ secrets.${s} }}`);
+      // Gradle is never told where a key is (it reads ANDROID_UPLOAD_KEYSTORE), so it can only build an unsigned bundle.
+      expect(code(playText)).not.toMatch(/ANDROID_UPLOAD_KEYSTORE\b/);
+      expect(code(playText)).not.toContain("GITHUB_ENV");
+    });
+
+    it("runs every install, sync, Gradle build and check before the key exists, and signs with the JDK's jarsigner only", () => {
+      for (const before of ["actions/checkout@", "actions/setup-node@", "actions/setup-java@", "npm ci", "npx cap sync android", "./gradlew bundleRelease", "aapt2"]) {
+        const i = playSteps.findIndex((x) => code(x).includes(before));
+        expect(i, before).toBeGreaterThanOrEqual(0);
+        expect(i, before).toBeLessThan(sign);
+      }
+      const s = code(playSteps[sign]!);
+      expect(s).not.toMatch(/gradlew|\b(npm|npx|node|yarn|pnpm|pip3?|curl|wget|sdkmanager|aapt2)\b /);
+      expect(playSteps[sign]).not.toMatch(/\n {8}uses:|^- uses:/);
+      // Written under umask 077 into a folder of its own, passwords passed by environment name, never on the command line.
+      expect(s).toMatch(/\n {10}umask 077\n/);
+      expect(s).toContain('dir="$RUNNER_TEMP/upload-key"');
+      expect(s).toMatch(/"\$JAVA_HOME\/bin\/jarsigner" -keystore "\$dir\/upload\.jks" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD /);
+      expect(s).not.toMatch(/-(storepass|keypass) "?\$/);
+      // The key file is deleted as soon as jarsigner is done, and the signature is checked (an unsigned bundle fails).
+      const signAt = s.indexOf("-storepass:env");
+      expect(s.indexOf('rm -f "$dir/upload.jks"')).toBeGreaterThan(signAt);
+      expect(s).toMatch(/verified=\$\("\$JAVA_HOME\/bin\/jarsigner" -verify "\$AAB"\)\n\s*case "\$verified" in \*"jar verified\."\*\) ;; \*\) [^\n]*exit 1 ;; esac/);
+      // Nowhere else in the workflow is the key file named.
+      expect(code(playText).replace(code(playSteps[sign]!), "")).not.toContain("upload.jks");
+    });
+
+    it("only the owner's manual runs are signed (anyone else's run builds and checks an unsigned bundle)", () => {
+      expect(playSteps[sign]).toMatch(/\n {8}if: github\.event_name == 'workflow_dispatch' && github\.triggering_actor == 'Joshfit77'\n/);
+      expect(play).not.toMatch(/\n {4}if: /);
+    });
+
+    it("removes the key in an always-run step right after signing, before the artifact upload", () => {
+      expect(cleanup).toBe(sign + 1);
+      expect(playSteps[cleanup]).toMatch(/\n {8}if: always\(\)\n/);
+      expect(code(playSteps[cleanup]!)).toMatch(/\n {8}run: rm -rf "\$RUNNER_TEMP\/upload-key"(\n|$)/);
+      const upload = playSteps.findIndex((x) => x.includes("actions/upload-artifact@"));
+      expect(upload).toBe(cleanup + 1);
+      expect(upload).toBe(playSteps.length - 1);
+    });
+  });
+
+  describe("the demo preview job", () => {
+    const demoText = read("demo-preview.yml");
+    const demo = job(demoText, "deploy");
+    const demoSteps = steps(demo);
+    const secretsOf = (step: string) => [...new Set([...step.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]!))].sort();
+
+    it("sets no secret at workflow or job level and never inside run: text", () => {
+      expect(demoText.slice(0, demoText.indexOf("\njobs:\n"))).not.toContain("secrets.");
+      expect(jobEnv(demo)).not.toContain("secrets.");
+      for (const step of demoSteps) {
+        const run = step.match(/\n {8}run: ([\s\S]*)$/)?.[1] ?? "";
+        expect(run, stepName(step)).not.toMatch(/\$\{\{[^}]*secrets\./);
+      }
+    });
+
+    it("gives each step only the secrets it uses", () => {
+      const got = Object.fromEntries(demoSteps.map((x) => [stepName(x), secretsOf(x)] as const).filter(([, v]) => v.length > 0));
+      expect(got).toEqual({
+        "Check the secrets and that they name one demo project": ["DEMO_SUPABASE_ANON_KEY", "DEMO_SUPABASE_DB_URL", "DEMO_SUPABASE_SERVICE_ROLE_KEY", "DEMO_SUPABASE_URL", "VERCEL_TOKEN"],
+        "Refuse a database with real accounts": ["DEMO_SUPABASE_SERVICE_ROLE_KEY", "DEMO_SUPABASE_URL"],
+        "Apply the app's migrations and reference data to the demo database": ["DEMO_SUPABASE_DB_URL"],
+        "Load the sample data": ["DEMO_SUPABASE_SERVICE_ROLE_KEY", "DEMO_SUPABASE_URL"],
+        "Create the Vercel project and switch on Vercel Authentication": ["VERCEL_SCOPE", "VERCEL_TOKEN"],
+        "Deploy a preview (not production)": ["DEMO_SUPABASE_ANON_KEY", "DEMO_SUPABASE_SERVICE_ROLE_KEY", "DEMO_SUPABASE_URL", "VERCEL_SCOPE", "VERCEL_TOKEN"],
+        "Check the preview is private": ["VERCEL_SCOPE", "VERCEL_TOKEN"],
+        "Walk through the demo on the preview (iPhone and desktop sizes)": ["VERCEL_SCOPE", "VERCEL_TOKEN"],
+      });
+    });
+
+    it("installs packages and browsers with no secret present, install scripts off, before any step that runs third-party code with a secret", () => {
+      const installs = demoSteps.map((x, i) => [x, i] as const).filter(([x]) => /\bnpm (ci|install|i)\b|\bplaywright install\b/.test(code(x)));
+      expect(installs.map(([x]) => code(x).match(/\b(npm (ci|install|i)|npx playwright install)\b[^\n]*/)![0].replace(/ >\/dev\/null$/, ""))).toEqual([
+        "npm ci --ignore-scripts",
+        "npm install -g vercel@62.7.0 --ignore-scripts",
+        "npx playwright install --with-deps chromium",
+      ]);
+      for (const [x] of installs) expect(x, stepName(x)).not.toContain("secrets.");
+      // The only step with secrets before them is the presence check, which runs nothing but the shell.
+      const firstSecret = demoSteps.findIndex((x) => x.includes("secrets."));
+      expect(stepName(demoSteps[firstSecret]!)).toBe("Check the secrets and that they name one demo project");
+      expect(code(demoSteps[firstSecret]!)).not.toMatch(/\b(npm|npx|node|tsx|vercel|curl|wget)\b /);
+      const nextSecret = demoSteps.findIndex((x, i) => i > firstSecret && x.includes("secrets."));
+      for (const [x, i] of installs) expect(i, stepName(x)).toBeLessThan(nextSecret);
+      // The demo account's password goes into GITHUB_ENV (every later step) only after every install.
+      const env = demoSteps.findIndex((x) => code(x).includes("GITHUB_ENV") && code(x).includes("DEMO_ACCOUNT_PASSWORD"));
+      for (const [x, i] of installs) expect(i, stepName(x)).toBeLessThan(env);
+    });
+
+    it("runs the browser tests without the Vercel token in their environment", () => {
+      const walk = code(demoSteps.find((x) => stepName(x).startsWith("Walk through the demo"))!);
+      const line = walk.split("\n").find((l) => l.includes("npx playwright test"))!;
+      expect(line).toMatch(/^\s*env -u VERCEL_TOKEN -u VERCEL_SCOPE /);
     });
   });
 });

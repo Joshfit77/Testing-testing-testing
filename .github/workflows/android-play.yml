@@ -8,7 +8,13 @@ name: Android Play bundle
 # android-release; allow only the release branch), not as repository secrets; never paste them in chat:
 #   ANDROID_UPLOAD_KEYSTORE_BASE64  base64 of your upload keystore (.jks)
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
-# Without them the bundle is built unsigned: fine for checking, not for uploading.
+# Without them, or when someone other than the owner starts the run, the bundle is left unsigned: fine for checking,
+# not for uploading.
+#
+# Signing-job hardening (docs/operations/SIGNING_JOB_HARDENING.md, section 7): Gradle builds an unsigned bundle with
+# no secret in the job at all, because Gradle runs code from node_modules (each Capacitor plugin's android/ project).
+# Only then does one step write the key, sign the bundle with the JDK's jarsigner and delete the key again; "Remove the
+# upload key" (if: always()) deletes it too if that step fails or the run is cancelled. No secret is set at job level.
 on:
   workflow_dispatch:
     inputs:
@@ -51,13 +57,19 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
+          # No shared npm cache in the job that signs the bundle (zizmor: cache-poisoning); npm ci still checks every
+          # package against package-lock.json. v5 and later cache by default unless this is false.
+          package-manager-cache: false
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
           java-version: 21
-      - name: Install dependencies
-        run: npm ci
+      # No dependency install scripts in the signing job. None is needed: the job builds no web bundle (the online
+      # edition loads server_url, the offline one is standalone/index.html), and cap sync and Gradle use no package's
+      # install-script output. The reviewed list of packages with install scripts is pinned in
+      # tests/unit/release-workflows.test.ts.
+      - name: Install dependencies (no install scripts)
+        run: npm ci --ignore-scripts
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
@@ -76,24 +88,9 @@ jobs:
           CAP_MODE: ${{ env.EDITION == 'offline' && 'standalone' || '' }}
         run: npx cap sync android
 
-      - name: Upload key (from secrets, if set; manual runs only)
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-            echo "ANDROID_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
-            echo "Signing with the upload key from secrets."
-          else
-            echo "::warning::No upload key in secrets: the bundle is built unsigned and can't be uploaded to Google Play."
-          fi
-      - name: Build the release bundle and APK
+      # Unsigned: no key or password exists in the job yet (android/app/build.gradle signs only when it is given one).
+      - name: Build the release bundle and APK (unsigned)
         working-directory: android
-        env:
-          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || '' }}
-          ANDROID_UPLOAD_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_UPLOAD_KEY_ALIAS || '' }}
-          ANDROID_UPLOAD_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_UPLOAD_KEY_PASSWORD || '' }}
         run: ./gradlew bundleRelease assembleRelease --no-daemon
       - name: Check Play requirements
         run: |
@@ -128,7 +125,40 @@ jobs:
           [ "$bad" = 0 ]
           echo "== Bundle"
           ls -l "$AAB"
-          if [ -n "$ANDROID_UPLOAD_KEYSTORE" ]; then jarsigner -verify "$AAB" >/dev/null && echo "Bundle signed with the upload key."; else echo "Bundle unsigned."; fi
+      # Written as late as possible, after every install, sync, Gradle build and check. While the key is on disk only
+      # the JDK's jarsigner runs; the key file is deleted as soon as it is done, and the passwords reach jarsigner by
+      # environment name (-storepass:env), never on its command line.
+      - name: Sign the bundle with the upload key (owner's manual runs only)
+        if: github.event_name == 'workflow_dispatch' && github.triggering_actor == 'Joshfit77'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No upload key in secrets: the bundle is unsigned and can't be uploaded to Google Play."
+            exit 0
+          fi
+          for v in ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret $v in the GitHub environment \"android-release\""; exit 1; fi
+          done
+          umask 077
+          dir="$RUNNER_TEMP/upload-key"
+          mkdir -p "$dir"
+          chmod 700 "$dir"
+          printf '%s\n' "$KEYSTORE_B64" | base64 -d > "$dir/upload.jks"
+          unset KEYSTORE_B64
+          "$JAVA_HOME/bin/jarsigner" -keystore "$dir/upload.jks" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD "$AAB" "$ANDROID_UPLOAD_KEY_ALIAS" >/dev/null
+          rm -f "$dir/upload.jks"
+          # jarsigner -verify also exits 0 for an unsigned bundle ("jar is unsigned."), so its answer is read.
+          verified=$("$JAVA_HOME/bin/jarsigner" -verify "$AAB")
+          case "$verified" in *"jar verified."*) ;; *) echo "::error::The bundle's signature did not verify"; exit 1 ;; esac
+          echo "Bundle signed with the upload key."
+      - name: Remove the upload key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/upload-key"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: NarrowGateFitness-${{ env.EDITION }}-${{ env.ANDROID_VERSION_NAME }}-${{ github.run_number }}-aab
