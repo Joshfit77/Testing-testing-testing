@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { normalizeSafetyText, safetyWordFor } from "@/lib/safety/normalize";
+import { kmsMayMeanKillMyself, normalizedTextsHeld, normalizeSafetyText, safetyWordFor } from "@/lib/safety/normalize";
 import { PROTECTED_WORDS, PROTECTED_WORDS_VOCABULARY_SHA256 } from "@/lib/safety/protected-words";
 import { editDistance, maxEditsFor, SAFETY_VOCABULARY } from "@/lib/safety/vocabulary";
 
@@ -66,5 +66,21 @@ describe("safety text normaliser", () => {
   it("lower-cases, straightens apostrophes and collapses white space, as the coach's screen did before", () => {
     expect(normalizeSafetyText("  I CAN’T   Breathe ")).toBe("i can't breathe");
     expect(normalizeSafetyText("")).toBe("");
+  });
+});
+
+describe("member text is not kept between requests", () => {
+  it("reuses a normalised text within one synchronous run and holds none once that run ends", async () => {
+    const message = `i might kms after my run, nobody would notice ${Math.random()}`;
+    const first = normalizeSafetyText(message);
+    expect(normalizeSafetyText(message)).toBe(first);
+    kmsMayMeanKillMyself(message);
+    expect(normalizedTextsHeld()).toBeGreaterThan(0);
+    await Promise.resolve();
+    expect(normalizedTextsHeld()).toBe(0);
+    // A later call reads the text afresh and gives the same reading.
+    expect(normalizeSafetyText(message)).toBe(first);
+    await Promise.resolve();
+    expect(normalizedTextsHeld()).toBe(0);
   });
 });

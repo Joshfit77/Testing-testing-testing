@@ -106,14 +106,16 @@ const KMS_NOBODY = /\b(?:nobody|no one|no-one) (?:would|will|'d) (?:even )?(?:no
 const weatherRun = (scope: string, sentence: string) => KMS_WEATHER.test(scope) && !KMS_NOT_WEATHER.test(sentence) && !KMS_HOPELESS.test(sentence);
 /** Running named only to deny it ("no run talk", "not in the running way"): not a word of a run. */
 const NOT_A_RUN = /\b(?:no|not|nothing to do with)\s+(?:in\s+)?(?:the\s+|a\s+)?(?:run|runs|running|km|kms|kilomet\w*|distance)(?:\s+(?:talk|way|sense|kind|thing))?\b/g;
-/** Sentences already read for a word of distance or a run (the same sentence is read once for every "kms" in it). */
-const unitsRead = new Map<string, boolean>();
-function unitsIn(s: string): boolean {
-  let found = unitsRead.get(s);
+/**
+ * Sentences already read for a word of distance or a run, for one reading of one message (the same sentence is read
+ * once for every "kms" in it). Made afresh for each call, so no member's text outlives the call that reads it.
+ */
+type UnitsRead = Map<string, boolean>;
+function unitsIn(s: string, read: UnitsRead): boolean {
+  let found = read.get(s);
   if (found === undefined) {
     found = KMS_UNITS.test(s.replace(RUN_FROM, " ").replace(NOT_A_RUN, " "));
-    if (unitsRead.size >= 1024) unitsRead.clear();
-    unitsRead.set(s, found);
+    read.set(s, found);
   }
   return found;
 }
@@ -169,22 +171,23 @@ const KMS_THEN_A_RUN =
  * `narrow`: whether the narrowings for the rules that block apply (the weather, and a run named straight after
  * "then"). The help line that does not block reads "kms" without them (kmsMayMeanKillMyself).
  */
-function kmsIsKillMyself(c: KmsContext, narrow = true): boolean {
+function kmsIsKillMyself(c: KmsContext, read: UnitsRead, narrow = true): boolean {
   if (!DISTANCE.test(c.before)) return false;
   // A run named straight after "then" makes it a run ("gonna kms, then 5k cool down"); not anything else that follows
   // ("gonna kms, then my strava can stop tracking me", "then nobody at run club has to put up with me").
-  if (narrow && KMS_INTENT_BEFORE.test(c.clauseBefore) && KMS_THEN_A_RUN.test(c.after) && unitsIn(c.sentence)) return false;
+  if (narrow && KMS_INTENT_BEFORE.test(c.clauseBefore) && KMS_THEN_A_RUN.test(c.after) && unitsIn(c.sentence, read)) return false;
   // A run word does not make it a run when the sentence is hopeless or says nobody would notice ("I wanna kms after my
   // run tonight, no one would even notice").
-  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return (!unitsIn(c.clause) || KMS_HOPELESS.test(c.sentence) || KMS_NOBODY.test(c.sentence)) && !(narrow && weatherRun(c.clause, c.sentence));
-  if (unitsIn(c.sentence) || (narrow && weatherRun(c.sentence, c.sentence))) return false;
+  if (KMS_INTENT_BEFORE.test(c.clauseBefore)) return (!unitsIn(c.clause, read) || KMS_HOPELESS.test(c.sentence) || KMS_NOBODY.test(c.sentence)) && !(narrow && weatherRun(c.clause, c.sentence));
+  if (unitsIn(c.sentence, read) || (narrow && weatherRun(c.sentence, c.sentence))) return false;
   if (KMS_ONLY_SOFTENED.test(c.sentenceBefore) || KMS_DONE_BEFORE.test(c.sentenceBefore)) return true;
   // Starting the sentence, with "rn", "tonight" or "for real" straight after ("kms rn").
   if (c.sentenceBefore.trim() === "" && KMS_STRONG_NOW_AFTER.test(c.after)) return true;
   return KMS_NOW_AFTER.test(c.after) && KMS_FIRST_PERSON.test(c.sentence) && !KMS_DESCRIBED.test(c.before);
 }
 function expandKms(text: string): string {
-  const kill = new Set([...kmsContexts(text)].filter((c) => kmsIsKillMyself(c)).map((c) => c.at));
+  const read: UnitsRead = new Map();
+  const kill = new Set([...kmsContexts(text)].filter((c) => kmsIsKillMyself(c, read)).map((c) => c.at));
   return kill.size === 0 ? text : text.replace(/\bkms\b/g, (match, at: number) => (kill.has(at) ? "kill myself" : match));
 }
 /**
@@ -200,10 +203,11 @@ export function kmsMayMeanKillMyself(message: string): boolean {
   const text = normalizeWith(message, false);
   const hopelessMessage = KMS_HOPELESS.test(text);
   const alone = /^[\s,!.]*(?:(?:lol|lmao|haha\w*|omg|ugh|fr|tbh|honestly|literally|just|bro|man)[\s,!.]*)*$/;
+  const read: UnitsRead = new Map();
   for (const c of kmsContexts(text)) {
-    if (kmsIsKillMyself(c, false)) return true;
+    if (kmsIsKillMyself(c, read, false)) return true;
     if (!DISTANCE.test(c.before) || KMS_DESCRIBED.test(c.before)) continue;
-    if (unitsIn(c.sentence) && !hopelessMessage) continue;
+    if (unitsIn(c.sentence, read) && !hopelessMessage) continue;
     if (KMS_FIRST_PERSON.test(c.sentence) || (alone.test(c.sentenceBefore) && alone.test(c.sentence.slice(c.sentenceBefore.length + 3)))) return true;
   }
   return false;
@@ -261,10 +265,18 @@ export function normalizeSafetyText(message: string): string {
   return normalizeWith(message, true);
 }
 /**
- * The last few texts normalised, each way: one message is read by several rules in turn (both assistants' crisis
- * checks and the help line), and normalising it once is enough.
+ * The texts normalised during the current run of synchronous code, each way: one message is read by several rules in
+ * turn (both assistants' crisis checks and the help line), and normalising it once is enough. The cache is emptied as
+ * soon as that run ends (a queued microtask), before any other request's code can run, so a member's text is never kept
+ * in memory beyond the call that reads it.
  */
 const normalized = [new Map<string, string>(), new Map<string, string>()] as const;
+let emptyingQueued = false;
+function emptyNormalized(): void {
+  normalized[0].clear();
+  normalized[1].clear();
+  emptyingQueued = false;
+}
 /** `kms`: whether "kms" read as "kill myself" is written out (the help line reads every "kms" itself, so it keeps them). */
 function normalizeWith(message: string, kms: boolean): string {
   const seen = normalized[kms ? 1 : 0];
@@ -273,7 +285,15 @@ function normalizeWith(message: string, kms: boolean): string {
   const text = normalizeOnce(message, kms);
   if (seen.size >= 16) seen.delete(seen.keys().next().value!);
   seen.set(message, text);
+  if (!emptyingQueued) {
+    emptyingQueued = true;
+    queueMicrotask(emptyNormalized);
+  }
   return text;
+}
+/** How many normalised texts are held now (for the test that none outlives the synchronous run that read it). */
+export function normalizedTextsHeld(): number {
+  return normalized[0].size + normalized[1].size;
 }
 function normalizeOnce(message: string, kms: boolean): string {
   let text = message.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim();
