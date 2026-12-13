@@ -7,6 +7,8 @@ import { aiPlanStrictSchema, aiPlanToProgramSeed, validateAiPlan } from "@/lib/v
 import { NO_MEMBER, reviewAiPlan, type PlanCatalogEntry } from "@/lib/coach/plan-review";
 import type { Equipment } from "@/lib/domain/types";
 import { getUserPlan, requireUser } from "@/server/auth";
+import { memberAiAvailability } from "@/server/ai-release";
+import { aiNotOpenText } from "@/lib/ai/live-gate";
 import { activateProgram, createPrivateProgram } from "@/server/services/programs";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { logError } from "@/server/log";
@@ -30,6 +32,15 @@ import { memoryEncryptionReady, openMemories, sealMemory } from "@/server/crypto
 type Result = { ok: true; message: string; programSlug?: string } | { ok: false; error: string };
 
 /**
+ * Suggestions and drafts the coach wrote are applied only while the coach is available to this member, by the rule the
+ * coach screen uses (memberAiAvailability): with the AI switched off, or live AI not open to them, they stay as they
+ * are. Checked first, so no Pro offer is made while the coach is unavailable.
+ */
+async function coachClosed(userId: string): Promise<Result | null> {
+  return (await memberAiAvailability(userId)).coach ? null : { ok: false, error: aiNotOpenText("coach") };
+}
+
+/**
  * After a failed save, put the member's claimed proposal back to "proposed" so they can try again. Members can't move a
  * proposal back themselves (migration 089: only proposed -> applied/dismissed), so this one step runs on the server's
  * own connection, limited to this message of this member that is currently "applied".
@@ -49,6 +60,8 @@ export async function applyProposalAction(messageId: string, activate: boolean):
   const user = await requireUser();
   const id = z.string().uuid().safeParse(messageId);
   if (!id.success) return { ok: false, error: "Invalid proposal." };
+  const closed = await coachClosed(user.id);
+  if (closed) return closed;
   if ((await getAiAllowance(user.id, await getUserPlan(user.id))).planLimit <= 0) return { ok: false, error: "Saving AI plans requires Pro." };
   const supabase = await getServerSupabase();
   // Only the coach's own replies carry plans a member can apply.
@@ -138,6 +151,8 @@ export async function applyCoachProposalAction(messageId: string, edited?: Recor
   const user = await requireUser();
   const id = z.string().uuid().safeParse(messageId);
   if (!id.success) return { ok: false, error: "Invalid suggestion." };
+  const closed = await coachClosed(user.id);
+  if (closed) return closed;
   if ((await getAiAllowance(user.id, await getUserPlan(user.id))).chatLimit <= 0) return { ok: false, error: "Coach suggestions are included with Pro." };
   const supabase = await getServerSupabase();
   const { data: msg } = await supabase.from("ai_messages").select("id, conversation_id, proposal, proposal_status").eq("id", id.data).eq("user_id", user.id).eq("role", "assistant").maybeSingle();
