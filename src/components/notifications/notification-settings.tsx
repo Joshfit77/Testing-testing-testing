@@ -480,13 +480,13 @@ export function NotificationSettingsForm({
                 <label htmlFor="faith-details" className="text-sm font-semibold">
                   Show what each Faith reminder is about
                 </label>
-                <p className="text-xs text-muted-foreground">
+                <p id="faith-details-note" className="text-xs text-muted-foreground">
                   {faithDetails
-                    ? "On for this phone: reminders say what they are for (for example \u201cBible reading\u201d), which can show on the lock screen."
-                    : "Off: on this phone, Faith reminders just say \u201cYour reminder\u201d, so nothing about them shows on the lock screen."}
+                    ? "On for this phone: Faith reminders and faith-style workout reminders say what they are for (for example \u201cBible reading\u201d), which can show on the lock screen."
+                    : "Off: on this phone, Faith reminders and faith-style workout reminders just say \u201cYour reminder\u201d, so nothing about them shows on the lock screen."}
                 </p>
               </div>
-              <Switch id="faith-details" checked={faithDetails} onCheckedChange={changeFaithDetails} />
+              <Switch id="faith-details" aria-describedby="faith-details-note" checked={faithDetails} onCheckedChange={changeFaithDetails} />
             </div>
           )}
           {FAITH_GROUPS.map((g) => (

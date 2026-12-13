@@ -48,7 +48,7 @@ vi.mock("@capacitor/local-notifications", () => ({
 
 import { DISCREET_FAITH_TEXT, cancelDoneToday, clearDeviceNotifications, faithDetailsOnLockScreen, installReminderTapHandler, needsResync, setFaithDetailsOnLockScreen, syncReminders, toCapacitor } from "@/lib/native-notifications";
 import { FAITH_REMINDER_KINDS, defaultFaithReminder } from "@/lib/faith-reminders";
-import { APP_REMINDER_KINDS, defaultAppReminder } from "@/lib/notifications/catalog";
+import { APP_REMINDER_KINDS, defaultAppReminder, type AppReminder } from "@/lib/notifications/catalog";
 import { DEFAULT_NOTIFICATION_PREFS, NOTHING_DONE } from "@/lib/notifications/planner";
 import type { NotificationSync } from "@/server/actions/notifications";
 
@@ -114,6 +114,25 @@ describe("scheduling on the phone", () => {
     expect(faithDetailsOnLockScreen()).toBe(false);
   });
 
+  it("workout reminders in the faith style are discreet too, unless the member chose to show the details", async () => {
+    const faithStyle = APP_REMINDER_KINDS.map((k): AppReminder =>
+      k === "workout" ? { ...defaultAppReminder(k), enabled: true, time: "23:59", weekdays: [0, 1, 2, 3, 4, 5, 6], style: "faith" } : defaultAppReminder(k),
+    );
+    await syncReminders(async () => sync({ app: faithStyle }));
+    const workouts = state.scheduled.filter((n) => (n.extra as { kind: string }).kind === "workout");
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const n of workouts) expect(n).toMatchObject({ title: DISCREET_FAITH_TEXT.title, body: DISCREET_FAITH_TEXT.body, extra: { kind: "workout" } });
+    expect(JSON.stringify(workouts.map((n) => [n.title, n.body]))).not.toMatch(/Rooted in faith|Colossians|Galatians|Hebrews|narrow way|Steward|Faithful/);
+    // The friendly style says nothing private and keeps its text.
+    const friendly = faithStyle.map((r): AppReminder => (r.kind === "workout" ? { ...r, style: "friendly" } : r));
+    await syncReminders(async () => sync({ app: friendly }));
+    expect(state.scheduled.filter((n) => (n.extra as { kind: string }).kind === "workout").every((n) => n.title === "Time to train")).toBe(true);
+    // With details shown on this phone, the faith-style text is used as written.
+    setFaithDetailsOnLockScreen(true);
+    await syncReminders(async () => sync({ app: faithStyle }));
+    expect(state.scheduled.filter((n) => (n.extra as { kind: string }).kind === "workout").every((n) => n.title === "Rooted in faith. Built for strength.")).toBe(true);
+  });
+
   it("toCapacitor keeps Faith reminders discreet unless told otherwise", () => {
     const n = { id: 5300, kind: "devotional" as const, group: "faith" as const, channelId: "ngf-faith", title: "Today's devotional", body: "b", url: "/faith", time: "06:30", date: null, on: { weekday: 1, hour: 6, minute: 30 }, priority: 1 };
     expect(toCapacitor([n], "ios")[0]).toMatchObject(DISCREET_FAITH_TEXT);
@@ -174,6 +193,30 @@ describe("account switching and sign-out", () => {
     await syncReminders(async () => b);
     expect(state.pending).toEqual([]);
   });
+  it("the choice to show Faith details on this phone does not carry over to another member", async () => {
+    await syncReminders(async () => sync({ owner: "owner-a" }));
+    setFaithDetailsOnLockScreen(true);
+    await syncReminders(async () => sync({ owner: "owner-a" }));
+    expect(faithDetailsOnLockScreen()).toBe(true); // kept for the same member
+    const devotional = FAITH_REMINDER_KINDS.map((k) => (k === "devotional" ? { ...defaultFaithReminder(k), enabled: true } : defaultFaithReminder(k)));
+    await syncReminders(async () => sync({ owner: "owner-b", faith: devotional }));
+    expect(faithDetailsOnLockScreen()).toBe(false);
+    for (const n of state.scheduled.filter((x) => (x.extra as { kind: string }).kind === "devotional")) expect(n).toMatchObject(DISCREET_FAITH_TEXT);
+  });
+
+  it("signing out turns the Faith details choice off, so the next member to sign in starts discreet", async () => {
+    await syncReminders(async () => sync({ owner: "owner-a" }));
+    setFaithDetailsOnLockScreen(true);
+    await clearDeviceNotifications();
+    expect(faithDetailsOnLockScreen()).toBe(false);
+  });
+
+  it("a first sync on the phone keeps a choice made before it", async () => {
+    setFaithDetailsOnLockScreen(true);
+    await syncReminders(async () => sync({ owner: "owner-a" }));
+    expect(faithDetailsOnLockScreen()).toBe(true);
+  });
+
   it("signing out removes everything this app scheduled, the sleep alarm and rest timer included", async () => {
     await syncReminders(async () => sync());
     state.pending.push({ id: 5401 }, { id: 4201 });

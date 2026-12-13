@@ -70,6 +70,8 @@ export interface PlannedNotification {
   on?: { weekday: number; hour: number; minute: number };
   /** Lower is more important when a day is over the limit. */
   priority: number;
+  /** Set when the wording is faith wording outside the Faith group (a workout reminder in the faith style). */
+  faithWording?: true;
 }
 
 export interface PlanInput {
@@ -220,20 +222,20 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
   const workout = app.get("workout");
   const recovery = app.get("recovery");
   const trainingDay = (date: string) => (ctx.training.hasProgram ? ctx.training.workoutDates.includes(date) : Boolean(workout?.weekdays.includes(weekdayOf(date))));
-  const push = (kind: ReminderKind, id: number, date: string, time: string, i: number, title?: string, body?: string) => {
+  const push = (kind: ReminderKind, id: number, date: string, time: string, i: number, title?: string, body?: string, faithWording = false) => {
     if (!parseTime(time) || inQuietHours(time, quiet)) return;
     if (i === 0 && isDoneToday(kind, ctx.done)) return;
     const at = instantInZone(date, time, ctx.timezone);
     if (at.getTime() <= ctx.now.getTime()) return;
     const info = APP_REMINDER_INFO[kind as AppReminderKind];
-    dated.push({ id, ...base(kind, info.group, title ?? info.title, body ?? info.body, info.url, time), date, at });
+    dated.push({ id, ...base(kind, info.group, title ?? info.title, body ?? info.body, info.url, time), date, at, ...(faithWording ? { faithWording: true as const } : {}) });
   };
   for (let i = 0; i < horizon; i++) {
     const date = addDaysIso(ctx.today, i);
     const wd = weekdayOf(date);
     if (workout?.enabled && trainingDay(date)) {
       const msg = reminderMessage(workout.style, wd);
-      push("workout", APP_ID_BASE.workout + i, date, workout.time, i, msg.title, msg.body);
+      push("workout", APP_ID_BASE.workout + i, date, workout.time, i, msg.title, msg.body, workout.style === "faith");
     }
     if (recovery?.enabled) {
       const restDay = ctx.training.hasProgram ? !trainingDay(date) : recovery.weekdays.includes(wd) && !(workout?.enabled && workout.weekdays.includes(wd));

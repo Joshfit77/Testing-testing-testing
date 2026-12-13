@@ -137,11 +137,14 @@ export function setFaithDetailsOnLockScreen(on: boolean): void {
   else store.remove(FAITH_DETAILS_KEY);
 }
 
-/** The Capacitor notifications for a plan (exported for tests). Faith reminders are discreet unless `faithDetails`. */
+/**
+ * The Capacitor notifications for a plan (exported for tests). Faith reminders, and workout reminders worded in the
+ * faith style, are discreet unless `faithDetails`.
+ */
 export function toCapacitor(plan: PlannedNotification[], os: "ios" | "android" | "web", opts: { faithDetails?: boolean } = {}) {
   return plan.map((n) => ({
     id: n.id,
-    ...(n.group === "faith" && !opts.faithDetails ? DISCREET_FAITH_TEXT : { title: n.title, body: n.body }),
+    ...((n.group === "faith" || n.faithWording) && !opts.faithDetails ? DISCREET_FAITH_TEXT : { title: n.title, body: n.body }),
     // Android: the group's channel. iOS: grouped per group in Notification Centre.
     ...(os === "android" ? { channelId: n.channelId, group: n.group } : { threadIdentifier: `ngf-${n.group}` }),
     extra: { url: n.url, kind: n.kind, date: n.date },
@@ -169,6 +172,8 @@ export async function cancelAllReminders(): Promise<void> {
  */
 export async function clearDeviceNotifications(): Promise<void> {
   store.remove(OWNER_KEY);
+  // The choice to show Faith details on the lock screen belongs to the member who made it.
+  store.remove(FAITH_DETAILS_KEY);
   store.remove(LAST_SYNC_KEY);
   if (!isNativeApp()) return;
   try {
@@ -213,8 +218,12 @@ async function syncRemindersNow(
     const { LocalNotifications } = await plugin();
     // A different account than last time (signing out already cleared the phone; this covers an expired session):
     // none of the previous member's reminders may remain. Everything this app scheduled is replaced below anyway.
-    if (store.get(OWNER_KEY) !== sync.owner) {
+    const previousOwner = store.get(OWNER_KEY);
+    if (previousOwner !== sync.owner) {
       await cancelAllReminders();
+      // Another member's choice to show Faith details on the lock screen doesn't carry over. (A first sync, with no
+      // owner recorded yet, keeps a choice made on this phone before it.)
+      if (previousOwner !== null) store.remove(FAITH_DETAILS_KEY);
       store.set(OWNER_KEY, sync.owner);
     }
     const now = new Date();
