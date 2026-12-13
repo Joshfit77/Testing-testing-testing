@@ -21,6 +21,38 @@ only way back in if an admin's authenticator is lost.
 3. **Backup:** when the QR code is on screen, add the same key to a second device too (for example a password manager
    on your computer). Either device's code works.
 
+## Granting admin to an account (every time)
+
+The first authenticator on an account can be added with the password alone (there is nothing yet to ask a code from),
+and `/admin/mfa` only opens once the account is an admin. So the authenticator that guards an admin account must be one
+the person added themselves, at a time you know. Follow these steps whenever you set `profiles.role = 'admin'`:
+
+1. **Before granting**, in the Supabase **SQL Editor**, list the account's authenticators:
+
+   ```sql
+   select id, factor_type, status, friendly_name, created_at
+   from auth.mfa_factors
+   where user_id = (select id from auth.users where email = 'new-admin@example.com');
+   ```
+
+   Members have no screen that adds one, so this should return no rows. If it returns any, remove them all (Authentication
+   → Users → the row → **Remove MFA factors**, or
+   `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'new-admin@example.com');`)
+   and ask the person to change their password before you continue.
+2. **Grant the role only while the person is with you** (in person or on a call) and ready to enrol straight away:
+
+   ```sql
+   update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'new-admin@example.com');
+   ```
+
+   They sign in on their own device, open `/admin`, and add the authenticator at `/admin/mfa`. Note the time.
+3. **Confirm**: run the query from step 1 again. There must be **exactly one** row, `status = verified`, with a
+   `created_at` matching the moment they enrolled (its name reads "Narrow Gate admin" and the date). Anything else (two
+   rows, an unverified row, or a time you can't account for): set the role back to `'user'`, remove every factor, have the
+   person change their password, and start again from step 1.
+4. **Afterwards**, re-run the query for each admin from time to time (for example monthly) and whenever an admin
+   reports a code they didn't expect. An extra or replaced factor is handled the same way as in step 3.
+
 ## If an admin's authenticator is lost (recovery)
 
 You are never locked out of your account: the password still signs in. Only admin tools wait for the second step.

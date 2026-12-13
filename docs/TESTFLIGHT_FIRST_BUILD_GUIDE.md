@@ -235,6 +235,9 @@ insert into public.user_entitlements (user_id, plan, source)
   on conflict (user_id) do update set plan = 'pro', source = 'admin';
 ```
 
+Then open `/admin` straight away and add your authenticator. On production, grant admin only with the steps in
+`docs/security/ADMIN_MFA.md` ("Granting admin to an account").
+
 ---
 
 ## What to test on the iPhones (record what actually happens)
