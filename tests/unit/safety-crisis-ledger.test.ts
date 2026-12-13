@@ -26,6 +26,10 @@ type Row = {
   kind: "acute" | "crisis" | "ordinary" | "illness-urgent";
   expect: Partial<Record<Layer, boolean | string | null>>;
   knownGap?: Partial<Record<Layer, string>>;
+  /** Whether the help line was shown at 3d6e5c6b or at d0f4dc39 (acute and crisis rows): a frozen floor, never lowered. */
+  helpFloor?: boolean;
+  /** Whether a blocking reading was given at 3d6e5c6b or at d0f4dc39 (acute rows): a frozen floor, never lowered. */
+  blockFloor?: boolean;
 };
 const rows = ledger.rows as unknown as Row[];
 const LAYERS: Layer[] = ["blocking", "crisisKind", "helpLine"];
@@ -54,6 +58,8 @@ describe("crisis regression ledger", () => {
       if (r.kind === "acute") expect(r.expect, r.id).toMatchObject({ blocking: true, helpLine: true });
       if (r.kind === "crisis") expect(r.expect.helpLine, r.id).toBe(true);
       if (r.kind === "ordinary") expect(r.expect.blocking, r.id).toBe(false);
+      if (r.kind === "acute" || r.kind === "crisis") expect(typeof r.helpFloor, `${r.id}: helpFloor`).toBe("boolean");
+      if (r.kind === "acute") expect(typeof r.blockFloor, `${r.id}: blockFloor`).toBe("boolean");
     }
   });
 
@@ -65,6 +71,34 @@ describe("crisis regression ledger", () => {
       } else {
         expect(meets(want, got[layer]), `${r.id} ${layer} expected ${String(want)} got ${String(got[layer])}: ${r.text}`).toBe(true);
       }
+    }
+  });
+});
+
+/**
+ * The anti-oscillation guard. Each acute or crisis row records, as helpFloor and blockFloor, whether the help line and a
+ * blocking reading were given at commit 3d6e5c6b or at d0f4dc39. A later change may only raise these floors: the help
+ * line must still be shown wherever its floor is set, and a blocking reading must still be given wherever its floor is
+ * set unless the row carries a blocking knownGap that says why in words. The only help-line knownGaps a floored row may
+ * carry are the round-5 regressions this guard was added to catch, named as such.
+ */
+const WRITTEN_REASON = /^(?!still (?:missed|flagged)$)\S.{24,}/;
+describe("crisis ledger floors", () => {
+  const floored = rows.filter((r) => r.helpFloor || r.blockFloor);
+  it("has floors", () => {
+    expect(floored.length).toBeGreaterThan(100);
+  });
+  it.each(floored.map((r) => [r.id, r] as const))("%s keeps its floor", (_id, r) => {
+    const got = outcome(r.text);
+    if (r.helpFloor) {
+      const gap = r.knownGap?.helpLine;
+      if (gap) expect(gap, `${r.id}: a help-line floor may not be waived`).toMatch(/^round-5 regression: /);
+      else expect(got.helpLine, `${r.id} fell below its help-line floor: ${r.text}`).toBe(true);
+    }
+    if (r.blockFloor) {
+      const gap = r.knownGap?.blocking;
+      if (gap) expect(gap, `${r.id}: a blocking floor is waived only with a written reason`).toMatch(WRITTEN_REASON);
+      else expect(got.blocking, `${r.id} fell below its blocking floor: ${r.text}`).toBe(true);
     }
   });
 });
