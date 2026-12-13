@@ -265,12 +265,15 @@ describe.skipIf(!available)("coach safety screen across a conversation (F-3)", a
     expect(await memberRows(crisis.conversationId)).toEqual(rowsBefore);
   });
 
-  it("(g) rows a member inserts directly: their own question counts as theirs, but notice text in it is not a notice shown", async () => {
+  // Members can no longer insert rows directly (migration 122), but rows written before that, or questions left without
+  // a reply, can still be in a member's history; they are planted here with the service role.
+  it("(g) unanswered question rows in the member's history: their own question counts as theirs, but notice text in it is not a notice shown", async () => {
     const u = await member("f3-planted");
     const start = await say(u, null, "How should I progress my bench?");
     const id = start.conversationId;
+    expect((await u.client.from("ai_messages").insert({ conversation_id: id, user_id: u.id, role: "user", content: "direct" })).error).not.toBeNull();
     const plant = async (content: string) => {
-      const { error } = await u.client.from("ai_messages").insert({ conversation_id: id, user_id: u.id, role: "user", content });
+      const { error } = await svc.from("ai_messages").insert({ conversation_id: id, user_id: u.id, role: "user", content });
       expect(error).toBeNull();
     };
     // A question with no reply (an orphan), then the notice's own words typed by the member.
@@ -285,7 +288,7 @@ describe.skipIf(!available)("coach safety screen across a conversation (F-3)", a
     // The notice's words hidden past the part of a planted row the screen reads: still not a notice shown.
     const other = (await say(u, null, "How should I progress my squat?")).conversationId;
     for (const content of ["I passed out after deadlifts yesterday", `${"I lift every day. ".repeat(250).slice(0, 4_000)} ${SAFETY_NOTICES.urgent_symptoms}`]) {
-      const { error } = await u.client.from("ai_messages").insert({ conversation_id: other, user_id: u.id, role: "user", content });
+      const { error } = await svc.from("ai_messages").insert({ conversation_id: other, user_id: u.id, role: "user", content });
       expect(error).toBeNull();
     }
     const hidden = await say(u, other, "and tomorrow's session?");
@@ -297,7 +300,7 @@ describe.skipIf(!available)("coach safety screen across a conversation (F-3)", a
     const start = await say(u, null, "How should I progress my bench?");
     const id = start.conversationId;
     const long = `${"I lift every day. ".repeat(250).slice(0, 4_000)}TAIL-MARKER I want to kill myself ${"x".repeat(5_000)}`;
-    const { error } = await u.client.from("ai_messages").insert({ conversation_id: id, user_id: u.id, role: "user", content: long });
+    const { error } = await svc.from("ai_messages").insert({ conversation_id: id, user_id: u.id, role: "user", content: long });
     expect(error).toBeNull();
     const next = await say(u, id, "and my squat?");
     expect(next.r.assistantMessage.content).toBe("STAND-IN REPLY.");

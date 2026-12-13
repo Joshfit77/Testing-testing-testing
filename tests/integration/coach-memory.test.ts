@@ -86,8 +86,9 @@ describe.skipIf(!available)("coaching memory access rules", () => {
   });
 
   it("can mark a conversation as not to be remembered", async () => {
-    const { data: conv } = await pro.client.from("ai_conversations").insert({ user_id: pro.id, title: "Off the record", memory_off: true }).select("id, memory_off").single();
-    expect(conv!.memory_off).toBe(true);
+    // The coach turn creates conversations on the server (migration 122); the member switches memory off and on themselves.
+    const { data: conv } = await serviceClient().from("ai_conversations").insert({ user_id: pro.id, title: "Off the record" }).select("id").single();
+    expect((await pro.client.from("ai_conversations").update({ memory_off: true }).eq("id", conv!.id).select("memory_off")).data).toEqual([{ memory_off: true }]);
     expect((await pro.client.from("ai_conversations").update({ memory_off: false }).eq("id", conv!.id).select("memory_off")).data).toEqual([{ memory_off: false }]);
   });
 

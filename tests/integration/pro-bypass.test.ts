@@ -127,11 +127,11 @@ describe.skipIf(!available)("Pro access can't be obtained without a valid server
   });
 
   it("a member can't plant an AI plan proposal of their own and apply it as the coach's", async () => {
-    const { data: conv } = await pro.client.from("ai_conversations").insert({ user_id: pro.id, title: "Mine" }).select("id").single();
+    const { data: conv } = await svc.from("ai_conversations").insert({ user_id: pro.id, title: "Mine" }).select("id").single();
     const forged = await pro.client.from("ai_messages").insert({ conversation_id: conv!.id, user_id: pro.id, role: "user", content: "plan", proposal: { name: "Forged" }, proposal_status: "proposed" });
     expect(forged.error).not.toBeNull();
-    // A plain question is still fine.
-    expect((await pro.client.from("ai_messages").insert({ conversation_id: conv!.id, user_id: pro.id, role: "user", content: "Hi" })).error).toBeNull();
+    // Since migration 122 a plain question is refused too: the coach turn saves questions on the server.
+    expect((await pro.client.from("ai_messages").insert({ conversation_id: conv!.id, user_id: pro.id, role: "user", content: "Hi" })).error).not.toBeNull();
   });
 
   it("the API reports each member's own plan from the server, whatever the request says", async () => {

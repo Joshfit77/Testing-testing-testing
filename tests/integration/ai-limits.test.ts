@@ -60,9 +60,11 @@ describe.skipIf(!available)("AI usage reservations and coach message integrity",
     expect((await user.client.from("ai_usage_events").insert({ user_id: user.id, kind: "chat" })).error).not.toBeNull();
   });
 
-  it("members can write their own questions but not assistant replies, and can't edit message text", async () => {
-    const { data: conv } = await user.client.from("ai_conversations").insert({ user_id: user.id, title: "Test" }).select("id").single();
-    const own = await user.client.from("ai_messages").insert({ conversation_id: conv!.id, user_id: user.id, role: "user", content: "Hi" }).select("id").single();
+  it("members can't write coach messages themselves (the coach turn saves their questions), and can't edit message text", async () => {
+    // Migration 122: questions, like replies, are saved by the server inside a coach turn; a member's own session can't add one.
+    const { data: conv } = await serviceClient().from("ai_conversations").insert({ user_id: user.id, title: "Test" }).select("id").single();
+    expect((await user.client.from("ai_messages").insert({ conversation_id: conv!.id, user_id: user.id, role: "user", content: "Hi" })).error).not.toBeNull();
+    const own = await serviceClient().from("ai_messages").insert({ conversation_id: conv!.id, user_id: user.id, role: "user", content: "Hi" }).select("id").single();
     expect(own.error).toBeNull();
     const forged = await user.client.from("ai_messages").insert({ conversation_id: conv!.id, user_id: user.id, role: "assistant", content: "x".repeat(19_000) });
     expect(forged.error).not.toBeNull();

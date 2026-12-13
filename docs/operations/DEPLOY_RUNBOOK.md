@@ -58,7 +58,7 @@ Every deploy follows the same order:
 The database goes first because each new release's code needs that release's database objects, and the app's
 migrations are written to be safe under the *previous* code. The reverse is not true.
 
-### 2.1 The current release: migrations 114 to 121
+### 2.1 The current release: migrations 114 to 122
 
 | Migration | New code against the old database | Old code against the new database | Order |
 |---|---|---|---|
@@ -70,6 +70,7 @@ migrations are written to be safe under the *previous* code. The reverse is not 
 | 119 `profile_birth_year_adult` | Works. The new code reads the birth year it already read; the database just doesn't refuse an under-18 one | Works. The app's forms already refuse an age under 18, so it never sends one; a member's direct API call with one is refused | Database first |
 | 120 `password_change_events` | Password resets work (marking the change is logged as `auth.password_change_mark`). **Account deletion is refused** with "We couldn't check your account right now", because the hold check it calls is missing | Works. Every password change is recorded, but older code doesn't mark reset-link changes, so a member who resets in the gap waits 24 hours before they can delete the account | Database first; keep the gap short |
 | 121 `onboarding_requires_acceptances` | Works. The onboarding page sends a member with no record of the sign-up acceptances to accept them first; the database just doesn't insist yet | Works for every member who signed up through the app. A member with no acceptance record (an account made outside the app) can't finish onboarding and sees "We couldn't finish setting up your plan" until the new code, which asks them to accept first, is live | Code first, or together |
+| 122 `coach_rows_written_by_server` | Works. The new code saves the coach's conversation and the member's question with the service key, as it already saved replies | **The coach can't save a member's message.** Older code saves the conversation and question with the member's own session, which 122 no longer allows, so every coach turn fails with a general error. Nothing is charged: the allowance is reserved only after the question is saved | Code first, then the migration (with both assistants off for members, only testers are affected in the gap) |
 
 So the safe order for this release is: migrate 114 to 119 (in that order, as the workflow does), verify, then deploy
 the code that needs them. Never deploy this code to a database that does not have 114 and 118.

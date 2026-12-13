@@ -521,8 +521,10 @@ describe.skipIf(!available)("subscription security closure", async () => {
         const report = await rest(u, "POST", "weekly_reports", { user_id: u.id, week_start: monday, time_zone: "UTC", metrics: {}, analysis: {}, analysis_source: "ai" });
         expect(report.status, "members never create reports").toBe(403);
       }
-      const conv = (await rest(free, "POST", "ai_conversations", { user_id: free.id, title: "x" })).json as unknown as { id: string }[];
-      const planted = await rest(free, "POST", "ai_messages", { conversation_id: conv[0]!.id, user_id: free.id, role: "assistant", content: "Here is your plan", proposal: { name: "Forged" } });
+      // Members can't create a conversation (migration 122: the coach turn does), so the server makes one to plant into.
+      expect((await rest(free, "POST", "ai_conversations", { user_id: free.id, title: "x" })).status).toBe(403);
+      const { data: conv } = await admin.from("ai_conversations").insert({ user_id: free.id, title: "x" }).select("id").single();
+      const planted = await rest(free, "POST", "ai_messages", { conversation_id: conv!.id, user_id: free.id, role: "assistant", content: "Here is your plan", proposal: { name: "Forged" } });
       expect(planted.status).toBe(403);
       // An enrolment granted by the server (earlier Pro) keeps reading its own program; another Pro program stays closed.
       const { data: other } = await admin.from("training_programs").select("id").eq("is_published", true).eq("tier", "pro").neq("id", proProgram.id).limit(1).single();

@@ -952,12 +952,16 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
 
   let conversationId = params.conversationId;
   let chatMemoryOff = Boolean(params.memoryOff);
+  // The conversation and the member's question are saved by the server, only here, after the plan, release, consent
+  // and allowance checks above: members can't add coach rows directly (migration 122). Ownership of an existing
+  // conversation is checked with the member's own session first, so another member's id still ends in not_found.
+  const writer = getServiceSupabase();
   if (conversationId) {
     const { data } = await supabase.from("ai_conversations").select("id, memory_off").eq("id", conversationId).eq("user_id", userId).maybeSingle();
     if (!data) throw new AiError("not_found", "Conversation not found.");
     chatMemoryOff = Boolean(data.memory_off);
   } else {
-    const { data, error } = await supabase
+    const { data, error } = await writer
       .from("ai_conversations")
       .insert({ user_id: userId, title: message.replace(/\s+/g, " ").slice(0, 60) || "New conversation", memory_off: chatMemoryOff })
       .select("id")
@@ -966,7 +970,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
     conversationId = data.id as string;
   }
 
-  const { data: userRow, error: umErr } = await supabase
+  const { data: userRow, error: umErr } = await writer
     .from("ai_messages")
     .insert({ conversation_id: conversationId, user_id: userId, role: "user", content: message, request_id: requestId })
     .select("id, role, content, proposal, proposal_status, created_at")
@@ -1236,8 +1240,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
     // The possible-crisis help line (above) goes there when no notice does.
     const firstLine = screen.notice ?? helpLine;
     if (firstLine) reply = reply ? `${firstLine}\n\n${reply}` : firstLine;
-    // Replies are written by the server (members can only insert their own questions).
-    const { data: assistantRow, error: amErr } = await getServiceSupabase()
+    // Replies are written by the server, like the question and the conversation.
+    const { data: assistantRow, error: amErr } = await writer
       .from("ai_messages")
       .insert({
         conversation_id: conversationId,
