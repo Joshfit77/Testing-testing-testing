@@ -56,6 +56,23 @@ export async function createTestUser(label: string, opts: { id?: string } = {}):
   return { id: data.user.id, email, client };
 }
 
+/**
+ * Record what a member accepts when they sign up through the app (the Terms, the Privacy Policy and the health & AI
+ * notice, at the versions this code publishes), as the sign-up trigger does. A test user made with createTestUser has
+ * none, and the database lets a member finish onboarding only with all three (migration 121).
+ */
+export async function recordSignupAcceptances(userId: string, documents: ("terms" | "privacy" | "risk_acknowledgment")[] = ["terms", "privacy", "risk_acknowledgment"]): Promise<void> {
+  const { signupAcceptances } = await import("@/lib/legal/versions");
+  const svc = serviceClient();
+  const rows = signupAcceptances().filter((a) => documents.includes(a.document as (typeof documents)[number]));
+  const listed = await svc
+    .from("legal_document_versions")
+    .upsert(rows.map((a) => ({ document: a.document, version: a.version, document_sha256: a.sha256 })), { onConflict: "document,version,document_sha256", ignoreDuplicates: true });
+  if (listed.error) throw listed.error;
+  const { error } = await svc.from("legal_acceptances").insert(rows.map((a) => ({ user_id: userId, document: a.document, version: a.version, document_sha256: a.sha256, source: "signup" })));
+  if (error) throw error;
+}
+
 export async function deleteTestUser(user: TestUser | undefined) {
   if (user) await serviceClient().auth.admin.deleteUser(user.id);
 }

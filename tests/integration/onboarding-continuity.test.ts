@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OnboardingPlanInput } from "@/lib/validation/schemas";
-import { anonClient, createTestUser, deleteTestUser, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { anonClient, createTestUser, deleteTestUser, recordSignupAcceptances, serviceClient, stackAvailable, type TestUser } from "./helpers";
 
 /**
  * Phase 2: the first-time questionnaire can be interrupted and picked up again, and "Build my plan" runs once.
@@ -74,6 +74,8 @@ describe.skipIf(!available)("onboarding: saved progress, completion once, and co
 
   beforeAll(async () => {
     [m, other, racer, existing] = await Promise.all([createTestUser("ob-member"), createTestUser("ob-other"), createTestUser("ob-racer"), createTestUser("ob-existing")]);
+    // What a sign-up through the app records; the database requires it to finish onboarding (migration 121).
+    await Promise.all([m, other, racer, existing].map((u) => recordSignupAcceptances(u.id)));
     current = m.client;
   });
   afterAll(async () => Promise.all([m, other, racer, existing].map((u) => deleteTestUser(u))));

@@ -10,6 +10,7 @@ import { getServerSupabase, getServiceSupabase } from "@/lib/supabase/server";
 import { requireUser } from "@/server/auth";
 import { demoAccount, isDemoMode, isDemoUser } from "@/server/demo";
 import { resetSampleAccount } from "@/server/demo-seed";
+import { registerLegalVersions } from "@/server/legal";
 import { logError } from "@/server/log";
 import { hashKey, rateLimit } from "@/server/rate-limit";
 import { authRateLimitScale } from "@/server/test-overrides";
@@ -42,6 +43,8 @@ export async function startFreshDemoAction(_prev: ActionState): Promise<ActionSt
   const email = `new-member-${randomUUID().slice(0, 8)}@demo.narrowgatefitness.invalid`;
   const password = demoPassword(randomBytes(24).toString("base64url"));
   const admin = getServiceSupabase();
+  // The acceptances below are recorded only for listed document versions, and onboarding needs them (migration 121).
+  await registerLegalVersions().catch((err) => logError("legal.register", err));
   const { error: createErr } = await admin.auth.admin.createUser({
     email,
     password,

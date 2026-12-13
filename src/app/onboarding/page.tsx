@@ -10,6 +10,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getProfile, requireUser } from "@/server/auth";
 import { isDemoMode } from "@/server/demo";
+import { hasSignupAcceptances } from "@/server/legal";
 import { memberAiAvailability } from "@/server/ai-release";
 
 export const metadata = { title: "Get started" };
@@ -32,6 +33,8 @@ export default async function OnboardingPage() {
   const user = await requireUser();
   const profile = await getProfile(user.id);
   if (profile?.onboarding_completed_at) redirect("/home");
+  // Finishing onboarding needs the sign-up acceptances (the database checks it too); without them, accept them first.
+  if (!(await hasSignupAcceptances(user.id))) redirect("/legal/accept");
 
   // An unfinished questionnaire kept on the account (another device, a closed app, a new session). A missing table
   // (code ahead of its migration) or an unreadable row simply means starting from the tab's own copy, or fresh.

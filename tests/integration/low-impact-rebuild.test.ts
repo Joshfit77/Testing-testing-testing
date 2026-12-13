@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OnboardingInput } from "@/lib/validation/schemas";
 import { suitsLowImpact } from "@/lib/domain/program-generator";
 import { LOW_IMPACT_LEFT_OUT_NOTE, RUN_SLUGS, weeksRange } from "@/lib/domain/custom-programs";
-import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, grantPlan, recordSignupAcceptances, serviceClient, stackAvailable, type TestUser } from "./helpers";
 
 /**
  * Phase 5, QC-3: low impact among the training styles reaches the starter program that Training preferences rebuilds
@@ -79,6 +79,8 @@ describe.skipIf(!available)("low impact reaches the rebuilt starter program", ()
 
   beforeAll(async () => {
     m = await createTestUser("low-impact");
+    // What a sign-up through the app records; the database requires it to finish onboarding (migration 121).
+    await recordSignupAcceptances(m.id);
     current = m.client;
   });
   afterAll(async () => deleteTestUser(m));

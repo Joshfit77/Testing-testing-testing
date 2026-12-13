@@ -31,6 +31,27 @@ export const hasCurrentAcceptance = cache(async (userId: string): Promise<boolea
   return has("terms") && has("privacy");
 });
 
+/**
+ * Does the member have a record of accepting the Terms, the Privacy Policy and the health & AI notice (any version)?
+ * Sign-up records all three; the database refuses to complete onboarding without them (migration 121), so a member
+ * without them (an older account, or one made outside the app) is asked to accept them first. A read failure counts
+ * as yes: the database still enforces it, and nobody is locked out by a passing error.
+ */
+export const hasSignupAcceptances = cache(async (userId: string): Promise<boolean> => {
+  const supabase = await getServerSupabase();
+  const { data, error } = await supabase
+    .from("legal_acceptances")
+    .select("document")
+    .eq("user_id", userId)
+    .in("document", ["terms", "privacy", "risk_acknowledgment"]);
+  if (error) {
+    logError("legal.read", error);
+    return true;
+  }
+  const docs = new Set((data ?? []).map((r) => r.document as string));
+  return docs.has("terms") && docs.has("privacy") && docs.has("risk_acknowledgment");
+});
+
 /** Every document version this server can show, with its fingerprint (src/lib/legal/versions.ts). */
 export function publishedLegalVersions(): { document: LegalDocument; version: string; document_sha256: string }[] {
   return [
