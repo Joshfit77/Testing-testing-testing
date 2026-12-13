@@ -335,7 +335,7 @@ describe("release workflows", () => {
       const installs = demoSteps.map((x, i) => [x, i] as const).filter(([x]) => /\bnpm (ci|install|i)\b|\bplaywright install\b/.test(code(x)));
       expect(installs.map(([x]) => code(x).match(/\b(npm (ci|install|i)|npx playwright install)\b[^\n]*/)![0].replace(/ >\/dev\/null$/, ""))).toEqual([
         "npm ci --ignore-scripts",
-        "npm install -g vercel@62.7.0 --ignore-scripts",
+        "npm ci --prefix tools/vercel --ignore-scripts",
         "npx playwright install --with-deps chromium",
       ]);
       for (const [x] of installs) expect(x, stepName(x)).not.toContain("secrets.");
@@ -348,6 +348,34 @@ describe("release workflows", () => {
       // The demo account's password goes into GITHUB_ENV (every later step) only after every install.
       const env = demoSteps.findIndex((x) => code(x).includes("GITHUB_ENV") && code(x).includes("DEMO_ACCOUNT_PASSWORD"));
       for (const [x, i] of installs) expect(i, stepName(x)).toBeLessThan(env);
+    });
+
+    it("installs the Vercel command line from its own lockfile: every package pinned by version and checksum", () => {
+      const dir = join(process.cwd(), "tools/vercel");
+      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { private?: boolean; dependencies?: Record<string, string>; scripts?: unknown };
+      expect(pkg.private).toBe(true);
+      expect(pkg.dependencies).toEqual({ vercel: "62.7.0" });
+      expect(pkg.scripts).toBeUndefined();
+      const lock = JSON.parse(readFileSync(join(dir, "package-lock.json"), "utf8")) as {
+        lockfileVersion: number;
+        packages: Record<string, { version?: string; resolved?: string; integrity?: string; link?: boolean; dependencies?: Record<string, string> }>;
+      };
+      expect(lock.lockfileVersion).toBe(3);
+      expect(lock.packages[""]?.dependencies).toEqual({ vercel: "62.7.0" });
+      expect(lock.packages["node_modules/vercel"]?.version).toBe("62.7.0");
+      const entries = Object.entries(lock.packages).filter(([k]) => k !== "");
+      expect(entries.length).toBeGreaterThan(100);
+      for (const [name, entry] of entries) {
+        expect(entry.link, name).toBeUndefined();
+        expect(entry.resolved, name).toMatch(/^https:\/\/registry\.npmjs\.org\//);
+        expect(entry.integrity, name).toMatch(/^sha512-[A-Za-z0-9+/]+=*$/);
+      }
+      // Nothing installs the command line any other way, and the installed copy is the one later steps run.
+      expect(code(demoText)).not.toMatch(/npm (install|i) (-g|--global)\b/);
+      const install = code(demoSteps.find((x) => code(x).includes("--prefix tools/vercel"))!);
+      expect(install).toContain('echo "$GITHUB_WORKSPACE/tools/vercel/node_modules/.bin" >> "$GITHUB_PATH"');
+      // Security updates still reach the pinned tree.
+      expect(readFileSync(join(process.cwd(), ".github/dependabot.yml"), "utf8")).toMatch(/package-ecosystem: npm\n\s+directory: \/tools\/vercel\n/);
     });
 
     it("runs the browser tests without the Vercel token in their environment", () => {

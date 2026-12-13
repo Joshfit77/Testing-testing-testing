@@ -1,0 +1,8 @@
+{
+  "name": "ngf-vercel-cli",
+  "private": true,
+  "description": "The Vercel command line the demo-preview workflow uses, pinned with its whole dependency tree.",
+  "dependencies": {
+    "vercel": "62.7.0"
+  }
+}

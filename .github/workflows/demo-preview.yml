@@ -81,8 +81,11 @@ jobs:
       # work without one; the website is built by Vercel, not here.
       - name: Install dependencies (no install scripts)
         run: npm ci --ignore-scripts
-      - name: Install the Vercel command line (pinned, no install scripts)
-        run: npm install -g vercel@62.7.0 --ignore-scripts >/dev/null
+      # tools/vercel's lockfile pins every package the command line uses, by version and checksum.
+      - name: Install the Vercel command line (pinned by its lockfile, no install scripts)
+        run: |
+          npm ci --prefix tools/vercel --ignore-scripts >/dev/null
+          echo "$GITHUB_WORKSPACE/tools/vercel/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Install the browser for the walk-through
         run: npx playwright install --with-deps chromium >/dev/null
 
