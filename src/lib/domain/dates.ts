@@ -1,10 +1,29 @@
 /** Date helpers operating on ISO calendar dates (YYYY-MM-DD) in the user's time zone. */
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+const FORMATTER_LIMIT = 1_000;
+
+/**
+ * One shared Intl.DateTimeFormat per locale and option set. Building a formatter is slow and each one holds native
+ * memory the garbage collector does not count, so helpers that run once per stored row must not build a new one per
+ * call: on a long history that grew the server's memory by gigabytes. Throws, and keeps nothing, for an unknown zone.
+ */
+export function dateTimeFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    if (formatters.size >= FORMATTER_LIMIT) formatters.clear();
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** An IANA time zone name the runtime knows (what the device reports), e.g. "America/New_York". */
 export function isValidTimeZone(tz: unknown): tz is string {
   if (typeof tz !== "string" || !tz || tz.length > 64) return false;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    dateTimeFormat("en-US", { timeZone: tz });
     return true;
   } catch {
     return false;
@@ -13,7 +32,7 @@ export function isValidTimeZone(tz: unknown): tz is string {
 
 export function isoDateInTz(date: Date, timeZone = "UTC"): string {
   try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+    return dateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
   }

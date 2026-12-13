@@ -3,7 +3,7 @@
  * personal bests. Distances are stored in metres and durations in whole seconds; pace is always
  * computed here from distance and moving time (never stored), so there's one source of truth.
  */
-import { isoDateInTz, startOfWeek } from "@/lib/domain/dates";
+import { dateTimeFormat, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
 import type { UnitSystem } from "@/lib/domain/types";
 
 export const METERS_PER_MILE = 1609.344;
@@ -281,7 +281,7 @@ export function personalBests(activities: ActivityLike[]): PersonalBests[] {
 
 /** Offset of `timeZone` from UTC at instant `utcMs`, in minutes (e.g. -240 for New York in summer). */
 function tzOffsetMinutes(utcMs: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = dateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",
     year: "numeric",
@@ -323,7 +323,7 @@ export function utcToLocalParts(iso: string, timeZone: string): { date: string; 
   const at = new Date(iso);
   let time: string;
   try {
-    time = new Intl.DateTimeFormat("en-GB", { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(at);
+    time = dateTimeFormat("en-GB", { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(at);
   } catch {
     time = at.toISOString().slice(11, 16);
   }

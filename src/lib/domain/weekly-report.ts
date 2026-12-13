@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addDays, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
+import { addDays, dateTimeFormat, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
 import { dayLogged } from "@/lib/domain/diary";
 
 /**
@@ -17,7 +17,7 @@ export const REPORT_VERSION = 1;
 
 /** Local weekday (0 = Sunday) and hour of `now` in `timeZone`. */
 export function localWeekdayHour(now: Date, timeZone: string): { weekday: number; hour: number } {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(now);
+  const parts = dateTimeFormat("en-US", { timeZone, weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(now);
   const wd = parts.find((p) => p.type === "weekday")?.value ?? "Sun";
   const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
   return { weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(wd), hour: hour === 24 ? 0 : hour };

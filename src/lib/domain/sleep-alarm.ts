@@ -7,6 +7,7 @@
  * built, so the window is stored but every alarm sounds at the deadline and the settings page says so.
  */
 import { z } from "zod";
+import { dateTimeFormat } from "./dates";
 
 export const SLEEP_ALARM_VERSION = 1;
 
@@ -99,7 +100,7 @@ export function upcomingAlarms(config: AlarmConfig, now: Date, timeZone: string,
   const out: string[] = [];
   for (let d = 0; d < 8 && out.length < count; d++) {
     const day = new Date(now.getTime() + d * 86_400_000);
-    const parts = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(day);
+    const parts = dateTimeFormat("en-US", { timeZone, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(day);
     const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
     const weekday = get("weekday").toLowerCase().slice(0, 3) as Weekday;
     if (!config.days.includes(weekday)) continue;
@@ -120,7 +121,7 @@ function localToInstant(local: string, timeZone: string): number | null {
   const wall = Date.parse(`${local}:00Z`);
   if (!Number.isFinite(wall)) return null;
   const offset = (t: number) => {
-    const p = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
+    const p = dateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
     const g = (type: string) => Number(p.find((x) => x.type === type)?.value ?? 0);
     return Date.UTC(g("year"), g("month") - 1, g("day"), g("hour") % 24, g("minute"), g("second")) - Math.floor(t / 1000) * 1000;
   };

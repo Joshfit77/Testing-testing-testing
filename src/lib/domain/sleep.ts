@@ -5,7 +5,7 @@
  * The app's own entries only know when the member was in bed and, if they said so, when they think they fell asleep
  * and woke: nothing here estimates sleep stages or physiology. Method and versions: docs/SLEEP_METHOD.md.
  */
-import { addDays, isoDateInTz } from "@/lib/domain/dates";
+import { addDays, dateTimeFormat, isoDateInTz } from "@/lib/domain/dates";
 
 export const SLEEP_CALC_VERSION = 1;
 
@@ -110,7 +110,7 @@ export function minutesBetween(a: string, b: string): number {
 export function isValidTimeZone(tz: string): boolean {
   if (!tz || tz.length > 64) return false;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    dateTimeFormat("en-US", { timeZone: tz });
     return true;
   } catch {
     return false;
@@ -215,7 +215,7 @@ function safeZone(timeZone: string): string {
 /** Minutes since local midnight (0–1439) of an instant in a time zone. */
 export function clockMinutesInTz(iso: string, timeZone: string): number {
   const d = new Date(iso);
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: safeZone(timeZone), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const parts = dateTimeFormat("en-US", { timeZone: safeZone(timeZone), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
   const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
   const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
   return h * 60 + m;
@@ -223,7 +223,7 @@ export function clockMinutesInTz(iso: string, timeZone: string): number {
 
 /** Minutes east of UTC that `timeZone` was at instant `t`. */
 export function tzOffsetMinutes(t: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: safeZone(timeZone), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
+  const parts = dateTimeFormat("en-US", { timeZone: safeZone(timeZone), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
   const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
   return Math.round((asUtc - Math.floor(t / 1000) * 1000) / MINUTE_MS);
@@ -281,7 +281,7 @@ export function defaultManualEntry(kind: SleepKind, now: Date, timeZone: string)
 export function isoToLocalInput(iso: string, timeZone: string): string {
   const t = parseIso(iso);
   if (t === null) return "";
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
+  const parts = dateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
   return `${get("year")}-${get("month")}-${get("day")}T${String(Number(get("hour")) % 24).padStart(2, "0")}:${get("minute")}`;
 }

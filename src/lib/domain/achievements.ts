@@ -6,7 +6,7 @@
  * All dates are ISO calendar dates (YYYY-MM-DD) in the user's time zone.
  * Weights are kilograms; conversion to the user's units happens only for display.
  */
-import { addDays, startOfWeek } from "./dates";
+import { addDays, dateTimeFormat, startOfWeek } from "./dates";
 import { weeklyStreak } from "./streak";
 import { KG_PER_LB } from "./units";
 
@@ -345,7 +345,7 @@ export function badgePercent(b: Pick<BadgeState, "current" | "target" | "earned"
 export function localHour(iso: string, timeZone = "UTC"): number {
   const date = new Date(iso);
   try {
-    const h = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(date);
+    const h = dateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(date);
     const n = Number.parseInt(h, 10);
     return Number.isFinite(n) ? n % 24 : date.getUTCHours();
   } catch {
