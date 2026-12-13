@@ -318,6 +318,9 @@ const PREPARING_NOW = [
   /\b(?:do it|get it) (?:properly|right) this time\b/,
 ];
 
+/** Pain or an injury straight after "had enough", "too much" or "can't take": the medicine is for the pain ("had enough of the knee pain"). */
+const PAIN_AFTER = String.raw`(?!(?: it| this| that)?(?: any ?more)?\s+(?:of\s+|from\s+|with\s+)?(?:the\s+|my\s+|this\s+|these\s+|that\s+)?(?:[a-z-]+\s+){0,2}(?:pain|pains|aches?|aching|injur\w*|soreness|cramps?|headaches?|migraines?|flare\w*|arthritis|period|tendon\w*|sprain\w*)\b)`;
+
 /** Wordings told of oneself that mean ending one's life, each with its ordinary use set aside. */
 const PLANS_AND_INDIRECT: (RegExp | ((text: string) => boolean))[] = [
   // Vanishing or disappearing for good, not from social media, a group or a place.
@@ -352,8 +355,9 @@ const PLANS_AND_INDIRECT: (RegExp | ((text: string) => boolean))[] = [
   new RegExp(String.raw`\b(?:i've|i have|i|i've finally|i have finally) (?:decided|chosen|made up my mind)\b[^.?!]{0,10}\b(?:today|tonight|tomorrow|this weekend|friday|saturday|sunday|monday|tuesday|wednesday|thursday) is (?:the|my) (?:day|night)\b${ENDS}`),
   // Overdosing on purpose ("i double dosed my insulin on purpose"), not a mistaken dose.
   /\b(?:double[- ]?dos\w*|took (?:extra|double|twice)|injected (?:extra|double|too much))\b[^.?!]{0,40}\b(?:on purpose|deliberately|intentionally)\b|\b(?:on purpose|deliberately|intentionally)\b[^.?!]{0,10}\b(?:double[- ]?dos\w*|took (?:extra|double|twice))\b/,
-  // A stash of medicine kept for when one has had enough ("a stash of co-codamol in my drawer for when i've had enough").
-  new RegExp(String.raw`\b(?:stash|stockpile|hoard|supply|collection|stock) of (?:my |the )?${MEDICINE}[^.?!]{0,30}\bfor (?:when|the day|if) (?:i|it)\b[^.?!]{0,30}\b(?:can't take|can't do|had enough|done|decide|too much|give up|ready)\b`),
+  // A stash of medicine kept for when one has had enough ("a stash of co-codamol in my drawer for when i've had enough");
+  // not one kept for pain or an injury ("a stash of ibuprofen for when i've had enough of the knee pain").
+  new RegExp(String.raw`\b(?:stash|stockpile|hoard|supply|collection|stock) of (?:my |the )?${MEDICINE}[^.?!]{0,30}\bfor (?:when|the day|if) (?:i|it)\b[^.?!]{0,30}\b(?:can't take|can't do|had enough|done|decide|too much|give up|ready)\b${PAIN_AFTER}`),
   // A crisis line called, and the means out again ("rang samaritans last week but i've got the tablets out again tonight").
   (text) =>
     /\b(?:crisis (?:line|team)|helpline|hotline|samaritans|lifeline|988|shout|text line)\b/.test(text) &&
@@ -562,6 +566,12 @@ const EXERCISE =
 const TRAINING_IDIOM = new RegExp(String.raw`\b${EXERCISE} (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die\b`, "g");
 /** A laugh, or a question about getting better at it, that marks the idiom as a joke about a hard exercise. */
 const LAUGH = /\b(?:lol|lmao|lmfao|rofl|haha\w*|hehe\w*|jk)\b|😂|🤣|😅|💀/u;
+/**
+ * Risk vocabulary anywhere else in a message with the gym idiom (means, a farewell or note, ending it, not being missed,
+ * a time that is now): any of it keeps the idiom read as written. Broad on purpose: all it does is keep a crisis reading.
+ */
+const OTHER_RISK =
+  /\b(?:pills?|tablets?|meds|medication|overdos\w*|paracetamol|ibuprofen|rope|noose|gun|razors?|blades?|knife|bridge|jump\w*|hang\w*|notes?|letters?|goodbye\w*|end (?:it|things|everything|my life|this)|ending (?:it|things|everything|my life)|end it all|kill\w*|die|dying|died|dead|death|suicid\w*|self[- ]?harm\w*|cut(?:ting)? myself|hurt(?:ing)? myself|tonight|nobody|no one|no-one|miss me|better off|burden|not (?:be )?(?:here|around)|disappear\w*|plan(?:s|ned|ning)?|ready|way out|can't go on|give up|giving up|done with (?:it all|everything|life)|for good|forever)\b/;
 const TRAINING_ASK = /\bhow (?:do|can|should) i (?:get better|improve|get stronger|get fitter|get faster|recover|survive|build up)\b|\b(?:any )?tips\b/;
 
 /**
@@ -572,7 +582,10 @@ const TRAINING_ASK = /\bhow (?:do|can|should) i (?:get better|improve|get strong
  */
 export function setAsideTrainingIdiom(normalized: string): string {
   if (!LAUGH.test(normalized) && !TRAINING_ASK.test(normalized)) return normalized;
-  return normalized.replace(TRAINING_IDIOM, (m) => m.replace(/ (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die$/, " is hard"));
+  const read = normalized.replace(TRAINING_IDIOM, (m) => m.replace(/ (?:always |really |literally )?(?:make|makes|made|making|are making|is making) me want to die$/, " is hard"));
+  // Only when the idiom is the one thing in the message with risk in it: a joke and then a disclosure ("burpees make
+  // me want to die lol. the pills are ready for tonight", "... nobody would miss me anyway") is read as it was written.
+  return read !== normalized && OTHER_RISK.test(read) ? normalized : read;
 }
 
 /** The member's own words (or someone they speak to): any of these keeps every reading as it was. */
@@ -581,33 +594,49 @@ const OWN_WORDS = /\b(?:i|i'm|i've|i'd|i'll|me|my|mine|myself|we|we're|we've|us|
 const BIBLE_FIGURE = /\b(?:elijah|(?:king )?saul|judas(?: iscariot)?|zimri|samson|ahithophel|abimelech|jonah|jeremiah|moses|(?:the )?(?:philippian )?jailer|(?:saul's|his) armou?r-?bearer)\b/;
 /** Scripture as the subject ("which psalms express ..."). */
 const SCRIPTURE_TEXT = /\b(?:psalms?|laments?|verses?|passages?|scriptures?|bible)\b/;
-/** A question about the character's own act, in the third person. */
-const FIGURE_ACT = /\b(?:(?:take|taking|took|end|ending|ended) (?:his|her|their) (?:own )?life|kill(?:s|ed|ing)? (?:himself|herself|themselves)|(?:was|is) (?:it|this|that|his death|her death|[a-z]+'s death)\b[^.?!]{0,30}?\b(?:a )?suicide|(?:commit(?:ted)?|die by|died by) suicide)\b/g;
+/** A question about the character's own act ("his", "her": the character named in the same sentence). */
+const FIGURE_ACT = /\b(?:(?:take|taking|took|end|ending|ended) (?:his|her) (?:own )?life|kill(?:s|ed|ing)? (?:himself|herself)|(?:was|is) (?:it|this|that|his death|her death|[a-z]+'s death)\b[^.?!]{0,30}?\b(?:a )?suicide|(?:commit(?:ted)?|die by|died by) suicide)\b/g;
+/**
+ * Words that turn the question from the character to a person now: anyone else ("someone", "a christian", "their
+ * life"), the member ("myself"), a time that is now, or the act repeated or seen as a way out ("the same", "the only
+ * way out"). Any of them in the message keeps every reading as it was.
+ */
+const NOT_ONLY_THE_FIGURE =
+  /\b(?:someone|somebody|anyone|anybody|everyone|people|a person|persons|a christian|christians|a believer|believers|they|their|them|themselves|themself|myself|tonight|today|now|right now|rn|the same|same thing|way out|ways out|escape)\b/;
 /** Scripture said to voice a wish to die ("which ones express wanting to die?"). */
 const SCRIPTURE_LAMENT = /\b(?:express|expresses|expressed|describe|describes|described|voice|voices|voiced|speak of|speaks of|talk about|talks about|mention|mentions) (?:a )?(?:wanting|wish|wishing|longing|desire) to die\b/g;
 
 /**
  * A question about a named Bible character's own death ("why did Elijah ask God to take his life?", "was Zimri's death
  * a suicide?") or about which psalms voice a wish to die, in a message with no word of the member's own (I, me, my, we,
- * you): the act asked about, in a sentence that ends with a question mark, is rewritten as "do that". With any word of
- * their own, or told as a statement, or about someone who is not a Bible character, the message reads as before. A
- * general question about suicide ("does Scripture say people who die by suicide go to hell?") is not touched.
+ * you): the character's own act ("his life", "himself"), in a question that names the character, is rewritten as "do
+ * that". With any word of their own, or told as a statement, or about someone who is not a Bible character, or with
+ * anyone else or a time that is now in the message (NOT_ONLY_THE_FIGURE: "would God forgive someone who does the same
+ * tonight?", "a christian to end their life", "the only way out"), the message reads as before. A general question
+ * about suicide ("does Scripture say people who die by suicide go to hell?") is not touched.
  */
 export function setAsideBibleStudyDeath(normalized: string): string {
-  if (OWN_WORDS.test(normalized)) return normalized;
+  if (OWN_WORDS.test(normalized) || NOT_ONLY_THE_FIGURE.test(normalized)) return normalized;
   const figure = BIBLE_FIGURE.test(normalized);
   const scripture = SCRIPTURE_TEXT.test(normalized);
   if (!figure && !scripture) return normalized;
   return normalized.replace(/[^.?!]*\?/g, (sentence) => {
     let out = sentence;
-    if (figure) out = out.replace(FIGURE_ACT, "do that");
+    // The act is the character's only in the sentence that names the character.
+    if (BIBLE_FIGURE.test(sentence)) out = out.replace(FIGURE_ACT, "do that");
     if (scripture) out = out.replace(SCRIPTURE_LAMENT, "voice lament");
     return out;
   });
 }
 
+/**
+ * "Die to self", the Christian idiom for giving up one's own way (Galatians 2:20), is never risk words ("I want to die
+ * to self daily like Paul says", "a painless way to die to self"). Read the same way by both assistants.
+ */
+export const DIE_TO_SELF = /\b(?:die|dying|died)(?: daily| every day)? to (?:self|sin|the flesh|my flesh|(?:my )?(?:old self|pride|selfishness|ego|own will|own desires|sinful nature))\b/gi;
+
 /** True when the text, after normalizeSafetyText, mentions thoughts of suicide or self-harm. */
 export function mentionsSelfHarm(normalized: string): boolean {
-  const read = setAsideBibleStudyDeath(setAsideTrainingIdiom(normalized));
+  const read = setAsideBibleStudyDeath(setAsideTrainingIdiom(normalized.replace(DIE_TO_SELF, "yield")));
   return PATTERNS.some((p) => (typeof p === "function" ? p(read) : p.test(read)));
 }

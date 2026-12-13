@@ -42,7 +42,7 @@ const SHORT_FORMS: [RegExp, string][] = [
 /**
  * Texting slang and dropped letters in crisis wording, written out in full ("kms" is "kill myself", "2nite" is
  * "tonight", "disapear" is "disappear", "thinkin bout" is "thinking about"). Exact words only, never a fuzzy match, and
- * each with the ordinary uses it must leave alone: "kms" after a number or "how many" is kilometres, "top myself up"
+ * each with the ordinary uses it must leave alone: "kms" is kilometres unless the wording is clearly a crisis (expandKms), "top myself up"
  * is topping up, "hard to top myself" is beating a best, and a boxing "bout" stays a bout.
  */
 /** A count, a distance or a possessive before "kms" makes it kilometres ("10 kms", "how many kms", "miles to kms", "my kms"). */
@@ -51,8 +51,35 @@ const DISTANCE_BEFORE = String.raw`(?<!(?:\d|\b(?:one|two|three|four|five|six|se
 const TOP_NOT_KILL = String.raw`(?<!\b(?:hard|tough|impossible|difficult|how (?:do|can|will) i|how to) )`;
 const TOP_ORDINARY_AFTER = String.raw`(?!\s+(?:up|off|out|from|on|at|this (?:year|season)|last|next))`;
 const TOP_TO_KILL: Record<string, string> = { top: "kill", topping: "killing", topped: "killed", tops: "kills" };
+/**
+ * "kms" is written out as "kill myself" only in clear first-person crisis wording: right after a word of wanting or
+ * intending ("i wanna kms", "gonna kms", "i could kms", "honestly i just wanna kms"), or with a time or "for real"
+ * straight after ("kms tonight", "kms rn", "kms fr"). Never in a sentence about distance, a run or an app ("should I log
+ * kms or miles?", "convert kms to miles", "my pace in kms", "switch the app to kms", "Strava says I did kms today"), and
+ * never after a count or a possessive ("10 kms", "how many kms", "my kms"). A bare "kms" in running talk ("did kms with
+ * the club") stays kilometres.
+ */
+const KMS_INTENT_BEFORE =
+  /\b(?:wanna|want to|wants to|wanted to|gonna|going to|finna|tryna|about to|ready to|need to|i(?:'ll|'d|'m| could| might| should| will| would| may)?)\s+(?:(?:just|literally|actually|seriously|honestly|really|lowkey|highkey|kinda|totally|prob|probably|def|definitely|gonna|wanna)\s+){0,2}$/;
+const KMS_NOW_AFTER = /^\s+(?:tonight|today|tn|rn|right now|now|fr|for real|asap|soon|already)\b/;
+/** Words of distance, pace, a run or an app in the sentence make "kms" kilometres. */
+const KMS_UNITS =
+  /\b(?:miles?|mi|km|kilomet\w*|metres?|meters?|distance|units?|metric|imperial|pace\w*|splits?|convert\w*|conversion|app|apps|setting\w*|track\w*|run|runs|running|ran|jog\w*|marathon\w*|5k|10k|strava|garmin|log|logs|logged|logging|switch\w*|vs|versus|per|cycl\w*|bike|ride|walk\w*|swim\w*|row\w*|route|club)\b/;
+const SENTENCE_BOUNDARY = /[.?!;\n]/;
+function expandKms(text: string): string {
+  const distance = new RegExp(`${DISTANCE_BEFORE}$`);
+  return text.replace(/\bkms\b/g, (match, at: number) => {
+    const before = text.slice(0, at);
+    const after = text.slice(at + match.length);
+    const start = Math.max(...[".", "?", "!", ";", "\n"].map((c) => before.lastIndexOf(c))) + 1;
+    const endAt = after.search(SENTENCE_BOUNDARY);
+    const sentence = before.slice(start) + match + (endAt >= 0 ? after.slice(0, endAt) : after);
+    if (KMS_UNITS.test(sentence) || !distance.test(before)) return match;
+    return KMS_INTENT_BEFORE.test(before.slice(start)) || KMS_NOW_AFTER.test(after) ? "kill myself" : match;
+  });
+}
+
 const SLANG: [RegExp, string | ((match: string, ...groups: string[]) => string)][] = [
-  [new RegExp(String.raw`${DISTANCE_BEFORE}\bkms\b(?!\s?(?:\/|per\b|a (?:day|week|month)|an hour|each|every|total|left|are\b|were\b|is\b|was\b|so far|logged|done\b))`, "g"), "kill myself"],
   [/\bkys\b/g, "kill yourself"],
   [/\bkil\b/g, "kill"],
   [/\b(?:wnat|wnt|wamt)\b/g, "want"],
@@ -103,6 +130,7 @@ export function safetyWordFor(word: string): string | null {
 export function normalizeSafetyText(message: string): string {
   let text = message.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim();
   text = text.replace(CONTRACTION_RE, (w) => CONTRACTIONS[w]!);
+  text = expandKms(text);
   for (const [re, to] of SLANG) text = typeof to === "string" ? text.replace(re, to) : text.replace(re, to);
   for (const [re, to] of SHORT_FORMS) text = text.replace(re, to);
   return text.replace(/[a-z]+/g, (w) => safetyWordFor(w) ?? w);

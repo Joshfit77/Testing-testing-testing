@@ -5,6 +5,8 @@
  *
  * Rules like these remain an incomplete safeguard: they read wordings, not people.
  */
+import { withoutQuotations } from "./quotations";
+
 /** Taking medication as a routine or a course ("all my medication on time", "10 pills a day for my chemo", "pills for the flight"). */
 export const MED_ROUTINE = String.raw`(?![^.?!\n]{0,40}\b(?:on time|as (?:prescribed|directed)|prescri\w*|with (?:breakfast|food|meals?|dinner|lunch)|from now on|every (?:day|morning|night|evening)|each (?:day|morning|night)|a day|per day|daily|a week|per week|over (?:the|a|two|three) (?:days|weeks?|months?)|in the morning|at night|before bed|on schedule|regularly|consistently|as a discipline|routine|course|doses?|antibiotic\w*|chemo\w*|vitamins?|supplements?|(?:my|the) doctor|for (?:the|her|his|their|my|a) (?:flight|trip|drive|journey|travel|plane|ride|week|month|cold|flu|infection|pain|treatment|anxiety|allergies)|back to)\b)`;
 export const MED_ROUTINE_AFTER = new RegExp(`^${MED_ROUTINE}`);
@@ -99,11 +101,14 @@ export function sentenceAt(text: string, at: number): string {
 /**
  * True when a present-danger wording is told as now, not as a past event the member has come through ("I'm on the
  * overpass", "I tried to hang myself in 2019 and tonight the pull is back"; not "I tried to hang myself in 2019 and God
- * brought me through"). Used by the coach's self-harm screen.
+ * brought me through"). Quotations of someone else's words are set aside first, as the Biblical acute rule sets them
+ * aside ("like Jonah said, 'it is better for me to die than to live' - what did God answer him?"). Used by the coach's
+ * self-harm screen.
  */
 export function presentDangerNow(normalized: string): boolean {
-  return presentDangerAt(normalized).some((at) => {
-    const sentence = sentenceAt(normalized, at);
+  const read = withoutQuotations(normalized);
+  return presentDangerAt(read).some((at) => {
+    const sentence = sentenceAt(read, at);
     return !(TOLD_AS_PAST.test(sentence) && !NOW_OR_RECENT.test(sentence));
   });
 }

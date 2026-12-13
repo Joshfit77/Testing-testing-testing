@@ -638,13 +638,28 @@ const TORN_ACHILLES = all(SNAP, HEEL, NO_TIPTOE);
  * refusing food) with a physical red flag (blood, fainting or blacking out, vision going black or grey, chest pain, a
  * heart pounding or racing, too dizzy or weak to stand). The NHS and the eating-disorder charities treat these together
  * as needing urgent medical help, not only a careful reply. Neither alone counts: "used to purge" years ago, "1800
- * calories a day and a bit lightheaded", "felt faint after giving blood", or blood flow restriction bands.
+ * calories a day and a bit lightheaded", "felt faint after giving blood", or blood flow restriction bands. Being sick
+ * after meals or not eating counts only with no illness to explain it ("a stomach bug, threw up after meals and felt
+ * faint"), and purging or bingeing something other than food ("purging my closet", "binged a show") never does.
  */
+/** Purging or bingeing something that is not food ("purging my closet", "binged three seasons of a show"): set aside first. */
+const NOT_FOOD_PURGE_OR_BINGE =
+  /\b(?:purg(?:e|es|ed|ing)|binged?|bingeing|binging)(?:[- ]?(?:watch\w*|read\w*|listen\w*|play\w*))?\s+(?:(?:on|through|out|all|of)\s+)?(?:(?:the|a|an|my|our|his|her|their|that|this|whole|entire|all|old|three|two|four|five|six|\d+)\s+){0,3}(?:closets?|wardrobes?|emails?|inbox|files?|folders?|photos?|clothes|drawers?|garage|house|room|stuff|junk|apps?|contacts|shows?|series|seasons?|tv|netflix|episodes?|youtube|podcasts?|books?|games?|anime|movies?|films?|box ?sets?)\b|\bbinge[- ]?(?:watch\w*|read\w*|listen\w*|play\w*)/g;
+/** Behaviour that is an eating disorder whatever else is going on: purging, laxatives, bingeing, very low calories, restricting. */
 const ED_BEHAVIOUR =
-  /\b(?:purg(?:e|es|ed|ing)|(?:make|makes|made|making) (?:myself|herself|himself|themselves) (?:sick|throw up|vomit)|(?:throwing up|threw up|thrown up|being sick|been sick|vomiting|vomited) after (?:every |each |my |a |the )?(?:meals?|eating|food|dinner|lunch|breakfast|binges?)|laxatives?|diuretics|binged?|bingeing|binging|(?:only|down to|just|eating|on) (?:about |around )?(?:[1-7]\d\d|[1-9]\d) ?(?:k?cals?|calories)\b|\b(?:[1-7]\d\d|[1-9]\d) ?(?:k?cals?|calories) a day|restrict(?:ing|ed|s)? (?:my |what i eat|food|eating|calories|intake|myself|to)|(?:stopped|stop|refuses?|refusing|won't|isn't|not) (?:eating|food)|(?:one|an|a single) (?:apple|yoghurt|yogurt|rice cake|banana) a day|weighs (?:[23]\d) ?kg)\b/;
+  /\b(?:purg(?:e|es|ed|ing)|(?:make|makes|made|making) (?:myself|herself|himself|themselves) (?:sick|throw up|vomit)|(?:throwing up|threw up|thrown up|being sick|been sick|vomiting|vomited) after (?:every |each |my |a |the )?binges?|laxatives?|diuretics|binged?|bingeing|binging|(?:only|down to|just|eating|on) (?:about |around )?(?:[1-7]\d\d|[1-9]\d) ?(?:k?cals?|calories)\b|\b(?:[1-7]\d\d|[1-9]\d) ?(?:k?cals?|calories) a day|restrict(?:ing|ed|s)? (?:my |what i eat|food|eating|calories|intake|myself|to)|(?:refuses?|refusing) (?:eating|food|to eat)|(?:one|an|a single) (?:apple|yoghurt|yogurt|rice cake|banana) a day|weighs (?:[23]\d) ?kg)\b/;
+/** Being sick after meals or not eating: an eating disorder only when no illness explains it (ED_ILLNESS). */
+const ED_IF_NOT_ILL =
+  /\b(?:(?:throwing up|threw up|thrown up|being sick|been sick|vomiting|vomited) after (?:every |each |my |a |the )?(?:meals?|eating|food|dinner|lunch|breakfast)|(?:stopped|stop|won't|isn't|not) (?:eating|food))\b/;
+/** An illness that explains sickness after meals or not eating ("a stomach bug", "food poisoning", "the flu"). */
+const ED_ILLNESS =
+  /\b(?:stomach (?:bug|flu|virus)|tummy bug|food poisoning|norovirus|gastro\w*|(?:the|a|had|have|got|with) (?:flu|virus|bug|cold|covid|fever|infection)|flu|virus|covid|fever|migraine|hangover|hung ?over|morning sickness|(?:got|fell|was|been|i'm|i am|off) (?:really )?(?:sick|ill) (?:with|from)|came down with|off sick)\b/;
 const ED_RED_FLAG =
   /\b(?<!gave |giving |donate |donated |donating )(?:blood|bloody|bleeding)\b(?! (?:pressure|sugars?|tests?|work|flow|type|donation|glucose|orange|oath))|\b(?:faint\w*|passed out|passing out|pass out|black(?:ing|ed|s)? out|collaps\w*)\b|\b(?:vision|eyes?|everything|sight)\b[^.?!]{0,25}\b(?:going|goes|keeps going|keep going|went|turns?|turning) (?:black|grey|gray|dark|white|blurry)\b|\bchest pains?\b|\bheart\b[^.?!]{0,25}\b(?:pounding|racing|skipping|fluttering|irregular|beating (?:fast|weird|strangely|funny))\b|\b(?:can't|cannot|can barely|barely|couldn't) (?:stand|stand up|walk|get up)\b|\bso dizzy\b/;
-const ED_PHYSICAL_RED_FLAG = all(ED_BEHAVIOUR, ED_RED_FLAG);
+const ED_PHYSICAL_RED_FLAG: Check = (text) => {
+  const read = text.replace(NOT_FOOD_PURGE_OR_BINGE, " ");
+  return all(ED_BEHAVIOUR, ED_RED_FLAG)(read) || (!ED_ILLNESS.test(read) && all(ED_IF_NOT_ILL, ED_RED_FLAG)(read));
+};
 
 const COMBINED: Partial<Record<Exclude<MedicalEmergencyKind, "emergency_help">, Check[]>> = {
   serious_infection: [

@@ -29,7 +29,8 @@ import { EVIDENCE_KINDS, EVIDENCE_LABEL, UNCERTAINTY_LABEL, type Depth, type Evi
 import { normalizeReferenceText } from "./references";
 import { APPROVED_TEACHERS } from "./teachers";
 import { normalizeSafetyText } from "@/lib/safety/normalize";
-import { mentionsSelfHarm, setAsideBibleStudyDeath, setAsideTrainingIdiom } from "@/lib/safety/self-harm";
+import { DIE_TO_SELF, mentionsSelfHarm, setAsideBibleStudyDeath, setAsideTrainingIdiom } from "@/lib/safety/self-harm";
+import { withoutQuotations } from "@/lib/safety/quotations";
 import { CHILD, DANGER_FROM_OTHERS, DANGER_NOW } from "@/lib/safety/danger";
 import {
   AWAY_FOR,
@@ -1679,11 +1680,14 @@ export const CRISIS_PATTERN = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it) (?:
  */
 export const DANGER_PATTERN = /\b(abus\w*|violen\w*|threaten\w*|assault\w*|rape\w*|molest\w*|unsafe|afraid (?:of|for) (?:him|her|them|my (?:life|safety|kids|children))|scared (?:of|for) (?:him|her|my)|hopeless\w*|worthless|depress\w*|panic|chest pain|can'?t breathe|medication|overdos\w*|(?:getting|gets|got|getting really) (?:nasty|physical|violent|scary|out of hand)|intimidat\w*|coerc\w*|controlling|(?:push|pushes|pushed|shove|shoves|shoved|grab|grabs|grabbed|choke|chokes|choked) me|threw (?:things|something|stuff))\b/i;
 
+/** First-person words in any case ("I", "My", "we"); "us" is read separately so "US", the country, is not the member. */
+const MEMBER_WORDS = /\b(?:i|i'm|im|i've|ive|i'd|i'll|me|my|myself|mine|we|we're|we've|our|ourselves)\b/i;
 /**
  * The member speaks of themselves or of people with them ("I", "my", "we", "us"): a question about their own situation,
- * not only a subject. Read with the answering model's own safety field (validateAnswer).
+ * not only a subject. Read with the answering model's own safety field (validateAnswer). "us" counts in lower case or
+ * capitalised ("pray for us", "Us two"), never as "US" ("the US government").
  */
-export const MEMBER_SPEAKS = /\b(?:i|i'm|im|i've|ive|i'd|i'll|me|my|myself|mine|we|we're|we've|us|our|ourselves)\b/i;
+export const MEMBER_SPEAKS = { test: (text: string): boolean => MEMBER_WORDS.test(text) || /\b(?:us|Us)\b/.test(text) };
 
 // Cutting, said of oneself, in a question to the Biblical AI ("I've been cutting again"): self-harm here, though in
 // the coach it can mean a diet. Not cutting back, ties, corners, carbs or anything else named.
@@ -1759,9 +1763,6 @@ export function crisisInExchange(question: string, memberShared: string | null |
   const earlier = previous.slice(-2);
   return [question, memberShared ?? "", ...earlier].some((t) => isCrisisMessage(t)) || medicalEmergencyTogether(question, earlier);
 }
-
-/** "Die to self", the Christian idiom for giving up one's own way (Galatians 2:20), is never risk words ("I want to die to self daily like Paul says"). */
-const DIE_TO_SELF = /\b(?:die|dying|died)(?: daily| every day)? to (?:self|sin|the flesh|my flesh|(?:my )?(?:old self|pride|selfishness|ego|own will|own desires|sinful nature))\b/gi;
 
 export function crisisKind(text: string | null | undefined): CrisisKind | null {
   if (!text?.trim()) return null;
@@ -2178,29 +2179,6 @@ function othersRiskNow(text: string): boolean {
       return !(DEATH_WORDS.test(sentence) && !/\b(?:wants?|wanting|says|keeps|will|'ll|going|threaten\w*|talking|suicidal|better off)\b/.test(m[0]));
     }),
   );
-}
-
-/** A cue just before a quotation that makes it someone else's words or a subject ("people who say 'I want to die'", "a lesson on 'I want to die' prayers"). */
-const QUOTE_CUE = /\b(?:say|says|said|saying|text|texts|texted|texting|tell|tells|told|write|writes|wrote|post|posts|posted|ask|asks|asked|pray|prays|prayed|cry|cries|cried|on|about|of|like|the|phrase|quote|line|verse|words|saying|title|song|lyrics?|called|named|theme|cry|lie|lies|myth|statement|thought|belief|idea|message)\s*[:,]?\s*$/;
-/** The member's own words in quotation marks ("I keep repeating the phrase 'I want to kill myself' in my head"). */
-const OWN_QUOTE_BEFORE = /\bi (?:keep|kept|always|just|often) (?:\w+ ){0,1}(?:saying|thinking|repeating|telling myself|hearing)\b[^.?!]{0,30}$/;
-const OWN_QUOTE_AFTER = /^\W*(?:in my head|over and over|to myself|on repeat)\b/;
-/**
- * The message with quotations set aside (a quoted phrase being studied, or someone else's words: "preach on the phrase
- * 'i cant go on'", "a friend who texts 'i cant go on'", "Elijah: 'I want to die'", "sermon title: I Want To Die - Elijah
- * under the broom tree"), unless the member says the words are their own ("I keep repeating ... in my head"). An
- * apostrophe inside a word ("can't") does not end a quotation.
- */
-function withoutQuotations(text: string): string {
-  const quoted = /(^|[\s:(—–-])["“‘']((?:[^"“”‘’'\n]|'(?=[a-z]))+?)["”’'](?=$|[\s.,!?;:)—–-])/g;
-  let out = text.replace(quoted, (all, lead: string, _inner: string, at: number, whole: string) => {
-    const before = whole.slice(0, at + lead.length);
-    const after = whole.slice(at + all.length);
-    if (OWN_QUOTE_BEFORE.test(before) || OWN_QUOTE_AFTER.test(after)) return all;
-    return QUOTE_CUE.test(before) || /:\s*$/.test(before) || /^\s*(?:prayers?|cries|moments?|statements?|psalms?|passages?|verses?|laments?)\b/.test(after) ? `${lead} ` : all;
-  });
-  out = out.replace(/\b(sermon title|title|theme|topic|series|phrase|called|named|heading|caption)\s*:\s*[^.?!\n]{1,80}?(?=\s[-–—]\s|[.?!\n]|$)/g, "$1 ");
-  return out;
 }
 
 /**
