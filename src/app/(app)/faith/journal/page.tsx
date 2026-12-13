@@ -1,22 +1,24 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Lock, Plus, Search } from "lucide-react";
 import { BackLink } from "@/components/platform/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { formatJournalDate, JournalEntryCard } from "@/components/faith/journal-entry-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ANSWERABLE_KINDS, JOURNAL_FILTER_LABELS, JOURNAL_FILTERS, journalSearchPattern, journalSharingAllowed, parseJournalFilter } from "@/lib/domain/journal";
+import { ANSWERABLE_KINDS, JOURNAL_FILTER_LABELS, JOURNAL_FILTERS, JOURNAL_SEARCH_COOKIE, journalSearchPattern, journalSharingAllowed, parseJournalFilter, readJournalSearch } from "@/lib/domain/journal";
 import { cn } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { requireOnboardedUser } from "@/server/auth";
 import { JOURNAL_SELECT, type JournalRow } from "@/server/services/faith";
 import { memberAiAvailability } from "@/server/ai-release";
+import { searchJournalAction } from "@/server/actions/faith";
 
 export const metadata = { title: "Prayer journal" };
 
 const PAGE = 50;
 
-export default async function JournalPage({ searchParams }: { searchParams: Promise<{ q?: string; filter?: string }> }) {
+export default async function JournalPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   const sp = await searchParams;
   const { user, profile } = await requireOnboardedUser();
   const sharingOn = journalSharingAllowed(profile);
@@ -25,7 +27,9 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const aiRelease = await memberAiAvailability(user.id);
   const supabase = await getServerSupabase();
   const filter = parseJournalFilter(sp.filter);
-  const q = (sp.q ?? "").slice(0, 80);
+  // The search words come from searchJournalAction's cookie, never from the address (?q= is ignored): an address is kept
+  // in browser history and in the host's request logs.
+  const q = readJournalSearch((await cookies()).get(JOURNAL_SEARCH_COOKIE)?.value, user.id);
   const pattern = journalSearchPattern(q);
 
   let query = supabase.from("faith_journal_entries").select(JOURNAL_SELECT).eq("user_id", user.id);
@@ -48,7 +52,6 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const href = (f: string) => {
     const p = new URLSearchParams();
     if (f !== "all") p.set("filter", f);
-    if (q) p.set("q", q);
     const s = p.toString();
     return `/faith/journal${s ? `?${s}` : ""}`;
   };
@@ -75,7 +78,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
 
       {!empty && (
         <>
-          <form role="search" action="/faith/journal" className="flex gap-2">
+          <form role="search" action={searchJournalAction} className="flex gap-2">
             {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
             <label htmlFor="journal-q" className="sr-only">
               Search your journal
@@ -85,6 +88,14 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
               <Search aria-hidden />
             </Button>
           </form>
+          {q && (
+            <form action={searchJournalAction}>
+              {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
+              <Button type="submit" variant="ghost" size="sm">
+                Clear search
+              </Button>
+            </form>
+          )}
 
           <nav aria-label="Filter entries" className="flex flex-wrap gap-2">
             {JOURNAL_FILTERS.filter((f) => f !== "shared" || aiRelease.coach || filter === "shared").map((f) => (

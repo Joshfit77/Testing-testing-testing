@@ -41,6 +41,30 @@ export function parseJournalFilter(v: string | undefined): JournalFilter {
 }
 
 /**
+ * Prayer-journal search words never go in the page address (browser history and the host's request logs keep it). The
+ * search form posts to searchJournalAction, which keeps them here for this member and this page only, for a short time.
+ */
+export const JOURNAL_SEARCH_COOKIE = "ngf_journal_search";
+export const JOURNAL_SEARCH_MAX_AGE_SECONDS = 10 * 60;
+const JOURNAL_SEARCH_MAX = 80;
+
+/** The cookie's value: the member's id with the words, so a search is never shown to someone else on the device. */
+export function journalSearchCookieValue(userId: string, q: string): string {
+  return JSON.stringify({ u: userId, q: q.slice(0, JOURNAL_SEARCH_MAX) });
+}
+
+/** The words saved for this member, or "" (no cookie, unreadable, or saved by someone else). */
+export function readJournalSearch(raw: string | undefined, userId: string): string {
+  if (!raw) return "";
+  try {
+    const v = JSON.parse(raw) as { u?: unknown; q?: unknown };
+    return v && v.u === userId && typeof v.q === "string" ? v.q.slice(0, JOURNAL_SEARCH_MAX) : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Turn free text into a safe PostgREST `ilike` pattern: strips characters that have meaning in the
  * filter syntax (`,()%*\`) and caps the length. Returns null for an empty search.
  */

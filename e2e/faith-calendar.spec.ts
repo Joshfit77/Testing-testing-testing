@@ -65,8 +65,9 @@ test.describe("Stage 2C: faith flows, onboarding additions and the training cale
     await page.waitForURL(/\/faith\/journal$/);
     await page.getByRole("searchbox", { name: "Search your journal" }).fill("Sam rest");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await page.waitForURL(/q=Sam/);
     await expect(page.getByText(/1 matching/)).toBeVisible();
+    // The search words never go in the address (browser history and the host's request logs keep it).
+    expect(page.url()).not.toMatch(/Sam|q=/);
     await page.getByRole("link", { name: /Healing for Sam/ }).click();
     await expect(page.getByRole("heading", { name: "Healing for Sam" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Private" })).toBeVisible();
@@ -79,8 +80,14 @@ test.describe("Stage 2C: faith flows, onboarding additions and the training cale
     await page.goto("/faith/journal?filter=answered");
     await expect(page.getByRole("link", { name: /Healing for Sam/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Healing for Sam/ })).toContainText("Answered");
-    await page.goto("/faith/journal?q=fever");
+    await page.getByRole("searchbox", { name: "Search your journal" }).fill("fever");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText(/matching .fever./)).toBeVisible();
     await expect(page.getByRole("link", { name: /Healing for Sam/ })).toBeVisible();
+    expect(page.url()).not.toMatch(/fever|q=/);
+    // Clearing the search shows every entry again.
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(page.getByRole("searchbox", { name: "Search your journal" })).toHaveValue("");
     await page.goto("/faith/journal?filter=open");
     await expect(page.getByText("No entries match.")).toBeVisible();
 
