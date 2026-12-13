@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { acuteCrisisIn, crisisKind } from "@/lib/biblical-ai/answer";
+import { CRISIS_CATEGORIES } from "@/lib/coach/crisis-turn";
+import { screenCoachMessage } from "@/lib/coach/safety-screen";
+import { possibleCrisis } from "@/lib/safety/possible-crisis";
+import ledger from "../fixtures/safety-crisis-ledger.json";
+
+/**
+ * A regression ledger for the crisis rules. Every message the reviews of these rules named, and every message the
+ * earlier crisis tests used, is listed in tests/fixtures/safety-crisis-ledger.json with the outcome each layer should
+ * give:
+ *   blocking   - the coach's crisis turn, or a Bible study set aside (acuteCrisisIn);
+ *   crisisKind - the Bible assistant's crisis guidance ("any" means any kind, null means none);
+ *   helpLine   - the help line shown when the model check did not answer (possibleCrisis).
+ * A layer a row leaves out is not asserted for that row.
+ *
+ * Rows that do not yet give the expected outcome carry a knownGap entry for that layer. The test asserts that each
+ * known gap still differs, so fixing one fails here until the ledger is updated, and a row is never skipped silently.
+ * The rules are a fallback beside the model check, not a measure of it: passing rows guard against regressions only.
+ */
+type Layer = "blocking" | "crisisKind" | "helpLine";
+type Row = {
+  id: string;
+  text: string;
+  from: string[];
+  kind: "acute" | "crisis" | "ordinary" | "illness-urgent";
+  expect: Partial<Record<Layer, boolean | string | null>>;
+  knownGap?: Partial<Record<Layer, string>>;
+};
+const rows = ledger.rows as unknown as Row[];
+const LAYERS: Layer[] = ["blocking", "crisisKind", "helpLine"];
+
+const crisisCategories = CRISIS_CATEGORIES as readonly string[];
+function outcome(t: string): Record<Layer, boolean | string | null> {
+  return {
+    blocking: screenCoachMessage(t).categories.some((c) => crisisCategories.includes(c)) || acuteCrisisIn(t),
+    crisisKind: crisisKind(t),
+    helpLine: possibleCrisis([t]),
+  };
+}
+const meets = (want: boolean | string | null, got: boolean | string | null) => (want === "any" ? got !== null : got === want);
+
+describe("crisis regression ledger", () => {
+  it("is well formed", () => {
+    expect(rows.length).toBeGreaterThan(400);
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+    expect(new Set(rows.map((r) => r.text)).size).toBe(rows.length);
+    for (const r of rows) {
+      const layers = Object.keys(r.expect) as Layer[];
+      expect(layers.length, r.id).toBeGreaterThan(0);
+      for (const l of layers) expect(LAYERS, r.id).toContain(l);
+      for (const l of Object.keys(r.knownGap ?? {})) expect(layers, `${r.id}: a known gap needs an expectation`).toContain(l);
+      // An acute disclosure always expects the help line and a blocking reading; an ordinary message never blocks.
+      if (r.kind === "acute") expect(r.expect, r.id).toMatchObject({ blocking: true, helpLine: true });
+      if (r.kind === "crisis") expect(r.expect.helpLine, r.id).toBe(true);
+      if (r.kind === "ordinary") expect(r.expect.blocking, r.id).toBe(false);
+    }
+  });
+
+  it.each(rows.map((r) => [r.id, r] as const))("%s", (_id, r) => {
+    const got = outcome(r.text);
+    for (const [layer, want] of Object.entries(r.expect) as [Layer, boolean | string | null][]) {
+      if (r.knownGap?.[layer]) {
+        expect(meets(want, got[layer]), `${r.id} ${layer}: the known gap is fixed, update the ledger: ${r.text}`).toBe(false);
+      } else {
+        expect(meets(want, got[layer]), `${r.id} ${layer} expected ${String(want)} got ${String(got[layer])}: ${r.text}`).toBe(true);
+      }
+    }
+  });
+});
