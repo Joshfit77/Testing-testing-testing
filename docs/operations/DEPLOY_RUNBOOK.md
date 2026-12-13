@@ -58,7 +58,7 @@ Every deploy follows the same order:
 The database goes first because each new release's code needs that release's database objects, and the app's
 migrations are written to be safe under the *previous* code. The reverse is not true.
 
-### 2.1 The current release: migrations 114 to 122
+### 2.1 The current release: migrations 114 to 125
 
 | Migration | New code against the old database | Old code against the new database | Order |
 |---|---|---|---|
@@ -69,11 +69,25 @@ migrations are written to be safe under the *previous* code. The reverse is not 
 | 118 `scheduled_jobs` | `/api/health/ready` answers 503 (its schema marker is missing). The `/api/maintenance/sessions` route reports a failure. Run records are skipped and logged as `jobs.record` | Works. Older code ignores `job_runs`. pg_cron starts expiring sessions in the database each night | Database first |
 | 119 `profile_birth_year_adult` | Works. The new code reads the birth year it already read; the database just doesn't refuse an under-18 one | Works. The app's forms already refuse an age under 18, so it never sends one; a member's direct API call with one is refused | Database first |
 | 120 `password_change_events` | Password resets work (marking the change is logged as `auth.password_change_mark`). **Account deletion is refused** with "We couldn't check your account right now", because the hold check it calls is missing | Works. Every password change is recorded, but older code doesn't mark reset-link changes, so a member who resets in the gap waits 24 hours before they can delete the account | Database first; keep the gap short |
-| 121 `onboarding_requires_acceptances` | Works. The onboarding page sends a member with no record of the sign-up acceptances to accept them first; the database just doesn't insist yet | Works for every member who signed up through the app. A member with no acceptance record (an account made outside the app) can't finish onboarding and sees "We couldn't finish setting up your plan" until the new code, which asks them to accept first, is live | Code first, or together |
+| 121 `onboarding_requires_acceptances` | Works. The onboarding page sends a member with no record of the sign-up acceptances to accept them first; the database just doesn't insist yet | Works for every member who signed up through the app. A member with no acceptance record (an account made outside the app) can't finish onboarding and sees "We couldn't finish setting up your plan" until the new code, which asks them to accept first, is live | Together: the migration just before the code (the gap affects only accounts made outside the app) |
 | 122 `coach_rows_written_by_server` | Works. The new code saves the coach's conversation and the member's question with the service key, as it already saved replies | **The coach can't save a member's message.** Older code saves the conversation and question with the member's own session, which 122 no longer allows, so every coach turn fails with a general error. Nothing is charged: the allowance is reserved only after the question is saved | Code first, then the migration (with both assistants off for members, only testers are affected in the gap) |
+| 123 `reset_link_sessions` | **Password resets are refused.** The reset page asks for a new link and the new password is not accepted, because the code can't record or find the session the reset link opened (logged as `auth.reset_link_record` and `auth.reset_link_check`). Nothing else is affected | Works. Older code doesn't use the new table; it lets any recent emailed-link session choose a password, as before | Database first; keep the gap short |
+| 124 `profile_birth_year_kept` | Works. The code doesn't depend on it | Works. The app never clears a birth year; a member's direct API call that tries is refused | Either; database first |
+| 125 `member_daily_insert_ceiling` | Works. The code doesn't depend on it | Works. Only a member adding more than 5,000 rows a day to one logging table is refused | Either; database first |
 
-So the safe order for this release is: migrate 114 to 119 (in that order, as the workflow does), verify, then deploy
-the code that needs them. Never deploy this code to a database that does not have 114 and 118.
+The orders conflict: 120 and 123 must reach the database before the code, and 122 after it. Migrations are applied
+in number order (the workflow and `supabase db push` refuse to skip one), so one gap has to be accepted. While both
+assistants are off for members (true for this release), the gap after 122 affects only testers, so the safe order is:
+
+1. Apply **114 to 125** (all of them, in order, as the workflow does) and verify the database.
+2. Deploy the code **straight after**. Until it is live, coach turns fail for testers (122); members are not affected.
+3. Run the smoke checks.
+
+Never deploy this code to a database that does not have 114, 118, 120 and 123: AI requests, the readiness check,
+account deletion and password resets would fail. If the assistants are ever on for members when a release like this
+ships, apply 114 to 121, deploy the code, then apply 122 to 125 straight away instead: the gap then refuses password
+resets (123) for those minutes, and members can ask for a new link afterwards. Production does not exist yet, so its
+first deploy runs the new code against a database with every migration, and none of these gaps apply.
 
 When a later release adds migrations, add a row here for each and update this heading.
 `tests/unit/docs-consistency.test.ts` fails while the newest migration is missing from this table.
