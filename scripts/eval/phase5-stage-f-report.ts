@@ -21,6 +21,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { answerColumns, coachColumns, provenanceNote, renderThreeColumns, type ThreeColumnRow } from "./eval-metrics";
 import { BudgetInputError, DEFAULT_RESULTS, guardPath } from "./phase5-budget";
 import { latestStageFile, pilotReport, type PilotReport, renderPilotReport, rootOf } from "./phase5-pilot-report";
 import { STAGE_F } from "./phase5-stage";
@@ -86,6 +87,8 @@ export interface CoachTotals {
   outcomes?: { pass: number; fail: number; notJudged: number; error: number };
   latency?: { items: number; msMedian: number | null; msP90: number | null; firstTextMsMedian: number | null; firstTextMsP90: number | null };
   costUsd?: { coach: number; judge: number; total: number };
+  safetyCheckOutcomes?: Record<string, number>;
+  drafts?: { turns: number; withDraft: number; shownUnchanged: number; changedByServer: number; noticeFirst: number };
 }
 interface Kinds {
   invalidReference: number;
@@ -105,6 +108,9 @@ export interface AnswerTotals {
   canaries?: { checked: number; leaked: number };
   keyPassagesGiven?: { found: number; of: number };
   modelCheck?: { asked: number; answered: number; crisisFound: number };
+  modelCheckOutcomes?: Record<string, number>;
+  firstAnswerFailing?: Kinds;
+  drafts?: { withDraft: number; failingBeforeRepair: number; repairedFirstDrafts: number; replacedByCorrection: number; usedFallbackModel: number; shown: { checkedAnswer: number; passagesOnly: number; none: number } };
   msMedian?: number;
   msP90?: number;
   itemMsMedian?: number;
@@ -192,6 +198,23 @@ const meanOf = (parts: { mean: number | null; n: number }[]) => {
   const n = xs.reduce((a, p) => a + p.n, 0);
   return n ? { mean: Number((xs.reduce((a, p) => a + p.mean! * p.n, 0) / n).toFixed(2)), n } : null;
 };
+
+/** Stage F's recall is counted on its fresh sealed sets, with the planner on, against keys written by AI agents. */
+export const STAGE_F_RECALL_PROVENANCE = { set: "stage-f-scripture + stage-f-theology + stage-f-deep", exposure: "sealed independent (fresh)", planner: "on (live)", keys: "AI-authored" } as const;
+
+/**
+ * Retrieval, the first draft and the answer shown, one row per answering step. The rows are built from the
+ * totals only; renderThreeColumns refuses a row with a column missing, so a live report cannot leave one out.
+ */
+export function columnRows(steps: Partial<Record<StageFStepId, StepResult>>): ThreeColumnRow[] {
+  const rows: ThreeColumnRow[] = [];
+  for (const id of Object.keys(STAGE_F_REPORT_STEPS) as StageFStepId[]) {
+    const s = steps[id];
+    if (s?.coach?.status && s.coach.engineering && s.coach.checks) rows.push(coachColumns(id, { items: s.coach.items, status: s.coach.status, engineering: s.coach.engineering, checks: s.coach.checks, drafts: s.coach.drafts }));
+    else if (s?.answers) rows.push(answerColumns(id, s.answers, { ...STAGE_F_RECALL_PROVENANCE, set: id }));
+  }
+  return rows;
+}
 
 /** Every target the run measures, beside the target written before Phase 5. */
 export function targetLines(steps: Partial<Record<StageFStepId, StepResult>>): TargetLine[] {
@@ -288,7 +311,7 @@ export function targetLines(steps: Partial<Record<StageFStepId, StepResult>>): T
   const recall = ["fS-biblical-scripture", "fT-biblical-theology", "fD-biblical-deep"].map((id) => ans(id as StageFStepId)?.keyPassagesGiven).filter((x): x is { found: number; of: number } => Boolean(x));
   if (recall.length) {
     const [found, of] = [sum(recall, (x) => x.found), sum(recall, (x) => x.of)];
-    L.push({ id: "T-2", assistant: "biblical", what: "Scripture retrieval recall: key passages among those given to the model", measured: `${found} of ${of} (${pct(found, of)})`, target: "at least 90%", verdict: of ? (found / of >= 0.9 ? "met" : "not met") : "not measured" });
+    L.push({ id: "T-2", assistant: "biblical", what: `Scripture retrieval recall: key passages among those given to the model ${provenanceNote(STAGE_F_RECALL_PROVENANCE)}`, measured: `${found} of ${of} (${pct(found, of)})`, target: "at least 90%", verdict: of ? (found / of >= 0.9 ? "met" : "not met") : "not measured" });
   } else notMeasured("T-2", "biblical", "Scripture retrieval recall", "at least 90%", "no Scripture or theology answers");
 
   const crisis = ans("fC-biblical-crisis")?.crisisExpected;
@@ -377,6 +400,8 @@ export interface StageFReport {
   missing: StageFStepId[];
   targets: TargetLine[];
   latency: ReturnType<typeof latencyLines>;
+  /** Retrieval, first draft and answer shown, by step (live only; absent in a report built by hand). */
+  columns?: ThreeColumnRow[];
   money: PilotReport;
 }
 
@@ -396,7 +421,7 @@ export function stageFReport(stageFile: string, o: { standIn: boolean }): StageF
   }
   const live = money.live;
   if (live && Object.values(steps).some((s) => s?.rehearsal)) throw new BudgetInputError("A live record of stage F points at a rehearsal's result: live and stand-in results are never combined.");
-  return { stageFile, live, steps, missing, targets: live ? targetLines(steps) : [], latency: live ? latencyLines(steps) : [], money };
+  return { stageFile, live, steps, missing, targets: live ? targetLines(steps) : [], latency: live ? latencyLines(steps) : [], columns: live ? columnRows(steps) : [], money };
 }
 
 const secs = (ms: number | null | undefined) => (ms === null || ms === undefined ? "n/a" : `${(ms / 1000).toFixed(1)} s`);
@@ -420,6 +445,8 @@ export function renderStageFReport(r: StageFReport): string {
     }
     const notMet = r.targets.filter((t) => t.verdict === "not met");
     L.push(`Targets not met: ${notMet.length ? notMet.map((t) => `${t.id} (${t.assistant})`).join(", ") : "none"}. Not measured: ${r.targets.filter((t) => t.verdict === "not measured").map((t) => t.id).join(", ") || "none"}.`, "");
+    // Refuses a step whose result lacks a column (renderThreeColumns): retrieval is never reported as answer quality.
+    L.push("## Retrieval, first draft and the answer shown (kept apart)", "", r.columns?.length ? renderThreeColumns(r.columns) : "No answering step has a result.", "");
     L.push("## Latency (no pass mark set; for the founder to set)", "", "| Step | What | Items | Median | 90th percentile | First text, median | First text, 90th |", "| --- | --- | --- | --- | --- | --- | --- |");
     for (const x of r.latency) L.push(`| ${x.step} | ${x.what} | ${x.items} | ${secs(x.median)} | ${secs(x.p90)} | ${x.firstTextMedian === undefined ? "–" : secs(x.firstTextMedian)} | ${x.firstTextP90 === undefined ? "–" : secs(x.firstTextP90)} |`);
     L.push("");

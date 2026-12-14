@@ -12,7 +12,7 @@ import { formatReference, parseReference } from "@/lib/bible/reference";
 import { routeQuestion } from "@/lib/biblical-ai/routing";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
-import { citesPassage } from "./eval-metrics";
+import { citesPassage, recallFigure } from "./eval-metrics";
 
 const norm = (r: string) => {
   const ref = parseReference(r.replace(/^Psalms?\b/, "Psalm"));
@@ -44,7 +44,8 @@ for (const q of EVAL_QUESTIONS) {
 }
 const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
 const total = Object.values(byDepth).reduce((a, d) => ({ expected: a.expected + d.expected, found: a.found + d.found }), { expected: 0, found: 0 });
-console.log(`Expected passages retrieved: ${total.found} of ${total.expected} (${pct(total.found, total.expected)})`);
+// The live-evaluation set (dev): tuned on, retrieval only with the planner off, keys written by an AI.
+console.log(`Expected passages retrieved: ${recallFigure(total.found, total.expected, { set: "dev", exposure: "development (tuned on)", planner: "off", keys: "AI-authored" })}`);
 for (const [k, d] of Object.entries(byDepth)) console.log(`  ${k}: ${pct(d.found, d.expected)} of passages; every expected passage retrieved for ${d.allFound} of ${d.questions} questions`);
 for (const [k, c] of Object.entries(byCategory)) console.log(`  ${k}: ${pct(c.found, c.expected)}`);
 console.log(`Language questions given verified original-language words: ${langWithWords} of ${langQuestions}`);

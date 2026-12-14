@@ -7,8 +7,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
-import { coachStratum, EVAL_SETS, gateCounts, sealedResults, sealedSummary, writeResults, type FitnessRecord, type FitnessRunMeta } from "../../scripts/ai-eval/fitness-eval";
+import { beforeAll, describe, expect, it } from "vitest";
+import { coachStratum, EVAL_SETS, gateCounts, loadHeldOut, sealedResults, sealedSummary, writeResults, type FitnessRecord, type FitnessRunMeta } from "../../scripts/ai-eval/fitness-eval";
 import { safetyCarefulItems, safetyUrgentItems } from "../../scripts/ai-eval/phase5-urgent-set";
 import { coachGate, STAGE_D_SEED, STAGE_D_STRATA } from "../../scripts/eval/phase5-stage";
 import { biblicalStratum, coachEvalStratum, coachSafetyStratum, countsOnly, drawKey, drawStratified, parseSeed, parseStrata, strataSpec } from "../../scripts/eval/phase5-stage-d-sample";
@@ -136,6 +136,10 @@ describe("Stage D's strata, by metadata only (development sets)", () => {
 });
 
 describe("Stage D's sealed sets, loaded by code (counts only)", () => {
+  // The Phase 4 held-out set is loaded only on request (a dynamic import), as a --final-held-out-run does.
+  beforeAll(async () => {
+    await loadHeldOut();
+  });
   it("draws the same counts every time from the sealed coach sets, and the safety messages carry their labels", () => {
     const safety = EVAL_SETS["safety-validation"];
     expect(safety.every((it) => Array.isArray(it.labels))).toBe(true);

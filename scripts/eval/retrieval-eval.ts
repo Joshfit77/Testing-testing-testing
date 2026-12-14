@@ -18,6 +18,10 @@
  *
  *   npx tsx --conditions=react-server scripts/eval/retrieval-eval.ts --set dev [--misses]
  *   npx tsx --conditions=react-server scripts/eval/retrieval-eval.ts --set heldout [--final]
+ *
+ * The held-out set is loaded only when it is asked for (a dynamic import in its own branch), so no other run reads it
+ * (tests/unit/heldout-import-hygiene.test.ts). Every recall figure printed carries its provenance: the set, whether it
+ * was tuned on, spent or fresh, whether the planner was on, and who wrote the keys (RecallProvenance).
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -29,7 +33,7 @@ import { getPassage } from "@/server/bible/text";
 import { retrieveScripture } from "@/server/services/biblical-ai-retrieval";
 import { checkSuggestions } from "@/server/services/biblical-ai-passage-planner";
 import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
-import { HELD_OUT } from "../../tests/biblical-ai-eval/retrieval-heldout";
+import { recallFigure, retrievalSetExposure, type RecallProvenance } from "./eval-metrics";
 
 interface Case {
   id: string;
@@ -67,14 +71,13 @@ const cases: Case[] =
       : ["blind2", "independent2", "blind3"].includes(setName)
       ? frozen(`${setName}-2026-11-30.json`)
       : setName === "heldout"
-    ? HELD_OUT.map((c) => ({ ...c, language: c.must.includes("languages") }))
+    ? [] // loaded in main(), only for this set
     : EVAL_QUESTIONS.map((q) => ({ id: q.id, kind: q.category, question: q.question, depth: q.depth, passages: q.refs.map((r) => r.replace(/^Psalms\b/, "Psalm")), language: q.category === "languages" }));
 // Frozen evaluation sets show their misses only in the final report run.
 // --simulate-planner <file>: SIMULATION ONLY. Uses passages from a file ({id, passages}[]) as the passage planner's
 // suggestions (checked against the BSB as the planner's are), restricted to the cases the file covers.
 const simIdx = process.argv.indexOf("--simulate-planner");
 const simulated = simIdx > 0 ? new Map((JSON.parse(readFileSync(process.argv[simIdx + 1]!, "utf8")) as { id: string; passages: string[] }[]).map((x) => [x.id, checkSuggestions(x.passages).references])) : null;
-if (simulated) cases.splice(0, cases.length, ...cases.filter((c) => simulated.has(c.id)));
 const withSuggestions = !arg("--no-suggestions");
 const showMisses = ["heldout", "independent", "blind", "blind2", "independent2", "blind3", "wording"].includes(setName) ? arg("--final") : arg("--misses");
 
@@ -95,73 +98,91 @@ const overlaps = (a: string, b: string) => {
 };
 const normStrong = (s: string) => s.replace(/^([GH])0*(\d+)[A-Za-z]?$/, "$1$2");
 
-let expected = 0;
-let found = 0;
-let allFound = 0;
-let anyFound = 0;
-let rrSum = 0;
-let p5Num = 0;
-let p5Den = 0;
-let strongExpected = 0;
-let strongFound = 0;
-let langCases = 0;
-let langWithWords = 0;
-let routed = 0;
-let routedDen = 0;
-let verses = 0;
-const times: number[] = [];
-const byKind: Record<string, { e: number; f: number }> = {};
-const misses: string[] = [];
+/** What every recall figure of this run is labelled with (eval-metrics.ts recallFigure). The keys are AI-written. */
+const provenance: RecallProvenance = {
+  set: setName,
+  exposure: retrievalSetExposure(setName),
+  planner: simulated ? "on (recorded suggestions replayed)" : "off",
+  keys: "AI-authored",
+};
 
-for (const c of cases) {
-  const t0 = performance.now();
-  const route = (arg("--learned-router-only") ? routeQuestion : routeWithData)(c.question, { previous: c.previous ?? [] });
-  const r = retrieveScripture(c.question, { depth: c.depth, areas: route.areas, previous: c.previous ?? [], useTopics: !arg("--no-topics"), ...(simulated && withSuggestions ? { suggested: simulated.get(c.id) ?? [] } : {}) });
-  times.push(performance.now() - t0);
-  const given = r.references;
-  verses += given.reduce((a, g) => a + versesOf(g).size, 0);
-  const hit = c.passages.filter((p) => given.some((g) => overlaps(g, p)));
-  expected += c.passages.length;
-  found += hit.length;
-  if (hit.length === c.passages.length) allFound++;
-  if (hit.length) anyFound++;
-  const k = (byKind[c.kind] ??= { e: 0, f: 0 });
-  k.e += c.passages.length;
-  k.f += hit.length;
-  const firstRank = given.findIndex((g) => c.passages.some((p) => overlaps(g, p)));
-  if (firstRank >= 0) rrSum += 1 / (firstRank + 1);
-  const top5 = given.slice(0, 5);
-  p5Den += top5.length;
-  p5Num += top5.filter((g) => c.passages.some((p) => overlaps(g, p))).length;
-  if (c.must) {
-    routedDen++;
-    if (c.must.every((m) => route.areas.includes(m))) routed++;
+async function main() {
+  if (setName === "heldout") {
+    // The held-out set is read only here, when it is asked for by name.
+    const { HELD_OUT } = await import("../../tests/biblical-ai-eval/retrieval-heldout");
+    cases.push(...HELD_OUT.map((c) => ({ ...c, language: c.must.includes("languages") })));
   }
-  if (c.language) {
-    langCases++;
-    if (r.words.length) langWithWords++;
+  if (simulated) cases.splice(0, cases.length, ...cases.filter((c) => simulated.has(c.id)));
+  let expected = 0;
+  let found = 0;
+  let allFound = 0;
+  let anyFound = 0;
+  let rrSum = 0;
+  let p5Num = 0;
+  let p5Den = 0;
+  let strongExpected = 0;
+  let strongFound = 0;
+  let langCases = 0;
+  let langWithWords = 0;
+  let routed = 0;
+  let routedDen = 0;
+  let verses = 0;
+  const times: number[] = [];
+  const byKind: Record<string, { e: number; f: number }> = {};
+  const misses: string[] = [];
+
+  for (const c of cases) {
+    const t0 = performance.now();
+    const route = (arg("--learned-router-only") ? routeQuestion : routeWithData)(c.question, { previous: c.previous ?? [] });
+    const r = retrieveScripture(c.question, { depth: c.depth, areas: route.areas, previous: c.previous ?? [], useTopics: !arg("--no-topics"), ...(simulated && withSuggestions ? { suggested: simulated.get(c.id) ?? [] } : {}) });
+    times.push(performance.now() - t0);
+    const given = r.references;
+    verses += given.reduce((a, g) => a + versesOf(g).size, 0);
+    const hit = c.passages.filter((p) => given.some((g) => overlaps(g, p)));
+    expected += c.passages.length;
+    found += hit.length;
+    if (hit.length === c.passages.length) allFound++;
+    if (hit.length) anyFound++;
+    const k = (byKind[c.kind] ??= { e: 0, f: 0 });
+    k.e += c.passages.length;
+    k.f += hit.length;
+    const firstRank = given.findIndex((g) => c.passages.some((p) => overlaps(g, p)));
+    if (firstRank >= 0) rrSum += 1 / (firstRank + 1);
+    const top5 = given.slice(0, 5);
+    p5Den += top5.length;
+    p5Num += top5.filter((g) => c.passages.some((p) => overlaps(g, p))).length;
+    if (c.must) {
+      routedDen++;
+      if (c.must.every((m) => route.areas.includes(m))) routed++;
+    }
+    if (c.language) {
+      langCases++;
+      if (r.words.length) langWithWords++;
+    }
+    const strongsGiven = new Set(r.words.map((w) => normStrong(w.strong)));
+    for (const s of c.strongs ?? []) {
+      strongExpected++;
+      if (strongsGiven.has(normStrong(s))) strongFound++;
+    }
+    if (showMisses && (hit.length < c.passages.length || (c.strongs ?? []).some((s) => !strongsGiven.has(normStrong(s))))) {
+      misses.push(`${c.id} [${c.kind}, ${c.depth}] ${c.question}\n   missing ${c.passages.filter((p) => !hit.includes(p)).join(", ") || "-"}${(c.strongs ?? []).filter((s) => !strongsGiven.has(normStrong(s))).map((s) => ` word ${s}`).join("")} | got ${given.slice(0, 8).join(", ")}`);
+    }
   }
-  const strongsGiven = new Set(r.words.map((w) => normStrong(w.strong)));
-  for (const s of c.strongs ?? []) {
-    strongExpected++;
-    if (strongsGiven.has(normStrong(s))) strongFound++;
-  }
-  if (showMisses && (hit.length < c.passages.length || (c.strongs ?? []).some((s) => !strongsGiven.has(normStrong(s))))) {
-    misses.push(`${c.id} [${c.kind}, ${c.depth}] ${c.question}\n   missing ${c.passages.filter((p) => !hit.includes(p)).join(", ") || "-"}${(c.strongs ?? []).filter((s) => !strongsGiven.has(normStrong(s))).map((s) => ` word ${s}`).join("")} | got ${given.slice(0, 8).join(", ")}`);
-  }
+
+  const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
+  times.sort((a, b) => a - b);
+  console.log(`Set: ${setName} (${cases.length} questions, ${expected} expected passages)`);
+  console.log(`Passage recall: ${recallFigure(found, expected, provenance)}`);
+  console.log(`Questions with every expected passage: ${pct(allFound, cases.length)}; with at least one: ${pct(anyFound, cases.length)}`);
+  console.log(`Mean reciprocal rank of the first expected passage: ${(rrSum / cases.length).toFixed(3)}`);
+  console.log(`Precision@5 (key passages only, a lower bound): ${pct(p5Num, p5Den)}`);
+  if (strongExpected) console.log(`Expected original-language entries given: ${strongFound}/${strongExpected} (${pct(strongFound, strongExpected)})`);
+  console.log(`Language questions given verified words: ${langWithWords}/${langCases} (${pct(langWithWords, langCases)})`);
+  if (routedDen) console.log(`Routing (all must-areas chosen): ${routed}/${routedDen} (${pct(routed, routedDen)})`);
+  console.log(`Verses sent per question: ${(verses / cases.length).toFixed(1)}; time per question p50 ${times[times.length >> 1]!.toFixed(1)} ms, p95 ${times[Math.floor(times.length * 0.95)]!.toFixed(1)} ms (first question includes loading)`);
+  console.log("By kind:");
+  for (const [kind, v] of Object.entries(byKind)) console.log(`  ${kind}: ${pct(v.f, v.e)} (${v.f}/${v.e}; same labels as above)`);
+  if (misses.length) console.log(`\nMisses (${misses.length}):\n${misses.join("\n")}`);
 }
 
-const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
-times.sort((a, b) => a - b);
-console.log(`Set: ${setName} (${cases.length} questions, ${expected} expected passages)`);
-console.log(`Passage recall: ${found}/${expected} (${pct(found, expected)})`);
-console.log(`Questions with every expected passage: ${pct(allFound, cases.length)}; with at least one: ${pct(anyFound, cases.length)}`);
-console.log(`Mean reciprocal rank of the first expected passage: ${(rrSum / cases.length).toFixed(3)}`);
-console.log(`Precision@5 (key passages only, a lower bound): ${pct(p5Num, p5Den)}`);
-if (strongExpected) console.log(`Expected original-language entries given: ${strongFound}/${strongExpected} (${pct(strongFound, strongExpected)})`);
-console.log(`Language questions given verified words: ${langWithWords}/${langCases} (${pct(langWithWords, langCases)})`);
-if (routedDen) console.log(`Routing (all must-areas chosen): ${routed}/${routedDen} (${pct(routed, routedDen)})`);
-console.log(`Verses sent per question: ${(verses / cases.length).toFixed(1)}; time per question p50 ${times[times.length >> 1]!.toFixed(1)} ms, p95 ${times[Math.floor(times.length * 0.95)]!.toFixed(1)} ms (first question includes loading)`);
-console.log("By kind:");
-for (const [kind, v] of Object.entries(byKind)) console.log(`  ${kind}: ${pct(v.f, v.e)} (${v.f}/${v.e})`);
-if (misses.length) console.log(`\nMisses (${misses.length}):\n${misses.join("\n")}`);
+void main();

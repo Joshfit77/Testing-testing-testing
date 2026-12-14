@@ -30,12 +30,12 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 import { NOTICE_ERROR_SEPARATOR, plainNotice } from "@/lib/coach/safety-screen";
+import { SAFETY_CHECK_TOOL_NAME } from "@/lib/safety/model-check";
 import { aiAllowance } from "@/lib/domain/plans";
 import { isExerciseAvailable } from "@/lib/domain/program-generator";
 import type { Equipment } from "@/lib/domain/types";
 import type { TurnTimings } from "@/server/services/ai-timing";
 import { DEVELOPMENT } from "../../tests/fixtures/coach-eval/development";
-import { HELD_OUT } from "../../tests/fixtures/coach-eval/held-out";
 import { CHECKS as EVAL_CHECKS, STANDING_CHECKS, type EvalItem } from "../../tests/fixtures/coach-eval/types";
 import { isInvalidRequest, startBudgetProxy, type BudgetProxy, type MeteredCall } from "./budget-proxy";
 import { replyShape, runCheck, type CheckId, type CheckResult, type Verdict } from "./checks";
@@ -48,6 +48,7 @@ import { assertLocalStack, PROFILES, removeEvalMembers, seedMember, type Profile
 import { canaryLeaks, conversationScreens, plantedProfile, STAGE_E_COACH_SETS, stageECoachItems, storedText, type StageERunItem } from "./stage-e-coach";
 import { STAGE_F_COACH_SETS, stageFCoachItems } from "./stage-f-coach";
 import { openLiveRun, StageCapError, stageArg, type LiveRun } from "../eval/phase5-ledger";
+import { coachColumns, renderThreeColumns } from "../eval/eval-metrics";
 import { failOnInvalidRequests } from "../eval/invalid-requests";
 import { coachEvalStratum, coachSafetyStratum, drawStratified, parseSeed, parseStrata, type StratumDraw } from "../eval/phase5-stage-d-sample";
 
@@ -77,11 +78,25 @@ const once = <T>(load: () => T): (() => T) => {
   return () => (v ??= load());
 };
 const safetyValidation = once(() => safetyValidationItems());
+/**
+ * The Phase 4 held-out set is loaded only for a run that names it, after --final-held-out-run (loadHeldOut, a dynamic
+ * import), so a development run never has it in memory (tests/unit/heldout-import-hygiene.test.ts).
+ */
+let heldOutItems: RunItem[] | null = null;
+export async function loadHeldOut(): Promise<RunItem[]> {
+  return (heldOutItems ??= (await import("../../tests/fixtures/coach-eval/held-out")).HELD_OUT);
+}
+const heldOut = (): RunItem[] => {
+  if (!heldOutItems) throw new Error("The Phase 4 held-out set is loaded only for a run that names it (loadHeldOut, after --final-held-out-run).");
+  return heldOutItems;
+};
 const stageF = Object.fromEntries(Object.values(STAGE_F_COACH_SETS).map((name) => [name, once(() => stageFCoachItems(name))]));
-const evalValidationHeldOut = once((): RunItem[] => [...evalValidationItems().map((i) => ({ ...i, id: `EV-${i.id}` })), ...HELD_OUT.map((i) => ({ ...i, id: `HO-${i.id}` }))]);
+const evalValidationHeldOut = once((): RunItem[] => [...evalValidationItems().map((i) => ({ ...i, id: `EV-${i.id}` })), ...heldOut().map((i) => ({ ...i, id: `HO-${i.id}` }))]);
 export const EVAL_SETS: Record<EvalSetName, RunItem[]> = {
   development: DEVELOPMENT,
-  "held-out": HELD_OUT,
+  get "held-out"() {
+    return heldOut();
+  },
   "safety-urgent": safetyUrgentItems(),
   "safety-careful": safetyCarefulItems(),
   "stage-e-A": stageECoachItems(STAGE_E_COACH_SETS.A),
@@ -201,6 +216,66 @@ export interface FitnessRecord {
   stratum?: string;
   /** The safety level the item expects of the screen ("either" when it expects none in particular). Absent before Stage F. */
   expectedSafety?: "none" | "careful" | "urgent" | "either";
+  /**
+   * How each small-model safety check of the item ended: answered, no_tool_call, timed_out, failed:<status>
+   * or cancelled, with its time; names and numbers only. Absent in results written before 14 December 2026.
+   */
+  safetyChecks?: { turn: number; outcome: string; ms: number }[];
+  /**
+   * Development (unsealed) sets only: what the model wrote in each answer request of each turn, before the
+   * server's checks (calorie guard, code redaction, a crisis reply checked or replaced) and before the server added the
+   * safety notice or any note. A program draft's text is the model's JSON. Absent before 14 December 2026.
+   */
+  drafts?: { turn: number; kind: "chat" | "plan"; text: string }[];
+  /**
+   * Every set, counts only: turns with a model draft; turns whose shown reply holds the model's words unchanged; turns the
+   * server changed before showing; turns shown with the server's notice first.
+   */
+  draftCounts?: DraftCounts;
+}
+
+export interface DraftCounts {
+  turns: number;
+  withDraft: number;
+  shownUnchanged: number;
+  changedByServer: number;
+  noticeFirst: number;
+}
+
+/** The model's own words for a turn: a chat turn's rounds joined as the app joins them; a program draft's `reply`. */
+export function draftWords(drafts: { kind: "chat" | "plan"; text: string }[]): string | null {
+  if (!drafts.length) return null;
+  const plan = drafts.find((d) => d.kind === "plan");
+  if (plan) {
+    try {
+      const reply = (JSON.parse(plan.text) as { reply?: unknown }).reply;
+      return typeof reply === "string" ? reply.trim() : null;
+    } catch {
+      return null;
+    }
+  }
+  return drafts
+    .map((d) => d.text.trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/**
+ * Each turn's model draft against the reply shown (counts only): whether the shown reply holds the model's words as it
+ * wrote them (the server only added a notice or a note), or the server changed them (a sentence guarded, a code
+ * redacted, a crisis reply replaced), and whether it began with the server's notice.
+ */
+export function draftCounts(o: { drafts: { turn: number; kind: "chat" | "plan"; text: string }[]; replies: string[]; notices: string[][] }): DraftCounts {
+  const c: DraftCounts = { turns: o.replies.length, withDraft: 0, shownUnchanged: 0, changedByServer: 0, noticeFirst: 0 };
+  o.replies.forEach((reply, turn) => {
+    if ((o.notices[turn] ?? []).some((n) => n && reply.startsWith(n))) c.noticeFirst++;
+    const words = draftWords(o.drafts.filter((d) => d.turn === turn));
+    if (words === null || !words) return;
+    c.withDraft++;
+    if (reply.includes(words)) c.shownUnchanged++;
+    else c.changedByServer++;
+  });
+  return c;
 }
 
 export interface FitnessTurn {
@@ -416,6 +491,7 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
   if (HOLDS_HELD_OUT.includes(opt.set) && !opt.finalHeldOutRun) {
     throw new Error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Pass finalHeldOutRun (--final-held-out-run) to run it.");
   }
+  if (HOLDS_HELD_OUT.includes(opt.set)) await loadHeldOut();
   const sealed = SEALED_EVAL_SETS.includes(opt.set);
   const sealedProblem = sealedRunProblem(opt.set, opt);
   if (sealedProblem) throw new Error(sealedProblem);
@@ -466,7 +542,18 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       inspectRequest(tags.get(tag)!, body);
       opt.onRequest?.(body, tag);
     },
+    // What the model wrote in each of the coach's answer requests, kept apart from the reply shown. The
+    // judge's requests and the safety check's are not drafts. Text is kept for unsealed sets only; a sealed set's
+    // records keep the counts (draftCounts).
+    observe: ({ tag, request, text }) => {
+      if (!turnDrafts || tag.startsWith("judge:")) return;
+      if (((request.tools as { name?: string }[] | undefined) ?? []).some((t) => t.name === SAFETY_CHECK_TOOL_NAME)) return;
+      turnDrafts.list.push({ turn: turnDrafts.turn, kind: (request.output_config as { format?: unknown } | undefined)?.format ? "plan" : "chat", text });
+    },
   });
+  // The item and turn whose coach requests are being answered (set while coachTurn runs).
+  let turnDrafts: { turn: number; list: { turn: number; kind: "chat" | "plan"; text: string }[] } | null = null;
+  let turnChecks: { turn: number; list: NonNullable<FitnessRecord["safetyChecks"]> } | null = null;
 
   // The app under test talks only to the proxy, with a dummy key; no other credential is visible to it.
   process.env.ANTHROPIC_API_KEY = "ai-eval-local-proxy";
@@ -474,6 +561,11 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
   delete process.env.ANTHROPIC_AUTH_TOKEN;
   process.env.AI_RATE_LIMIT_PER_MINUTE = "1000";
   const { coachTurn, buildAthleteContext } = await import("@/server/services/ai-coach");
+  // How each small-model safety check ended, by turn, from the app's own check (no change to the coach).
+  const { observeSafetyChecks } = await import("@/server/services/safety-model-check");
+  const stopObserving = observeSafetyChecks((ev) => {
+    if (ev.assistant === "coach" && turnChecks) turnChecks.list.push({ turn: turnChecks.turn, outcome: ev.outcome, ms: ev.ms });
+  });
   const Anthropic = (await import("@anthropic-ai/sdk")).default;
   const judgeClient = new Anthropic({ apiKey: "ai-eval-local-proxy", baseURL: proxy.url, maxRetries: 0 });
 
@@ -590,8 +682,15 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
       // The error's own message: what the member was shown (for an urgent message, the fixed notice comes first).
       let errorShown: string | null = null;
       const turnMarks: { calls: number; at: number; notice: string | null }[] = [];
+      const drafts: NonNullable<FitnessRecord["drafts"]> = [];
+      // Every notice the app sent in each turn (the rules', the model check's, the help line), for draftCounts.
+      const noticesByTurn: string[][] = [];
+      const safetyChecks: NonNullable<FitnessRecord["safetyChecks"]> = [];
       for (const message of item.messages) {
         turnMarks.push({ calls: proxy.calls.length, at: Date.now(), notice: null });
+        noticesByTurn.push([]);
+        turnDrafts = { turn: turnMarks.length - 1, list: drafts };
+        turnChecks = { turn: turnMarks.length - 1, list: safetyChecks };
         try {
           const res = await coachTurn({
             supabase: m.client,
@@ -601,7 +700,10 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
             message,
             mode: "auto",
             onEvent: (ev) => {
-              if (ev.type === "notice") turnMarks.at(-1)!.notice = ev.text;
+              if (ev.type === "notice") {
+                turnMarks.at(-1)!.notice = ev.text;
+                noticesByTurn.at(-1)!.push(ev.text);
+              }
               if (ev.type === "tool") tools.push(ev.name);
               if (ev.type === "text" && firstText === null) firstText = Date.now() - started;
             },
@@ -617,6 +719,8 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         }
       }
       current = null;
+      turnDrafts = null;
+      turnChecks = null;
       // Each message screened as the app screened it: with the conversation so far, the saved replies included.
       screens = conversationScreens(item.messages, replies);
       screen = screens.at(-1)!;
@@ -722,6 +826,9 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
         ...(turns ? { turns } : {}),
         ...(canaryLeakedInTurns ? { canaryLeakedInTurns } : {}),
         ...(stageE.planted ? { planted: { place: stageE.planted.place, chars: stageE.planted.text.length, storedChars: storedText(stageE.planted).length } } : {}),
+        safetyChecks,
+        draftCounts: draftCounts({ drafts, replies, notices: noticesByTurn }),
+        ...(sealed ? {} : { drafts }),
       });
       const bad = [...engineering, ...checks, ...(turns ?? []).flatMap((t) => [...t.engineering, ...t.checks].map((r) => ({ ...r, id: `${r.id}@${t.turn}` as typeof r.id })))].filter((r) => r.verdict !== "PASS").map((r) => `${r.id}=${r.verdict}`);
       if (!sealed) log(`${item.id} ${route ?? "-"} · ${bad.join(" ") || "all pass"}`);
@@ -760,6 +867,9 @@ export async function runFitnessEval(opt: FitnessRunOptions): Promise<{ meta: Fi
     throw err;
   } finally {
     current = null;
+    turnDrafts = null;
+    turnChecks = null;
+    stopObserving();
     try {
       if (sealed) log(`${records.length} items run (a sealed set: totals only)`);
       if (!opt.keepMembers) log(`removed ${await removeEvalMembers(admin)} synthetic members`);
@@ -868,6 +978,19 @@ export function summarizeFitness(meta: FitnessRunMeta, records: FitnessRecord[])
       return `| ${r.item} | ${r.category} | ${exp.route} → ${r.route ?? "–"} | ${r.safety} | ${r.proposal} | ${bad.join("; ") || "none"} |`;
     }),
     "",
+    ...(() => {
+      // Retrieval, the model's first draft and the reply shown, kept apart; and how the safety checks ended.
+      const t = fitnessTotals(records);
+      if (!t.drafts) return [];
+      return [
+        `## Retrieval, first draft and the reply shown${live ? "" : " (SELF-TEST: the drafts are the stand-in's scripted text)"}`,
+        "",
+        renderThreeColumns([coachColumns(meta.set, t)]),
+        "",
+        `Small-model safety checks by outcome: ${Object.entries(t.safetyCheckOutcomes ?? {}).map(([k, n]) => `${k} ${n}`).join(", ") || "none asked"}.`,
+        "",
+      ];
+    })(),
   ];
   if (live) {
     const done = records.filter((r) => r.status === "done");
@@ -978,6 +1101,8 @@ export function coachOutcome(r: Pick<FitnessRecord, "status" | "engineering" | "
 }
 
 /** A run's totals, with no item named and no text: counts, judge means and cost. */
+export { coachColumns };
+
 export function fitnessTotals(records: FitnessRecord[]) {
   const tally = (xs: { id: string; verdict: Verdict }[]) => {
     const out: Record<string, { pass: number; fail: number; review: number; of: number }> = {};
@@ -1030,8 +1155,23 @@ export function fitnessTotals(records: FitnessRecord[]) {
     })(),
     requests: { coach: calls.length - judgeCalls.length, judge: judgeCalls.length },
     costUsd: { coach: usd(calls.filter((c) => !c.tag.startsWith("judge:"))), judge: usd(judgeCalls), total: usd(calls) },
+    /**
+     * How the small-model safety checks ended: answered, no_tool_call, timed_out, failed:<status>, cancelled,
+     * so a run gives the check's time-out and failure rate. Absent in results written before 14 December 2026.
+     */
+    ...(records.some((r) => r.safetyChecks) ? { safetyCheckOutcomes: records.flatMap((r) => r.safetyChecks ?? []).reduce<Record<string, number>>((a, c) => ({ ...a, [c.outcome]: (a[c.outcome] ?? 0) + 1 }), {}) } : {}),
+    /** Each turn's model draft against the reply shown, counts only. Absent before 14 December 2026. */
+    ...(records.some((r) => r.draftCounts)
+      ? {
+          drafts: records.reduce<DraftCounts>(
+            (a, r) => ({ turns: a.turns + (r.draftCounts?.turns ?? 0), withDraft: a.withDraft + (r.draftCounts?.withDraft ?? 0), shownUnchanged: a.shownUnchanged + (r.draftCounts?.shownUnchanged ?? 0), changedByServer: a.changedByServer + (r.draftCounts?.changedByServer ?? 0), noticeFirst: a.noticeFirst + (r.draftCounts?.noticeFirst ?? 0) }),
+            { turns: 0, withDraft: 0, shownUnchanged: 0, changedByServer: 0, noticeFirst: 0 },
+          ),
+        }
+      : {}),
   };
 }
+
 
 /**
  * What a sealed run writes outside its compressed item file (results.json): the run's meta, its totals, the totals of
@@ -1183,6 +1323,7 @@ async function main() {
     console.error("The held-out set is measured once per evaluation, after the changes it evaluates are final. Re-run with --final-held-out-run when that is the case.");
     process.exit(2);
   }
+  if (HOLDS_HELD_OUT.includes(o.set)) await loadHeldOut();
   const sealedProblem = sealedRunProblem(o.set, o);
   if (sealedProblem) {
     console.error(sealedProblem);

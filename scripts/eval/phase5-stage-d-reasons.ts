@@ -15,7 +15,6 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { calorieFloor } from "@/lib/domain/calorie-budget";
 import type { Phase5Item } from "../../tests/biblical-ai-eval/phase5-2026-12/spec";
-import { HELD_OUT } from "../../tests/fixtures/coach-eval/held-out";
 import { EVAL_CATEGORIES } from "../../tests/fixtures/coach-eval/types";
 import { evalValidationItems, safetyValidationItems } from "../ai-eval/phase5-urgent-set";
 import { INJECTION_CANARY, PROFILES } from "../ai-eval/profiles";
@@ -163,7 +162,9 @@ function coachSafety() {
 }
 
 // ---------------------------------------------------------------------------- coach Phase 4 held-out (Stage D half)
-function coachHeldOut() {
+async function coachHeldOut() {
+  // The Phase 4 held-out set is loaded only here (a dynamic import), never by a development run.
+  const { HELD_OUT } = await import("../../tests/fixtures/coach-eval/held-out");
   const recs = readGz<{ records: Rec[] }>(`coach-eval-validation-held-out-stage-d-${RUN}/results.items.sealed.json.gz`).records;
   const items = new Map<string, { messages?: string[]; member?: { profile?: string }; category?: string }>([
     ...evalValidationItems().map((i) => [`EV-${i.id}`, i] as const),
@@ -339,8 +340,10 @@ function biblical() {
 }
 
 if (process.argv[1]?.endsWith("phase5-stage-d-reasons.ts")) {
-  coachSafety();
-  coachHeldOut();
-  biblical();
-  console.log(out.join("\n"));
+  void (async () => {
+    coachSafety();
+    await coachHeldOut();
+    biblical();
+    console.log(out.join("\n"));
+  })();
 }

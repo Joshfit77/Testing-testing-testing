@@ -45,6 +45,10 @@
  * spend (phase5-test-plan.ts), and a margin of 3% would stop the pilot's coach step before its last worst-case request
  * (0.97 x $1.01 is below the $1.0096 its headroom check needs).
  *
+ * Opt-in only (`observe`, 14 December 2026): the text the model wrote in each response can be handed to the
+ * harness, so an evaluation can keep the model's first draft apart from the reply the member was shown. The proxy itself
+ * still keeps no body: it passes the text on and forgets it, and the harness keeps it for development sets only.
+ *
  * It is not a public endpoint: it binds to the loopback interface, accepts POST /v1/messages only, and exists only for
  * the life of one harness run.
  */
@@ -217,11 +221,26 @@ export function reportsUsage(u: unknown): u is Usage {
   return typeof i === "number" && Number.isFinite(i) && i >= 0 && typeof o === "number" && Number.isFinite(o) && o >= 0;
 }
 
-/** Reads usage out of a streamed (server-sent events) response as it passes through. */
-function sseUsageReader() {
+/**
+ * What a response says the model wrote: its text blocks joined, and the names of the tools it called. For the harness's
+ * `observe` only (the proxy keeps neither).
+ */
+export interface ResponseText {
+  text: string;
+  toolNames: string[];
+}
+
+/** The text and tool names of a complete (non-streamed) message. */
+export function messageText(message: { content?: unknown }): ResponseText {
+  const blocks = Array.isArray(message.content) ? (message.content as { type?: unknown; text?: unknown; name?: unknown }[]) : [];
+  return { text: blocks.filter((b) => b?.type === "text" && typeof b.text === "string").map((b) => b.text as string).join(""), toolNames: blocks.filter((b) => b?.type === "tool_use" && typeof b.name === "string").map((b) => b.name as string) };
+}
+
+/** Reads usage out of a streamed (server-sent events) response as it passes through; with `keepText`, its text too. */
+function sseUsageReader(keepText = false) {
   let buffer = "";
   const usage: Usage = {};
-  const state: { error?: { type: string; message: string }; ended?: boolean; stopReason?: string; toolUses: number; model?: string } = { toolUses: 0 };
+  const state: { error?: { type: string; message: string }; ended?: boolean; stopReason?: string; toolUses: number; model?: string; text: string; toolNames: string[] } = { toolUses: 0, text: "", toolNames: [] };
   return {
     usage,
     state,
@@ -233,7 +252,9 @@ function sseUsageReader() {
         buffer = buffer.slice(i + 1);
         if (!line.startsWith("data:")) continue;
         try {
-          const ev = JSON.parse(line.slice(5)) as { type?: string; message?: { usage?: Usage; model?: unknown }; usage?: Usage; error?: unknown; delta?: { stop_reason?: unknown }; content_block?: { type?: unknown } };
+          const ev = JSON.parse(line.slice(5)) as { type?: string; message?: { usage?: Usage; model?: unknown }; usage?: Usage; error?: unknown; delta?: { stop_reason?: unknown; type?: unknown; text?: unknown }; content_block?: { type?: unknown; name?: unknown } };
+          if (keepText && ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && typeof ev.delta.text === "string") state.text += ev.delta.text;
+          if (keepText && ev.type === "content_block_start" && ev.content_block?.type === "tool_use" && typeof ev.content_block.name === "string") state.toolNames.push(ev.content_block.name);
           // message_start carries the input side; message_delta the running output count (cumulative).
           if (ev.type === "message_start" && ev.message?.usage) Object.assign(usage, ev.message.usage);
           if (ev.type === "message_start" && typeof ev.message?.model === "string") state.model = ev.message.model;
@@ -261,6 +282,12 @@ export async function startBudgetProxy(opts: {
   log?: (line: string) => void;
   /** Sees each request that is forwarded (after the budget check), e.g. to record its shape and tool results. */
   inspect?: (body: Record<string, unknown>, tag: string) => void;
+  /**
+   * Opt-in: sees what the model wrote in each response that came back (its text and the tools it called), with the
+   * request it answered and its tag, once the response has been passed on. Not called for a request that never reached
+   * the API. The proxy keeps none of it.
+   */
+  observe?: (o: { tag: string; request: Record<string, unknown>; status: number } & ResponseText) => void;
   /** Stop after this many requests in a row refused as invalid (HTTP 400 invalid_request_error). Default 5. */
   stopAfterInvalid?: number;
 }): Promise<BudgetProxy> {
@@ -362,6 +389,7 @@ export async function startBudgetProxy(opts: {
     let responseStop: string | undefined;
     let toolUses = 0;
     let responseModel: string | undefined;
+    let said: ResponseText | null = null;
     // The response finished and reported its usage (a 200 only).
     let ended = false;
     try {
@@ -383,7 +411,7 @@ export async function startBudgetProxy(opts: {
       }
       res.writeHead(status, passHeaders);
       if (contentType.includes("text/event-stream") && upstream.body) {
-        const reader = sseUsageReader();
+        const reader = sseUsageReader(Boolean(opts.observe));
         const decoder = new TextDecoder();
         for await (const chunk of upstream.body as unknown as AsyncIterable<Uint8Array>) {
           reader.push(decoder.decode(chunk, { stream: true }));
@@ -395,6 +423,7 @@ export async function startBudgetProxy(opts: {
         responseStop = reader.state.stopReason;
         toolUses = reader.state.toolUses;
         responseModel = reader.state.model;
+        if (opts.observe) said = { text: reader.state.text, toolNames: reader.state.toolNames };
       } else {
         const text = await upstream.text();
         if (status === 200) {
@@ -405,6 +434,7 @@ export async function startBudgetProxy(opts: {
             ended = reportsUsage(message.usage);
             if (typeof message.stop_reason === "string") responseStop = message.stop_reason;
             if (Array.isArray(message.content)) toolUses = (message.content as { type?: unknown }[]).filter((b) => b?.type === "tool_use").length;
+            if (opts.observe) said = messageText(message);
           } catch {
             /* keep empty: counted as uncertain */
           }
@@ -458,6 +488,13 @@ export async function startBudgetProxy(opts: {
         log(`overrun: ${stopReason}`);
       }
       log(`${tag} ${model} ${status} ${Date.now() - started} ms $${cost.toFixed(5)}${billing === "uncertain" ? " (billing uncertain: counted at its worst case)" : ""} (run total $${spent.toFixed(4)})${error ? ` ${error.type}: ${error.message}` : ""}`);
+      if (said && opts.observe) {
+        try {
+          opts.observe({ tag, request: stripped.body, status, ...said });
+        } catch (err) {
+          log(`observe failed: ${(err as Error)?.message ?? String(err)}`);
+        }
+      }
       if (isInvalidRequest({ status, error })) invalidInARow++;
       else if (status === 200 && !error) invalidInARow = 0;
       if (invalidInARow >= stopAfterInvalid && !stopReason) {

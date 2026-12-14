@@ -19,7 +19,6 @@ import Anthropic from "@anthropic-ai/sdk";
 import { priceFor } from "@/lib/domain/ai-economics";
 import { planPassages } from "@/server/services/biblical-ai-passage-planner";
 import { EVAL_QUESTIONS } from "../../tests/biblical-ai-eval/questions";
-import { HELD_OUT } from "../../tests/biblical-ai-eval/retrieval-heldout";
 
 const argv = process.argv.slice(2);
 const arg = (n: string) => {
@@ -39,12 +38,13 @@ interface Ledger {
   runs: { at: string; model: string; label?: string; questions: number; usd: number; status?: string }[];
 }
 
-function cases(): { id: string; question: string; previous?: string[] }[] {
+/** The questions of the sets asked for. The held-out set is loaded only when it is named (a dynamic import). */
+async function cases(): Promise<{ id: string; question: string; previous?: string[] }[]> {
   const out: { id: string; question: string; previous?: string[] }[] = [];
   const frozen = (f: string) => JSON.parse(readFileSync(path.join(process.cwd(), "tests", "biblical-ai-eval", f), "utf8")) as { id: string; question: string; previous?: string[] }[];
   for (const s of SETS) {
     if (s === "dev") out.push(...EVAL_QUESTIONS.map((q) => ({ id: q.id, question: q.question })));
-    else if (s === "heldout") out.push(...HELD_OUT.map((c) => ({ id: c.id, question: c.question, previous: c.previous })));
+    else if (s === "heldout") out.push(...(await import("../../tests/biblical-ai-eval/retrieval-heldout")).HELD_OUT.map((c) => ({ id: c.id, question: c.question, previous: c.previous })));
     else if (s === "independent") out.push(...frozen("independent-2026-11-30.json"));
     else if (s === "blind") out.push(...frozen("blind-2026-11-30.json"));
     else if (["blind2", "independent2", "blind3"].includes(s)) out.push(...frozen(`${s}-2026-11-30.json`));
@@ -74,7 +74,7 @@ async function main() {
     writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
   };
   save();
-  const list = cases();
+  const list = await cases();
   console.log(`Planner ${MODEL}: ${list.length} questions. Spent before $${before.toFixed(4)} of $${TOTAL_BUDGET}; this run may spend up to $${Math.min(RUN_CAP, TOTAL_BUDGET - before).toFixed(4)}.`);
   let next = 0;
   async function worker() {
