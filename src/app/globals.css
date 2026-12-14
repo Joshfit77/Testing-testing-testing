@@ -1106,13 +1106,15 @@ html[data-motion="reduce"] .badge-fx { display: none; }
  * the light) → "done"; "play" or "opening" → "leaving" (Skip intro, Escape) → "done"; or "off". The gate is a rendered
  * scene (.ngs-*, NarrowGateArt). Timeline: dark, then the logo (0.15 s); the scene fades up with light leaking round
  * the shut door (0.45 s); the verse (1.7 s); "Tap the door to enter" and Enter Narrow Gate (2.15 s); then it waits,
- * however long. A tap on the door (.ngo-door, a button over the leaf) or Enter sets <html data-intro-door="open">:
- * the door opens on its hinge and soft white light pours out (1.6 s); then the camera moves forward through the
- * doorway into the light, the light fills the screen and settles into the app beyond (1.5 s). The swing, its light
- * and haze are keyed to data-intro-door, not to the state, so moving on never restarts or strips them. Before moving,
- * OPENING_SCRIPT finishes opening the door and brightening its light from wherever they are, so the camera never
- * passes a half-open door. Skip intro just fades it out. Reduced motion: no swing and no push (see the end of this
- * block). This is the app's only gate: no page draws it again.
+ * however long. A tap on the door (.ngo-door, a button over the leaf) or Enter sets <html data-intro-door="open">,
+ * and from then on the approved automatic opening's timeline plays from its swing on: the door opens on its hinge and
+ * soft white light pours out (1.6 s); the open, lit doorway holds (0.95 s, OPENING_HOLD_MS); then the camera moves
+ * forward through the doorway into the light, the light fills the screen and settles into the app beyond (1.2 s).
+ * The swing, its light and haze are keyed to data-intro-door, not to the state, so moving on never restarts or strips
+ * them. Before moving, OPENING_SCRIPT finishes opening the door and brightening its light from wherever they are, so
+ * the camera never passes a half-open door. Skip intro just fades it out. Reduced motion: no swing and no push; a tap
+ * shows the door open with its light, still, as it fades (see the end of this block). This is the app's only gate: no
+ * page draws it again.
  */
 .ngo {
   position: fixed;
@@ -1126,7 +1128,7 @@ html[data-motion="reduce"] .badge-fx { display: none; }
 }
 html:is([data-intro="play"], [data-intro="opening"], [data-intro="entering"], [data-intro="leaving"]) .ngo { display: block; }
 html:is([data-intro="play"], [data-intro="opening"], [data-intro="entering"], [data-intro="leaving"]) body { overflow: hidden; }
-html[data-intro="entering"] .ngo { animation: ngo-enter-out 0.55s cubic-bezier(0.3, 0, 0.2, 1) 0.95s forwards; }
+html[data-intro="entering"] .ngo { animation: ngo-enter-out 0.4s ease-out 0.8s forwards; }
 html[data-intro="leaving"] .ngo { animation: ngo-leave 0.35s ease-in forwards; }
 .ngo:focus { outline: none; }
 /* The gate's pictures are still arriving (OPENING_SCRIPT waits at most 1.2 s): the whole sequence waits with them, on
@@ -1149,8 +1151,11 @@ html[data-intro-art="loading"] :is(.ngo, .ngo *, .ngo *::before, .ngo *::after) 
   --scene-x: 50%;
 }
 .ngs-push,
-.ngs-drift { position: absolute; inset: 0; transform-origin: var(--scene-x) calc(var(--scene-top) + var(--scene-h) * var(--gate-y)); }
-.ngs-drift { animation: ngs-drift 3.6s cubic-bezier(0.25, 0.1, 0.25, 1) 0.3s both; }
+.ngs-drift,
+.ngo-gate { position: absolute; inset: 0; transform-origin: var(--scene-x) calc(var(--scene-top) + var(--scene-h) * var(--gate-y)); }
+/* The door's button (.ngo-gate) drifts with the scene, so it stays exactly over the leaf. */
+.ngs-drift,
+.ngo-gate { animation: ngs-drift 3.6s cubic-bezier(0.25, 0.1, 0.25, 1) 0.3s both; }
 .ngs-box,
 .ngo-gate-box {
   position: absolute;
@@ -1213,7 +1218,9 @@ html[data-intro="play"] .ngs-haze::before { animation-play-state: paused; }
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 252, 244, 0.95), rgba(255, 252, 244, 0) 70%);
   opacity: 0;
-  animation: ngs-mote-in 1.4s ease-out both, ngs-mote 7s ease-in-out infinite alternate;
+  /* Two passes (out and back, so each mote ends where it started): the motes settle after about 16 s instead of
+     drifting for as long as the gate waits. */
+  animation: ngs-mote-in 1.4s ease-out both, ngs-mote 7s ease-in-out 2 alternate;
 }
 /* Fade the picture's edges into the page. */
 .ngs-edge {
@@ -1225,9 +1232,10 @@ html[data-intro="play"] .ngs-haze::before { animation-play-state: paused; }
     linear-gradient(0deg, var(--ngs-bg) 0%, transparent 9%),
     linear-gradient(180deg, var(--ngs-bg) 0%, transparent 6%);
 }
-/* The move into the light: the camera eases forward through the doorway, faster as it nears the light. */
+/* The move into the light: the camera eases forward through the doorway, faster as it nears the light (the approved
+   automatic opening's push, 0.9 s). */
 .ngo .ngs-push { will-change: transform; }
-html[data-intro="entering"] .ngo .ngs-push { animation: ngs-push-now 1.05s cubic-bezier(0.5, 0, 0.85, 0.45) both; }
+html[data-intro="entering"] .ngo .ngs-push { animation: ngs-push-now 0.9s cubic-bezier(0.55, 0, 0.9, 0.4) both; }
 
 /* A picture failed to load: a drawn gate instead (a lit arch in a bronze frame, the door a dark leaf turning on its
    hinge), on the same timeline, so the entrance still reads and Enter still works. */
@@ -1384,7 +1392,7 @@ html:not([data-intro="play"]) .ngo-door { cursor: default; outline: none; }
   background: radial-gradient(ellipse 85% 70% at 50% 42%, #fffdf8 0%, #f7f3ea 55%, #ece6da 100%);
   will-change: opacity;
 }
-html[data-intro="entering"] .ngo-white { animation: ngo-flood 0.65s cubic-bezier(0.45, 0, 0.55, 1) 0.32s both; }
+html[data-intro="entering"] .ngo-white { animation: ngo-flood 0.55s cubic-bezier(0.5, 0, 0.6, 1) 0.25s both; }
 
 
 /* Short landscape screens: the gate on the left, the words on the right. */
@@ -1424,26 +1432,39 @@ html[data-intro="entering"] .ngo-white { animation: ngo-flood 0.65s cubic-bezier
 @keyframes ngo-leave { from { opacity: 1; } to { opacity: 0; visibility: hidden; pointer-events: none; } }
 
 /* Reduced motion (device or in-app setting): nothing moves. The door is shown shut and the gate waits in the same way;
-   everything fades in once; a tap on the door or Enter (straight to "entering": OPENING_SCRIPT plays no swing), Skip
-   and Escape fade it out, without the swing or the move into the light. */
+   everything fades in once. A tap on the door or Enter (straight to "entering": OPENING_SCRIPT plays no swing) shows
+   the door open with its light on, still (the approved reduced-motion picture), as it fades out (0.4 s); Skip and
+   Escape fade it out. Never the swing or the move into the light. */
 @media (prefers-reduced-motion: reduce) {
-  :is(.ngs-drift, .ngs-push) { animation: none !important; }
+  :is(.ngs-drift, .ngs-push, .ngo-gate) { animation: none !important; }
   .ngs-haze::before { animation: none !important; }
   :is(.ngs-door, .ngs-light, .ngs-haze) { animation: none !important; }
   .ngs-door::after { animation: none !important; }
+  html[data-intro-door="open"] .ngs-door { transform: rotateY(80deg); }
+  html[data-intro-door="open"] .ngs-door::after { opacity: 0.55; }
+  html[data-intro-door="open"] .ngs-light { opacity: 1; }
+  html[data-intro-door="open"] .ngs-haze { opacity: 0.85; }
   :is(.ngs-scene, .ngo-brand, .ngo-verse, .ngo-scrim, .ngo-hint) { animation: ngo-fade 0.4s ease 0.1s both !important; }
   .ngo-enter { animation: ngo-fade 0.4s ease 0.1s both !important; }
   :is(.ngs-dust, .ngo-white) { display: none; }
   html[data-intro="entering"] .ngo { animation: ngo-enter-out 0.4s ease-out forwards !important; }
 }
-html[data-motion="reduce"] :is(.ngs-drift, .ngs-push) { animation: none !important; }
+html[data-motion="reduce"] :is(.ngs-drift, .ngs-push, .ngo-gate) { animation: none !important; }
 html[data-motion="reduce"] .ngs-haze::before { animation: none !important; }
 html[data-motion="reduce"] :is(.ngs-door, .ngs-light, .ngs-haze) { animation: none !important; }
 html[data-motion="reduce"] .ngs-door::after { animation: none !important; }
+html[data-motion="reduce"][data-intro-door="open"] .ngs-door { transform: rotateY(80deg); }
+html[data-motion="reduce"][data-intro-door="open"] .ngs-door::after { opacity: 0.55; }
+html[data-motion="reduce"][data-intro-door="open"] .ngs-light { opacity: 1; }
+html[data-motion="reduce"][data-intro-door="open"] .ngs-haze { opacity: 0.85; }
 html[data-motion="reduce"] :is(.ngs-scene, .ngo-brand, .ngo-verse, .ngo-scrim, .ngo-hint) { animation: ngo-fade 0.4s ease 0.1s both !important; }
 html[data-motion="reduce"] .ngo-enter { animation: ngo-fade 0.4s ease 0.1s both !important; }
 html[data-motion="reduce"] :is(.ngs-dust, .ngo-white) { display: none; }
 html[data-motion="reduce"][data-intro="entering"] .ngo { animation: ngo-enter-out 0.4s ease-out forwards !important; }
+
+/* After the opening, focus moves to the page's main region (AppOpeningOverlay), which takes it without a ring, as
+   a heading does when focus is moved to it. */
+main[tabindex="-1"]:focus { outline: none; }
 
 /* Bible reader: the verse a link pointed to glows gold for a moment (src/components/bible/chapter-reader.tsx). */
 @keyframes verse-focus {

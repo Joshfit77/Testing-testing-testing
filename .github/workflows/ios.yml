@@ -191,7 +191,7 @@ jobs:
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/health && break; sleep 2; done
           curl -fsS http://127.0.0.1:3000/api/health; echo
           curl -fsS http://127.0.0.1:3000/ -o "$RUNNER_TEMP/home.html"
-          for marker in 'data-intro-enter' 'Enter Narrow Gate' '/opening/gate-base.webp' 'small is the gate and narrow the way'; do
+          for marker in 'data-intro-open' 'Open the narrow gate' 'Tap the door to enter' 'data-intro-enter' 'Enter Narrow Gate' '/opening/gate-base.webp' 'small is the gate and narrow the way'; do
             grep -q -- "$marker" "$RUNNER_TEMP/home.html" || { echo "::error::The served page has no '$marker'"; exit 1; }
           done
       - name: Point the iPhone app at it and build for the Simulator

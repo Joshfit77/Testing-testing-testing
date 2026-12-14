@@ -18,19 +18,26 @@ light, and the app appears. Nothing here is deployed.
 
 | After the tap | |
 | --- | --- |
-| 0–1.6 s | The door swings open on its hinge, inward, in real 3D. Soft white light pours out (0.05–1.7 s): it lights the reveal, the floor and the inside edge of the mouldings, glows in the haze (from 0.3 s) and is reflected by the floor. Mist drifts through the light. |
-| 1.6 s | The camera moves forward through the doorway, the light fills the screen, and the page beyond fades in: the camera pushes in for 1.05 s, the white light floods the screen from 0.32 s to about 1 s, and the opening fades away from 0.95 s to 1.5 s. The app is in about 3.1 s after the tap. |
+| 0–1.6 s | The door swings open on its hinge, inward, in real 3D. Soft white light pours out (0.05–1.7 s): it lights the reveal, the floor and the inside edge of the mouldings, glows in the haze (0.3–2.1 s) and is reflected by the floor. Mist drifts through the light. |
+| 1.6–2.55 s | The open, lit doorway holds for a moment (0.95 s) while the light and the haze finish brightening. |
+| 2.55 s | The camera moves forward through the doorway, the light fills the screen, and the page beyond fades in: the camera pushes in for 0.9 s, the white light floods the screen from 0.25 s to 0.8 s, and the opening fades away from 0.8 s to 1.2 s. The app is in about 3.75 s after the tap. |
+
+From the tap on, this is the approved automatic opening's own timeline from its swing (1.3 s) on: the swing, the
+pause on the open doorway (it was open at 2.9 s and the move began at 3.85 s), the same push, light and fade.
 
 The door is a real button ("Open the narrow gate"), laid exactly over the door leaf (a little larger, so it is easy
 to hit on the smallest iPhone), with the gold focus ring. **Enter Narrow Gate** is the same choice: it plays the door
 too. Once the door has started to open, further taps (on the door or Enter) do nothing more. If the end of the swing
-is never observed, the script moves on 1.85 s after the tap and first finishes opening the door and brightening its
-light from wherever they are, so the camera never moves through a half-open door.
+is never observed, the script moves on 2.8 s after the tap (the swing, the hold and a margin) and first finishes
+opening the door and brightening its light from wherever they are, so the camera never moves through a half-open
+door. When the opening ends, focus moves to the page's main region, so a keyboard or screen-reader user carries on
+from there.
 
 **Skip intro** (top right, from 0.3 s) and **Escape** fade it out at once, while it waits or while the door is
 opening. With Reduce Motion on (the iPhone setting or the app's own), nothing moves: the scene and the words fade in
-with the door shut, it waits in the same way, and tapping the door or Enter fades it out (0.4 s), without the swing or
-the move into the light.
+with the door shut and it waits in the same way. Tapping the door or Enter shows the door open with its light on,
+still (the picture Reduce Motion showed before the gate waited for a tap), and it fades out (0.4 s), without the swing
+or the move into the light.
 
 The verse text comes from the verified BSB file (`src/data/bsb-passages.json` via `scriptureText`), never typed by
 hand.
@@ -41,8 +48,9 @@ On 17 October 2026 the offline edition's intro showed the gate and Matthew 7:13�
 the narrow gate**, which flew through a glowing gate into white light and on to sign-up. From 24 October 2026 the web
 app's opening, with the rendered gate and its hinged door, played automatically, with Enter Narrow Gate as an
 optional shortcut. In December 2026, at the founder's request, the opening waits for a tap again, and the door itself
-is the control. The rendered gate, the hinged swing, the move into the light, the colours, the verse and the
-typography are unchanged. The offline edition (`standalone/`) and the published iPhone demo
+is the control. The rendered gate, the hinged swing, the pause on the open doorway, the move into the light, the
+colours, the verse and the typography are unchanged: the tap starts the automatic opening's timeline from its swing
+on. The offline edition (`standalone/`) and the published iPhone demo
 (`scripts/demo/iphone-demo/`) keep their own earlier copies of the opening; this change does not alter them.
 
 ## One gate
@@ -121,9 +129,13 @@ picture fails to load (`data-intro-art="missing"`), a drawn gate takes its place
 and a dark bronze door that opens the same way when tapped. The pictures arriving never open the door: it still waits
 for a tap.
 
-**Leaving the app.** If the app goes to the background for more than a second while the gate is waiting or the door is
-opening, it fades away on return, so coming back never replays or resumes it. A shorter interruption (a notification banner)
-leaves it running.
+**Leaving the app.** While the gate is waiting, leaving the app and coming back keeps the wait: the gate is still
+there with its door shut, and only a tap (or Enter, Skip or Escape) ends it. If the app goes to the background for more
+than a second while the door is opening (the swing or the hold on the open doorway), it fades away on return, so
+coming back never resumes a half-played swing. A shorter interruption (a notification banner) leaves it running.
+
+**Android Back.** Back is not one of the gate's ways out: at the waiting gate it does what it does on any first screen
+(it leaves the app), as it did before the gate waited for a tap. Skip intro is the way past the gate without the door.
 
 **No sound.** The opening has no audio of any kind.
 
@@ -150,35 +162,41 @@ play (the three that matter for the first frames; the haze follows as a CSS back
 
 - `tests/unit/opening.test.ts` runs the real inline script against its situations (pages, launches, activities in
   progress, storage blocked, background tab) and checks that it waits: every timer scheduled before a tap is the art
-  wait, and running them all leaves it waiting. It checks the door and Enter (the swing, then the move into the light,
-  finishing a half-open door, the fallback timer, repeated taps), reduced motion (no swing, no Web Animation), Skip,
-  Escape, the launch mark used once, slow and failed pictures, and leaving the app while waiting or while the door
-  opens.
+  wait, and running them all leaves it waiting. It checks the door and Enter (the swing, the hold on the open
+  doorway, then the move into the light, finishing a half-open door, the fallback timer, repeated taps), reduced
+  motion (the door marked open, no swing, no Web Animation), Skip, Escape, the launch mark used once, slow and failed
+  pictures, and leaving the app while waiting (it keeps waiting) or while the door opens (it fades out).
 - `tests/unit/opening-overlay.test.tsx` checks that the page beneath stays inert for the whole wait, including
-  elements added after the overlay appeared, and that each element gets back exactly what it had once the gate opens.
+  elements added after the overlay appeared, that each element gets back exactly what it had once the gate opens, and
+  that focus then moves to the page's main region.
 - `tests/unit/demo-presenter.test.ts` checks that nothing in the app turns the opening off for a demo (the old
   once-per-tab script and its key are gone).
 - `tests/unit/launch-routing.test.ts` checks the middleware: what counts as a launch, new / returning / signed-in
   launches, the launch mark, the remembered device, and that protected pages still require sign-in.
 - `e2e/opening-gate.spec.ts` (real browser): replays on reload and on a fresh window, never on the five tabs; after
   8 s with no tap the door is still shut and the app not entered; tapping the door swings it open (frames caught
-  part-way, never swinging back, fully open before the camera moves), then the scene grows past 2.5× and the light
-  covers the screen before the app appears, about 3.1 s after the tap; Enter and Space on the focused door and Enter
+  part-way, never swinging back, fully open before the camera moves), holds open and lit for most of a second, then
+  the scene grows past 2.5× and the light covers the screen before the app appears, about 3.75 s after the tap; Enter
+  and Space on the focused door (focus then lands in the page's main region) and Enter
   Narrow Gate all play the door; a double tap starts one entrance; Skip and Escape end it; on iPhone SE (both),
   iPhone 15, 15 Pro Max, landscape, iPad and desktop the door button lies over the leaf, taps reach it, it turns 80°
   about its hinge, and the verse and hint are fully on screen, legible and below the doorway, with the logo above the
-  arch; reduced motion waits with the door shut and a tap fades straight in with nothing moving; the dialog is
+  arch; reduced motion waits with the door shut and a tap shows the door open with its light, still, and fades
+  straight in with nothing moving; the dialog is
   labelled, says what to do, keeps focus, shows the gold focus ring on the door, passes axe-core and leaves nothing
   inert; the welcome page has no gate of its own, with the title centred, the verse beneath and Start free / Sign in
   on the first screen.
 - The "one gate" group films each launch in the page itself and asserts that at most one gate is ever in the page and
   none is left once the opening has ended: a new person (welcome page), a returning person (sign-in), a signed-in
   person (onboarding, then Home), six rapid taps on Enter, Enter while the door is opening, failed pictures (Enter
-  and the drawn door), slow pictures, and leaving the app while the gate waits.
+  and the drawn door), slow pictures, leaving the app while the gate waits (it keeps waiting) and while the door
+  opens (it fades out).
 - `e2e/demo.spec.ts` (demo server) and `e2e/preview-opening.spec.ts` (the private preview, in the preview check): the
   opening plays on every reload, waits with its door shut, and the door leads in.
 - `tests/unit/native-splash.test.ts`: the native launch screens are plain `#090909` (no arch), the iOS image set lists
   exactly its files, and the splash hands over at once.
 - `scripts/ios-verify/` (iOS Simulator, in the iOS workflow) films a fresh launch left alone for 8 s (the door must
   stay shut), then a tap on the door, and Enter Narrow Gate, and checks the order: the door open with its light, the
-  light filling the screen, then the welcome page (dark, with no doorway of its own).
+  light filling the screen, then the welcome page (dark, with no doorway of its own); the test and
+  `contact-sheet.py` apply the same rule. A launch sent to the background while the gate waits must still be waiting
+  on return.

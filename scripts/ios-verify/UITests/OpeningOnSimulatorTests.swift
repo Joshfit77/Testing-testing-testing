@@ -6,8 +6,8 @@ import XCTest
 /// scripts/ios-verify/contact-sheet.py, which checks what each filmed step showed.
 ///
 /// The opening shows the gate with its door shut and waits: nothing ends it by itself. Tapping the door (a button
-/// labelled "Open the narrow gate", laid over the door leaf) or Enter Narrow Gate swings the door open, then the
-/// camera moves into the light and the app appears. So the checks are not timed against the opening: the door's
+/// labelled "Open the narrow gate", laid over the door leaf) or Enter Narrow Gate swings the door open (1.6 s), holds
+/// on the open, lit doorway (0.95 s), then the camera moves into the light and the app appears (1.2 s): about 3.75 s. So the checks are not timed against the opening: the door's
 /// button is static and always in the accessibility tree while the gate waits, and is found there. (Enter Narrow
 /// Gate rises in with an animated visibility, which WebKit does not report to the accessibility tree, so it is found
 /// on a screenshot.) On a shared CI simulator a screenshot call takes 0.2–3 s and decoding one up to a second more,
@@ -301,17 +301,23 @@ final class OpeningOnSimulatorTests: XCTestCase {
         if let p = Self.enterPoint { print(String(format: "GATECHECK Enter Narrow Gate is at (%.0f, %.0f) pt", p.x, p.y)) }
         shot("0w-final", attach: true)
 
-        // Tap the door: it opens on its hinge, then the camera moves into the light, then the welcome page.
+        // Tap the door: it opens on its hinge, holds open with its light, then the camera moves into the light, then
+        // the welcome page (about 3.75 s; filmed for 5.5 s).
         resetFilm()
         tapCentre(door)
         let tap = Date()
-        while Date().timeIntervalSince(tap) < 4.5 { film(stamp("0-door", tap)) }
-        let seq = frameKinds(frames())
+        while Date().timeIntervalSince(tap) < 5.5 { film(stamp("0-door", tap)) }
+        let doorFilm = frames()
+        let seq = frameKinds(doorFilm)
         print("GATECHECK after tapping the door: \(seq.joined(separator: " > "))")
-        let slowest = median(frames().map(\.capture))
+        // As contact-sheet.py checks it, whatever the pace: the film's last frame is the welcome page.
+        XCTAssertEqual(doorFilm.last.flatMap { frameKinds([$0]).first }, "welcome", "after the tap, the film did not end on the welcome page")
+        let slowest = median(doorFilm.map(\.capture))
         if slowest <= 0.6 {
-            XCTAssertTrue(after(seq, "gate-open", "light") || (seq.first == "light" && seq.contains("welcome")), "after the tap, the door did not open before the light filled the screen")
-            XCTAssertTrue(after(seq, "light", "welcome") || after(seq, "gate-open", "welcome"), "after the tap, the welcome page did not follow the open door and the light")
+            // The same rule as contact-sheet.py's step "0": the door open with its light, then the light filling the
+            // screen, then the welcome page (the open doorway now holds for most of a second, so it is always filmed).
+            XCTAssertTrue(after(seq, "gate-open", "light"), "after the tap, the door did not open (with its light) before the light filled the screen")
+            XCTAssertTrue(after(seq, "light", "welcome"), "after the tap, the welcome page did not follow the light")
         } else {
             // Too slow a machine to catch the 1.6 s swing and the 1 s of light frame by frame: the accessibility tree
             // shows the tap led in, and the swing is checked frame by frame in WebKit.
@@ -319,8 +325,8 @@ final class OpeningOnSimulatorTests: XCTestCase {
             print("GATECHECK \(note)")
             try? note.write(to: shotsDir.appendingPathComponent("0-nolight.txt"), atomically: true, encoding: .utf8)
         }
-        XCTAssertFalse(app.buttons["Open the narrow gate"].exists, "the door's button is still there 4.5 s after the tap")
-        XCTAssertFalse(app.buttons["Skip intro"].exists, "the opening is still showing 4.5 s after the tap")
+        XCTAssertFalse(app.buttons["Open the narrow gate"].exists, "the door's button is still there 5.5 s after the tap")
+        XCTAssertFalse(app.buttons["Skip intro"].exists, "the opening is still showing 5.5 s after the tap")
         XCTAssertTrue(labelled("Start free").waitForExistence(timeout: 5), "the welcome page did not appear after the door was tapped")
         shot("0-door-final", attach: true)
     }
@@ -352,13 +358,16 @@ final class OpeningOnSimulatorTests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: target.x, dy: target.y)).tap()
         let tap = Date()
         resetFilm()
-        while Date().timeIntervalSince(tap) < 4.5 { film(stamp("1-enter", tap)) }
+        while Date().timeIntervalSince(tap) < 5.5 { film(stamp("1-enter", tap)) }
         let after = frames()
         let seq = frameKinds(after)
         print("GATECHECK after Enter Narrow Gate: \(seq.joined(separator: " > "))")
+        // As contact-sheet.py checks it, whatever the pace: the film's last frame is the welcome page.
+        XCTAssertEqual(after.last.flatMap { frameKinds([$0]).first }, "welcome", "after Enter, the film did not end on the welcome page")
         // Enter plays the door (it is not a skip): the door is seen open with its light, then the welcome page.
         let slowest = median(after.map(\.capture))
         if slowest <= 0.6 {
+            // The same rule as contact-sheet.py's step "1".
             XCTAssertTrue(seq.contains("gate-open"), "Enter Narrow Gate did not open the door (no frame of the door open with its light)")
             XCTAssertTrue(self.after(seq, "gate-open", "welcome"), "the welcome page did not follow the open door")
         } else {
@@ -366,12 +375,12 @@ final class OpeningOnSimulatorTests: XCTestCase {
             print("GATECHECK \(note)")
             try? note.write(to: shotsDir.appendingPathComponent("1-nolight.txt"), atomically: true, encoding: .utf8)
         }
-        XCTAssertFalse(app.buttons["Skip intro"].exists, "the opening is still showing 4.5 s after Enter")
+        XCTAssertFalse(app.buttons["Skip intro"].exists, "the opening is still showing 5.5 s after Enter")
         XCTAssertTrue(labelled("Start free").waitForExistence(timeout: 5), "the welcome page did not appear after Enter")
         shot("1-enter-final", attach: true)
     }
 
-    func test2_relaunchReplaysTheOpeningButReturningFromTheBackgroundDoesNot() throws {
+    func test2_relaunchReplaysTheOpeningReturningFromTheBackgroundDoesNotAndAWaitingGateKeepsWaiting() throws {
         continueAfterFailure = true
         clear("2")
         _ = launch()
@@ -401,15 +410,22 @@ final class OpeningOnSimulatorTests: XCTestCase {
         XCTAssertFalse(app.buttons["Skip intro"].exists, "the opening replayed when the app came back from the background")
         shot("2-resumed", attach: true)
 
-        // Leaving the app while the gate waits: coming back after more than a second, it has faded away.
+        // Leaving the app while the gate waits: coming back after more than a second, it is still waiting at the shut
+        // door (only a tap, Enter, Skip or Escape ends it), and the door still leads in.
         _ = launch()
-        XCTAssertTrue(app.buttons["Open the narrow gate"].waitForExistence(timeout: 90), "the opening did not replay on a fresh launch")
+        let door = app.buttons["Open the narrow gate"]
+        XCTAssertTrue(door.waitForExistence(timeout: 90), "the opening did not replay on a fresh launch")
         XCUIDevice.shared.press(.home)
         sleep(2)
         app.activate()
         sleep(2)
-        XCTAssertFalse(app.buttons["Open the narrow gate"].exists, "the waiting gate was still there after the app came back from the background")
-        XCTAssertTrue(labelled("Start free").waitForExistence(timeout: 15), "the welcome page did not appear after coming back from the background")
+        XCTAssertTrue(door.exists, "the waiting gate was gone after the app came back from the background, with no tap")
+        XCTAssertTrue(app.buttons["Skip intro"].exists, "the opening ended by itself while the app was in the background")
+        XCTAssertFalse(labelled("Start free").exists, "the welcome page appeared without a tap after the app came back")
         shot("2-away-while-waiting", attach: true)
+        tapCentre(door)
+        XCTAssertTrue(labelled("Start free").waitForExistence(timeout: 15), "the welcome page did not appear after the door was tapped")
+        XCTAssertFalse(app.buttons["Open the narrow gate"].exists, "the door's button is still there after the door was tapped")
+        shot("2-door-after-return", attach: true)
     }
 }

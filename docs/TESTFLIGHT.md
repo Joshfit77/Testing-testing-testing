@@ -117,7 +117,8 @@ CAP_ALLOW_CLEARTEXT=true` (local testing only).
   page not reached), then the door is tapped (the door open with its light, the light, then the welcome page);
   another launch presses Enter Narrow Gate (it must play the door too); the app is relaunched (the opening must
   replay, with Matthew 7:13–14), Skip intro is tapped, and the app returns from the background (it must not
-  replay); a last launch goes to the background while the gate waits (on return it has faded away). The log ends
+  replay); a last launch goes to the background while the gate waits (on return it is still waiting at the shut
+  door, and the door then leads in). The log ends
   with the test results, each frame's brightness, a coarse text picture of key frames and one CHECK line per
   filmed step; screenshots and contact sheets are in the `opening-in-simulator` artifact.
 - **webkit**: the opening and navigation browser tests in WebKit (Safari's engine) at iPhone 15 size, signed in

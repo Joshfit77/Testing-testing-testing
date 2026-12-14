@@ -99,11 +99,11 @@ const doorAngle = (page: Page) =>
   });
 
 /** One frame of the entrance, filmed from inside the page. */
-type Frame = { t: number; state: string; present: boolean; angle: number; scale: number; white: number; door: boolean; props: string[] };
+type Frame = { t: number; state: string; present: boolean; angle: number; scale: number; white: number; light: number; door: boolean; props: string[] };
 /**
  * Starts filming the overlay frame by frame from inside the page (a loop on the test side can miss a whole 1 s move
  * when each round trip to a busy browser takes hundreds of milliseconds). Each frame records the state, the door's
- * angle, the camera push, the white light, whether data-intro-door is set and which properties the overlay's running
+ * angle, the camera push, the white light, the open door's light, whether data-intro-door is set and which properties the overlay's running
  * animations change (CSS and Web Animations). It stops once the opening is done (or after 20 s). `tapAt` is when the
  * first click reached the door or Enter Narrow Gate. Read the result with `filmed`.
  */
@@ -125,6 +125,7 @@ async function startFilm(page: Page) {
         const door = document.querySelector(".ngo .ngs-door");
         const push = document.querySelector(".ngo .ngs-push");
         const white = document.querySelector(".ngo .ngo-white");
+        const light = document.querySelector(".ngo .ngs-light");
         const overlay = document.querySelector("[data-testid=opening-overlay]");
         const m = door ? getComputedStyle(door).transform.match(/matrix3d\(([^)]+)\)/) : null;
         const c = m ? m[1]!.split(",").map(Number) : [1, 0, 0];
@@ -141,6 +142,7 @@ async function startFilm(page: Page) {
           angle: (Math.atan2(-c[2]!, c[0]!) * 180) / Math.PI,
           scale: push ? new DOMMatrix(getComputedStyle(push).transform).a : 1,
           white: white ? Number(getComputedStyle(white).opacity) : 0,
+          light: light ? Number(getComputedStyle(light).opacity) : 0,
           door: Boolean(d.dataset.introDoor),
           props: [...new Set(props)],
         });
@@ -340,6 +342,7 @@ test.describe("opening gate", () => {
       await waitForAnimations(page, ".ngo-hint");
       // (The scene's slow drift towards the door ends at 3.9 s; measure once it is still.)
       await waitForAnimations(page, ".ngo .ngs-drift");
+      await waitForAnimations(page, ".ngo .ngo-gate");
       const quote = o.locator("blockquote");
       await expect(quote).toHaveText(`“${VERSE}”`);
       const vp = page.viewportSize()!;
@@ -426,7 +429,7 @@ test.describe("opening gate", () => {
     });
   }
 
-  test("reduced motion (device or in-app setting): nothing moves, the door waits shut, the verse is readable, a tap fades straight in", async ({ browser }) => {
+  test("reduced motion (device or in-app setting): nothing moves, the door waits shut, the verse is readable, a tap shows the door open with its light, still, and fades straight in", async ({ browser }) => {
     test.setTimeout(120_000);
     for (const how of ["device", "in-app"] as const) {
       const ctx = await freshContext(browser, how === "device" ? { reducedMotion: "reduce" } : {});
@@ -459,19 +462,40 @@ test.describe("opening gate", () => {
       await page.waitForTimeout(8000);
       await expect(o).toBeVisible();
       expect(await introState(page)).toBe("play");
-      // A tap on the door fades straight in: no swing, no Web Animation on the door, nothing but fades, quickly.
+      // A tap on the door shows it open with its light on, still (the approved reduced-motion picture), and fades
+      // straight in: no swing, no Web Animation on the door, nothing but fades, quickly.
       const filmed = await startFilm(page);
       await openDoor(page);
       const film = await filmed();
       await inside(page);
       expect(film.frames.length).toBeGreaterThan(0);
       for (const f of film.frames) {
-        expect(f.angle).toBeLessThan(1);
-        expect(f.door).toBe(false);
         expect(f.scale).toBeCloseTo(1, 3);
         expect(f.props.filter((p) => !["opacity", "visibility", "pointerEvents"].includes(p))).toEqual([]);
+        if (f.state === "play") {
+          // Before the tap: shut, the light off.
+          expect(f.angle).toBeLessThan(1);
+          expect(f.door).toBe(false);
+          expect(f.light).toBeLessThan(0.01);
+        } else {
+          // From the tap on the door is marked open, and it is never part-way (no swing): shut for at most the first
+          // frame or two (the app-wide reduced-motion rule turns any style change into a 0.01 ms transition, which
+          // starts on the next frame), then open at 80°.
+          expect(f.door).toBe(true);
+          if (f.present) expect(f.angle < 1 || f.angle > 79.5).toBe(true);
+        }
       }
-      expect(film.frames.some((f) => f.state === "entering")).toBe(true);
+      // Open with its light on at once, and open and lit from then on until the opening has gone (in its "done" frame
+      // the overlay is already display: none, so nothing is drawn or measured there).
+      const after = film.frames.filter((f) => f.state !== "play" && f.state !== "done" && f.present);
+      const first = after.findIndex((f) => f.angle > 79.5);
+      expect(first).toBeGreaterThanOrEqual(0);
+      expect(after[first]!.t - film.tapAt).toBeLessThan(400);
+      for (const f of after.slice(first)) {
+        expect(f.angle).toBeGreaterThan(79.5);
+        expect(f.light).toBeGreaterThan(0.99);
+      }
+      expect(after.slice(first).some((f) => f.state === "entering")).toBe(true);
       const doneAt = film.frames.find((f) => f.state === "done")!.t;
       expect(doneAt - film.tapAt).toBeLessThan(1500);
       expect((await log()).states).toEqual(["play", "entering", "done"]);
@@ -526,6 +550,9 @@ test.describe("opening gate", () => {
     await page.keyboard.press("Enter");
     await expect(o).toHaveCount(0);
     expect((await log()).states).toEqual(["play", "opening", "entering", "done"]);
+    // Focus carries on in the page the gate opened onto (its main region), not at the top of the document.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? "")).toBe("MAIN");
+    expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe("none");
     // Nothing beneath stays inert.
     expect(await page.evaluate(() => Array.from(document.body.children).some((el) => (el as HTMLElement).inert))).toBe(false);
 
@@ -787,7 +814,7 @@ test.describe("one gate: the opening is the app's only entrance, and opens onto 
     await ctx.close();
   });
 
-  test("leaving the app while the gate waits and coming back fades it out instead of replaying or stalling", async ({ browser }) => {
+  test("leaving the app while the gate waits keeps the wait; leaving while the door opens fades it out instead of resuming", async ({ browser }) => {
     const ctx = await freshContext(browser, PHONE);
     const page = await ctx.newPage();
     const log = await watchGate(page);
@@ -798,12 +825,47 @@ test.describe("one gate: the opening is the app's only entrance, and opens onto 
         Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
         document.dispatchEvent(new Event("visibilitychange"));
       }, v);
+    // Away for well over a second while the gate waits: on return it is still waiting at the shut door.
     await setVisibility("hidden");
     await page.waitForTimeout(1300);
     await setVisibility("visible");
+    await page.waitForTimeout(800);
+    await expect(opening(page)).toBeVisible();
+    expect(await introState(page)).toBe("play");
+    expect(await page.evaluate(() => document.documentElement.dataset.introDoor ?? null)).toBeNull();
+    expect(await doorAngle(page)).toBeLessThan(1);
+    await expect(doorButton(page)).toBeVisible();
+    expect((await log()).states).toEqual(["play"]);
+    // The door still leads in.
+    await openDoor(page);
     await inside(page);
-    expect((await log()).states).toEqual(["play", "leaving", "done"]);
+    expect((await log()).states).toEqual(["play", "opening", "entering", "done"]);
     await expect(page.getByRole("link", { name: "Start free" })).toBeVisible();
+
+    // Away while the door is opening: on return it fades out (no half-played swing resumed). Done in one go inside
+    // the page, so the return is well inside the swing and the hold on the open doorway (2.55 s) on a busy machine.
+    const again = await ctx.newPage();
+    const log2 = await watchGate(again);
+    await again.goto("/");
+    await expect(opening(again)).toBeVisible();
+    await expect(doorButton(again)).toBeVisible();
+    const atReturn = await again.evaluate(async () => {
+      const d = document.documentElement;
+      const set = (state: string) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+      (document.querySelector("[data-intro-open]") as HTMLElement).click();
+      const before = d.dataset.intro;
+      set("hidden");
+      await new Promise((r) => setTimeout(r, 1200));
+      const away = d.dataset.intro;
+      set("visible");
+      return { before, away, after: d.dataset.intro };
+    });
+    expect(atReturn).toEqual({ before: "opening", away: "opening", after: "leaving" });
+    await inside(again);
+    expect((await log2()).states).toEqual(["play", "opening", "leaving", "done"]);
     await ctx.close();
   });
 
@@ -860,10 +922,21 @@ test.describe("one gate: the opening is the app's only entrance, and opens onto 
     expectSwingThenPush(film.frames);
     expect(Math.max(...film.frames.map((f) => f.scale))).toBeGreaterThan(2.5);
     expect(Math.max(...film.frames.map((f) => f.white))).toBeGreaterThan(0.9);
-    // About 3.1 s from the tap to the app (the door 1.6 s, then the move into the light 1.5 s).
+    // The open, lit doorway holds before the camera moves (the approved automatic opening's pause, 0.95 s): frames
+    // with the door fully open and the camera still span most of a second, and the move starts no sooner than the
+    // swing and the hold allow.
+    const held = film.frames.filter((f) => f.state === "opening" && f.angle > 79.5);
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.at(-1)!.t - held[0]!.t).toBeGreaterThan(600);
+    for (const f of held) expect(f.scale).toBeLessThan(1.01);
+    // By the end of the hold the door's light is fully on.
+    expect(held.at(-1)!.light).toBeGreaterThan(0.99);
+    const enteringAt = film.frames.find((f) => f.state === "entering")!.t;
+    expect(enteringAt - film.tapAt).toBeGreaterThan(2300);
+    // About 3.75 s from the tap to the app (the door 1.6 s, the hold 0.95 s, then the move into the light 1.2 s).
     const doneAt = film.frames.find((f) => f.state === "done")!.t;
-    expect(doneAt - film.tapAt).toBeGreaterThan(2600);
-    expect(doneAt - film.tapAt).toBeLessThan(6000);
+    expect(doneAt - film.tapAt).toBeGreaterThan(3300);
+    expect(doneAt - film.tapAt).toBeLessThan(8000);
     await expect(page.getByRole("link", { name: "Start free" })).toBeVisible();
 
     // The tap starts it at once: a click on the door is "opening" in the same moment.

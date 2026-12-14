@@ -59,12 +59,57 @@ describe("opening overlay: the page beneath is inert for as long as the gate wai
     expect(page.inert).not.toBe(true);
     expect(announcer.inert).not.toBe(true);
     expect(alreadyInert.inert).toBe(true);
+    // Focus was in the dialog, so it moves to the page's main region (focusable without joining the Tab order),
+    // not back to the top of the document.
+    expect(document.activeElement).toBe(page);
+    expect(page.getAttribute("tabindex")).toBe("-1");
 
     // Nothing added after the gate has gone is made inert.
     const later = document.createElement("div");
     document.body.append(later);
     await flush();
     expect(later.inert).not.toBe(true);
+  });
+
+  it("after the door leads in from the keyboard, focus lands in the page's main region, keeping a tabindex it already had", async () => {
+    const page = document.createElement("main");
+    page.setAttribute("tabindex", "0");
+    const other = document.createElement("button");
+    document.body.append(other, page);
+    document.documentElement.dataset.intro = "play";
+    const host = document.createElement("div");
+    document.body.append(host);
+    render(<AppOpeningOverlay verse="v" translation="BSB" />, { container: host });
+    const door = screen.getByRole("button", { name: "Open the narrow gate" });
+    door.focus();
+    expect(document.activeElement).toBe(door);
+    setState("opening");
+    await flush();
+    setState("entering");
+    await flush();
+    setState("done");
+    await flush();
+    expect(screen.queryByTestId("opening-overlay")).toBeNull();
+    expect(document.activeElement).toBe(page);
+    expect(page.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("leaves focus alone if it was not in the dialog when the gate went", async () => {
+    const page = document.createElement("main");
+    const field = document.createElement("input");
+    document.body.append(page, field);
+    document.documentElement.dataset.intro = "play";
+    const host = document.createElement("div");
+    document.body.append(host);
+    render(<AppOpeningOverlay verse="v" translation="BSB" />, { container: host });
+    // (In a browser the page beneath is inert, so focus can't get here while the gate shows; jsdom has no inert.)
+    field.focus();
+    setState("leaving");
+    await flush();
+    setState("done");
+    await flush();
+    expect(document.activeElement).toBe(field);
+    expect(page.hasAttribute("tabindex")).toBe(false);
   });
 
   it("does not show at all, or touch the page, when the opening is off", async () => {

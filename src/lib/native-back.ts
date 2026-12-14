@@ -6,7 +6,11 @@
  * screen. Returns true when something was closed.
  */
 const OPEN_OVERLAY = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="dialog"][aria-modal="true"], [role="menu"][data-state="open"]';
-/** The opening animation is a modal dialog that ignores Escape (it ends on its own): Back mustn't be swallowed by it. */
+/**
+ * The opening (the gate waiting for a tap on its door) is a modal dialog, but Back is not one of its ways out: it keeps
+ * Android's own Back there (the previous screen, or leaving the app from the first one), as it had before the gate
+ * waited. Escape (Skip intro) is the keyboard's way past it; on a phone, Skip intro, the door and Enter Narrow Gate.
+ */
 const NOT_CLOSABLE = '[data-testid="opening-overlay"]';
 
 export function closeTopOverlay(doc: Document = document): boolean {

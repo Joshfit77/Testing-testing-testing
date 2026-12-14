@@ -6,6 +6,7 @@ import {
   OPENING_AWAY_MS,
   OPENING_DOOR_MS,
   OPENING_ENTER_MS,
+  OPENING_HOLD_MS,
   OPENING_IMAGES,
   OPENING_LAUNCH_COOKIE,
   OPENING_LEAVE_MS,
@@ -239,7 +240,7 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
   it.each([
     ["the door", door],
     ["Enter Narrow Gate", enter],
-  ])("a tap on %s opens the door; when the swing ends it finishes the door and light from where they are, then moves into the light", (_name, target) => {
+  ])("a tap on %s opens the door; the open doorway holds, then it finishes the door and light from where they are and moves into the light", (_name, target) => {
     const doorEl = fakeEl({ transform: matrix(55) });
     const light = fakeEl({ opacity: "0.6" });
     const s = runScript(env("/home"), { door: doorEl, light });
@@ -251,7 +252,16 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
     expect(doorEl.animated).toHaveLength(0);
     s.fire("animationend", { animationName: "ngs-shade" });
     expect(s.state()).toBe("opening");
+    // The swing ends: the open, lit doorway holds (the approved automatic opening's pause), still "opening".
     s.fire("animationend", { animationName: "ngs-open" });
+    expect(s.state()).toBe("opening");
+    expect(doorEl.animated).toHaveLength(0);
+    const hold = s.timers.filter((t) => t.ms === OPENING_HOLD_MS);
+    expect(hold).toHaveLength(1);
+    // A second end of the swing (it is never restarted, but if it were) arms no second hold.
+    s.fire("animationend", { animationName: "ngs-open" });
+    expect(s.timers.filter((t) => t.ms === OPENING_HOLD_MS)).toHaveLength(1);
+    hold[0]!.fn();
     expect(s.state()).toBe("entering");
     expect(doorEl.style.animation).toBe("none");
     expect(doorEl.animated).toHaveLength(1);
@@ -267,6 +277,7 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
     t.loadAll();
     t.fire("click", { target });
     t.fire("animationend", { animationName: "ngs-open" });
+    t.timers.find((x) => x.ms === OPENING_HOLD_MS)!.fn();
     expect(t.state()).toBe("entering");
     expect(open.animated).toHaveLength(0);
   });
@@ -276,7 +287,8 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
     s.loadAll();
     s.fire("click", { target: door });
     expect(s.state()).toBe("opening");
-    const doorTimer = s.timers.filter((t) => t.ms === OPENING_DOOR_MS + 250);
+    // The swing, the hold on the open doorway, and a margin.
+    const doorTimer = s.timers.filter((t) => t.ms === OPENING_DOOR_MS + OPENING_HOLD_MS + 250);
     expect(doorTimer).toHaveLength(1);
     doorTimer[0]!.fn();
     expect(s.state()).toBe("entering");
@@ -297,7 +309,7 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
   it.each([
     ["the in-app setting", { motion: "reduce" }],
     ["the device setting", { prefersReduced: true }],
-  ])("reduced motion (%s): a tap goes straight to the fade, with no swing and no Web Animation on the door", (_name, opts) => {
+  ])("reduced motion (%s): a tap shows the door open (still, by the CSS) and goes straight to the fade, with no swing and no Web Animation", (_name, opts) => {
     const doorEl = fakeEl({ transform: "none" });
     const light = fakeEl({ opacity: "0" });
     const s = runScript(env("/home"), { door: doorEl, light, ...opts });
@@ -305,28 +317,39 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
     expect(s.state()).toBe("play");
     s.fire("click", { target: door });
     expect(s.state()).toBe("entering");
-    expect(s.door()).toBeUndefined();
+    // The door is marked open, so the reduced-motion CSS shows it open with its light on, with no animation.
+    expect(s.door()).toBe("open");
     expect(doorEl.animated).toHaveLength(0);
     expect(light.animated).toHaveLength(0);
     expect(doorEl.style.animation).toBeUndefined();
+    // No swing to wait for: no door timer and no hold, only the fade's own fallback.
+    expect(s.timers.filter((t) => t.ms !== OPENING_ART_WAIT_MS).map((t) => t.ms)).toEqual([OPENING_ENTER_MS + 300]);
     // Enter behaves the same.
     const t = runScript(env("/home"), { door: fakeEl({ transform: "none" }), light: fakeEl({ opacity: "0" }), ...opts });
     t.fire("click", { target: enter });
     expect(t.state()).toBe("entering");
-    expect(t.door()).toBeUndefined();
+    expect(t.door()).toBe("open");
   });
 
-  it("coming back from the background while it waits or while the door opens fades it out instead of resuming; the app starting up doesn't", () => {
+  it("coming back from the background while it waits keeps the wait; while the door opens, it fades out instead of resuming; the app starting up doesn't", () => {
     const realNow = Date.now;
     try {
       let now = NOW;
       Date.now = () => now;
+      // Away while the gate waits, for a second or an hour: it is still waiting at the shut door on return.
       const s = runScript(env("/home"));
       s.loadAll();
-      s.setVisibility("hidden");
-      now += OPENING_AWAY_MS + 500;
-      s.setVisibility("visible");
-      expect(s.state()).toBe("leaving");
+      for (const away of [OPENING_AWAY_MS + 500, 3600_000]) {
+        s.setVisibility("hidden");
+        now += away;
+        s.setVisibility("visible");
+        expect(s.state()).toBe("play");
+        expect(s.door()).toBeUndefined();
+      }
+      expect(s.timers.every((t) => t.ms === OPENING_ART_WAIT_MS)).toBe(true);
+      // ... and the door still leads in.
+      s.fire("click", { target: door });
+      expect(s.state()).toBe("opening");
 
       // Away while the door is opening: it fades out, and the door's timer firing afterwards changes nothing.
       now = NOW;
@@ -338,10 +361,26 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
       now += OPENING_AWAY_MS + 500;
       o.setVisibility("visible");
       expect(o.state()).toBe("leaving");
-      o.timers.find((t) => t.ms === OPENING_DOOR_MS + 250)!.fn();
+      o.timers.find((t) => t.ms === OPENING_DOOR_MS + OPENING_HOLD_MS + 250)!.fn();
       expect(o.state()).toBe("leaving");
       o.fire("animationend", { animationName: "ngs-open" });
       expect(o.state()).toBe("leaving");
+      o.timers.filter((t) => t.ms === OPENING_HOLD_MS).forEach((t) => t.fn());
+      expect(o.state()).toBe("leaving");
+
+      // Away during the hold on the open doorway: the same.
+      now = NOW;
+      const h = runScript(env("/home"));
+      h.loadAll();
+      h.fire("click", { target: door });
+      h.fire("animationend", { animationName: "ngs-open" });
+      expect(h.state()).toBe("opening");
+      h.setVisibility("hidden");
+      now += OPENING_AWAY_MS + 500;
+      h.setVisibility("visible");
+      expect(h.state()).toBe("leaving");
+      h.timers.find((t) => t.ms === OPENING_HOLD_MS)!.fn();
+      expect(h.state()).toBe("leaving");
 
       // A short glance away (under a second) carries on.
       now = NOW;
@@ -373,8 +412,17 @@ describe("opening: it waits at the shut door, and the door is the way in", () =>
     s.fire("click", { target: door });
     expect(s.state()).toBe("opening");
     // Exactly one door timer: the second and later taps armed nothing.
-    expect(s.timers.filter((t) => t.ms === OPENING_DOOR_MS + 250)).toHaveLength(1);
+    expect(s.timers.filter((t) => t.ms === OPENING_DOOR_MS + OPENING_HOLD_MS + 250)).toHaveLength(1);
     s.fire("animationend", { animationName: "ngs-open" });
+    // A tap during the hold on the open doorway changes nothing either.
+    s.fire("click", { target: door });
+    s.fire("click", { target: enter });
+    expect(s.state()).toBe("opening");
+    expect(s.timers.filter((t) => t.ms === OPENING_HOLD_MS)).toHaveLength(1);
+    s.timers.find((t) => t.ms === OPENING_HOLD_MS)!.fn();
+    expect(s.state()).toBe("entering");
+    // The fallback firing afterwards starts no second entrance.
+    s.timers.find((t) => t.ms === OPENING_DOOR_MS + OPENING_HOLD_MS + 250)!.fn();
     expect(s.state()).toBe("entering");
     // A further press, Skip or Escape while moving into the light changes nothing.
     s.fire("click", { target: door });

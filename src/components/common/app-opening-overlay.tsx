@@ -10,7 +10,8 @@ const playing = (state: string | undefined) => state === "play" || state === "op
  * (src/lib/opening.ts) set <html data-intro="play"> for this load, so it shows from the very first paint, and the
  * root layout keeps it mounted across in-app navigation, so tab switches never replay it. It waits at the shut door
  * until the door (or Enter Narrow Gate) is tapped. While it shows, the page beneath is inert and focus is inside the
- * dialog (on the dialog itself, so no focus ring is drawn at launch); when the script marks it done, it removes itself.
+ * dialog (on the dialog itself, so no focus ring is drawn at launch); when the script marks it done, it removes itself
+ * and, if focus was in it, moves focus to the page's main region.
  */
 export function AppOpeningOverlay({ verse, translation }: { verse: string; translation: string }) {
   const [mounted, setMounted] = useState(true);
@@ -45,8 +46,18 @@ export function AppOpeningOverlay({ verse, translation }: { verse: string; trans
     };
     const observer = new MutationObserver(() => {
       if (playing(root.dataset.intro)) return;
+      const hadFocus = overlay.contains(document.activeElement);
       restore();
-      if (overlay.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      if (hadFocus) {
+        (document.activeElement as HTMLElement).blur();
+        // Focus goes to the page the gate opened onto (its main region), not back to the top of the document, so a
+        // keyboard or screen-reader user carries on from there. The page beneath is no longer inert at this point.
+        const main = document.querySelector<HTMLElement>("main");
+        if (main) {
+          if (!main.hasAttribute("tabindex")) main.tabIndex = -1;
+          main.focus({ preventScroll: true });
+        }
+      }
       setMounted(false);
     });
     observer.observe(root, { attributes: true, attributeFilter: ["data-intro"] });

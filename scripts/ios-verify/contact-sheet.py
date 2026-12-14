@@ -118,9 +118,12 @@ for step, files in groups.items():
                 want = f"the welcome page after the tap ({nolight[step]})"
                 print(f"::warning::Simulator: {nolight[step]}")
             elif step == "0":
+                # The same rule as OpeningOnSimulatorTests.test0 (the open doorway holds for most of a second, so a
+                # film fast enough to be checked always has it).
                 ok = after("gate-open", "light") and after("light", "welcome") and frames[-1] == "welcome"
                 want = "the door opens with its light, then the light fills the screen, then the welcome page"
             else:
+                # The same rule as OpeningOnSimulatorTests.test1.
                 ok = "gate-open" in seq and after("gate-open", "welcome") and frames[-1] == "welcome"
                 want = "Enter plays the door (open with its light), then the welcome page"
         verdicts.append(f"CHECK {CHECKS[step]}: {'ok' if ok else 'FAILED'} ({want}; seen: {' > '.join(k for i, k in enumerate(seq) if i == 0 or seq[i - 1] != k) or 'nothing'})")
