@@ -18,7 +18,9 @@ All of these, on every request:
 - the account is an administrator signed in with its second step (admin two-step sign-in), the same check as every
   admin screen;
 - the account is not a demo account (the preview's sample member is one, so its replies always stay simulated);
-- an approval is in force (below) and has not reached its total, its daily cap or its end date.
+- an approval made by this same account is in force (below) and has not reached its total, its daily cap or its end
+  date. An approval covers only the administrator who made it: another administrator on the list gets nothing from it,
+  and an approval they make replaces it (recorded in the admin audit log).
 
 A member, a Free or Pro account, a signed-out request, a demo account, or anything a browser sends (a cookie, a
 header, a query parameter) cannot reach a live answer this way. The public switches (`ai_coach_public`,
@@ -47,7 +49,7 @@ and Scripture quotation checks.
 1. Approve the amounts below in writing.
 2. Add your own AI provider key as a private secret where the app runs (never in the repository), and set
    `FOUNDER_AI_TEST_MAX_USD` to at most the approved total.
-3. Signed in as your administrator account with its second step, open **Admin, Live AI**, find **Founder live
+3. Signed in with its second step as the same administrator account you will test with, open **Admin, Live AI**, find **Founder live
    testing**, and enter the total, the daily cap, the end date and a sentence quoting both amounts. The database
    refuses amounts outside $0.65 to $25.00 total and $0.65 to $10.00 a day, a daily cap above the total, or an end date
    more than 90 days away.

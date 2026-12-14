@@ -28,6 +28,7 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
   let adminExpired: TestUser;
   let adminDemo: TestUser;
   let sampleMember: TestUser;
+  let otherAdmin: TestUser;
   let state: ReturnType<typeof founderTestState>;
   const restores: (() => Promise<void>)[] = [];
 
@@ -63,12 +64,12 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     state = founderTestState(() => users.map((u) => u.id));
     restores.push(await snapshotAiBudgets());
     const created = await Promise.all(
-      ["fat-founder", "fat-free", "fat-pro", "fat-tester", "fat-aal1", "fat-unlisted", "fat-expired", "fat-demo-admin", "fat-sample"].map((l) => createTestUser(l)),
+      ["fat-founder", "fat-free", "fat-pro", "fat-tester", "fat-aal1", "fat-unlisted", "fat-expired", "fat-demo-admin", "fat-sample", "fat-other-admin"].map((l) => createTestUser(l)),
     );
-    [founder, freeMember, proMember, tester, adminAal1, adminNotListed, adminExpired, adminDemo, sampleMember] = created as [TestUser, TestUser, TestUser, TestUser, TestUser, TestUser, TestUser, TestUser, TestUser];
-    users.push(founder, freeMember, proMember, tester, adminAal1, adminNotListed, adminExpired, adminDemo, sampleMember);
+    [founder, freeMember, proMember, tester, adminAal1, adminNotListed, adminExpired, adminDemo, sampleMember, otherAdmin] = created as [TestUser, TestUser, TestUser, TestUser, TestUser, TestUser, TestUser, TestUser, TestUser, TestUser];
+    users.push(founder, freeMember, proMember, tester, adminAal1, adminNotListed, adminExpired, adminDemo, sampleMember, otherAdmin);
     await Promise.all([grantPlan(proMember, "pro"), grantPlan(founder, "pro")]);
-    await Promise.all([makeAdmin(founder), makeAdmin(adminNotListed), makeAdmin(adminExpired), makeAdmin(adminDemo)]);
+    await Promise.all([makeAdmin(founder), makeAdmin(adminNotListed), makeAdmin(adminExpired), makeAdmin(adminDemo), makeAdmin(otherAdmin)]);
     // An administrator by role whose session never passed a second factor (aal1).
     expect((await svc.from("profiles").update({ role: "admin" }).eq("id", adminAal1.id)).error).toBeNull();
     const past = new Date(Date.now() - 60_000).toISOString();
@@ -81,6 +82,7 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
           { user_id: adminExpired.id, note: "Integration: expired entry", expires_at: past },
           { user_id: adminDemo.id, note: "Integration: demo-flagged admin" },
           { user_id: sampleMember.id, note: "Integration: demo sample member" },
+          { user_id: otherAdmin.id, note: "Integration: a second administrator on the list" },
         ])
       ).error,
     ).toBeNull();
@@ -364,6 +366,27 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     expect(data).toEqual({ founder_test: false, reserved_micros: 3_400 });
     expect(sql(`select count(*) from public.founder_ai_test_requests where usage_id = '${id}'`)).toEqual([["0"]]);
     await svc.rpc("release_ai_usage", { p_usage_id: id, p_charge_micros: 0, p_failure_kind: "timeout" });
+  });
+
+  it("an approval covers only the administrator who made it", async () => {
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    state.wipeRequests();
+    // A second administrator on the tester list, with two-step sign-in, can't spend under the founder's approval.
+    const before = ticketCount();
+    expect((await ticket(otherAdmin.client)).error?.message).toContain("founder_test_not_approved");
+    expect(ticketCount()).toBe(before);
+    const st = (await otherAdmin.client.rpc("founder_ai_test_status")).data as Record<string, unknown>[];
+    expect(st[0]).toMatchObject({ eligible: true, reason: "not_approved", total_micros: null });
+    // A ticket the founder holds is refused once someone else's approval has replaced the founder's.
+    const t = (await ticket()).data as string;
+    expect((await approve(otherAdmin.client, 2, 2)).error).toBeNull();
+    expect((await reserveWith(t)).error?.message).toContain("founder_test_not_approved");
+    expect((await ticket()).error?.message).toContain("founder_test_not_approved");
+    expect(requestCount()).toBe(0);
+    // The founder's own new approval is theirs again.
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    expect((await reserve({ p_tier: "fast" })).error).toBeNull();
+    state.wipeRequests();
   });
 
   it("the request table holds money and routing only: no text columns", () => {

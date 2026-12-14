@@ -14095,7 +14095,8 @@ revoke execute on function public.activation_on_workout_write() from public, ano
 --
 -- 1. founder_ai_test_approvals: the founder's approval of a total cap and a daily cap in whole cents, with an end date
 --    and a sentence that quotes both amounts. Written only by admin_approve_founder_ai_test (is_admin(): role admin and
---    a session verified with an authenticator, aal2). Bounds are checked by the table itself: at most $25.00 in all,
+--    a session verified with an authenticator, aal2). An approval covers only the administrator who made it: nobody
+--    else gets a ticket or a reservation under it. Bounds are checked by the table itself: at most $25.00 in all,
 --    $10.00 a day and 90 days, the daily cap no more than the total and at least the largest single hold ($0.65). A new
 --    approval supersedes the previous one; admin_revoke_founder_ai_test stops it at once. Rows are kept: an update may only fill
 --    in revocation or supersession once (or clear a deleted account), and deletes are refused.
@@ -14336,7 +14337,8 @@ revoke all on function public.founder_ai_test_totals() from public, anon, authen
 grant execute on function public.founder_ai_test_totals() to service_role;
 
 -- ------------------------------------------------------------------------------------------------ 6. caller-facing
--- For screens: whether the caller may use founder testing and, only then, the approval and the totals.
+-- For screens: whether the caller may use founder testing and, only then, the approval and the totals. An approval
+-- someone else made is "not_approved" for the caller, with no figures.
 create or replace function public.founder_ai_test_status()
 returns table (eligible boolean, reason text, approval_id uuid, total_cap_micros bigint, daily_cap_micros bigint, expires_at timestamptz, total_micros bigint, day_micros bigint)
 language plpgsql
@@ -14353,7 +14355,11 @@ begin
     return;
   end if;
   select * into t from public.founder_ai_test_totals();
-  return query select true, case when t.approval_id is null then 'not_approved' else 'ready' end,
+  if t.approval_id is null or not exists (select 1 from public.founder_ai_test_approvals a where a.id = t.approval_id and a.approved_by = auth.uid()) then
+    return query select true, 'not_approved'::text, null::uuid, null::bigint, null::bigint, null::timestamptz, null::bigint, null::bigint;
+    return;
+  end if;
+  return query select true, 'ready'::text,
     t.approval_id, t.total_cap_micros, t.daily_cap_micros, t.expires_at, t.total_micros, t.day_micros;
 end;
 $$;
@@ -14361,7 +14367,7 @@ revoke all on function public.founder_ai_test_status() from public, anon;
 grant execute on function public.founder_ai_test_status() to authenticated;
 
 -- A single-use ticket for one founder test reservation, for the caller only. Refused (and nothing written) for anyone
--- who is not eligible, and while no approval is in force.
+-- who is not eligible, and while no approval the caller made is in force.
 create or replace function public.founder_ai_test_ticket()
 returns uuid
 language plpgsql
@@ -14375,7 +14381,7 @@ begin
   if v_reason is not null then
     raise exception 'founder_test_not_eligible: %', v_reason using errcode = '42501';
   end if;
-  if not exists (select 1 from public.founder_ai_test_approvals a where a.revoked_at is null and a.superseded_at is null and a.expires_at > now()) then
+  if not exists (select 1 from public.founder_ai_test_approvals a where a.revoked_at is null and a.superseded_at is null and a.expires_at > now() and a.approved_by = auth.uid()) then
     raise exception 'founder_test_not_approved' using errcode = 'P0001';
   end if;
   delete from public.founder_ai_test_tickets t where t.expires_at < now() - interval '1 minute';
@@ -14442,7 +14448,8 @@ begin
     raise exception 'founder_test_inert' using errcode = 'P0001';
   end if;
   select * into t from public.founder_ai_test_totals();
-  if t.approval_id is null then
+  -- The approval in force must be the requester's own (a ticket taken before someone else's approval replaced it fails).
+  if t.approval_id is null or not exists (select 1 from public.founder_ai_test_approvals a where a.id = t.approval_id and a.approved_by = p_user) then
     raise exception 'founder_test_not_approved' using errcode = 'P0001';
   end if;
   v_total_cap := least(t.total_cap_micros, v_ceiling);
